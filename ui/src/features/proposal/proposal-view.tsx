@@ -685,9 +685,7 @@ export function ProposalView({
     ? undefined
     : replacingBuild
       ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again."
-      : walkFlows.length === 0
-        ? "Agrees to this proposal and its design doc. You can pause the build at any time. Building deploys nothing."
-        : "Agreeing starts the build from this proposal and its design doc (deploys nothing).";
+      : "The build uses this proposal and its design doc. Nothing is deployed.";
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
     {(missingCarry) => <ProposalAgreement {...agreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }

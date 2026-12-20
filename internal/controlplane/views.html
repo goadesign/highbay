@@ -4919,6 +4919,26 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.45;
     max-inline-size: 46ch;
   }
+  .proposal-agreement-coverage > p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .proposal-agreement-coverage .workspace-link {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .proposal-agreement-flow-list {
+    max-block-size: min(36dvh, 18rem);
+    margin-block-start: var(--s2);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .highbay-modal-body .proposal-agreement-coverage {
+    margin-block: var(--s4);
+  }
   .proposal-agreement-reason {
     display: flex;
     align-items: center;
@@ -8145,11 +8165,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: end;
+    min-inline-size: 0;
     gap: 6px 14px;
   }
   .walk-bar-end {
     margin-inline-start: auto;
-    justify-content: end;
   }
   .walk-status {
     margin: var(--s4) var(--s6);
@@ -125577,7 +125598,11 @@ children: previewBody
 
 var import_react50 = __toESM(require_react());
 var import_jsx_runtime76 = __toESM(require_jsx_runtime());
-function ProposalAgreement({
+function agreementUnfinishedFlows({ state, blocker, coverage }) {
+return blocker === void 0 && (state === "ready" || state === "skeptic_running") ? coverage.flows.filter((flow) => coverage.affectedFlowKeys.has(flow.key) && !flow.complete) : [];
+}
+function ProposalAgreement(props) {
+let {
 state,
 prominent,
 disabled,
@@ -125587,6 +125612,7 @@ launchUnavailable,
 launchChoices,
 updating,
 includes,
+coverage,
 newServiceCode,
 waitingForProposals,
 holdFirst,
@@ -125596,18 +125622,53 @@ onHold,
 walkAction,
 moreActions,
 reassurance
-}) {
-let [earlyAgreement, setEarlyAgreement] = (0, import_react50.useState)(!1), blockerID = (0, import_react50.useId)(), earlier = /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react50.useState)({ revision, reviewing, early: !1, expanded: !1 });
+(controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
+let earlyOpen = reviewing && controls.early, blockerID = (0, import_react50.useId)(), coverageID = (0, import_react50.useId)(), flowListID = (0, import_react50.useId)(), earlier = /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 includes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { children: "Includes" }),
 includes.map(({ id, title, address }) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(WorkspaceLink, { address, onNavigate, children: title }, id))
 ] }),
 waitingForProposals ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "proposal-agreement-note", children: "You can agree after the earlier requests are ready." }) : null
-] }), ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
+] }), unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => setControls({ ...controls, early: !1, expanded: !1 }), openUnfinishedFlow = (address) => {
+closeEarlyAgreement(), onNavigate(address);
+}, flowLink = (flow) => {
+let qualifier = qualifiers.get(flow), title = qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier);
+return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
+WorkspaceLink,
+{
+address: { kind: "change", id: changeID, proposal: { revision, saved, walk: startFlow(flow) } },
+onNavigate: openUnfinishedFlow,
+children: title
+}
+);
+}, firstUnfinished = unfinishedFlows[0], listLabel = currentUnfinished ? "".concat(otherFlows.length, " other ").concat(otherFlows.length === 1 ? "flow" : "flows") : "".concat(otherFlows.length, " unfinished flows"), coverageNote = describesCoverage === void 0 || firstUnfinished === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement-coverage", children: [
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { id: coverageID, children: unfinishedFlows.length === 1 ? currentUnfinished ? "Highbay won\u2019t generate a test for this unfinished flow." : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
+"Highbay won\u2019t generate a test for ",
+flowLink(firstUnfinished),
+"."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
+"Highbay won\u2019t generate tests for ",
+currentUnfinished ? "this unfinished flow or " : "",
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-controls": flowListID,
+"aria-expanded": controls.expanded,
+onClick: () => setControls({ ...controls, expanded: !controls.expanded }),
+children: listLabel
+}
+),
+"."
+] }) }),
+unfinishedFlows.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { id: flowListID, className: "proposal-agreement-flow-list", hidden: !controls.expanded, children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Ledger, { label: "Unfinished flows", children: otherFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(LedgerRow, { children: flowLink(flow) }, flow.key)) }) })
+] }), hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
 variant: holdFirst ? prominent ? "primary" : "secondary" : "ghost",
 disabled,
+"aria-describedby": describesCoverage,
 onClick: onHold,
 children: "Agree for after this build"
 }
@@ -125616,11 +125677,22 @@ Button,
 {
 variant: preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary",
 disabled: disabled || launchUnavailable,
+"aria-describedby": describesCoverage,
 onClick: () => onAgree(!1),
 children: pending ? updating ? "Updating build\u2026" : "Starting build\u2026" : updating ? "Agree and update build" : "Agree and build"
 }
-) : reviewing ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "secondary", disabled, onClick: () => setEarlyAgreement(!0), children: "Agree before the review finishes" }) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
+) : reviewing ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
+Button,
+{
+variant: "secondary",
+disabled,
+"aria-describedby": describesCoverage,
+onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
+children: "Agree before the review finishes"
+}
+) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 return agree === null && walkAction === void 0 && moreActions === void 0 && newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement", children: [
+earlyOpen ? null : coverageNote,
 agreementAction === null && walkAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 walkFirst ? walkAction : agreementAction,
 walkFirst ? agreementAction : walkAction,
@@ -125652,22 +125724,23 @@ placement.title,
 ModalDialog,
 {
 id: "workspace-agree-early",
-open: reviewing && earlyAgreement,
+open: earlyOpen,
 title: "Agree before the review finishes?",
-onClose: () => setEarlyAgreement(!1),
+onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
 variant: "secondary",
 disabled: disabled || launchUnavailable,
+"aria-describedby": describesCoverage,
 onClick: () => {
-setEarlyAgreement(!1), onAgree(!0);
+closeEarlyAgreement(), onAgree(!0);
 },
 children: "Agree now"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: () => setEarlyAgreement(!1), children: "Wait for the review" })
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the review" })
 ] }),
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("p", { children: [
@@ -125675,8 +125748,8 @@ children: [
 updating ? "the build takes the update" : "the build starts",
 "."
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "If the review finds an issue afterwards, the build keeps going and you see the issue in Validate, before you approve." }),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "You can pause the build at any time." }),
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "Findings appear in Validate before you approve. You can pause the build at any time." }),
+earlyOpen ? coverageNote : null,
 launchChoices
 ]
 }
@@ -125726,7 +125799,14 @@ actions,
 architectWork,
 detailPane
 }) {
-let [picked, setPicked] = (0, import_react51.useState)(), [showUnchanged, setShowUnchanged] = (0, import_react51.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0], activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0], path = activeFlow === void 0 ? void 0 : designPath(activeFlow, snapshot.trace_ticks, activeExample === void 0 ? void 0 : { kind: "example", key: activeExample.key }), previewViewKey = snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key ?? snapshot.system_context_views[0]?.view_key;
+let [picked, setPicked] = (0, import_react51.useState)(), [showUnchanged, setShowUnchanged] = (0, import_react51.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
+{ title: "Cases to check", flows: caseFlows.filter((flow) => flow.complete) },
+{
+title: "Excluded from generated tests",
+hint: "Finish these flows to include their examples.",
+flows: caseFlows.filter((flow) => !flow.complete)
+}
+], activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0], activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0], path = activeFlow === void 0 ? void 0 : designPath(activeFlow, snapshot.trace_ticks, activeExample === void 0 ? void 0 : { kind: "example", key: activeExample.key }), previewViewKey = snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key ?? snapshot.system_context_views[0]?.view_key;
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "proposal-preview", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 SplitPane,
 {
@@ -125737,12 +125817,12 @@ minRatio: 0.34,
 maxRatio: 0.72,
 label: "Resize design overview and architecture panes",
 primary: /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-ready-main", children: [
-caseFlows.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "proposal-section", "aria-label": "Cases to check", children: [
+caseSections.filter((section2) => section2.flows.length > 0).map((section2) => /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "proposal-section", "aria-label": section2.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-section-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h2", { children: "Cases to check" }),
-/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { children: "The Architect chose examples from the proposal where a branch or an assumption changes what happens." })
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h2", { children: section2.title }),
+section2.hint === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { children: section2.hint })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "walk-cases-list", children: caseFlows.map((item) => {
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "walk-cases-list", children: section2.flows.map((item) => {
 let show = item.key === activeFlow?.key && activeExample !== void 0 ? activeExample : item.examples[0];
 if (show === void 0) return null;
 let flowAssumptions = item.steps.flatMap((step) => step.assumptions), name = flowName(item), exampleName = (example) => item.examples.filter(({ title }) => title === example.title).length > 1 ? "".concat(example.title, " \xB7 ").concat(example.key) : example.title, row = {
@@ -125801,7 +125881,7 @@ children: [
 caseBox === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "row-request-slot", children: caseBox })
 ] }, item.key);
 }) })
-] }),
+] }, section2.title)),
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "proposal-section", "aria-label": "Flows", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "walk-section-head", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("h2", { children: [
 snapshot.compared_with === "none" ? "Flows" : "Changed flows",
@@ -126635,7 +126715,7 @@ original
 declineDialog
 ] });
 }
-let walkLeads = canAgree && readyToWalk && !agreement.prominent, agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : walkFlows.length === 0 ? "Agrees to this proposal and its design doc. You can pause the build at any time. Building deploys nothing." : "Agreeing starts the build from this proposal and its design doc (deploys nothing)." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+let walkLeads = canAgree && readyToWalk && !agreement.prominent, agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalAgreement,
 {
 ...agreement,
@@ -130402,7 +130482,8 @@ walk: { kind: "flow", flowKey: activeFlow.key }
 },
 onNavigate,
 children: [
-"Open numbered trace ",
+activeFlow.complete ? "Open numbered trace" : "Walk this flow",
+" ",
 /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Icon, { name: "arrow" })
 ]
 }
@@ -130421,6 +130502,7 @@ children: [
 )
 ] })
 ] }),
+activeFlow.complete ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "fl-sum", children: "Highbay won\u2019t generate a test for this unfinished flow." }),
 activeServices.length > 0 || activeFlow.branches.length > 0 || activeFlow.examples.length > 0 || activeQuestions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "fl-meta", children: [
 activeServices.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { className: "fl-meta-services", children: activeServices.map((svc) => /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { className: "overview-tag", children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { address: contractAddress(svc.key), onNavigate, children: svc.title }) }, svc.key)) }),
 activeQuestions.length === 0 ? null : questionAddress === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Badge, { variant: "accent", children: activeQuestions.length === 1 ? "1 open question" : "".concat(activeQuestions.length, " open questions") }) : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { address: questionAddress(activeQuestions[0].key), onNavigate, children: /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Badge, { variant: "accent", children: activeQuestions.length === 1 ? "1 open question" : "".concat(activeQuestions.length, " open questions") }) }),
@@ -132530,7 +132612,7 @@ children: confirmPrevious === void 0 ? null : /* @__PURE__ */ (0, import_jsx_run
 
 var import_react69 = __toESM(require_react());
 var import_jsx_runtime100 = __toESM(require_jsx_runtime());
-function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, note, disabled, exportAgreed, onNavigate, onCorrect }) {
+function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, onCorrect }) {
 let proposal = {
 kind: "change",
 id: changeID,
@@ -132636,6 +132718,7 @@ snapshot,
 disabled,
 note,
 exportAgreed,
+agreementDescribesFlow,
 designAddress,
 onNavigate,
 onPosition: (walk) => onNavigate(walkAddress(walk)),
@@ -132674,7 +132757,7 @@ nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("sma
 ) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "walk-status", children: "This flow is unavailable in the selected proposal." })
 ] });
 }
-function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }) {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, onCorrect }) {
 let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.sequence === !0 || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0 }), activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick), highlighted = path === void 0 ? void 0 : highlightedPath(flow, activeTick === void 0 ? path.ticks : [activeTick]), standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label)), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
 ...path?.hasMainTrace || flow.examples.length === 0 ? [{
 key: "__main__",
@@ -132714,7 +132797,8 @@ path.example.input
 path.example.expect
 ] })
 ] }),
-path === void 0 ? null : path.ticks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "This path has no evaluated steps yet." }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("ol", { className: "walk-steps", role: "list", "aria-label": "Flow steps", children: path.ticks.map((tick, index2) => /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("li", { className: "walk-tick", "data-active": activeTick === tick || void 0, children: [
+flow.complete || agreementDescribesFlow ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "Highbay won\u2019t generate a test for this unfinished flow." }),
+path === void 0 ? null : path.ticks.length === 0 ? flow.complete ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "This path has no evaluated steps yet." }) : null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("ol", { className: "walk-steps", role: "list", "aria-label": "Flow steps", children: path.ticks.map((tick, index2) => /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("li", { className: "walk-tick", "data-active": activeTick === tick || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
 Button,
 {
@@ -133368,6 +133452,7 @@ launchUnavailable: target === void 0 && launchUnavailable,
 launchChoices: target === void 0 ? launchChoices : void 0,
 updating: target !== void 0,
 includes,
+coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
 waitingForProposals,
 onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
@@ -133416,6 +133501,7 @@ exportAgreed,
 flows: walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows,
 snapshot: design.snapshot,
 agreement: (closing) => /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(ProposalAgreement, { ...agreement, prominent: closing }),
+agreementDescribesFlow: walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey),
 disabled: proposalDisabled,
 note: inlineNote === null ? sentNote === null ? revisionNotice : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(SentWalkCorrection, { words: sentNote.words, onOpenChannel: agents.openChannel }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
 revisionNotice,

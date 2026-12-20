@@ -24,6 +24,30 @@
   max-inline-size: 46ch;
 }
 
+.proposal-agreement-coverage > p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.proposal-agreement-coverage .workspace-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.proposal-agreement-flow-list {
+  max-block-size: min(36dvh, 18rem);
+  margin-block-start: var(--s2);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.highbay-modal-body .proposal-agreement-coverage {
+  margin-block: var(--s4);
+}
+
 .proposal-agreement-reason {
   display: flex;
   align-items: center;

@@ -19,6 +19,7 @@ interface WalkViewProps {
   flows: StudioFlow[];
   snapshot: StudioSnapshot;
   agreement: (closing: boolean) => React.ReactNode;
+  agreementDescribesFlow?: boolean;
   note?: React.ReactNode;
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
@@ -27,7 +28,7 @@ interface WalkViewProps {
 }
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, note, disabled, exportAgreed, onNavigate, onCorrect }: WalkViewProps) {
+export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, onCorrect }: WalkViewProps) {
   const proposal: WorkspaceAddress = {
     kind: "change", id: changeID,
     proposal: earlier ? undefined : saved ? { revision, saved, design: { kind: "overview" } } : { revision },
@@ -114,6 +115,7 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
         />
       ) : flow !== undefined ? (
         <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note} exportAgreed={exportAgreed}
+          agreementDescribesFlow={agreementDescribesFlow}
           designAddress={designAddress} onNavigate={onNavigate}
           onPosition={(walk) => onNavigate(walkAddress(walk))} onCorrect={onCorrect}
           navigation={previousIndex < 0 && next === undefined ? undefined : <nav className="walk-flow-nav" aria-label="Neighboring flows">
@@ -140,7 +142,7 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
 }
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
-function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }: {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, onCorrect }: {
   flow: StudioFlow;
   name: string;
   position: Extract<WalkPosition, { kind: "flow" }>;
@@ -149,6 +151,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   exportAgreed: AgreedDiagramExport;
   navigation: React.ReactNode;
   note?: React.ReactNode;
+  agreementDescribesFlow?: boolean;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
@@ -202,7 +205,9 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
           <p><strong>Should happen:</strong> {path.example.expect}</p>
         </div>
       )}
-      {path === undefined ? null : path.ticks.length === 0 ? <p>This path has no evaluated steps yet.</p> : (
+      {flow.complete || agreementDescribesFlow ? null : <p>Highbay won’t generate a test for this unfinished flow.</p>}
+      {path === undefined ? null : path.ticks.length === 0 ?
+        flow.complete ? <p>This path has no evaluated steps yet.</p> : null : (
         <ol className="walk-steps" role="list" aria-label="Flow steps">
           {path.ticks.map((tick, index) => (
             <li key={tick.tick_index} className="walk-tick" data-active={activeTick === tick || undefined}>
