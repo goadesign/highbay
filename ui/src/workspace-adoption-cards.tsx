@@ -309,6 +309,7 @@ export interface WorkspaceBriefStageProps {
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
+  onOpenModels: (opener: HTMLButtonElement) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => Promise<boolean>;
@@ -324,7 +325,7 @@ export function WorkspaceBriefStage({
   onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief,
   onCorrect, onDraftNote, onCancelNote,
-  onSendNote, onOpenTerminal, onNavigate, onRefresh, request,
+  onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
   const changeID = brief.change_id;
   const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
@@ -341,7 +342,9 @@ export function WorkspaceBriefStage({
   // owner retries a review decision after losing the response.
   const sameCommitMigrationReview = migrationForBrief?.state === "review_service_imports" &&
     review !== undefined && brief.delivery?.commit === review.baseline.commit;
-  const savedScope = sameCommitMigrationReview || (serviceStep !== undefined &&
+  const continuingReview = migrationForBrief === undefined && review !== undefined &&
+    brief.delivery?.state === "sent" && brief.delivery.commit === review.baseline.commit;
+  const savedScope = continuingReview || sameCommitMigrationReview || (serviceStep !== undefined &&
     (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined)) ? brief.delivery : undefined;
   const strategyRepository = savedScope === undefined && !postMigrationReady && !migrationRestart && brief.action === "start" &&
     needsAdoptionStrategy(workspaceAdoption) ? workspaceAdoption?.repository : undefined;
@@ -408,6 +411,7 @@ export function WorkspaceBriefStage({
       ) : undefined}
       importReview={review === undefined ? undefined : (
         <ServiceBoundaryReview review={review} disabled={disabled || disconnected || startingSavedBrief}
+          continuingRequest={continuingReview}
           outputOpen={adoption.isOutputOpen(review.baseline.op_id)} request={request}
           openFile={adoption.openImportPath(review.baseline.op_id)}
           onOpenFile={adoption.openImportFile} onCloseFile={adoption.closeEvidence}
@@ -457,6 +461,7 @@ export function WorkspaceBriefStage({
       onStartSaved={canStartSaved && !offersImportReview
         ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
         : undefined}
+      onOpenModels={onOpenModels}
       onCorrect={onCorrect}
       onDraftNote={onDraftNote}
       onCancelNote={onCancelNote}

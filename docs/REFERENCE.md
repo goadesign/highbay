@@ -1753,6 +1753,11 @@ same [host design check](#start_repository_brief) as starting a new request.
 When choosing how to handle service imports after a rerun, pass
 `import_check_op_id` from the displayed passing baseline. For a held
 migration, choose how to handle those imports before restarting it.
+For a request already delivered on the same commit, submit `leave_as_is` with
+the saved service and the passing operation you reviewed. Highbay records
+that decision, preserves the Architect's read receipt and the saved work, and
+sends no additional notification. A missing or stale operation returns `409`
+while a decision is pending.
 For `check_design_dependencies`, `retry_design_dependencies`,
 `prepare_service_imports` or `retry_service_imports` on the same commit, reuse
 the saved service and strategy. Omit `strategy` for a migration already in
@@ -5294,7 +5299,9 @@ list and logs with **View check output** via
 choice with **Fix imports first** (`strategy: "migrate_first"`) or
 **Keep and start design** (`strategy: "leave_as_is"`) via
 [`start_repository_brief`](#start_repository_brief) or
-[`start_saved_repository_brief`](#start_saved_repository_brief). When adopting
+[`start_saved_repository_brief`](#start_saved_repository_brief). For a request
+already delivered on that commit, **Keep existing exceptions** confirms the
+passing check through `start_saved_repository_brief`. When adopting
 an off-path Go module with **Plan a separate migration first**, **Start migration** saves the
 request with `strategy: "migrate_first"`, **Clean up legacy code** / **Keep
 legacy code**

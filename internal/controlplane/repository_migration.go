@@ -105,7 +105,7 @@ func (c *ControlPlane) admitRepositoryStrategy(
 ) error {
 	legacy := insp.Class == repoclass.ClassGo || insp.Class == repoclass.ClassGoaOffPath
 	if importCheck != nil && (adoption.NextAction != "review_service_imports" || adoption.Baseline.OpID != *importCheck) {
-		return genhighbay.MakeConflict(errors.New("the service import review changed; reopen it in Discover"))
+		return genhighbay.MakeConflict(errors.New(serviceImportReviewChanged))
 	}
 	switch {
 	case adoption.NextAction == "review_service_imports":
@@ -146,7 +146,7 @@ func recordImportReview(
 ) error {
 	if (importCheck == nil && rerun) ||
 		(importCheck != nil && *importCheck != adoption.Baseline.OpID) {
-		return genhighbay.MakeConflict(errors.New("the service import review changed; reopen it in Discover"))
+		return genhighbay.MakeConflict(errors.New(serviceImportReviewChanged))
 	}
 	if delivery.Strategy == nil || (*delivery.Strategy != "leave_as_is" && *delivery.Strategy != "migrate_first") {
 		return genhighbay.MakeUnprocessable(errors.New("review the existing service imports in Discover and choose whether to migrate first or leave them in place"))
