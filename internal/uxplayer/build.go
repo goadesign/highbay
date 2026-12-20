@@ -16,7 +16,13 @@ import (
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 )
 
-const libraryChange = "Show reservation availability in the catalog and the member's loans."
+const (
+	// libraryChange is the request the scripted library build agrees.
+	libraryChange = "Show reservation availability in the catalog and the member's loans."
+	// availabilityFlowTitle names each library service's second flow, the one
+	// fixture revisions replace.
+	availabilityFlowTitle = "See whether a book is available to reserve"
+)
 
 // prepareBuild verifies the opening repository, records a reviewed agreement,
 // and starts the build using the same user operation as the page.
@@ -537,17 +543,7 @@ func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title
 	if err := ws.editLibraryDraft(folder); err != nil {
 		return nil, err
 	}
-	story := filepath.Join(folder, "design", "stories", "story.go")
-	words, err := os.ReadFile(story)
-	if err != nil {
-		return nil, err
-	}
-	currentFlow := flowSource(service, 1, "See whether a book is available to reserve", false, true)
-	if !strings.Contains(string(words), currentFlow) {
-		return nil, fmt.Errorf("the fixture has no %s availability flow to revise", service)
-	}
-	revisedFlow := flowSource(service, 1, title, false, true)
-	if err := os.WriteFile(story, []byte(strings.Replace(string(words), currentFlow, revisedFlow, 1)), 0o600); err != nil {
+	if err := replaceAvailabilityFlow(folder, service, flowSource(service, 1, title, false, true)); err != nil {
 		return nil, err
 	}
 	return ws.refresh(ctx)
@@ -658,9 +654,25 @@ func (ws *workspace) editLibraryDraft(folder string) error {
 		if i == 0 {
 			stories += flowSource(service, 0, "Search the catalog", false, true)
 		}
-		stories += flowSource(service, 1, "See whether a book is available to reserve", false, true) + "})\n"
+		stories += flowSource(service, 1, availabilityFlowTitle, false, true) + "})\n"
 	}
 	return os.WriteFile(filepath.Join(folder, "design", "stories", "story.go"), []byte(stories), 0o600)
+}
+
+// replaceAvailabilityFlow swaps one service's availability flow, as
+// editLibraryDraft wrote it, for flow in the draft Story. It fails when the
+// draft no longer holds that flow, so a fixture edit cannot silently miss.
+func replaceAvailabilityFlow(folder, service, flow string) error {
+	story := filepath.Join(folder, "design", "stories", "story.go")
+	words, err := os.ReadFile(story)
+	if err != nil {
+		return err
+	}
+	current := flowSource(service, 1, availabilityFlowTitle, false, true)
+	if !strings.Contains(string(words), current) {
+		return fmt.Errorf("the fixture has no %s availability flow to revise", service)
+	}
+	return os.WriteFile(story, []byte(strings.Replace(string(words), current, flow, 1)), 0o600)
 }
 
 // scriptedWorker pins the exact role and working copy assigned by Highbay.
