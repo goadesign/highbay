@@ -59,9 +59,9 @@ export function readingZoomAnchor(stage: HTMLElement, insetRight: number, starts
   }
   if (target === undefined) return undefined;
   const frame = stage.getBoundingClientRect();
-  const x = target.left + target.width / 2 - frame.left;
-  const y = target.top + target.height / 2 - frame.top;
-  return x >= 0 && x <= frame.width - insetRight && y >= 0 && y <= frame.height ? { x, y } : undefined;
+  const x = target.left + target.width / 2 - frame.left - stage.clientLeft;
+  const y = target.top + target.height / 2 - frame.top - stage.clientTop;
+  return x >= 0 && x <= stage.clientWidth - insetRight && y >= 0 && y <= stage.clientHeight ? { x, y } : undefined;
 }
 
 // computeDiagramFit frames an opened diagram inside the visible stage.

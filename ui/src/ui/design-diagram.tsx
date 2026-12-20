@@ -340,7 +340,7 @@ function FittedDiagram({
       const factor = event.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR;
       const rect = stage.getBoundingClientRect();
       applyZoom(factor, event.deltaY < 0
-        ? { x: event.clientX - rect.left, y: event.clientY - rect.top }
+        ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop }
         : undefined);
     };
     stage.addEventListener("pointerdown", onPointerDown, true);

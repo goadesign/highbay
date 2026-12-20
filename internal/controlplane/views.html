@@ -8134,6 +8134,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--text);
     font-weight: 650;
   }
+  .walk-flow-list .workspace-link {
+    display: block;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .walk-flow-list .workspace-link[aria-current] {
+    color: var(--accent);
+    font-weight: 650;
+  }
   .walk-bar-end,
   .walk-bar-end .proposal-agreement {
     display: flex;
@@ -45278,9 +45287,9 @@ return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports4.Item, { class
 }
 
 var import_jsx_runtime27 = __toESM(require_jsx_runtime());
-function Popover2({ label, triggerRef, onCloseAutoFocus, children }) {
+function Popover2({ label, triggerRef, open: open2, onOpenChange, onOpenAutoFocus, onCloseAutoFocus, children }) {
 let portalContainer = useDialogPortalContainer();
-return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(dist_exports6.Root, { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(dist_exports6.Root, { open: open2, onOpenChange, children: [
 /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(dist_exports6.Trigger, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(Button, { ref: triggerRef, variant: "ghost", children: [
 label,
 " ",
@@ -45294,6 +45303,7 @@ className: "ui-popover",
 align: "start",
 sideOffset: 8,
 collisionPadding: 12,
+onOpenAutoFocus,
 onCloseAutoFocus,
 children
 }
@@ -91019,8 +91029,8 @@ box.height > 0 && (target === void 0 || box.top < target.top) && (target = box);
 }
 }
 if (target === void 0) return;
-let frame = stage.getBoundingClientRect(), x2 = target.left + target.width / 2 - frame.left, y2 = target.top + target.height / 2 - frame.top;
-return x2 >= 0 && x2 <= frame.width - insetRight && y2 >= 0 && y2 <= frame.height ? { x: x2, y: y2 } : void 0;
+let frame = stage.getBoundingClientRect(), x2 = target.left + target.width / 2 - frame.left - stage.clientLeft, y2 = target.top + target.height / 2 - frame.top - stage.clientTop;
+return x2 >= 0 && x2 <= stage.clientWidth - insetRight && y2 >= 0 && y2 <= stage.clientHeight ? { x: x2, y: y2 } : void 0;
 }
 function computeDiagramFit(params) {
 let { box, width, height, sequence, fitWhole = !1, insetRight = 0 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2 + insetRight / 2, canvasWidth - width);
@@ -91205,7 +91215,7 @@ event.ctrlKey || event.metaKey || event.altKey || event.target instanceof Elemen
 if (!(event.target instanceof Element) || event.target.closest("svg") === null || event.deltaY === 0) return;
 event.preventDefault(), event.stopPropagation();
 let factor = event.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR, rect = stage.getBoundingClientRect();
-applyZoom(factor, event.deltaY < 0 ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : void 0);
+applyZoom(factor, event.deltaY < 0 ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop } : void 0);
 };
 return stage.addEventListener("pointerdown", onPointerDown, !0), window.addEventListener("pointermove", onPointerMove, !0), window.addEventListener("pointerup", clearDrag, !0), window.addEventListener("pointercancel", clearDrag, !0), stage.addEventListener("click", onClickCapture, !0), stage.addEventListener("keydown", onKeyDownCapture, !0), stage.addEventListener("wheel", onWheelCapture, { capture: !0, passive: !1 }), () => {
 stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventListener("pointermove", onPointerMove, !0), window.removeEventListener("pointerup", clearDrag, !0), window.removeEventListener("pointercancel", clearDrag, !0), stage.removeEventListener("click", onClickCapture, !0), stage.removeEventListener("keydown", onKeyDownCapture, !0), stage.removeEventListener("wheel", onWheelCapture, !0);
@@ -132853,15 +132863,53 @@ let proposal = {
 kind: "change",
 id: changeID,
 proposal: earlier ? void 0 : saved ? { revision, saved, design: { kind: "overview" } } : { revision }
-}, designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
+}, designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), [flowListOpen, setFlowListOpen] = (0, import_react69.useState)(!1), flowList = (0, import_react69.useRef)(null), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
 let qualifier = qualifiers.get(item);
 return qualifier === void 0 ? item.title : "".concat(item.title, " \xB7 ").concat(qualifier);
-}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], hasScope = boundary !== void 0 || index2 !== void 0, nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], next = flow === void 0 ? void 0 : nextFlow !== void 0 ? startFlow(nextFlow) : hasScope ? scope : void 0, prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0;
+}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], hasScope = boundary !== void 0 || index2 !== void 0, nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], next = flow === void 0 ? void 0 : nextFlow !== void 0 ? startFlow(nextFlow) : hasScope ? scope : void 0, prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0, directFlows = flows.length <= 4, goFromFlowList = (address) => {
+setFlowListOpen(!1), onNavigate(address);
+};
 return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(WorkspaceStage, { layout: "walk", view: "walk", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-bar", "aria-label": "Walk the design", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: proposal, onNavigate, children: earlier ? "Earlier version \xB7 Go to latest" : "\u2039 Design" }),
 flows.length > 1 || hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-step-pills", role: "group", "aria-label": "Flows", children: [
-flows.length > 1 ? flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+flows.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+Popover2,
+{
+label: directFlows ? "Flows" : flow === void 0 ? "Flows \xB7 Scope & doc" : "Flows \xB7 ".concat(flowIndex + 1, " of ").concat(flows.length),
+open: flowListOpen,
+onOpenChange: setFlowListOpen,
+onOpenAutoFocus: (event) => {
+let current = flowList.current?.querySelector("[aria-current]");
+current != null && (event.preventDefault(), current.focus());
+},
+children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { ref: flowList, className: "walk-flow-list", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(Ledger, { label: "Flows", children: [
+flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
+WorkspaceLink,
+{
+address: walkAddress(startFlow(item)),
+current: ordinal === flowIndex ? "step" : void 0,
+onNavigate: goFromFlowList,
+children: [
+ordinal + 1,
+" \xB7 ",
+flowName(item)
+]
+}
+) }, item.key)),
+hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+WorkspaceLink,
+{
+address: walkAddress(scope),
+current: position.kind === "scope" ? "step" : void 0,
+onNavigate: goFromFlowList,
+children: "Scope & doc"
+}
+) }) : null
+] }) })
+}
+) : null,
+directFlows && flows.length > 1 ? flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
 {
 address: walkAddress(startFlow(item)),
@@ -132872,7 +132920,7 @@ children: ordinal + 1
 },
 item.key
 )) : null,
-hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+directFlows && hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
 {
 address: walkAddress(scope),
@@ -132999,7 +133047,7 @@ sequence !== (diagram === "sequence") && (restoreDiagramFocus.current = !0, onPo
 ), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
 ...path?.hasMainTrace ? [{
 key: "__main__",
-label: "Main path",
+label: "Main",
 selected: path.branch === void 0 && path.example === void 0,
 onSelect: () => choose(void 0)
 }] : [],

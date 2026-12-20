@@ -45,6 +45,17 @@
   font-weight: 650;
 }
 
+.walk-flow-list .workspace-link {
+  display: block;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.walk-flow-list .workspace-link[aria-current] {
+  color: var(--accent);
+  font-weight: 650;
+}
+
 .walk-bar-end,
 .walk-bar-end .proposal-agreement {
   display: flex;

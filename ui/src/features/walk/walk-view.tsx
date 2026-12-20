@@ -1,11 +1,11 @@
 // Walk the evaluated design one flow at a time, including parallel steps and joins.
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
-  Button, DesignDiagram, DesignMarkdown, LinkButton, PillSwitch, SplitPane, Textarea, WorkspaceLink, WorkspaceStage,
+  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, Textarea, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport,
 } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
@@ -37,6 +37,8 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
   const walkAddress = (walk: WalkPosition): WorkspaceAddress => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } });
+  const [flowListOpen, setFlowListOpen] = useState(false);
+  const flowList = useRef<HTMLDivElement>(null);
   // Walk may list only changed flows. Match the names used by the full proposal.
   const qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key);
   const flowName = (item: StudioFlow) => {
@@ -52,6 +54,11 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
   const nextFlow = flow === undefined ? undefined : flows[flowIndex + 1];
   const next = flow === undefined ? undefined : nextFlow !== undefined ? startFlow(nextFlow) : hasScope ? scope : undefined;
   const prevFlow = previousIndex >= 0 ? flows[previousIndex] : undefined;
+  const directFlows = flows.length <= 4;
+  const goFromFlowList = (address: WorkspaceAddress) => {
+    setFlowListOpen(false);
+    onNavigate(address);
+  };
   return (
     <WorkspaceStage layout="walk" view="walk">
       <nav className="walk-bar" aria-label="Walk the design">
@@ -60,12 +67,38 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
         </WorkspaceLink>
         {flows.length > 1 || hasScope ? (
           <div className="walk-step-pills" role="group" aria-label="Flows">
-            {flows.length > 1 ? flows.map((item, ordinal) => (
+            {flows.length > 1 ? (
+              <Popover label={directFlows ? "Flows" : flow === undefined ? "Flows · Scope & doc" : `Flows · ${flowIndex + 1} of ${flows.length}`}
+                open={flowListOpen} onOpenChange={setFlowListOpen} onOpenAutoFocus={(event) => {
+                  const current = flowList.current?.querySelector<HTMLAnchorElement>("[aria-current]");
+                  if (current === null || current === undefined) return;
+                  event.preventDefault();
+                  current.focus();
+                }}>
+                <div ref={flowList} className="walk-flow-list">
+                  <Ledger label="Flows">
+                    {flows.map((item, ordinal) => (
+                      <LedgerRow key={item.key}>
+                        <WorkspaceLink address={walkAddress(startFlow(item))} current={ordinal === flowIndex ? "step" : undefined}
+                          onNavigate={goFromFlowList}>{ordinal + 1} · {flowName(item)}</WorkspaceLink>
+                      </LedgerRow>
+                    ))}
+                    {hasScope ? (
+                      <LedgerRow>
+                        <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope" ? "step" : undefined}
+                          onNavigate={goFromFlowList}>Scope &amp; doc</WorkspaceLink>
+                      </LedgerRow>
+                    ) : null}
+                  </Ledger>
+                </div>
+              </Popover>
+            ) : null}
+            {directFlows && flows.length > 1 ? flows.map((item, ordinal) => (
               <WorkspaceLink key={item.key} address={walkAddress(startFlow(item))}
                 label={`Flow ${ordinal + 1} · ${flowName(item)}`}
                 current={ordinal === flowIndex ? "step" : undefined} onNavigate={onNavigate}>{ordinal + 1}</WorkspaceLink>
             )) : null}
-            {hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope" ? "step" : undefined}
+            {directFlows && hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope" ? "step" : undefined}
               onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
           </div>
         ) : null}
@@ -189,7 +222,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   const caseOptions = [
     ...(path?.hasMainTrace ? [{
       key: "__main__",
-      label: "Main path",
+      label: "Main",
       selected: path.branch === undefined && path.example === undefined,
       onSelect: () => choose(undefined),
     }] : []),

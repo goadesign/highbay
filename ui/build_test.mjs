@@ -10289,6 +10289,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     ...walkProps, flows: duplicateWalkFlows, snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
   }));
   assert.match(duplicateWalk, /<h1>Checkout · Orders · checkout<\/h1>/);
+  assert.match(duplicateWalk, />Flows <svg/);
   assert.match(duplicateWalk, /aria-label="Flow 1 · Checkout · Orders · checkout"/);
   assert.match(duplicateWalk, /aria-label="Flow 2 · Checkout · Orders · retry"/);
   assert.match(duplicateWalk, /<small>Checkout · Orders · retry<\/small>/);
@@ -10300,8 +10301,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     flows: manyFlows, snapshot: { ...walkProps.snapshot, flows: manyFlows },
   }));
   assert.match(manyWalk, /aria-label="Flows"/);
-  assert.match(manyWalk, /aria-current="step" aria-label="Flow 16 · Scenario 16"/);
-  assert.doesNotMatch(manyWalk, /Flow 16 of 16/);
+  assert.match(manyWalk, /Flows · 16 of 16/);
+  assert.doesNotMatch(manyWalk, /aria-label="Flow 16 · Scenario 16"/, "the named disclosure replaces the wide strip");
   const singleWalk = renderToStaticMarkup(React.createElement(WalkView, {
     ...walkProps, flows: duplicateWalkFlows.slice(0, 1), snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
   }));
