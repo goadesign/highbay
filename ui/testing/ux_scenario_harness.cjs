@@ -712,6 +712,7 @@ async function collectMetrics(tab) {
         const stage = svg.closest(".ui-design-diagram-stage");
         const drawing = svg.querySelector("g.zoom");
         let visibleOnCanvas = true;
+        let wholeDrawingOnCanvas = false;
         if (stage && drawing) {
           const sr = stage.getBoundingClientRect();
           const dr = drawing.getBoundingClientRect();
@@ -720,7 +721,10 @@ async function collectMetrics(tab) {
           const needW = Math.min(dr.width * 0.55, sr.width * 0.45);
           const needH = Math.min(dr.height * 0.55, sr.height * 0.45);
           visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
+          wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
+            overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
         }
+        const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();
         diagrams.push({
           width: Math.round(r.width),
           height: Math.round(r.height),
@@ -728,6 +732,9 @@ async function collectMetrics(tab) {
           max_font_px: Math.round(maxFontPx * 10) / 10,
           min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
           visible_on_canvas: visibleOnCanvas,
+          whole_drawing_on_canvas: wholeDrawingOnCanvas,
+          full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
+          visible_read_action: Boolean(read && read.height > 0 && read.top >= 0 && read.bottom <= innerHeight),
           bold_text_nodes: boldCount,
         });
       }
@@ -3517,6 +3524,7 @@ async function requireArchitectModelStatus(tab, status) {
 // loudly if any expected tab cannot be opened.
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
   const tabReports = [];
+  let selectedFlowURL;
   const tabsToVisit = [
     { key: "overview", pattern: /^(overview|all flows)$/i, readyExpr: "document.querySelector('.fl-body, .overview-flows, main h2') !== null" },
     { key: "design_doc", pattern: /^design doc$/i, readyExpr: "document.querySelector('.doc-nav, .doc-paper') !== null" },
@@ -3641,12 +3649,43 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           return { text: (label.textContent || "").trim(), fg, bg, ratio: Math.round(ratio * 100) / 100 };
         })()`
       );
+      const pressEnter = async () => {
+        const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+        await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+        await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+      };
+      const oneClickReading = async (viewport) => {
+        await setViewportAndTheme(tab, viewport, "dark");
+        const transform = 'document.querySelector(".ui-design-diagram-stage g.zoom").getAttribute("transform")';
+        const wholeScale = await evaluate(tab, transform);
+        const action = 'document.querySelector(".ui-diagram-head [data-diagram-read]")';
+        await evaluate(tab, `${action}.focus({ preventScroll: true })`);
+        await pressEnter();
+        if ((await until(tab, `document.activeElement?.matches(".mdl-zoom-whole") && ${action} === null`)).timed_out) {
+          throw new Error("Reading zoom did not focus the existing Show whole diagram button");
+        }
+        await waitForPaint(tab);
+        const { diagrams } = await collectMetrics(tab);
+        const readable = diagrams.find((diagram) => diagram.full_details);
+        if (captureDir) {
+          await capturePNG(tab, path.join(captureDir, scenarioName, `tab-architecture-${viewport.name}-dark-reading.png`));
+        }
+        await pressEnter();
+        if ((await until(tab, `${action} !== null && ${transform} === ${JSON.stringify(wholeScale)}`)).timed_out) {
+          throw new Error("Show whole diagram did not restore the original fit after reading zoom");
+        }
+        return readable?.min_primary_font_px ?? 0;
+      };
+      const desktopReadingFontPx = await oneClickReading(viewports[0]);
+      const phoneReadingFontPx = await oneClickReading(viewports[1]);
       await setViewportAndTheme(tab, viewports[0], themes[0]);
-      await waitForPaint(tab);
-      for (let i = 0; i < 6; i++) {
-        await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in")?.click(), true`);
-      }
-      await waitForPaint(tab);
+      const zoomForOverflow = async (steps) => {
+        for (let i = 0; i < steps; i++) {
+          await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in").click(), true`);
+        }
+        await waitForPaint(tab);
+      };
+      await zoomForOverflow(8);
       const desktopZoomProbe = await evaluate(
         tab,
         `(() => {
@@ -3706,6 +3745,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await setViewportAndTheme(tab, viewports[1], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
+      await zoomForOverflow(10);
       const phoneScrollProbe = await evaluate(
         tab,
         `(() => {
@@ -3755,6 +3795,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           };
         })()`
       );
+      await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole").click(), true`);
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
@@ -3768,10 +3809,36 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           zoomedDesktop.scale > 0 &&
           Math.abs(zoomedPhone.scale - zoomedDesktop.scale) <= 0.02 &&
           Math.abs(zoomedBackDesktop.scale - zoomedDesktop.scale) <= 0.02,
+        desktop_reading_font_px: desktopReadingFontPx,
+        phone_reading_font_px: phoneReadingFontPx,
         boundary_contrast: boundaryContrast,
         desktop_zoom_probe: desktopZoomProbe,
         phone_scroll_probe: phoneScrollProbe,
       };
+    }
+    if (item.key === "architecture" && selectedFlowURL !== undefined) {
+      const architectureURL = await evaluate(tab, "location.href");
+      const focused = new URL(architectureURL);
+      const flow = new URL(selectedFlowURL).searchParams.get("flow");
+      if (!flow) throw new Error("The open flow has no URL key");
+      focused.searchParams.set("diagram", "services");
+      focused.searchParams.set("flow", flow);
+      await navigate(tab, focused.href);
+      const highlighted = ".ui-design-diagram-stage g.node.mdl-highlighted";
+      if ((await until(tab, `document.querySelector(${JSON.stringify(highlighted)}) !== null`)).timed_out) {
+        throw new Error("The selected flow was not highlighted on the services diagram");
+      }
+      const neighbors = await evaluate(tab, `Array.from(
+        document.querySelectorAll(".ui-design-diagram-stage g.node:not(.mdl-highlighted)"),
+        (node) => ({ label: node.querySelector("text[data-field=name]")?.textContent, opacity: getComputedStyle(node).opacity })
+      ).filter((node) => node.label)`);
+      if (neighbors.length === 0 || neighbors.some((node) => node.opacity !== "1")) {
+        throw new Error("An open flow must keep other services readable: " + JSON.stringify(neighbors));
+      }
+      await navigate(tab, architectureURL);
+      if ((await until(tab, item.readyExpr)).timed_out) {
+        throw new Error("The architecture diagram did not restore after checking the highlighted flow");
+      }
     }
     let storyHeadings = null;
     let outlineLevels = null;
@@ -3831,6 +3898,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       if (multiReady.timed_out) {
         throw new Error(`${scenarioName}: multi-service flow in All flows did not render its sequence diagram`);
       }
+      selectedFlowURL = await evaluate(tab, "location.href");
       await waitForPaint(tab);
       const multiMeasured = await measureAndCaptureViewports(
         tab,

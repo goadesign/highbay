@@ -1965,8 +1965,23 @@ async function runDiagramExportScenario(dt, input, facts) {
   if (boundaryContrast.ratio < 4.5) throw new Error("The dark boundary label contrast is " + boundaryContrast.ratio.toFixed(2) + ", below 4.5");
   await navigate(tab, input.origin + "/views?view=architecture&diagram=stock-recheck");
   if ((await until(tab, `new URL(location.href).searchParams.get("diagram") === "stock-recheck" &&
-    document.querySelector('main[data-section="architecture"] .mdl-zoom') !== null`)).timed_out) {
-    throw new Error("The Architecture view did not open the exact evaluated branch");
+    document.querySelector('main[data-section="architecture"] figure[aria-label="Stock changed"] .mdl-zoom') !== null`)).timed_out) {
+    throw new Error("The Architecture view did not open the exact evaluated branch with a readable name");
+  }
+  await evaluate(tab, `document.querySelector(".ui-diagram-head [data-diagram-read]").click(), true`);
+  const readableStep = await evaluate(tab, `(() => {
+    const frame = document.querySelector('.ui-design-diagram-stage').getBoundingClientRect();
+    const step = document.querySelector('.ui-design-diagram-stage g.edge text[data-field=label]');
+    const glyph = step.querySelector('tspan') ?? step;
+    const matrix = glyph.getScreenCTM();
+    const box = step.getBoundingClientRect();
+    return {
+      pixels: Number.parseFloat(getComputedStyle(glyph).fontSize) * Math.hypot(matrix.c, matrix.d),
+      visible: box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom,
+    };
+  })()`);
+  if (!readableStep.visible || readableStep.pixels < 12) {
+    throw new Error("Reading zoom did not make the first sequence step readable in place: " + JSON.stringify(readableStep));
   }
   await navigate(tab, input.origin + "/views?view=document&file=docs%2Fdesign%2Fflows.md&section=stock-changed&format=markdown");
   if ((await until(tab, `document.activeElement?.id === "design-section-stock-changed" &&
