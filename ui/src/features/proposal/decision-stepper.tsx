@@ -124,15 +124,16 @@ export function EarlierDecision({ decisionKey, standing, implemented, onNavigate
   );
 }
 
-// RecordedChoiceLink opens the saved design that supplies the earlier answer.
-function RecordedChoiceLink({ choice, onNavigate }: {
+// RecordedChoiceLink opens the saved design that supplies the earlier agreement.
+function RecordedChoiceLink({ choice, label = `“${choice.summary}”`, onNavigate }: {
   choice: Pick<RecordedQuestionAnswer, "source" | "summary">;
+  label?: string;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return <WorkspaceLink variant="accent" address={{
     kind: "change", id: choice.source.change_id,
     proposal: { revision: choice.source.request_revision, saved: true, design: { kind: "overview" } },
-  }} onNavigate={onNavigate}>“{choice.summary}”</WorkspaceLink>;
+  }} onNavigate={onNavigate}>{label}</WorkspaceLink>;
 }
 
 // formatOptionDetail shows both the option summary and its concrete commitment
@@ -156,7 +157,7 @@ interface DecisionStepperProps {
   onPreview: (option: RevisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, comparisonRevision?: string) => void;
   onSkip?: () => void;
   onBack?: () => void;
   onLeaveRemoval?: () => void;
@@ -199,13 +200,17 @@ export function DecisionStepper({
   }
   if (active.agreedObligations !== undefined) {
     const obligations = active.agreedObligations;
+    // Every item in this step comes from the same agreed revision.
+    const agreed = (obligations.examples[0] ?? obligations.preserved[0]).previous;
     return (
       <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
         <div className="ui-question-card">
           <h2 tabIndex={-1}>{active.text}</h2>
-          <p className="ui-question-current">
+          <p className="ui-question-current" data-agreement-comparison>
             Each item shows the exact words you agreed to. Keep one to have it restored in the
-            next revision, or accept this proposal's version.
+            next revision, or accept this proposal's version.{" "}
+            <RecordedChoiceLink choice={agreed} label="Read agreed design"
+              onNavigate={(address) => onNavigate(address, snapshot.request_revision)} />
           </p>
           {obligations.examples.map((review) => (
             <div className="ui-question-box" key={review.previous.example_id}>

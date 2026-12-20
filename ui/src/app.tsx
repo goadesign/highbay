@@ -200,7 +200,6 @@ function openWorkspace(
       address = next;
       review.syncAddress(next);
     },
-    getSelected: () => selected,
     setSelected: (content) => { selected = content; },
     getMergedDesign: () => currentDesign.state.snapshot,
     clearAnswerHandoff: () => { answerHandoff = undefined; },
@@ -480,9 +479,10 @@ function openWorkspace(
         const members = openBuild?.target_progress?.target.agreements ??
           (openBuild === undefined ? undefined : [openBuild]);
         if (members !== undefined && (addTo === undefined || buildError === undefined)) {
-          navigate(addressForBuildTarget(members), null, addTo === undefined ? {
+          const arrival: ProposalArrival | undefined = addTo === undefined ? {
             kind: "agreed", changeID: agreement.change_id, revision: agreement.request_revision, from: source,
-          } : undefined);
+          } : undefined;
+          navigate(addressForBuildTarget(members), null, { arrival });
         } else {
           const startError = buildError;
           navigate({ kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } });
@@ -551,7 +551,7 @@ function openWorkspace(
         workspace = result.result;
       }
       const arrival = completedProposalArrival(operation, before, next, previousProposal, workspace?.open_build, source);
-      navigate(next, null, arrival);
+      navigate(next, null, { arrival });
     } else {
       if (result.status === 409) await refresh();
       if (address === before && selected?.newerProposal === undefined) proposalError = result.message;

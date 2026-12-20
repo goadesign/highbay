@@ -65,13 +65,16 @@ type (
 
 	// obligationsTargetInput names one seeded proposal for the agreed-obligations scenario.
 	obligationsTargetInput struct {
-		Name     string `json:"name"`
-		ChangeID string `json:"change_id"`
-		Revision string `json:"revision"`
-		Heading  string `json:"heading"`
+		Name           string `json:"name"`
+		ChangeID       string `json:"change_id"`
+		Revision       string `json:"revision"`
+		AgreedRevision string `json:"agreed_revision"`
+		Heading        string `json:"heading"`
 		// AnswerLabel, when set, is the response button the scenario clicks
 		// after capturing the step, then captures the settled step.
 		AnswerLabel string `json:"answer_label,omitempty"`
+		// ReplaceProposal publishes another proposal while the saved agreement is open.
+		ReplaceProposal bool `json:"replace_proposal,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.

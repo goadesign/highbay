@@ -101,12 +101,13 @@ export interface SelectedChangeContent {
   newerProposal?: string;
 }
 
-// ProposalArrival links a completed proposal action to the card the person lands on.
+// ProposalArrival lets a completed action or a history return focus its destination when it renders.
 export type ProposalArrival = {
   changeID: string;
   revision: string;
   from?: DOMRect;
-} & ({ kind: "deferred" | "agreed" } | { kind: "discarded"; title: string; buildStartedAt: string });
+} & ({ kind: "deferred" | "agreed" } | { kind: "discarded"; title: string; buildStartedAt: string } |
+  { kind: "agreement-comparison"; agreedRevision: string });
 
 // completedProposalArrival names a saved deferral or the discard receipt for this Build visit.
 export function completedProposalArrival(

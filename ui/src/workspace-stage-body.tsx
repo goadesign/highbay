@@ -46,6 +46,7 @@ import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
+import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
@@ -144,9 +145,7 @@ export interface WorkspaceStageBodyProps {
   singleServiceKey: string | undefined;
   agents: AgentsController;
   companion: CompanionController;
-  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
-  // onReplaceNavigate navigates by replacing the current history entry; only
-  // the Current design landing resolution uses it.
+  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null, options?: WorkspaceNavigationOptions) => void;
   onReplaceNavigate?: (next: WorkspaceAddress) => void;
   onRefresh: () => Promise<boolean>;
   onRender: () => void;
@@ -879,7 +878,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         walkFlows={walkFlows}
         onWalk={(walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }, selected)}
         designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
-        overviewAddress={next} onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+        overviewAddress={next}
+        onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}
         onOpenChannel={askAboutPendingAnswer}
         onOpenUpdate={(id) => companion.showDesignUpdates(changeID, id)}
         disabled={proposalDisabled}
