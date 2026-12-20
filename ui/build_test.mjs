@@ -17735,6 +17735,40 @@ test("a design check location opens its document at the section the view shows f
     "in the edited text the same id names another section, which is why the link drops it");
 });
 
+test("repository Markdown fragments open the exact rendered heading or a unique compatible anchor", () => {
+  const { headingIDs, resolveDocumentSection } = bundleForTest("src/ui/document-sections.ts");
+  const nextID = headingIDs();
+  const headings = ["Publish & verify", "Retries / recovery", "Publish & verify", "HTTP 202", "Publish---verify"]
+    .map((label) => ({ id: nextID(label), label }));
+  assert.deepEqual(headings.map(({ id }) => id), [
+    "publish-verify", "retries-recovery", "publish-verify-1", "http-202", "publish---verify",
+  ]);
+
+  for (const [fragment, expected] of [
+    ["publish-verify", "publish-verify"],
+    ["retries--recovery", "retries-recovery"],
+    ["publish--verify", "publish-verify"],
+    ["publish--verify-1", "publish-verify-1"],
+    ["publish---verify", "publish---verify"],
+    ["http-202", "http-202"],
+    ["http", undefined],
+    ["http-2", undefined],
+    ["publish--verify-2", undefined],
+    ["retries-recover", undefined],
+  ]) {
+    assert.equal(resolveDocumentSection(headings, fragment), expected, fragment);
+  }
+
+  const collisionID = headingIDs();
+  const collision = ["Publish & verify", "Publish--verify", "Publish & verify"]
+    .map((label) => ({ id: collisionID(label), label }));
+  assert.equal(resolveDocumentSection(collision, "publish--verify"), "publish--verify",
+    "an exact rendered ID wins when it also names a compatible anchor on another heading");
+  assert.equal(resolveDocumentSection(collision, "publish--verify-1"), "publish--verify",
+    "a compatible suffix follows the document order of headings that produce the same anchor");
+  assert.equal(resolveDocumentSection(collision, "publish--verify-2"), "publish-verify-1");
+});
+
 test("Check again on a blocked commit says so once its own read still finds the blocker", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
