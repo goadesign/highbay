@@ -1,7 +1,7 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
 import React, { useId, useState } from "react";
 import {
-  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, Stage, StageLead, StageRail,
+  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -225,12 +225,7 @@ export function BriefView({
           : "Ready to start design"
       : hasDesign
         ? direction !== undefined ? "What the design covers" : "Your request"
-        : direction !== undefined
-          ? "What the proposal will cover"
-          : architectNeedsStart ? "Your request"
-          : architectStopped || showManualRetry
-            ? "Your request is saved"
-            : "Designing your request");
+        : direction !== undefined ? "What the proposal will cover" : "Your request");
 
   function rowNoteFor(target: CorrectionTarget): DesignNoteDraft | null {
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
@@ -332,8 +327,6 @@ export function BriefView({
             View earlier test results
           </LinkButton>
         ) : null}
-        {offline || (waitingOnAdoption && direction === undefined) || hasDesign
-          ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {hasDesign && onNavigate !== undefined ? (
           <div className="workspace-actions">
             <WorkspaceLink variant="accent" address={designAddress} onNavigate={onNavigate}>

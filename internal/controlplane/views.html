@@ -2392,29 +2392,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-bottom: 1px solid var(--border);
     background: var(--surface);
   }
-  .workspace-journey,
-  .ui-design-stages {
+  .workspace-journey {
     list-style: none;
     color: var(--faint);
     font-size: 13px;
-  }
-  .workspace-journey {
     flex: none;
     justify-content: center;
     gap: 22px;
     white-space: nowrap;
   }
-  .workspace-journey li,
-  .ui-design-stages li {
+  .workspace-journey li {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     height: 28px;
     padding: 0 11px;
     border-radius: var(--r-pill);
-  }
-  .workspace-journey li {
-    position: relative;
   }
   .workspace-journey li:has(> .workspace-link) {
     padding: 0;
@@ -2449,12 +2443,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     height: 1px;
     background: var(--border-strong);
   }
-  .workspace-journey li[data-done=true],
-  .ui-design-stages li[data-done=true] {
+  .workspace-journey li[data-done=true] {
     color: var(--muted);
   }
-  .workspace-journey li .icon,
-  .ui-design-stages li .icon {
+  .workspace-journey li .icon {
     width: 13px;
     height: 13px;
     color: var(--success);
@@ -2466,19 +2458,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-journey li[data-attention=true][data-current=true] {
     background: var(--warning-soft);
   }
-  .workspace-journey [aria-current],
-  .ui-design-stages [aria-current] {
+  .workspace-journey [aria-current] {
     color: var(--text);
     background: var(--surface-2);
     font-weight: 600;
-  }
-  .ui-design-stages {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    padding: 0;
-    margin: 0;
   }
   .workspace-nav {
     flex: none;
@@ -91950,14 +91933,7 @@ path: kind === "example" ? { kind: "example", key: child } : void 0
 return kind === "step" ? { reference: "".concat(reference, "\nStep key: ").concat(child), quotation: subject } : kind === "assumption" ? { reference: "".concat(reference, "\nAssumption on step: ").concat(child), quotation: target[3] } : { reference, quotation: subject };
 }
 
-var import_jsx_runtime38 = __toESM(require_jsx_runtime()), designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"];
-function Stage({ current }) {
-let currentIndex = designStages.indexOf(current);
-return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("ol", { className: "ui-design-stages", "aria-label": "Design stages", children: designStages.map((stage, index2) => /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("li", { "data-done": index2 < currentIndex || void 0, "aria-current": stage === current ? "step" : void 0, children: [
-index2 < currentIndex ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Icon, { name: "check" }) : null,
-stage
-] }, stage)) });
-}
+var import_jsx_runtime38 = __toESM(require_jsx_runtime());
 function Ledger({ label, children }) {
 return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("ul", { className: "ui-ledger", "aria-label": label, children });
 }
@@ -128284,7 +128260,7 @@ showHeading: blockedByTests || underway !== void 0 || repairLeads
 ] }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || canStartSaved && (startingBaseline || notice !== void 0), requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "The Architect read this request. Start the Architect to continue." }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
-] }) : settledRepair !== void 0 ? null : architectWork ?? (commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !read) || landedMigrationReady && canStartSaved ? null : showSavedStatus ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : architectNeedsStart ? "Your request" : architectStopped || showManualRetry ? "Your request is saved" : "Designing your request");
+] }) : settledRepair !== void 0 ? null : architectWork ?? (commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !read) || landedMigrationReady && canStartSaved ? null : showSavedStatus ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : "Your request");
 function rowNoteFor(target) {
 return version2 === void 0 ? null : rowCorrection(activeNote, brief.change_id, version2, target);
 }
@@ -128386,7 +128362,6 @@ onClick: (event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseli
 children: "View earlier test results"
 }
 ) : null,
-offline || waitingOnAdoption && direction === void 0 || hasDesign ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Stage, { current: direction === void 0 ? "Outcomes" : "Flows" }),
 hasDesign && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress, onNavigate, children: [
 "Open design ",
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Icon, { name: "arrow" })

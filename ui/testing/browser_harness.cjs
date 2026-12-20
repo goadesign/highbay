@@ -2291,7 +2291,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   const canLaunch = await until(tab, "!document.querySelector('[data-brief-form] button[type=submit]').disabled");
   if (canLaunch.timed_out) throw new Error("Installed agent discovery did not enable Start designing");
   await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
-  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Designing your request' && location.search.startsWith('?change=')");
+  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Your request' && location.search.startsWith('?change=')");
   const savedHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
   await checkFirstManagedTurnRecovery(tab, input);
@@ -3766,7 +3766,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
   const autoSent = await until(tab,
-    `document.querySelector('main h1')?.textContent === 'Designing your request' &&
+    `document.querySelector('main h1')?.textContent === 'Your request' &&
       (document.querySelector('main .architect-work')?.innerText.includes('Your request is waiting to be opened') ||
         document.querySelector('main .stage-subtitle')?.innerText.includes('Sent to the Architect'))`);
   if (autoSent.timed_out) {
@@ -4522,7 +4522,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await evaluate(tab, `Array.from(document.querySelectorAll('main .brief-delivery button'))
     .find((button) => button.textContent.trim() === 'Start designing')?.click()`);
   const started = `location.href === ${JSON.stringify(savedAddress)} && (${savedWords}) &&
-    document.querySelector('main h1')?.textContent === 'Designing your request' &&
+    document.querySelector('main h1')?.textContent === 'Your request' &&
     document.querySelector('[aria-label="Submitted request"] .brief-scope code')?.textContent === ${JSON.stringify(candidateCommit.slice(0, 7))}`;
   if ((await until(tab, started)).timed_out) {
     throw new Error("Start designing did not resume the saved request on the repaired commit: " +

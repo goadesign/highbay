@@ -246,7 +246,6 @@ To review the real UI interactively without LLMs or Docker, run:
 | `CheckLogText` | Show all received check output in one continuous reading region. Defer layout of offscreen sections and highlight matches across section boundaries. |
 | `tokenizeSource` | Split Go source into lines of comment, string, number, keyword, and identifier tokens with their byte columns. |
 | `patchLines` | Read unified diff text, a whole patch or one file's hunks, into `SourceCode` lines with each line's role. Lines inside a hunk are read by the hunk header's line counts, never by their text, so an added line that reads `+++ b/x` keeps its mark and no hunk line is taken for a file header. |
-| `Stage` | Show where the Architect is in the design. |
 | `Ledger`, `LedgerRow`, `RowRequest` | List design items inside an elevated card and open an inline correction request directly beneath a row. |
 | `EarlierCorrectionDrafts` | Show saved correction text from an earlier version or an unknown row so the person can copy it into an addressed correction. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
