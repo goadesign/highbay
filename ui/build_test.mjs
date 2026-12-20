@@ -5360,7 +5360,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
-    export { createReviewOpenState } from "./src/domain/journey.ts";
+    export { createReviewOpenState } from "./src/workspace-review.ts";
     export { computeCenteredZoomLayout, computeDiagramFit } from "./src/ui/diagram-layout.ts";
     export { QuestionCard } from "./src/ui/design-review.tsx";
     export { default as React } from "react";
@@ -5759,18 +5759,53 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(reviewRailHtml.includes('data-place="rail"'), reviewRailHtml);
   assert.ok(reviewRailHtml.includes("Release the copy first"), reviewRailHtml);
   assert.ok(reviewRailHtml.includes("1 review fix"), reviewRailHtml);
+  const mixedReview = {
+    ...proposalSnapshot,
+    skeptic_findings: [
+      {
+        id: "f-release", title: "Release the copy first",
+        skeptic_view: "If sending the notice fails, the copy stays held.",
+        rechecks: [{ outcome: "passed", observation: "Loans releases the copy first." }],
+      },
+      {
+        id: "f-expiry", title: "Specify when the hold ends",
+        skeptic_view: "The expiration time is unclear.", rechecks: [],
+      },
+    ],
+  };
+  for (const decisionKey of [undefined, "q1"]) {
+    const reviewed = renderToStaticMarkup(React.createElement(ProposalView, {
+      ...proposalBaseProps, decisionKey, reviewOpen: true, snapshot: mixedReview,
+    }));
+    assertAppearsBefore(reviewed, "2 review findings", "First question?",
+      "Both proposal entry points offer the full review before the question");
+    assert.equal([...reviewed.matchAll(/>2 review findings<\/button>/g)].length, 1);
+    assert.match(reviewed, /1 review fix[\s\S]*Loans releases the copy first\./);
+    assert.match(reviewed, /Open findings[\s\S]*Specify when the hold ends/);
+  }
+  assert.doesNotMatch(restingHtml, /\d+ review findings?/);
   // The record survives gaining a revision annotation (a deep link opened
   // without one, then an in-app navigation naming it) and closes on a
   // real revision or change switch.
-  const reviewState = createReviewOpenState({ kind: "change", id: "chg-1", proposal: {} }, () => {});
-  reviewState.toggle();
-  reviewState.syncAddress({ kind: "change", id: "chg-1", proposal: { revision: "r2" } });
-  assert.equal(reviewState.open, true, "gaining a revision keeps the record open");
-  reviewState.syncAddress({ kind: "change", id: "chg-1", proposal: { revision: "r3" } });
-  assert.equal(reviewState.open, false, "a new revision closes the record");
-  reviewState.toggle();
-  reviewState.syncAddress({ kind: "change", id: "chg-2", proposal: { revision: "r3" } });
-  assert.equal(reviewState.open, false, "a new change closes the record");
+  const reviewState = createReviewOpenState(() => {});
+  const liveAddress = { kind: "change", id: "chg-1" };
+  const firstDesign = { brief: { change_id: "chg-1" }, design: { snapshot: { request_revision: "r1" } } };
+  const newDesign = { ...firstDesign, design: { snapshot: { request_revision: "r2" } } };
+  const architecture = { ...liveAddress, proposal: { revision: "r1", design: { kind: "architecture" } } };
+  reviewState.forSelection(liveAddress, firstDesign, false).onToggleReview();
+  assert.equal(reviewState.forSelection(architecture, null, false).reviewOpen, true,
+    "a revision annotation for the same design keeps its review open");
+  assert.equal(reviewState.forSelection(liveAddress, newDesign, false).reviewOpen, false,
+    "a refresh closes the record when a bare link loads a newer revision");
+  assert.equal(reviewState.forSelection(architecture, firstDesign, false).reviewOpen, false,
+    "returning to the original revision does not reopen its record");
+  reviewState.forSelection(liveAddress, firstDesign, false).onToggleReview();
+  const olderAgreement = { ...liveAddress, proposal: { revision: "r0", saved: true } };
+  assert.equal(reviewState.forSelection(olderAgreement, null, false).reviewOpen, false,
+    "opening an older agreement closes the proposal record");
+  reviewState.forSelection(liveAddress, firstDesign, false).onToggleReview();
+  assert.equal(reviewState.forSelection(liveAddress, firstDesign, true).reviewOpen, false,
+    "leaving Design closes the review even when Build shows the same change");
   // A pane docked over the canvas insets the fit centre by half the pane
   // width without changing scale: the diagram pans left, never shrinks.
   // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
@@ -7768,8 +7803,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(reviewHtml.includes('data-layout="overview"') && reviewHtml.includes('class="proposal-split-body"'),
     "ProposalView lifts DesignStudioHeader into the shared overview frame above the split columns");
   assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("1 item being addressed") &&
-    reviewHtml.includes(">Open review record<") && !reviewHtml.includes(">Show details<"),
-    "ProposalView renders calm Independent review summary with labeled Open review record action (no in-place expander, Rule 13)");
+    reviewHtml.includes(">1 review finding<") && !reviewHtml.includes(">Show details<"),
+    "The repair summary remains visible alongside the proposal's review finding action");
 
   const [linkedDecision] = snap.decisions;
   const questionFlows = [{ ...snap.flows[0], key: "unrelated", title: "Review refunds" }, ...snap.flows];

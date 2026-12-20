@@ -18,7 +18,7 @@ import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  addressFromURL, changeRevisionKey, createReviewOpenState, workspaceURL,
+  addressFromURL, changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
@@ -31,6 +31,7 @@ import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
+import { createReviewOpenState } from "./workspace-review";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
   collectPendingConfirmations, completedProposalArrival,
@@ -95,7 +96,7 @@ function openWorkspace(
   status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
 ): SessionControllerHost {
   let address = addressFromURL(window.location.search);
-  const review = createReviewOpenState(address, render);
+  const review = createReviewOpenState(render);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
   let buildDetails: ChangeBuild["build"] | null = null;
@@ -198,7 +199,6 @@ function openWorkspace(
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
       adoption.followAddress(workspaceURL(address), workspaceURL(next));
       address = next;
-      review.syncAddress(next);
     },
     getSelected: () => selected,
     setSelected: (content) => { selected = content; },
@@ -826,7 +826,7 @@ function openWorkspace(
         )}
           <WorkspaceStageBody
             draftScope={draftScope}
-          reviewOpen={review.open} onToggleReview={review.toggle} proposalArrival={proposalArrival}
+          {...review.forSelection(address, selected, showBuild)} proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,
             onDismiss: () => { mergeNotice = undefined; render(); },

@@ -5723,13 +5723,14 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await setViewportAndTheme(tab, viewports[0], themes[0]);
     const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
     await waitForRenderedVersion(tab, origin, "the reviewed proposal");
+    const reviewAction = 'Array.from(document.querySelectorAll("main button")).find(button => button.textContent.trim() === "2 review findings")';
     if (captureDir !== "") {
       // The scripted Skeptic recorded a checked finding and a kept
       // dissent on this proposal; open its review record beside the
       // focused question and capture the pane at every size and theme.
-      const reviewOffered = await until(tab, `Array.from(document.querySelectorAll("main button")).some((el) => el.innerText.trim() === "Review record")`);
-      if (reviewOffered.timed_out) throw new Error("answer-receipt: the reviewed proposal offers no Review record link");
-      await evaluate(tab, `Array.from(document.querySelectorAll("main button")).find((el) => el.innerText.trim() === "Review record")?.click(), true`);
+      const reviewOffered = await until(tab, `Boolean(${reviewAction})`);
+      if (reviewOffered.timed_out) throw new Error("answer-receipt: the proposal header did not offer both saved findings");
+      await evaluate(tab, `${reviewAction}.click(), true`);
       if ((await until(tab, "document.querySelector('.dp') !== null")).timed_out) {
         throw new Error("answer-receipt: the review pane did not open beside the proposal");
       }
@@ -5843,6 +5844,17 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
           if (ready.timed_out) throw new Error("answer-receipt: the Work question link did not render");
           await evaluate(reader, `${link}.click()`);
         }
+        // Check the arrival position before the existing choice check scrolls the answer into view.
+        const reviewVisible = await until(reader, `(() => {
+          const button = ${reviewAction};
+          if (!button) return false;
+          const rect = button.getBoundingClientRect();
+          const hit = document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+          return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight &&
+            button.contains(hit);
+        })()`);
+        if (reviewVisible.timed_out) throw new Error(`answer-receipt: the findings action was clipped at ${viewport.height}px from ${entry}`);
+        await takePicture("findings-" + entry);
         await checkQuestionArrival(reader, `${entry} at ${viewport.height}px`, false);
         await takePicture(entry);
       }
@@ -5861,6 +5873,24 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       if (!remainedOpen) throw new Error("answer-receipt: editing the same question folded Activity a second time");
       const exactQuestion = await evaluate(reader, 'document.querySelector("[data-activity-question]")?.dataset.activityQuestion');
       if (!exactQuestion) throw new Error("answer-receipt: the open question had no revision identity");
+      if ((await until(reader, `Boolean(${reviewAction})`)).timed_out) {
+        throw new Error("answer-receipt: the focused question did not offer both saved findings");
+      }
+      await evaluate(reader, `${reviewAction}.click(), true`);
+      const reviewOpened = await until(reader, `document.activeElement?.textContent === "Independent review" &&
+        document.activeElement.closest('.dp')?.textContent.includes("Unclaimed reservations expire") &&
+        document.activeElement.closest('.dp')?.textContent.includes("Staff approval for every reservation")`);
+      if (reviewOpened.timed_out) throw new Error("answer-receipt: the focused question did not open the saved review");
+      if (captureDir) {
+        await waitForFiniteAnimations(reader, "document.getAnimations().filter(a => a.timeline instanceof DocumentTimeline)",
+          `focused review at ${viewport.height}px`);
+      }
+      await takePicture("focused-review");
+      await evaluate(reader, 'document.querySelector(".dp .dp-back").click(), true');
+      const reviewClosed = await until(reader, `document.activeElement === ${reviewAction} &&
+        document.querySelector(".ui-question-card textarea")?.value === "Keep the hold through closing time." &&
+        document.querySelector("[data-activity-question]")?.dataset.activityQuestion === ${JSON.stringify(exactQuestion)}`);
+      if (reviewClosed.timed_out) throw new Error("answer-receipt: Back did not restore the review action and answer draft");
       await holdProposalOverviews(reader, state.change_id);
       try {
         await evaluate(reader, `window.__proposalOverviewHold.arm();
@@ -6000,16 +6030,17 @@ async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
   // of resurrecting the answers pane under it.
   await openOverview("the first visit");
   await openAnswers("the first visit");
-  if ((await until(tab, `Array.from(document.querySelectorAll("main button")).some((el) => el.innerText.trim() === "Review record")`)).timed_out) {
-    throw new Error("answer-receipt: the finalized proposal offers no Review record link");
+  const reviewAction = 'Array.from(document.querySelectorAll("main button")).find(button => /^\\d+ review findings?$/.test(button.textContent.trim()))';
+  if ((await until(tab, `Boolean(${reviewAction})`)).timed_out) {
+    throw new Error("answer-receipt: the finalized proposal offers no review findings action");
   }
-  await evaluate(tab, `Array.from(document.querySelectorAll("main button")).find((el) => el.innerText.trim() === "Review record")?.click(), true`);
+  await evaluate(tab, `${reviewAction}.click(), true`);
   if ((await until(tab, "document.querySelector('.dp[data-place=\"rail\"] h2')?.textContent.includes('Independent review')")).timed_out) {
     throw new Error("answer-receipt: the review record did not replace the answers pane");
   }
   await evaluate(tab, `document.querySelector('.dp [aria-label="Close Independent review"]')?.click(), true`);
-  if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
-    throw new Error("answer-receipt: closing the review reopened the answers pane instead of the rail");
+  if ((await until(tab, `document.querySelector('.dp') === null && document.activeElement === ${reviewAction}`)).timed_out) {
+    throw new Error("answer-receipt: closing the review did not return focus to the proposal action");
   }
   if ((await evaluate(tab, `(${opener})?.getAttribute('aria-pressed')`)) !== "false") {
     throw new Error("answer-receipt: the answers link stayed pressed after the review opened over it");

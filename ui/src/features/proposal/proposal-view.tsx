@@ -126,11 +126,9 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
             : "The independent review has yet to report on this proposal."}
         </p>
       )}
-      {fixFindings.length === 0 && openFindings.length === 0 ? null : <>
+      {fixFindings.length === 0 ? null : <>
         <p className="dp-group">
-          {openFindings.length === 0
-            ? `${fixFindings.length} review ${fixFindings.length === 1 ? "fix" : "fixes"}`
-            : "Review fixes"}
+          {fixFindings.length} review {fixFindings.length === 1 ? "fix" : "fixes"}
         </p>
         {fixFindings.map((item) => (
           <article className="dp-entry" key={item.id}>
@@ -146,6 +144,9 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
             )}
           </article>
         ))}
+      </>}
+      {openFindings.length === 0 ? null : <>
+        <p className="dp-group">Open findings</p>
         {openFindings.map((item) => (
           <article className="dp-entry" key={item.id}>{reviewHead(item)}</article>
         ))}
@@ -206,6 +207,7 @@ export function ProposalView({
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
   const [detail, setDetail] = useState<"request" | "answers" | "assumptions" | "checks">();
+  const reviewOpener = useRef<HTMLButtonElement>(null);
   const toggleDetail = (kind: NonNullable<typeof detail>) => {
     if (reviewOpen) onToggleReview();
     setDetail((current) => current === kind ? undefined : kind);
@@ -213,8 +215,11 @@ export function ProposalView({
   // Opening the review record clears the local detail, so closing the
   // review returns to the rail instead of resurrecting the detail that
   // was open under it. Closing the review leaves detail alone.
-  const toggleReview = () => {
-    if (!reviewOpen) setDetail(undefined);
+  const toggleReview = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!reviewOpen) {
+      reviewOpener.current = event.currentTarget;
+      setDetail(undefined);
+    }
     onToggleReview();
   };
   const [flowKey, setFlowKey] = useState<string>();
@@ -240,8 +245,12 @@ export function ProposalView({
   const repairIDs = new Set(snapshot.agreement?.blockers
     .filter((item) => item.kind === "defect").map((item) => item.target_key));
   const repairs = findings.filter((item) => repairIDs.has(item.id));
-  const fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === undefined
-    && item.rechecks.at(-1)?.outcome === "passed").length;
+  const reviewAction = findings.length === 0 ? undefined : (
+    <LinkButton key={revision.request_revision} variant="text" aria-pressed={reviewOpen} onClick={toggleReview}>
+      {findings.length} review {findings.length === 1 ? "finding" : "findings"}
+    </LinkButton>
+  );
+  const focusedReview = decisionKey === undefined ? undefined : reviewAction;
   const editScope = JSON.stringify([revision.request_revision, receipt]);
   const openEdit = answerEdit?.scope === editScope ? answerEdit : undefined;
   const editingAnswer = openEdit?.key;
@@ -492,13 +501,6 @@ export function ProposalView({
       </LinkButton>,
     );
   }
-  if (findings.length > 0) {
-    metadataItems.push(
-      <LinkButton key="review" variant="text" aria-pressed={reviewOpen} onClick={() => toggleReview()}>
-        {fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : `${fixes} review fixes`}
-      </LinkButton>,
-    );
-  }
   if (privateSources !== undefined && privateSources !== null) {
     metadataItems.push(<React.Fragment key="sources">{privateSources}</React.Fragment>);
   }
@@ -524,7 +526,8 @@ export function ProposalView({
     }
     if (reviewOpen) {
       return (
-        <DetailPane place="rail" title="Independent review" returnTo={returnTo}
+        <DetailPane key="review" place="rail" title="Independent review" returnTo={returnTo}
+          returnFocusTo={reviewOpener.current ?? undefined}
           sub={findings.length > 0 ? "Reviewed by the Skeptic" : undefined} onClose={onToggleReview}>
           <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={(key) => { onToggleReview(); onDecision(key); }} />
         </DetailPane>
@@ -625,10 +628,11 @@ export function ProposalView({
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />
     {removedAnswers.map((draft) => <UnsentAnswer key={draft.key} draft={draft} disabled={disabled} onSend={onSendUnsentAnswer} />)}
-    {openCurrent === undefined && readAgreed === undefined ? null : (
+    {openCurrent === undefined && readAgreed === undefined && focusedReview === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
         {readAgreed === undefined ? null : <LinkButton variant="text" onClick={readAgreed}>Read agreed design</LinkButton>}
+        {focusedReview}
       </div>
     )}
     {changedDocs.length === 0 ? null : <div className="workspace-actions">
@@ -722,8 +726,13 @@ export function ProposalView({
       onNavigate={onNavigate}
       notices={statusNotices}
       titleAction={walkHeader ? submittedRequest : undefined}
-      actions={architectSummary === undefined && designUpdatesAction === undefined ? undefined : (
-        <div className="proposal-header-tools">{architectSummary}{designUpdatesAction}</div>
+      actions={architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
+        <div className="proposal-header-tools">
+          {architectSummary}
+          {reviewAction === undefined && designUpdatesAction === undefined ? null : (
+            <div className="workspace-actions">{reviewAction}{designUpdatesAction}</div>
+          )}
+        </div>
       )}
     />
   );
@@ -782,16 +791,11 @@ export function ProposalView({
           ) : null}
           {repairs.length > 0 ? (
             <section className="review-summary" aria-label="Independent review">
-              <div className="review-summary-head">
-                <div className="review-summary-title">
-                  <h2>Independent review</h2>
-                  <Badge variant="warning">
-                    {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
-                  </Badge>
-                </div>
-                <Button variant="ghost" aria-pressed={reviewOpen} onClick={() => toggleReview()}>
-                  Open review record
-                </Button>
+              <div className="review-summary-title">
+                <h2>Independent review</h2>
+                <Badge variant="warning">
+                  {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
+                </Badge>
               </div>
               <p className="overview-status">
                 The independent reviewer noted {repairs.length === 1 ? "one area" : `${repairs.length} areas`} the Architect is refining before agreement opens.

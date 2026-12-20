@@ -5794,13 +5794,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .proposal-header-tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
+  }
+  .proposal-header-tools > .workspace-actions {
+    flex: none;
+    max-inline-size: 100%;
   }
   .architect-work-summary {
     display: none;
     min-inline-size: 0;
-    flex: 1 1 auto;
+    flex: 1 1 8ch;
     margin: 0;
     color: var(--muted);
     font-size: 12.5px;
@@ -5814,9 +5819,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       justify-content: space-between;
       min-inline-size: 0;
       inline-size: 100%;
-    }
-    .proposal-header-tools > .ui-button {
-      flex: none;
     }
     .architect-work-summary {
       display: grid;
@@ -6076,13 +6078,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
     background: var(--surface);
-  }
-  .review-summary-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s2);
   }
   .review-summary-title {
     display: flex;
@@ -46750,27 +46745,6 @@ path,
 tick: Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
 sequence: query.get("diagram") === "sequence" ? !0 : void 0
 };
-}
-function createReviewOpenState(initial, onChange) {
-let open2 = !1, place = reviewPlaceOf(initial), revision = reviewRevisionOf(initial);
-return {
-get open() {
-return open2;
-},
-toggle: () => {
-open2 = !open2, onChange();
-},
-syncAddress: (address) => {
-let nextPlace = reviewPlaceOf(address), nextRevision = reviewRevisionOf(address);
-(nextPlace !== place || nextRevision !== void 0 && revision !== void 0 && nextRevision !== revision) && (open2 = !1), place = nextPlace, nextRevision !== void 0 && (revision = nextRevision);
-}
-};
-}
-function reviewPlaceOf(address) {
-return address.kind === "change" ? "change:".concat(address.id) : address.kind;
-}
-function reviewRevisionOf(address) {
-return address.kind === "change" ? address.proposal?.revision : void 0;
 }
 
 var import_jsx_runtime31 = __toESM(require_jsx_runtime()), stages = ["Discover", "Design", "Build", "Validate"];
@@ -126320,8 +126294,12 @@ renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
 findings.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "dp-lead", children: snapshot.skeptic_status === "reviewed" ? "The Skeptic reviewed this proposal and found no issues." : "The independent review has yet to report on this proposal." }),
-fixFindings.length === 0 && openFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "dp-group", children: openFindings.length === 0 ? "".concat(fixFindings.length, " review ").concat(fixFindings.length === 1 ? "fix" : "fixes") : "Review fixes" }),
+fixFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("p", { className: "dp-group", children: [
+fixFindings.length,
+" review ",
+fixFindings.length === 1 ? "fix" : "fixes"
+] }),
 fixFindings.map((item) => /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("article", { className: "dp-entry", children: [
 reviewHead(item),
 item.rechecks.map((check2, index2) => /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("p", { className: "dp-now", children: [
@@ -126329,7 +126307,10 @@ item.rechecks.map((check2, index2) => /* @__PURE__ */ (0, import_jsx_runtime81.j
 renderMessageMarkdown(check2.observation, { softBreak: "space" })
 ] }, index2)),
 item.kept_as_designed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "dp-note", children: renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" }) })
-] }, item.id)),
+] }, item.id))
+] }),
+openFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "dp-group", children: "Open findings" }),
 openFindings.map((item) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("article", { className: "dp-entry", children: reviewHead(item) }, item.id))
 ] }),
 settledFindings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
@@ -126406,11 +126387,15 @@ onDraftNote,
 onCancelNote,
 onSendNote
 }) {
-let [declining, setDeclining] = (0, import_react54.useState)(!1), [detail, setDetail] = (0, import_react54.useState)(), toggleDetail = (kind) => {
+let [declining, setDeclining] = (0, import_react54.useState)(!1), [detail, setDetail] = (0, import_react54.useState)(), reviewOpener = (0, import_react54.useRef)(null), toggleDetail = (kind) => {
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
-}, toggleReview = () => {
-reviewOpen || setDetail(void 0), onToggleReview();
-}, [flowKey, setFlowKey] = (0, import_react54.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react54.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react54.useState)(), [preview, setPreview] = (0, import_react54.useState)(), previewTriggerRef = (0, import_react54.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
+}, toggleReview = (event) => {
+reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), onToggleReview();
+}, [flowKey, setFlowKey] = (0, import_react54.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react54.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react54.useState)(), [preview, setPreview] = (0, import_react54.useState)(), previewTriggerRef = (0, import_react54.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
+findings.length,
+" review ",
+findings.length === 1 ? "finding" : "findings"
+] }, revision.request_revision), focusedReview = decisionKey === void 0 ? void 0 : reviewAction, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), flow = snapshot.flows.find((item) => item.key === flowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
@@ -126565,8 +126550,6 @@ onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "answers", onClick: () => toggleDetail("answers"), children: earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : "".concat(answered.length, " answers") }, "answers")
 ), assumptions.length > 0 && metadataItems.push(
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "assumptions", onClick: () => toggleDetail("assumptions"), children: assumptions.length === 1 ? "1 assumption" : "".concat(assumptions.length, " assumptions") }, "assumptions")
-), findings.length > 0 && metadataItems.push(
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: () => toggleReview(), children: fixes === 0 ? "Review record" : fixes === 1 ? "1 review fix" : "".concat(fixes, " review fixes") }, "review")
 ), privateSources != null && metadataItems.push(/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(import_react54.default.Fragment, { children: privateSources }, "sources"));
 let declineDialog = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ModalDialog,
@@ -126599,12 +126582,14 @@ DetailPane,
 place: "rail",
 title: "Independent review",
 returnTo,
+returnFocusTo: reviewOpener.current ?? void 0,
 sub: findings.length > 0 ? "Reviewed by the Skeptic" : void 0,
 onClose: onToggleReview,
 children: /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ReviewRecordContent, { snapshot, onOpenLinkedQuestion: (key) => {
 onToggleReview(), onDecision(key);
 } })
-}
+},
+"review"
 );
 if (detail === "answers")
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(
@@ -126709,9 +126694,10 @@ snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className:
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID, current: version2 }, changeID),
 removedAnswers.map((draft2) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(UnsentAnswer, { draft: draft2, disabled, onSend: onSendUnsentAnswer }, draft2.key)),
-openCurrent === void 0 && readAgreed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
+openCurrent === void 0 && readAgreed === void 0 && focusedReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
 openCurrent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "secondary", onClick: openCurrent.open, children: openCurrent.label }),
-readAgreed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", onClick: readAgreed, children: "Read agreed design" })
+readAgreed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", onClick: readAgreed, children: "Read agreed design" }),
+focusedReview
 ] }),
 changedDocs.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("span", { children: "Changed documents" }),
@@ -126793,9 +126779,12 @@ designAddress,
 onNavigate,
 notices: statusNotices,
 titleAction: walkHeader ? submittedRequest : void 0,
-actions: architectSummary === void 0 && designUpdatesAction === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-header-tools", children: [
+actions: architectSummary === void 0 && designUpdatesAction === void 0 && reviewAction === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-header-tools", children: [
 architectSummary,
+reviewAction === void 0 && designUpdatesAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
+reviewAction,
 designUpdatesAction
+] })
 ] })
 }
 );
@@ -126839,12 +126828,9 @@ architectPending.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("se
 onOpenChannel !== void 0 && (receiptUpdate?.status.state !== "pending" || nextQuestion !== void 0) && architectPending.some((item) => item.waiting) ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null
 ] }) : null,
 repairs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "review-summary", "aria-label": "Independent review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "review-summary-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "review-summary-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: "Independent review" }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Badge, { variant: "warning", children: repairs.length === 1 ? "1 item being addressed" : "".concat(repairs.length, " items being addressed") })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", "aria-pressed": reviewOpen, onClick: () => toggleReview(), children: "Open review record" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("p", { className: "overview-status", children: [
 "The independent reviewer noted ",
@@ -128052,6 +128038,21 @@ onDismissQuestion: (questionID) => void agents.dismissQuestion(questionID),
 onRetry: onRefresh
 }
 );
+}
+
+function createReviewOpenState(onChange) {
+let opened;
+return {
+forSelection(address, selected, showBuild) {
+let change = !showBuild && address.kind === "change" && !address.discover ? address : void 0, loaded = change !== void 0 && selected?.brief.change_id === change.id ? selected.design?.snapshot.request_revision ?? selected.earlierDesign?.request_revision : void 0, revision = loaded ?? change?.proposal?.revision;
+return opened !== void 0 && (change?.id !== opened.change_id || revision !== void 0 && revision !== opened.request_revision) && (opened = void 0), {
+reviewOpen: opened !== void 0,
+onToggleReview: () => {
+change === void 0 || loaded === void 0 || (opened = opened === void 0 ? { change_id: change.id, request_revision: loaded } : void 0, onChange());
+}
+};
+}
+};
 }
 
 var updateDeadlineMS = 3e4;
@@ -133814,7 +133815,7 @@ link !== null && sessionCtrl.signIn(link);
 }), viewRoot.render(/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "workspace-status", children: "Opening Highbay\u2026" })), sessionCtrl.signIn(readLink());
 }
 function openWorkspace(sessionCtrl, draftScope, root, view, status, viewRoot, notices) {
-let address = addressFromURL(window.location.search), review = createReviewOpenState(address, render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, buildPending = !1, buildError, buildStartFailure, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, verdictSetAside, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), canAct = () => sessionCtrl.isActive() && !reconnecting, adoption = createAdoptionController({
+let address = addressFromURL(window.location.search), review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, buildPending = !1, buildError, buildStartFailure, buildOutcome, buildToPause, verdictRead = null, verdictError = null, verdictActionError, verdictPending = !1, verdictSetAside, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), canAct = () => sessionCtrl.isActive() && !reconnecting, adoption = createAdoptionController({
 request,
 refresh: () => refresh(!1, "workspace"),
 render,
@@ -133883,7 +133884,7 @@ return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.d
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
-currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next, review.syncAddress(next);
+currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next;
 },
 getSelected: () => selected,
 setSelected: (content) => {
@@ -134289,8 +134290,7 @@ proposalError === null || address.kind !== "change" || address.proposal?.walk ==
 WorkspaceStageBody,
 {
 draftScope,
-reviewOpen: review.open,
-onToggleReview: review.toggle,
+...review.forSelection(address, selected, showBuild),
 proposalArrival,
 mergeNotice: mergeNotice === void 0 ? void 0 : {
 ...mergeNotice,
