@@ -45273,7 +45273,7 @@ components:
                     example: false
                 message:
                     type: string
-                    description: Actionable detail when the current operation cannot continue.
+                    description: 'Actionable detail for the owner: why the current operation cannot continue, where a discard left files, or which working copy or branch Highbay kept after the merge and why.'
                     example: Harum aut nobis cumque expedita non.
                 state:
                     $ref: '#/components/schemas/LegacyCleanupState'
@@ -70683,7 +70683,7 @@ components:
                     example: true
                 message:
                     type: string
-                    description: Current detail or recovery instruction when Highbay cannot continue.
+                    description: 'Detail for the owner: why Highbay cannot continue, where a discard left files, or which working copy or branch Highbay kept after the merge and why.'
                     example: Nemo delectus qui aliquid labore.
                 reason:
                     type: object

@@ -568,8 +568,10 @@ Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
 a private working tree if Git cannot verify it as a linked working tree, if it
 is locked, if it has uncommitted, untracked or ignored files such as a local
-`.env`, or if it holds a detached commit that no Git ref keeps. Save your work
-before trying again. If Highbay detects a change to the previewed scope, run
+`.env`, if it has tracked files Highbay cannot check for changes, or if it
+holds a detached commit that no Git ref keeps. Highbay cannot check tracked
+files Git is set to skip, as in a sparse checkout, or more than 1 MiB of
+tracked file names. Save your work before trying again. If Highbay detects a change to the previewed scope, run
 the command again to review it.
 
 Highbay can refuse to remove saved state after it has stopped the server. If
@@ -1557,8 +1559,30 @@ meet the current minimum. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
-`adoption.next_action` to `review_service_imports` until reviewed). The server
-removes the isolated worktree and repair branch when the operation completes.
+`adoption.next_action` to `review_service_imports` until reviewed). Before it
+records the merge, the server removes the isolated worktree and repair branch
+when that loses nothing. It keeps both, and `message` names the worktree folder
+and branch and says why, when the worktree holds files Git ignores (such as
+build output or a local `.env`), uncommitted or untracked files, or a Git lock,
+when the repair branch changed after approval, or when Highbay cannot confirm
+that removal is safe. Highbay cannot confirm it when Git is set not to check
+some tracked files (`assume-unchanged`, or `skip-worktree`, which a sparse
+checkout sets on every file outside it), or when the tracked file names fill
+more than 1 MiB, roughly 25,000 files with 40-character paths. It keeps only
+the branch, and `message` names it, when the worktree folder is already gone,
+such as after the worktree was moved or after an interruption. After
+removing the worktree, it keeps the branch, and `message` names the other
+worktree, when another worktree may still use it: that worktree has the branch
+checked out, Git describes it as rebasing or bisecting the branch, or it has
+no branch checked out and Highbay cannot confirm an ordinary detached HEAD
+there, because Git describes a rebase or bisect of something else, which can
+be set to move the branch, or the worktree's folder is gone or belongs to
+another repository. Highbay reads the worktrees before it deletes the branch,
+so a checkout, rebase or bisect started in between is not covered. Highbay
+checks the worktree, and Git checks it again as it removes it, but neither
+check happens in the same step as the deletion: a file saved in the worktree
+after Git's check is deleted, and so is an ignored file saved after Highbay's.
+The merge succeeds either way.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 `unprocessable` (`422`), or `unavailable` (`503`).
 
@@ -1566,7 +1590,8 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
 the repair worker, cancels any in-flight check, and removes the verified
-isolated worktree and repair branch. If the workspace changed and Highbay
+isolated worktree, including any uncommitted files and files Git ignores in it,
+and the repair branch. If the workspace changed and Highbay
 cannot verify the worktree's Git link, it ends the repair and reports where it
 left the isolated files. The project branch and saved requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
@@ -1809,13 +1834,17 @@ only eligible pre-migration files were deleted, none in a separate module with
 its own `go.mod`, both Go module tests and a replay of the accepted migration
 Story passed on `candidate_commit`, and the target branch is still clean at
 `base_commit`, then fast-forwards the branch and unblocks the held feature
-request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
+request on `candidate_commit`. Like
+[`approve_test_repair`](#approve_test_repair), it removes the cleanup's
+isolated worktree and branch only when that loses nothing, and otherwise keeps
+them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
 `not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its verified isolated worktree and branch.
+Stops the cleanup worker and removes its verified isolated worktree, including
+any uncommitted files and files Git ignores in it, and its branch.
 Like [`discard_test_repair`](#discard_test_repair), it reports where it left
 isolated files after a checkout replacement. The landed migration stays in
 place and the feature waits for a cleanup decision. After reopening the

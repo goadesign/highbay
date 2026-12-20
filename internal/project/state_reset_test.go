@@ -120,6 +120,13 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "worktree", "lock", checkout)
 			}},
+		{name: "a tracked edit Git is set to skip", kept: "service.txt",
+			refusal: "has tracked files Highbay could not check for changes; nothing was removed. " +
+				"Copy out any changes in it you want to keep and remove it with git worktree remove, then run highbay reset again",
+			prepare: func(t *testing.T, _ *State, checkout string) {
+				require.NoError(t, os.WriteFile(filepath.Join(checkout, "service.txt"), []byte("local edit"), 0o600))
+				resetTestGit(t, checkout, "update-index", "--skip-worktree", "service.txt")
+			}},
 		{name: "a detached commit no ref keeps", refusal: "which no branch or tag keeps; nothing was removed. Create a branch for it, then run highbay reset again",
 			prepare: func(t *testing.T, _ *State, checkout string) {
 				resetTestGit(t, checkout, "switch", "--quiet", "--detach")
