@@ -2300,6 +2300,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   await checkBriefReadingAcrossFirstRead(dt, tab, input, id);
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Reading your request')`);
   const readHeading = await briefHeadingPositions(tab);
+  await checkActivityReceiptFit(tab, "Message sent");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   await reportBriefActivity(input.origin, input.brief_guide, id);
   const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
@@ -2643,6 +2644,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       return style.borderTopWidth === "0px" && style.textDecorationLine === "underline";
     })()`);
     if (!sourceActionStyled) throw new Error("Opening source notes should look like a workspace text action");
+    await checkActivityReceiptFit(tab, "No read receipt");
     await captureBriefScreens(tab, input.capture_directory, "brief-outcomes");
     const hasHealthyTerminalShortcut = await evaluate(tab, `Array.from(document.querySelectorAll('.brief-activity button')).some((button) =>
       button.textContent === "Architect terminal")`);
@@ -5241,6 +5243,37 @@ async function runObligationsScenario(dt, input, facts) {
       proposal.searchParams.delete("revision");
       await checkAgreementNavigation(tab, proposal, target, false, undefined, true);
     }
+  }
+}
+
+// checkActivityReceiptFit checks the narrowest Brief viewport even without
+// screenshot capture. It measures the actual receipt and the other labels
+// in the same role row, then restores the desktop viewport.
+async function checkActivityReceiptFit(tab, expected) {
+  await setViewport(tab, 320, 844, true);
+  try {
+    const clipped = await evaluate(tab, `(() => {
+      if (innerWidth !== 320) return ["Expected 320px, got " + innerWidth + "px"];
+      const line = document.querySelector(".workspace-activity-panel .activity-panel-line");
+      const detail = line?.lastChild;
+      if (!(detail instanceof Text) || !detail.textContent.includes(${JSON.stringify(expected)})) {
+        return ["Missing collapsed receipt: " + line?.textContent];
+      }
+      const receipt = detail.textContent;
+      const clipped = [];
+      try {
+        for (const sample of [receipt, "Message unread", "Agent not running"]) {
+          detail.textContent = sample;
+          if (line.scrollWidth > line.clientWidth + 1) clipped.push(innerWidth + "px: " + line.textContent);
+        }
+      } finally {
+        detail.textContent = receipt;
+      }
+      return clipped;
+    })()`);
+    if (clipped.length > 0) throw new Error("Activity obscures the message receipt: " + clipped.join(", "));
+  } finally {
+    await setViewport(tab, 1440, 900);
   }
 }
 
