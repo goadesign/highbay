@@ -39,6 +39,16 @@ type studioRevisionSelection struct {
 	historical bool
 }
 
+// studioDesign is the owner read shared by the browser and the evidence tools.
+// The browser adds its diagram views. Agents page the evaluated evidence.
+type studioDesign struct {
+	snapshot     *genhighbay.StudioSnapshot
+	evaluation   *designeval.SystemEvaluation
+	architecture *savedArchitecture
+	// changeLayout reads the saved or workspace-backed layout only for the browser.
+	changeLayout func(context.Context) (string, error)
+}
+
 // GetStudioSnapshot returns the 4-layer System Studio snapshot for repository
 // HEAD (when p.ChangeID is nil) or for an owned Change Card revision.
 func (c *ControlPlane) GetStudioSnapshot(
@@ -55,24 +65,32 @@ func (c *ControlPlane) GetStudioSnapshot(
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_studio_snapshot")
 	defer span.End()
 
-	var result *genhighbay.StudioSnapshot
+	var design *studioDesign
 	var err error
 	if p == nil || p.ChangeID == nil {
 		span.SetAttributes(attribute.String("highbay.studio.subject_kind", "repository_head"))
-		result, err = c.studioRepositoryHeadSnapshot(ctx, principal)
+		design, err = c.studioRepositoryHeadSnapshot(ctx, principal, nil)
 	} else {
 		span.SetAttributes(attribute.String("highbay.change_id", *p.ChangeID))
-		result, err = c.studioChangeCardSnapshot(ctx, principal, p)
+		design, err = c.studioChangeCardSnapshot(ctx, principal, p)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := designeval.PopulateStudioDiagramViews(result); err != nil {
+	if design.changeLayout != nil {
+		design.snapshot.LayoutJSON, err = design.changeLayout(ctx)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read Model layout")
+			return nil, err
+		}
+	}
+	if err := designeval.PopulateStudioDiagramViews(design.snapshot); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "prepare Model views")
 		return nil, err
 	}
-	return result, nil
+	return design.snapshot, nil
 }
 
 // buildStudioSnapshotFromEval constructs a complete StudioSnapshot with
@@ -237,7 +255,8 @@ func derefStr(p *string) string {
 func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	ctx context.Context,
 	principal Principal,
-) (*genhighbay.StudioSnapshot, error) {
+	expectedHEAD *string,
+) (*studioDesign, error) {
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
 
@@ -248,20 +267,26 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	baselineDirty := len(baselineMap) > 0
 
 	if c.initPhase.Load() != nil {
+		if expectedHEAD != nil {
+			return nil, genhighbay.MakeConflict(errors.New("repository design is being initialized; reopen the design overview"))
+		}
 		layoutStr, err := marshalMergedLayout(nil, baselineMap)
 		if err != nil {
 			return nil, err
 		}
-		return buildStudioSnapshotFromEval(
+		return &studioDesign{snapshot: buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateNone, false, nil,
 			layoutStr, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
-		), nil
+		)}, nil
 	}
 
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
 	repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)
 	if err != nil {
 		return nil, err
+	}
+	if expectedHEAD != nil && commit != *expectedHEAD {
+		return nil, genhighbay.MakeConflict(errors.New("repository HEAD changed; reopen the design overview"))
 	}
 	committedLayout, err := readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 	if err != nil {
@@ -273,10 +298,10 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	}
 
 	if commit == "" {
-		return buildStudioSnapshotFromEval(
+		return &studioDesign{snapshot: buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateNone, false, nil,
 			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
-		), nil
+		)}, nil
 	}
 
 	headVerified, err := c.headCommitVerified(principal.ID, commit)
@@ -298,7 +323,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		res.HeadCommit = &commit
 		res.HeadVerified = headVerified
 		res.RepositoryDocuments = repositoryDocs
-		return res, nil
+		return &studioDesign{snapshot: res}, nil
 	}
 
 	hasGo := false
@@ -368,7 +393,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	// The committed design compared with itself has no affected services:
 	// documentation requirements for untouched services stay out of this view.
 	res.Diagnostics = studioPersonDiagnostics(res.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(sysEval))
-	return res, nil
+	return &studioDesign{snapshot: res, evaluation: sysEval}, nil
 }
 
 // committedStudioDiagnostic reports whether Current design could read its
@@ -403,7 +428,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	ctx context.Context,
 	principal Principal,
 	p *genhighbay.GetStudioSnapshotPayload,
-) (*genhighbay.StudioSnapshot, error) {
+) (*studioDesign, error) {
 	changeID := *p.ChangeID
 	c.mu.RLock()
 	record, err := c.ownedStudioCard(principal.ID, changeID)
@@ -448,30 +473,23 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	var (
-		repo            string
-		prefix          string
-		committedLayout map[string]json.RawMessage
-	)
-	if targetRev.agreedLayoutJSON == "" && !historical && c.initPhase.Load() == nil {
-		var commit string
-		var commitErr error
-		repo, prefix, commit, commitErr = currentProjectCommit(ctx, wsDir)
-		if commitErr != nil {
-			return nil, commitErr
+	readCommittedLayout := !historical && c.initPhase.Load() == nil
+	changeLayout := func(ctx context.Context) (string, error) {
+		if targetRev.agreedLayoutJSON != "" {
+			return targetRev.agreedLayoutJSON, nil
 		}
-		var layoutErr error
-		committedLayout, layoutErr = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
-		if layoutErr != nil {
-			return nil, layoutErr
+		var committedLayout map[string]json.RawMessage
+		if readCommittedLayout {
+			repo, prefix, commit, err := currentProjectCommit(ctx, wsDir)
+			if err != nil {
+				return "", err
+			}
+			committedLayout, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
+			if err != nil {
+				return "", err
+			}
 		}
-	}
-	layoutJSON := targetRev.agreedLayoutJSON
-	if layoutJSON == "" {
-		layoutJSON, err = marshalMergedLayout(committedLayout, record.diagramLayouts)
-		if err != nil {
-			return nil, err
-		}
+		return marshalMergedLayout(committedLayout, record.diagramLayouts)
 	}
 
 	var opState string
@@ -520,7 +538,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		refreshState,
 		stale,
 		extraDiags,
-		layoutJSON,
+		"",
 		false,
 		skepticStatus,
 		targetRev.skepticFindings,
@@ -565,7 +583,10 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	res.RequestRevision = &rev
 	res.BasedOn = targetRev.card.BasedOn
 	res.AgreedPredecessors = agreedPredecessors
-	return res, nil
+	return &studioDesign{
+		snapshot: res, evaluation: targetRev.systemEval, architecture: targetRev.architecture,
+		changeLayout: changeLayout,
+	}, nil
 }
 
 // headCommitVerified reports whether owner has a completed passing verification

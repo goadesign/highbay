@@ -187,11 +187,36 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	previewCtx, cancelPreview := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelPreview()
 	phaseStart = time.Now()
-	preview, err := genhighbay.DecodeArchitecturePreviewResult(trustedSuiteCall(t, previewCtx, client, "preview_architecture", args))
+	preview, err := genhighbay.DecodeArchitectureOverview(trustedSuiteCall(t, previewCtx, client, "preview_architecture", args))
 	t.Logf("preview architecture: %s", time.Since(phaseStart))
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, preview.RequestRevision)
-	assert.NotEmpty(t, preview.Containers, "the starter's design declares its service")
+	require.NotEmpty(t, preview.DesignDigest)
+	var container *genhighbay.DesignEvidenceReference
+	for _, ref := range preview.Evidence {
+		if ref.Kind == "containers" {
+			container = ref
+			break
+		}
+	}
+	require.NotNil(t, container, "the starter's design declares its service")
+	args, err = genhighbay.EncodeDesignEvidenceQuery(&genhighbay.DesignEvidenceQuery{
+		Target: genhighbay.NewStudioSourceTargetRevision(&genhighbay.StudioSourceRevision{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		}),
+		Selection: genhighbay.NewDesignEvidenceSelectionItem(&genhighbay.DesignEvidenceItem{
+			Kind: container.Kind, Reference: container.Reference,
+		}),
+	})
+	require.NoError(t, err)
+	detail, err := genhighbay.DecodeDesignEvidenceResult(trustedSuiteCall(t, previewCtx, client, "read_design_detail", args))
+	require.NoError(t, err)
+	content, ok := detail.Detail.AsItem()
+	require.True(t, ok)
+	require.Nil(t, content.NextCursor)
+	node, err := genhighbay.DecodeC4Container([]byte(content.Text))
+	require.NoError(t, err)
+	assert.Equal(t, *container.Key, node.ID)
 	checked := journeyCheck(t, client)
 	require.True(t, checked.Passed, "%s", checked.Message)
 	require.Empty(t, checked.NextActions, "Studio owns the next verification step")

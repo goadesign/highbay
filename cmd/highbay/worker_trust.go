@@ -303,6 +303,8 @@ func requiredHighbayTools(role string) []string {
 			"update_draft",
 			"refresh_story",
 			"get_story_refresh",
+			"get_studio_snapshot",
+			"read_design_detail",
 			"propose_change",
 			"revise_change",
 			"report_progress",
@@ -314,6 +316,7 @@ func requiredHighbayTools(role string) []string {
 			"list_changes",
 			"get_change",
 			"get_studio_snapshot",
+			"read_design_detail",
 			"submit_design_review",
 			"report_progress",
 			"ask_person",
@@ -330,6 +333,8 @@ func requiredHighbayTools(role string) []string {
 	default:
 		return []string{
 			"get_builder_assignment",
+			"get_studio_snapshot",
+			"read_design_detail",
 			"generate_code",
 			"check_project",
 			"verify_change",

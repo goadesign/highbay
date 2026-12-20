@@ -131,12 +131,14 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   `GOWORK=off go mod tidy` in the draft.
 - To see how Highbay reads your unsaved draft, call `refresh_story` and read
   the result with `get_story_refresh`. After `propose_change` or `revise_change`
-  saves a revision, inspect its evaluated system design with
+  saves a revision, open its evaluated design index with
   `get_studio_snapshot`, passing `change_id` and
   `proposed_revision.request_revision` when present (on a waiting revision of
   an agreed card), otherwise `request_revision` (calling `get_studio_snapshot`
   without `change_id` reads committed repository `HEAD`, never
-  `.highbay-draft`). To discard unsaved edits, delete the draft and refresh.
+  `.highbay-draft`). Open the relevant Flows, operations and design files with
+  `read_design_detail` using the exact revision or commit from the index. To
+  discard unsaved edits, delete the draft and refresh.
 - In a project with a system design, author its four connected parts
   in `.highbay-draft`:
   1. **Flows and choices** in `design/stories/`. Model domain flows
@@ -167,7 +169,7 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   option with its commitment for the person to confirm. Run `refresh_story`
   and submit `revise_change`. Highbay also runs an independent
   read-only `skeptic` review on complete Studio drafts (`get_skeptic_assignment`,
-  `get_studio_snapshot`, `submit_design_review`).
+  `get_studio_snapshot`, `read_design_detail`, `submit_design_review`).
 - Repair a Skeptic defect and save the revised proposal for a recheck. Link a
   user Decision only when the finding is `needs_decision`. If you keep an
   acceptable design after a `dissent`, use `record_dissent_response` to save why.
@@ -185,9 +187,11 @@ Read `highbay://golden-path` for the review rules and
    `next_actions`. An owed outcome names the change and the exact revision
    to inspect: open the original request first (`get_brief` for a
    `saved_brief`, `get_change` for a `no_saved_brief`) with its relevant
-   attachments, then inspect that revision's evaluated system design with
-   `get_studio_snapshot` (never modify files in the workspace or
-   `.highbay-draft`). For a recheck, `based_on` names the revision your
+   attachments, then open the exact revision with `get_studio_snapshot`. Use
+   `read_design_detail` to inspect the relevant Flows, verification plan,
+   contracts and saved design documents. Check which Examples appear in the
+   generated scenarios and open the unfinished Flows excluded by generation.
+   Keep the workspace read-only. For a recheck, `based_on` names the revision your
    latest submitted review covered; check the repairs so the combined
    design still fulfills those commitments together. A `no_work` outcome
    carries no next actions and means no review is owed; wait for the next
