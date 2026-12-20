@@ -6368,10 +6368,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const reason = await until(tab, `(() => {
         const pane = document.querySelector("#build-stage-detail");
         return pane?.getAttribute("data-build-row") === "service:loans" &&
-          pane.textContent.includes("Waiting for input in its terminal.");
+          pane.textContent.includes("Waiting for your input");
       })()`);
       if (reason.timed_out) {
-        throw new Error("the Loans row opened from Verify must say it waits for input in its terminal");
+        throw new Error("the Loans row opened from Verify must say it waits for the person's input");
       }
       await waitForPaint(tab);
       const listAfter = await evaluate(tab, listTop);

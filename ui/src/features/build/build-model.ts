@@ -11,6 +11,12 @@ import type {
   WorkspaceAgentActivity, WorkspaceOpenBuild,
 } from "../../types";
 
+// WorkerWait is the server-reported blocker of a worker waiting for the person.
+export type WorkerWait = {
+  worker: BuildWorker;
+  blocker: Extract<BuildWorkerBlocker["blocker"], { kind: "needs_attention" }>;
+};
+
 const sliceStatus: Record<BuilderSliceProgress["state"], string> = {
   queued: "Waiting",
   active: "Building",
@@ -125,9 +131,8 @@ export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): st
   }
 }
 
-// describeWorkerBlocker explains why a worker is stopped, unavailable, or
-// waiting for the person. A terminal that reports no reason is still waiting
-// for input there; the detail's Open terminal action leads to it.
+// describeWorkerBlocker explains why a worker is stopped or unavailable, or,
+// away from its Open terminal action, why it waits for the person.
 export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string | undefined {
   const name = buildWorkerName(item.worker, serviceTitles);
   switch (item.blocker.kind) {
@@ -136,12 +141,29 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
     case "unavailable":
       return `${name} is unavailable.`;
     case "needs_attention":
-      if (item.blocker.reason === "first_turn_without_tools") return firstTurnWithoutTools(name);
-      if (item.blocker.reason === "unknown") return "Waiting for input in its terminal.";
-      return describeRoleAttention(item.blocker.reason) + ".";
+      return describeWorkerWait({ worker: item.worker, blocker: item.blocker }, false, serviceTitles);
     case "working_copy_review":
       return undefined;
   }
+}
+
+// workerWait returns the blocker of a worker that waits for the person.
+export function workerWait(item: BuildWorkerBlocker | undefined): WorkerWait | undefined {
+  return item?.blocker.kind === "needs_attention" ? { worker: item.worker, blocker: item.blocker } : undefined;
+}
+
+// describeWorkerWait explains why a worker waits for the person. A reported
+// reason reads as reported. Without one, the worker waits for input in its
+// terminal: beside its Open terminal action no more needs saying, and
+// elsewhere the sentence names the terminal.
+export function describeWorkerWait(
+  { worker, blocker }: WorkerWait,
+  besideTerminal: boolean,
+  serviceTitles?: ReadonlyMap<string, string>,
+): string {
+  if (blocker.reason === "first_turn_without_tools") return firstTurnWithoutTools(buildWorkerName(worker, serviceTitles));
+  if (blocker.reason === "unknown") return besideTerminal ? "Waiting for your input." : "Waiting for your input in its terminal.";
+  return describeRoleAttention(blocker.reason) + ".";
 }
 
 // isStartableBlocker reports a stopped or unavailable worker, which the Build

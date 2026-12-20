@@ -14148,8 +14148,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(openLoans, "the note opens the waiting row");
     React.act(() => { openLoans.click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:loans");
-    assert.ok(detail().textContent.includes("Waiting for input in its terminal."),
-      "a terminal that reports no reason still says it waits for input");
+    assert.ok(detail().textContent.includes("Waiting for your input in its terminal."),
+      "a terminal that reports no reason still says it waits for input there");
     assert.ok(dom.window.document.activeElement === detail().querySelector("h2"), "focus moves to the opened row");
 
     const stoppedCatalog = {
@@ -14170,8 +14170,44 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "repair copy never claims a Builder that waits on the person is repairing");
     assert.equal(detail().textContent.includes("Builders are repairing"), false);
     React.act(() => { host.querySelector('[id="build-tab-service:loans"]').click(); });
-    assert.ok(detail().textContent.includes("Waiting for input in its terminal."),
+    assert.ok(detail().textContent.includes("Waiting for your input in its terminal."),
       "the recovery banner for a stopped worker leaves a waiting worker's reason in place");
+
+    // 6c. A waiting Builder says why beside Open terminal, in the last row of
+    //     its detail: the reason appearing adds nothing above that row, so the
+    //     checklist does not move. A reported reason reads as reported, and
+    //     without a terminal button the sentence names the terminal.
+    const loansActivity = agentActivityFixture("builder-loans", "question",
+      [{ title: "Add loan validation", status: "in_progress" }], "Loans handler").actor.value;
+    const terminalActions = { restarting: false, message: () => {}, terminal: () => {}, restart: () => {} };
+    const renderLoans = (blocker, builder = loansRole) => React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
+        services: [baseProps.services[0], { ...waitingLoans, builder, activity: loansActivity, blocker }],
+      }));
+    });
+    const terminalRow = () => [...detail().children].find((child) =>
+      [...child.querySelectorAll("button")].some((button) => button.textContent === "Open terminal"));
+    const aboveTerminal = () => {
+      const children = [...detail().children];
+      return children.slice(0, children.indexOf(terminalRow())).map((child) => child.outerHTML);
+    };
+    renderLoans(undefined);
+    React.act(() => { host.querySelector('[id="build-tab-service:loans"]').click(); });
+    assert.ok(detail().querySelector('[aria-label="Builder checklist"]'), "the Loans row shows its checklist");
+    const settled = aboveTerminal();
+    renderLoans(waitingLoans.blocker);
+    assert.ok(terminalRow().textContent.includes("Waiting for your input."),
+      "the reason sits beside Open terminal, which already says where to answer");
+    assert.deepEqual(aboveTerminal(), settled, "the reason adds nothing above the terminal row");
+    const permission = { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "permission" } };
+    renderLoans(permission);
+    assert.ok(terminalRow().textContent.includes("Needs permission."), "a reported reason reads as reported");
+    assert.deepEqual(aboveTerminal(), settled, "a reported reason also stays in the terminal row");
+    renderLoans(waitingLoans.blocker, { ...loansRole, has_terminal: false, terminal_managed: false, availability: "connected" });
+    assert.equal(terminalRow(), undefined);
+    assert.equal(detail().lastElementChild.textContent, "Waiting for your input in its terminal.",
+      "without a terminal button, the last line names the terminal");
 
     // 7. Retrying verification has one action within the detail pane.
     React.act(() => {
