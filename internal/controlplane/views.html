@@ -10929,6 +10929,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding-block: 4px 8px;
     border-bottom: 1px solid var(--border);
   }
+  .models-launch-note {
+    margin: var(--s3) 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
   .model-stale-choice {
     width: 100%;
     padding: 5px 9px;
@@ -10980,18 +10985,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 12.5px;
   }
   .model-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
     color: var(--muted);
     font-size: 12px;
-  }
-  .model-status[data-running=true]:before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    background: var(--success);
-    border-radius: 50%;
   }
   .model-action-fields {
     display: flex;
@@ -11062,12 +11057,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13px;
     cursor: pointer;
   }
-  .model-permission-effect {
-    margin: 0;
+  .model-permission-description {
+    display: grid;
+    gap: 4px;
     padding-inline-start: 24px;
     color: var(--muted);
     font-size: 12.5px;
     line-height: 1.4;
+  }
+  .model-permission-description p {
+    margin: 0;
   }
   .model-popover-foot {
     display: flex;
@@ -45511,7 +45510,6 @@ choice,
 agents,
 launch = !1,
 statusLabel,
-running = !1,
 disabled = !1,
 modelError,
 permissionError,
@@ -45520,7 +45518,7 @@ pendingContent,
 onChange,
 onPermissions
 }) {
-let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react11.useId)(), listID = (0, import_react11.useId)(), permissionEffectID = (0, import_react11.useId)(), triggerRef = (0, import_react11.useRef)(null), customInputRef = (0, import_react11.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react11.useState)(!1), active = import_react11.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react11.useState)(null), [customDraft, setCustomDraft] = (0, import_react11.useState)(""), [activeIndex, setActiveIndex] = (0, import_react11.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
+let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react11.useId)(), listID = (0, import_react11.useId)(), permissionEffectID = (0, import_react11.useId)(), triggerRef = (0, import_react11.useRef)(null), customInputRef = (0, import_react11.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react11.useState)(!1), active = import_react11.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react11.useState)(null), [customDraft, setCustomDraft] = (0, import_react11.useState)(""), [activeIndex, setActiveIndex] = (0, import_react11.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), showPermissionDescription = choice?.yolo === !1 || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react11.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
 }, [editingCustomClient]), (0, import_react11.useEffect)(() => {
@@ -45594,7 +45592,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("section", { className: "m
 /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-identity", children: [
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(RoleAvatar, { role }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("h3", { children: title }),
-!launch && statusLabel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { className: "model-status", "data-running": running || void 0, children: statusLabel }) : null,
+!launch && statusLabel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { className: "model-status", children: statusLabel }) : null,
 launch ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-duty", children: ROLE_DUTIES[role] })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-action-fields", children: [
@@ -45753,7 +45751,7 @@ onPermissions !== void 0 && choice !== void 0 && agent !== void 0 && (agent.yolo
 Checkbox,
 {
 "aria-label": "".concat(title, ": Skip permission prompts"),
-"aria-describedby": agent.yolo_effect === void 0 ? void 0 : permissionEffectID,
+"aria-describedby": showPermissionDescription ? permissionEffectID : void 0,
 checked: choice.yolo,
 disabled,
 onChange: (event) => onPermissions(event.currentTarget.checked)
@@ -45761,12 +45759,20 @@ onChange: (event) => onPermissions(event.currentTarget.checked)
 ),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { children: "Skip permission prompts" })
 ] }),
-agent.yolo_effect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { id: permissionEffectID, className: "model-permission-effect", children: agent.yolo_effect }),
-choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { className: "model-permission-effect", children: [
+showPermissionDescription ? /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { id: permissionEffectID, className: "model-permission-description", children: [
+choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
 "Uses ",
 agent.title,
 "\u2019s permission settings."
+] }),
+agent.yolo_effect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
+choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(import_jsx_runtime29.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)("strong", { children: "When enabled" }),
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)("br", {})
+] }),
+agent.yolo_effect
 ] })
+] }) : null
 ] }) : null,
 permissionError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { role: "alert", className: "model-error", children: [
 "Couldn't save the permission setting. ",
@@ -45850,6 +45856,9 @@ parallelBuilders.error
 pendingContent
 ] });
 }
+function CheckInstalledAgentsButton({ refreshing, onRefresh }) {
+return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "secondary", disabled: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
+}
 function LaunchOptionsNotice({ agents }) {
 let unchecked = agents.filter((agent) => agent.launch_options_status === "unavailable");
 if (unchecked.length === 0) return null;
@@ -45857,7 +45866,7 @@ let names = new Intl.ListFormat("en").format(unchecked.map((agent) => agent.titl
 return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { className: "model-login-notice", role: "status", children: [
 "Couldn\u2019t check launch options for ",
 names,
-". Refresh installed to retry."
+". Select Check installed agents to retry."
 ] });
 }
 function LaunchChoicesBox({
@@ -45892,7 +45901,7 @@ role
 refreshError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-error", role: "alert", children: refreshError }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(LaunchOptionsNotice, { agents }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-popover-foot", children: [
-/* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "ghost", disabled: refreshing, onClick: onRefresh, children: refreshing ? "Checking installed coding agents\u2026" : "Refresh installed" }),
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)(CheckInstalledAgentsButton, { refreshing, onRefresh }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(dist_exports6.Close, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(Button, { variant: "ghost", onClick: () => {
 trigger.current !== null && (openingModels.current = !0, onModels(trigger.current));
 }, children: [
@@ -120804,8 +120813,8 @@ refreshing: agentsState.refreshingOptions,
 refreshError: agentsState.optionsError
 }
 ) : launch.unavailableRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "model-install", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed." }),
-!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "ghost", onClick: () => void host.agents.refreshOptions(), children: agentsState.optionsError === null ? "Refresh installed" : "Retry" }) : null
+/* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
+!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void host.agents.refreshOptions() }) : null
 ] }) : null
 ] }),
 message: state.draftMessage,
@@ -124263,16 +124272,18 @@ fileError !== null || message !== null ? /* @__PURE__ */ (0, import_jsx_runtime7
 }
 
 var import_jsx_runtime73 = __toESM(require_jsx_runtime());
-function roleStatusSummary(role, instances, roleAttention) {
-let runningInstances = instances.filter((item) => agentIsRunning(item)), attached = instances.find((instance) => instance.availability === "connected");
+function roleStatusLabel(role, instances, roleAttention) {
+let attached = instances.find((instance) => instance.availability === "connected");
 if (attached !== void 0) {
 let client = formatRoleModelBadge(attached);
-return { label: client === void 0 ? "Your attached session" : "Your ".concat(client, " session"), running: !0 };
+return client === void 0 ? "Your attached session" : "Your ".concat(client, " session");
 }
-return instances.some((instance) => instance.availability === "unknown") ? { label: "Status unavailable", running: !1 } : role === "guide" ? {
-label: describeRoleChip(instances[0], role, [], roleAttention).statusLabel,
-running: runningInstances.length > 0
-} : runningInstances.length > 0 ? role === "builder" && runningInstances.length > 1 ? { label: "".concat(runningInstances.length, " running"), running: !0 } : runningInstances.some((item) => item.state === "starting") ? { label: "Starting\u2026", running: !0 } : { label: role === "builder" ? "1 running" : "Running", running: !0 } : instances.some((item) => item.state === "error") ? { label: "Stopped with error", running: !1 } : { label: "Idle", running: !1 };
+if (instances.some((instance) => instance.availability === "unknown"))
+return "Status unavailable";
+if (role === "guide")
+return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
+let runningInstances = instances.filter((item) => agentIsRunning(item));
+return runningInstances.length > 0 ? role === "builder" && runningInstances.length > 1 ? "".concat(runningInstances.length, " running") : runningInstances.some((item) => item.state === "starting") ? "Starting\u2026" : role === "builder" ? "1 running" : "Running" : instances.some((item) => item.state === "error") ? "Stopped with error" : "Idle";
 }
 function ModelsView({
 team,
@@ -124305,18 +124316,18 @@ return draft[role] ?? displayedAgentChoice(team.saved_choices[role], options?.su
 }
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("section", { className: "models-controls", "aria-label": "Coding agents and models", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "models-discovery", children: [
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "ghost", onClick: onRefresh, disabled: refreshing, children: refreshing ? "Checking installed coding agents\u2026" : "Refresh installed" }),
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)(CheckInstalledAgentsButton, { refreshing, onRefresh }),
 discoveryError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { role: "alert", className: "model-error", children: discoveryError }),
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(LaunchOptionsNotice, { agents })
 ] }),
 options === null ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
-agents.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "model-install", role: "status", children: "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed." }) : null,
+agents.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "model-install", role: "status", children: "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "models-launch-note", children: "These settings apply the next time Highbay starts an agent." }),
 groups.map((group) => {
 let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = firstRole === void 0 ? void 0 : resolveChoice(firstRole), secondChoice = secondRole === void 0 ? void 0 : resolveChoice(secondRole), sharedClient = firstRole !== void 0 && secondRole !== void 0 && firstChoice !== void 0 && secondChoice !== void 0 && firstChoice.client === secondChoice.client ? installedClient(agents, firstChoice) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), available = installedClient(agents, selected) !== void 0, instances = team.roles.filter((item) => item.role === role), status = roleStatusSummary(role, instances, roleAttention), startableInstances = instances.filter((item) => {
+let selected = resolveChoice(role), available = installedClient(agents, selected) !== void 0, instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
 let guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
 return canStartRoleSession(item) && !guideNeedsRestart;
 }), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== selected.yolo)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
@@ -124326,8 +124337,7 @@ AgentChoiceFields,
 role,
 choice: selected,
 agents,
-statusLabel: status.label,
-running: status.running,
+statusLabel: roleStatusLabel(role, instances, roleAttention),
 disabled: working,
 modelError: actionFailure?.target.kind === "model" && actionFailure.target.role === role ? actionFailure.message : void 0,
 permissionError: actionFailure?.target.kind === "permissions" && actionFailure.target.role === role ? actionFailure.message : void 0,
@@ -132991,8 +133001,8 @@ refreshing: agentsState.refreshingOptions,
 refreshError: agentsState.optionsError
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "model-install", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed." }),
-!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "ghost", onClick: () => void agents.refreshOptions(), children: "Refresh installed" }) : null
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
+!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void agents.refreshOptions() }) : null
 ] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item])), includedProposals = pendingPredecessors.flatMap((ref) => {
 let proposal = proposalsByRevision.get(changeRevisionKey(ref));
 return proposal === void 0 ? [] : [{

@@ -231,7 +231,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
-| `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Refresh installed. |
+| `CheckInstalledAgentsButton` | Check which coding agents and launch options are available from Models, Discover or Build. |
+| `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `headingIDs` | Give a design document's headings their section ids in document order, the ids every link into the document uses. |
 | `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |

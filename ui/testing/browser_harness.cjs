@@ -2109,8 +2109,8 @@ async function runFirstBriefScenario(dt, input, facts) {
   const architectChoice = `${modelsPanel}?.querySelector('.model-control-row[aria-label="Architect"] .model-picker')`;
   const startArchitect = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
     .find(button => button.textContent.trim() === "Start Architect")`;
-  const refreshInstalled = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
-    .find(button => button.textContent.trim() === "Refresh installed")`;
+  const checkInstalledAgents = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === "Check installed agents")`;
   const hasCodex = `${architectChoice}?.textContent.includes("Codex")`;
   const unchecked = `${modelsPanel}?.textContent.includes("Couldn’t check launch options for Codex.")`;
   const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
@@ -2130,10 +2130,18 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Models repeated the failed Start outside its control");
   }
   if (!await evaluate(tab, `${modelsPanel}?.querySelector('.models-discovery')?.textContent.includes("Couldn’t check launch options for Codex.")`)) {
-    throw new Error("Models did not place the option check next to Refresh installed");
+    throw new Error("Models did not place the option check next to Check installed agents");
   }
+  await setViewport(tab, 320, 844, true);
+  const discoveryFits = await evaluate(tab, `(() => {
+    const button = ${checkInstalledAgents};
+    return button?.dataset.variant === "secondary" && button.scrollWidth <= button.clientWidth &&
+      button.getBoundingClientRect().right <= innerWidth;
+  })()`);
+  if (!discoveryFits) throw new Error("Check installed agents was missing its secondary treatment or overflowed on a small phone");
+  await setViewport(tab, 1440, 900);
   await captureBriefScreens(tab, input.capture_directory, "models-options-unavailable");
-  await evaluate(tab, `(${refreshInstalled}).click(), true`);
+  await evaluate(tab, `(${checkInstalledAgents}).click(), true`);
   if ((await until(tab, `(${hasCodex}) && !(${unchecked}) && (${retryMessage}) && !(${startArchitect})?.disabled`)).timed_out) {
     throw new Error("Refreshing Models must clear discovery feedback and leave the failed Start beside its retry");
   }
@@ -2172,10 +2180,13 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (skip && !(await evaluate(tab, `(() => {
       const checkbox = (${architectPermissions});
       const effect = document.getElementById(checkbox?.getAttribute("aria-describedby"));
+      const paragraphs = effect?.querySelectorAll("p");
       return effect?.getBoundingClientRect().height > 0 &&
-        effect.textContent.includes("runs commands without Codex sandboxing");
+        paragraphs?.[0]?.textContent === "Uses Codex’s permission settings." &&
+        paragraphs?.[1]?.querySelector("strong")?.textContent === "When enabled" &&
+        paragraphs[1].textContent.includes("runs commands without Codex sandboxing");
     })()`))) {
-      throw new Error("Models did not disclose the effect of enabling Codex permissions before the edit");
+      throw new Error("Models did not distinguish current Codex settings from the effect of enabling the bypass");
     }
     await evaluate(tab, `(${architectPermissions}).click(), true`);
     if (!await settle(tab, savesPermissions, count + 1) || tab.requests.filter(savesPermissions).at(-1).status !== 204) {
@@ -2183,6 +2194,15 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     if ((await until(tab, `(${architectPermissions})?.checked === ${skip}`)).timed_out) {
       throw new Error("Models did not reflect the saved permission preference");
+    }
+    if (skip && !(await evaluate(tab, `(() => {
+      const checkbox = (${architectPermissions});
+      const effect = document.getElementById(checkbox?.getAttribute("aria-describedby"));
+      return effect?.textContent.includes("runs commands without Codex sandboxing") &&
+        !effect.textContent.includes("Uses Codex’s permission settings.") &&
+        effect.querySelector("strong") === null;
+    })()`))) {
+      throw new Error("Models did not show the active effect of the enabled choice");
     }
     await captureBriefScreens(tab, input.capture_directory, `models-permission-${skip ? "on" : "off"}`);
   }

@@ -18,7 +18,7 @@ import {
   ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, LaunchOptionsNotice } from "../../ui";
+import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
@@ -44,41 +44,35 @@ interface ModelsViewProps {
   onLimit: (limit: number) => void;
 }
 
-// roleStatusSummary describes the selected launch and the server's role status.
-function roleStatusSummary(
+// roleStatusLabel describes the role's observed terminal or activity.
+function roleStatusLabel(
   role: ConfigurableAgentRole, instances: readonly TeamRoleState[], roleAttention: RoleAttentionMap,
-): {
-  label: string;
-  running: boolean;
-} {
-  const runningInstances = instances.filter((item) => agentIsRunning(item));
+): string {
   const attached = instances.find((instance) => instance.availability === "connected");
   if (attached !== undefined) {
     const client = formatRoleModelBadge(attached);
-    return { label: client === undefined ? "Your attached session" : `Your ${client} session`, running: true };
+    return client === undefined ? "Your attached session" : `Your ${client} session`;
   }
   if (instances.some((instance) => instance.availability === "unknown")) {
-    return { label: "Status unavailable", running: false };
+    return "Status unavailable";
   }
   if (role === "guide") {
-    return {
-      label: describeRoleChip(instances[0], role, [], roleAttention).statusLabel,
-      running: runningInstances.length > 0,
-    };
+    return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
   }
+  const runningInstances = instances.filter((item) => agentIsRunning(item));
   if (runningInstances.length > 0) {
     if (role === "builder" && runningInstances.length > 1) {
-      return { label: `${runningInstances.length} running`, running: true };
+      return `${runningInstances.length} running`;
     }
     if (runningInstances.some((item) => item.state === "starting")) {
-      return { label: "Starting…", running: true };
+      return "Starting…";
     }
-    return { label: role === "builder" ? "1 running" : "Running", running: true };
+    return role === "builder" ? "1 running" : "Running";
   }
   if (instances.some((item) => item.state === "error")) {
-    return { label: "Stopped with error", running: false };
+    return "Stopped with error";
   }
-  return { label: "Idle", running: false };
+  return "Idle";
 }
 
 // ModelsView edits role preferences immediately and offers explicit restart
@@ -118,9 +112,7 @@ export function ModelsView({
   return (
     <section className="models-controls" aria-label="Coding agents and models">
       <div className="models-discovery">
-        <Button variant="ghost" onClick={onRefresh} disabled={refreshing}>
-          {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
-        </Button>
+        <CheckInstalledAgentsButton refreshing={refreshing} onRefresh={onRefresh} />
         {discoveryError === null ? null : <p role="alert" className="model-error">{discoveryError}</p>}
         <LaunchOptionsNotice agents={agents} />
       </div>
@@ -128,9 +120,9 @@ export function ModelsView({
         <>
           {agents.length === 0 ? (
             <p className="model-install" role="status">
-              No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed.
+              Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again.
             </p>
-          ) : null}
+          ) : <p className="models-launch-note">These settings apply the next time Highbay starts an agent.</p>}
           {groups.map((group) => {
             const firstRole = group.roles[0];
             const secondRole = group.roles[1];
@@ -152,7 +144,6 @@ export function ModelsView({
                   const selected = resolveChoice(role);
                   const available = installedClient(agents, selected) !== undefined;
                   const instances = team.roles.filter((item) => item.role === role);
-                  const status = roleStatusSummary(role, instances, roleAttention);
                   const startableInstances = instances.filter((item) => {
                     // Needs you owns recovery for an existing Architect terminal.
                     const guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
@@ -175,8 +166,7 @@ export function ModelsView({
                       role={role}
                       choice={selected}
                       agents={agents}
-                      statusLabel={status.label}
-                      running={status.running}
+                      statusLabel={roleStatusLabel(role, instances, roleAttention)}
                       disabled={working}
                       modelError={actionFailure?.target.kind === "model" && actionFailure.target.role === role
                         ? actionFailure.message : undefined}

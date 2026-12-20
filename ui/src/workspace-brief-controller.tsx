@@ -5,7 +5,7 @@ import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
-import { Button, LaunchChoicesBox } from "./ui";
+import { Button, CheckInstalledAgentsButton, LaunchChoicesBox } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, currentServiceImports, designStartNotice, firstRequestStrategyRepository,
   hasServiceCheck, needsAdoptionStrategy, needsServiceChoice, resolveServiceSelection, resolveStrategySelection,
@@ -350,11 +350,9 @@ export function createBriefController(host: BriefControllerHost) {
           ) : launch.unavailableRole !== undefined ? (
             <div className="model-install" role="status">
               <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
-                "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed."}</p>
+                "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again."}</p>
               {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
-                <Button variant="ghost" onClick={() => void host.agents.refreshOptions()}>
-                  {agentsState.optionsError === null ? "Refresh installed" : "Retry"}
-                </Button>
+                <CheckInstalledAgentsButton refreshing={false} onRefresh={() => void host.agents.refreshOptions()} />
               ) : null}
             </div>
           ) : null}

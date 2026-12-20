@@ -4949,7 +4949,7 @@ Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
 `yolo_effect`. `launch_options_status` is `reported` when Highbay checked
 the executable's switches. If the check fails, the client stays in the list
-with status `unavailable`. Use Refresh installed to retry the check.
+with status `unavailable`. Select **Check installed agents** to retry.
 Each model in `models` includes an `id`, `display_name`, and
 its own `efforts` list. A model can also report a `resolved_model` for an
 alias or a `default_effort`. The picker shows a listed model's efforts when

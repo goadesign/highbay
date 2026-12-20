@@ -1008,10 +1008,10 @@ const brief = await until(() => page.$("textarea[name=brief]"), "the brief did n
 page.type(brief, "Track parcels.");
 const submit = () => page.$("[data-brief-form] button[type=submit]");
 const button = (text) => page.$$("button").find((control) => control.textContent.trim() === text);
-await until(() => page.text(".model-install").includes("No supported coding agent"), "empty discovery was not shown");
+await until(() => page.text(".model-install").includes("Highbay found no supported coding agents"), "empty discovery was not shown");
 expect(submit().disabled, "a missing Architect could start without an installed client");
 await control(origin, "act", { key: "install-client" });
-button("Refresh installed").click();
+button("Check installed agents").click();
 await until(() => !submit().disabled, "refresh did not discover the installed agents");
 const designAgents = await until(() => button("Design agents"), "the Design agents settings did not load");
 designAgents.click();
@@ -1025,9 +1025,9 @@ await control(origin, "reply", {
   key: "GET /team/agent-options", status: 503,
   body: { name: "team_unavailable", id: "options-503", message: "Discovery failed.", fault: false, temporary: true, timeout: false },
 });
-button("Refresh installed").click();
+button("Check installed agents").click();
 await until(() => page.sent("GET", "/team/agent-options").length === 3, "the picker did not retry discovery");
-await until(() => !button("Refresh installed").disabled, "the failed refresh never completed");
+await until(() => !button("Check installed agents").disabled, "the failed refresh never completed");
 expect(architect()?.textContent.includes("Claude Code") && brief.value === "Track parcels.",
   "refresh overwrote the user's draft or client choice");
 expect(!submit().disabled, "failed refresh removed the last known installed choices");
