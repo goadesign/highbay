@@ -11,7 +11,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/verifyrun"
-	"go.opentelemetry.io/otel"
 )
 
 // ApproveLegacyCleanup records the owner's exact candidate before changing Git.
@@ -253,17 +252,15 @@ func (c *ControlPlane) applyLegacyCleanup(
 	if err := c.requireMigrationCheckout(ctx, migration, commit); err != nil {
 		return err
 	}
-	cleanup.State, cleanup.Commit = "merged", commit
+	// The working copy goes before the record says merged, so that save
+	// also says what Highbay kept. A restart in between finds the record
+	// still merging and repeats the cleanup for the same landed commit.
+	notice := c.cleanUpMergedCheckout(ctx, cleanup.checkout(c.cards.dir, migration), commit)
+	cleanup.State, cleanup.Commit, cleanup.Message = "merged", commit, notice
 	c.mu.Lock()
 	err = c.cards.replaceBriefManifest(*feature)
 	c.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	if err := cleanup.checkout(c.cards.dir, migration).removeMerged(ctx, string(commit)); err != nil {
-		otel.Handle(err)
-	}
-	return nil
+	return err
 }
 
 // fastForwardLegacyCleanup checks configured Git write behavior before the

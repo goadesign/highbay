@@ -7,22 +7,50 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	goa "goa.design/goa/v3/pkg"
 )
 
-// isolatedWorktree identifies one registered checkout and its private branch.
-type isolatedWorktree struct {
-	// Directory is the project's private path for this checkout.
-	Directory string
-	// Repo is the original repository that owns objects and refs.
-	Repo string
-	// Branch names the exact private local branch.
-	Branch string
-}
+type (
+	// isolatedWorktree identifies one registered checkout and its private branch.
+	isolatedWorktree struct {
+		// Directory is the project's private path for this checkout.
+		Directory string
+		// Repo is the original repository that owns objects and refs.
+		Repo string
+		// Branch names the exact private local branch.
+		Branch string
+	}
+
+	// mergedCheckout is what the cleanup after a merge did with the applied
+	// candidate's private working copy and branch.
+	mergedCheckout struct {
+		// outcome is the telemetry value: "removed", or "kept_" and why, such
+		// as "kept_ignored_files" or "kept_branch_moved".
+		outcome string
+		// notice tells the owner which working copy and branch Highbay kept
+		// and why, and is saved as the merged record's message. It is ""
+		// when Highbay removed them or found them already gone.
+		notice string
+	}
+
+	// checkoutStepError is a failed check or Git command of the cleanup after
+	// a merge. Its message names only the step and Git's exit status; the
+	// cause, which can hold paths and Git output, stays reachable through
+	// errors.Is and errors.As.
+	checkoutStepError struct {
+		// step says what the cleanup was doing, such as "remove the working copy".
+		step string
+		// cause is the underlying failure.
+		cause error
+	}
+)
 
 // discardRepositoryCheckout removes the saved attempt's verified linked
 // worktree. Without a verified link, a changed workspace ends the attempt
@@ -63,6 +91,25 @@ func (c *ControlPlane) discardRepositoryCheckout(
 		}
 	}
 	return "", checkout.deleteBranch(ctx, tip)
+}
+
+// cleanUpMergedCheckout removes the private working copy and branch of a
+// candidate that landed as commit, when that loses nothing, and returns the
+// notice the merged record saves: "" when it kept nothing. The merge has
+// succeeded either way. The span records the outcome and a failed step, never
+// a path, a file name or Git output.
+func (c *ControlPlane) cleanUpMergedCheckout(
+	ctx context.Context, checkout isolatedWorktree, commit genhighbay.RepositoryCommit,
+) string {
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.clean_up_merged_checkout")
+	defer span.End()
+	result, err := checkout.removeMerged(ctx, string(commit))
+	span.SetAttributes(attribute.String("highbay.merged_checkout.outcome", result.outcome))
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "clean up the merged working copy")
+	}
+	return result.notice
 }
 
 // retainedBranchNotice reports an exact branch observed in the current
@@ -166,29 +213,101 @@ func (w isolatedWorktree) inspect(ctx context.Context) error {
 	return nil
 }
 
-// removeMerged removes a clean linked worktree and its exact approved branch.
-// The caller has already verified the workspace and applied the candidate.
-func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) error {
-	linked, err := w.inspectLink(ctx)
+// removeMerged removes the linked worktree and its branch after the candidate
+// expected landed on the project branch, when removing them loses nothing.
+// It keeps both when the branch no longer points at expected, and keeps them
+// when the working copy holds files Git ignores, uncommitted or untracked
+// files, or a lock, or when a check fails. Its result names what it kept and
+// why. A kept working copy is an expected result: err reports only a failed
+// check or Git command, and its message holds no path or Git output. The
+// caller has already stopped the worker and applied the candidate.
+func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (mergedCheckout, error) {
+	present, err := w.inspectLink(ctx)
 	if err != nil {
-		return err
+		return w.unconfirmed(present), &checkoutStepError{step: "verify the working copy's Git link", cause: err}
 	}
 	tip, err := w.branchTip(ctx)
 	if err != nil {
-		return err
+		return w.unconfirmed(present), &checkoutStepError{step: "read the private branch", cause: err}
 	}
 	if tip != "" && tip != expected {
-		return errors.New("the isolated branch changed before cleanup; leaving its worktree and branch intact")
-	}
-	if linked {
-		if err := requireCleanRepairWorktree(ctx, w.Directory); err != nil {
-			return err
+		// The branch may hold new work, so the notice suggests no removal.
+		if present {
+			return mergedCheckout{
+				outcome: "kept_branch_moved",
+				notice: fmt.Sprintf("Highbay kept this working copy and branch %s because the branch changed after "+
+					"the approval. Check both for work you want to keep.\n%s", w.Branch, w.Directory),
+			}, nil
 		}
+		return mergedCheckout{
+			outcome: "kept_branch_moved",
+			notice: fmt.Sprintf("Highbay kept branch %s because it changed after the approval. "+
+				"Check it for work you want to keep.", w.Branch),
+		}, nil
+	}
+	if present {
+		removal, err := InspectWorktreeRemoval(ctx, w.Directory)
+		if err != nil {
+			return w.unconfirmed(true), &checkoutStepError{step: "check the working copy before removing it", cause: err}
+		}
+		if removal.Loss != WorktreeLosesNothing {
+			return w.keptFor(removal.Loss), nil
+		}
+		// Without --force, Git still refuses a file changed or added after
+		// that check; only an ignored file written in between is deleted.
 		if _, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "worktree", "remove", "--", w.Directory); err != nil {
-			return err
+			_, statErr := os.Lstat(w.Directory)
+			return w.unconfirmed(statErr == nil), &checkoutStepError{step: "remove the working copy", cause: err}
 		}
 	}
-	return w.deleteBranch(ctx, tip)
+	if err := w.deleteBranch(ctx, tip); err != nil {
+		return w.unconfirmed(false), &checkoutStepError{step: "delete the private branch", cause: err}
+	}
+	return mergedCheckout{outcome: "removed"}, nil
+}
+
+// keptFor names why removal would lose what InspectWorktreeRemoval found.
+// The check stops at the first finding, so the notice never implies that
+// what it names is the only work there. It never names a file either: the
+// owner opens the working copy to see them.
+func (w isolatedWorktree) keptFor(loss WorktreeLoss) mergedCheckout {
+	switch loss {
+	case WorktreeIgnoredFiles:
+		return w.kept("kept_ignored_files", "removing the copy would delete files Git ignores in it")
+	case WorktreeChanged:
+		return w.kept("kept_changed_files", "the copy has uncommitted or untracked files")
+	case WorktreeLocked:
+		return w.kept("kept_locked", "Git has locked the copy")
+	default:
+		// A detached commit cannot occur after inspect found the branch
+		// checked out, so another process changed the copy in between.
+		return w.unconfirmed(true)
+	}
+}
+
+// kept reports the present working copy and its branch as kept for reason,
+// a clause that completes "because". It asks the owner to check both for
+// work to keep before removing them, and puts the folder on its own line.
+func (w isolatedWorktree) kept(outcome, reason string) mergedCheckout {
+	return mergedCheckout{
+		outcome: outcome,
+		notice: fmt.Sprintf("Highbay kept this working copy and branch %s because %s. "+
+			"Check both for work you want to keep before you remove them.\n%s", w.Branch, reason, w.Directory),
+	}
+}
+
+// unconfirmed reports what a failed check or Git command left: the working
+// copy and its branch when present is true, otherwise only the branch, which
+// Highbay did not delete.
+func (w isolatedWorktree) unconfirmed(present bool) mergedCheckout {
+	if present {
+		return w.kept("kept_unconfirmed", "it could not confirm that removing them would lose nothing")
+	}
+	return mergedCheckout{
+		outcome: "kept_unconfirmed",
+		notice: fmt.Sprintf("Highbay did not delete branch %s because it could not confirm that deleting it "+
+			"would lose nothing. Check it for work you want to keep before you delete it.", w.Branch),
+	}
 }
 
 // inspectLink returns whether it observed an existing path, and any failure
@@ -257,4 +376,25 @@ func (w isolatedWorktree) checkedCommit(ctx context.Context, base string) (genhi
 		return "", genhighbay.MakeUnprocessable(errors.New("the changes must be one commit directly on the starting commit"))
 	}
 	return genhighbay.RepositoryCommit(fields[0]), nil
+}
+
+// Error names the failed step and, when Git ran, its exit status or the
+// ended deadline, without the cause's paths or Git output.
+func (e *checkoutStepError) Error() string {
+	var exit *exec.ExitError
+	switch {
+	case errors.As(e.cause, &exit):
+		return fmt.Sprintf("%s: Git exited with status %d", e.step, exit.ExitCode())
+	case errors.Is(e.cause, context.DeadlineExceeded):
+		return e.step + ": the time limit ended"
+	case errors.Is(e.cause, context.Canceled):
+		return e.step + ": canceled"
+	default:
+		return e.step + " failed"
+	}
+}
+
+// Unwrap returns the underlying failure for errors.Is and errors.As.
+func (e *checkoutStepError) Unwrap() error {
+	return e.cause
 }

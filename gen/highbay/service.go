@@ -3629,7 +3629,9 @@ type LegacyCleanup struct {
 	BaseCommit RepositoryCommit
 	// Whether repeating Start can resume or retry this worker now.
 	WorkerAction RepairWorkerAction
-	// Actionable detail when the current operation cannot continue.
+	// Actionable detail for the owner: why the current operation cannot continue,
+	// where a discard left files, or which working copy and branch Highbay kept
+	// after the merge and why.
 	Message *string
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidate
@@ -7454,7 +7456,8 @@ type TestRepair struct {
 	// Action available now for this repair using Start test repair with its
 	// starting commit.
 	WorkerAction RepairWorkerAction
-	// Current detail or recovery instruction when Highbay cannot continue.
+	// Detail for the owner: why Highbay cannot continue, where a discard left
+	// files, or which working copy and branch Highbay kept after the merge and why.
 	Message *string
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidate
@@ -16754,7 +16757,9 @@ type jsonLegacyCleanupTransport struct {
 	BaseCommit *jsonRepositoryCommitTransport `json:"base_commit"`
 	// Whether repeating Start can resume or retry this worker now.
 	WorkerAction *jsonRepairWorkerActionTransport `json:"worker_action"`
-	// Actionable detail when the current operation cannot continue.
+	// Actionable detail for the owner: why the current operation cannot continue,
+	// where a discard left files, or which working copy and branch Highbay kept
+	// after the merge and why.
 	Message *string `json:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *jsonLegacyCleanupCandidateTransport `json:"candidate,omitempty"`
@@ -27809,7 +27814,8 @@ type jsonTestRepairTransport struct {
 	// Action available now for this repair using Start test repair with its
 	// starting commit.
 	WorkerAction *jsonRepairWorkerActionTransport `json:"worker_action"`
-	// Current detail or recovery instruction when Highbay cannot continue.
+	// Detail for the owner: why Highbay cannot continue, where a discard left
+	// files, or which working copy and branch Highbay kept after the merge and why.
 	Message *string `json:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *jsonRepairCandidateTransport `json:"candidate,omitempty"`
@@ -147613,7 +147619,7 @@ func validateLegacyCleanupJSONValue(path string, value any, description string) 
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actionable detail when the current operation cannot continue.",
+				typed[key], "Actionable detail for the owner: why the current operation cannot continue, where a discard left files, or which working copy and branch Highbay kept after the merge and why.",
 			); err != nil {
 				return err
 			}
@@ -161234,7 +161240,7 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current detail or recovery instruction when Highbay cannot continue.",
+				typed[key], "Detail for the owner: why Highbay cannot continue, where a discard left files, or which working copy and branch Highbay kept after the merge and why.",
 			); err != nil {
 				return err
 			}

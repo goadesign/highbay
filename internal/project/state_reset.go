@@ -236,83 +236,36 @@ func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
 
 // inspectStateCheckout confirms that the checkout folder dir is a linked
 // working tree its repository lists, unlocked, with no uncommitted, untracked
-// or ignored files and with its commit kept by a ref. Each refusal names what
-// the person can do before running the reset again.
+// or ignored files and with its commit kept by a ref. The cleanup after an
+// approved repair or Legacy cleanup applies the same check. Each refusal names
+// what the person can do before running the reset again.
 func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error) {
 	refuse := func(reason, recovery string) (stateCheckout, error) {
 		return stateCheckout{}, &checkoutRefusal{dir: dir, reason: reason, recovery: recovery}
 	}
-	unknown := func() (stateCheckout, error) {
+	removal, err := controlplane.InspectWorktreeRemoval(ctx, dir)
+	if err != nil {
+		// Such as a folder without a .git file or a copy of a checkout,
+		// which Git does not list as a linked working tree.
 		return refuse("is not a Git working tree Highbay can check", "Move anything you need out of it and delete the folder")
 	}
-	// A folder Git does not list as a linked working tree of the repository
-	// it finds from there, such as one without a .git file or a copy of a
-	// checkout, is refused.
-	listing, err := readStateGit(ctx, dir, "worktree", "list", "--porcelain", "-z")
-	if err != nil {
-		return unknown()
-	}
-	var main string
-	registered, locked := false, false
-	for i, record := range strings.Split(strings.TrimRight(listing, "\x00"), "\x00\x00") {
-		fields := strings.Split(record, "\x00")
-		path, ok := strings.CutPrefix(fields[0], "worktree ")
-		if !ok {
-			continue
-		}
-		if i == 0 {
-			main = path
-			continue
-		}
-		if filepath.Clean(path) == dir {
-			registered = true
-			locked = slices.ContainsFunc(fields, func(field string) bool { return strings.HasPrefix(field, "locked") })
-		}
-	}
-	switch {
-	case !registered || main == "":
-		return unknown()
-	case locked:
+	switch removal.Loss {
+	case controlplane.WorktreeLosesNothing:
+		return stateCheckout{path: dir, main: removal.Main}, nil
+	case controlplane.WorktreeLocked:
 		return refuse("is locked in its repository", "Once nothing uses it, unlock it with git worktree unlock")
-	}
-	changes, err := readStateGit(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
-	if err != nil {
-		return unknown()
-	}
-	if changes != "" {
+	case controlplane.WorktreeChanged:
 		return refuse("has uncommitted or untracked files", "Commit or remove them")
-	}
-	// git worktree remove deletes the files a repository ignores, such as a
-	// local .env, without asking, so a checkout that holds any is refused.
-	ignored, err := readStateGit(ctx, dir, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
-	if err != nil {
-		return unknown()
-	}
-	if first, _, _ := strings.Cut(ignored, "\x00"); first != "" {
-		return refuse("has files Git ignores, such as "+first+", that removing it would delete",
+	case controlplane.WorktreeIgnoredFiles:
+		// git worktree remove deletes the files a repository ignores, such
+		// as a local .env, without asking.
+		return refuse("has files Git ignores, such as "+removal.Example+", that removing it would delete",
 			"Move any you need out of the checkout and delete the others")
+	case controlplane.WorktreeUnkeptCommit:
+		return refuse("holds commit "+removal.Example+", which no branch or tag keeps", "Create a branch for it")
+	default:
+		return stateCheckout{}, fmt.Errorf("unknown working tree loss %d for %s", removal.Loss, dir)
 	}
-	if _, err := readStateGit(ctx, dir, "symbolic-ref", "--quiet", "HEAD"); err != nil {
-		head, err := readStateGit(ctx, dir, "rev-parse", "--verify", "HEAD")
-		if err != nil {
-			return unknown()
-		}
-		kept, err := readStateGit(ctx, dir, "for-each-ref", "--count=1", "--format=%(refname)", "--contains", head)
-		if err != nil {
-			return unknown()
-		}
-		if kept == "" {
-			return refuse("holds commit "+head[:min(len(head), 12)]+", which no branch or tag keeps", "Create a branch for it")
-		}
-	}
-	return stateCheckout{path: dir, main: main}, nil
-}
-
-// readStateGit runs a read-only Git query in dir and returns its output
-// without the final line break.
-func readStateGit(ctx context.Context, dir string, args ...string) (string, error) {
-	out, err := gitread.Command(ctx, dir, args...).Output()
-	return string(bytes.TrimSuffix(out, []byte("\n"))), err
 }
 
 // removeStateCheckout removes one checkout through its repository. Without

@@ -10,7 +10,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
-	"go.opentelemetry.io/otel"
 )
 
 // ApproveTestRepair applies only the checked candidate the owner inspected.
@@ -347,15 +346,16 @@ func (c *ControlPlane) applyTestRepair(
 	if err != nil {
 		return testRepairRecord{}, err
 	}
-	repair.State, repair.Message = "merged", ""
+	// The working copy goes before the record says merged, so that save
+	// also says what Highbay kept. A restart in between finds the record
+	// still merging and repeats the cleanup for the same landed commit.
+	notice := c.cleanUpMergedCheckout(ctx, repair.checkout(c.cards.dir), commit)
+	repair.State, repair.Message = "merged", notice
 	c.mu.Lock()
 	err = c.cards.saveTestRepair(repair)
 	c.mu.Unlock()
 	if err != nil {
 		return testRepairRecord{}, err
-	}
-	if err := repair.checkout(c.cards.dir).removeMerged(ctx, string(commit)); err != nil {
-		otel.Handle(err)
 	}
 	return repair, nil
 }

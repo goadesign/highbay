@@ -654,8 +654,12 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	note, err := os.ReadFile(notes)
 	require.NoError(t, err)
 	assert.Equal(t, "untracked project notes", string(note))
+	// A clean working copy goes with its branch and leaves nothing to report.
+	assert.Nil(t, merged.Message)
 	_, err = os.Stat(worktree)
 	require.ErrorIs(t, err, os.ErrNotExist)
+	repairBranch := "highbay/fix-" + string(started.RepairID)
+	assert.Empty(t, adoptionTestGit(t, repo, "branch", "--list", repairBranch))
 	_, err = cp.GetTestRepairAssignment(worker)
 	require.ErrorContains(t, err, "no active test repair")
 	workspace, err := cp.GetWorkspace(user)
@@ -687,6 +691,13 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.True(t, found)
 	require.NoError(t, repairErr)
 	require.NoError(t, baselineErr)
+	// In that window the working copy was still there, and its branch
+	// gained a commit before the server came back.
+	adoptionTestGit(t, repo, "worktree", "add", "--quiet", "-b", repairBranch, "--", worktree, string(approval.CandidateCommit))
+	require.NoError(t, os.WriteFile(filepath.Join(worktree, "later.txt"), []byte("later work"), 0o600))
+	adoptionTestGit(t, worktree, "add", "later.txt")
+	adoptionTestGit(t, worktree, "commit", "-m", "Later work")
+	laterTip := adoptionTestGit(t, worktree, "rev-parse", "HEAD")
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, options)
 	cp.work.wait(checkWork)
@@ -695,6 +706,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NotNil(t, reopened.TestRepair)
 	require.NotNil(t, reopened.Adoption)
 	assert.Equal(t, genhighbay.TestRepairState("merged"), reopened.TestRepair.State)
+	assert.Equal(t, new("Highbay kept this working copy and branch "+repairBranch+
+		" because the branch changed after the approval. Check both for work you want to keep.\n"+worktree),
+		reopened.TestRepair.Message)
+	assert.Equal(t, laterTip, adoptionTestGit(t, repo, "rev-parse", "refs/heads/"+repairBranch))
+	assert.FileExists(t, filepath.Join(worktree, "later.txt"))
 	assert.Equal(t, workspace.Adoption.Baseline, reopened.Adoption.Baseline)
 	// Recovery keeps the original operation's typed evidence outside the
 	// mounted module, even after the repair checkout is gone.

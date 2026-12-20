@@ -196,7 +196,8 @@ observed repository class, module path, commit, and any readiness findings:
   Discover returns to your saved request and keeps the original test output
   available if those tests did not pass against the fix. Start the saved design
   or migration from there. Discarding the repair removes its separate working
-  copy and keeps the request saved on your current branch.
+  copy, including any uncommitted or ignored files in it, and keeps the
+  request saved on your current branch.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.

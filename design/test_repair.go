@@ -127,7 +127,7 @@ var TestRepair = Type("TestRepair", func() {
 	Attribute("target_branch", String, "Local branch checked out when the owner started the repair.")
 	Attribute("state", TestRepairState, "Progress of the isolated repair.")
 	Attribute("worker_action", RepairWorkerAction, "Action available now for this repair using Start test repair with its starting commit.")
-	Attribute("message", String, "Current detail or recovery instruction when Highbay cannot continue.")
+	Attribute("message", String, "Detail for the owner: why Highbay cannot continue, where a discard left files, or which working copy and branch Highbay kept after the merge and why.")
 	Attribute("candidate", RepairCandidate, "The latest candidate and its test evidence, once checked.")
 	Attribute("diff_available", Boolean, "Whether the candidate check has saved the complete diff for the owner to read. The check can still be running.")
 	OneOf("approval", "Whether the owner can approve the checked candidate now.", func() {

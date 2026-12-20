@@ -1557,8 +1557,13 @@ meet the current minimum. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
-`adoption.next_action` to `review_service_imports` until reviewed). The server
-removes the isolated worktree and repair branch when the operation completes.
+`adoption.next_action` to `review_service_imports` until reviewed). Before it
+records the merge, the server removes the isolated worktree and repair branch
+when that loses nothing. It keeps both, and `message` names the worktree folder
+and branch and says why, when the worktree holds files Git ignores (such as
+build output or a local `.env`), uncommitted or untracked files, or a Git lock,
+when the repair branch changed after approval, or when Highbay cannot confirm
+that removal is safe. The merge succeeds either way.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 `unprocessable` (`422`), or `unavailable` (`503`).
 
@@ -1566,7 +1571,8 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
 the repair worker, cancels any in-flight check, and removes the verified
-isolated worktree and repair branch. If the workspace changed and Highbay
+isolated worktree, including any uncommitted files and files Git ignores in it,
+and the repair branch. If the workspace changed and Highbay
 cannot verify the worktree's Git link, it ends the repair and reports where it
 left the isolated files. The project branch and saved requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
@@ -1809,13 +1815,17 @@ only eligible pre-migration files were deleted, none in a separate module with
 its own `go.mod`, both Go module tests and a replay of the accepted migration
 Story passed on `candidate_commit`, and the target branch is still clean at
 `base_commit`, then fast-forwards the branch and unblocks the held feature
-request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
+request on `candidate_commit`. Like
+[`approve_test_repair`](#approve_test_repair), it removes the cleanup's
+isolated worktree and branch only when that loses nothing, and otherwise keeps
+them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
 `not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its verified isolated worktree and branch.
+Stops the cleanup worker and removes its verified isolated worktree, including
+any uncommitted files and files Git ignores in it, and its branch.
 Like [`discard_test_repair`](#discard_test_repair), it reports where it left
 isolated files after a checkout replacement. The landed migration stays in
 place and the feature waits for a cleanup decision. After reopening the
