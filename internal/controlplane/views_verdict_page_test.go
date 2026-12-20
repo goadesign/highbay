@@ -260,6 +260,7 @@ await until(() => page.$('main a[href="' + address + '"]'), "the project did not
 const requests = await until(() => page.$('#highbay-needs-you-toggle'), "the workspace did not open");
 requests.click();
 const verdict = await until(() => page.$('#highbay-needs-you-tray a[href="' + address + '"]'), "the verdict was not listed");
+expect(verdict.textContent.includes("Review result"), "Needs you did not name the action for the passing run");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
 expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the verification result");
@@ -293,7 +294,7 @@ page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
 await until(() => page.$('main[data-view="build"]') && page.text("main h1") === "Verification passed",
   "the short address did not open the single-agreement build");
 const result = page.$('main a[href="' + address + '"]');
-expect(result?.textContent.trim() === "Review verified build", "the build lost the exact passing verdict");
+expect(result?.textContent.trim() === "Review result", "the build lost the exact passing verdict");
 if (input.nextRevision) {
   const update = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.nextRevision + '"]');
   expect(input.nextReady ? update?.textContent.trim() === "Read the update" : update === null,

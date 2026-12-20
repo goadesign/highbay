@@ -602,13 +602,21 @@ async function collectMetrics(tab) {
 
       // Visible failure notices or verification-failed banners.
       const bodyText = clean(document.body ? document.body.innerText : "");
+      const failedAttemptSelector = ".build-attempt-card[data-tone='failed']";
+      const failedAttempts = Array.from(document.querySelectorAll(failedAttemptSelector)).filter(visible).map(card => {
+        const title = card.querySelector(".build-attempt-title");
+        const reasons = Array.from(card.querySelectorAll(".build-failure-list li > span:first-child"))
+          .filter(visible).map(item => clean(item.textContent)).filter(Boolean);
+        return { title: visible(title) ? clean(title.textContent) : "", reasons };
+      });
       const failureNotices = Array.from(
         document.querySelectorAll("[role='alert'], .ui-alert, .build-worker-card, .stage-banner, h1, h2, h3, p")
       )
-        .filter(visible)
-        .map((el) => clean(el.textContent))
-        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|scenarios? failed|unavailable|not running/i.test(t) && t.length <= 240);
-      const uniqueFailures = Array.from(new Set(failureNotices)).slice(0, 12);
+        .filter(el => visible(el) && !el.closest(failedAttemptSelector))
+        .map(el => clean(el.textContent))
+        .filter(text => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|scenarios? failed|unavailable|not running/i.test(text) &&
+          text.length <= 240);
+      const uniqueFailures = Array.from(new Set([...failedAttempts.flatMap(attempt => attempt.reasons), ...failureNotices])).slice(0, 12);
 
       // Ticking 1-second stopwatch patterns inside active status chrome.
       const statusEls = Array.from(
@@ -771,6 +779,7 @@ async function collectMetrics(tab) {
         recovery_button: Array.from(document.querySelectorAll("main button")).filter(visible)
           .map((button) => clean(button.textContent)).find((label) => /^(Start the agents|Restart Builder)$/i.test(label)) || "",
         checklists_by_worker: checklistsByWorker,
+        failed_attempts: failedAttempts,
         failure_notices: uniqueFailures,
         delivery_status: clean(Array.from(document.querySelectorAll(".delivery-status, .workspace-activity-panel .activity-panel-line"))
           .find(visible)?.textContent),
@@ -2428,9 +2437,8 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
   const clicked = await evaluate(
     tab,
     `(() => {
-      const link = Array.from(document.querySelectorAll("a, button")).find((el) =>
-        /^(review result|review verified build|review & ship|validate)$/i.test((el.textContent || "").trim())
-      );
+      const link = Array.from(document.querySelectorAll('main[data-view="build"] a')).find((el) =>
+        el.textContent.trim() === "Review result");
       if (link) { link.click(); return (link.textContent || "").trim(); }
       return "";
     })()`
@@ -2506,18 +2514,62 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   const opened = await evaluate(
     tab,
     `(() => {
-      const target = Array.from(document.querySelectorAll("a, button")).find((el) =>
-        /^(review result|review verified build|review & ship|review and ship|validate)$/i.test((el.textContent || "").trim())
-      );
-      if (!target) return "";
-      const txt = (target.textContent || "").trim();
-      target.click();
-      return txt;
+      const target = Array.from(document.querySelectorAll('main[data-view="build"] a')).find((link) =>
+        link.textContent.trim() === "Review result");
+      if (!target?.search.includes("verdict=")) return "";
+      document.getElementById("highbay-needs-you-toggle")?.click();
+      return target.href;
     })()`
   );
   if (!opened) {
     throw new Error("verify-repair-recovery: could not open Validate from Build completion");
   }
+  const review = `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row a"))
+    .find(link => link.href === ${JSON.stringify(opened)} && link.textContent.includes("Review result"))`;
+  if ((await until(tab, `Boolean(${review})`)).timed_out) {
+    throw new Error("verify-repair-recovery: Needs you must offer the same passed run as Review result");
+  }
+  const trayDetail = "Verification passed. Review result";
+  const trayCopy = await evaluate(tab, `(() => {
+    const link = (${review});
+    return {
+      title: link.querySelector(".needs-you-tray-meta strong")?.innerText.trim(),
+      detail: link.querySelector(".needs-you-tray-detail")?.innerText.trim(),
+    };
+  })()`);
+  if (trayCopy.detail !== trayDetail) {
+    throw new Error(`verify-repair-recovery: Needs you must name the passed outcome, got ${JSON.stringify(trayCopy.detail)}`);
+  }
+  const { result: { objectId } } = await tab.dt.send("Runtime.evaluate", { expression: review }, tab.sessionId);
+  const { nodes: [accessibleLink] } = await tab.dt.send("Accessibility.getPartialAXTree", {
+    objectId, fetchRelatives: false,
+  }, tab.sessionId);
+  await tab.dt.send("Runtime.releaseObject", { objectId }, tab.sessionId);
+  const name = accessibleLink?.name?.value;
+  if (!trayCopy.title || accessibleLink?.role?.value !== "link" || name !== `Validate ${trayCopy.title} ${trayDetail}`) {
+    throw new Error(`verify-repair-recovery: Needs you link must announce Validate, the request, and the passed result, got ${JSON.stringify(name)}`);
+  }
+
+  const activeThemes = captureDir ? themes : [themes[0]];
+  for (const vp of viewports) {
+    for (const theme of activeThemes) {
+      await setViewportAndTheme(tab, vp, theme);
+      const fits = await evaluate(tab, `(() => {
+        const detail = (${review})?.querySelector(".needs-you-tray-detail");
+        if (!detail) return false;
+        const text = document.createRange();
+        text.selectNodeContents(detail);
+        const box = detail.getBoundingClientRect();
+        return box.width > 0 && box.left >= -1 && box.right <= innerWidth + 1 &&
+          box.top >= -1 && box.bottom <= innerHeight + 1 && Array.from(text.getClientRects()).every((line) =>
+            line.left >= box.left - 1 && line.right <= box.right + 1 && line.bottom <= box.bottom + 1);
+      })()`);
+      if (!fits) throw new Error(`verify-repair-recovery: passed Needs you wording clipped on ${vp.name} ${theme}`);
+      if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, `needs-you-verdict-${vp.name}-${theme}.png`));
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await evaluate(tab, `(${review}).click()`);
   const mergeReady = await until(
     tab,
     `Array.from(document.querySelectorAll("button")).some((b) => /approve and merge/i.test((b.textContent || "").trim()))`,
@@ -4050,6 +4102,13 @@ function sameAnchors(before, after, label) {
         (shifted.length === 0 ? "" : `\nBuild layout changed: ${JSON.stringify(shifted)}`));
     }
   });
+}
+
+// hasSavedRepairEvidence checks that the held repair's diagnostic is visible
+// in the failed attempt that produced it.
+function hasSavedRepairEvidence(metrics) {
+  return metrics.failed_attempts.some(attempt => attempt.title.includes("Run #1") &&
+    attempt.reasons.some(reason => reason.includes('"Available"') && reason.includes('"Awaiting confirmation"')));
 }
 
 // checkMobileBuildHeader checks each production heading with the largest action
@@ -6414,6 +6473,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       sawFailureBeforePass &&
       !/pass|complete|merged|validate/i.test(String(currentState.step_name || "")) &&
       metrics.failure_notices.length === 0;
+    if (scenarioName === "verify-repair-recovery" &&
+        ["repair-assignment-read", "repair-in-progress", "repair-workers-idle"].includes(currentState.step_name)) {
+      if (!hasSavedRepairEvidence(metrics)) {
+        throw new Error(`verify-repair-recovery: the saved run and its diagnostic must stay visible during ${currentState.step_name}`);
+      }
+    }
 
     prevWorkers = metrics.checklists_by_worker || {};
 
@@ -6535,10 +6600,20 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .some(button => button.textContent.trim() === "Open terminal")`);
       if (stageTerminal) throw new Error("Verify duplicated the terminal action from Activity and Needs you");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-      const needsYou = await until(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
-        .some(button => /Builder.*loans/.test(button.textContent))`);
+      const needsYouWorker = `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
+        .find(button => /Builder.*loans/.test(button.textContent))`;
+      const needsYou = await until(tab, `Boolean(${needsYouWorker})`);
       if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
-      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      await evaluate(tab, `(${needsYouWorker}).click()`);
+      const terminal = await until(tab, `(() => {
+        const title = document.getElementById("build-tab-service:loans")?.getAttribute("aria-label");
+        const pane = document.querySelector("#highbay-agents[data-terminal] .workspace-terminal");
+        return pane?.getAttribute("aria-label") === "Builder · " + title + " terminal" &&
+          pane.querySelector(".xterm-rows")?.textContent.includes("Highbay scripted agent");
+      })()`);
+      if (terminal.timed_out) throw new Error("Needs you must open the blocked Loans Builder's terminal");
+      await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
+      await closeAgentsDock(tab);
       // The repair waits on the person: Verify names the Builder whose terminal
       // waits for them and opens its row, which says why beside its terminal.
       const waiting = await until(tab, `(() => {
@@ -7046,16 +7121,41 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const [repairAttemptAfter] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
       sameAnchors(repairAttemptBefore, repairAttemptAfter, "The saved Verify failure");
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
+      // Hide only the diagnostic, leaving both the card and failed Verify row
+      // in place. The same transition check must reject that visible loss.
+      const repairReasons = `document.querySelector(${JSON.stringify(repairAttempt + " .build-failure-list")})`;
+      const visibility = await evaluate(tab, `(() => {
+        const reasons = ${repairReasons};
+        const previous = reasons.style.visibility;
+        reasons.style.visibility = "hidden";
+        return previous;
+      })()`);
+      try {
+        const obscured = await collectMetrics(tab);
+        if (!obscured.build_stage_rows.some(row => row.stage === "verify" && row.status === "failed") ||
+            !obscured.failed_attempts.some(attempt => attempt.title.includes("Run #1")) ||
+            hasSavedRepairEvidence(obscured)) {
+          throw new Error("the repair visibility check must reject a hidden diagnostic even with the failed row and run title visible");
+        }
+      } finally {
+        await evaluate(tab, `(${repairReasons}).style.visibility = ${JSON.stringify(visibility)}`);
+        await waitForPaint(tab);
+      }
     }
 
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-workers-idle") {
+      const repairWait = await until(tab, `document.querySelector(".build-stage-note")?.textContent ===
+        "Waiting for the Builders’ repair checks."`);
+      if (repairWait.timed_out) throw new Error("the idle Build must name who Highbay is waiting for");
       const current = await evaluate(tab, 'document.querySelector(".build-list [aria-selected=true]")?.id');
       for (const id of ["build-tab-service:catalog", "build-tab-service:loans"]) {
         await evaluate(tab, `document.getElementById(${JSON.stringify(id)})?.click()`);
         const retained = await until(tab, `(() => {
           const detail = document.getElementById("build-stage-detail");
           return detail?.getAttribute("aria-labelledby") === ${JSON.stringify(id)} &&
-            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6;
+            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6 &&
+            document.getElementById(${JSON.stringify(id)})?.textContent.includes("Between steps") &&
+            detail.querySelector(".build-detail-head .build-status-mark")?.dataset.status === "pending";
         })()`);
         if (retained.timed_out) throw new Error(`the idle ${id} must keep its own repair checklist`);
       }

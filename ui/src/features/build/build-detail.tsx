@@ -12,7 +12,7 @@ import {
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceActivity, WorkspaceAgentActivity,
+  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure, WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
   describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, workerWait,
@@ -31,6 +31,7 @@ export interface BuildServiceDetailRow {
   detail: string;
   checked: boolean;
   active?: boolean;
+  rechecking?: boolean;
   attention?: boolean;
   conflicts: readonly string[];
   address?: WorkspaceAddress;
@@ -98,8 +99,9 @@ export function BuildStatusMark({ status, animated, settle = false }: {
   settle?: boolean;
 }) {
   const settling = useCheckSettling(status === "done", settle);
+  const mark = status === "active" && !animated ? "pending" : status;
   return (
-    <span className="build-status-mark" data-status={status} data-check-settling={settling || undefined}
+    <span className="build-status-mark" data-status={mark} data-check-settling={settling || undefined}
       data-animated={status === "active" && animated || undefined} aria-hidden="true">
       {status === "done" ? <Icon name="check" />
         : status === "failed" ? <Icon name="close" />
@@ -118,6 +120,22 @@ function formatFailureFlowLabel(flowKey: string, flowLabels?: ReadonlyMap<string
   return words === "" ? flowKey : words[0].toUpperCase() + words.slice(1);
 }
 
+// failureTargetLabel keeps each recorded service and flow together, even when
+// two services have the same display title.
+function failureTargetLabel(
+  failure: VerificationFailure, serviceTitles?: ReadonlyMap<string, string>, flowLabels?: ReadonlyMap<string, string>,
+): string | undefined {
+  const flow = failure.flow_key === undefined ? undefined : formatFailureFlowLabel(failure.flow_key, flowLabels);
+  const key = failure.service_key;
+  if (key === undefined) return flow;
+  const title = serviceTitles?.get(key) ?? key;
+  const sharedTitle = [...(serviceTitles ?? [])].some(([id, name]) => id !== key && name === title);
+  const service = sharedTitle ? `${title} (${key})` : title;
+  if (flow === undefined) return service;
+  const prefix = `${title} · `;
+  return `${service} · ${flow.startsWith(prefix) ? flow.slice(prefix.length) : flow}`;
+}
+
 // VerificationAttemptSummary renders one verification attempt and its holdout-safe failure reasons.
 function VerificationAttemptSummary({
   attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels,
@@ -132,6 +150,20 @@ function VerificationAttemptSummary({
 }) {
   const acceptedMs = Date.parse(attempt.accepted_at);
   const age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "";
+  // A truncated or unattributed reason may describe different failures.
+  // Keep those separate, and only group neighbors to retain report order.
+  const failures: [VerificationFailure, ...VerificationFailure[]][] = [];
+  for (const failure of attempt.failure_reasons) {
+    const group = failures.at(-1);
+    const previous = group?.[0];
+    if (group !== undefined && previous !== undefined && failure.reason === previous.reason &&
+        !failure.reason.endsWith("…") && (failure.service_key !== undefined || failure.flow_key !== undefined) &&
+        (previous.service_key !== undefined || previous.flow_key !== undefined)) {
+      group.push(failure);
+    } else {
+      failures.push([failure]);
+    }
+  }
   return (
     <section className="build-attempt-card" data-tone={tone} role={tone === "failed" ? "alert" : undefined}>
       <div className="build-attempt-head">
@@ -141,24 +173,16 @@ function VerificationAttemptSummary({
         </h3>
         {age === "" ? null : <time className="build-attempt-age">{age}</time>}
       </div>
-      {attempt.failure_reasons.length === 0 ? null : (
+      {failures.length === 0 ? null : (
         <ul className="build-failure-list">
-          {attempt.failure_reasons.map((item, index) => {
-            const serviceLabel = item.service_key === undefined
-              ? undefined
-              : serviceTitles?.get(item.service_key) ?? item.service_key;
-            const flowLabel = item.flow_key === undefined
-              ? undefined
-              : formatFailureFlowLabel(item.flow_key, flowLabels);
-            const showServiceBadge = serviceLabel !== undefined &&
-              (flowLabel === undefined || !flowLabel.startsWith(`${serviceLabel} · `));
+          {failures.map((group, index) => {
+            const labels = group.flatMap(item => failureTargetLabel(item, serviceTitles, flowLabels) ?? []);
             return (
-              <li key={`${index}-${item.reason}`}>
-                <span>{item.reason}</span>
-                {showServiceBadge || flowLabel !== undefined ? (
+              <li key={`${index}-${group[0].reason}`}>
+                <span>{group[0].reason}</span>
+                {labels.length > 0 ? (
                   <span className="build-failure-meta">
-                    {showServiceBadge ? <Badge variant="outline">{serviceLabel}</Badge> : null}
-                    {flowLabel === undefined ? null : <Badge variant="outline">{flowLabel}</Badge>}
+                    {labels.map((label, position) => <Badge key={`${position}-${label}`} variant="outline">{label}</Badge>)}
                   </span>
                 ) : null}
               </li>
@@ -170,21 +194,18 @@ function VerificationAttemptSummary({
   );
 }
 
-// filterServiceFailureReasons keeps failure items attributed to serviceID plus
-// any unattributed or holdout failures that name no specific service.
+// filterServiceFailureReasons selects the named service, or a service touched
+// by the recorded flow when the run did not name a service. Run-wide reasons
+// stay in Verify where they do not appear to belong to one service.
 function filterServiceFailureReasons(
   reasons: VerificationAttempt["failure_reasons"],
   serviceID: string,
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>,
 ): VerificationAttempt["failure_reasons"] {
-  const matched = reasons.filter((item) => {
+  return reasons.filter((item) => {
     if (item.service_key !== undefined) return item.service_key === serviceID;
-    if (item.flow_key === undefined) return true;
-    const touched = flowServices?.get(item.flow_key);
-    if (touched === undefined || touched.size === 0) return true;
-    return touched.has(serviceID);
+    return item.flow_key !== undefined && flowServices?.get(item.flow_key)?.has(serviceID) === true;
   });
-  return matched.length > 0 ? matched : reasons;
 }
 
 // BuildDetailPane displays the selected stage row inside the fixed-height detail surface.
@@ -199,6 +220,7 @@ export function BuildDetailPane({
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
   }
 
+  const rowDescription = `build-tab-description-${selectedRow.key}`;
   const setupStopped = phase === "setup_blocked";
   // Persistent repair cause: keep the failed attempt that triggered repair visible
   // on both Verify and active repair service panes so failures never vanish mid-repair.
@@ -213,11 +235,10 @@ export function BuildDetailPane({
       <div className="build-detail-head">
         <div className="build-detail-title">
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1}>Build setup</h2>
+          <h2 tabIndex={-1} aria-describedby={rowDescription}>Build setup</h2>
         </div>
-        <Badge variant={setupStopped ? "warning" : "accent"}>{setupStopped ? "Stopped" : "Preparing"}</Badge>
       </div>
-      {paused ? null : (
+      {paused || offline || setupStopped ? null : (
         <p className="build-detail-note">Your agreement is saved. Highbay is preparing working copies and build agents automatically.</p>
       )}
       <ProgressChecklist
@@ -234,7 +255,6 @@ export function BuildDetailPane({
     const service = services.find((item) => `service:${item.id}` === selectedRow.key);
     if (service === undefined) return null;
     const role = service.builder;
-    const serviceBadgeLabel = service.checked ? "Checked" : service.detail;
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
@@ -247,7 +267,7 @@ export function BuildDetailPane({
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
     const checkedStatusNote = phase === "review_ready"
-      ? "Verification passed."
+      ? undefined
       : phase === "verifying"
         ? "Verification is running."
         : phase === "verification_failed"
@@ -263,15 +283,12 @@ export function BuildDetailPane({
       <div className="build-detail-head">
         <div className="build-detail-title">
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1}>
+          <h2 tabIndex={-1} aria-describedby={rowDescription}>
             {service.address === undefined
               ? service.title
               : <WorkspaceLink variant="quiet" address={service.address} onNavigate={onNavigate}>{service.title}</WorkspaceLink>}
           </h2>
         </div>
-        <Badge variant={service.checked ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-          {serviceBadgeLabel}
-        </Badge>
       </div>
       {role === undefined ? null : (
         <div className="build-detail-worker">
@@ -285,23 +302,30 @@ export function BuildDetailPane({
         </div>
       )}
       {service.checked ? (
-        <p className="build-detail-note">
-          Checked by {workerLabel}. {checkedStatusNote}
-        </p>
+        role !== undefined && checkedStatusNote === undefined ? null : (
+          <p className="build-detail-note">
+            Checked by {workerLabel}.{checkedStatusNote === undefined ? null : ` ${checkedStatusNote}`}
+          </p>
+        )
       ) : <>
         {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
-        {serviceFailureAttempt !== undefined ? (
+        {serviceFailureAttempt === undefined ? null : serviceFailureAttempt.failure_reasons.length > 0 ? (
           <VerificationAttemptSummary
             attempt={serviceFailureAttempt}
-            label={paused
-              ? `Verification failure from Run #${serviceFailureAttempt.number}`
-              : `Repairing verification failure from Run #${serviceFailureAttempt.number}`}
+            label={`Failure from Run #${serviceFailureAttempt.number}`}
             tone="failed"
             nowMs={nowMs}
             showAge={false}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
           />
+        ) : verdict?.kind === "verdict" ? (
+          <p className="build-detail-note">
+            See the full report for Run #{serviceFailureAttempt.number}.{" "}
+            <WorkspaceLink variant="accent" address={{
+              kind: "verdict", id: verdict.id, runID: serviceFailureAttempt.run_id,
+            }} onNavigate={onNavigate}>Review result</WorkspaceLink>
+          </p>
         ) : null}
         {service.conflicts.length === 0 ? null : (
           <Alert variant="warning" role="alert">
@@ -337,11 +361,8 @@ export function BuildDetailPane({
       <div className="build-detail-head">
         <div className="build-detail-title">
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1}>Acceptance tests</h2>
+          <h2 tabIndex={-1} aria-describedby={rowDescription}>Acceptance tests</h2>
         </div>
-        <Badge variant={testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-          {testerStatus.label}
-        </Badge>
       </div>
       {role === undefined ? null : (
         <div className="build-detail-worker">
@@ -357,7 +378,7 @@ export function BuildDetailPane({
       {testerStatus.ready ? (
         <p className="build-detail-note">
           Acceptance tests are accepted. {phase === "review_ready"
-            ? "Verification passed."
+            ? null
             : phase === "verifying"
               ? "Verification is running."
               : phase === "verification_failed"
@@ -410,15 +431,13 @@ export function BuildDetailPane({
     <div className="build-detail-head section-heading">
       <div className="build-detail-title">
         <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-        <h2 tabIndex={-1}>Verify</h2>
+        <h2 tabIndex={-1} aria-describedby={rowDescription}>Verify</h2>
       </div>
       {phase !== "review_ready" && blocked === undefined && verdict !== undefined &&
           (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       ) : null}
-      <Badge variant={selectedRow.status === "done" ? "success" : selectedRow.status === "failed" ? "destructive" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-        {startupNeedsYou ? "Needs you" : selectedRow.summary}
-      </Badge>
+      {startupNeedsYou ? <Badge variant="warning">Needs you</Badge> : null}
     </div>
     {startupReview === undefined ? null : (
       <ServiceStartupReviewCard review={startupReview} changes={startupChanges} busy={busy || offline} serviceTitles={serviceTitles}
@@ -451,7 +470,7 @@ export function BuildDetailPane({
         <div className="workspace-actions">
           {verdict === undefined ? null : (
             <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
-              Review verified build <Icon name="arrow" />
+              Review result <Icon name="arrow" />
             </WorkspaceLink>
           )}
         </div>
@@ -475,9 +494,7 @@ export function BuildDetailPane({
         attempt={repair}
         label={latest?.state === "running"
           ? `Verifying fix for Run #${repair.number}`
-          : paused
-            ? `Run #${repair.number} failed`
-            : `Run #${repair.number} failed — repairing`}
+          : `Run #${repair.number} failed`}
         tone="failed"
         nowMs={nowMs}
         serviceTitles={serviceTitles}
@@ -489,7 +506,7 @@ export function BuildDetailPane({
         attempt={latest}
         label={latest.state === "not_completed"
           ? `Verification did not finish · Run #${latest.number}`
-          : `Verification failed · Run #${latest.number}`}
+          : `Run #${latest.number}`}
         tone="failed"
         nowMs={nowMs}
         serviceTitles={serviceTitles}
@@ -504,7 +521,8 @@ export function BuildDetailPane({
     ) : null}
     {!paused && phase === "repairing" ? (
       <p className="build-detail-note">
-        {waitingNote ?? "Builders are repairing the failure above."} Highbay will run verification again once the updated services are checked.
+        {waitingNote === undefined ? null : `${waitingNote} `}
+        Highbay will run verification again once the updated services are checked.
         {waitingActions}
       </p>
     ) : null}

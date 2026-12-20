@@ -20,6 +20,12 @@
   min-inline-size: 0;
 }
 
+.build-stage-note {
+  margin: 0;
+  color: var(--muted);
+  font: 500 13px/1.3 var(--font);
+}
+
 .build-stage-actions {
   display: flex;
   flex-wrap: wrap;
@@ -220,6 +226,10 @@
 
 .build-detail:has(.startup-recovery-steps) {
   align-self: start;
+  min-block-size: 0;
+}
+
+.build-detail[data-settled="true"][data-build-row^="service:"] {
   min-block-size: 0;
 }
 
@@ -503,7 +513,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto 44px;
-    gap: var(--s2);
+    column-gap: var(--s2);
+    row-gap: 0;
+    margin-block-end: var(--s2);
   }
 
   .build-stage-title {
@@ -521,6 +533,11 @@
     justify-self: start;
   }
 
+  .build-stage-title > .build-stage-note {
+    grid-area: 2 / 1;
+    align-self: center;
+  }
+
   .build-stage-actions {
     grid-area: 2 / 2;
     justify-content: flex-end;
@@ -531,6 +548,23 @@
   .build-stage-actions > :is(.ui-button, .workspace-link) {
     min-block-size: 44px;
     padding-inline: var(--s2);
+  }
+
+  .build-list > li > .ui-button {
+    min-block-size: 44px;
+    padding-block: var(--s1);
+  }
+
+  .build-list {
+    gap: var(--s1);
+  }
+
+  .build-detail {
+    gap: var(--s2);
+  }
+
+  .build-detail-head {
+    padding-block-end: var(--s2);
   }
 }
 
