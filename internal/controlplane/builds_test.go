@@ -433,7 +433,7 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 // refuse, proves a field a later build removed is ignored, and checks that
 // states a later check writes, with their findings or commit, are read back
 // as saved. One real start supplies immutable baseline bytes; each case gets
-// its own store and decoded copy.
+// its own store with the Change Card and its evaluation evidence.
 func TestBuildFileDecode(t *testing.T) {
 	t.Parallel()
 	repo, _, producer := newStudioBuildHarness(t)
@@ -447,8 +447,10 @@ func TestBuildFileDecode(t *testing.T) {
 	savedBuild, err := decodeOpenBuild(currentBuildJSON(t, baseline))
 	require.NoError(t, err, "the unmodified owner-produced baseline must be valid")
 	design := readDesignFixture(t, producer, savedBuild.DesignCommit)
-	cardJSON, err := os.ReadFile(producer.cards.path(card.ChangeID))
-	require.NoError(t, err)
+	change := loadChange(t, producer, card.ChangeID)
+	// Each new store publishes the loaded evaluations under its own directory.
+	change.evaluation = evaluationBinding{}
+	change.baselineEvaluation = evaluationBinding{}
 	workspace := producer.activeWorkspaceDir
 	require.NoError(t, producer.Close())
 
@@ -553,7 +555,7 @@ func TestBuildFileDecode(t *testing.T) {
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 				return &buildCopyFixture{folder: filepath.Join(workspace, testwriter.TestsRole.Folder)}, nil
 			}
-			require.NoError(t, os.WriteFile(cp.cards.path(card.ChangeID), cardJSON, 0o600))
+			require.NoError(t, cp.cards.save(change))
 			raw := editCurrentBuildJSON(t, baseline, tc.edit)
 			require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), append(raw, tc.trailer...), 0o600))
 
