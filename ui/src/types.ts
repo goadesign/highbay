@@ -460,6 +460,11 @@ export interface DesignAnswer {
   selection: "selected_option" | "custom_answer";
 }
 
+export interface DesignNoteReference {
+  quotation: string;
+  reference: string;
+}
+
 export interface DesignTextOrigin {
   from: ({ "kind": "revision"; "request_revision": string } | { "kind": "update"; "update_id": string });
 }
@@ -1069,7 +1074,7 @@ export interface SavedAgentChoice {
 
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
-  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "live_target"; "value": LiveTargetTrialRef });
+  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
   service_key?: string;
@@ -6435,6 +6440,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DesignNoteReference": {
+    "type": "object",
+    "required": [
+      "reference",
+      "quotation"
+    ],
+    "properties": {
+      "quotation": {
+        "type": "string"
+      },
+      "reference": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "DesignTextOrigin": {
     "type": "object",
     "required": [
@@ -9967,6 +9988,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/StoryFlowRef"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "design_note"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DesignNoteReference"
               }
             },
             "additionalProperties": false

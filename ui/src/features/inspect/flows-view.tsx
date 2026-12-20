@@ -3,6 +3,7 @@
 // and a sequence diagram only when the flow spans multiple services or actors.
 import React, { useMemo, useState } from "react";
 import { designChecked, tabHasContent } from "../../domain/design-path";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot, RevisionDecision } from "../../types";
@@ -32,6 +33,11 @@ export function FlowsView({
 }: FlowsViewProps) {
   const [search, setSearch] = useState("");
   const term = search.trim().toLowerCase();
+  const qualifiers = useMemo(() => flowTitleQualifiers(snapshot.flows, (flow) => flow.key), [snapshot.flows]);
+  const flowName = (flow: StudioFlow) => {
+    const qualifier = qualifiers.get(flow);
+    return qualifier === undefined ? flow.title : `${flow.title} · ${qualifier}`;
+  };
 
   const areaByKey = useMemo(
     () => new Map(snapshot.areas.map((area) => [area.key, area])),
@@ -90,6 +96,7 @@ export function FlowsView({
     return snapshot.flows.filter((flow) => {
       if (flow.title.toLowerCase().includes(term)) return true;
       if (flow.story.toLowerCase().includes(term)) return true;
+      if (qualifiers.get(flow)?.toLowerCase().includes(term)) return true;
       if (flow.description?.toLowerCase().includes(term)) return true;
       if (flow.steps.some((step) => step.summary.toLowerCase().includes(term))) return true;
       if (flow.branches.some((branch) => formatBranchLabel(branch.label).toLowerCase().includes(term))) return true;
@@ -102,7 +109,7 @@ export function FlowsView({
         (svc) => svc.title.toLowerCase().includes(term) || svc.key.toLowerCase().includes(term),
       );
     });
-  }, [snapshot.flows, term, areaByKey, serviceByContainer, openQuestionsByFlow]);
+  }, [snapshot.flows, term, qualifiers, areaByKey, serviceByContainer, openQuestionsByFlow]);
 
   const nothingMatched = term !== "" && matchingFlows.length === 0;
   // Keep the open flow pane stable even when a search query matches nothing.
@@ -136,12 +143,12 @@ export function FlowsView({
     : matchingFlows;
   const mobileFlowOptions = orderedMatchingFlows.map((flow) => {
     const openCount = openQuestionsByFlow.get(flow.key)?.length ?? 0;
-    const prefix = hasMultipleStories ? `${flow.story} · ` : "";
+    const name = hasMultipleStories && !qualifiers.has(flow) ? `${flow.story} · ${flow.title}` : flowName(flow);
     return {
       value: flow.key,
       label: openCount > 0
-        ? `${prefix}${flow.title} · ${openCount} ${openCount === 1 ? "question" : "questions"}`
-        : `${prefix}${flow.title}`,
+        ? `${name} · ${openCount} ${openCount === 1 ? "question" : "questions"}`
+        : name,
     };
   });
   const activeQuestions = activeFlow === undefined ? [] : openQuestionsByFlow.get(activeFlow.key) ?? [];
@@ -176,7 +183,7 @@ export function FlowsView({
           onNavigate={onNavigate}
         >
           <span className="fl-item-row">
-            <span className="fl-item-title">{flow.title}</span>
+            <span className="fl-item-title">{flowName(flow)}</span>
             {openCount === 0 ? null : (
               <Badge variant="accent">{openCount === 1 ? "1 question" : `${openCount} questions`}</Badge>
             )}
@@ -291,11 +298,11 @@ export function FlowsView({
               <p>This flow is unavailable in the selected design.</p>
             ) : (
               <div className="fl-detail">
-                {hasMultipleStories ? (
+                {hasMultipleStories && !qualifiers.has(activeFlow) ? (
                   <p className="fl-story">{activeFlow.story}</p>
                 ) : null}
                 <div className="fl-head" data-jump-highlight={activeFlow.key === selectedFlowKey || undefined}>
-                  <h2>{activeFlow.title}</h2>
+                  <h2>{flowName(activeFlow)}</h2>
                   <div className="fl-actions">
                     {subject === undefined ? null : (
                       <WorkspaceLink

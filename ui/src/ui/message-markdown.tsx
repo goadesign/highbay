@@ -381,7 +381,7 @@ function renderLinesContent(
   return lines.map((line, lineIdx) => (
     <React.Fragment key={String(lineIdx)}>
       {lineIdx > 0 ? <br /> : null}
-      {renderInline(line, ctx)}
+      {renderInline(line.replace(/ {2,}$/, ""), ctx)}
     </React.Fragment>
   ));
 }
@@ -747,7 +747,7 @@ function findLinkDestination(line: string, openParen: number): { dest: string; e
 }
 
 function isEscapablePunctuation(ch: string): boolean {
-  return "\\`*_{}[]()#+-.!~@|<>".includes(ch);
+  return /^[!-/:-@\[-`{-~]$/.test(ch);
 }
 
 // parseMarkdownSymbolKind narrows a regex capture into a typed design symbol kind.
@@ -781,6 +781,16 @@ function renderInline(line: string, ctx: InlineContext, depth = 0): React.ReactN
 
   while (i < line.length) {
     const ch = line[i];
+
+    // Decode character references as text, after channel mentions have been resolved.
+    if (ch === "&") {
+      const entity = /^(?:&amp;|&#(9|32|64);)/.exec(line.slice(i, i + 5));
+      if (entity !== null) {
+        plain += entity[1] === undefined ? "&" : String.fromCharCode(Number(entity[1]));
+        i += entity[0].length;
+        continue;
+      }
+    }
 
     // Backslash escape
     if (ch === "\\" && i + 1 < line.length && isEscapablePunctuation(line[i + 1])) {

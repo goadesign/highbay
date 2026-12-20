@@ -170,7 +170,9 @@ func takeAnswerFlow(ctx context.Context, ws *workspace) error {
 // last published proposal stays available to the reader.
 func evaluateDraftBeforeAnswers(ctx context.Context, ws *workspace) error {
 	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-pickup.md",
-		"# Picking up reservations\n\nMembers collect a hold at the pickup desk.\n")
+		"# Picking up reservations\n\n## Pickup instructions\n\n"+
+			strings.Repeat("Members collect a hold at the pickup desk and confirm the reservation before taking the book. ", 4)+"\n\n"+
+			strings.Repeat("The label \\`@all\\` & the pickup date are printed on the reservation slip. ", 4)+"\n")
 	if err != nil {
 		return err
 	}

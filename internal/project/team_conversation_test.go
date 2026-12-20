@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
+	genchorusserver "github.com/goadesign/chorus/gen/http/view/server"
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -160,17 +162,17 @@ func TestMessageText(t *testing.T) {
 			want: "not part of this project's team yet",
 		},
 		{
-			name:    "one character past what Chorus stores",
+			name:    "one character past the ordinary conversation limit",
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat("a", chorusTextLimit+1)},
 			want:    "too long",
 		},
 		{
-			name:    "one multi-byte character past what Chorus stores",
+			name:    "one multi-byte character past the ordinary conversation limit",
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: strings.Repeat("é", chorusTextLimit+1)},
 			want:    "too long",
 		},
 		{
-			name:    "a mention that takes the text past what Chorus stores",
+			name:    "a mention that takes the text past the ordinary conversation limit",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: strings.Repeat("a", chorusTextLimit)},
 			want:    "too long",
 		},
@@ -185,7 +187,7 @@ func TestMessageText(t *testing.T) {
 	// Chorus counts characters, not bytes: a message of multi-byte
 	// characters is as long as one of single-byte characters.
 	for _, character := range []string{"a", "é", "語"} {
-		t.Run("exactly what Chorus stores, of "+character, func(t *testing.T) {
+		t.Run("exactly the ordinary conversation limit, of "+character, func(t *testing.T) {
 			prefix := "@" + guide.Handle + " "
 			body := strings.Repeat(character, chorusTextLimit-len(prefix))
 			got, _, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: body}, guide, skeptic, roles, "", false, nil, nil)
@@ -193,6 +195,54 @@ func TestMessageText(t *testing.T) {
 			assert.Equal(t, prefix+body, got)
 		})
 	}
+}
+
+// TestDesignNoteMessage checks the complete note against the
+// pinned Chorus decoder and proves which mentions can wake a role.
+func TestDesignNoteMessage(t *testing.T) {
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	roles := []teamRole{guide, skeptic}
+	const reference = "Design in view: /views?revision=saved&flow=notify\nAssumption on step: send-note"
+	const quotation = "Copy `@all` & @Skeptic exactly.\n\n    \tWait for confirmation."
+	const footer = "\n\nDesign reference:\n\n> " +
+		`Design in view\: /views?revision\=saved&amp;flow\=notify` + "  \n> " +
+		`Assumption on step\: send\-note` + "  \n> " +
+		"Copy \\`&#64;all\\` &amp; &#64;Skeptic exactly\\.  \n>   \n> &#32;&#32;&#32;&#32;&#9;Wait for confirmation\\."
+	// Only the person-authored mention becomes a routing mention.
+	designNote := &genhighbay.DesignNoteReference{Reference: reference, Quotation: quotation}
+	payload := genhighbay.SendTeamMessagePayload{
+		To: "guide", Text: "@Skeptic Check this assumption.",
+		Context: genhighbay.NewTeamMessageSubjectDesignNote(designNote),
+	}
+	got, mentions, err := messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "@guide-1 @skeptic-1 Check this assumption."+footer, got)
+	assert.ElementsMatch(t, []string{guide.Handle, skeptic.Handle}, mentions)
+
+	// A fixed-width byte count would refuse this valid multi-byte message.
+	// Include the prefix, footer and at-sign escaping in the boundary check.
+	payload.Text = strings.Repeat("é", 3000)
+	want := "@guide-1 " + payload.Text + footer
+	extra := strings.Repeat("語", 16000-utf8.RuneCountInString(want))
+	designNote.Quotation += extra
+	got, mentions, err = messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, want+extra, got)
+	assert.Equal(t, []string{guide.Handle}, mentions)
+	post := &genchorusserver.PostMessageRequestBody{
+		Sender: new("you-1"), Kind: new("human"), To: new("#design"), Text: &got,
+	}
+	require.NoError(t, genchorusserver.ValidatePostMessageRequestBody(post))
+
+	designNote.Quotation += "語"
+	over := got + "語"
+	post.Text = &over
+	require.Error(t, genchorusserver.ValidatePostMessageRequestBody(post))
+	_, _, err = messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.ErrorContains(t, err, "message and its design reference are too long")
+	assert.ErrorContains(t, err, "copy it before selecting a shorter passage")
 }
 
 // TestMessageTextResolvesRoleMentions follows a user's role names through the
@@ -611,6 +661,22 @@ func TestSendMessageRefusals(t *testing.T) {
 			want:    "unprocessable",
 		},
 		{
+			name: "a correction sent to the Skeptic refuses before starting any role",
+			payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Check the assumption.",
+				Context: genhighbay.NewTeamMessageSubjectDesignNote(&genhighbay.DesignNoteReference{Reference: "Saved proposal"})},
+			arrange: func(*testing.T, *Server, *teamFakes) {},
+			want:    "unprocessable",
+		},
+		{
+			name: "a long correction refuses before the guide starts or the attachment is saved",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: strings.Repeat("é", 3000),
+				Context: genhighbay.NewTeamMessageSubjectDesignNote(&genhighbay.DesignNoteReference{
+					Reference: "Saved proposal and step", Quotation: strings.Repeat("語", 14000),
+				}), Attachments: []*genhighbay.TeamMessageAttachment{{Name: "details.txt", MediaType: "text/plain", Data: []byte("evidence")}}},
+			arrange: func(*testing.T, *Server, *teamFakes) {},
+			want:    "unprocessable",
+		},
+		{
 			name:    "Chorus cannot be resolved",
 			payload: genhighbay.SendTeamMessagePayload{To: "team", Text: "Hello"},
 			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) {
@@ -642,6 +708,9 @@ func TestSendMessageRefusals(t *testing.T) {
 			}
 			if test.want == "unprocessable" {
 				assert.Empty(t, fakes.core.runs)
+				if len(test.payload.Attachments) > 0 {
+					assert.NoDirExists(t, server.state.AttachmentsDir())
+				}
 			}
 			assert.Empty(t, fakes.chorus.posted())
 		})

@@ -29,6 +29,7 @@ import type {
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { DesignNoteDraft } from "./workspace-route";
+import type { CorrectionRow } from "./domain/corrections";
 
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
@@ -276,6 +277,7 @@ export function WorkspaceAdoptionCards({
 }
 
 export interface WorkspaceBriefStageProps {
+  draftScope: string;
   brief: SubmittedBrief;
   architectWork?: React.ReactNode;
   designAddress?: WorkspaceAddress;
@@ -305,7 +307,7 @@ export interface WorkspaceBriefStageProps {
     importCheckOpID?: string,
   ) => void;
   onSendBrief: (changeID: string) => void;
-  onCorrect: (subject: string) => void;
+  onCorrect: (row: CorrectionRow, revision: number) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
@@ -319,7 +321,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, architectWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
+  brief, draftScope, architectWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -394,6 +396,7 @@ export function WorkspaceBriefStage({
 
   return (
     <BriefView
+      draftScope={draftScope}
       key={changeID}
       brief={brief}
       architectWork={architectWork}

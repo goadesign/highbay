@@ -419,11 +419,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
     const trialMatchesRun = companionState.trialCommit === run.candidate_commit;
-    const trialChecking = Boolean(
-      target?.id === run.target_id &&
+    const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
-      latestRun?.state === "running",
-    );
+      latestRun?.state === "running";
     const liveTrial: VerdictLiveTrial | undefined = completed === undefined || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
@@ -786,10 +784,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
             kind: "inspection",
-            label: position.kind === "contracts" ? "Contract" : "Design document",
-            location: workspaceURL({ kind: "change", id: changeID, proposal: {
-              revision: requestRevision, saved: address.proposal?.saved, design: position,
-            } }),
+            revision: requestRevision,
+            saved: address.proposal?.saved,
+            position,
           })}
           subject={{
             title: design.revision.summary, changeID, revision: requestRevision, saved: address.proposal.saved,
@@ -827,10 +824,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             /></>
           )}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          onCorrect={address.proposal?.saved ? undefined : (subject) => companion.openDesignNote(
+          onCorrect={address.proposal?.saved || walkLocation === undefined ? undefined : (subject) => companion.openDesignNote(
             changeID,
             subject,
-            walkLocation === undefined || walk.kind !== "flow" ? undefined : { kind: "walk", location: walkLocation, flowKey: walk.flowKey },
+            { kind: "walk", location: walkLocation },
           )}
         />
       );
@@ -929,7 +926,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             { change_id: changeID, request_revision: requestRevision },
             replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } },
           )}
-        onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
+        onCorrect={({ subject, target }) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "proposal", revision: requestRevision }, target,
+        })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
@@ -943,6 +942,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBriefStage
         brief={selected.brief}
+        draftScope={draftScope}
         request={request}
         architectWork={guideWork === undefined ? undefined : <ArchitectWork work={guideWork} />}
         designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
@@ -966,7 +966,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
-        onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
+        onCorrect={({ subject, target }, revision) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "discover", revision }, target,
+        })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}

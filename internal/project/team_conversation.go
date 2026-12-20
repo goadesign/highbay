@@ -42,8 +42,11 @@ type (
 )
 
 const (
-	// chorusTextLimit is the longest message Chorus stores, in characters.
+	// chorusTextLimit is Highbay's existing formatted-message limit for ordinary conversation.
 	chorusTextLimit = 4000
+	// designNotePostLimit matches the Chorus post_message character limit in every
+	// supported daemon. The person's note retains the separate browser input limit.
+	designNotePostLimit = 16000
 )
 
 // ReadConversation returns the project's Chorus channel and the direct
@@ -227,8 +230,15 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 	}
 	_, isRefine := p.Context.AsRefineChange()
 	_, isAnswers := p.Context.AsReviseAnswers()
+	_, isDesignNote := p.Context.AsDesignNote()
+	if isDesignNote && p.To != "guide" {
+		return genhighbay.MakeUnprocessable(errors.New("Send design notes to the Architect."))
+	}
 	if (isRefine || isAnswers) && p.To != "guide" {
 		return genhighbay.MakeUnprocessable(errors.New("Send change authoring messages to the Architect."))
+	}
+	if isDesignNote && strings.TrimSpace(p.Text) == "" {
+		return genhighbay.MakeUnprocessable(errors.New("Write a question or correction before sending."))
 	}
 	if p.ServiceKey != nil {
 		if p.To != "builder" {
@@ -320,8 +330,15 @@ func messageText(
 		text.WriteString(attachmentsContext(saved, hasBody))
 	}
 	message := text.String()
-	if utf8.RuneCountInString(message) > chorusTextLimit {
-		return "", nil, genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
+	limit := chorusTextLimit
+	tooLong := "the message with its context is too long; shorten it and send it again"
+	if _, isDesignNote := p.Context.AsDesignNote(); isDesignNote {
+		limit = designNotePostLimit
+		tooLong = "Your message and its design reference are too long for Project channel. " +
+			"Shorten your message, or copy it before selecting a shorter passage."
+	}
+	if utf8.RuneCountInString(message) > limit {
+		return "", nil, genhighbay.MakeUnprocessable(errors.New(tooLong))
 	}
 	return message, mentions, nil
 }
@@ -330,6 +347,9 @@ func messageText(
 // the user's message is about. It is empty when the message carries no
 // context. answers are the recorded answers of a revise_answers context.
 func messageContext(context genhighbay.TeamMessageSubject, answers []controlplane.RequestedAnswer) string {
+	if reference, ok := context.AsDesignNote(); ok {
+		return formatDesignNoteReference(reference)
+	}
 	var text strings.Builder
 	if refine, ok := context.AsRefineChange(); ok {
 		text.WriteString("\n\n**Revise this Change Card** (change `" + refine.ChangeID +
@@ -364,6 +384,41 @@ func messageContext(context genhighbay.TeamMessageSubject, answers []controlplan
 		text.WriteString(". Read get_live_target to see whether this candidate is running before exercising it.")
 	}
 	return text.String()
+}
+
+// formatDesignNoteReference quotes the design item as literal Markdown. Chorus scans
+// the stored source for mentions, then its renderer decodes the quoted text.
+func formatDesignNoteReference(reference *genhighbay.DesignNoteReference) string {
+	context := reference.Reference
+	if reference.Quotation != "" {
+		context += "\n" + reference.Quotation
+	}
+	var quote strings.Builder
+	quote.WriteString("\n\nDesign reference:\n\n> ")
+	indent := true
+	for _, char := range context {
+		switch {
+		case char == '&':
+			quote.WriteString("&amp;")
+		case char == '@':
+			quote.WriteString("&#64;")
+		case char == '\n':
+			quote.WriteString("  \n> ")
+		case indent && char == ' ':
+			quote.WriteString("&#32;")
+		case indent && char == '\t':
+			quote.WriteString("&#9;")
+		default:
+			if strings.ContainsRune("\\`*_{}[]<>=#+-.!~|^:", char) {
+				quote.WriteByte('\\')
+			}
+			quote.WriteRune(char)
+		}
+		// Indentation in a quote can turn its text into a code block, where
+		// Markdown renderers no longer decode entities or backslash escapes.
+		indent = char == '\n' || (indent && (char == ' ' || char == '\t'))
+	}
+	return quote.String()
 }
 
 // answersContext tells the guide which answers the user chose on the page.

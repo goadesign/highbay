@@ -1062,6 +1062,12 @@ test("markdown renderer supports CommonMark/GFM blocks, safe inline italics, sym
   );
   assert.ok(chatHtml.includes("Line one<br/>Line two"), "channel chat softBreak: br must keep line breaks");
 
+  const quoted = renderToStaticMarkup(renderMessageMarkdown(
+    "> Copy \\`&#64;all\\` &amp; &amp;#64;  \n> &#32;&#9;Path\\: send\\-note",
+  ));
+  assert.ok(quoted.includes("Copy `@all` &amp; &amp;#64;<br/> \tPath: send-note"));
+  assert.equal(renderToStaticMarkup(renderMessageMarkdown("`&#64;`")), "<p><code>&amp;#64;</code></p>");
+
   // Multi-block list items (continuation paragraphs & indented code fences after blank lines),
   // 4-space indented code blocks, dedented fenced blocks, and <https://...> autolinks.
   const listParagraphs = [];
@@ -1545,7 +1551,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     brief: { ...olderRequest.brief, outcomes: direction },
     activeNote: {
       key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
-      context: { kind: "correction" }, words: "Show who requested it.", error: null,
+      context: { kind: "correction", version: { kind: "discover", revision: direction.revision }, target: ["scope"] },
+      words: "Show who requested it.", error: null,
     },
     testRepair: mergedRepair,
     originalRepairEvidence: React.createElement("p", null, "Original tests against the fix"),
@@ -4732,21 +4739,24 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
 });
 
-function bundleChannelModule(entry) {
-  const stored = new Map();
+function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   const window = { localStorage: {
+    get length() { return stored.size; },
+    key: (index) => [...stored.keys()][index] ?? null,
     getItem: (key) => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, value),
     removeItem: (key) => stored.delete(key),
   } };
   const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const external = ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"];
+  if (runtime.window === undefined) external.push("@radix-ui/*");
   const built = buildSync({
     entryPoints: [path.join(dirname, entry)],
     bundle: true,
     format: "cjs",
     platform: "node",
     write: false,
-    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    external,
   });
   const module = { exports: {} };
   vm.runInNewContext(built.outputFiles[0].text, {
@@ -4756,6 +4766,11 @@ function bundleChannelModule(entry) {
     window,
     document: { activeElement: null },
     HTMLElement: class {},
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    ...runtime,
     require: (id) => {
       if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
       return uiRequire(id);
@@ -7119,23 +7134,291 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
 });
 
-test("a posted design correction keeps a sibling tab's newer correction", async () => {
-  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts");
-  const open = () => {
+test("inspection questions preserve existing drafts and send the selected source separately", async () => {
+  const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
+  const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);
+  const file = "docs/design/refunds.md";
+  const legacyKey = "highbay.original.design-note:/views?change=refunds&revision=design-1&view=document&file=docs%2Fdesign%2Frefunds.md:" + passage.trim();
+  const storage = new Map([[legacyKey, question]]);
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage);
+  const sent = [];
+  let refuse = true;
+  const controller = createCompanionController({
+    draftScope: "original", request: async (op, payload) => {
+      assert.equal(op, "send_team_message");
+      sent.push(payload);
+      return refuse ? { ok: false, kind: "server", status: 422, message: "Your draft is still in the editor." } : { ok: true };
+    }, canAct: () => true,
+    render() {}, announceStatus() {}, openChannel() {},
+  });
+  const inspection = { kind: "inspection", revision: "design-1", position: { kind: "document", file, section: "retry-window" } };
+  controller.openDesignNote("refunds", passage, inspection);
+  assert.equal(controller.state.designNote.words, question);
+  assert.deepEqual(sent, [], "opening the question shares nothing");
+  await controller.sendDesignNote();
+  assert.equal(sent[0].to, "guide");
+  assert.equal(sent[0].text, question);
+  assert.equal(sent[0].context.type, "design_note");
+  assert.equal(sent[0].context.value.quotation, passage);
+  const documentURL = new URL(sent[0].context.value.reference.slice("Design document: ".length), "http://fixture");
+  assert.deepEqual(Object.fromEntries(documentURL.searchParams), {
+    change: "refunds", revision: "design-1", version: "saved", view: "document", file, section: "retry-window",
+  });
+  assert.equal(controller.state.designNote.error, "Your draft is still in the editor.");
+  controller.closeDesignNote();
+  controller.openDesignNote("refunds", passage, inspection);
+  assert.equal(controller.state.designNote.words, question);
+  refuse = false;
+  await controller.sendDesignNote();
+  assert.equal(storage.has(legacyKey), false);
+
+  controller.openDesignNote("refunds", "Checkout · submit (HTTP)", {
+    kind: "inspection", revision: "design-1", position: { kind: "contracts", serviceKey: "checkout", exposure: "submit-http", typeKey: "receipt.v2" },
+  });
+  controller.draftDesignNote("Which field identifies the receipt?");
+  await controller.sendDesignNote();
+  const sentContract = sent.at(-1);
+  assert.equal(sentContract.text, "Which field identifies the receipt?");
+  assert.equal(sentContract.context.value.quotation, "Checkout · submit (HTTP)");
+  const contractURL = new URL(sentContract.context.value.reference.slice("Contract: ".length), "http://fixture");
+  assert.deepEqual(Object.fromEntries(contractURL.searchParams), {
+    change: "refunds", revision: "design-1", version: "saved", view: "contracts", service: "checkout", exposure: "submit-http", type: "receipt.v2",
+  });
+});
+
+test("design corrections keep separate drafts for identical titles and preserve newer edits", async () => {
+  const legacyKey = "highbay.original.design-note:orders:Notify customers";
+  const storage = new Map([
+    [legacyKey, "Check the delivery address."],
+    ["highbay.original.design-note:other:Notify customers", "Another request."],
+    ["highbay.other.design-note:orders:Notify customers", "Another project."],
+  ]);
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage);
+  const { earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
+  const earlierWords = (revision) => [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders",
+    { kind: "proposal", revision }))].map((key) => storage.get(key));
+  const sent = [];
+  let refuseNext = false;
+  const open = (flowKey, revision = "design-1") => {
     const controller = createCompanionController({
-      draftScope: "original", request: async () => ({ ok: true }), canAct: () => true,
+      draftScope: "original", request: async (op, payload) => {
+        assert.equal(op, "send_team_message");
+        sent.push(payload);
+        if (refuseNext) {
+          refuseNext = false;
+          return { ok: false, kind: "server", status: 422, message: "The correction is too long." };
+        }
+        return { ok: true };
+      }, canAct: () => true,
       render() {}, announceStatus() {}, openChannel() {},
     });
-    controller.openDesignNote("orders", "Notify customers");
+    controller.openDesignNote("orders", "Notify customers", {
+      kind: "correction", version: { kind: "proposal", revision }, target: ["flow", flowKey],
+    });
     return controller;
   };
-  const first = open();
+  const first = open("notify-sender");
+  assert.equal(first.state.designNote.words, "", "an unaddressed legacy draft cannot select this flow");
   first.draftDesignNote("Notify by email.");
+  const other = open("notify-recipient");
+  assert.equal(other.state.designNote.words, "", "the same title in another row must not open this draft");
+  other.draftDesignNote("Notify by post.");
+  assert.equal(open("notify-sender", "design-2").state.designNote.words, "", "a newer proposal must not inherit the earlier draft");
+  assert.deepEqual(sent, [], "opening or editing either row does not send a message");
+
   const pending = first.sendDesignNote();
-  open().draftDesignNote("Notify the sender too.");
+  open("notify-sender").draftDesignNote("Notify the sender too.");
   await pending;
   assert.equal(first.state.designNote, null);
-  assert.equal(open().state.designNote.words, "Notify the sender too.");
+  assert.equal(open("notify-sender").state.designNote.words, "Notify the sender too.");
+  assert.equal(open("notify-recipient").state.designNote.words, "Notify by post.");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].context.value.reference, /revision=design-1/);
+  assert.match(sent[0].context.value.reference, /flow=notify-sender/);
+  assert.equal(sent[0].context.type, "design_note");
+  assert.equal(sent[0].context.value.quotation, "Notify customers");
+  assert.equal(sent[0].text, "Notify by email.");
+  assert.equal(storage.get(legacyKey), "Check the delivery address.");
+  assert.equal(earlierWords("design-1").join("\n"), "Check the delivery address.");
+  assert.equal(earlierWords("design-2").sort().join("\n"),
+    "Check the delivery address.\nNotify by post.\nNotify the sender too.");
+
+  const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
+  const walkPaths = [undefined, { kind: "branch", key: "Destinataire à l’extérieur @all" }, { kind: "example", key: "new-recipient" }];
+  for (const path of walkPaths) {
+    const location = workspaceURL({ kind: "change", id: "orders", proposal: {
+      revision: "design-1", walk: { kind: "flow", flowKey: "notify-sender", path },
+    } });
+    first.openDesignNote("orders", "Notify customers", { kind: "walk", location });
+    assert.equal(first.state.designNote.words, "", "each Walk position owns its draft, including the main path");
+    first.draftDesignNote("Make this path explicit.");
+    await first.sendDesignNote();
+    assert.equal(sent.at(-1).text, "Make this path explicit.");
+    assert.equal(sent.at(-1).context.value.quotation, "Notify customers");
+    const reference = sent.at(-1).context.value.reference.split("Design in view: ")[1];
+    const address = addressFromURL(new URL(reference, "http://fixture").search);
+    assert.equal(address.proposal.saved, true, "opening the reference stays on the revision sent");
+    assert.equal(address.proposal.walk.path?.kind, path?.kind, "the message preserves the Walk path kind");
+    assert.equal(address.proposal.walk.path?.key, path?.key, "the message points to the exact Walk path");
+    assert.equal(address.proposal.walk.flowKey, "notify-sender");
+    assert.ok(!reference.includes("@all"), "the generated path preserves literal keys as URL parameters");
+  }
+
+  const savedWalk = (changeID, revision, flowKey) => workspaceURL({ kind: "change", id: changeID, proposal: {
+    revision, walk: { kind: "flow", flowKey, path: { kind: "example", key: "new-recipient" } },
+  } });
+  const previousDraft = savedWalk("orders", "design-1", "notify-sender");
+  first.openDesignNote("orders", "Notify customers", {
+    kind: "walk", location: previousDraft,
+  });
+  first.draftDesignNote("Explain the earlier pickup step.");
+  storage.set("highbay.original.design-note:" + savedWalk("orders", "design-2", "notify-sender"), "An open Walk in this version.");
+  storage.set("highbay.original.design-note:" + savedWalk("other", "design-1", "notify-sender"), "A different request's Walk.");
+  storage.set("highbay.other.design-note:" + previousDraft, "A different project’s Walk.");
+  const recovered = earlierWords("design-2");
+  assert.ok(recovered.includes("Explain the earlier pickup step."), "earlier Walk words stay available after a new version");
+  assert.ok(!recovered.some((words) => /An open Walk|A different (request|project)/.test(words)),
+    "recovery leaves the current revision and other requests and projects alone");
+
+  const changeID = `change-${"b".repeat(32)}`;
+  const revision = "a".repeat(64);
+  const flowKey = `delivery-${"location-".repeat(5)}confirmation`;
+  const stepKey = "record-arrival-scan";
+  const title = "Confirm the consignee and delivery location before keeping the parcel arrival scan";
+  const story = "Manage changes to parcel delivery details from warehouse staff across regional offices";
+  const step = "Compare the driver's arrival scan with the latest transfer, flag missing records for `@all` & keep the verified location until the warehouse replies.";
+  const subject = `${title} · ${story} · ${flowKey} · ${step}`;
+  const words = "Keep the confirmed arrival time.\n".repeat(100).slice(0, 3000);
+  first.openDesignNote(changeID, subject, {
+    kind: "correction", version: { kind: "proposal", revision }, target: ["step", flowKey, stepKey],
+  });
+  first.draftDesignNote(words);
+  await first.sendDesignNote();
+  const payload = sent.at(-1);
+  const location = workspaceURL({ kind: "change", id: changeID, proposal: {
+    revision, saved: true, walk: { kind: "flow", flowKey },
+  } });
+  assert.equal([...payload.text].length, 3000, "the editor's full-length correction fits the request");
+  assert.equal(payload.text, words);
+  assert.deepEqual({ ...payload.context.value }, { reference: `Design in view: ${location}\nStep key: ${stepKey}`, quotation: subject });
+
+  const exampleKey = "arrival-without-scan";
+  const exampleSubject = `${title} · Record the missing scan`;
+  first.openDesignNote(changeID, exampleSubject, {
+    kind: "correction", version: { kind: "proposal", revision }, target: ["example", flowKey, exampleKey],
+  });
+  first.draftDesignNote("Tell the warehouse about the missing scan.");
+  await first.sendDesignNote();
+  const exampleReference = sent.at(-1).context.value;
+  const exampleURL = new URL(exampleReference.reference.slice("Design in view: ".length), "http://fixture");
+  assert.equal(addressFromURL(exampleURL.search).proposal.walk.path?.key, exampleKey);
+  assert.equal(exampleReference.quotation, exampleSubject);
+
+  const assumption = "Send `@all` a reminder & record the scan.\n".repeat(100);
+  first.openDesignNote(changeID, `${title} · ${step}\n${assumption}`, {
+    kind: "correction", version: { kind: "proposal", revision }, target: ["assumption", flowKey, stepKey, assumption],
+  });
+  first.draftDesignNote(words);
+  refuseNext = true;
+  await first.sendDesignNote();
+  const rejected = sent.at(-1);
+  assert.equal(rejected.text, words);
+  assert.equal(rejected.context.value.reference, `Design in view: ${location}\nAssumption on step: ${stepKey}`);
+  assert.equal(rejected.context.value.quotation, assumption);
+  assert.equal(first.state.designNote.error, "The correction is too long.");
+  assert.equal(first.state.designNote.words, words, "a refused send retains all typed words");
+  assert.equal(storage.get(first.state.designNote.key), words, "the refused draft still survives reopening");
+});
+
+test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = localRequire("jsdom");
+  const React = localRequire("react");
+  const { createRoot } = localRequire("react-dom/client");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
+  const { document, localStorage } = window;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  class ResizeObserver { observe() {} unobserve() {} disconnect() {} }
+  const runtime = { window, document, ResizeObserver, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const key of ["HTMLElement", "HTMLFormElement", "HTMLSelectElement", "Element", "Node", "DocumentFragment",
+    "CustomEvent", "Event", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
+    runtime[key] = window[key];
+  }
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const copied = [];
+  let clipboard;
+  const navigator = { clipboard: { writeText: (words) => {
+    copied.push(words);
+    return new Promise((resolve, reject) => { clipboard = { resolve, reject }; });
+  } } };
+  const { EarlierCorrectionDrafts } = bundleChannelModule("src/ui/design-review.tsx", new Map(), { ...runtime, navigator });
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const storagePrototype = Object.getPrototypeOf(localStorage);
+  const readKey = storagePrototype.key;
+  const readWords = storagePrototype.getItem;
+  let listed = 0;
+  let read = 0;
+  storagePrototype.key = (index) => { listed++; return readKey.call(localStorage, index); };
+  storagePrototype.getItem = (key) => { read++; return readWords.call(localStorage, key); };
+  const render = (changeID) => React.act(() => root.render(React.createElement(EarlierCorrectionDrafts, {
+    key: changeID, scope: "sample", changeID,
+  })));
+  try {
+    const drafts = Array.from({ length: 15 }, (_, index) => `Draft ${index + 1}\n${"Keep these words. ".repeat(40)}`);
+    drafts.forEach((words, index) => localStorage.setItem(`highbay.sample.design-note:orders:row ${index + 1}`, words));
+    render("refunds");
+    assert.equal(host.querySelector("button"), null, "an empty request has no recovery action");
+    render("orders");
+    assert.equal(read, 0, "showing the recovery action reads no draft words");
+    const beforeRender = listed;
+    render("orders");
+    assert.equal(listed, beforeRender, "a rerender does not scan storage keys");
+
+    React.act(() => host.querySelector("button").click());
+    const dialog = host.querySelector("dialog[open]");
+    assert.equal(dialog.querySelector("blockquote").textContent, drafts[0]);
+    assert.equal(dialog.querySelectorAll("blockquote").length, 1);
+    const copyButton = dialog.querySelector('button[aria-label="Copy draft"]');
+    assert.ok(copyButton, "the selected draft has one visible copy action");
+    const copy = () => React.act(() => copyButton.click());
+    const copyStatus = () => dialog.querySelector('[role="status"]')?.textContent;
+    copy();
+    await React.act(() => clipboard.resolve());
+    assert.deepEqual(copied, [drafts[0]], "clipboard receives the selected draft verbatim");
+    assert.equal(copyStatus(), "Draft copied.");
+    copy();
+
+    const picker = dialog.querySelector('[role="combobox"]');
+    picker.focus();
+    React.act(() => picker.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await React.act(() => nextTurn());
+    const choices = [...document.querySelectorAll('[role="option"]')];
+    assert.equal(choices.length, 15);
+    React.act(() => {
+      choices[14].focus();
+      choices[14].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    assert.equal(dialog.querySelector("blockquote").textContent, drafts[14]);
+    assert.equal(dialog.querySelectorAll("blockquote").length, 1);
+    assert.equal(copyStatus(), "", "choosing a different draft clears the earlier copy feedback");
+    await React.act(() => clipboard.resolve());
+    assert.equal(copyStatus(), "", "a late clipboard result cannot update the new selection");
+
+    copy();
+    await React.act(() => clipboard.reject(new Error("clipboard permission denied")));
+    assert.deepEqual(copied, [drafts[0], drafts[0], drafts[14]]);
+    assert.equal(copyStatus(), "Clipboard unavailable. Select and copy the draft text.");
+    assert.equal(dialog.querySelector("blockquote").textContent, drafts[14], "the entire draft stays available after refusal");
+    React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
+    assert.equal(host.querySelector("dialog[open]"), null);
+    assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");
+  } finally {
+    React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
 });
 
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
@@ -7443,7 +7726,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   narrowViewport = false;
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
-  const reviewHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
+  const reviewProps = {
     changeID: "chg-1",
     revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
     snapshot: snap,
@@ -7473,12 +7756,32 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraftNote: () => {},
     onCancelNote: () => {},
     onSendNote: () => {},
-  }));
+  };
+  const reviewHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, reviewProps));
   assert.ok(reviewHtml.includes('data-layout="overview"') && reviewHtml.includes('class="proposal-split-body"'),
     "ProposalView lifts DesignStudioHeader into the shared overview frame above the split columns");
   assert.ok(reviewHtml.includes('class="review-summary"') && reviewHtml.includes("1 item being addressed") &&
     reviewHtml.includes(">Open review record<") && !reviewHtml.includes(">Show details<"),
     "ProposalView renders calm Independent review summary with labeled Open review record action (no in-place expander, Rule 13)");
+
+  const existing = snap.flows[0];
+  const duplicate = [existing, { ...existing, key: "flow-retry" },
+    { ...existing, story: "Returns", key: "flow-returns" },
+    { ...existing, title: "Review an order", key: "flow-review" }];
+  const correctionsHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
+    ...reviewProps,
+    snapshot: { ...snap, flows: duplicate },
+    questionsToAnswer: new Set(),
+    activeNote: { key: "one-draft", changeID: "chg-1", subject: "Checkout · Order checkout · flow-retry",
+      context: { kind: "correction", version: { kind: "proposal", revision: "rev-1" }, target: ["flow", "flow-retry"] },
+      words: "Show who was charged.", error: null },
+  }));
+  assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);
+  assert.match(correctionsHtml, /aria-label="Correct Checkout · Order checkout · flow-retry" aria-expanded="true"/);
+  assert.match(correctionsHtml, /aria-label="Correct Checkout · Returns" aria-expanded="false"/);
+  assert.match(correctionsHtml, /aria-label="Correct Review an order" aria-expanded="false"/);
+  assert.equal((correctionsHtml.match(/class="row-request"/g) ?? []).length, 1,
+    "the identical title opens a composer only under the addressed flow");
 
   // 6. DesignDiagram exposes Reset layout while arranging and renders DDD .diagram-card on desktop + mobile shelf <900px.
   narrowViewport = false;
@@ -9698,7 +10001,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WalkView: omits SplitPane when no diagram view exists.
   const { WalkView } = bundleModule("src/features/walk/walk-view.tsx");
   const simpleFlow = { ...branchFlow, branches: [], examples: [], steps: [{ ...branchFlow.steps[0], branch_label: undefined }] };
-  const walkHtml = renderToStaticMarkup(React.createElement(WalkView, {
+  const walkProps = {
     changeID: "chg-orders",
     revision: "rev-1",
     position: { kind: "flow", flowKey: "checkout" },
@@ -9716,8 +10019,23 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     disabled: false,
     exportAgreed: { available: false, busy: false, onExport: () => {} },
     onNavigate: () => {},
-  }));
+  };
+  const walkHtml = renderToStaticMarkup(React.createElement(WalkView, walkProps));
   assert.equal(walkHtml.includes("ui-split"), false, "WalkView does not mount an empty SplitPane when no diagram exists");
+  const duplicateWalkFlows = [{ ...simpleFlow, title: "Checkout", story: "Orders" },
+    { ...simpleFlow, key: "retry", title: "Checkout", story: "Orders" }];
+  const duplicateWalk = renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, flows: duplicateWalkFlows, snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
+  }));
+  assert.match(duplicateWalk, /<h1>Checkout · Orders · checkout<\/h1>/);
+  assert.match(duplicateWalk, /aria-label="Checkout · Orders · checkout"/);
+  assert.match(duplicateWalk, /aria-label="Checkout · Orders · retry"/);
+  assert.match(duplicateWalk, /<small>Checkout · Orders · retry<\/small>/);
+  const singleWalk = renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, flows: duplicateWalkFlows.slice(0, 1), snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
+  }));
+  assert.match(singleWalk, /<h1>Checkout · Orders · checkout<\/h1>/,
+    "Walk keeps the proposal's qualifier when the current walkthrough contains only the changed flow");
 
   // VerificationEvidencePanel: re-check button clearly says "Check current build" on older runs and "Check again" on current.
   const { VerificationEvidencePanel } = bundleModule("src/features/verdict/verification-evidence.tsx");
@@ -13339,6 +13657,19 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   assert.ok(pickerMarkup.includes("Catalog discovery · Search catalog"),
     "mobile picker prefixes Story names for multi-story designs");
 
+  const savedDuplicate = renderToStaticMarkup(React.createElement(flowsMod.FlowsView, {
+    snapshot: { ...baseSnapshot, flows: [flowsFixture[0], { ...flowsFixture[0], key: "f1-alternative" }] },
+    saved: true,
+    selectedFlowKey: "f1-alternative",
+    address: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", saved: true, design } }),
+    onNavigate: () => {},
+  }));
+  assert.match(savedDuplicate, /class="fl-item-title">Search catalog · Catalog discovery · f1<\/span>/);
+  assert.match(savedDuplicate, /class="fl-item-title">Search catalog · Catalog discovery · f1-alternative<\/span>/);
+  assert.match(savedDuplicate, /aria-label="Flow"><span class="ui-select-value"><span[^>]*>Search catalog · Catalog discovery · f1-alternative<\/span>/,
+    "the phone picker retains the qualifier of the saved flow it opened");
+  assert.match(savedDuplicate, /<h2>Search catalog · Catalog discovery · f1-alternative<\/h2>/);
+
   // 5. ContractsView keeps distinct Areas intact, disambiguates same-title Areas across Stories,
   //    leaves same-Story duplicate Area titles unqualified, and eliminates 3x target repetition under Clients it uses.
   const contractsMod = bundleModule("src/features/inspect/contracts-view.tsx");
@@ -14098,6 +14429,22 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     "Validate Overview honestly labels an uncovered agreed flow as Not covered by a scenario");
   assert.ok(overviewHtml.includes("1 earlier failed attempt on this build was repaired.") && overviewHtml.includes("Inspect earlier run"),
     "Validate Overview counts only repaired failed attempts and uses attempt terminology");
+  const renderScenarioPreview = (coverageStatements) => {
+    const result = { ...passedResult, review: { ...passedResult.review, story_context: {
+      ...passedResult.review.story_context, changed_flow_keys: [], checked_services: [],
+      test_coverage: { ...passedResult.review.story_context.test_coverage, coverage_statements: coverageStatements },
+    } } };
+    return renderToStaticMarkup(React.createElement(VerdictView, {
+      address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result,
+      history: { unreadable_runs: [], unreadable_holds_approval: false, current_target_id: "tgt-1", runs: [result] },
+      onNavigate: () => {}, pending: false,
+    }));
+  };
+  assert.doesNotMatch(renderScenarioPreview([]), />Scenarios<\/h2>/,
+    "a passing run with no preview rows has no empty Scenarios heading");
+  assert.match(renderScenarioPreview(passedResult.review.story_context.test_coverage.coverage_statements),
+    />Scenarios<\/h2>[\s\S]*Enforces the \$500 refund cap\./,
+    "the Scenarios heading remains alongside its passing preview row");
   const checksOnlyResult = {
     ...passedResult,
     state: {
@@ -15687,7 +16034,7 @@ test("person-facing copy removes internal plumbing words", () => {
   };
   const { VerificationGroups } = componentModule.exports;
   const foldedHtml = renderToStaticMarkup(
-    React.createElement(VerificationGroups, { result: foldedResult, onNavigate: () => {}, preview: false }),
+    React.createElement(VerificationGroups, { result: foldedResult, onNavigate: () => {} }),
   );
   assert.ok(foldedHtml.includes("2 checks passed"), foldedHtml);
   assert.ok(foldedHtml.includes("1 check did not run"), foldedHtml);
@@ -15695,12 +16042,23 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.ok(!foldedHtml.includes("scenario-alpha"), "scenario IDs never render");
   assert.ok(!foldedHtml.includes(">Passed<"), "silent rows do not render as anonymous Passed rows");
 
+  const repeatedResult = structuredClone(foldedResult);
+  repeatedResult.review.story_context.stories[0].flows.push({ key: "flow-2", title: "Checkout flow" });
+  repeatedResult.review.story_context.mapping.required_tests[2].flow_key = "flow-2";
+  const repeatedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: repeatedResult, onNavigate: () => {} }),
+  );
+  assert.match(repeatedHtml, /flow=flow-1[^>]+aria-label="Checkout flow · StoryOne · flow-1"/,
+    "a group with multiple checks keeps the first flow's exact name and destination");
+  assert.match(repeatedHtml, /flow=flow-2[^>]+aria-label="Checkout flow · StoryOne · flow-2"/,
+    "a group with one check keeps the second flow's exact name and destination");
+
   // Mixed group: one row carries a reason, so the silent counts say "more".
   const mixedResult = structuredClone(foldedResult);
   mixedResult.state.value.report.scenarios[0] = { id: "scenario-alpha", outcome: "failed", error: "Alpha reason" };
   mixedResult.state.value.report.scenarios[2].outcome = "passed";
   const mixedHtml = renderToStaticMarkup(
-    React.createElement(VerificationGroups, { result: mixedResult, onNavigate: () => {}, preview: false }),
+    React.createElement(VerificationGroups, { result: mixedResult, onNavigate: () => {} }),
   );
   assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
   assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);

@@ -1,10 +1,14 @@
 // These components describe design progress and let the person ask the Architect
 // to change a specific outcome, flow step, or assumption directly inline.
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { storedValue } from "../browser-storage";
+import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
 import type { DecisionSubmission } from "../types";
+import { ModalDialog } from "./dialog";
 import { Icon } from "./icon";
 import { Badge, Button, Textarea } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
+import { Select, type SelectOption } from "./select";
 
 const designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"] as const;
 
@@ -76,6 +80,76 @@ export interface RowRequestProps {
   onWords: (words: string) => void;
   onCancel: () => void;
   onSend: () => void;
+}
+
+// EarlierCorrectionDrafts keeps words from an earlier or unknown target available to copy.
+export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: string; changeID: string; current?: CorrectionVersion }) {
+  const id = useId();
+  const matches = useMemo(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current?.kind, current?.revision]);
+  const [available, setAvailable] = useState(false);
+  const [reading, setReading] = useState<{ options: SelectOption[]; key: string; words: string | null; copyStatus?: string }>();
+
+  useEffect(() => {
+    const refresh = () => setAvailable(!earlierCorrectionKeys(matches).next().done);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || matches(event.key)) refresh();
+    };
+    refresh();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [matches]);
+
+  function openDrafts() {
+    const options: SelectOption[] = [];
+    for (const key of earlierCorrectionKeys(matches)) {
+      const words = storedValue(key);
+      if (words === null || words === "") continue;
+      const line = words.trim().split(/\r?\n/, 1)[0];
+      const excerpt = line.match(/^.{1,80}(?=\s|$)/u)?.[0];
+      options.push({ value: key, label: `Draft ${options.length + 1}`,
+        detail: excerpt === undefined || excerpt === line ? excerpt : excerpt.trimEnd() + "…" });
+    }
+    const first = options[0];
+    if (first === undefined) setAvailable(false);
+    else setReading({ options, key: first.value, words: storedValue(first.value) });
+  }
+
+  // Keep the clipboard result with the selection that started the copy, even
+  // when permission is decided after the person chooses another draft.
+  async function copyDraft() {
+    if (reading === undefined || reading.words === null) return;
+    let copyStatus = "Draft copied.";
+    try {
+      await navigator.clipboard.writeText(reading.words);
+    } catch {
+      copyStatus = "Clipboard unavailable. Select and copy the draft text.";
+    }
+    setReading((selected) => selected === reading ? { ...reading, copyStatus } : selected);
+  }
+
+  if (!available && reading === undefined) return null;
+  return (
+    <>
+      <Button variant="ghost" aria-haspopup="dialog" onClick={openDrafts}>Earlier correction drafts</Button>
+      <ModalDialog id={id} open={reading !== undefined} title="Earlier correction drafts" onClose={() => setReading(undefined)}
+        footer={reading === undefined || reading.words === null ? undefined : (
+          <>
+            <span className="highbay-muted" role="status">{reading.copyStatus ?? ""}</span>
+            <Button variant="primary" aria-label="Copy draft" onClick={() => void copyDraft()}>Copy</Button>
+          </>
+        )}>
+        {reading === undefined ? null : (
+          <>
+            {reading.options.length < 2 ? null : <Select aria-label="Earlier correction draft" value={reading.key}
+              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: storedValue(key) })} />}
+            {reading.words === null ? <p className="overview-status">This draft is no longer available.</p> : (
+              <blockquote className="unsent-answer-quote unsent-answer-words">{reading.words}</blockquote>
+            )}
+          </>
+        )}
+      </ModalDialog>
+    </>
+  );
 }
 
 // RowRequest renders DDD's inline request box directly beneath a clicked row.

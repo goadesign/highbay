@@ -18349,6 +18349,17 @@ type StoryFlowRefRequestBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 }
 
+// DesignNoteReferenceRequestBody is used to define fields on request body
+// types.
+type DesignNoteReferenceRequestBody struct {
+	// The saved version and exact row or path the person was reading, including
+	// its keys or address when needed.
+	Reference *string `form:"reference,omitempty" json:"reference,omitempty" xml:"reference,omitempty"`
+	// The original wording shown to the person or the passage they selected for
+	// sharing. Empty when the reference identifies the subject on its own.
+	Quotation *string `form:"quotation,omitempty" json:"quotation,omitempty" xml:"quotation,omitempty"`
+}
+
 // LiveTargetTrialRefRequestBody is used to define fields on request body types.
 type LiveTargetTrialRefRequestBody struct {
 	// The target that assembled the candidate when it belongs to a build target.
@@ -31203,6 +31214,7 @@ type TeamMessageSubjectRequestBody struct {
 	reviseAnswers       *DraftAmbiguityAnswersRequestBody
 	architectureElement *ArchitectureElementRefRequestBody
 	storyFlow           *StoryFlowRefRequestBody
+	designNote          *DesignNoteReferenceRequestBody
 	liveTarget          *LiveTargetTrialRefRequestBody
 }
 
@@ -31218,6 +31230,8 @@ const (
 	TeamMessageSubjectRequestBodyKindArchitectureElement TeamMessageSubjectRequestBodyKind = "architecture_element"
 	// TeamMessageSubjectRequestBodyKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectRequestBodyKindStoryFlow TeamMessageSubjectRequestBodyKind = "story_flow"
+	// TeamMessageSubjectRequestBodyKindDesignNote identifies the design_note branch.
+	TeamMessageSubjectRequestBodyKindDesignNote TeamMessageSubjectRequestBodyKind = "design_note"
 	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
 )
@@ -31323,6 +31337,30 @@ func (u *TeamMessageSubjectRequestBody) SetStoryFlow(v *StoryFlowRefRequestBody)
 	}
 }
 
+// NewTeamMessageSubjectRequestBodyDesignNote constructs TeamMessageSubjectRequestBody with the design_note branch set.
+func NewTeamMessageSubjectRequestBodyDesignNote(v *DesignNoteReferenceRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:       TeamMessageSubjectRequestBodyKindDesignNote,
+		designNote: v,
+	}
+}
+
+// AsDesignNote returns the value when the design_note branch is selected.
+func (u TeamMessageSubjectRequestBody) AsDesignNote() (_ *DesignNoteReferenceRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindDesignNote {
+		return
+	}
+	return u.designNote, true
+}
+
+// SetDesignNote selects the design_note branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetDesignNote(v *DesignNoteReferenceRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:       TeamMessageSubjectRequestBodyKindDesignNote,
+		designNote: v,
+	}
+}
+
 // NewTeamMessageSubjectRequestBodyLiveTarget constructs TeamMessageSubjectRequestBody with the live_target branch set.
 func NewTeamMessageSubjectRequestBodyLiveTarget(v *LiveTargetTrialRefRequestBody) TeamMessageSubjectRequestBody {
 	return TeamMessageSubjectRequestBody{
@@ -31363,6 +31401,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
@@ -31385,6 +31424,11 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.storyFlow, nil
+	case TeamMessageSubjectRequestBodyKindDesignNote:
+		if u.designNote == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.designNote, nil
 	case TeamMessageSubjectRequestBodyKindLiveTarget:
 		if u.liveTarget == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
@@ -31396,6 +31440,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
@@ -31456,6 +31501,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
+	case string(TeamMessageSubjectRequestBodyKindDesignNote):
+		var v *DesignNoteReferenceRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignNote(v)
 	case string(TeamMessageSubjectRequestBodyKindLiveTarget):
 		var v *LiveTargetTrialRefRequestBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -31471,6 +31522,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
+			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
@@ -49227,6 +49279,15 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
 			v.Context = u
+		case "design_note":
+			actual, _ := body.Context.AsDesignNote()
+			var obj *highbay.DesignNoteReference
+			if actual != nil {
+				obj = unmarshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(actual)
+			}
+			u := v.Context
+			u.SetDesignNote((*highbay.DesignNoteReference)(obj))
+			v.Context = u
 		case "live_target":
 			actual, _ := body.Context.AsLiveTarget()
 			var obj *highbay.LiveTargetTrialRef
@@ -50751,6 +50812,13 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 				actual, _ := body.Context.AsStoryFlow()
 				if actual != nil {
 					if err2 := validateStoryFlowRefRequestBody(actual, "body.context.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "design_note":
+				actual, _ := body.Context.AsDesignNote()
+				if actual != nil {
+					if err2 := validateDesignNoteReferenceRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -52975,6 +53043,58 @@ func validateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody, path string)
 	if body.Story != nil {
 		if utf8.RuneCountInString(*body.Story) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDesignNoteReferenceRequestBody runs the validations defined on
+// DesignNoteReference
+func ValidateDesignNoteReferenceRequestBody(body *DesignNoteReferenceRequestBody) (err error) {
+	if body.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if body.Quotation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("quotation", "body"))
+	}
+	if body.Reference != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reference", *body.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reference) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reference) > 16000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 16000, false))
+		}
+	}
+	if body.Quotation != nil {
+		if utf8.RuneCountInString(*body.Quotation) > 16000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.quotation", *body.Quotation, utf8.RuneCountInString(*body.Quotation), 16000, false))
+		}
+	}
+	return
+}
+
+// validateDesignNoteReferenceRequestBody checks DesignNoteReference and
+// reports errors using the path supplied by its caller
+func validateDesignNoteReferenceRequestBody(body *DesignNoteReferenceRequestBody, path string) (err error) {
+	if body.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", path))
+	}
+	if body.Quotation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("quotation", path))
+	}
+	if body.Reference != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reference", *body.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reference) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reference) > 16000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 16000, false))
+		}
+	}
+	if body.Quotation != nil {
+		if utf8.RuneCountInString(*body.Quotation) > 16000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".quotation", *body.Quotation, utf8.RuneCountInString(*body.Quotation), 16000, false))
 		}
 	}
 	return

@@ -21749,6 +21749,18 @@ func marshalHighbayStoryFlowRefToStoryFlowRefRequestBody(v *highbay.StoryFlowRef
 	return res
 }
 
+// marshalHighbayDesignNoteReferenceToDesignNoteReferenceRequestBody builds a
+// value of type *DesignNoteReferenceRequestBody from a value of type
+// *highbay.DesignNoteReference.
+func marshalHighbayDesignNoteReferenceToDesignNoteReferenceRequestBody(v *highbay.DesignNoteReference) *DesignNoteReferenceRequestBody {
+	res := &DesignNoteReferenceRequestBody{
+		Reference: v.Reference,
+		Quotation: v.Quotation,
+	}
+
+	return res
+}
+
 // marshalHighbayLiveTargetTrialRefToLiveTargetTrialRefRequestBody builds a
 // value of type *LiveTargetTrialRefRequestBody from a value of type
 // *highbay.LiveTargetTrialRef.
@@ -21845,6 +21857,18 @@ func marshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(v *StoryFlowRefRequestB
 		ChangeID: v.ChangeID,
 		Story:    v.Story,
 		FlowKey:  v.FlowKey,
+	}
+
+	return res
+}
+
+// marshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference builds a
+// value of type *highbay.DesignNoteReference from a value of type
+// *DesignNoteReferenceRequestBody.
+func marshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(v *DesignNoteReferenceRequestBody) *highbay.DesignNoteReference {
+	res := &highbay.DesignNoteReference{
+		Reference: v.Reference,
+		Quotation: v.Quotation,
 	}
 
 	return res

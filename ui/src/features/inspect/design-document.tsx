@@ -56,13 +56,13 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   onNavigate: (address: WorkspaceAddress) => void;
   flowAddress?: (position: Extract<WalkPosition, { kind: "flow" }>) => WorkspaceAddress;
   editing?: DocumentEditing;
-  onAsk?: (file: string, passage: string) => void;
+  onAsk?: (file: string, passage: string, section?: string) => void;
   request: Transport;
   onRefresh: () => void;
 }) {
   const [activeParagraph, setActiveParagraph] = useState<ActiveParagraph>();
   const [editingAgreement, setEditingAgreement] = useState(false);
-  const [passage, setPassage] = useState<{ key: string; words: string }>();
+  const [passage, setPassage] = useState<{ key: string; words: string | null; section?: string }>();
   const [outlineFilter, setOutlineFilter] = useState<{ file?: string; query: string }>({ query: "" });
   const [repositoryRead, setRepositoryRead] = useState<RepositoryRead>();
   const [readAttempt, setReadAttempt] = useState(0);
@@ -220,14 +220,16 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
       symbol,
       image: position.format !== undefined || authored && display !== evaluated ? undefined : image,
       paragraph: !authored || (editor === undefined && onAsk === undefined) || file === undefined ? undefined : (firstLine, pastLastLine, key, pBody) => {
-        const paragraph = `${part.start}-${firstLine}`;
+        const paragraph = `${snapshot.request_revision}:${file}:${part.start}-${firstLine}`;
         const canEdit = editor !== undefined && !editor.disabled;
         const start = editor === undefined ? undefined : part.start + lines[firstLine].start;
         const end = editor === undefined ? undefined : part.start + lines[pastLastLine - 1].end;
         if (active?.kind === "paragraph" && active.start === start) return paragraphEditor(key);
         return (
           <div className="document-paragraph" key={key}>
-            <p data-document-paragraph={paragraph} data-document-offset={start} tabIndex={start === undefined ? undefined : -1}>{pBody}</p>
+            <p data-document-paragraph={paragraph} data-document-offset={start}
+              data-document-section={display === evaluated ? headings.at(-1)?.id : undefined}
+              tabIndex={start === undefined ? undefined : -1}>{pBody}</p>
             {canEdit && editable !== undefined && start !== undefined && end !== undefined ? (
               <Button variant="ghost" aria-label="Edit paragraph"
                 onClick={() => setActiveParagraph({
@@ -239,8 +241,14 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               changedAt >= start && changedAt <= end ? <small className="document-pending" role="status">Pending update</small> : null}
             {passage?.key !== paragraph || onAsk === undefined ? null : (
               <div className="document-question">
-                <Button variant="secondary" onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => onAsk(file, passage.words)}>Ask Architect</Button>
+                {passage.words === null ? (
+                  <p className="document-selection-notice" role="status">Select only authored design text to ask the Architect.</p>
+                ) : (
+                  <Button variant="secondary" onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      if (passage.words !== null) onAsk(file, passage.words, passage.section);
+                    }}>Ask Architect</Button>
+                )}
               </div>
             )}
           </div>
@@ -348,14 +356,33 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     if (onAsk === undefined || position.format !== undefined) return;
     const rememberSelection = () => {
       const selected = document.getSelection();
-      const words = selected?.toString().trim();
-      const start = selected?.anchorNode;
-      const paragraph = (start instanceof Element ? start : start?.parentElement)?.closest("[data-document-paragraph]");
-      const key = paragraph?.getAttribute("data-document-paragraph");
-      const end = selected?.focusNode;
-      setPassage(key !== null && key !== undefined && paragraph !== null && paragraph !== undefined && article.current?.contains(paragraph) &&
-        end !== null && end !== undefined && article.current.contains(end) && words !== undefined && words !== "" ?
-          { key, words } : undefined);
+      if (selected === null || selected.rangeCount !== 1 || selected.isCollapsed) {
+        setPassage(undefined);
+        return;
+      }
+      const words = selected.toString();
+      const range = selected.getRangeAt(0);
+      const start = selectedParagraph(range.startContainer);
+      const end = selectedParagraph(range.endContainer);
+      const paragraph = end ?? start;
+      const key = paragraph?.dataset.documentParagraph;
+      if (key === undefined || !article.current?.contains(paragraph ?? null) || words.trim() === "") {
+        setPassage(undefined);
+        return;
+      }
+      const root = range.commonAncestorContainer;
+      const ancestor = root instanceof Element ? root : root.parentElement;
+      // The buttons beside paragraphs are excluded from text selection. If
+      // other controls or generated content cross the range, keep the person's
+      // selection visible and ask them to adjust it before quoting anything.
+      const otherContent = ancestor?.querySelectorAll(".doc-derived, .document-paragraph-editor, .document-pending, button, input, select, textarea");
+      const crossesOtherContent = Array.from(otherContent ?? []).some((element) =>
+        range.intersectsNode(element) && getComputedStyle(element).userSelect !== "none");
+      if (start === null || end === null || !article.current.contains(start) || !article.current.contains(end) || crossesOtherContent) {
+        setPassage({ key, words: null });
+        return;
+      }
+      setPassage({ key, words, section: start.dataset.documentSection });
     };
     document.addEventListener("selectionchange", rememberSelection);
     return () => document.removeEventListener("selectionchange", rememberSelection);
@@ -715,6 +742,12 @@ export function flowDocumentMarkdown(flows: readonly StudioFlow[], modelJSON = "
     sections = flows.flatMap(renderFlow);
   }
   return ["# Flows", "<!-- highbay:generated flows -->", ...sections.filter(Boolean), "<!-- /highbay:generated -->"].join("\n\n") + "\n";
+}
+
+// selectedParagraph identifies the authored paragraph containing a selection boundary.
+function selectedParagraph(node: Node): HTMLElement | null {
+  const element = node instanceof Element ? node : node.parentElement;
+  return element?.closest<HTMLElement>("[data-document-paragraph]") ?? null;
 }
 
 /** documentReferences builds the shared autocomplete index of real symbols and documents. */

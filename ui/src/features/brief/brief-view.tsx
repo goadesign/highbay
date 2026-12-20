@@ -1,7 +1,7 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
 import React, { useId, useState } from "react";
 import {
-  Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, Stage, StageLead, StageRail,
+  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, Stage, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -21,9 +21,11 @@ import type {
   BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
+import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
+  draftScope: string;
   architectWork?: React.ReactNode;
   designAddress?: WorkspaceAddress;
   onNavigate?: (address: WorkspaceAddress) => void;
@@ -48,7 +50,7 @@ interface BriefViewProps {
   onSend: () => void;
   onStartSaved?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
-  onCorrect: (subject: string) => void;
+  onCorrect: (row: CorrectionRow, revision: number) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
@@ -59,6 +61,7 @@ interface BriefViewProps {
 // a saved request, and live Architect startup and design progress once the real wake occurs.
 export function BriefView({
   brief,
+  draftScope,
   architectWork,
   designAddress,
   onNavigate,
@@ -90,6 +93,8 @@ export function BriefView({
   onRefresh,
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
+  const revision = brief.outcomes?.revision;
+  const version: CorrectionVersion | undefined = revision === undefined ? undefined : { kind: "discover", revision };
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
   const requestLeads = direction === undefined && !hasDesign;
@@ -227,17 +232,17 @@ export function BriefView({
             ? "Your request is saved"
             : "Designing your request");
 
-  function rowNoteFor(subject: string): DesignNoteDraft | null {
-    return activeNote !== null &&
-      activeNote.context.kind === "correction" &&
-      activeNote.changeID === brief.change_id &&
-      activeNote.subject === subject
-      ? activeNote
-      : null;
+  function rowNoteFor(target: CorrectionTarget): DesignNoteDraft | null {
+    return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
   }
 
-  function renderCorrectionBox(subject: string): React.ReactNode | undefined {
-    const current = rowNoteFor(subject);
+  function toggleCorrection(row: CorrectionRow) {
+    if (rowNoteFor(row.target) !== null) onCancelNote();
+    else if (revision !== undefined) onCorrect(row, revision);
+  }
+
+  function renderCorrectionBox(target: CorrectionTarget): React.ReactNode | undefined {
+    const current = rowNoteFor(target);
     if (current === null) return undefined;
     return (
       <RowRequest
@@ -336,6 +341,7 @@ export function BriefView({
             </WorkspaceLink>
           </div>
         ) : null}
+        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={version} />
         {direction !== undefined ? (
           <>
             {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}
@@ -346,11 +352,11 @@ export function BriefView({
               <LedgerRow
                 correction={{
                   label: "Correct system scope",
-                  expanded: rowNoteFor(direction.system_scope) !== null,
+                  expanded: rowNoteFor(["scope"]) !== null,
                   disabled,
-                  onClick: () => rowNoteFor(direction.system_scope) !== null ? onCancelNote() : onCorrect(direction.system_scope),
+                  onClick: () => toggleCorrection({ target: ["scope"], subject: direction.system_scope }),
                 }}
-                request={renderCorrectionBox(direction.system_scope)}
+                request={renderCorrectionBox(["scope"])}
               >
                 <strong>{direction.system_scope}</strong>
               </LedgerRow>
@@ -359,12 +365,12 @@ export function BriefView({
                   key={index}
                   index={index + 1}
                   correction={{
-                    label: "Correct " + outcome,
-                    expanded: rowNoteFor(outcome) !== null,
+                    label: `Correct outcome ${index + 1}: ${outcome}`,
+                    expanded: rowNoteFor(["outcome", index + 1]) !== null,
                     disabled,
-                    onClick: () => rowNoteFor(outcome) !== null ? onCancelNote() : onCorrect(outcome),
+                    onClick: () => toggleCorrection({ target: ["outcome", index + 1], subject: outcome }),
                   }}
-                  request={renderCorrectionBox(outcome)}
+                  request={renderCorrectionBox(["outcome", index + 1])}
                 >
                   {outcome}
                 </LedgerRow>

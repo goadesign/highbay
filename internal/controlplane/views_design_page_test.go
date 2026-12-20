@@ -17,7 +17,8 @@ import (
 )
 
 // TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
-// alternate branch through the real proposal and snapshot handlers.
+// alternate branch through the real proposal and snapshot handlers. It sends
+// a correction on the selected branch while a newer proposal is still unseen.
 func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -26,6 +27,7 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions, evaluation.ModelJSON = nil, ""
 	flow := evaluation.Flows[0]
+	flow.Title = "Review `@all` alerts & decide on rollback"
 	first, finished := flow.Steps[0], flow.Steps[1]
 	inspectLogs, inspectDeploy, refused := *finished, *finished, *finished
 	inspectLogs.Key, inspectLogs.Summary, inspectLogs.IsOutcome = "read_logs", "Read recent errors", false
@@ -60,7 +62,22 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
-	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+	ps.act("revise-walk", func() {
+		nextEvaluation, nextFlow := *evaluation, *flow
+		nextFlow.Title = "Review the current deployment"
+		nextEvaluation.Flows = []*genhighbay.StudioFlow{&nextFlow}
+		nextOp := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "revised-walk", &nextEvaluation)
+		_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Rename the flow after reviewing the deployment.",
+			StoryRefreshOpID: &nextOp, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": card.ChangeID, "revision": card.RequestRevision,
+		"subject": flow.Title + " · " + *refused.BranchLabel,
+	}, `
 const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
 const button = (text) => page.$$("main button").find((entry) => entry.textContent.trim().startsWith(text));
 const walk = await until(() => button("Walk the design"), "the proposal did not offer the walk");
@@ -77,10 +94,37 @@ const search = page.win.location.search;
 const query = new page.win.URLSearchParams(search);
 expect(query.get("revision") === input.revision && query.get("branch") === "Approval expired", "the walk lost its exact address");
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading the walk agreed to a proposal");
-const reopened = await openPage(origin, { search, storage: page.win.localStorage });
-await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
-reopened.close();
+const storage = page.win.localStorage;
 page.close();
+const updates = "GET /change-updates";
+await control(origin, "hold", { key: updates });
+const reopened = await openPage(origin, { search, storage });
+await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
+const correct = await until(() => reopened.$$("main button").find((entry) => entry.textContent === "Change what happens"),
+  "the saved branch did not offer a correction");
+correct.click();
+const textarea = await until(() => reopened.$(".walk-note textarea"), "the branch correction did not open");
+const words = "Show who may renew this approval.\n".repeat(100).slice(0, 3000);
+reopened.type(textarea, words);
+expect(reopened.text(".walk-note small").includes(input.subject), "the correction did not show the selected branch subject");
+await control(origin, "wait-held", { key: updates });
+await control(origin, "act", { key: "revise-walk" });
+const send = reopened.$(".walk-note button[type=submit]");
+expect(!send.disabled, "the stale browser already saw the newer proposal");
+send.click();
+await until(() => reopened.text("#highbay-workspace-status") === "Correction sent to the Architect.", "the stale correction was not sent");
+const posted = reopened.sent("POST", "/team/messages");
+expect(posted.length === 1 && posted[0].body.to === "guide" && posted[0].body.text === words,
+  "the correction did not send the exact person's words once to the Architect");
+const note = posted[0].body.context;
+expect(note.type === "design_note" && note.value.quotation === input.subject,
+  "the correction lost the original branch subject after another proposal was saved");
+const reference = new reopened.win.URL(note.value.reference.slice("Design in view: ".length), origin).searchParams;
+expect(reference.get("revision") === input.revision && reference.get("version") === "saved" &&
+  reference.get("branch") === query.get("branch") && reference.get("flow") === query.get("flow"),
+  "the correction did not keep the reviewed revision and exact branch");
+await control(origin, "release", { key: updates });
+reopened.close();
 `)
 }
 
@@ -295,10 +339,21 @@ const question = await until(() => reopened.$('textarea[aria-label="Question"]')
 reopened.type(question, "Where does the incident ID come from?");
 reopened.$("button[form=workspace-design-note-form]").click();
 await until(() => reopened.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question was not sent");
-const message = reopened.sent("POST", "/team/messages")[0].body;
-expect(message.to === "guide" && message.text.includes("Where does the incident ID come from?") &&
-  message.text.includes("> Reject a report without an incident ID.") && message.text.includes("revision=" + input.agreed) &&
-  message.text.includes("file=docs%2Fdesign%2Fintake.md"), "the question did not retain the selected passage and saved document");
+const posted = reopened.sent("POST", "/team/messages");
+expect(posted.length === 1, "the Architect question was posted more than once");
+const message = posted[0].body;
+expect(message.to === "guide" && message.text === "Where does the incident ID come from?",
+  "the request text did not preserve exactly the person's question to the Architect");
+expect(message.context?.type === "design_note" &&
+  message.context.value.quotation === "Reject a report without an incident ID.", "the typed design note lost the selected passage");
+const documentReference = message.context.value.reference;
+expect(documentReference.startsWith("Design document: "), "the note did not identify a design document");
+const documentURL = new reopened.win.URL(documentReference.slice("Design document: ".length), origin);
+const documentQuery = documentURL.searchParams;
+expect(documentURL.pathname === "/views" && documentQuery.get("change") === input.change &&
+  documentQuery.get("revision") === input.agreed && documentQuery.get("version") === "saved" &&
+  documentQuery.get("view") === "document" && documentQuery.get("file") === "docs/design/intake.md" &&
+  documentQuery.get("section") === "failed-reports", "the question did not link the exact section in the saved document");
 expect(reopened.win.location.search.includes("revision=" + input.agreed), "asking changed the addressed revision");
 reopened.close();
 agreedContracts.close();
@@ -856,7 +911,8 @@ const ask = await until(() => ct.$$(".ct-doc button").find((entry) => entry.text
   "the contract did not offer an exact Architect question");
 ask.click();
 const question = await until(() => ct.$('#workspace-design-note[open] textarea'), "the contract question did not open");
-expect(ct.text('#workspace-design-note blockquote').includes("Timeline"), "the question lost the selected operation");
+const operationQuotation = ct.text('#workspace-design-note blockquote');
+expect(operationQuotation.includes("Timeline"), "the question lost the selected operation");
 ct.type(question, "Can a caller resume this stream?");
 ct.$("#workspace-design-note-close").click();
 await until(() => !ct.$("#workspace-design-note[open]"), "the question did not close");
@@ -866,10 +922,21 @@ const reopenedQuestion = await until(() => ct.$('#workspace-design-note[open] te
 expect(reopenedQuestion.value === "Can a caller resume this stream?", "the question draft was discarded");
 ct.$("button[form=workspace-design-note-form]").click();
 await until(() => ct.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question was not sent");
-const sentQuestion = ct.sent("POST", "/team/messages")[0].body;
-expect(sentQuestion.to === "guide" && sentQuestion.text.includes("revision=" + input.revision) &&
-  sentQuestion.text.includes("service=intake") && sentQuestion.text.includes("exposure=http_sse%2FTimeline"),
-  "the question did not identify the exact evaluated contract");
+const postedQuestions = ct.sent("POST", "/team/messages");
+expect(postedQuestions.length === 1, "the Architect question was posted more than once");
+const sentQuestion = postedQuestions[0].body;
+expect(sentQuestion.to === "guide" && sentQuestion.text === "Can a caller resume this stream?",
+  "the request text did not preserve exactly the person's question to the Architect");
+expect(sentQuestion.context?.type === "design_note" && sentQuestion.context.value.quotation === operationQuotation,
+  "the typed design note lost the operation shown in the question");
+const contractReference = sentQuestion.context.value.reference;
+expect(contractReference.startsWith("Contract: "), "the note did not identify a contract");
+const contractURL = new ct.win.URL(contractReference.slice("Contract: ".length), origin);
+const contractQuery = contractURL.searchParams;
+expect(contractURL.pathname === "/views" && contractQuery.get("change") === input.change &&
+  contractQuery.get("revision") === input.revision && contractQuery.get("version") === "saved" &&
+  contractQuery.get("view") === "contracts" && contractQuery.get("service") === "intake" &&
+  contractQuery.get("exposure") === "http_sse/Timeline", "the question did not link the exact evaluated contract");
 
 // 6. Clients it uses links container_key ("intake_edge") to service "intake".
 const cmdr = await openPage(origin, {

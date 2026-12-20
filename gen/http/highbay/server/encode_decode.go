@@ -16433,6 +16433,18 @@ func unmarshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(v *StoryFlowRefReques
 	return res
 }
 
+// unmarshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference builds a
+// value of type *highbay.DesignNoteReference from a value of type
+// *DesignNoteReferenceRequestBody.
+func unmarshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(v *DesignNoteReferenceRequestBody) *highbay.DesignNoteReference {
+	res := &highbay.DesignNoteReference{
+		Reference: *v.Reference,
+		Quotation: *v.Quotation,
+	}
+
+	return res
+}
+
 // unmarshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef builds a
 // value of type *highbay.LiveTargetTrialRef from a value of type
 // *LiveTargetTrialRefRequestBody.
