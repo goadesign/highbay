@@ -4122,18 +4122,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-question-option p {
     margin: 0;
   }
-  .ui-question-case {
-    padding: var(--s4) var(--s5);
-    background: var(--surface-2);
-    border-block-end: 1px solid var(--border);
-    font-size: 14.5px;
-    line-height: 1.5;
-    color: var(--muted);
-  }
-  .ui-question-case strong {
-    color: var(--text);
-    font-weight: 600;
-  }
   .ui-question-option {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -92108,7 +92096,6 @@ error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { r
 function QuestionCard({
 question,
 explanation,
-exampleCase,
 progress,
 headerAction,
 options,
@@ -92140,10 +92127,6 @@ answerNotice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { c
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("strong", { children: answer })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "ui-question-box", children: [
-exampleCase === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "ui-question-case", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("span", { children: [
-"Example case: ",
-/* @__PURE__ */ (0, import_jsx_runtime38.jsx)("strong", { children: exampleCase })
-] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { role: "group", "aria-labelledby": id, onKeyDown: (event) => {
 if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
 let buttons = Array.from(event.currentTarget.querySelectorAll(".ui-question-pick")), index2 = buttons.findIndex((button) => button === event.target);
@@ -125501,7 +125484,7 @@ earlierAnswer.change === "new_options" ? " This proposal offers new options." : 
 "Your earlier choice (",
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("strong", { children: active.answer }),
 ") changed in this revision. Choose an option below to continue."
-] }) : void 0, flow = snapshot.flows.find((item) => item.key === decision?.flow_key), localQuestions = questions.filter((item) => item.earlier === void 0), options = decision?.options.map((option) => ({
+] }) : void 0, localQuestions = questions.filter((item) => item.earlier === void 0), options = decision?.options.map((option) => ({
 label: option.label,
 detail: formatOptionDetail(option.summary, option.commitment),
 inDraft: option.in_draft,
@@ -125527,7 +125510,6 @@ QuestionCard,
 {
 question: active.text,
 explanation: decision?.architect_view ?? active.ambiguity?.explanation,
-exampleCase: flow?.examples[0]?.input,
 options,
 progress: localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : void 0,
 headerAction: changedChoice ? void 0 : reviewLater,
