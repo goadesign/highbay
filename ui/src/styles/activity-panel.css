@@ -434,11 +434,16 @@
 @starting-style {
   .workspace-activity-panel {
     opacity: 0;
-    transform: translateY(var(--motion-y-md));
   }
 }
 
 @media (min-width: 601px) {
+  @starting-style {
+    .workspace-activity-panel {
+      transform: translateY(var(--motion-y-md));
+    }
+  }
+
   .activity-panel-details {
     display: grid;
     grid-auto-flow: column;

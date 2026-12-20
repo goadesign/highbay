@@ -103,32 +103,24 @@
 }
 
 /* Four-stage journey stepper (DDD .hb-journey) */
-.workspace-journey,
-.ui-design-stages {
+.workspace-journey {
   list-style: none;
   color: var(--faint);
   font-size: 13px;
-}
-
-.workspace-journey {
   flex: none;
   justify-content: center;
   gap: 22px;
   white-space: nowrap;
 }
 
-.workspace-journey li,
-.ui-design-stages li {
+.workspace-journey li {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 28px;
   padding: 0 11px;
   border-radius: var(--r-pill);
-}
-
-.workspace-journey li {
-  position: relative;
 }
 
 .workspace-journey li:has(> .workspace-link) {
@@ -170,13 +162,11 @@
   background: var(--border-strong);
 }
 
-.workspace-journey li[data-done="true"],
-.ui-design-stages li[data-done="true"] {
+.workspace-journey li[data-done="true"] {
   color: var(--muted);
 }
 
-.workspace-journey li .icon,
-.ui-design-stages li .icon {
+.workspace-journey li .icon {
   width: 13px;
   height: 13px;
   color: var(--success);
@@ -189,20 +179,10 @@
   background: var(--warning-soft);
 }
 
-.workspace-journey [aria-current],
-.ui-design-stages [aria-current] {
+.workspace-journey [aria-current] {
   color: var(--text);
   background: var(--surface-2);
   font-weight: 600;
-}
-
-.ui-design-stages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  margin: 0;
 }
 
 /* Right workspace controls (DDD .hb-bar-end, .hb-run, .hb-crew) */
