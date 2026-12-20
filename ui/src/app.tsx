@@ -200,7 +200,6 @@ function openWorkspace(
       address = next;
       review.syncAddress(next);
     },
-    getSelected: () => selected,
     setSelected: (content) => { selected = content; },
     getMergedDesign: () => currentDesign.state.snapshot,
     clearAnswerHandoff: () => { answerHandoff = undefined; },

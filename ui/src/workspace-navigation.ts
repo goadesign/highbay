@@ -13,7 +13,6 @@ import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
 export interface WorkspaceNavigationHost {
   getAddress(): WorkspaceAddress;
   setAddress(next: WorkspaceAddress): void;
-  getSelected(): SelectedChangeContent | null;
   setSelected(content: SelectedChangeContent | null): void;
   getMergedDesign(): StudioSnapshot | null;
   clearAnswerHandoff(): void;
@@ -39,15 +38,14 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     host.clearAnswerHandoff();
     host.setProposalArrival(arrival);
     const address = host.getAddress();
-    const selected = host.getSelected();
     const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
     const nextWalk = next.kind === "change" ? next.proposal?.walk : undefined;
     const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
       (next.kind === "change" && next.proposal?.design !== undefined);
-    const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && next.kind === "change" &&
-      content?.brief.change_id === next.id && next.proposal !== undefined &&
+    const sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== undefined &&
       (next.proposal.revision === content.design?.revision.request_revision ||
         (next.proposal.design !== undefined && next.proposal.revision === content.earlierDesign?.request_revision));
+    const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && sameRevision;
     const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null;
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
@@ -56,7 +54,8 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     }
     host.setAddress(next);
     if (next.kind !== "project") host.clearMergeNotice();
-    host.setSelected(content);
+    // A saved-version link must wait for its own snapshot before displaying a design.
+    host.setSelected(next.kind === "change" && next.proposal?.saved === true && !sameRevision ? null : content);
     host.clearNavigationErrors();
     host.clearWakeMessage();
     host.render();
@@ -83,8 +82,16 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // onPopState reopens the address the reader went Back or Forward to,
   // clearing the selected content and read errors before refreshing.
   function onPopState() {
-    host.setAddress(addressFromURL(window.location.search));
-    host.setProposalArrival(undefined);
+    const previous = host.getAddress();
+    const next = addressFromURL(window.location.search);
+    host.setAddress(next);
+    host.setProposalArrival(previous.kind === "change" && previous.proposal?.saved === true &&
+      previous.proposal.design?.kind === "overview" && next.kind === "change" && next.id === previous.id &&
+      next.proposal !== undefined && next.proposal.saved !== true &&
+      next.proposal.design === undefined && next.proposal.walk === undefined
+      ? { kind: "agreement-comparison", changeID: next.id, revision: next.proposal.revision,
+        agreedRevision: previous.proposal.revision }
+      : undefined);
     host.setSelected(null);
     host.clearReadErrors();
     host.resetCompanionSession();

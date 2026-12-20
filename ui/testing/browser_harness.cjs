@@ -5186,7 +5186,14 @@ async function runObligationsScenario(dt, input, facts) {
   await until(tab, WORKSPACE_READY);
   facts.obligations = { captures: [], answered: [] };
   for (const target of input.obligations_targets || []) {
-    await navigate(tab, input.origin + "/views?change=" + target.change_id + "&revision=" + target.revision + "&decision=earlier-agreements");
+    const proposal = new URL("/views", input.origin);
+    proposal.searchParams.set("change", target.change_id);
+    proposal.searchParams.set("revision", target.revision);
+    if (target.answer_label) {
+      await checkAgreementNavigation(tab, proposal, target, false, input.capture_directory);
+    }
+    proposal.searchParams.set("decision", "earlier-agreements");
+    await checkAgreementNavigation(tab, proposal, target, true);
     await until(tab, `document.querySelector(".decision-stepper h2")?.textContent === ${JSON.stringify(target.heading)}`);
     const seen = await evaluate(tab, `(() => {
       const text = document.querySelector(".decision-stepper")?.textContent ?? "";
@@ -5230,6 +5237,56 @@ async function runObligationsScenario(dt, input, facts) {
       }
     }
   }
+}
+
+// checkAgreementNavigation follows the comparison link with the keyboard and
+// returns to its exact question. Inline questions also expose the proposal's
+// document in the ordinary navigation, including at 200% text size on a phone.
+async function checkAgreementNavigation(tab, proposal, target, focused, captureDirectory) {
+  await setViewport(tab, 390, 667, true);
+  await navigate(tab, proposal.href);
+  const comparison = 'document.querySelector("[data-agreement-comparison] a")';
+  if ((await until(tab, `${comparison}?.textContent === "Read agreed design"`)).timed_out) {
+    throw new Error("The comparison did not offer the agreed design");
+  }
+  if (!focused) {
+    const tabs = await evaluate(tab, `(() => {
+      const nav = document.querySelector('nav[aria-label="Design studio"]');
+      const links = [...nav.querySelectorAll('a')];
+      const doc = links.find(link => link.textContent === "Design doc");
+      const documentRevision = new URL(doc.href).searchParams.get("revision");
+      nav.style.fontSize = parseFloat(getComputedStyle(nav).fontSize) * 2 + "px";
+      const bounds = nav.getBoundingClientRect();
+      const fits = links.every(link => {
+        const box = link.getBoundingClientRect();
+        return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
+      });
+      nav.style.removeProperty("font-size");
+      return { fits, documentRevision, selected: nav.querySelector('[aria-current="page"]')?.textContent };
+    })()`);
+    if (!tabs.fits || tabs.documentRevision !== target.revision || tabs.selected !== "Overview") {
+      throw new Error("Studio tabs did not fit and stay on the shown revision: " + JSON.stringify(tabs));
+    }
+    await captureBriefScreens(tab, captureDirectory, "obligations-" + target.name + "-inline", null);
+    await setViewport(tab, 390, 667, true);
+  }
+  await evaluate(tab, `${comparison}.focus(), true`);
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enter }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter }, tab.sessionId);
+  const agreed = await until(tab, `(() => {
+    const address = new URL(location.href);
+    return address.searchParams.get("version") === "saved" &&
+      address.searchParams.get("revision") === ${JSON.stringify(target.agreed_revision)} &&
+      document.querySelector('main[data-view="inspect"][data-section="overview"]') !== null;
+  })()`);
+  if (agreed.timed_out) throw new Error("The comparison did not open its exact saved agreement");
+  await evaluate(tab, "history.back(), true");
+  const returned = await until(tab, `location.href === ${JSON.stringify(proposal.href)} &&
+    document.activeElement === ${comparison} && ${comparison}.getBoundingClientRect().top >= 0 &&
+    ${comparison}.getBoundingClientRect().bottom <= window.innerHeight`);
+  if (returned.timed_out) throw new Error("Back did not restore the visible comparison link and its focus");
+  await setViewport(tab, 1440, 900);
 }
 
 async function captureBriefScreens(tab, directory, name, prepare) {

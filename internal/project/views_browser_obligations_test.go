@@ -42,7 +42,7 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 	guide := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "guide", Kind: controlplane.CallerGuide})
 	user := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "user-1", Kind: controlplane.CallerUser})
 
-	oneID, oneRevision := seedObligationsChange(t, cp, guide, user,
+	oneID, oneRevision, oneAgreed := seedObligationsChange(t, cp, guide, user,
 		"Refunds up to $50 are instant.",
 		[]*genhighbay.CP1AnalysisExample{{
 			Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
@@ -57,7 +57,7 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 				PreservedBehaviors: []string{"Refund emails arrive within a minute.", "Store credit never expires."},
 			}
 		})
-	fiveID, fiveRevision := seedObligationsChange(t, cp, guide, user,
+	fiveID, fiveRevision, fiveAgreed := seedObligationsChange(t, cp, guide, user,
 		"Refunds over $50 need a manager.",
 		[]*genhighbay.CP1AnalysisExample{
 			{
@@ -95,8 +95,10 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 	facts := driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, Obligations: true,
 		ObligationsTargets: []obligationsTargetInput{
-			{Name: "one", ChangeID: oneID, Revision: oneRevision, Heading: "This revision changes 1 thing you agreed to", AnswerLabel: "Accept dropping it"},
-			{Name: "five", ChangeID: fiveID, Revision: fiveRevision, Heading: "This revision changes 5 things you agreed to"},
+			{Name: "one", ChangeID: oneID, Revision: oneRevision, AgreedRevision: oneAgreed,
+				Heading: "This revision changes 1 thing you agreed to", AnswerLabel: "Accept dropping it"},
+			{Name: "five", ChangeID: fiveID, Revision: fiveRevision, AgreedRevision: fiveAgreed,
+				Heading: "This revision changes 5 things you agreed to"},
 		},
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
@@ -117,12 +119,12 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 
 // seedObligationsChange agrees one change from brief, examples, and preserved
 // behaviors, then proposes the revision build returns. It returns the change
-// ID and the proposed revision to open.
+// ID and the proposed and agreed revisions to open.
 func seedObligationsChange(
 	t *testing.T, cp *controlplane.ControlPlane, guide, user context.Context,
 	brief string, examples []*genhighbay.CP1AnalysisExample, preserved []string,
 	build func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis,
-) (string, string) {
+) (string, string, string) {
 	t.Helper()
 	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: brief})
 	require.NoError(t, err)
@@ -146,7 +148,7 @@ func seedObligationsChange(
 	})
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
-	return begun.ChangeID, revised.ProposedRevision.RequestRevision
+	return begun.ChangeID, revised.ProposedRevision.RequestRevision, agreed.RequestRevision
 }
 
 // revisionExamples copies the agreed examples at indexes as kept revision
