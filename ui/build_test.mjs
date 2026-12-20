@@ -6505,11 +6505,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     /class="activity-panel-state"[^>]*>Last report [^<·]+ · Updating the dependencies</);
   assert.match(renderActivityDelivery(headlineWork, unreadToReported),
     /class="activity-panel-state"[^>]*>Message sent · Waiting to be read<span>Last report [^<·]+ · Updating the dependencies<\/span>/);
+  const unreadSummary = renderActivityDelivery(reportedWork, unreadToReported, false);
+  assert.match(unreadSummary, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message unread/);
   const starting = renderActivityDelivery([agentActivityFixture(reportedRole.handle, "starting")],
     { ...unreadToReported, phase: "waking" }, false);
-  assert.match(starting, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message sent · Starting…/);
+  assert.match(starting, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message sent</);
   const unknown = renderActivityDelivery(reportedWork, { ...unreadToReported, phase: "read_unknown" }, false);
-  assert.match(unknown, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message sent · Read status unknown/);
+  assert.match(unknown, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?No message read receipt</);
 
   // The request overview dates the Architect's last report as Activity does,
   // on a laptop and in the phone summary.

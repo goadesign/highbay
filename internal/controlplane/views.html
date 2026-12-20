@@ -127285,15 +127285,15 @@ question: "Waiting for you in terminal",
 error: describeRoleError(role.availability),
 first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel
-}[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, deliveryStatus = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
-waking: "Starting\u2026",
-unread: "Waiting to be read",
-read_unknown: "Read status unknown",
-offline: "Project channel offline",
-blocked: "Waiting to be read",
-working: "Waiting to be read",
+}[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
+waking: { summary: "Message sent", detail: "Message sent \xB7 Starting\u2026" },
+unread: { summary: "Message unread", detail: "Message sent \xB7 Waiting to be read" },
+read_unknown: { summary: "No message read receipt", detail: "Message sent \xB7 Read status unknown" },
+offline: { summary: "Project channel offline", detail: "Message sent \xB7 Project channel offline" },
+blocked: { summary: "Message sent", detail: "Message sent" },
+working: { summary: "Message sent", detail: "Message sent" },
 read: void 0
-}[delivery.phase] : void 0, sent = deliveryStatus === void 0 ? void 0 : "Message sent \xB7 ".concat(deliveryStatus), step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
+}[delivery.phase] : void 0, sent = receipt?.detail, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
 id: latest.id,
 text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
 onOpen: () => agents.focusChannelMessage(latest.id)
@@ -127333,7 +127333,7 @@ disabled: disabled || workspace.team.chorus_status === "unavailable"
 return {
 row: {
 title: name,
-detail: firstTurnRecovery ? needsYouLabel : sent ?? (tone === "working" ? step?.title ?? detail : detail),
+detail: firstTurnRecovery ? needsYouLabel : receipt?.summary ?? (tone === "working" ? step?.title ?? detail : detail),
 tone,
 count: step?.count,
 action: shelfAction,

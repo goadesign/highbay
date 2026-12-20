@@ -477,16 +477,16 @@ function describeAgent(
     : recovery ?? action;
 
   // A browser send can report immediate delivery before the next workspace read.
-  const deliveryStatus = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
-    waking: "Starting…",
-    unread: "Waiting to be read",
-    read_unknown: "Read status unknown",
-    offline: "Project channel offline",
-    blocked: "Waiting to be read",
-    working: "Waiting to be read",
+  const receipt = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
+    waking: { summary: "Message sent", detail: "Message sent · Starting…" },
+    unread: { summary: "Message unread", detail: "Message sent · Waiting to be read" },
+    read_unknown: { summary: "No message read receipt", detail: "Message sent · Read status unknown" },
+    offline: { summary: "Project channel offline", detail: "Message sent · Project channel offline" },
+    blocked: { summary: "Message sent", detail: "Message sent" },
+    working: { summary: "Message sent", detail: "Message sent" },
     read: undefined,
   }[delivery.phase] : undefined;
-  const sent = deliveryStatus === undefined ? undefined : `Message sent · ${deliveryStatus}`;
+  const sent = receipt?.detail;
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
@@ -523,7 +523,7 @@ function describeAgent(
   return {
     row: {
       title: name,
-      detail: firstTurnRecovery ? needsYouLabel : sent ?? (tone === "working" ? step?.title ?? detail : detail),
+      detail: firstTurnRecovery ? needsYouLabel : receipt?.summary ?? (tone === "working" ? step?.title ?? detail : detail),
       tone, count: step?.count, action: shelfAction,
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,
