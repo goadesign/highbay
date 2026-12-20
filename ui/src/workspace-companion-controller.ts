@@ -180,21 +180,13 @@ export function createCompanionController(host: CompanionControllerHost) {
     note.error = null;
     host.render();
     const context = note.context;
-    const quote = "> " + note.subject.replaceAll("\n", "\n> ");
-    const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location :
-      context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location :
-        "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words + "\n\n" +
-        correctionReference(note.changeID, context.version, context.target);
-    const story = context.kind === "inspection" ? undefined : context.story;
-    const flowKey = context.kind === "walk" ? context.flowKey :
-      context.kind === "correction" && typeof context.target[1] === "string" ? context.target[1] : undefined;
+    const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location + "&version=saved" :
+      context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") +
+        "\n\n" + context.label + ": " + context.location :
+        note.words + "\n\n" + correctionReference(note.changeID, context.version, context.target, note.subject);
     const result = await host.request("send_team_message", {
       to: "guide",
       text,
-      context: story === undefined ? undefined : {
-        type: "story_flow",
-        value: { change_id: note.changeID, flow_key: flowKey, story },
-      },
       attachments: [],
     });
     state.sendingDesignNote = false;

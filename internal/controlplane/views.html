@@ -46366,6 +46366,10 @@ plain !== "" && (nodes.push(plain), plain = "");
 };
 for (; i2 < line.length; ) {
 let ch = line[i2];
+if (ch === "&" && (line.startsWith("&#64;", i2) || line.startsWith("&amp;", i2))) {
+plain += line[i2 + 1] === "#" ? "@" : "&", i2 += 5;
+continue;
+}
 if (ch === "\\" && i2 + 1 < line.length && isEscapablePunctuation(line[i2 + 1])) {
 plain += line[i2 + 1], i2 += 2;
 continue;
@@ -91882,11 +91886,11 @@ key !== null && matches(key) && (yield key);
 } catch {
 }
 }
-function correctionReference(changeID, version2, target) {
+function correctionReference(changeID, version2, target, subject) {
 let [kind, key, child] = target;
 if (version2.kind === "discover") {
 let row = kind === "outcome" ? "outcome ".concat(key) : "system scope";
-return "Discover outcomes revision ".concat(version2.revision, ", ").concat(row, ".");
+return "Discover v".concat(version2.revision, ", ").concat(row, " (").concat(changeID, ")\n").concat(referenceText(subject));
 }
 if (kind === "scope" || kind === "outcome") return "Proposal revision ".concat(version2.revision, ".");
 let address = workspaceURL({ kind: "change", id: changeID, proposal: {
@@ -91897,8 +91901,11 @@ kind: "flow",
 flowKey: key,
 path: kind === "example" ? { kind: "example", key: child } : void 0
 }
-} }), item = kind === "step" || kind === "assumption" ? ", step `".concat(child, "`") : "";
-return "Design in view: ".concat(address).concat(item);
+} }), reference = "Design in view: ".concat(address);
+return kind === "step" ? "".concat(reference, "\nStep key: ").concat(referenceText(child)) : kind === "assumption" ? "".concat(reference, "\nStep key: ").concat(referenceText(child), "\nAssumption: ").concat(referenceText(target[3])) : reference;
+}
+function referenceText(words) {
+return words.replaceAll("&", "&amp;").replaceAll("@", "&#64;");
 }
 
 var import_jsx_runtime38 = __toESM(require_jsx_runtime()), designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"];
@@ -121030,13 +121037,9 @@ async function sendDesignNote() {
 let note = state.designNote;
 if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
 state.sendingDesignNote = !0, note.error = null, host.render();
-let context = note.context, quote = "> " + note.subject.replaceAll("\n", "\n> "), text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location : context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location : "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words + "\n\n" + correctionReference(note.changeID, context.version, context.target), story = context.kind === "inspection" ? void 0 : context.story, flowKey = context.kind === "walk" ? context.flowKey : context.kind === "correction" && typeof context.target[1] == "string" ? context.target[1] : void 0, result = await host.request("send_team_message", {
+let context = note.context, text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location + "&version=saved" : context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") + "\n\n" + context.label + ": " + context.location : note.words + "\n\n" + correctionReference(note.changeID, context.version, context.target, note.subject), result = await host.request("send_team_message", {
 to: "guide",
 text,
-context: story === void 0 ? void 0 : {
-type: "story_flow",
-value: { change_id: note.changeID, flow_key: flowKey, story }
-},
 attachments: []
 });
 state.sendingDesignNote = !1, result.ok ? (storedValue(note.key) === note.words && saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();
@@ -125663,8 +125666,7 @@ let show = item.key === activeFlow?.key && activeExample !== void 0 ? activeExam
 if (show === void 0) return null;
 let flowAssumptions = item.steps.flatMap((step) => step.assumptions), name = flowName(item), exampleName = (example) => item.examples.filter(({ title }) => title === example.title).length > 1 ? "".concat(example.title, " \xB7 ").concat(example.key) : example.title, row = {
 target: ["example", item.key, show.key],
-subject: "".concat(name, " \xB7 ").concat(exampleName(show)),
-story: item.story
+subject: "".concat(name, " \xB7 ").concat(exampleName(show))
 }, caseBox = renderCorrectionBox(row.target);
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("article", { className: "walk-case-card", "data-lit": item.key === activeFlow?.key || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-case-head", children: [
@@ -125726,7 +125728,7 @@ snapshot.compared_with === "none" ? "Flows" : "Changed flows",
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("small", { children: flows.length })
 ] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "overview-lanes", "aria-label": "Flows", children: flows.map((item) => {
-let row = { target: ["flow", item.key], subject: flowName(item), story: item.story };
+let row = { target: ["flow", item.key], subject: flowName(item) };
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 FlowStepLane,
 {
@@ -125810,8 +125812,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Ledger, { label: flowName, children: flow.steps.map((step, index2) => {
 let row = {
 target: ["step", flow.key, step.key],
-subject: "".concat(flowName, " \xB7 Step ").concat(index2 + 1, ": ").concat(step.summary),
-story: flow.story
+subject: "".concat(flowName, " \xB7 Step ").concat(index2 + 1, ": ").concat(step.summary)
 };
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(
 LedgerRow,
@@ -126451,8 +126452,7 @@ assumptions.length === 1 ? "One detail" : "".concat(assumptions.length, " detail
 assumptions.map((item) => {
 let location = "".concat(flowName(item.flow), " \xB7 Step ").concat(item.index + 1, ": ").concat(item.step.summary), row = {
 target: ["assumption", item.flow.key, item.step.key, item.text],
-subject: "".concat(location, "\n").concat(item.text),
-story: item.flow.story
+subject: "".concat(location, "\n").concat(item.text)
 };
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("article", { className: "dp-entry", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h3", { children: item.text }),
@@ -126649,7 +126649,7 @@ snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("sect
 flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", onClick: () => setFlowKey(void 0), children: "All flows" })
 ] }),
 flow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Ledger, { label: "Flows", children: snapshot.flows.map((item) => {
-let row = { target: ["flow", item.key], subject: flowName(item), story: item.story }, qualifier = qualifiers.get(item);
+let row = { target: ["flow", item.key], subject: flowName(item) }, qualifier = qualifiers.get(item);
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(
 LedgerRow,
 {
@@ -132617,7 +132617,7 @@ assumption
 ] }, cue.step_key);
 }) })
 ] }, tick.tick_index)) }),
-note ?? (path === void 0 || onCorrect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "secondary", disabled, onClick: () => onCorrect(subject, flow.story), children: "Change what happens" })),
+note ?? (path === void 0 || onCorrect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "secondary", disabled, onClick: () => onCorrect(subject), children: "Change what happens" })),
 navigation
 ] });
 return viewKey === void 0 ? storyPane : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
@@ -133310,10 +133310,10 @@ onSend: () => void companion.sendDesignNote()
 )
 ] }),
 onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
-onCorrect: address.proposal?.saved || walkLocation === void 0 || walk.kind !== "flow" ? void 0 : (subject, story) => companion.openDesignNote(
+onCorrect: address.proposal?.saved || walkLocation === void 0 ? void 0 : (subject) => companion.openDesignNote(
 changeID,
 subject,
-{ kind: "walk", location: walkLocation, flowKey: walk.flowKey, story }
+{ kind: "walk", location: walkLocation }
 )
 },
 changeID
@@ -133417,11 +133417,10 @@ onDecline: savedCard?.proposed_revision?.request_revision !== requestRevision ? 
 { change_id: changeID, request_revision: requestRevision },
 replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } }
 ),
-onCorrect: ({ subject, target: target2, story }) => companion.openDesignNote(changeID, subject, {
+onCorrect: ({ subject, target: target2 }) => companion.openDesignNote(changeID, subject, {
 kind: "correction",
 version: { kind: "proposal", revision: requestRevision },
-target: target2,
-story
+target: target2
 }),
 onDraftNote: companion.draftDesignNote,
 onCancelNote: companion.closeDesignNote,

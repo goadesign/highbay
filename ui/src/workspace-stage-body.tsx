@@ -827,10 +827,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             /></>
           )}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          onCorrect={address.proposal?.saved || walkLocation === undefined || walk.kind !== "flow" ? undefined : (subject, story) => companion.openDesignNote(
+          onCorrect={address.proposal?.saved || walkLocation === undefined ? undefined : (subject) => companion.openDesignNote(
             changeID,
             subject,
-            { kind: "walk", location: walkLocation, flowKey: walk.flowKey, story },
+            { kind: "walk", location: walkLocation },
           )}
         />
       );
@@ -929,8 +929,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             { change_id: changeID, request_revision: requestRevision },
             replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } },
           )}
-        onCorrect={({ subject, target, story }) => companion.openDesignNote(changeID, subject, {
-          kind: "correction", version: { kind: "proposal", revision: requestRevision }, target, story,
+        onCorrect={({ subject, target }) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "proposal", revision: requestRevision }, target,
         })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}

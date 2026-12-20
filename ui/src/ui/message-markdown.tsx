@@ -782,6 +782,13 @@ function renderInline(line: string, ctx: InlineContext, depth = 0): React.ReactN
   while (i < line.length) {
     const ch = line[i];
 
+    // Decode character references as text, after channel mentions have been resolved.
+    if (ch === "&" && (line.startsWith("&#64;", i) || line.startsWith("&amp;", i))) {
+      plain += line[i + 1] === "#" ? "@" : "&";
+      i += 5;
+      continue;
+    }
+
     // Backslash escape
     if (ch === "\\" && i + 1 < line.length && isEscapablePunctuation(line[i + 1])) {
       plain += line[i + 1];

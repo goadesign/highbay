@@ -2623,6 +2623,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, "document.querySelector('#highbay-dock-close').click(), true");
     const restored = await until(tab, `document.activeElement === (${channelBtnExpr})`);
     if (restored.timed_out) throw new Error("The Agents pane did not return focus to its opener");
+    const correctedOutcome = ("Find parcels with a missing scan.\nLabel: @all & @Skeptic.\n" + "Vérifier la date.\n".repeat(22)).slice(0, 400);
     const reported = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/outcomes", {
       method: "PUT",
       headers: { Authorization: "Bearer " + input.brief_guide, "Content-Type": "application/json" },
@@ -2630,7 +2631,7 @@ async function runFirstBriefScenario(dt, input, facts) {
         previous_revision: 0,
         direction: {
           system_scope: "Track arriving parcels for warehouse staff.",
-          outcomes: ["See which parcels should arrive today.", "Find parcels with a missing scan."],
+          outcomes: ["See which parcels should arrive today.", correctedOutcome],
           source_reads: [{
             label: "Carrier reference", locator: "/evidence/parcel-api.yaml",
             observed: "The delivery contract exposes only arrival scans.",
@@ -2665,7 +2666,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (evidence.timed_out) throw new Error("The source evidence could not be reopened on the project page");
     await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
     await until(tab, `!document.querySelector('#workspace-private-source-reads[open]')`);
-    const correctOutcome = `document.querySelector('[aria-label="Correct outcome 2: Find parcels with a missing scan."]')`;
+    const correctOutcome = `document.querySelector('[aria-label^="Correct outcome 2: Find parcels with a missing scan."]')`;
     if ((await until(tab, `Boolean(${correctOutcome})`)).timed_out) {
       throw new Error("The second outcome did not offer its correction action");
     }
@@ -2673,20 +2674,42 @@ async function runFirstBriefScenario(dt, input, facts) {
     const correction = `(${correctOutcome})?.closest('li')?.querySelector('.row-request')`;
     const noteOpened = await until(tab, `Boolean((${correction})?.querySelector('textarea'))`);
     if (noteOpened.timed_out) throw new Error("The inline row correction box did not open beneath the selected outcome");
+    const correctionWords = "Include only missed arrival scans.\n".repeat(100).slice(0, 3000);
     await evaluate(tab, `(() => {
       const field = (${correction}).querySelector('textarea');
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Include only missed arrival scans.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(correctionWords)});
       field.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     })()`);
     const sendCorrection = `(${correction})?.querySelector('button[type="submit"]:enabled')`;
     if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be sent");
+    const outgoing = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
+      event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
+      event.params.request.url === input.origin + "/team/messages", "sending the long Discover correction");
     await evaluate(tab, `(${sendCorrection}).click(), true`);
+    const requestId = (await outgoing).params.requestId;
+    const { postData } = await dt.send("Network.getRequestPostData", { requestId }, tab.sessionId);
+    const { text } = JSON.parse(postData);
+    const expected = correctionWords + `\n\nDiscover v1, outcome 2 (${id})\n` +
+      correctedOutcome.replace("@all & @Skeptic", "&#64;all &amp; &#64;Skeptic");
+    if ([...text].length > 3500 || text !== expected) {
+      throw new Error(`The Discover correction sent ${[...text].length} characters and must preserve the complete note and outcome within 3,500`);
+    }
     const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
     if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
-    const posted = await until(tab, `document.querySelector('.workspace-messages')?.textContent.includes('Include only missed arrival scans.') &&
-      document.querySelector('.workspace-messages')?.textContent.includes('Find parcels with a missing scan.')`);
+    const { body } = await dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
+    const received = JSON.parse(body);
+    if (!received.text.endsWith(expected) || [...received.text].length > 4000) {
+      throw new Error("The Architect's message lost the note or its exact Discover outcome during channel formatting");
+    }
+    if (received.mentions.length !== 1 || received.mentions[0].role !== "guide" || received.text.includes("@all")) {
+      throw new Error("The saved Discover words routed the correction to another role");
+    }
+    const posted = await until(tab, `Array.from(document.querySelectorAll('.workspace-messages .channel-body')).some(body =>
+      body.textContent.includes('Include only missed arrival scans.') && body.textContent.includes('Find parcels with a missing scan.') &&
+      body.textContent.includes('Label: @all & @Skeptic.') && !body.textContent.includes('&#64;'))`);
     if (posted.timed_out) throw new Error("The Project channel did not show the correction and its subject");
+    await captureBriefScreens(tab, input.capture_directory, "brief-correction-sent");
 
     // Long quoted parents must ellipsize inside .channel-body without pushing
     // the reply prose into horizontal overflow at mid-width viewports (756px).

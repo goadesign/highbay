@@ -21,8 +21,8 @@ export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
 
 export type DesignNoteContext =
-  | { kind: "correction"; version: CorrectionVersion; target: CorrectionTarget; story?: string }
-  | { kind: "walk"; location: string; flowKey: string; story: string }
+  | { kind: "correction"; version: CorrectionVersion; target: CorrectionTarget }
+  | { kind: "walk"; location: string }
   | { kind: "inspection"; location: string; label: "Design document" | "Contract" };
 
 export interface DesignNoteDraft {

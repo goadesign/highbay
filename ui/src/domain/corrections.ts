@@ -16,7 +16,6 @@ export type CorrectionTarget =
 export interface CorrectionRow {
   target: CorrectionTarget;
   subject: string;
-  story?: string;
 }
 
 function correctionPrefix(scope: string, changeID: string): string {
@@ -74,17 +73,25 @@ export function* earlierCorrectionKeys(matches: (key: string) => boolean): Itera
 }
 
 // correctionReference gives the Architect the version and exact item behind a note.
-export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget): string {
+export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): string {
   const [kind, key, child] = target;
   if (version.kind === "discover") {
     const row = kind === "outcome" ? `outcome ${key}` : "system scope";
-    return `Discover outcomes revision ${version.revision}, ${row}.`;
+    return `Discover v${version.revision}, ${row} (${changeID})\n${referenceText(subject)}`;
   }
   if (kind === "scope" || kind === "outcome") return `Proposal revision ${version.revision}.`;
   const address = workspaceURL({ kind: "change", id: changeID, proposal: {
     revision: version.revision, saved: true, walk: { kind: "flow", flowKey: key,
       path: kind === "example" ? { kind: "example", key: child } : undefined },
   } });
-  const item = kind === "step" || kind === "assumption" ? `, step \`${child}\`` : "";
-  return `Design in view: ${address}${item}`;
+  const reference = `Design in view: ${address}`;
+  if (kind === "step") return `${reference}\nStep key: ${referenceText(child)}`;
+  if (kind === "assumption") return `${reference}\nStep key: ${referenceText(child)}\nAssumption: ${referenceText(target[3])}`;
+  return reference;
+}
+
+// referenceText keeps saved design words readable in Markdown without routing
+// mentions from those words in Chorus. The person's typed note stays separate.
+function referenceText(words: string): string {
+  return words.replaceAll("&", "&amp;").replaceAll("@", "&#64;");
 }

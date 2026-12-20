@@ -23,7 +23,7 @@ interface WalkViewProps {
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
   onNavigate: (address: WorkspaceAddress) => void;
-  onCorrect?: (subject: string, story: string) => void;
+  onCorrect?: (subject: string) => void;
 }
 
 // WalkView reads a saved proposal without recording a review or changing the design.
@@ -152,7 +152,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
-  onCorrect?: (subject: string, story: string) => void;
+  onCorrect?: (subject: string) => void;
 }) {
   const path = designPath(flow, snapshot.trace_ticks, position.path);
   const architecture = snapshot.services_views[0];
@@ -232,7 +232,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
         </ol>
       )}
       {note ?? (path === undefined || onCorrect === undefined ? null :
-        <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject, flow.story)}>Change what happens</Button>)}
+        <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject)}>Change what happens</Button>)}
       {navigation}
     </section>
   );

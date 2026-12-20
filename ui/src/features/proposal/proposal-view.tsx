@@ -572,7 +572,7 @@ export function ProposalView({
             const location = `${flowName(item.flow)} · Step ${item.index + 1}: ${item.step.summary}`;
             const row: CorrectionRow = {
               target: ["assumption", item.flow.key, item.step.key, item.text],
-              subject: `${location}\n${item.text}`, story: item.flow.story,
+              subject: `${location}\n${item.text}`,
             };
             return (
               <article className="dp-entry" key={JSON.stringify(row.target)}>
@@ -813,7 +813,7 @@ export function ProposalView({
               {flow === undefined ? (
                 <Ledger label="Flows">
                   {snapshot.flows.map((item) => {
-                    const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item), story: item.story };
+                    const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item) };
                     const qualifier = qualifiers.get(item);
                     return (
                       <LedgerRow

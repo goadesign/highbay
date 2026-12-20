@@ -7118,7 +7118,7 @@ test("design corrections keep separate drafts for identical titles and preserve 
       render() {}, announceStatus() {}, openChannel() {},
     });
     controller.openDesignNote("orders", "Notify customers", {
-      kind: "correction", version: { kind: "proposal", revision }, target: ["flow", flowKey], story: "Order updates",
+      kind: "correction", version: { kind: "proposal", revision }, target: ["flow", flowKey],
     });
     return controller;
   };
@@ -7141,27 +7141,30 @@ test("design corrections keep separate drafts for identical titles and preserve 
   assert.match(sent[0].text, /revision=design-1/);
   assert.match(sent[0].text, /flow=notify-sender/);
   assert.match(sent[0].text, /Notify by email\./);
-  assert.equal(sent[0].context.value.story, "Order updates");
-  assert.equal(sent[0].context.value.flow_key, "notify-sender");
+  assert.equal(sent[0].context, undefined);
   assert.equal(storage.get(legacyKey), "Check the delivery address.");
   assert.equal(earlierWords("design-1").join("\n"), "Check the delivery address.");
   assert.equal(earlierWords("design-2").sort().join("\n"),
     "Check the delivery address.\nNotify by post.\nNotify the sender too.");
 
-  const { workspaceURL } = bundleChannelModule("src/domain/journey.ts");
-  const walkPaths = [undefined, { kind: "branch", key: "recipient-away" }, { kind: "example", key: "new-recipient" }];
+  const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
+  const walkPaths = [undefined, { kind: "branch", key: "Destinataire à l’extérieur @all" }, { kind: "example", key: "new-recipient" }];
   for (const path of walkPaths) {
     const location = workspaceURL({ kind: "change", id: "orders", proposal: {
       revision: "design-1", walk: { kind: "flow", flowKey: "notify-sender", path },
     } });
-    first.openDesignNote("orders", "Notify customers", { kind: "walk", location, flowKey: "notify-sender", story: "Order updates" });
+    first.openDesignNote("orders", "Notify customers", { kind: "walk", location });
     assert.equal(first.state.designNote.words, "", "each Walk position owns its draft, including the main path");
     first.draftDesignNote("Make this path explicit.");
     await first.sendDesignNote();
     assert.match(sent.at(-1).text, /Make this path explicit\./);
-    assert.ok(sent.at(-1).text.includes(location), "the message points to the exact Walk position");
-    assert.equal(sent.at(-1).context.value.flow_key, "notify-sender");
-    assert.equal(sent.at(-1).context.value.story, "Order updates", "Walk sends the actual Story name");
+    const reference = sent.at(-1).text.split("Design in view: ")[1];
+    const address = addressFromURL(new URL(reference, "http://fixture").search);
+    assert.equal(address.proposal.saved, true, "opening the reference stays on the revision sent");
+    assert.equal(address.proposal.walk.path?.kind, path?.kind, "the message preserves the Walk path kind");
+    assert.equal(address.proposal.walk.path?.key, path?.key, "the message points to the exact Walk path");
+    assert.equal(address.proposal.walk.flowKey, "notify-sender");
+    assert.ok(!sent.at(-1).text.includes("@all"), "the generated path cannot create a channel mention");
   }
 
   const savedWalk = (changeID, revision, flowKey) => workspaceURL({ kind: "change", id: changeID, proposal: {
@@ -7169,7 +7172,7 @@ test("design corrections keep separate drafts for identical titles and preserve 
   } });
   const previousDraft = savedWalk("orders", "design-1", "notify-sender");
   first.openDesignNote("orders", "Notify customers", {
-    kind: "walk", location: previousDraft, flowKey: "notify-sender", story: "Order updates",
+    kind: "walk", location: previousDraft,
   });
   first.draftDesignNote("Explain the earlier pickup step.");
   storage.set("highbay.original.design-note:" + savedWalk("orders", "design-2", "notify-sender"), "An open Walk in this version.");
@@ -7179,6 +7182,36 @@ test("design corrections keep separate drafts for identical titles and preserve 
   assert.ok(recovered.includes("Explain the earlier pickup step."), "earlier Walk words stay available after a new version");
   assert.ok(!recovered.some((words) => /An open Walk|A different (request|project)/.test(words)),
     "recovery leaves the current revision and other requests and projects alone");
+
+  const changeID = `change-${"b".repeat(32)}`;
+  const revision = "a".repeat(64);
+  const flowKey = `delivery-${"location-".repeat(5)}confirmation`;
+  const stepKey = "record-arrival-scan";
+  const title = "Confirm the consignee and delivery location before keeping the parcel arrival scan";
+  const story = "Manage changes to parcel delivery details from warehouse staff across regional offices";
+  const step = "Compare the driver's arrival scan against the latest depot transfer, flag any missing record and keep the previous verified location until the warehouse replies.";
+  const words = "Keep the confirmed arrival time.\n".repeat(100).slice(0, 3000);
+  first.openDesignNote(changeID, `${title} · ${story} · ${flowKey} · ${step}`, {
+    kind: "correction", version: { kind: "proposal", revision }, target: ["step", flowKey, stepKey],
+  });
+  first.draftDesignNote(words);
+  await first.sendDesignNote();
+  const payload = sent.at(-1);
+  const location = workspaceURL({ kind: "change", id: changeID, proposal: {
+    revision, saved: true, walk: { kind: "flow", flowKey },
+  } });
+  assert.ok([...payload.text].length <= 3500, "the complete correction and exact target fit the request");
+  assert.equal(payload.text, `${words}\n\nDesign in view: ${location}\nStep key: ${stepKey}`);
+  assert.equal(payload.context, undefined, "the saved reference is the only generated context");
+
+  const assumption = "Send @all a reminder & record the scan.";
+  first.openDesignNote(changeID, `${title} · ${step}\n${assumption}`, {
+    kind: "correction", version: { kind: "proposal", revision }, target: ["assumption", flowKey, stepKey, assumption],
+  });
+  first.draftDesignNote("Only alert the assigned person.");
+  await first.sendDesignNote();
+  assert.equal(sent.at(-1).text, `Only alert the assigned person.\n\nDesign in view: ${location}\n` +
+    `Step key: ${stepKey}\nAssumption: Send &#64;all a reminder &amp; record the scan.`);
 });
 
 test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {

@@ -71,7 +71,7 @@ export function ProposalPreview({
                 const exampleName = (example: typeof show) => item.examples.filter(({ title }) => title === example.title).length > 1
                   ? `${example.title} · ${example.key}` : example.title;
                 const row: CorrectionRow = {
-                  target: ["example", item.key, show.key], subject: `${name} · ${exampleName(show)}`, story: item.story,
+                  target: ["example", item.key, show.key], subject: `${name} · ${exampleName(show)}`,
                 };
                 const caseBox = renderCorrectionBox(row.target);
                 return (
@@ -121,7 +121,7 @@ export function ProposalPreview({
           </div>
           <div className="overview-lanes" aria-label="Flows">
             {flows.map((item) => {
-              const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item), story: item.story };
+              const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item) };
               return (
                 <FlowStepLane
                   key={item.key}
@@ -208,7 +208,7 @@ export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onTog
       <Ledger label={flowName}>
         {flow.steps.map((step, index) => {
           const row: CorrectionRow = { target: ["step", flow.key, step.key],
-            subject: `${flowName} · Step ${index + 1}: ${step.summary}`, story: flow.story };
+            subject: `${flowName} · Step ${index + 1}: ${step.summary}` };
           return (
             <LedgerRow
               key={step.key}
