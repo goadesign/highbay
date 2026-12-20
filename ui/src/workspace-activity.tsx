@@ -10,7 +10,7 @@ import {
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
 import {
-  canStartRoleSession, describeRoleChip, firstTurnWithoutTools, formatSenderName,
+  canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
@@ -440,7 +440,7 @@ function describeAgent(
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
-    error: "Stopped with an error",
+    error: describeRoleError(role.availability),
     first_turn_without_tools: firstTurnWithoutTools(name),
     input: needsYouLabel,
   }[state.value.status];

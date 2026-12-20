@@ -447,12 +447,17 @@ export function describeRoleAttention(
     case "auth":
       return "Sign-in needed";
     case "error":
-      return "Stopped with error";
+      return "Agent error";
     case "first_turn_without_tools":
       return "First turn used no Highbay tools";
     default:
       return needsYouLabel;
   }
+}
+
+// describeRoleError distinguishes a confirmed stop from an error a session reported.
+export function describeRoleError(availability: TeamRoleState["availability"]): string {
+  return availability === "stopped" ? "Stopped with error" : "Reported an error";
 }
 
 // firstTurnWithoutTools names the managed role whose first assigned turn ended
@@ -516,7 +521,7 @@ export function describeRoleChip(
     return {
       role,
       title,
-      statusLabel: "Stopped with error",
+      statusLabel: describeRoleError(roleState.availability),
       detail: roleState.activity ?? null,
       tone: "error",
       isActive: false,

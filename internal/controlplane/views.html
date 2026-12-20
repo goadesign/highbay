@@ -37683,12 +37683,15 @@ return "Asked a question";
 case "auth":
 return "Sign-in needed";
 case "error":
-return "Stopped with error";
+return "Agent error";
 case "first_turn_without_tools":
 return "First turn used no Highbay tools";
 default:
 return needsYouLabel;
 }
+}
+function describeRoleError(availability) {
+return availability === "stopped" ? "Stopped with error" : "Reported an error";
 }
 function firstTurnWithoutTools(name) {
 return "The ".concat(name, " finished its first turn without using Highbay\u2019s tools.");
@@ -37734,7 +37737,7 @@ if (attention === "error" || roleState.state === "error")
 return {
 role,
 title,
-statusLabel: "Stopped with error",
+statusLabel: describeRoleError(roleState.availability),
 detail: roleState.activity ?? null,
 tone: "error",
 isActive: !1,
@@ -123595,7 +123598,10 @@ case "working":
 summary = "Read by ".concat(name, " \xB7 Working\u2026");
 break;
 case "blocked":
-tracker.blockedReason === "error" ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Stopped with an error") : "".concat(countPrefix, " \xB7 ").concat(name, " stopped with an error") : tracker.blockedReason !== void 0 ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Waiting for you in terminal") : "".concat(countPrefix, " \xB7 ").concat(name, " is paused on a terminal prompt") : summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Quiet \u2014 check Project channel") : "".concat(countPrefix, " \xB7 ").concat(name, " is quiet");
+if (tracker.blockedReason === "error") {
+let status = describeRoleError(agent.availability);
+summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 ").concat(status) : "".concat(countPrefix, " \xB7 ").concat(name, " ").concat(status.toLowerCase());
+} else tracker.blockedReason !== void 0 ? summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Waiting for you in terminal") : "".concat(countPrefix, " \xB7 ").concat(name, " is paused on a terminal prompt") : summary = tracker.readByAgent ? "Read by ".concat(name, " \xB7 Quiet \u2014 check Project channel") : "".concat(countPrefix, " \xB7 ").concat(name, " is quiet");
 break;
 case "offline":
 summary = agent.availability === "unknown" ? "".concat(countPrefix, " \xB7 ").concat(name, " status unavailable") : "".concat(countPrefix, " \xB7 ").concat(name, " isn\u2019t running");
@@ -126857,7 +126863,7 @@ between_steps: "Between steps",
 auth: "Waiting for sign-in",
 permission: "Waiting for your permission",
 question: "Waiting for you in terminal",
-error: "Stopped with an error",
+error: describeRoleError(role.availability),
 first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel
 }[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
@@ -130912,7 +130918,7 @@ if (role === void 0) return;
 let kind = roleAttentionKind(role, roleAttention);
 if (kind !== void 0)
 return {
-detail: kind === "error" ? "The ".concat(label, " worker stopped with an error. Open its terminal to inspect.") : "".concat(label, " worker: ").concat(describeRoleAttention(kind), "."),
+detail: kind === "error" ? "The ".concat(label, " worker ").concat(describeRoleError(role.availability).toLowerCase(), ". Open its terminal to inspect.") : "".concat(label, " worker: ").concat(describeRoleAttention(kind), "."),
 onOpen: () => onOpenTerminal(role)
 };
 }

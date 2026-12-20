@@ -8,7 +8,7 @@ import {
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import { matchesStart, type ModelAction, type ModelActionFailure } from "../../domain/launch-choices";
-import { canStartRoleSession, formatSenderName } from "../../domain/roles";
+import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import {
   Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption,
@@ -72,9 +72,10 @@ export function DeliveryStatusLine({
       break;
     case "blocked":
       if (tracker.blockedReason === "error") {
+        const status = describeRoleError(agent.availability);
         summary = tracker.readByAgent
-          ? `Read by ${name} · Stopped with an error`
-          : `${countPrefix} · ${name} stopped with an error`;
+          ? `Read by ${name} · ${status}`
+          : `${countPrefix} · ${name} ${status.toLowerCase()}`;
       } else if (tracker.blockedReason !== undefined) {
         summary = tracker.readByAgent
           ? `Read by ${name} · Waiting for you in terminal`

@@ -2137,12 +2137,31 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Models did not place the option check next to Check installed agents");
   }
   await setViewport(tab, 320, 844, true);
-  const discoveryFits = await evaluate(tab, `(() => {
+  const discoveryGeometry = `(() => {
     const button = ${checkInstalledAgents};
-    return button?.dataset.variant === "secondary" && button.scrollWidth <= button.clientWidth &&
-      button.getBoundingClientRect().right <= innerWidth;
+    const buttonBounds = button?.getBoundingClientRect();
+    const panelBounds = (${modelsPanel})?.getBoundingClientRect();
+    return {
+      viewport: innerWidth,
+      variant: button?.dataset.variant,
+      scrollWidth: button?.scrollWidth,
+      clientWidth: button?.clientWidth,
+      left: buttonBounds?.left,
+      right: buttonBounds?.right,
+      panelLeft: panelBounds?.left,
+      panelRight: panelBounds?.right,
+    };
+  })()`;
+  const discoveryFits = await until(tab, `(() => {
+    const geometry = ${discoveryGeometry};
+    return geometry.viewport === 320 && geometry.variant === "secondary" &&
+      geometry.clientWidth > 0 && geometry.scrollWidth <= geometry.clientWidth &&
+      geometry.left >= 0 && geometry.right <= geometry.viewport;
   })()`);
-  if (!discoveryFits) throw new Error("Check installed agents was missing its secondary treatment or overflowed on a small phone");
+  if (discoveryFits.timed_out) {
+    throw new Error("Check installed agents did not fit the 320px Models panel: " +
+      JSON.stringify(await evaluate(tab, discoveryGeometry)));
+  }
   await setViewport(tab, 1440, 900);
   await captureBriefScreens(tab, input.capture_directory, "models-options-unavailable");
   await evaluate(tab, `(${checkInstalledAgents}).click(), true`);

@@ -8988,7 +8988,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onFocusAgent: () => {},
     busy: false,
   }));
-  assert.equal(settledHtml.includes("Stopped with an error"), false,
+  assert.doesNotMatch(settledHtml, /Stopped with error|Reported an error|Agent error/,
     "checked service row suppresses stale worker error indicator");
 
   // Running verification auto-selects Verify and renders attempt number without a 1s stopwatch.
@@ -10284,7 +10284,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.ok(
     blockedBuildHtml.includes('data-status="attention"') &&
-    blockedBuildHtml.includes("Stopped with error") &&
+    blockedBuildHtml.includes("Agent error") &&
     (blockedBuildHtml.match(/Needs you/g) ?? []).length >= 2 &&
     !blockedBuildHtml.includes("Writing tests"),
     "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
@@ -11060,7 +11060,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     phase: "implementing",
     services: [
       {
-        id: "orders", title: "Orders", detail: "Stopped with error", checked: false, attention: true,
+        id: "orders", title: "Orders", detail: "Reported an error", checked: false, attention: true,
         conflicts: [],
         builder: { ...liveOscErrorBuilder, active_change_id: "chg-orders" },
         blocker: {
@@ -11257,7 +11257,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const unreadErrorHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
     tracker: unreadErrorTracker, serviceTitles, startRole: { onStart: () => {}, pending: null, failure: null },
   }));
-  assert.ok(unreadErrorHtml.includes("Builder · Billing stopped with an error"));
+  assert.ok(unreadErrorHtml.includes("Builder · Billing stopped with error"));
   assert.equal(unreadErrorHtml.includes("Start Builder"), false,
     "crashed error role must not offer broken Start button in DeliveryStatusLine");
   const readErrorTracker = conv.messageDeliveryStatus([msgToBuilder], [{ ...crashedManagedBuilder, channel_read_seq: 10 }], "#shop", crashedBillingAttention);
@@ -11265,7 +11265,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const readErrorHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
     tracker: readErrorTracker, serviceTitles,
   }));
-  assert.ok(readErrorHtml.includes("Read by Builder · Billing · Stopped with an error"));
+  assert.ok(readErrorHtml.includes("Read by Builder · Billing · Stopped with error"));
+  const readRunningErrorHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
+    tracker: { ...readErrorTracker, agent: { ...readErrorTracker.agent, availability: "running", has_terminal: true } },
+    serviceTitles,
+  }));
+  assert.ok(readRunningErrorHtml.includes("Read by Builder · Billing · Reported an error"));
   const readQuestionHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
     tracker: { phase: "blocked", sent: msgToBuilder, agent: terminalQuestionTester, queuedCount: 1, readByAgent: true, blockedReason: "question" },
   }));
