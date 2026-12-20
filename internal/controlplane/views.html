@@ -91899,6 +91899,16 @@ detail: excerpt === void 0 || excerpt === line ? excerpt : excerpt.trimEnd() + "
 let first = options[0];
 first === void 0 ? setAvailable(!1) : setReading({ options, key: first.value, words: storedValue(first.value) });
 }
+async function copyDraft() {
+if (reading === void 0 || reading.words === null) return;
+let copyStatus2 = "Draft copied.";
+try {
+await navigator.clipboard.writeText(reading.words);
+} catch {
+copyStatus2 = "Clipboard unavailable. Select and copy the draft text.";
+}
+setReading((selected) => selected === reading ? { ...reading, copyStatus: copyStatus2 } : selected);
+}
 return !available && reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: "ghost", "aria-haspopup": "dialog", onClick: openDrafts, children: "Earlier correction drafts" }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
@@ -91908,7 +91918,10 @@ id,
 open: reading !== void 0,
 title: "Earlier correction drafts",
 onClose: () => setReading(void 0),
-description: "You can copy these words into a new correction for the intended item.",
+footer: reading === void 0 || reading.words === null ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "highbay-muted", role: "status", children: reading.copyStatus ?? "" }),
+/* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: "primary", "aria-label": "Copy draft", onClick: () => void copyDraft(), children: "Copy" })
+] }),
 children: reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
 reading.options.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 Select2,
@@ -91916,7 +91929,7 @@ Select2,
 "aria-label": "Earlier correction draft",
 value: reading.key,
 options: reading.options,
-onValueChange: (key) => setReading({ ...reading, key, words: storedValue(key) })
+onValueChange: (key) => setReading({ options: reading.options, key, words: storedValue(key) })
 }
 ),
 reading.words === null ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { className: "overview-status", children: "This draft is no longer available." }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("blockquote", { className: "unsent-answer-quote unsent-answer-words", children: reading.words })

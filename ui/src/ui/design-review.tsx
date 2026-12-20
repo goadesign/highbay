@@ -87,7 +87,7 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
   const id = useId();
   const matches = useMemo(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current]);
   const [available, setAvailable] = useState(false);
-  const [reading, setReading] = useState<{ options: SelectOption[]; key: string; words: string | null }>();
+  const [reading, setReading] = useState<{ options: SelectOption[]; key: string; words: string | null; copyStatus?: string }>();
 
   useEffect(() => {
     const refresh = () => setAvailable(!earlierCorrectionKeys(matches).next().done);
@@ -114,16 +114,34 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
     else setReading({ options, key: first.value, words: storedValue(first.value) });
   }
 
+  // Keep the clipboard result with the selection that started the copy, even
+  // when permission is decided after the person chooses another draft.
+  async function copyDraft() {
+    if (reading === undefined || reading.words === null) return;
+    let copyStatus = "Draft copied.";
+    try {
+      await navigator.clipboard.writeText(reading.words);
+    } catch {
+      copyStatus = "Clipboard unavailable. Select and copy the draft text.";
+    }
+    setReading((selected) => selected === reading ? { ...reading, copyStatus } : selected);
+  }
+
   if (!available && reading === undefined) return null;
   return (
     <>
       <Button variant="ghost" aria-haspopup="dialog" onClick={openDrafts}>Earlier correction drafts</Button>
       <ModalDialog id={id} open={reading !== undefined} title="Earlier correction drafts" onClose={() => setReading(undefined)}
-        description="You can copy these words into a new correction for the intended item.">
+        footer={reading === undefined || reading.words === null ? undefined : (
+          <>
+            <span className="highbay-muted" role="status">{reading.copyStatus ?? ""}</span>
+            <Button variant="primary" aria-label="Copy draft" onClick={() => void copyDraft()}>Copy</Button>
+          </>
+        )}>
         {reading === undefined ? null : (
           <>
             {reading.options.length < 2 ? null : <Select aria-label="Earlier correction draft" value={reading.key}
-              options={reading.options} onValueChange={(key) => setReading({ ...reading, key, words: storedValue(key) })} />}
+              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: storedValue(key) })} />}
             {reading.words === null ? <p className="overview-status">This draft is no longer available.</p> : (
               <blockquote className="unsent-answer-quote unsent-answer-words">{reading.words}</blockquote>
             )}

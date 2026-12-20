@@ -7180,7 +7180,13 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
   }
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
-  const { EarlierCorrectionDrafts } = bundleChannelModule("src/ui/design-review.tsx", new Map(), runtime);
+  const copied = [];
+  let clipboard;
+  const navigator = { clipboard: { writeText: (words) => {
+    copied.push(words);
+    return new Promise((resolve, reject) => { clipboard = { resolve, reject }; });
+  } } };
+  const { EarlierCorrectionDrafts } = bundleChannelModule("src/ui/design-review.tsx", new Map(), { ...runtime, navigator });
   const host = document.getElementById("root");
   const root = createRoot(host);
   const storagePrototype = Object.getPrototypeOf(localStorage);
@@ -7208,6 +7214,16 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     const dialog = host.querySelector("dialog[open]");
     assert.equal(dialog.querySelector("blockquote").textContent, drafts[0]);
     assert.equal(dialog.querySelectorAll("blockquote").length, 1);
+    const copyButton = dialog.querySelector('button[aria-label="Copy draft"]');
+    assert.ok(copyButton, "the selected draft has one visible copy action");
+    const copy = () => React.act(() => copyButton.click());
+    const copyStatus = () => dialog.querySelector('[role="status"]')?.textContent;
+    copy();
+    await React.act(() => clipboard.resolve());
+    assert.deepEqual(copied, [drafts[0]], "clipboard receives the selected draft verbatim");
+    assert.equal(copyStatus(), "Draft copied.");
+    copy();
+
     const picker = dialog.querySelector('[role="combobox"]');
     picker.focus();
     React.act(() => picker.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
@@ -7220,6 +7236,15 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     });
     assert.equal(dialog.querySelector("blockquote").textContent, drafts[14]);
     assert.equal(dialog.querySelectorAll("blockquote").length, 1);
+    assert.equal(copyStatus(), "", "choosing a different draft clears the earlier copy feedback");
+    await React.act(() => clipboard.resolve());
+    assert.equal(copyStatus(), "", "a late clipboard result cannot update the new selection");
+
+    copy();
+    await React.act(() => clipboard.reject(new Error("clipboard permission denied")));
+    assert.deepEqual(copied, [drafts[0], drafts[0], drafts[14]]);
+    assert.equal(copyStatus(), "Clipboard unavailable. Select and copy the draft text.");
+    assert.equal(dialog.querySelector("blockquote").textContent, drafts[14], "the entire draft stays available after refusal");
     React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
     assert.equal(host.querySelector("dialog[open]"), null);
     assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");

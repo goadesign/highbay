@@ -2515,17 +2515,23 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (evidence.timed_out) throw new Error("The source evidence could not be reopened on the project page");
     await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
     await until(tab, `!document.querySelector('#workspace-private-source-reads[open]')`);
-    await evaluate(tab, `document.querySelector('[aria-label="Correct Find parcels with a missing scan."]').click(), true`);
-    const noteOpened = await until(tab, `document.querySelector('.ui-ledger .row-request textarea') !== null`);
+    const correctOutcome = `document.querySelector('[aria-label="Correct outcome 2: Find parcels with a missing scan."]')`;
+    if ((await until(tab, `Boolean(${correctOutcome})`)).timed_out) {
+      throw new Error("The second outcome did not offer its correction action");
+    }
+    await evaluate(tab, `(${correctOutcome}).click(), true`);
+    const correction = `(${correctOutcome})?.closest('li')?.querySelector('.row-request')`;
+    const noteOpened = await until(tab, `Boolean((${correction})?.querySelector('textarea'))`);
     if (noteOpened.timed_out) throw new Error("The inline row correction box did not open beneath the selected outcome");
     await evaluate(tab, `(() => {
-      const field = document.querySelector('.ui-ledger .row-request textarea');
+      const field = (${correction}).querySelector('textarea');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Include only missed arrival scans.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     })()`);
-    await until(tab, `!document.querySelector('.ui-ledger .row-request button[type="submit"]').disabled`);
-    await evaluate(tab, `document.querySelector('.ui-ledger .row-request button[type="submit"]').click(), true`);
+    const sendCorrection = `(${correction})?.querySelector('button[type="submit"]:enabled')`;
+    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be sent");
+    await evaluate(tab, `(${sendCorrection}).click(), true`);
     const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
     if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
     const posted = await until(tab, `document.querySelector('.workspace-messages')?.textContent.includes('Include only missed arrival scans.') &&
