@@ -8,7 +8,7 @@ export type AgentModels = Partial<Record<ConfigurableAgentRole, RoleAgentModel>>
 
 // ModelAction identifies the control that submitted a launch or preference change.
 export type ModelAction =
-  | { kind: "start"; role: ConfigurableAgentRole; serviceKey: string | undefined }
+  | { kind: "start"; role: ConfigurableAgentRole; serviceKey: string | undefined; deliveryMessageKey?: string }
   | { kind: "model" | "permissions"; role: ConfigurableAgentRole }
   | { kind: "builder-limit" };
 
@@ -25,6 +25,13 @@ export interface AgentRestartFailure {
   serviceKey: string | undefined;
   source: "models" | "workspace";
   message: string;
+}
+
+// matchesStart identifies the Start control for the same role and service.
+export function matchesStart(
+  action: ModelAction | null, role: TeamRoleState["role"], serviceKey: string | undefined,
+): action is Extract<ModelAction, { kind: "start" }> {
+  return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey;
 }
 
 // CLIENT_NAMES maps every supported coding-agent client key to its product name.

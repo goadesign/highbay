@@ -8,6 +8,7 @@ import {
   describeChoice,
   displayedAgentChoice,
   installedClient,
+  matchesStart,
   type AgentChoices,
   type AgentRestartFailure,
   type ModelAction,
@@ -152,19 +153,21 @@ export function ModelsView({
                   const available = installedClient(agents, selected) !== undefined;
                   const instances = team.roles.filter((item) => item.role === role);
                   const status = roleStatusSummary(role, instances, roleAttention);
-                  const guideCanStart = role === "guide" && instances.length === 0;
                   const startableInstances = instances.filter((item) => {
                     // Needs you owns recovery for an existing Architect terminal.
                     const guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
                     return canStartRoleSession(item) && !guideNeedsRestart;
                   });
+                  const startTargets = role === "guide" && instances.length === 0
+                    ? [{ handle: undefined, service_key: undefined }]
+                    : startableInstances;
                   const mismatchedRunning = instances.filter((item) =>
                     item.availability === "running" &&
                     item.launched !== undefined &&
                     (!choicesEqual(item.launched, selected) ||
                       (selected !== undefined && item.launched.skip_permissions !== selected.yolo)));
 
-                  const hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
+                  const hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
 
                   return (
                     <AgentChoiceFields
@@ -194,34 +197,25 @@ export function ModelsView({
                       }}
                       pendingContent={!hasPending ? undefined : (
                         <div className="model-pending">
-                          {guideCanStart ? (
-                            <div className="model-pending-line">
-                              <Button
-                                variant="secondary"
-                                disabled={working || !available}
-                                onClick={() => onStart("guide", undefined, draft[role])}
-                              >
-                                {matchesStart(pendingAction, "guide", undefined) ? "Starting Architect…" : "Start Architect"}
-                              </Button>
-                              {actionFailure !== null && matchesStart(actionFailure.target, "guide", undefined) ? (
-                                <p role="alert" className="model-error">Couldn't start Architect. {actionFailure.message}</p>
-                              ) : null}
-                            </div>
-                          ) : null}
-                          {startableInstances.map((item) => {
-                            const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
+                          {startTargets.map(({ handle, service_key }) => {
+                            const label = formatSenderName(role, service_key, serviceTitles, singleServiceKey);
+                            const startError = actionFailure !== null && matchesStart(actionFailure.target, role, service_key)
+                              ? `Couldn't start ${label}. ${actionFailure.message}` : undefined;
+                            const restartError = handle !== undefined && restartFailure?.handle === handle
+                              ? `Couldn't restart ${label}. ${restartFailure.message}` : undefined;
+                            const error = startError ?? restartError;
                             return (
-                              <div key={item.handle} className="model-pending-line">
+                              <div key={handle ?? role} className="model-pending-line">
                                 {role === "guide" ? null : <span>{label} stopped before finishing its assignment.</span>}
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => onStart(role, item.service_key, draft[role])}
+                                  onClick={() => onStart(role, service_key, draft[role])}
                                 >
-                                  {matchesStart(pendingAction, role, item.service_key) ? `Starting ${label}…` : `Start ${label}`}
+                                  {matchesStart(pendingAction, role, service_key) ? `Starting ${label}…` : `Start ${label}`}
                                 </Button>
-                                {actionFailure !== null && matchesStart(actionFailure.target, role, item.service_key) ? (
-                                  <p role="alert" className="model-error">Couldn't start {label}. {actionFailure.message}</p>
+                                {error !== undefined ? (
+                                  <p role="alert" className="model-error">{error}</p>
                                 ) : null}
                               </div>
                             );
@@ -274,6 +268,3 @@ export function ModelsView({
 }
 
 // A Start belongs to a role and service even before the terminal exists.
-function matchesStart(action: ModelAction | null, role: ConfigurableAgentRole, serviceKey: string | undefined) {
-  return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey;
-}

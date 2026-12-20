@@ -11090,13 +11090,60 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.pendingModelAction, null);
 
   // A healthy managed terminal can refuse a restart from Models while its
-  // current process is still running. Keep that outcome with the same handle.
-  const healthyBuilder = { ...liveOscErrorBuilder, state: "working" };
+  // current process is still running or after it has already been removed.
+  const models = bundleModule("src/features/agents/models-view.tsx");
+  const preferredBuilder = { client: "codex", program: "/bin/codex", yolo: false };
+  const healthyBuilder = {
+    ...liveOscErrorBuilder, state: "working",
+    launched: { ...preferredBuilder, skip_permissions: true },
+  };
+  const stoppedBuilder = {
+    ...healthyBuilder, state: "idle", has_terminal: false,
+    terminal_managed: false, availability: "stopped",
+  };
+  const renderModels = (builder) => {
+    const html = renderToStaticMarkup(React.createElement(models.ModelsView, {
+      team: {
+        roles: [builder, crashedManagedBuilder], saved_choices: { builder: preferredBuilder },
+        max_parallel_builders: 1,
+      },
+      options: {
+        agents: [{ client: "codex", program: "/bin/codex", title: "Codex",
+          models: [], launch_options_status: "reported", yolo_supported: false }],
+        build_roles: ["builder", "test_writer"], suggested_choices: {},
+      },
+      draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
+      actionFailure: ctrl.state.modelActionFailure, pendingAction: ctrl.state.pendingModelAction,
+      restartFailure: ctrl.state.restartFailure, refreshing: false, working: false,
+    }));
+    // Associate each refusal with its visible retry row rather than matching
+    // the order of strings anywhere in the dialog.
+    return html.split('<div class="model-pending-line">').slice(1).map((line) => line.split("</div>")[0]);
+  };
   ctrl.openModels({});
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
   assert.equal(ctrl.state.restartFailure?.source, "models");
+  const survivingRows = renderModels(healthyBuilder);
+  assert.match(survivingRows.find((row) => row.includes("Restart Orders")), /herdr-core refused restart/);
+  ctrl.reconcileRoles([stoppedBuilder, crashedManagedBuilder], []);
+  const stoppedRows = renderModels(stoppedBuilder);
+  assert.match(stoppedRows.find((row) => row.includes("Start Builder · Orders")), /herdr-core refused restart/);
+  assert.doesNotMatch(stoppedRows.find((row) => row.includes("Start Builder · Billing")), /herdr-core refused restart/);
+  assert.equal(stoppedRows.some((row) => row.includes("Restart Orders")), false);
+
+  failStart = true;
+  await ctrl.startModelRole("builder", "billing");
+  assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
+  await ctrl.startModelRole("builder", "orders");
+  assert.equal(ctrl.state.restartFailure, null);
+  assert.match(renderModels(stoppedBuilder).find((row) => row.includes("Start Builder · Orders")),
+    /Couldn&#x27;t start Builder · Orders\. Could not read launch options/);
+  failStart = false;
+  await ctrl.startModelRole("builder", "orders");
+  assert.equal(ctrl.state.modelActionFailure, null);
+  await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
 
@@ -11140,7 +11187,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const unreadErrorTracker = conv.messageDeliveryStatus([msgToBuilder], [{ ...crashedManagedBuilder, channel_read_seq: 9 }], "#shop", crashedBillingAttention);
   assert.equal(unreadErrorTracker?.phase, "blocked");
   const unreadErrorHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
-    tracker: unreadErrorTracker, serviceTitles, onStartRole: () => {},
+    tracker: unreadErrorTracker, serviceTitles, startRole: { onStart: () => {}, pending: null, failure: null },
   }));
   assert.ok(unreadErrorHtml.includes("Builder · Billing stopped with an error"));
   assert.equal(unreadErrorHtml.includes("Start Builder"), false,
@@ -11159,6 +11206,41 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     tracker: { phase: "blocked", sent: msgToBuilder, agent: { ...terminalQuestionTester, attention: "unknown" }, queuedCount: 1, readByAgent: true },
   }));
   assert.ok(quietFallbackHtml.includes("Quiet — check Project channel"));
+
+  // Both delivery surfaces render this row. Starting its addressed agent
+  // never resends the message, and a later receipt cannot inherit a refusal.
+  const offlineBilling = { ...crashedManagedBuilder, state: "idle" };
+  const offlineTracker = conv.messageDeliveryStatus([msgToBuilder], [offlineBilling], "#shop");
+  assert.equal(offlineTracker?.phase, "offline");
+  const messageKey = conv.teamMessageRefKey(conv.teamMessageToRef(msgToBuilder));
+  failStart = true;
+  const beforeDeliveryStart = restartRequests.length;
+  const deliveryStart = ctrl.startModelRole("builder", "billing", undefined, messageKey);
+  const renderReceipt = (tracker) => renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
+    tracker, serviceTitles,
+    startRole: {
+      onStart: () => {}, pending: ctrl.state.pendingModelAction, failure: ctrl.state.modelActionFailure,
+    },
+  }));
+  assert.match(renderReceipt(offlineTracker), /Starting Builder · Billing…/);
+  await deliveryStart;
+  const failedReceipt = renderReceipt(offlineTracker);
+  assert.match(failedReceipt, /Sent · Builder · Billing isn’t running/);
+  assert.match(failedReceipt, />Start Builder · Billing</);
+  assert.match(failedReceipt, /role="alert">Couldn&#x27;t start Builder · Billing\. Could not read launch options/);
+  assert.doesNotMatch(renderReceipt({
+    ...offlineTracker, sent: { ...msgToBuilder, id: "#shop:11", seq: 11 },
+  }), /Could not read launch options/);
+  assert.doesNotMatch(renderReceipt({
+    ...offlineTracker, sent: { ...msgToBuilder, sent_at_ms: msgToBuilder.sent_at_ms + 1 },
+  }), /Could not read launch options/);
+  assert.doesNotMatch(renderReceipt({ ...offlineTracker, agent: stoppedBuilder }), /Could not read launch options/);
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(beforeDeliveryStart))), [{
+    op: "start_team_role", payload: { role: "builder", service_key: "billing" },
+  }]);
+  failStart = false;
+  await ctrl.startModelRole("builder", "billing", undefined, messageKey);
+  assert.doesNotMatch(renderReceipt(offlineTracker), /Could not read launch options/);
 
   // 6. Mounted JSDOM click proofs across StageAttentionBanner, NeedsYou, and WorkspaceBuildStage.
   const { JSDOM } = uiRequire("jsdom");

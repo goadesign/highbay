@@ -869,6 +869,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (state.pendingModelAction !== null || !host.canAct()) return false;
     state.pendingModelAction = target;
     state.modelActionFailure = null;
+    if (target.kind === "start" && state.restartFailure?.role === target.role &&
+      state.restartFailure.serviceKey === target.serviceKey) {
+      state.restartFailure = null;
+    }
     host.render();
     const result = await host.request(operation, payload);
     if (result.ok || result.status === 409) await host.refresh();
@@ -901,19 +905,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
   }
 
-  async function startModelRole(role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice) {
+  async function startModelRole(
+    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice, deliveryMessageKey?: string,
+  ) {
     if (choice !== undefined && !await saveModelChoice(role, choice)) return;
-    if (await applyAgentChange("start_team_role", { role, service_key: serviceKey }, { kind: "start", role, serviceKey })) {
-      let changed = false;
-      if (state.modelDraft[role] === choice) {
-        delete state.modelDraft[role];
-        changed = true;
-      }
-      if (state.restartFailure?.role === role && state.restartFailure.serviceKey === serviceKey) {
-        state.restartFailure = null;
-        changed = true;
-      }
-      if (changed) host.render();
+    const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },
+      { kind: "start", role, serviceKey, deliveryMessageKey });
+    if (started && choice !== undefined && state.modelDraft[role] === choice) {
+      delete state.modelDraft[role];
+      host.render();
     }
   }
 

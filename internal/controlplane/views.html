@@ -10751,6 +10751,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: center;
     gap: var(--s2);
   }
+  .delivery-error {
+    flex-basis: 100%;
+    min-width: 0;
+    margin: 0;
+    color: var(--danger);
+    overflow-wrap: anywhere;
+  }
   .quick-message-popover {
     position: fixed;
     inset-inline-end: var(--s4);
@@ -45161,6 +45168,9 @@ children: list2
 
 var import_react11 = __toESM(require_react());
 
+function matchesStart(action, role, serviceKey) {
+return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey;
+}
 var CLIENT_NAMES = {
 claude: "Claude Code",
 codex: "Codex",
@@ -119041,7 +119051,7 @@ state.restartRole = !1, state.restartingHandle = null, out.ok ? (state.terminalR
 }
 async function applyAgentChange(operation, payload, target) {
 if (state.pendingModelAction !== null || !host.canAct()) return !1;
-state.pendingModelAction = target, state.modelActionFailure = null, host.render();
+state.pendingModelAction = target, state.modelActionFailure = null, target.kind === "start" && state.restartFailure?.role === target.role && state.restartFailure.serviceKey === target.serviceKey && (state.restartFailure = null), host.render();
 let result = await host.request(operation, payload);
 return (result.ok || result.status === 409) && await host.refresh(), result.ok || (state.modelActionFailure = { target, message: result.message }), state.pendingModelAction = null, host.render(), result.ok;
 }
@@ -119056,11 +119066,13 @@ function saveModelPermissions(role, choice, unattended) {
 let { client, program } = choice;
 return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
 }
-async function startModelRole(role, serviceKey, choice) {
-if (!(choice !== void 0 && !await saveModelChoice(role, choice)) && await applyAgentChange("start_team_role", { role, service_key: serviceKey }, { kind: "start", role, serviceKey })) {
-let changed = !1;
-state.modelDraft[role] === choice && (delete state.modelDraft[role], changed = !0), state.restartFailure?.role === role && state.restartFailure.serviceKey === serviceKey && (state.restartFailure = null, changed = !0), changed && host.render();
-}
+async function startModelRole(role, serviceKey, choice, deliveryMessageKey) {
+if (choice !== void 0 && !await saveModelChoice(role, choice)) return;
+await applyAgentChange(
+"start_team_role",
+{ role, service_key: serviceKey },
+{ kind: "start", role, serviceKey, deliveryMessageKey }
+) && choice !== void 0 && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render());
 }
 function setParallelBuilderLimit(limit) {
 applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
@@ -123165,11 +123177,11 @@ offline = !1,
 serviceTitles,
 singleServiceKey,
 onOpenChannel,
-onStartRole,
+startRole,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
+let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react44.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key) && start.pending.deliveryMessageKey === messageKey, failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key) && failure2.target.deliveryMessageKey === messageKey ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", summary;
 switch (phase) {
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
@@ -123201,14 +123213,27 @@ className: "delivery-status",
 "data-in-channel": inChannel || void 0,
 "data-phase": phase,
 "data-animated": animate || void 0,
-role: "status",
-"aria-live": "polite",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "delivery-indicator", "aria-hidden": "true", children: phase === "read" ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Icon, { name: "check" }) : null }),
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "delivery-copy", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("strong", { className: "delivery-summary", children: summary }) }),
+/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("span", { className: "delivery-copy", role: "status", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("strong", { className: "delivery-summary", children: summary }) }),
 /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("span", { className: "delivery-actions", children: [
-phase === "offline" && canStartRoleSession(agent) && onStartRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "secondary", onClick: () => onStartRole(agent), children: "Start ".concat(name) }) : null,
+start !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: offline || start.pending !== null,
+"aria-describedby": error62 === void 0 ? void 0 : errorID,
+onClick: () => start.onStart(agent, messageKey),
+children: starting ? "Starting ".concat(name, "\u2026") : "Start ".concat(name)
+}
+) : null,
 compact && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(LinkButton, { variant: "text", onClick: onOpenChannel, children: "Channel" }) : null
+] }),
+error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("p", { id: errorID, className: "delivery-error", role: "alert", children: [
+"Couldn't start ",
+name,
+". ",
+error62
 ] })
 ]
 }
@@ -123243,7 +123268,7 @@ onWords,
 onRecipient,
 onSend,
 onOpenChannel,
-onStartRole
+startRole
 }) {
 let titleID = (0, import_react44.useId)(), inputRef = (0, import_react44.useRef)(null), onCloseRef = (0, import_react44.useRef)(onClose);
 onCloseRef.current = onClose;
@@ -123360,7 +123385,7 @@ tracker,
 offline,
 serviceTitles,
 singleServiceKey,
-onStartRole
+startRole
 }
 )
 ]
@@ -123407,7 +123432,7 @@ onReplyMessage,
 onRecipient,
 onRefresh,
 onTerminal,
-onStartRole,
+startRole,
 onWords,
 onFiles,
 onSend
@@ -123716,7 +123741,7 @@ tracker: deliveryTracker,
 offline,
 serviceTitles,
 singleServiceKey,
-onStartRole,
+startRole,
 inChannel: !0
 }
 ),
@@ -123905,10 +123930,10 @@ let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = first
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), available = installedClient(agents, selected) !== void 0, instances = team.roles.filter((item) => item.role === role), status = roleStatusSummary(role, instances, roleAttention), guideCanStart = role === "guide" && instances.length === 0, startableInstances = instances.filter((item) => {
+let selected = resolveChoice(role), available = installedClient(agents, selected) !== void 0, instances = team.roles.filter((item) => item.role === role), status = roleStatusSummary(role, instances, roleAttention), startableInstances = instances.filter((item) => {
 let guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
 return canStartRoleSession(item) && !guideNeedsRestart;
-}), mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== selected.yolo)), hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
+}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== selected.yolo)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
 AgentChoiceFields,
 {
@@ -123930,23 +123955,8 @@ onChange: (nextChoice) => {
 onChoice(role, nextChoice), installedClient(agents, nextChoice) !== void 0 && onSave(role, nextChoice);
 },
 pendingContent: hasPending ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "model-pending", children: [
-guideCanStart ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "model-pending-line", children: [
-/* @__PURE__ */ (0, import_jsx_runtime72.jsx)(
-Button,
-{
-variant: "secondary",
-disabled: working || !available,
-onClick: () => onStart("guide", void 0, draft[role]),
-children: matchesStart(pendingAction, "guide", void 0) ? "Starting Architect\u2026" : "Start Architect"
-}
-),
-actionFailure !== null && matchesStart(actionFailure.target, "guide", void 0) ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { role: "alert", className: "model-error", children: [
-"Couldn't start Architect. ",
-actionFailure.message
-] }) : null
-] }) : null,
-startableInstances.map((item) => {
-let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
+startTargets.map(({ handle, service_key }) => {
+let label = formatSenderName(role, service_key, serviceTitles, singleServiceKey), startError = actionFailure !== null && matchesStart(actionFailure.target, role, service_key) ? "Couldn't start ".concat(label, ". ").concat(actionFailure.message) : void 0, restartError = handle !== void 0 && restartFailure?.handle === handle ? "Couldn't restart ".concat(label, ". ").concat(restartFailure.message) : void 0, error62 = startError ?? restartError;
 return /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("div", { className: "model-pending-line", children: [
 role === "guide" ? null : /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("span", { children: [
 label,
@@ -123957,17 +123967,12 @@ Button,
 {
 variant: "secondary",
 disabled: working || !available,
-onClick: () => onStart(role, item.service_key, draft[role]),
-children: matchesStart(pendingAction, role, item.service_key) ? "Starting ".concat(label, "\u2026") : "Start ".concat(label)
+onClick: () => onStart(role, service_key, draft[role]),
+children: matchesStart(pendingAction, role, service_key) ? "Starting ".concat(label, "\u2026") : "Start ".concat(label)
 }
 ),
-actionFailure !== null && matchesStart(actionFailure.target, role, item.service_key) ? /* @__PURE__ */ (0, import_jsx_runtime72.jsxs)("p", { role: "alert", className: "model-error", children: [
-"Couldn't start ",
-label,
-". ",
-actionFailure.message
-] }) : null
-] }, item.handle);
+error62 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime72.jsx)("p", { role: "alert", className: "model-error", children: error62 }) : null
+] }, handle ?? role);
 }),
 mismatchedRunning.map((item) => {
 let label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey), currentDesc = item.launched === void 0 ? "an earlier choice" : describeChoice(item.launched, agents);
@@ -124012,9 +124017,6 @@ secondRole === "skeptic" ? "review" : "verification",
 })
 ] })
 ] });
-}
-function matchesStart(action, role, serviceKey) {
-return action?.kind === "start" && action.role === role && action.serviceKey === serviceKey;
 }
 
 var import_react46 = __toESM(require_react());
@@ -126435,7 +126437,9 @@ id: "recovery",
 label: "Start",
 disabled: disabled || agents.state.pendingModelAction !== null,
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
-} : void 0, startFailure = agents.state.modelActionFailure, startError = start !== void 0 && agents.state.modelsOpener === null && startFailure?.target.kind === "start" && startFailure.target.role === roleKind && startFailure.target.serviceKey === role.service_key ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartLabel(role, state, name), restart = restartLabel !== void 0 ? {
+} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && agents.state.modelsOpener === null, startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
+restartFailure?.handle === role.handle && (restartFailure.source === "workspace" ? restartError = restartFailure.message : showStart && (restartError = "Couldn't restart ".concat(name, ". ").concat(restartFailure.message)));
+let firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartLabel(role, state, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || agents.state.restartRole,
@@ -126481,7 +126485,7 @@ steps,
 milestones: role.milestones,
 message,
 working: tone === "working",
-error: agents.state.restartFailure?.source === "workspace" && agents.state.restartFailure.handle === role.handle ? agents.state.restartFailure.message : startError,
+error: startError ?? restartError,
 actions: [recovery, tone === "you" ? terminal : void 0, compose, tone !== "you" ? terminal : void 0].filter((item) => item !== void 0),
 primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : void 0),
 composer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
@@ -126713,8 +126717,12 @@ questionID: request.value.question_id,
 askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey)
 }]] : [])), quickReply = agentsState.quickMessageOpen ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey) : void 0, arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(
 ({ request }) => request.type === "person_question" && request.value.message !== void 0 && teamMessageRefKey(request.value.message) === agentsState.arrivalToastKey
-) : void 0, arrivalRequest = arrivalMatch?.request.type === "person_question" ? arrivalMatch.request.value : null, arrivalMessage = arrivalRequest?.message === void 0 ? void 0 : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message)), arrivalExtraCount = Math.max(0, workspace.waiting.length - 1), startRoleFromTracker = (role) => {
-isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.service_key);
+) : void 0, arrivalRequest = arrivalMatch?.request.type === "person_question" ? arrivalMatch.request.value : null, arrivalMessage = arrivalRequest?.message === void 0 ? void 0 : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message)), arrivalExtraCount = Math.max(0, workspace.waiting.length - 1), deliveryStart = {
+onStart: (role, messageKey) => {
+isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.service_key, void 0, messageKey);
+},
+pending: agentsState.pendingModelAction,
+failure: agentsState.modelActionFailure
 }, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence;
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragment, { children: [
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ProposalArrivalFocus, { proposalArrival, workspace }),
@@ -127029,7 +127037,7 @@ onWords: agents.setChannelWords,
 onRecipient: agents.setChannelRecipient,
 onSend: () => void agents.sendChannelMessage(),
 onOpenChannel: agents.openChannel,
-onStartRole: startRoleFromTracker
+startRole: deliveryStart
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
@@ -127059,7 +127067,7 @@ team,
 serviceTitles,
 singleServiceKey,
 onTerminal: agents.openTerminal,
-onStartRole: startRoleFromTracker,
+startRole: deliveryStart,
 words: agentsState.channelDraft.words,
 files: agentsState.channelFiles,
 focusSeq: agentsState.focusComposerSeq,

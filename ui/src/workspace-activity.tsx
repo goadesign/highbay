@@ -8,6 +8,7 @@ import {
   channelMessageContent, rewriteTeamMentions, teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import { matchesStart } from "./domain/launch-choices";
 import {
   canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel,
@@ -407,9 +408,18 @@ function describeAgent(
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
   const startFailure = agents.state.modelActionFailure;
-  const startError = start !== undefined && agents.state.modelsOpener === null && startFailure?.target.kind === "start" &&
-    startFailure.target.role === roleKind && startFailure.target.serviceKey === role.service_key
+  const showStart = start !== undefined && agents.state.modelsOpener === null;
+  const startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key)
     ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
+  const restartFailure = agents.state.restartFailure;
+  let restartError: string | undefined;
+  if (restartFailure?.handle === role.handle) {
+    if (restartFailure.source === "workspace") {
+      restartError = restartFailure.message;
+    } else if (showStart) {
+      restartError = `Couldn't restart ${name}. ${restartFailure.message}`;
+    }
+  }
   const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
   const restartLabel = agentActivityRestartLabel(role, state, name);
   const restart = restartLabel !== undefined ? {
@@ -477,8 +487,7 @@ function describeAgent(
     stateDetail: state.type === "stopped" || state.type === "reported" && sent !== undefined ? history : pendingStep,
     checklistStatus, steps, milestones: role.milestones, message,
     working: tone === "working",
-    error: agents.state.restartFailure?.source === "workspace" && agents.state.restartFailure.handle === role.handle
-      ? agents.state.restartFailure.message : startError,
+    error: startError ?? restartError,
     actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]
       .filter((item) => item !== undefined),
     primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),

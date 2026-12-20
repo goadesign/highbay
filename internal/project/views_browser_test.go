@@ -1008,7 +1008,8 @@ func checkFirstBriefInBrowser(t *testing.T) {
 	require.True(t, ok, "the browser fixture must use a fake Chorus server")
 	chorus.set(func(view *genchorus.SwarmView) {
 		view.Channels = []*genchorus.Channel{{
-			Name: "#" + record.Team,
+			Name:    "#" + record.Team,
+			HeadSeq: 1,
 			Messages: []*genchorus.Message{{
 				Seq: 1, Sender: skeptic.Handle, SentAtMs: time.Now().UnixMilli(),
 				Text: "I checked what happens when a package arrives without a scan. The warehouse team needs a way to flag it.",
@@ -1016,6 +1017,34 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		}}
 	})
 	observeChorus(t, server, &teamFakes{chorus: chorus})
+	previous := *vp.handler.Load()
+	var withLaunchRefusal http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/__test/architect-launch" {
+			previous.ServeHTTP(w, r)
+			return
+		}
+		refuse := r.URL.Query().Get("refuse") == "true"
+		if refuse {
+			// The person sent this to the running Architect before trying
+			// to restart it. It remains unread when the replacement fails.
+			_, err := chorus.PostMessage(r.Context(), &genchorus.PostMessagePayload{
+				Swarm: record.Team, Sender: userHandle(record), Kind: "human",
+				To: "#" + record.Team, Text: "@" + server.guide(record, roles).Handle + " Please check the parcel brief.",
+			})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		terminalCore.mu.Lock()
+		terminalCore.runErr = nil
+		if refuse {
+			terminalCore.runErr = &hc.KindError{Kind: "config", Message: "fixture refuses the launch"}
+		}
+		terminalCore.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	})
+	vp.handler.Store(&withLaunchRefusal)
 	browser := startBrowser(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,

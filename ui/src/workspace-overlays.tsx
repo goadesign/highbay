@@ -12,7 +12,7 @@ import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
-import { QuickMessagePopover } from "./features/agents/quick-message";
+import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
@@ -237,10 +237,14 @@ export function WorkspaceOverlays({
     ? undefined
     : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message!));
   const arrivalExtraCount = Math.max(0, workspace.waiting.length - 1);
-  const startRoleFromTracker = (role: (typeof team.roles)[number]) => {
-    if (isConfigurableAgentRole(role.role)) {
-      void agents.startModelRole(role.role, role.service_key);
-    }
+  const deliveryStart: DeliveryStartAction = {
+    onStart: (role, messageKey) => {
+      if (isConfigurableAgentRole(role.role)) {
+        void agents.startModelRole(role.role, role.service_key, undefined, messageKey);
+      }
+    },
+    pending: agentsState.pendingModelAction,
+    failure: agentsState.modelActionFailure,
   };
   const referenceSnapshot = address.kind === "project-design"
     ? mergedDesign ?? undefined
@@ -520,7 +524,7 @@ export function WorkspaceOverlays({
         onRecipient={agents.setChannelRecipient}
         onSend={() => void agents.sendChannelMessage()}
         onOpenChannel={agents.openChannel}
-        onStartRole={startRoleFromTracker}
+        startRole={deliveryStart}
       />
       <WorkspaceActivity
         address={address}
@@ -546,7 +550,7 @@ export function WorkspaceOverlays({
             serviceTitles={serviceTitles}
             singleServiceKey={singleServiceKey}
             onTerminal={agents.openTerminal}
-            onStartRole={startRoleFromTracker}
+            startRole={deliveryStart}
             words={agentsState.channelDraft.words}
             files={agentsState.channelFiles}
             focusSeq={agentsState.focusComposerSeq}

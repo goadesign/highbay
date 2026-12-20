@@ -2312,9 +2312,11 @@ async function runFirstBriefScenario(dt, input, facts) {
         document.querySelector('.workspace-channel textarea') !== null &&
         document.querySelector('.workspace-channel h2') === null`);
     if (channel.timed_out) throw new Error("Project channel did not show the transcript and composer");
-    if ((await until(tab, `document.querySelector(".channel-message-head .channel-from")?.textContent === "Skeptic" &&
-      document.querySelector(".channel-body")?.textContent.includes("without a scan")`)).timed_out) {
-      throw new Error("The channel did not show the Skeptic's message with its sender");
+    if ((await until(tab, `Array.from(document.querySelectorAll(".channel-line")).some((line) =>
+      line.querySelector(".channel-from")?.textContent === "Skeptic" &&
+      line.querySelector(".channel-body")?.textContent.includes("without a scan"))`)).timed_out) {
+      throw new Error("The channel did not show the Skeptic's message with its sender. " +
+        await evaluate(tab, 'document.querySelector(".workspace-messages")?.innerText'));
     }
     await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await setViewport(tab, 320, 844, true);
@@ -2800,11 +2802,95 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     throw new Error("Restart Architect did not clear the recovery notice. " + details);
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-restarted");
+  await checkManagedLaunchRefusal(tab, input);
   await evaluate(tab, 'document.getElementById("highbay-dock-close")?.click(), true');
   if ((await until(tab, 'document.querySelector("#highbay-agents[data-state=open]") === null')).timed_out) {
     throw new Error("Closing Agents after restart did not return to the request");
   }
   await setViewport(tab, 1440, 900);
+}
+
+// checkManagedLaunchRefusal exercises the retry controls after a failed replacement.
+async function checkManagedLaunchRefusal(tab, input) {
+  await setViewport(tab, 1440, 900);
+  const modelsAction = `Array.from(document.querySelectorAll("#highbay-agents button"))
+    .find(button => button.textContent.trim() === "Models")`;
+  const modelsPanel = 'document.querySelector("#highbay-agents-models[open] .models-controls")';
+  const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
+  const modelAction = (label) => `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const restartInModels = modelAction("Restart Architect");
+  const startArchitect = modelAction("Start Architect");
+  await evaluate(tab, `(${modelsAction}).click(), true`);
+  const changeArchitectPermissions = async (enabled) => {
+    if ((await until(tab, `(${architectPermissions})?.disabled === false &&
+      (${architectPermissions}).checked === ${!enabled}`)).timed_out) {
+      throw new Error("The Architect’s permission preference was unavailable during restart recovery");
+    }
+    await evaluate(tab, `(${architectPermissions}).click(), true`);
+    if ((await until(tab, `(${architectPermissions})?.disabled === false &&
+      (${architectPermissions}).checked === ${enabled}`)).timed_out) {
+      throw new Error("The Architect’s permission preference was not saved during restart recovery");
+    }
+  };
+  const configureLaunch = async (refuse) => {
+    const response = await fetch(input.origin + "/__test/architect-launch?refuse=" + refuse, { method: "POST" });
+    if (!response.ok) throw new Error("The fixture could not set the launch result: " + response.status);
+  };
+  await changeArchitectPermissions(true);
+  await configureLaunch(true);
+  if ((await until(tab, `(${restartInModels})?.disabled === false`)).timed_out) {
+    throw new Error("Models did not offer to restart the running Architect");
+  }
+  await evaluate(tab, `(${restartInModels}).click(), true`);
+  if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
+      ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
+    throw new Error("The restart refusal did not follow the stopped Architect to Start in Models");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-restart-refused");
+  await setViewport(tab, 1440, 900);
+  await changeArchitectPermissions(false);
+  await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
+  const channelTab = 'document.querySelector("#highbay-agents [role=tab][aria-controls$=content-channel]")';
+  await evaluate(tab, `(${channelTab}).focus(), true`);
+  const channelReceipt = "document.querySelector('.workspace-channel .delivery-status')";
+  const quickReceipt = "document.querySelector('.quick-message-popover .delivery-status')";
+  const receiptButton = (receipt) => `(${receipt})?.querySelector(".delivery-actions button")`;
+  const refusedReceipt = (receipt) => `(() => {
+    const row = ${receipt};
+    const button = ${receiptButton(receipt)};
+    const error = document.getElementById(button?.getAttribute("aria-describedby"));
+    return row?.querySelector(".delivery-summary")?.textContent.includes("Architect isn’t running") &&
+      button?.textContent.trim() === "Start Architect" &&
+      error?.textContent.startsWith("Couldn't start Architect.") &&
+      error.scrollWidth <= error.clientWidth;
+  })()`;
+  if ((await until(tab, `(${receiptButton(channelReceipt)})?.textContent.trim() === "Start Architect"`)).timed_out) {
+    throw new Error("Project channel did not offer Start beside the unread message");
+  }
+  await evaluate(tab, `(${receiptButton(channelReceipt)}).click(), true`);
+  if ((await until(tab, refusedReceipt(channelReceipt))).timed_out) {
+    throw new Error("Project channel lost the Start refusal or changed the delivery status");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "channel-start-refused");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, 'document.getElementById("highbay-dock-close").click(), true');
+  if ((await until(tab, '!document.querySelector("#highbay-agents[data-state=open]")')).timed_out) {
+    throw new Error("Project channel stayed open after closing Agents");
+  }
+  const toggleQuickMessage = `document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))`;
+  await evaluate(tab, toggleQuickMessage);
+  if ((await until(tab, refusedReceipt(quickReceipt))).timed_out) {
+    throw new Error("Quick message did not show the same unread message and Start refusal");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "quick-message-start-refused");
+  await configureLaunch(false);
+  await evaluate(tab, `(${receiptButton(quickReceipt)}).click(), true`);
+  if ((await until(tab, `(${quickReceipt}) !== null && !(${receiptButton(quickReceipt)}) &&
+    !(${quickReceipt}).querySelector('[role="alert"]')`)).timed_out) {
+    throw new Error("A successful Start did not clear its failure and remove the retry control");
+  }
+  await evaluate(tab, toggleQuickMessage);
 }
 
 // Open the raw log explicitly so the initial results remain readable.
