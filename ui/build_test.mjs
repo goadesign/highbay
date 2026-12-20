@@ -5617,6 +5617,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
       updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
     onWalk: () => {},
@@ -7743,6 +7744,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
       updating: false, includes: [], newServiceCode: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
     onWalk: () => {},
@@ -9807,6 +9809,63 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   }
 });
 
+test("early agreement closes when the review finishes or the proposal changes", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+  const { document } = window;
+  const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+
+  const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const flows = [
+    { key: "notify", title: "Notify the responder", complete: false, examples: [] },
+    { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
+  ];
+  const render = (state, revision) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    state, prominent: true, disabled: false, launchUnavailable: false, updating: false,
+    includes: [], newServiceCode: [], waitingForProposals: false, holdFirst: false,
+    coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
+    onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
+  })));
+  const dialog = () => host.querySelector("dialog[open]");
+  const openEarly = () => {
+    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree before the review finishes");
+    assert.ok(opener, "the active review offers early agreement");
+    React.act(() => opener.click());
+    assert.ok(dialog());
+    React.act(() => dialog().querySelector("[aria-expanded]").click());
+  };
+  const assertClosed = () => {
+    assert.equal(dialog(), null);
+    const coverage = host.querySelectorAll(".proposal-agreement-coverage");
+    assert.equal(coverage.length, 1, "a closed dialog leaves only the inline coverage note and its IDs");
+    assert.equal(coverage[0].querySelector("[aria-expanded]").getAttribute("aria-expanded"), "false");
+  };
+
+  try {
+    render("skeptic_running", "revision-one");
+    openEarly();
+    render("ready", "revision-one");
+    assertClosed();
+
+    render("skeptic_running", "revision-two");
+    assertClosed();
+    openEarly();
+    render("skeptic_running", "revision-three");
+    assertClosed();
+  } finally {
+    React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
 test("LiveTrialPanel stays truthful about verification state and formats environments, providers, and pending actions", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -10298,6 +10357,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       includes: [],
       newServiceCode: [],
       waitingForProposals: false,
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: () => {},
       onAgree: () => {},
     },
@@ -10834,6 +10894,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
         code: "new",
       }],
       waitingForProposals: false,
+      coverage: { flows: baseSnapshot.flows, affectedFlowKeys: new Set(baseSnapshot.flows.map((flow) => flow.key)), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: noop,
       onAgree: noop,
     },

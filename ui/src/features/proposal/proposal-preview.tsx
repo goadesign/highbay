@@ -1,4 +1,4 @@
-// The walk-ready proposal overview: cases to check and flow rows beside
+// The walk-ready proposal overview shows cases and flow rows beside
 // the architecture diagram, or beside the open reading detail in the
 // secondary pane.
 import React, { useState } from "react";
@@ -11,7 +11,7 @@ import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domai
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
-// ProposalPreview renders DDD's walk-ready split: cases to check and flow rows beside sticky C4 architecture.
+// ProposalPreview distinguishes which examples can become generated tests.
 export function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
   qualifiers, isCorrectionOpen, onToggleCorrection, renderCorrectionBox,
@@ -40,6 +40,14 @@ export function ProposalPreview({
   const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
   const caseFlows = flows.filter((item) => item.examples.length > 0);
   const flowName = (flow: StudioFlow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" · ");
+  const caseSections = [
+    { title: "Cases to check", flows: caseFlows.filter((flow) => flow.complete) },
+    {
+      title: "Excluded from generated tests",
+      hint: "Finish these flows to include their examples.",
+      flows: caseFlows.filter((flow) => !flow.complete),
+    },
+  ];
   const activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0];
   const activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0];
   const path = activeFlow === undefined ? undefined :
@@ -56,14 +64,14 @@ export function ProposalPreview({
         label="Resize design overview and architecture panes"
         primary={
           <div className="walk-ready-main">
-        {caseFlows.length === 0 ? null : (
-          <section className="proposal-section" aria-label="Cases to check">
+        {caseSections.filter((section) => section.flows.length > 0).map((section) => (
+          <section key={section.title} className="proposal-section" aria-label={section.title}>
             <div className="walk-section-head">
-              <h2>Cases to check</h2>
-              <p>The Architect chose examples from the proposal where a branch or an assumption changes what happens.</p>
+              <h2>{section.title}</h2>
+              {section.hint === undefined ? null : <p>{section.hint}</p>}
             </div>
             <div className="walk-cases-list">
-              {caseFlows.map((item) => {
+              {section.flows.map((item) => {
                 const show = item.key === activeFlow?.key && activeExample !== undefined ? activeExample : item.examples[0];
                 if (show === undefined) return null;
                 const flowAssumptions = item.steps.flatMap((step) => step.assumptions);
@@ -114,7 +122,7 @@ export function ProposalPreview({
               })}
             </div>
           </section>
-        )}
+        ))}
         <section className="proposal-section" aria-label="Flows">
           <div className="walk-section-head">
             <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
