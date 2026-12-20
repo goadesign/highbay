@@ -4102,6 +4102,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  .ui-question-additions h3 {
+    margin: 0;
+    color: var(--text);
+    font: 650 14px/1.4 var(--font);
+  }
+  .ui-question-additions ul {
+    margin-block: var(--s1) 0;
+    padding-inline-start: 1.25em;
+    overflow-wrap: anywhere;
+  }
   .ui-question-box {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -125341,11 +125351,11 @@ onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("div", 
 ] }) });
 }
 if (active.agreedObligations !== void 0) {
-let obligations = active.agreedObligations, agreed = (obligations.examples[0] ?? obligations.preserved[0]).previous;
+let obligations = active.agreedObligations, agreed = (obligations.examples[0] ?? obligations.preserved[0]).previous, additions = obligations.preserved[0]?.current;
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("section", { className: "decision-stepper", "aria-label": "Design questions", "data-activity-question": questionIdentity, children: /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "ui-question-card", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("h2", { tabIndex: -1, children: active.text }),
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("p", { className: "ui-question-current", "data-agreement-comparison": !0, children: [
-"Each item shows the exact words you agreed to. Keep one to have it restored in the next revision, or accept this proposal's version.",
+"Each choice applies to the item shown. Keep it to restore the agreed version in the next revision.",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
 RecordedChoiceLink,
@@ -125405,17 +125415,17 @@ children: review.change === "removed" ? exampleReviewLabel.acceptRemoval : examp
 )
 ] })
 ] }, review.previous.example_id)),
+additions === void 0 || additions.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "ui-question-current ui-question-additions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime75.jsx)("h3", { children: "Also in this proposal" }),
+/* @__PURE__ */ (0, import_jsx_runtime75.jsx)("ul", { children: additions.map((text, index3) => /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("li", { children: text }, "".concat(index3, ":").concat(text))) })
+] }),
 obligations.preserved.map((review) => /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "ui-question-box", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("p", { className: "ui-question-current", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("strong", { children: "Preserved behavior." }),
 " You agreed: ",
 review.previous.text,
 " ",
-"This proposal no longer lists it.",
-review.current.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(import_jsx_runtime75.Fragment, { children: [
-" It adds instead: ",
-review.current.map((text) => "\u201C".concat(text, "\u201D")).join(" ")
-] }) : null
+"This proposal no longer lists it."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(

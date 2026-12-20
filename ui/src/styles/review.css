@@ -134,6 +134,18 @@
   text-underline-offset: 3px;
 }
 
+.ui-question-additions h3 {
+  margin: 0;
+  color: var(--text);
+  font: 650 14px/1.4 var(--font);
+}
+
+.ui-question-additions ul {
+  margin-block: var(--s1) 0;
+  padding-inline-start: 1.25em;
+  overflow-wrap: anywhere;
+}
+
 .ui-question-box {
   background: var(--surface);
   border: 1px solid var(--border);

@@ -7773,19 +7773,30 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
 
   const [linkedDecision] = snap.decisions;
   const questionFlows = [{ ...snap.flows[0], key: "unrelated", title: "Review refunds" }, ...snap.flows];
+  const addedBehaviors = ["Store credit never expires.", "Refund notices include the order number."];
   const earlierAgreement = {
     previous: { source: { change_id: "chg-1", request_revision: "earlier" }, summary: "Keep catalog access", text: "Members can search the catalog." },
-    current: [],
+    current: addedBehaviors,
   };
+  const earlierReviews = [earlierAgreement, {
+    ...earlierAgreement,
+    previous: { ...earlierAgreement.previous, text: "Cross-tenant order lookups return 404." },
+  }];
   const questionRails = [false, true].map((focused) => {
     const html = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
       ...reviewProps,
-      revision: { ...reviewProps.revision, earlier_preserved_reviews: [earlierAgreement] },
+      revision: { ...reviewProps.revision, earlier_preserved_reviews: earlierReviews },
       snapshot: { ...snap, flows: questionFlows, decisions: [] },
       questionsToAnswer: new Set(["earlier-agreements"]),
       decisionKey: focused ? "earlier-agreements" : undefined,
       onOpenAgreed: () => {},
     }));
+    assertAppearsBefore(html, "Also in this proposal", "Keep this behavior",
+      "the user can see the new wording before choosing whether to retain an earlier rule");
+    for (const text of addedBehaviors) {
+      assert.equal(html.split(text).length - 1, 1, "new wording appears once across both old behaviors");
+    }
+    assert.doesNotMatch(html, /It adds instead/, "the proposal-wide additions are independent of each removal");
     const agreedLink = html.match(/<p class="ui-question-current" data-agreement-comparison="true">[^<]*<a\b[^>]*href="([^"]+)"[^>]*>Read agreed design<\/a>/)?.[1];
     return {
       route: focused ? "focused" : "inline",

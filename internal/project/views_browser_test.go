@@ -115,11 +115,13 @@ type (
 	}
 
 	// obligationsAnsweredFacts records one agreed-obligations step after its
-	// response was chosen: the remaining rows and whether Keep still shows.
+	// response was chosen: the remaining rows, whether Keep still shows, and
+	// the saved answer receipt.
 	obligationsAnsweredFacts struct {
 		Name    string `json:"name"`
 		Boxes   int    `json:"boxes"`
 		HasKeep bool   `json:"has_keep"`
+		Receipt string `json:"receipt"`
 	}
 
 	// migrationBrowserFacts records what Chromium observed across migrate-first adoption.
