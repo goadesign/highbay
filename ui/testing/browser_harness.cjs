@@ -3204,6 +3204,15 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   if ((await until(tab, `Boolean(${button})`)).timed_out) {
     throw new Error("The saved failure did not offer source");
   }
+  const scopeGap = await evaluate(tab, `(() => {
+    const action = ${button};
+    const scope = action.closest('.check-output-context')?.querySelector('span');
+    return scope === null || scope === undefined ? null :
+      action.getBoundingClientRect().left - scope.getBoundingClientRect().right;
+  })()`);
+  if (scopeGap === null || scopeGap < 16) {
+    throw new Error("The test log scope is too close to View source: " + scopeGap);
+  }
   const output = `document.querySelector('[data-baseline-output] .check-output-text')`;
   const body = `document.querySelector('[data-baseline-output] .dp-body')`;
   const checkedCommit = `document.querySelector('[data-baseline-output] .dp-sub code[title]')`;
@@ -3283,6 +3292,51 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
     })`);
     throw new Error(`Back did not restore the original focus, output and reading position. ` +
       `Expected scroll ${before.outer}, saw ${JSON.stringify(actual)}`);
+  }
+}
+
+// Verify that a long name wraps at a separator and keeps its exact selectable
+// text and a usable control on the smallest supported phone.
+async function checkWrappedFailureName(tab) {
+  await setViewport(tab, 320, 844, true);
+  const result = await evaluate(tab, `(() => {
+    const list = document.querySelector('.baseline-test-failure-list');
+    const buttons = [...list.querySelectorAll('ul li button')];
+    const name = 'TestReport1/when_the_order_has_several_shipments_in_different_warehouses/and_the_worker_updates_the_requested_shipping_address';
+    const button = buttons.find(row => row.querySelector('code')?.textContent === name);
+    const code = button?.querySelector('code');
+    if (!code) return { missingName: true };
+
+    const range = document.createRange();
+    const wrapsAtUnderscore = [...code.querySelectorAll('wbr')].some(point => {
+      const before = point.previousSibling;
+      const after = point.nextSibling;
+      if (!before?.textContent.endsWith('_') || !after?.textContent) return false;
+      range.setStart(before, before.length - 1);
+      range.setEnd(before, before.length);
+      const above = range.getBoundingClientRect().top;
+      range.setStart(after, 0);
+      range.setEnd(after, 1);
+      return range.getBoundingClientRect().top > above;
+    });
+
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const exactSelection = selection.toString() === name;
+    selection.removeAllRanges();
+
+    return {
+      wrapsAtUnderscore,
+      exactSelection,
+      transparent: getComputedStyle(code).backgroundColor === 'rgba(0, 0, 0, 0)',
+      controlsFit: buttons.every(row => !row.disabled && row.getBoundingClientRect().height >= 44) &&
+        list.scrollWidth <= list.clientWidth,
+    };
+  })()`);
+  if (!result.wrapsAtUnderscore || !result.exactSelection || !result.transparent || !result.controlsFit) {
+    throw new Error("The long failure name did not wrap cleanly as an exact, usable link: " + JSON.stringify(result));
   }
 }
 
@@ -3433,6 +3487,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const detail = await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 400)`);
     throw new Error("The starting check did not show its recorded failed test: " + detail);
   }
+  await checkWrappedFailureName(tab);
   await captureBriefScreens(tab, input.capture_directory, "adoption-test-results");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
