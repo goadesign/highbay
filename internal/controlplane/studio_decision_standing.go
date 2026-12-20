@@ -57,7 +57,19 @@ type decisionBasis struct {
 func (c *ControlPlane) assessRevisionDecisions(
 	record storedChangeCard, revision storedRevision,
 ) (revisionDecisionAssessment, error) {
-	if revision.systemEval == nil {
+	workflow, err := record.revisionWorkflow(revision)
+	if err != nil {
+		return revisionDecisionAssessment{}, err
+	}
+	return c.assessWorkflowDecisions(record, revision, workflow)
+}
+
+// assessWorkflowDecisions shares the Agreement decision calculation with callers
+// that have already read the selected revision's Story.
+func (c *ControlPlane) assessWorkflowDecisions(
+	record storedChangeCard, revision storedRevision, workflow *evaluationWorkflow,
+) (revisionDecisionAssessment, error) {
+	if workflow == nil {
 		return revisionDecisionAssessment{}, nil
 	}
 	basis, err := c.readDecisionBasis(record.owner, changeRevisions(revision.card.BasedOn), false)
@@ -67,11 +79,11 @@ func (c *ControlPlane) assessRevisionDecisions(
 	if err := record.readEarlierDecisionChoices(revision, basis); err != nil {
 		return revisionDecisionAssessment{}, err
 	}
-	assessment := basis.assess(revision.card.ChangeID, revision.systemEval, revision.decisionAnswers)
+	assessment := basis.assessDecisions(revision.card.ChangeID, workflow, revision.decisionAnswers)
 	if revision.card.Status != StatusConfirmed && len(revision.card.QuestionCarries) != 0 {
 		assessment.carried = make(map[string]*genhighbay.StudioDecisionOption, len(revision.card.QuestionCarries))
 		for _, carry := range revision.card.QuestionCarries {
-			option := questionCarryOption(revision.systemEval, carry)
+			option := carriedDecisionOption(workflow.Decisions, carry)
 			if option == nil {
 				return revisionDecisionAssessment{}, fmt.Errorf("the saved carry for question %q has no implemented Story option",
 					carry.Previous.QuestionID)
@@ -95,12 +107,20 @@ func (record storedChangeCard) readEarlierDecisionChoices(revision storedRevisio
 		if record.revisionDraftSeq(previous) >= seq {
 			continue
 		}
-		prior, found, err := record.revisionAt(previous)
+		prior, found, err := record.revisionMetadataAt(previous)
 		if err != nil {
 			return err
 		}
 		if found {
-			basis.acceptChoices(prior)
+			if len(prior.decisionAnswers) != 0 {
+				workflow, err := record.revisionWorkflow(prior)
+				if err != nil {
+					return err
+				}
+				if workflow != nil {
+					basis.acceptChoices(prior, workflow.Decisions)
+				}
+			}
 			record.clearAcceptedRemovals(prior, basis.choices)
 		}
 	}
@@ -119,14 +139,14 @@ func (c *ControlPlane) readDecisionBasis(
 		owners:  make(map[string]*genhighbay.DecisionSource),
 	}
 	for _, ref := range refs {
-		record, found, err := c.cards.load(ref.ChangeID)
+		record, found, err := c.cards.loadWorkflow(ref.ChangeID)
 		if err != nil {
 			return decisionBasis{}, err
 		}
 		if !found || record.owner != owner {
 			return decisionBasis{}, errors.New("an earlier design revision is unavailable")
 		}
-		prior, found, err := record.revisionAt(ref.RequestRevision)
+		prior, found, err := record.revisionMetadataAt(ref.RequestRevision)
 		if err != nil {
 			return decisionBasis{}, err
 		}
@@ -142,18 +162,22 @@ func (c *ControlPlane) readDecisionBasis(
 				prior = record.revisionInForce()
 			}
 		}
-		if prior.systemEval == nil {
+		workflow, err := record.revisionWorkflow(prior)
+		if err != nil {
+			return decisionBasis{}, err
+		}
+		if workflow == nil {
 			continue
 		}
 		if prior.card.Status == StatusConfirmed || refresh {
 			if err := record.readEarlierDecisionChoices(prior, basis); err != nil {
 				return decisionBasis{}, err
 			}
-			basis.acceptChoices(prior)
+			basis.acceptChoices(prior, workflow.Decisions)
 		}
 		if prior.card.Status != StatusConfirmed {
 			source := decisionSourceFor(prior)
-			for _, decision := range prior.systemEval.Decisions {
+			for _, decision := range workflow.Decisions {
 				if decision == nil {
 					continue
 				}
@@ -166,7 +190,7 @@ func (c *ControlPlane) readDecisionBasis(
 				}
 			}
 			for key := range basis.choices {
-				if basis.owners[key] == nil && findDecision(prior.systemEval.Decisions, key) == nil {
+				if basis.owners[key] == nil && findDecision(workflow.Decisions, key) == nil {
 					basis.owners[key] = source
 				}
 			}
@@ -177,15 +201,12 @@ func (c *ControlPlane) readDecisionBasis(
 
 // acceptChoices remembers commitments only when the exact evaluated option
 // can be traced to a verified, non-exploratory answer.
-func (b decisionBasis) acceptChoices(prior storedRevision) {
-	if prior.systemEval == nil {
-		return
-	}
+func (b decisionBasis) acceptChoices(prior storedRevision, decisions []*genhighbay.StudioDecision) {
 	for _, answer := range prior.decisionAnswers {
 		if answer == nil || answer.Status != decisionStatusConfirmed || answer.VerifiedAtRevision == nil || answer.Commitment == nil {
 			continue
 		}
-		decision := findDecision(prior.systemEval.Decisions, answer.DecisionKey)
+		decision := findDecision(decisions, answer.DecisionKey)
 		if decision == nil {
 			continue
 		}
@@ -219,21 +240,28 @@ func (b decisionBasis) acceptChoices(prior storedRevision) {
 func (b decisionBasis) assess(
 	changeID string, evaluation *designeval.SystemEvaluation, answers []*genhighbay.DecisionAnswerState,
 ) revisionDecisionAssessment {
+	return b.assessDecisions(changeID, workflowOf(evaluation), answers)
+}
+
+// assessDecisions uses the exact same evaluated Story facts for saved and live drafts.
+func (b decisionBasis) assessDecisions(
+	changeID string, workflow *evaluationWorkflow, answers []*genhighbay.DecisionAnswerState,
+) revisionDecisionAssessment {
 	assessment := revisionDecisionAssessment{
 		standing: make(map[string]genhighbay.DecisionStanding),
 		inDraft:  make(map[string]*genhighbay.StudioDecisionOption),
 		answers:  make(map[string]*genhighbay.DecisionAnswerState),
 	}
-	if evaluation == nil {
+	if workflow == nil {
 		return assessment
 	}
-	assessment.unfinished = uniqueUnfinishedFlowKeys(evaluation.Flows)
+	assessment.unfinished = uniqueUnfinishedFlowKeys(workflow.Flows)
 	for _, answer := range answers {
 		if answer != nil {
 			assessment.answers[answer.DecisionKey] = answer
 		}
 	}
-	for _, decision := range evaluation.Decisions {
+	for _, decision := range workflow.Decisions {
 		if decision == nil {
 			continue
 		}

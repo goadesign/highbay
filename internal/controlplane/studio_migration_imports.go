@@ -32,7 +32,7 @@ func (c *ControlPlane) importMigration(commit string) (briefRecord, savedAdoptio
 func (c *ControlPlane) agreementMigrationServices(
 	ctx context.Context, revision storedRevision, commit string,
 ) ([]string, error) {
-	if revision.systemEval == nil || commit == "" {
+	if (revision.systemEval == nil && revision.evaluation.ref == nil) || commit == "" {
 		return nil, nil
 	}
 	feature, saved, err := c.importMigration(commit)
@@ -48,7 +48,11 @@ func (c *ControlPlane) agreementMigrationServices(
 	if err != nil {
 		return nil, err
 	}
-	return migrationServices(issues, revision.systemEval), nil
+	workflow, err := c.cards.agreementWorkflow(revision.systemEval, revision.evaluation)
+	if err != nil {
+		return nil, err
+	}
+	return migrationServices(issues, workflow.Services.Keys()), nil
 }
 
 // migrationSourceIssues reads the initial check only for the separate migration
@@ -90,8 +94,8 @@ func (c *ControlPlane) migrationEvidence(saved savedAdoption) ([]importguard.Sou
 
 // migrationServices names the affected services still in the design. A file
 // with no owner never gives a Builder permission to work outside its service.
-func migrationServices(issues []importguard.SourceIssue, design *designeval.SystemEvaluation) []string {
-	if len(issues) == 0 || design == nil {
+func migrationServices(issues []importguard.SourceIssue, serviceKeys []string) []string {
+	if len(issues) == 0 || len(serviceKeys) == 0 {
 		return nil
 	}
 	owners := make(map[string]bool)
@@ -99,12 +103,24 @@ func migrationServices(issues []importguard.SourceIssue, design *designeval.Syst
 		owners[issue.Service] = true
 	}
 	var services []string
-	for _, contract := range design.ServiceContracts {
-		if owners[contract.ServiceKey] {
-			services = append(services, contract.ServiceKey)
+	for _, key := range serviceKeys {
+		if owners[key] {
+			services = append(services, key)
 		}
 	}
 	return services
+}
+
+// evaluatedServiceKeys names a live evaluation's services in declaration order.
+func evaluatedServiceKeys(design *designeval.SystemEvaluation) []string {
+	if design == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(design.ServiceContracts))
+	for _, contract := range design.ServiceContracts {
+		keys = append(keys, contract.ServiceKey)
+	}
+	return keys
 }
 
 // sliceCheckTarget pairs the published base with its actual assignments.

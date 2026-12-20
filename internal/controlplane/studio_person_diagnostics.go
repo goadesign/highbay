@@ -71,20 +71,30 @@ func affectedServiceKeys(
 	proposal *designeval.SystemEvaluation,
 	changes []designeval.ServiceChange,
 ) map[string]bool {
+	var reserved []string
+	if proposal != nil {
+		reserved = proposal.NewServiceCode
+	}
+	return affectedAgreementServices(baseline.state, evaluatedServiceKeys(proposal), reserved, changes)
+}
+
+// affectedAgreementServices applies the same diagnostic scope to saved declaration
+// identities and live evaluation results.
+func affectedAgreementServices(
+	state studioBaselineState, services, reserved []string, changes []designeval.ServiceChange,
+) map[string]bool {
 	affected := make(map[string]bool)
-	if baseline.state == baselineNone {
-		if proposal != nil {
-			for _, service := range proposal.ServiceContracts {
-				affected[service.ServiceKey] = true
-			}
+	if state == baselineNone {
+		for _, service := range services {
+			affected[service] = true
 		}
 		return affected
 	}
 	for _, change := range changes {
 		affected[change.ServiceKey] = true
 	}
-	if baseline.state == baselineAuthored && proposal != nil {
-		for _, key := range proposal.NewServiceCode {
+	if state == baselineAuthored {
+		for _, key := range reserved {
 			affected[key] = true
 		}
 	}

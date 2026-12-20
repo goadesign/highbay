@@ -114,7 +114,12 @@ func questionCarryOption(
 	if evaluated == nil {
 		return nil
 	}
-	decision := findDecision(evaluated.Decisions, carry.DecisionKey)
+	return carriedDecisionOption(evaluated.Decisions, carry)
+}
+
+// carriedDecisionOption identifies the implemented commitment in the evaluated Story.
+func carriedDecisionOption(decisions []*genhighbay.StudioDecision, carry *genhighbay.QuestionCarry) *genhighbay.StudioDecisionOption {
+	decision := findDecision(decisions, carry.DecisionKey)
 	if decision == nil {
 		return nil
 	}

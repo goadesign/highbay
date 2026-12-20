@@ -779,6 +779,17 @@ archives, and the open build name the commit they read. An agreed revision
 stays in force while the Architect works on a new proposal, until the user
 adopts or declines it.
 
+The card file holds the workflow state and names the immutable evaluation
+for each saved revision. The Work view and assignment checks read the card
+file and use the saved Story and service comparison inputs when they need to
+evaluate Agreement. Contract Sheets and architecture previews open the detailed
+evaluation for the selected revision. Revisions that share a baseline use the
+same stored evidence. During an update, the server writes and syncs the evidence
+before replacing a previous-format card. If conversion stops before replacement,
+the old card still contains its evidence and the next start resumes conversion.
+[`cards.go`](../internal/controlplane/cards.go) and
+[`card_evidence.go`](../internal/controlplane/card_evidence.go) own these records.
+
 The card also orders edits accepted from the document, an outside editor, or
 a design Decision. The Architect takes the oldest unfinished update and
 publishes the new proposal and the update's result in the same card write.

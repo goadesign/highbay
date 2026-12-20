@@ -541,7 +541,11 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
-	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, base)
+	workflow, err := record.revisionWorkflow(base)
+	if err != nil {
+		return storedChangeCard{}, false, err
+	}
+	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, base, workflow)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -551,7 +555,7 @@ func (c *ControlPlane) confirm(
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}
-	decisions, err := c.assessRevisionDecisions(record, base)
+	decisions, err := c.assessWorkflowDecisions(record, base, workflow)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -713,15 +717,19 @@ func (c *ControlPlane) confirm(
 	saved := storedChangeCard{
 		card:                 confirmed,
 		owner:                record.owner,
+		store:                c.cards,
 		designCommit:         base.designCommit,
 		designDeps:           maps.Clone(base.designDeps),
 		stories:              cloneStorySummaries(base.stories),
 		architecture:         base.architecture,
+		architectureDigest:   base.architectureDigest,
 		systemEval:           base.systemEval,
+		evaluation:           base.evaluation,
 		madeFrom:             base.madeFrom,
 		baselineCommit:       base.baselineCommit,
 		baselineDesignCommit: base.baselineDesignCommit,
 		baselineEval:         base.baselineEval,
+		baselineEvaluation:   base.baselineEvaluation,
 		skepticStatus:        effectiveSkepticStatus,
 		skepticPass:          base.skepticPass,
 		earlyAgreementReview: earlyAgreementReview,

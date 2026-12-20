@@ -4,7 +4,6 @@
 package controlplane
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -159,8 +158,12 @@ type (
 		// Architecture is the evaluated topology, absent together with DesignCommit
 		// and MadeFrom until the Architect saves an evaluated design.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
-		// SystemEval holds the evaluated 4-layer SystemEvaluation snapshot.
+		// ArchitectureDigest names the draft whose topology is in Evaluation.
+		ArchitectureDigest string `json:"architecture_digest,omitempty"`
+		// SystemEval holds the previous format's inline evaluation.
 		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
+		// Evaluation names the saved evaluated design outside this record.
+		Evaluation *evaluationReference `json:"evaluation,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
 		// BaselineCommit identifies the repository commit read when evaluating the draft's baseline.
@@ -169,6 +172,8 @@ type (
 		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
 		// BaselineEval holds the evaluated 4-layer SystemEvaluation at BaselineCommit when available.
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
+		// BaselineEvaluation names the saved evaluation of the committed baseline.
+		BaselineEvaluation *evaluationReference `json:"baseline_evaluation,omitempty"`
 		// SkepticStatus records the Skeptic review state of the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticPass keeps the review identity and the receipt for its accepted report.
@@ -232,8 +237,12 @@ type (
 		// Architecture is the evaluated topology, absent together with DesignCommit
 		// and MadeFrom until the Architect saves an evaluated design.
 		Architecture *savedArchitecture `json:"architecture,omitempty"`
-		// SystemEval holds the proposal's evaluated 4-layer SystemEvaluation snapshot.
+		// ArchitectureDigest names the draft whose topology is in Evaluation.
+		ArchitectureDigest string `json:"architecture_digest,omitempty"`
+		// SystemEval holds the previous format's inline evaluation.
 		SystemEval *designeval.SystemEvaluation `json:"system_eval,omitempty"`
+		// Evaluation names the saved evaluated design outside this record.
+		Evaluation *evaluationReference `json:"evaluation,omitempty"`
 		// MadeFrom keeps the revision's own provenance, independent of later drops.
 		MadeFrom *madeFromSnapshot `json:"made_from,omitempty"`
 		// BaselineCommit is omitted when the proposal shares the revision in
@@ -243,6 +252,8 @@ type (
 		BaselineDesignCommit string `json:"baseline_design_commit,omitempty"`
 		// BaselineEval holds the proposal's own committed SystemEvaluation when BaselineCommit differs.
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
+		// BaselineEvaluation names the saved evaluation of the committed baseline.
+		BaselineEvaluation *evaluationReference `json:"baseline_evaluation,omitempty"`
 		// SkepticStatus records the Skeptic review state of this proposed revision.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticPass is the independent review of this proposal.
@@ -302,7 +313,11 @@ func openCardStore(dir string) (*cardStore, error) {
 	if busy {
 		return nil, fmt.Errorf("cards directory %s is in use by another process", physDir)
 	}
-	return &cardStore{dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1)}, nil
+	store := &cardStore{dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1)}
+	if err := store.convertInlineEvaluations(); err != nil {
+		return nil, errors.Join(err, store.close())
+	}
+	return store, nil
 }
 
 // syncDir flushes dir's entries so a completed rename survives a crash.
@@ -327,173 +342,37 @@ func (s *cardStore) close() error {
 	return err
 }
 
-// load returns the saved card for changeID, or false when none was saved. A
-// card file that cannot be read or decoded is an error.
+// load returns the saved card and its current evidence for a design reader.
 func (s *cardStore) load(changeID string) (storedChangeCard, bool, error) {
+	rec, found, err := s.loadWorkflow(changeID)
+	if err != nil || !found {
+		return rec, found, err
+	}
+	if err := s.readCurrentEvaluations(&rec); err != nil {
+		return storedChangeCard{}, false, err
+	}
+	return rec, true, nil
+}
+
+// loadWorkflow reads the revision and assignment facts without loading
+// the design body. False means that the requested card does not exist.
+func (s *cardStore) loadWorkflow(changeID string) (storedChangeCard, bool, error) {
 	if s.lock == nil {
 		return storedChangeCard{}, false, errCardsClosed
 	}
-	data, err := os.ReadFile(s.path(changeID))
+	path := s.path(changeID)
+	data, err := readCardRegularFileNoFollow(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return storedChangeCard{}, false, nil
 	}
 	if err != nil {
 		return storedChangeCard{}, false, fmt.Errorf("read change card %q: %w", changeID, err)
 	}
-	rec, err := decodeCardBytes(changeID, filepath.Base(s.path(changeID)), true, data)
+	rec, err := s.decodeStoredCard(changeID, filepath.Base(path), true, data)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
 	return rec, true, nil
-}
-
-// decodeCardBytes decodes and validates a saved cardFile payload. When
-// requireExactID is true, f.Card.ChangeID must equal label; otherwise label is
-// the card filename and f.Card.ChangeID must hash to fileName.
-func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (storedChangeCard, error) {
-	var f cardFile
-	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := dec.Decode(&f); err != nil {
-		return storedChangeCard{}, fmt.Errorf("decode change card %q: %w", label, err)
-	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return storedChangeCard{}, fmt.Errorf("decode change card %q: trailing data", label)
-	}
-	if f.Card == nil || f.Card.ChangeID == "" || f.Owner == "" {
-		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
-	}
-	if requireExactID && f.Card.ChangeID != label {
-		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
-	}
-	sum := sha256.Sum256([]byte(f.Card.ChangeID))
-	if hex.EncodeToString(sum[:])+".json" != fileName {
-		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
-	}
-	if f.SystemEval != nil && !isCompleteStudioDraft(f.SystemEval) {
-		if f.SkepticStatus == skepticStatusPending || f.SkepticStatus == skepticStatusRunning {
-			f.SkepticStatus = skepticStatusDidNotRun
-		}
-		delete(f.RevisionTargets, f.Card.RequestRevision)
-		if len(f.RevisionTargets) == 0 {
-			f.RevisionTargets = nil
-		}
-	}
-	if err := validateRevisionMetadata(f.Architecture, f.DesignCommit, f.MadeFrom); err != nil {
-		return storedChangeCard{}, fmt.Errorf("change card %q metadata: %w", label, err)
-	}
-	card, stories, err := decodeRevision(
-		label, f.Owner, f.Card, f.DesignCommit, f.DesignDeps, f.Stories,
-		f.SkepticStatus, f.SkepticFindings,
-	)
-	if err != nil {
-		return storedChangeCard{}, err
-	}
-	if !baselineCommitMatchesDraft(f.BaselineCommit, f.MadeFrom) {
-		return storedChangeCard{}, fmt.Errorf("change card %q baseline commit does not match its draft", label)
-	}
-	if f.SavedAt.IsZero() {
-		return storedChangeCard{}, fmt.Errorf("change card %q has no saved time", label)
-	}
-	if err := validateSavedDesignUpdates(f); err != nil {
-		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
-	}
-	record := storedChangeCard{
-		card:                     card,
-		owner:                    f.Owner,
-		designCommit:             f.DesignCommit,
-		designDeps:               maps.Clone(f.DesignDeps),
-		stories:                  stories,
-		architecture:             f.Architecture,
-		systemEval:               f.SystemEval,
-		madeFrom:                 f.MadeFrom,
-		baselineCommit:           f.BaselineCommit,
-		baselineDesignCommit:     f.BaselineDesignCommit,
-		baselineEval:             f.BaselineEval,
-		skepticStatus:            f.SkepticStatus,
-		skepticPass:              f.SkepticPass,
-		earlyAgreementReview:     f.EarlyAgreementReview,
-		skepticFindings:          cloneSkepticFindings(f.SkepticFindings),
-		deferredSkepticFindings:  cloneSkepticFindings(f.DeferredSkepticFindings),
-		decisionAnswers:          cloneDecisionAnswers(f.DecisionAnswers),
-		pendingOptionChecks:      maps.Clone(f.PendingOptionChecks),
-		verifiedTransitions:      slices.Clone(f.VerifiedTransitions),
-		revisionTargets:          cloneRevisionTargets(f.RevisionTargets),
-		revisionOrder:            slices.Clone(f.RevisionOrder),
-		draftSeq:                 f.DraftSeq,
-		diagramLayouts:           cloneRawMessageMap(f.DiagramLayouts),
-		agreedLayoutJSON:         string(f.AgreedDiagramLayout),
-		designUpdates:            f.DesignUpdates,
-		deferredProposalRevision: f.DeferredProposalRevision,
-		designHistory:            f.DesignHistory,
-		editableDocuments:        f.EditableDocuments,
-		savedAt:                  f.SavedAt,
-	}
-	if f.Proposed == nil {
-		return withSavedAnswerDraft(label, record, f.AnswerDraft)
-	}
-	// A proposal waits only beside an agreed revision, and is itself an
-	// unconfirmed revision of the same change with no confirmed_by or approval.
-	if card.Status != StatusConfirmed {
-		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision beside an unconfirmed one", label)
-	}
-	if f.Proposed.Card == nil || f.Proposed.Card.ChangeID != card.ChangeID {
-		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision of another change", label)
-	}
-	if f.Proposed.SystemEval != nil && !isCompleteStudioDraft(f.Proposed.SystemEval) {
-		if f.Proposed.SkepticStatus == skepticStatusPending || f.Proposed.SkepticStatus == skepticStatusRunning {
-			f.Proposed.SkepticStatus = skepticStatusDidNotRun
-		}
-		delete(record.revisionTargets, f.Proposed.Card.RequestRevision)
-		if len(record.revisionTargets) == 0 {
-			record.revisionTargets = nil
-		}
-	}
-	if err := validateRevisionMetadata(f.Proposed.Architecture, f.Proposed.DesignCommit, f.Proposed.MadeFrom); err != nil {
-		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
-	}
-	proposal, proposalStories, err := decodeRevision(
-		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DesignDeps,
-		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings,
-	)
-	if err != nil {
-		return storedChangeCard{}, fmt.Errorf("proposed revision: %w", err)
-	}
-	if proposal.Status != StatusNeedsConfirmation || len(proposal.Answers) > 0 ||
-		proposal.ConfirmedBy != nil || proposal.Approval != nil {
-		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision that is not awaiting confirmation", label)
-	}
-	if !baselineCommitMatchesDraft(f.Proposed.BaselineCommit, f.Proposed.MadeFrom) {
-		return storedChangeCard{}, fmt.Errorf("proposed revision of %q baseline commit does not match its draft", label)
-	}
-	// The writer omits a shared baseline. Verify the proposal's provenance
-	// before using the revision in force's saved evaluation.
-	baselineCommit := f.Proposed.BaselineCommit
-	baselineSource, baselineEval := f.Proposed.BaselineDesignCommit, f.Proposed.BaselineEval
-	if baselineCommit == "" && record.baselineCommit != "" &&
-		baselineCommitMatchesDraft(record.baselineCommit, f.Proposed.MadeFrom) {
-		baselineCommit = record.baselineCommit
-		baselineSource, baselineEval = record.baselineDesignCommit, record.baselineEval
-	}
-	record.proposed = &storedRevision{
-		card:                 proposal,
-		designCommit:         f.Proposed.DesignCommit,
-		designDeps:           maps.Clone(f.Proposed.DesignDeps),
-		stories:              proposalStories,
-		architecture:         f.Proposed.Architecture,
-		systemEval:           f.Proposed.SystemEval,
-		madeFrom:             f.Proposed.MadeFrom,
-		baselineCommit:       baselineCommit,
-		baselineDesignCommit: baselineSource,
-		baselineEval:         baselineEval,
-		skepticStatus:        f.Proposed.SkepticStatus,
-		skepticPass:          f.Proposed.SkepticPass,
-		skepticFindings:      cloneSkepticFindings(f.Proposed.SkepticFindings),
-		decisionAnswers:      cloneDecisionAnswers(f.Proposed.DecisionAnswers),
-		pendingOptionChecks:  maps.Clone(f.Proposed.PendingOptionChecks),
-		verifiedTransitions:  slices.Clone(f.Proposed.VerifiedTransitions),
-		draftSeq:             f.Proposed.DraftSeq,
-	}
-	return withSavedAnswerDraft(label, record, f.AnswerDraft)
 }
 
 // baselineCommitMatchesDraft accepts drafts without a committed baseline.
@@ -575,14 +454,16 @@ func (s *cardStore) save(record storedChangeCard) error {
 	if s.lock == nil {
 		return errCardsClosed
 	}
-	if err := validateRevisionMetadata(record.architecture, record.designCommit, record.madeFrom); err != nil {
+	if err := validateRevisionMetadata(
+		record.architecture, record.architectureDigest, record.designCommit, record.madeFrom, record.evaluation.ref,
+	); err != nil {
 		return fmt.Errorf("change card %q metadata: %w", record.card.ChangeID, err)
 	}
 	if !baselineCommitMatchesDraft(record.baselineCommit, record.madeFrom) {
 		return fmt.Errorf("change card %q baseline commit does not match its draft", record.card.ChangeID)
 	}
 	if p := record.proposed; p != nil {
-		if err := validateRevisionMetadata(p.architecture, p.designCommit, p.madeFrom); err != nil {
+		if err := validateRevisionMetadata(p.architecture, p.architectureDigest, p.designCommit, p.madeFrom, p.evaluation.ref); err != nil {
 			return fmt.Errorf("proposed revision metadata: %w", err)
 		}
 		if !baselineCommitMatchesDraft(p.baselineCommit, p.madeFrom) {
@@ -596,11 +477,14 @@ func (s *cardStore) save(record storedChangeCard) error {
 		DesignDeps:              maps.Clone(record.designDeps),
 		Stories:                 persistedStories(record.card, record.stories),
 		Architecture:            record.architecture,
+		ArchitectureDigest:      record.architectureDigest,
 		SystemEval:              record.systemEval,
+		Evaluation:              record.evaluation.referenceFor(record.systemEval),
 		MadeFrom:                record.madeFrom,
 		BaselineCommit:          record.baselineCommit,
 		BaselineDesignCommit:    record.baselineDesignCommit,
 		BaselineEval:            record.baselineEval,
+		BaselineEvaluation:      record.baselineEvaluation.referenceFor(record.baselineEval),
 		SkepticStatus:           record.skepticStatus,
 		SkepticPass:             record.skepticPass,
 		EarlyAgreementReview:    record.earlyAgreementReview,
@@ -628,6 +512,7 @@ func (s *cardStore) save(record storedChangeCard) error {
 			file.Proposed.BaselineCommit = ""
 			file.Proposed.BaselineDesignCommit = ""
 			file.Proposed.BaselineEval = nil
+			file.Proposed.BaselineEvaluation = nil
 		}
 	}
 	if a := record.answers; a != nil {
@@ -637,9 +522,18 @@ func (s *cardStore) save(record storedChangeCard) error {
 			KeptPreserved: a.keptPreserved, PreservedAccepts: a.preservedAccepts,
 		}
 	}
+	return s.saveCardFile(record.card.ChangeID, file)
+}
+
+// saveCardFile publishes workflow state only after every referenced evaluation
+// is durable. The existing atomic replacement is the point of publication.
+func (s *cardStore) saveCardFile(changeID string, file cardFile) error {
+	if err := s.persistCardEvaluations(&file); err != nil {
+		return fmt.Errorf("save evidence for change card %q: %w", changeID, err)
+	}
 	data, err := json.Marshal(file)
 	if err != nil {
-		return fmt.Errorf("encode change card %q: %w", record.card.ChangeID, err)
+		return fmt.Errorf("encode change card %q: %w", changeID, err)
 	}
 	staging := filepath.Join(s.dir, stagingFile)
 	// O_NOFOLLOW: a link planted at the staging name must not redirect the
@@ -653,13 +547,13 @@ func (s *cardStore) save(record storedChangeCard) error {
 		err = errors.Join(err, f.Close())
 	}
 	if err == nil {
-		err = os.Rename(staging, s.path(record.card.ChangeID))
+		err = os.Rename(staging, s.path(changeID))
 	}
 	if err != nil {
-		return fmt.Errorf("save change card %q: %w", record.card.ChangeID, err)
+		return fmt.Errorf("save change card %q: %w", changeID, err)
 	}
 	if err := syncDir(s.dir); err != nil {
-		return fmt.Errorf("change card %q is saved but may not survive a crash: %w", record.card.ChangeID, err)
+		return fmt.Errorf("change card %q is saved but may not survive a crash: %w", changeID, err)
 	}
 	return nil
 }
@@ -672,11 +566,14 @@ func revisionFileOf(r storedRevision) *proposedFile {
 		DesignDeps:           r.designDeps,
 		Stories:              persistedStories(r.card, r.stories),
 		Architecture:         r.architecture,
+		ArchitectureDigest:   r.architectureDigest,
 		SystemEval:           r.systemEval,
+		Evaluation:           r.evaluation.referenceFor(r.systemEval),
 		MadeFrom:             r.madeFrom,
 		BaselineCommit:       r.baselineCommit,
 		BaselineDesignCommit: r.baselineDesignCommit,
 		BaselineEval:         r.baselineEval,
+		BaselineEvaluation:   r.baselineEvaluation.referenceFor(r.baselineEval),
 		SkepticStatus:        r.skepticStatus,
 		SkepticPass:          r.skepticPass,
 		SkepticFindings:      r.skepticFindings,
@@ -791,8 +688,8 @@ func (s *cardStore) all() ([]storedChangeCard, error) {
 	return records, nil
 }
 
-// scan uses the card decoder for each file, collecting every per-file
-// problem separately from a failure to read the store itself.
+// scan reads workflow from each card without opening design bodies. It collects
+// each card's problems separately from a failure to read the store itself.
 func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
 	if s.lock == nil {
 		return nil, nil, errCardsClosed
@@ -813,7 +710,10 @@ func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
 			unreadable = append(unreadable, unreadableChangeFile{name: name, err: fmt.Errorf("read saved card %s: %w", name, err)})
 			continue
 		}
-		rec, err := decodeCardBytes(name, name, false, raw)
+		rec, err := s.decodeStoredCard(name, name, false, raw)
+		if err == nil {
+			err = s.checkCurrentEvidence(rec)
+		}
 		if err != nil {
 			unreadable = append(unreadable, unreadableChangeFile{name: name, err: err})
 			continue
@@ -857,6 +757,16 @@ func isHexCardFilename(name string) bool {
 // readCardRegularFileNoFollow reads path without following symlinks and
 // requires a regular file.
 func readCardRegularFileNoFollow(path string) ([]byte, error) {
+	f, err := openCardRegularFileNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	raw, readErr := io.ReadAll(f)
+	return raw, errors.Join(readErr, f.Close())
+}
+
+// openCardRegularFileNoFollow opens a regular card for a streaming conversion.
+func openCardRegularFileNoFollow(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
@@ -868,8 +778,7 @@ func readCardRegularFileNoFollow(path string) ([]byte, error) {
 	if err != nil {
 		return nil, errors.Join(err, f.Close())
 	}
-	raw, readErr := io.ReadAll(f)
-	return raw, errors.Join(readErr, f.Close())
+	return f, nil
 }
 
 // CardStoreInUse probes the writer lock without creating a store or reading any cards.

@@ -58,7 +58,7 @@ func (c *ControlPlane) draftRevisionOrder(
 				if !found {
 					return nil, errors.New("An accepted agreement no longer has a saved Change Card.")
 				}
-				accepted, found, err := record.revisionAt(agreement.RequestRevision)
+				accepted, found, err := record.revisionMetadataAt(agreement.RequestRevision)
 				if err != nil {
 					return nil, err
 				}
@@ -89,7 +89,7 @@ func (c *ControlPlane) draftRevisionOrder(
 		if _, merged := finished[revision]; merged || slices.Contains(state.SetAside, buildAgreement(revision)) {
 			continue
 		}
-		if latest.designCommit != "" && latest.systemEval != nil {
+		if latest.designCommit != "" && (latest.systemEval != nil || latest.evaluation.ref != nil) {
 			_, inDraft, err := c.designInDraftHistory(ctx, latest, provenance.Start, provenance.Entries)
 			if err != nil {
 				return nil, err
@@ -151,7 +151,7 @@ func changeRevisions(refs []*genhighbay.ChangeRevision) []changeRevision {
 func (c *ControlPlane) agreedDesignPredecessors(owner string, basis []*genhighbay.ChangeRevision) ([]*genhighbay.BuildAgreement, error) {
 	agreements := []*genhighbay.BuildAgreement{}
 	for _, reference := range changeRevisions(basis) {
-		record, found, err := c.cards.load(reference.ChangeID)
+		record, found, err := c.cards.loadWorkflow(reference.ChangeID)
 		if err != nil {
 			return nil, err
 		}
@@ -201,11 +201,11 @@ func sameDesignCommitments(record storedChangeCard, proposal, agreement string) 
 	if proposal == agreement {
 		return true, nil
 	}
-	planned, found, err := record.revisionAt(proposal)
+	planned, found, err := record.revisionMetadataAt(proposal)
 	if err != nil || !found {
 		return false, err
 	}
-	current, found, err := record.revisionAt(agreement)
+	current, found, err := record.revisionMetadataAt(agreement)
 	if err != nil || !found {
 		return false, err
 	}
@@ -238,9 +238,26 @@ func designCommitments(revision storedRevision, owner string) (string, error) {
 	)
 }
 
-// revisionAt reads one exact evaluated revision, including an earlier proposal
-// whose design a later change was written on.
+// revisionAt reads the exact saved evidence for the selected revision.
 func (record storedChangeCard) revisionAt(revision string) (storedRevision, bool, error) {
+	selected, found, err := record.revisionMetadataAt(revision)
+	if err != nil || !found {
+		return selected, found, err
+	}
+	if selected.evaluation.ref != nil || selected.baselineEvaluation.ref != nil {
+		if record.store == nil {
+			return storedRevision{}, false, errors.New("the saved revision has no evidence store")
+		}
+		if err := record.store.readRevisionEvaluations(&selected); err != nil {
+			return storedRevision{}, false, fmt.Errorf("read saved revision evidence: %w", err)
+		}
+	}
+	return selected, true, nil
+}
+
+// revisionMetadataAt resolves the exact workflow record, including an earlier
+// proposal whose design a later change was written on.
+func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevision, bool, error) {
 	if record.card.RequestRevision == revision {
 		return record.revisionInForce(), true, nil
 	}
@@ -252,15 +269,30 @@ func (record storedChangeCard) revisionAt(revision string) (storedRevision, bool
 		return storedRevision{}, false, nil
 	}
 	file := archived.Revision
+	if file == nil {
+		return storedRevision{}, false, errors.New("saved design history lacks its revision")
+	}
+	if err := validateEvaluationFields(file.SystemEval, file.Evaluation, file.BaselineEval, file.BaselineEvaluation); err != nil {
+		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
+	}
+	if err := validateRevisionMetadata(
+		file.Architecture, file.ArchitectureDigest, file.DesignCommit, file.MadeFrom, file.Evaluation,
+	); err != nil {
+		return storedRevision{}, false, fmt.Errorf("read earlier revision metadata: %w", err)
+	}
 	card, stories, err := decodeRevision(record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps, file.Stories, file.SkepticStatus, file.SkepticFindings)
 	if err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)
 	}
 	return storedRevision{
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
+		architecture: file.Architecture, architectureDigest: file.ArchitectureDigest,
 		madeFrom: file.MadeFrom, systemEval: file.SystemEval,
+		evaluation:     evaluationBinding{ref: file.Evaluation},
 		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,
-		skepticStatus: file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
+		baselineEvaluation: evaluationBinding{ref: file.BaselineEvaluation},
+		agreedLayoutJSON:   string(archived.AgreedLayout),
+		skepticStatus:      file.SkepticStatus, skepticPass: file.SkepticPass, skepticFindings: cloneSkepticFindings(file.SkepticFindings),
 		decisionAnswers: file.DecisionAnswers,
 	}, true, nil
 }

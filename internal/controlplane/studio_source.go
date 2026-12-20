@@ -57,7 +57,7 @@ func (c *ControlPlane) studioRevisionSource(
 	ctx context.Context, owner string, revision *genhighbay.StudioSourceRevision,
 ) (map[string]string, string, error) {
 	c.mu.RLock()
-	record, err := c.ownedStudioCard(owner, revision.ChangeID)
+	record, err := c.ownedCardWorkflow(owner, revision.ChangeID)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, "", err

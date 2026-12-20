@@ -73,7 +73,7 @@ func (c *ControlPlane) ReportProgress(
 	} else {
 		if p.ChangeID != nil {
 			requested := strings.TrimSpace(*p.ChangeID)
-			card, cardExists, err := c.cards.load(requested)
+			card, cardExists, err := c.cards.loadWorkflow(requested)
 			if err != nil {
 				return nil, err
 			}
@@ -379,7 +379,7 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 	records := make([]storedChangeCard, 0, len(ids))
 	loaded := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		record, exists, err := c.cards.load(id)
+		record, exists, err := c.cards.loadWorkflow(id)
 		if err != nil {
 			readFailures = append(readFailures, cardReadFailure{changeID: id, err: err})
 			continue

@@ -233,6 +233,8 @@ type (
 		card *genhighbay.ChangeCard
 		// owner is the authenticated Principal.ID that created the card.
 		owner string
+		// store resolves exact historical evidence on demand.
+		store *cardStore
 		// designCommit identifies the evaluated files saved for this revision.
 		designCommit string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>",
@@ -243,8 +245,12 @@ type (
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.
 		architecture *savedArchitecture
+		// architectureDigest identifies the preview derived from a referenced evaluation.
+		architectureDigest string
 		// systemEval retains the evaluated 4-layer SystemEvaluation outside the revision hash.
 		systemEval *designeval.SystemEvaluation
+		// evaluation ties the loaded or selected design to its immutable saved body.
+		evaluation evaluationBinding
 		// madeFrom is this revision's immutable design provenance, absent until the first evaluation.
 		madeFrom *madeFromSnapshot
 		// baselineCommit identifies the repository commit read when evaluating the card's baseline.
@@ -253,6 +259,8 @@ type (
 		baselineDesignCommit string
 		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
 		baselineEval *designeval.SystemEvaluation
+		// baselineEvaluation keeps shared baseline evidence outside card writes.
+		baselineEvaluation evaluationBinding
 		// skepticStatus records the Skeptic review state of the revision in force.
 		skepticStatus string
 		// skepticPass identifies the review started for this design.
@@ -318,8 +326,12 @@ type (
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.
 		architecture *savedArchitecture
+		// architectureDigest identifies the preview derived from a referenced evaluation.
+		architectureDigest string
 		// systemEval retains the proposal's evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
+		// evaluation ties the loaded or selected design to its immutable saved body.
+		evaluation evaluationBinding
 		// madeFrom is this revision's immutable design provenance, absent until the first evaluation.
 		madeFrom *madeFromSnapshot
 		// baselineCommit identifies the repository commit read for this revision's baseline.
@@ -328,6 +340,8 @@ type (
 		baselineDesignCommit string
 		// baselineEval holds the evaluated 4-layer SystemEvaluation at baselineCommit when available.
 		baselineEval *designeval.SystemEvaluation
+		// baselineEvaluation keeps shared baseline evidence outside card writes.
+		baselineEvaluation evaluationBinding
 		// skepticStatus records the Skeptic review state of this proposed revision.
 		skepticStatus string
 		// skepticPass identifies the review started for this proposal.
@@ -1195,7 +1209,7 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 		return nil, errors.New("authenticated principal is required")
 	}
 	c.mu.RLock()
-	record, err := c.ownedCard(principal, p.ChangeID)
+	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	var builds projectBuilds
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
@@ -1234,29 +1248,27 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 	}
 
 	c.mu.RLock()
-	record, exists, err := c.cards.load(p.ChangeID)
+	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
-	}
-	if record.owner != principal.ID {
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
-	}
-	var architecture *savedArchitecture
+	var selected storedRevision
 	switch {
 	case record.card.RequestRevision == p.RequestRevision:
-		architecture = record.architecture
+		selected = record.revisionInForce()
 	case record.proposed != nil && record.proposed.card.RequestRevision == p.RequestRevision:
-		architecture = record.proposed.architecture
+		selected = *record.proposed
 	default:
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"request_revision %q of %q is neither the revision in force nor the proposed revision; read the change again with get_change",
 			p.RequestRevision, p.ChangeID,
 		))
 	}
+	if err := c.cards.readRevisionDetail(&selected); err != nil {
+		return nil, err
+	}
+	architecture := selected.architecture
 
 	if architecture == nil {
 		if principal.Kind == CallerUser {

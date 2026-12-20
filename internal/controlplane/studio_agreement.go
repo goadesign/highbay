@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -38,9 +37,9 @@ const (
 
 // baselineStateOf fixes the state of a baseline built from an evaluation and
 // a saved authored design commit: an evaluation wins, then saved sources.
-func baselineStateOf(evaluation *designeval.SystemEvaluation, designCommit string) studioBaselineState {
+func baselineStateOf(workflow *evaluationWorkflow, designCommit string) studioBaselineState {
 	switch {
-	case evaluation != nil:
+	case workflow != nil:
 		return baselineEvaluated
 	case designCommit != "":
 		return baselineAuthored
@@ -60,6 +59,8 @@ type studioBaseline struct {
 	projectCommit string
 	// evaluation and designCommit supply the baseline's facts and authored files.
 	evaluation   *designeval.SystemEvaluation
+	binding      evaluationBinding
+	workflow     *evaluationWorkflow
 	designCommit string
 	// migrationServices own checked source issues this agreement must repair.
 	migrationServices []string
@@ -160,10 +161,17 @@ func effectiveProposalRefreshState(
 	opState string,
 	opDiag *genhighbay.StudioDesignDiagnostic,
 ) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnostic) {
+	return effectiveWorkflowRefreshState(workflowOf(eval), hasEvaluatedDesign, opState, opDiag)
+}
+
+// effectiveWorkflowRefreshState applies the current operation to the saved evaluation outcome.
+func effectiveWorkflowRefreshState(
+	workflow *evaluationWorkflow, hasEvaluatedDesign bool, opState string, opDiag *genhighbay.StudioDesignDiagnostic,
+) (refreshState string, allDiagnostics []*genhighbay.StudioDesignDiagnostic) {
 	refreshState = storyRefreshStateNone
-	if eval != nil {
-		refreshState = cmp.Or(eval.Outcome, storyRefreshStateSucceeded)
-		allDiagnostics = slices.Clone(eval.Diagnostics)
+	if workflow != nil {
+		refreshState = cmp.Or(workflow.Outcome, storyRefreshStateSucceeded)
+		allDiagnostics = slices.Clone(workflow.Diagnostics)
 	} else if hasEvaluatedDesign {
 		refreshState = storyRefreshStateSucceeded
 	}
@@ -195,6 +203,20 @@ func computeStudioAgreementReadiness(
 	skepticStatus string,
 	updateBlocker *genhighbay.StudioAgreementBlocker,
 ) *genhighbay.StudioAgreementReadiness {
+	return computeAgreementFromWorkflow(
+		base, flowWorkflowOf(base.systemEval), assessment, workflowOf(baselineEval),
+		serviceChanges, refreshState, allDiagnostics, skepticStatus, updateBlocker,
+	)
+}
+
+// computeAgreementFromWorkflow applies the same Agreement gate for summary
+// and detail callers using the facts owned by the selected revisions.
+func computeAgreementFromWorkflow(
+	base storedRevision, workflow *evaluationWorkflow, assessment revisionDecisionAssessment,
+	baseline *evaluationWorkflow, serviceChanges []designeval.ServiceChange, refreshState string,
+	allDiagnostics []*genhighbay.StudioDesignDiagnostic, skepticStatus string,
+	updateBlocker *genhighbay.StudioAgreementBlocker,
+) *genhighbay.StudioAgreementReadiness {
 	blockers := []*genhighbay.StudioAgreementBlocker{}
 	if updateBlocker != nil {
 		blockers = append(blockers, updateBlocker)
@@ -203,8 +225,8 @@ func computeStudioAgreementReadiness(
 
 	// 1. User decisions on finished Flows.
 	var decisions []*genhighbay.StudioDecision
-	if base.systemEval != nil {
-		decisions = base.systemEval.Decisions
+	if workflow != nil {
+		decisions = workflow.Decisions
 	}
 	for _, dec := range decisions {
 		if dec == nil || !assessment.blocks(dec) {
@@ -248,8 +270,8 @@ func computeStudioAgreementReadiness(
 
 	// 2. Keep unresolved user choices separate from repairs the team owes.
 	findings := cloneSkepticFindings(base.skepticFindings)
-	if base.systemEval != nil {
-		linkSkepticFindingsToDecisions(findings, base.systemEval.Decisions)
+	if workflow != nil {
+		linkSkepticFindingsToDecisions(findings, workflow.Decisions)
 	}
 	for _, f := range unresolvedDecisionFindings(findings, answersByKey) {
 		fid := f.ID
@@ -265,7 +287,7 @@ func computeStudioAgreementReadiness(
 
 	// 3 & 4. Evaluation failed or not yet completed.
 	evalFailed := refreshState == storyRefreshStateFailed ||
-		(base.systemEval != nil && base.systemEval.Outcome == designeval.OutcomeFailed)
+		(workflow != nil && workflow.Outcome == designeval.OutcomeFailed)
 	evalNotRun := !evalFailed &&
 		(refreshState == storyRefreshStateNone || refreshState == storyRefreshStateRunning)
 	switch {
@@ -308,7 +330,7 @@ func computeStudioAgreementReadiness(
 	// 5 & 6. Person-visible system design diagnostics and missing service
 	// specifications. Callers pass diagnostics already filtered by
 	// studioPersonDiagnostics, which owns the unfinished-Flow exemption.
-	if base.systemEval != nil && !evalFailed && !evalNotRun {
+	if workflow != nil && !evalFailed && !evalNotRun {
 		var diagBlockers, nameBlockers, specBlockers []*genhighbay.StudioDesignDiagnostic
 		for _, d := range allDiagnostics {
 			if d == nil || d.Code == "compile_error" || d.Code == studioRefreshError {
@@ -365,7 +387,7 @@ func computeStudioAgreementReadiness(
 		}
 
 		// 7. Finished Flow / Day-2 service Example requirement.
-		if err := checkStudioFlowOrExampleChange(baselineEval, base.systemEval, serviceChanges); err != nil {
+		if err := checkStudioFlowEvidence(baseline, workflow, serviceChanges); err != nil {
 			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
 				Kind:    "missing_flow_or_example",
 				Message: err.Error(),
@@ -381,7 +403,7 @@ func computeStudioAgreementReadiness(
 	}
 
 	// 8. Skeptic review running (only when nothing else blocks Agreement).
-	if base.systemEval != nil && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
+	if workflow != nil && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
 		return &genhighbay.StudioAgreementReadiness{
 			State: "skeptic_running",
 			Blockers: []*genhighbay.StudioAgreementBlocker{
@@ -485,11 +507,16 @@ func checkStudioFlowOrExampleChange(
 	baselineEval, afterEval *designeval.SystemEvaluation,
 	serviceChanges []designeval.ServiceChange,
 ) error {
-	if len(afterEval.ServiceContracts) == 0 {
+	return checkStudioFlowEvidence(workflowOf(baselineEval), flowWorkflowOf(afterEval), serviceChanges)
+}
+
+// checkStudioFlowEvidence applies the Agreement gate to exact Flow and service facts.
+func checkStudioFlowEvidence(before, after *evaluationWorkflow, serviceChanges []designeval.ServiceChange) error {
+	if len(after.ServiceFlows) == 0 {
 		return fmt.Errorf("at least one Goa service contract must be declared before confirming Agreement")
 	}
 	completeAfter := make(map[string]*genhighbay.StudioFlow)
-	for _, f := range afterEval.Flows {
+	for _, f := range after.Flows {
 		if f != nil && f.Complete {
 			completeAfter[f.Key] = f
 		}
@@ -497,12 +524,12 @@ func checkStudioFlowOrExampleChange(
 	if len(completeAfter) == 0 {
 		return fmt.Errorf("at least one Studio Flow must reach a complete outcome before confirming Agreement")
 	}
-	if !hasCompleteStudioFlow(baselineEval) {
+	if !workflowHasCompleteFlow(before) {
 		return nil
 	}
 
 	completeBefore := make(map[string]*genhighbay.StudioFlow)
-	for _, f := range baselineEval.Flows {
+	for _, f := range before.Flows {
 		if f != nil && f.Complete {
 			completeBefore[f.Key] = f
 		}
@@ -518,24 +545,15 @@ func checkStudioFlowOrExampleChange(
 		return fmt.Errorf("system design modifies no finished Flow, Flow Example, or service contract relative to the base design; add or update a finished Flow or Example before confirming Agreement")
 	}
 
-	afterContracts := make(map[string]*genhighbay.StudioServiceContract, len(afterEval.ServiceContracts))
-	for _, sc := range afterEval.ServiceContracts {
-		if sc != nil {
-			afterContracts[sc.ServiceKey] = sc
-		}
-	}
 	for _, change := range serviceChanges {
 		svc := change.ServiceKey
-		sc := afterContracts[svc]
-		if change.CanReuseFlow && slices.ContainsFunc(baselineEval.Flows, func(flow *genhighbay.StudioFlow) bool {
-			return flow != nil && flow.Complete && flowTouchesService(flow, svc, sc)
+		// Baseline Flows are evaluated against the proposal's service declaration.
+		if change.CanReuseFlow && slices.ContainsFunc(before.Flows, func(flow *genhighbay.StudioFlow) bool {
+			return flow != nil && flow.Complete && after.flowTouchesService(flow, svc)
 		}) {
 			continue
 		}
-		if flowStructureChangedTouchingService(completeBefore, completeAfter, svc, sc) {
-			continue
-		}
-		if hasChangedExampleTouchingService(completeBefore, completeAfter, svc, sc) {
+		if workflowChangedFlow(completeBefore, completeAfter, after, svc) {
 			continue
 		}
 		return fmt.Errorf(
@@ -563,119 +581,55 @@ func sameFlowExamples(a, b []*genhighbay.StudioFlowExample) bool {
 	return jsonFingerprint(a) == jsonFingerprint(b)
 }
 
-// flowStructureChangedTouchingService reports whether any newly added or
-// structurally modified complete Flow exercises svc.
-func flowStructureChangedTouchingService(
+// workflowChangedFlow reports whether a complete Flow exercising the service
+// was added or changed in structure or Examples.
+func workflowChangedFlow(
 	beforeFlows, afterFlows map[string]*genhighbay.StudioFlow,
-	svc string,
-	sc *genhighbay.StudioServiceContract,
+	after *evaluationWorkflow, service string,
 ) bool {
 	for key, afterFlow := range afterFlows {
-		if !flowTouchesService(afterFlow, svc, sc) {
-			continue
-		}
-		beforeFlow, existed := beforeFlows[key]
-		if !existed || !sameFinishedFlowStructure(beforeFlow, afterFlow) {
-			return true
-		}
-	}
-	return false
-}
-
-// hasChangedExampleTouchingService reports whether at least one complete Flow
-// exercising svc has a new or modified Example.
-func hasChangedExampleTouchingService(
-	beforeFlows, afterFlows map[string]*genhighbay.StudioFlow,
-	svc string,
-	sc *genhighbay.StudioServiceContract,
-) bool {
-	for key, afterFlow := range afterFlows {
-		if !flowTouchesService(afterFlow, svc, sc) {
+		if !after.flowTouchesService(afterFlow, service) {
 			continue
 		}
 		beforeFlow := beforeFlows[key]
-		if beforeFlow == nil || !sameFlowExamples(beforeFlow.Examples, afterFlow.Examples) {
+		if beforeFlow == nil || !sameFinishedFlowStructure(beforeFlow, afterFlow) || !sameFlowExamples(beforeFlow.Examples, afterFlow.Examples) {
 			return true
 		}
 	}
 	return false
 }
 
-// flowTouchesService reports whether any step in flow exercises svc via its
-// hosted Areas, synchronous RPC/MCP Calls, Goa-AI Agents, Pulse streams, or
-// Pulse worker pools.
-func flowTouchesService(
-	flow *genhighbay.StudioFlow,
-	svc string,
-	sc *genhighbay.StudioServiceContract,
-) bool {
-	if flow == nil {
-		return false
-	}
-	areas := map[string]bool{}
-	agents := map[string]bool{}
-	streams := map[string]bool{}
-	pools := map[string]bool{}
-	if sc != nil {
-		for _, a := range sc.AreaKeys {
-			areas[a] = true
-		}
-		for _, ag := range sc.Agents {
-			if ag != nil && ag.AgentID != "" {
-				agents[ag.AgentID] = true
-				if _, short, ok := strings.Cut(ag.AgentID, "."); ok && short != "" {
-					agents[short] = true
-				}
-			}
-		}
-		for _, ev := range sc.Publishes {
-			if ev != nil {
-				streams[ev.StreamKey+"\x00"+ev.Topic] = true
-			}
-		}
-		for _, ev := range sc.Subscribes {
-			if ev != nil {
-				streams[ev.StreamKey+"\x00"+ev.Topic] = true
-			}
-		}
-		for _, job := range sc.Dispatches {
-			if job != nil {
-				pools[job.PoolKey+"\x00"+job.JobType] = true
-			}
-		}
-		for _, job := range sc.Processes {
-			if job != nil {
-				pools[job.PoolKey+"\x00"+job.JobType] = true
-			}
-		}
-	}
+// flowTouchesService reports whether a step exercises a service through its
+// hosted Areas, RPC/MCP Calls, Goa-AI Agents, Pulse streams or worker pools.
+func (workflow *evaluationWorkflow) flowTouchesService(flow *genhighbay.StudioFlow, service string) bool {
+	input := workflow.ServiceFlows[service]
 	for _, st := range flow.Steps {
 		if st == nil {
 			continue
 		}
-		if st.AreaKey != nil && areas[*st.AreaKey] {
+		if st.AreaKey != nil && input.Areas[*st.AreaKey] {
 			return true
 		}
-		if st.ByAgent != nil && agents[*st.ByAgent] {
+		if st.ByAgent != nil && input.Agents[*st.ByAgent] {
 			return true
 		}
 		for _, call := range st.Calls {
-			if call != nil && call.ServiceKey == svc {
+			if call != nil && call.ServiceKey == service {
 				return true
 			}
 		}
 		for _, pub := range st.Publishes {
-			if pub != nil && streams[pub.StreamKey+"\x00"+pub.Topic] {
+			if pub != nil && input.Streams[pub.StreamKey+"\x00"+pub.Topic] {
 				return true
 			}
 		}
 		for _, disp := range st.Dispatches {
-			if disp != nil && pools[disp.PoolKey+"\x00"+disp.JobType] {
+			if disp != nil && input.Pools[disp.PoolKey+"\x00"+disp.JobType] {
 				return true
 			}
 		}
 		for _, proc := range st.Processes {
-			if proc != nil && pools[proc.PoolKey+"\x00"+proc.JobType] {
+			if proc != nil && input.Pools[proc.PoolKey+"\x00"+proc.JobType] {
 				return true
 			}
 		}
@@ -773,13 +727,12 @@ func (c *ControlPlane) activeProposalOpStateLocked(
 	return c.storyOpStateAt(owner, wsDir, wsDev, wsIno)
 }
 
-// hasCompleteStudioFlow reports whether eval succeeded cleanly enough to carry
-// at least one complete Studio Flow representing an agreed product baseline.
-func hasCompleteStudioFlow(eval *designeval.SystemEvaluation) bool {
-	if eval == nil || eval.Outcome == designeval.OutcomeFailed {
+// workflowHasCompleteFlow identifies a usable baseline without its detailed evaluation.
+func workflowHasCompleteFlow(workflow *evaluationWorkflow) bool {
+	if workflow == nil || workflow.Outcome == designeval.OutcomeFailed {
 		return false
 	}
-	for _, flow := range eval.Flows {
+	for _, flow := range workflow.Flows {
 		if flow != nil && flow.Complete {
 			return true
 		}
@@ -816,69 +769,89 @@ func (c *ControlPlane) studioComparisonBaseline(
 	targetRev storedRevision,
 	adopting bool,
 ) (studioBaseline, error) {
-	if adopting && record.systemEval != nil {
+	if adopting && (record.systemEval != nil || record.evaluation.ref != nil) {
 		// Recovery compares an unchanged agreed design with the commit the new
 		// draft came from. Without a usable baseline, it still compares against
 		// the confirmed revision in force.
-		usableBaseline := targetRev.baselineDesignCommit == "" ||
-			(targetRev.baselineEval != nil && targetRev.baselineEval.Outcome != designeval.OutcomeFailed)
 		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.Dropped != nil &&
-			targetRev.baselineCommit != "" && usableBaseline &&
+			targetRev.baselineCommit != "" &&
 			maps.Equal(record.designDeps, targetRev.designDeps) {
-			provenance, _, err := c.cards.loadMadeFrom()
+			workflow, err := c.cards.agreementWorkflow(targetRev.baselineEval, targetRev.baselineEvaluation)
 			if err != nil {
 				return studioBaseline{}, err
 			}
-			if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
-				// A refreshed checksum file does not change the authored design,
-				// its module requirements, or the separately checked design graph.
-				paths, err := c.cards.changedDesignCommitPaths(ctx, record.designCommit, targetRev.designCommit)
+			usableBaseline := targetRev.baselineDesignCommit == "" ||
+				(workflow != nil && workflow.Outcome != designeval.OutcomeFailed)
+			if usableBaseline {
+				provenance, _, err := c.cards.loadMadeFrom()
 				if err != nil {
 					return studioBaseline{}, err
 				}
-				if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
-					baseline, err := c.projectComparisonBaseline(ctx, targetRev, targetRev.baselineEval,
-						targetRev.baselineDesignCommit, targetRev.baselineCommit)
-					baseline.recoversDroppedAgreement = true
-					return baseline, err
+				if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
+					// A refreshed checksum file does not change the authored design,
+					// its module requirements, or the separately checked design graph.
+					paths, err := c.cards.changedDesignCommitPaths(ctx, record.designCommit, targetRev.designCommit)
+					if err != nil {
+						return studioBaseline{}, err
+					}
+					if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
+						baseline, err := c.projectComparisonBaseline(ctx, targetRev, targetRev.baselineEval, targetRev.baselineEvaluation, workflow,
+							targetRev.baselineDesignCommit, targetRev.baselineCommit)
+						baseline.recoversDroppedAgreement = true
+						return baseline, err
+					}
 				}
 			}
 		}
+		workflow, err := c.cards.agreementWorkflow(record.systemEval, record.evaluation)
+		if err != nil {
+			return studioBaseline{}, err
+		}
 		return studioBaseline{
-			state:        baselineStateOf(record.systemEval, record.designCommit),
-			comparedWith: "confirmed_revision", evaluation: record.systemEval, designCommit: record.designCommit,
+			state:        baselineStateOf(workflow, record.designCommit),
+			comparedWith: "confirmed_revision", evaluation: record.systemEval, binding: record.evaluation,
+			workflow: workflow, designCommit: record.designCommit,
 		}, nil
 	}
 
 	eval := targetRev.baselineEval
+	binding := targetRev.baselineEvaluation
 	src := targetRev.baselineDesignCommit
 	commit := targetRev.baselineCommit
-	if eval == nil && targetRev.madeFrom == nil && record.baselineEval != nil {
+	if eval == nil && binding.ref == nil && targetRev.madeFrom == nil &&
+		(record.baselineEval != nil || record.baselineEvaluation.ref != nil) {
 		eval = record.baselineEval
+		binding = record.baselineEvaluation
 		src = record.baselineDesignCommit
 		commit = record.baselineCommit
 	}
-	if commit == "" && eval != nil {
+	workflow, err := c.cards.agreementWorkflow(eval, binding)
+	if err != nil {
+		return studioBaseline{}, err
+	}
+	if commit == "" && workflow != nil {
 		if targetRev.madeFrom != nil && targetRev.madeFrom.projectCommit() != "" {
 			commit = targetRev.madeFrom.projectCommit()
 		} else if targetRev.madeFrom == nil && record.madeFrom != nil && record.madeFrom.projectCommit() != "" {
 			commit = record.madeFrom.projectCommit()
 		}
 	}
-	return c.projectComparisonBaseline(ctx, targetRev, eval, src, commit)
+	return c.projectComparisonBaseline(ctx, targetRev, eval, binding, workflow, src, commit)
 }
 
 // projectComparisonBaseline includes repairs only on the migration card for
 // the original checked project. The caller holds the card lock.
 func (c *ControlPlane) projectComparisonBaseline(
-	ctx context.Context, revision storedRevision, eval *designeval.SystemEvaluation, src, commit string,
+	ctx context.Context, revision storedRevision, eval *designeval.SystemEvaluation,
+	binding evaluationBinding, workflow *evaluationWorkflow, src, commit string,
 ) (studioBaseline, error) {
 	// Compare services even before the first finished Flow. The walkthrough
 	// only shows changes once a complete baseline Flow exists.
 	baseline := studioBaseline{
-		state: baselineStateOf(eval, src), comparedWith: "none", evaluation: eval, designCommit: src,
+		state: baselineStateOf(workflow, src), comparedWith: "none", evaluation: eval,
+		binding: binding, workflow: workflow, designCommit: src,
 	}
-	if hasCompleteStudioFlow(eval) && commitIDPattern.MatchString(commit) {
+	if workflowHasCompleteFlow(workflow) && commitIDPattern.MatchString(commit) {
 		baseline.comparedWith, baseline.projectCommit = "base_commit", commit
 	}
 	var err error
@@ -903,9 +876,9 @@ func (c *ControlPlane) studioAgreementBaseline(
 // sources are attributed file by file, and a new project needs no diff
 // (every proposed service is affected).
 func (c *ControlPlane) agreementServiceChanges(
-	ctx context.Context, baseline studioBaseline, proposal storedRevision,
+	ctx context.Context, baseline studioBaseline, proposal storedRevision, workflow *evaluationWorkflow,
 ) ([]designeval.ServiceChange, error) {
-	if proposal.systemEval == nil || baseline.state == baselineNone {
+	if workflow == nil || baseline.state == baselineNone {
 		return nil, nil
 	}
 	paths, err := c.cards.changedDesignPaths(ctx, baseline.designCommit, proposal.designCommit)
@@ -913,13 +886,9 @@ func (c *ControlPlane) agreementServiceChanges(
 		return nil, err
 	}
 	if baseline.state == baselineAuthored {
-		services := make([]string, 0, len(proposal.systemEval.ServiceContracts))
-		for _, contract := range proposal.systemEval.ServiceContracts {
-			services = append(services, contract.ServiceKey)
-		}
-		return designeval.AuthoredServiceChanges(services, paths), nil
+		return designeval.AuthoredServiceChanges(workflow.Services.Keys(), paths), nil
 	}
-	changes := designeval.ChangedServices(baseline.evaluation, proposal.systemEval, paths)
+	changes := designeval.CompareServiceInputs(baseline.workflow.Services, workflow.Services, paths)
 	for _, service := range baseline.migrationServices {
 		// A contract change still needs fresh evidence even when its service
 		// is also repairing an import.

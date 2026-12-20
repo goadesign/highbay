@@ -437,10 +437,7 @@ func (c *ControlPlane) runStoryRefresh(
 	op.designDeps = maps.Clone(sysEval.DesignDeps)
 	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
-	op.architecture = &savedArchitecture{
-		DesignDigest: op.snapshotDigest, SystemName: res.SystemName,
-		Containers: res.Containers, Edges: res.Edges, AgentPolicies: res.AgentPolicies, Tools: res.Tools,
-	}
+	op.architecture = architectureFromEvaluation(op.snapshotDigest, sysEval)
 }
 
 // designImportDiagnostic identifies new service-design imports before the

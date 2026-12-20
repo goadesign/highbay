@@ -97,7 +97,7 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		return nil, errors.New("authenticated principal is required")
 	}
 	c.mu.RLock()
-	record, err := c.ownedCard(principal, p.ChangeID)
+	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	var state projectBuilds
 	var provenance madeFromRecord
 	if err == nil {
@@ -455,18 +455,30 @@ func (c *ControlPlane) buildableCard(principal Principal, changeID, revision str
 	return record, nil
 }
 
-// ownedCard loads the card for changeID and checks that principal owns it.
+// ownedCard loads the owned Change Card and its current design evidence.
 // Callers hold c.mu.
 func (c *ControlPlane) ownedCard(principal Principal, changeID string) (storedChangeCard, error) {
-	record, ok, err := c.cards.load(changeID)
+	record, err := c.ownedCardWorkflow(principal.ID, changeID)
+	if err != nil {
+		return storedChangeCard{}, err
+	}
+	if err := c.cards.readCurrentEvaluations(&record); err != nil {
+		return storedChangeCard{}, err
+	}
+	return record, nil
+}
+
+// ownedCardWorkflow authorizes access to a Change Card before any design body is read.
+func (c *ControlPlane) ownedCardWorkflow(owner, changeID string) (storedChangeCard, error) {
+	record, ok, err := c.cards.loadWorkflow(changeID)
 	if err != nil {
 		return storedChangeCard{}, err
 	}
 	if !ok {
 		return storedChangeCard{}, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
 	}
-	if record.owner != principal.ID {
-		return storedChangeCard{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, changeID))
+	if record.owner != owner {
+		return storedChangeCard{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", owner, changeID))
 	}
 	return record, nil
 }
