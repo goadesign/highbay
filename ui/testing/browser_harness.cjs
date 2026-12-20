@@ -3138,6 +3138,31 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if ((await until(tab, `${log}?.startsWith('--- FAIL: TestOrdersBaseline')`)).timed_out) {
     throw new Error("The failed test did not open the original log at that test");
   }
+  const resultsOpener = `Array.from(document.querySelectorAll('.adoption-actions button'))
+    .find(button => button.textContent.trim() === 'View test results')`;
+  const reopenedResults = `(() => {
+    const heading = document.querySelector('[data-baseline-output] h2');
+    const failure = ${failureLink};
+    return heading?.textContent === 'Baseline tests failed' && document.activeElement === heading &&
+      failure && !failure.closest('[hidden]') && !document.querySelector('[data-baseline-output] .dp-reading-footer [aria-label^="Back to"]');
+  })()`;
+  await activateLogControl(tab, resultsOpener);
+  if ((await until(tab, reopenedResults)).timed_out) {
+    throw new Error("Opening test results again did not restore a fresh list and focus its heading: " +
+      await evaluate(tab, `document.querySelector('[data-baseline-output]')?.innerText.slice(0, 300)`));
+  }
+  // A pointer activation need not move focus to its button in every browser.
+  await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(); (${resultsOpener}).click(); true`);
+  if ((await until(tab, reopenedResults)).timed_out) throw new Error("Results did not take focus when opened without focusing their button");
+  await activateLogControl(tab, `document.querySelector('[data-baseline-output] .dp-reading-close button')`);
+  if ((await until(tab, `document.activeElement === (${resultsOpener})`)).timed_out) {
+    throw new Error("Closing results returned to the previously focused field instead of its opener");
+  }
+  await activateLogControl(tab, resultsOpener);
+  await showBaselineLog(tab, "TestOrdersBaseline", "example.com/orders/cmd/worker");
+  if ((await until(tab, `${log}?.startsWith('--- FAIL: TestOrdersBaseline')`)).timed_out) {
+    throw new Error("The reopened results list did not open the selected test's saved log");
+  }
   await checkStartingTestSource(tab, input, {
     test: "TestOrdersBaseline", pkg: "example.com/orders/cmd/worker",
     path: "cmd/worker/main_test.go", expected: 't.Fatal("starting failure")',
@@ -3161,6 +3186,26 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Back from the deep log did not restore the selected test row and focus");
   }
   await captureBriefScreens(tab, input.capture_directory, "adoption-test-return");
+  await setViewport(tab, 1440, 900);
+  await evaluate(tab, `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === 'Load more failed tests').click(), true`);
+  if ((await until(tab, `document.querySelectorAll('.baseline-test-failure-list ul li').length === 34`)).timed_out) {
+    throw new Error("The reopened list did not retain the ability to load the rest of the failed tests");
+  }
+  const deepFailure = `Array.from(document.querySelectorAll('.baseline-test-failure-list button[aria-label^="Read output for"]')).at(-1)`;
+  await activateLogControl(tab, deepFailure);
+  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent.startsWith('TestReport')`)).timed_out) {
+    throw new Error("The deep failure did not open its own log before resizing");
+  }
+  await setViewport(tab, 320, 844, true);
+  await activateLogControl(tab, `document.querySelector('[data-baseline-output] button[aria-label="Back to results"]')`);
+  if ((await until(tab, `(() => {
+    const row = ${deepFailure};
+    if (document.activeElement !== row) return false;
+    const visible = document.querySelector('[data-baseline-output] .dp-body').getBoundingClientRect();
+    const bounds = row.getBoundingClientRect();
+    return bounds.top >= visible.top - 1 && bounds.bottom <= visible.bottom + 1;
+  })()`)).timed_out) throw new Error("Back focused a deep result without keeping it visible after narrower wrapping");
   await setViewport(tab, 1440, 900);
   await interruptBaselineLogRead(tab);
   if ((await until(tab, `${log}?.startsWith('Running Go tests')`)).timed_out) {
@@ -3836,15 +3881,20 @@ async function runTestRepairScenario(dt, input, facts) {
   if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
   await checkRepairFileFinder(tab);
 
-  // Inspect the output from running the tests in the fix.
-  await evaluate(tab,
-    `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View fix test output')?.click(), true`);
-  const candOutput = await until(tab,
-    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Test output for the fix') &&
-      document.querySelector('[data-baseline-output] .dp')?.textContent.includes('example.com/orders/internal/calc'))`);
+  // Reopening an unindexed check goes directly to the same saved log.
+  const fixOutput = `Array.from(document.querySelectorAll('.repair-card button'))
+    .find(button => button.textContent.trim() === 'View fix test output')`;
+  await activateLogControl(tab, fixOutput);
+  const directCheckLog = `document.querySelector('[data-baseline-output] h2')?.textContent === 'Test output for the fix' &&
+    document.querySelector('[data-baseline-output] pre')?.textContent.includes('example.com/orders/internal/calc')`;
+  const candOutput = await until(tab, directCheckLog);
   if (candOutput.timed_out) {
     throw new Error("Fix test output pane did not open: " +
       await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
+  }
+  await activateLogControl(tab, fixOutput);
+  if ((await until(tab, `${directCheckLog} && document.activeElement === document.querySelector('[data-baseline-output] h2')`)).timed_out) {
+    throw new Error("Reopening a direct check did not restore its saved output and heading focus");
   }
   // A file replaces the open output pane and returns focus to its path when closed.
   const changedFile = '.repair-file-row button[aria-label="Open internal/calc/calc.go"]';

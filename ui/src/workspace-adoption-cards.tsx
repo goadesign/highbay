@@ -182,7 +182,7 @@ export function WorkspaceAdoptionCards({
           onConfirmChange={adoption.setRepairConfirmed}
           onOpenDiff={adoption.openRepairDiff}
           onOpenFile={adoption.openRepairFile}
-          onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={adoption.openBaselineOutput}
           onRefresh={onRefresh}
         />
@@ -220,7 +220,7 @@ export function WorkspaceAdoptionCards({
           onConfirmChange={adoption.setCleanupConfirmed}
           onOpenCleanupDiff={adoption.openCleanupDiff}
           onOpenCleanupSource={(selected, baseCommit) => void adoption.openCleanupSource(selected, baseCommit)}
-          onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onOpenOutput={adoption.openOutput}
           onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
           onRetryArchitect={onRetryArchitect}
           onNavigate={onNavigate}
@@ -249,7 +249,7 @@ export function WorkspaceAdoptionCards({
           onRunBaseline={(commit) => void adoption.runBaseline(commit)}
           onRerunBaseline={(opID) => void adoption.rerunBaseline(opID)}
           onStartRepair={(commit) => void adoption.startTestRepair(commit)}
-          onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onOpenOutput={adoption.openOutput}
           onOpenBaselineOutput={repairShowsCurrentOutput ? undefined : adoption.openBaselineOutput}
           onRefresh={adoption.recheckRepositoryFindings}
           renderFindingFiles={(files) => (
@@ -267,7 +267,7 @@ export function WorkspaceAdoptionCards({
       ) : null}
       {showEarlierOutput ? (
         <LinkButton variant="text" disabled={disabled} aria-pressed={adoption.isOutputOpen(previous.op_id)}
-          onClick={() => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed")}>
+          onClick={(event) => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed", event.currentTarget)}>
           View earlier test results
         </LinkButton>
       ) : null}

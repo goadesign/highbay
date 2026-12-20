@@ -5216,8 +5216,13 @@ test("starting test source cancels when the check is replaced, but a repair can 
   const current = { op_id: newCheck, commit: "b".repeat(40), state: "tests_failed" };
   const workspace = { baseline: current, repository: { commit: current.commit } };
   const failure = { package: "example.com/project", test: "TestBehavior" };
+  let canAct = true;
   let sourceSignal;
   let resolveSource;
+  let logSignal;
+  let resolveLog;
+  let holdLog = false;
+  let logReads = 0;
   const controller = createAdoptionController({
     request: (op, payload, signal) => {
       if (op === "get_baseline_test_source") {
@@ -5226,6 +5231,11 @@ test("starting test source cancels when the check is replaced, but a repair can 
         return new Promise((resolve) => { resolveSource = resolve; });
       }
       if (op === "read_check_output") {
+        logReads += 1;
+        if (holdLog) {
+          logSignal = signal;
+          return new Promise((resolve) => { resolveLog = resolve; });
+        }
         return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
       }
       assert.equal(op, "get_baseline_test_failures");
@@ -5233,7 +5243,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
     },
     refresh: async () => true,
     render() {},
-    canAct: () => true,
+    canAct: () => canAct,
     announceStatus() {},
     closeReference() {},
   });
@@ -5252,6 +5262,40 @@ test("starting test source cancels when the check is replaced, but a repair can 
   resolveSource({ ok: true, result: { files: [] } });
   await source;
   assert.equal(controller.state.evidence, null);
+
+  const opener = {};
+  controller.openBaselineOutput(oldCheck, "Starting test output", opener);
+  await new Promise((resolve) => setImmediate(resolve));
+  const version = controller.evidenceVersion;
+  assert.equal(controller.readOutputFromFailure(failure, "test-cursor"), true);
+  await new Promise((resolve) => setImmediate(resolve));
+  const namedLog = controller.state.evidence.output;
+  assert.equal(namedLog.selection.kind, "test");
+  assert.equal(namedLog.selection.test, failure.test);
+  assert.equal(controller.evidenceVersion, version, "drilling into the same check keeps its opener");
+  canAct = false;
+  const readsBeforeReconnect = logReads;
+  assert.equal(controller.readFullOutput(), false);
+  assert.equal(logReads, readsBeforeReconnect);
+  assert.equal(controller.state.evidence.output, namedLog, "a blocked read preserves the displayed scope and bytes");
+
+  canAct = true;
+  holdLog = true;
+  assert.equal(controller.readFullOutput(), true);
+  const pendingSource = controller.viewBaselineSource(failure);
+  const otherOpener = {};
+  controller.openBaselineOutput(oldCheck, "Starting test output", otherOpener);
+  assert.equal(logSignal.aborted, true);
+  assert.equal(sourceSignal.aborted, true);
+  assert.notEqual(controller.evidenceVersion, version);
+  assert.equal(controller.state.evidence.opener, otherOpener);
+  resolveLog({ ok: true, result: { text: "late page", captured_bytes: 9, dropped_bytes: 0 } });
+  resolveSource({ ok: true, result: { files: [] } });
+  await pendingSource;
+  assert.equal(controller.state.evidence.output.selection, undefined);
+  assert.equal(controller.state.evidence.output.source, undefined);
+  assert.equal(controller.state.evidence.output.pages.length, 0);
+  assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {

@@ -46,6 +46,8 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //     while expanded so the control disappears until Collapse.
 //   - onCollapse: restores the docked width from the reading layout.
 //   - onClose: closes the pane (Back, ×, or Escape).
+//   - returnFocusTo: the button that opened the pane, when the browser may
+//     have left keyboard focus on a different control.
 //   - back: returns to a parent view inside the pane. Back uses this action
 //     while × and Escape still close the pane.
 //   - bodyRef: lets a host preserve the pane body's reading position when
@@ -61,6 +63,7 @@ export interface DetailPaneProps {
   onExpand?: () => void;
   onCollapse?: () => void;
   onClose: () => void;
+  returnFocusTo?: HTMLElement;
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
   bodyRef?: React.Ref<HTMLDivElement>;
   readingFooter?: { leading?: React.ReactNode };
@@ -72,7 +75,7 @@ export interface DetailPaneProps {
 // sheet); a rail pane measures that host column's left edge so it runs
 // from the rail's left edge to the window's right edge and bottom.
 export function DetailPane({
-  place, title, returnTo, sub, onExpand, onCollapse, onClose, back, bodyRef, readingFooter, children,
+  place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back, bodyRef, readingFooter, children,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -86,8 +89,8 @@ export function DetailPane({
   useEffect(() => {
     const aside = asideRef.current;
     const active = typeof document === "undefined" ? null : document.activeElement;
-    openerRef.current = active instanceof HTMLElement && aside !== null && !aside.contains(active)
-      ? active : null;
+    openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active)
+      ? active : null);
     headingRef.current?.focus({ preventScroll: true });
     return () => {
       if (typeof document === "undefined") return;

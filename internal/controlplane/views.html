@@ -92450,6 +92450,7 @@ sub,
 onExpand,
 onCollapse,
 onClose,
+returnFocusTo,
 back,
 bodyRef,
 readingFooter,
@@ -92460,7 +92461,7 @@ onCloseRef.current = onClose;
 let headingID2 = "dp-h-" + import_react23.default.useId().replace(/[^a-zA-Z0-9]/g, "");
 return (0, import_react23.useEffect)(() => {
 let aside = asideRef.current, active = typeof document > "u" ? null : document.activeElement;
-return openerRef.current = active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null, headingRef.current?.focus({ preventScroll: !0 }), () => {
+return openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null), headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
 resolveDialogReturnFocus({
 active: document.activeElement,
@@ -117765,7 +117766,6 @@ let across = joined.indexOf(query);
 return across !== -1 && across < prefixLength ? start + across : -1;
 }
 
-var defaultOutputTitle = "Baseline check output";
 function workspaceAfterDiscard(workspace, attempt) {
 if (workspace === null) return null;
 if ("repair_id" in attempt)
@@ -117786,7 +117786,7 @@ opID,
 loading: !1,
 pages: [],
 nextCursor: void 0,
-startCursor: void 0,
+selection: void 0,
 capturedBytes: 0,
 droppedBytes: 0,
 error: null
@@ -117900,43 +117900,47 @@ return runAction(
 () => "Baseline check started."
 );
 }
-async function readOutput(opID, startCursor, append) {
-let current = shownOutput();
-if (!host.canAct() || current?.opID !== opID) return;
+function readOutput(selection, append = !1) {
+let evidence = state.evidence;
+if (!host.canAct() || evidence?.kind !== "output") return !1;
+let current = evidence.output;
 stopReadingOutput();
 let controller = new AbortController();
 outputRead = controller;
-let cursor = append ? current.nextCursor : startCursor;
-state.evidence = { kind: "output", output: {
+let cursor = append ? current.nextCursor : selection?.kind === "test" ? selection.cursor : void 0, output2 = evidence.output = {
 ...current,
 loading: !0,
 error: null,
 pages: append ? current.pages : [],
 nextCursor: cursor,
-startCursor,
+selection,
 capturedBytes: append ? current.capturedBytes : 0,
 droppedBytes: append ? current.droppedBytes : 0
-} }, host.render();
+};
+return host.render(), readOutputPages(output2, cursor, controller), !0;
+}
+async function readOutputPages(output2, cursor, controller) {
+let wholeLog = output2.selection?.kind !== "test";
 do {
 let result = await host.request(
 "read_check_output",
-cursor === void 0 ? { op_id: opID } : { cursor },
+cursor === void 0 ? { op_id: output2.opID } : { cursor },
 controller.signal
-), shown = shownOutput();
-if (controller.signal.aborted || shown?.opID !== opID) return;
+);
+if (controller.signal.aborted || shownOutput() !== output2) return;
 if (!result.ok) {
-shown.loading = !1, shown.error = { status: result.status, message: result.message }, host.render();
+output2.loading = !1, output2.error = { status: result.status, message: result.message }, host.render();
 break;
 }
-cursor = result.result.next_cursor, shown.pages = appendCheckOutput(shown.pages, result.result.text), shown.nextCursor = cursor, shown.capturedBytes = result.result.captured_bytes, shown.droppedBytes = result.result.dropped_bytes, shown.loading = cursor !== void 0 && startCursor === void 0, host.render();
-} while (cursor !== void 0 && startCursor === void 0);
+cursor = result.result.next_cursor, output2.pages = appendCheckOutput(output2.pages, result.result.text), output2.nextCursor = cursor, output2.capturedBytes = result.result.captured_bytes, output2.droppedBytes = result.result.dropped_bytes, output2.loading = cursor !== void 0 && wholeLog, host.render();
+} while (cursor !== void 0 && wholeLog);
 outputRead === controller && (outputRead = void 0);
 }
 function stopReadingOutput() {
 outputRead?.abort(), outputRead = void 0;
 }
-function openOutput(opID, title = defaultOutputTitle) {
-host.canAct() && (showEvidence({ kind: "output", output: newOutput(opID, title) }), readOutput(opID, void 0, !1));
+function openOutput(opID, title, opener) {
+host.canAct() && (showEvidence({ kind: "output", output: newOutput(opID, title), opener }), readOutput(void 0));
 }
 async function loadBaselineFailures() {
 let output2 = shownOutput(), failures = output2?.failures;
@@ -117947,20 +117951,24 @@ let result = await host.request("get_baseline_test_failures", cursor === void 0 
 shownOutput()?.failures === failures && (failures.loading = !1, result.ok ? failures.page = {
 ...result.result,
 failures: [...failures.page?.failures ?? [], ...result.result.failures]
-} : failures.error = result.message, host.render(), result.ok && failures.page?.failures.length === 0 && readOutput(opID, void 0, !1));
+} : failures.error = result.message, host.render(), result.ok && failures.page?.failures.length === 0 && readOutput(void 0));
 }
-function openBaselineOutput(opID, title) {
+function openBaselineOutput(opID, title, opener) {
 if (!host.canAct()) return;
 let output2 = newOutput(opID, title);
-output2.failures = { page: null, loading: !1, error: null }, showEvidence({ kind: "output", output: output2 }), loadBaselineFailures();
+output2.failures = { page: null, loading: !1, error: null }, showEvidence({ kind: "output", output: output2, opener }), loadBaselineFailures();
 }
-function readOutputFromFailure(cursor) {
-let output2 = shownOutput();
-output2 !== void 0 && readOutput(output2.opID, cursor, !1);
+function readOutputFromFailure(failure2, cursor) {
+return readOutput({ kind: "test", test: failure2.test, package: failure2.package, cursor });
 }
 function readFullOutput() {
-let output2 = shownOutput();
-output2 !== void 0 && readOutput(output2.opID, void 0, !1);
+return readOutput({ kind: "full" });
+}
+function returnToBaselineFailures() {
+let evidence = state.evidence;
+if (evidence?.kind !== "output") return;
+let { opID, title, failures } = evidence.output;
+stopReadingOutput(), evidence.output = { ...newOutput(opID, title), failures }, host.render();
 }
 function openImportFile(opID, path) {
 showEvidence({ kind: "import_file", opID, path });
@@ -118063,7 +118071,7 @@ output2?.source !== void 0 && (sourceRead?.abort(), sourceRead = void 0, delete 
 }
 function loadMoreOutput() {
 let output2 = shownOutput();
-output2 === void 0 || output2.loading || output2.nextCursor === void 0 && output2.error === null || readOutput(output2.opID, output2.startCursor, !0);
+output2 === void 0 || output2.loading || output2.nextCursor === void 0 && output2.error === null || readOutput(output2.selection, !0);
 }
 function startTestRepair(commit) {
 return runAction(
@@ -118235,6 +118243,10 @@ state.diff.subjectID !== null && readCandidateDiffPage(state.diff.kind, state.di
 }
 return {
 state,
+// Opening a result replaces the pane's local focus even for the same check.
+get evidenceVersion() {
+return evidenceSeq;
+},
 resetSession,
 closeEvidence,
 isOutputOpen,
@@ -118254,7 +118266,7 @@ runBaseline,
 rerunBaseline,
 openOutput,
 openBaselineOutput,
-stopReadingOutput,
+returnToBaselineFailures,
 loadBaselineFailures,
 readOutputFromFailure,
 readFullOutput,
@@ -119678,7 +119690,7 @@ onLoadMore,
 onReadFullOutput,
 viewSource
 }) {
-let { pages, startCursor, loading, error: error62, droppedBytes, nextCursor } = output2, atTest = startCursor !== void 0, missing = error62?.status === 404, complete = !atTest && nextCursor === void 0 && error62 === null && !loading;
+let { pages, selection, loading, error: error62, droppedBytes, nextCursor } = output2, cursor = selection?.kind === "test" ? selection.cursor : void 0, atTest = cursor !== void 0, missing = error62?.status === 404, complete = !atTest && nextCursor === void 0 && error62 === null && !loading;
 return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(import_jsx_runtime55.Fragment, { children: [
 baseline?.diagnostic === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("div", { className: "check-output-diagnostic", children: /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("pre", { className: "adoption-output-pre", tabIndex: 0, children: baseline.diagnostic }) }),
 atTest ? /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "check-output-context", children: [
@@ -119701,14 +119713,15 @@ LoadedOutput,
 pages,
 loading,
 complete,
+disabled,
 onReadFullOutput: atTest ? onReadFullOutput : void 0
 },
-startCursor ?? "full"
+cursor ?? "full"
 ) : !loading && error62 === null && baseline?.diagnostic === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("p", { className: "adoption-baseline-copy", children: "This check saved no output." }) : null,
 atTest && nextCursor !== void 0 && error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("div", { className: "adoption-actions check-output-pagination", children: /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Button, { variant: "secondary", disabled: disabled || loading, onClick: onLoadMore, children: "Load more output" }) }) : null
 ] });
 }
-function LoadedOutput({ pages, complete, loading, onReadFullOutput }) {
+function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }) {
 let [findOpen, setFindOpen] = (0, import_react33.useState)(!1), [query, setQuery] = (0, import_react33.useState)(""), [searchFrom, setSearchFrom] = (0, import_react33.useState)({ page: 0, offset: 0 }), [match, setMatch] = (0, import_react33.useState)(), [copyStatus2, setCopyStatus] = (0, import_react33.useState)(""), searchInput = (0, import_react33.useRef)(null), focusSearch = (0, import_react33.useRef)(!1), output2 = (0, import_react33.useRef)(null);
 (0, import_react33.useEffect)(() => {
 if (query === "" || loading) return;
@@ -119754,7 +119767,7 @@ complete ? "saved" : "loaded",
 complete ? "saved" : "loaded",
 " output"
 ] }),
-onReadFullOutput === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(DropdownItem, { onSelect: onReadFullOutput, children: "Read log from start" })
+onReadFullOutput === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(DropdownItem, { disabled, onSelect: onReadFullOutput, children: "Read log from start" })
 ]
 }
 ) }),
@@ -120016,7 +120029,7 @@ Button,
 variant: recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost",
 disabled,
 "aria-pressed": outputOpen || void 0,
-onClick: () => openCheckOutput(baseline.op_id, outputPaneTitle),
+onClick: (event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget),
 children: outputButtonLabel
 }
 ) : null;
@@ -120245,7 +120258,7 @@ Button,
 {
 variant: "secondary",
 "aria-pressed": outputOpen || void 0,
-onClick: () => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output"),
+onClick: (event) => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output", event.currentTarget),
 children: "View check output"
 }
 ),
@@ -120433,6 +120446,7 @@ children: [
 }
 function BaselineOutputPane({
 output: output2,
+opener,
 baselineEvidence,
 disabled,
 onClose,
@@ -120440,35 +120454,48 @@ onLoadMore,
 onLoadFailures,
 onReadFailure,
 onReadFullOutput,
-onLeaveOutput,
+onReturnToResults,
 onViewSource,
 onReturnToOutput
 }) {
-let [expanded, setExpanded] = (0, import_react35.useState)(!1), [selection, setSelection] = (0, import_react35.useState)(), [returned, setReturned] = (0, import_react35.useState)(), log = (0, import_react35.useRef)(null), body = (0, import_react35.useRef)(null), back = (0, import_react35.useRef)(null), listPosition = (0, import_react35.useRef)(null), sourcePosition = (0, import_react35.useRef)(null), fullLogOpener = (0, import_react35.useRef)(null), pendingFocus = (0, import_react35.useRef)(null), showingSource = output2.source !== void 0, index2 = output2.failures, hasList = index2 !== void 0 && (index2.page === null || index2.page.failures.length > 0 || index2.error !== null), showingLog = !hasList || selection !== void 0, selectedTest = selection?.kind === "test" ? selection.failure : void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
+let [expanded, setExpanded] = (0, import_react35.useState)(!1), [returned, setReturned] = (0, import_react35.useState)(), log = (0, import_react35.useRef)(null), body = (0, import_react35.useRef)(null), back = (0, import_react35.useRef)(null), listPosition = (0, import_react35.useRef)(null), sourcePosition = (0, import_react35.useRef)(null), fullLogOpener = (0, import_react35.useRef)(null), pendingFocus = (0, import_react35.useRef)(null), showingSource = output2.source !== void 0, selection = output2.selection, index2 = output2.failures, hasList = index2 !== void 0 && (index2.page === null || index2.page.failures.length > 0 || index2.error !== null), showingLog = !hasList || selection !== void 0, selectedTest = selection?.kind === "test" ? selection : void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 baselineEvidence.earlier ? "Earlier check \xB7 commit" : "Checked commit",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { title: baselineEvidence.commit, children: shortCommit(baselineEvidence.commit) })
 ] });
 (0, import_react35.useLayoutEffect)(() => {
-if (body.current === null) return;
+let viewport = body.current;
+if (viewport === null) return;
 if (showingSource) {
-body.current.scrollTop = 0, back.current?.focus({ preventScroll: !0 });
+viewport.scrollTop = 0, back.current?.focus({ preventScroll: !0 });
 return;
 }
 let focus2 = sourcePosition.current ?? pendingFocus.current;
-sourcePosition.current = null, pendingFocus.current = null, focus2 === "log" ? (body.current.scrollTop = 0, log.current?.focus({ preventScroll: !0 })) : focus2 !== null && (body.current.scrollTop = focus2.scrollTop, (focus2.opener.isConnected ? focus2.opener : fullLogOpener.current)?.focus({ preventScroll: !0 }));
+if (sourcePosition.current = null, pendingFocus.current = null, focus2 === "log")
+viewport.scrollTop = 0, log.current?.focus({ preventScroll: !0 });
+else if (focus2 !== null) {
+viewport.scrollTop = focus2.scrollTop;
+let target = focus2.opener.isConnected ? focus2.opener : fullLogOpener.current;
+if (target?.focus({ preventScroll: !0 }), target !== null && viewport.clientWidth !== focus2.width) {
+let bounds = target.getBoundingClientRect(), visible = viewport.getBoundingClientRect();
+bounds.top < visible.top ? viewport.scrollTop -= visible.top - bounds.top : bounds.bottom > visible.bottom && (viewport.scrollTop += bounds.bottom - visible.bottom);
+}
+}
 }, [showingSource, showingLog, selection]);
 let navigateBack = showingSource ? onReturnToOutput : selection === void 0 ? void 0 : () => {
-onLeaveOutput(), pendingFocus.current = listPosition.current, listPosition.current = null, setSelection(void 0);
+pendingFocus.current = listPosition.current, listPosition.current = null, onReturnToResults();
 }, title = showingSource ? "Test source" : selectedTest?.test ?? (selection?.kind === "full" ? "Full check log" : output2.title), packageName = showingSource ? output2.source?.package : selectedTest?.package, subtitle = packageName === void 0 && checkedCommit === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 packageName === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("span", { className: "check-output-package", children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(CodeIdentifier, { value: packageName }) }),
 checkedCommit
 ] });
 function openFullLog() {
-pendingFocus.current = "log", setSelection({ kind: "full" }), onReadFullOutput();
+return onReadFullOutput() ? (pendingFocus.current = "log", !0) : !1;
 }
-function openSource(failure2, opener) {
-sourcePosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener }, onViewSource(failure2);
+function evidencePosition(control) {
+return { scrollTop: body.current?.scrollTop ?? 0, width: body.current?.clientWidth ?? 0, opener: control };
+}
+function openSource(failure2, opener2) {
+sourcePosition.current = evidencePosition(opener2), onViewSource(failure2);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("div", { "data-baseline-output": !0, children: /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(
 DetailPane,
@@ -120480,6 +120507,7 @@ returnTo: showingSource && showingLog ? "test log" : "results",
 onExpand: expanded ? void 0 : () => setExpanded(!0),
 onCollapse: expanded ? () => setExpanded(!1) : void 0,
 onClose,
+returnFocusTo: opener,
 back: navigateBack === void 0 ? void 0 : { onClick: navigateBack, ref: back },
 bodyRef: body,
 readingFooter: { leading: hasList ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
@@ -120490,7 +120518,7 @@ ref: fullLogOpener,
 variant: "text",
 disabled,
 onClick: (event) => {
-listPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener: event.currentTarget }, openFullLog();
+openFullLog() && (listPosition.current = evidencePosition(event.currentTarget));
 },
 children: "Full check log"
 }
@@ -120522,7 +120550,7 @@ baseline: baselineEvidence,
 disabled,
 onLoadMore,
 onReadFullOutput: openFullLog,
-viewSource: selectedTest === void 0 ? void 0 : (opener) => openSource(selectedTest, opener)
+viewSource: selectedTest === void 0 ? void 0 : (opener2) => openSource(selectedTest, opener2)
 }
 ) : null
 }
@@ -120534,11 +120562,11 @@ evidence: index2,
 disabled,
 returned,
 onLoad: onLoadFailures,
-onRead: (failure2, cursor, opener) => {
-setReturned(failure2), listPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener }, pendingFocus.current = "log", setSelection({ kind: "test", failure: failure2 }), onReadFailure(cursor);
+onRead: (failure2, cursor, opener2) => {
+onReadFailure(failure2, cursor) && (setReturned(failure2), listPosition.current = evidencePosition(opener2), pendingFocus.current = "log");
 },
-onSource: (failure2, opener) => {
-setReturned(failure2), openSource(failure2, opener);
+onSource: (failure2, opener2) => {
+setReturned(failure2), openSource(failure2, opener2);
 }
 }
 ) })
@@ -122437,7 +122465,7 @@ LinkButton,
 {
 variant: "text",
 disabled,
-onClick: () => onOpenOutput(check2.op_id, outputTitle),
+onClick: (event) => onOpenOutput(check2.op_id, outputTitle, event.currentTarget),
 children: outputButtonLabel
 }
 ) }) : null
@@ -122516,7 +122544,11 @@ Button,
 {
 variant: "secondary",
 disabled,
-onClick: () => onOpenBaselineOutput(startingCheck.op_id, underway ? "Baseline tests failed" : "Original baseline failed"),
+onClick: (event) => onOpenBaselineOutput(
+startingCheck.op_id,
+underway ? "Baseline tests failed" : "Original baseline failed",
+event.currentTarget
+),
 children: underway ? "View test results" : "View starting test results"
 }
 ),
@@ -127030,6 +127062,7 @@ evidence?.kind === "output" ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(
 BaselineOutputPane,
 {
 output: evidence.output,
+opener: evidence.opener,
 baselineEvidence: baselineEvidenceForOperation(evidence.output.opID, workspace.adoption, workspace.test_repair),
 disabled,
 onClose: adoption.closeEvidence,
@@ -127037,11 +127070,11 @@ onLoadMore: adoption.loadMoreOutput,
 onLoadFailures: () => void adoption.loadBaselineFailures(),
 onReadFailure: adoption.readOutputFromFailure,
 onReadFullOutput: adoption.readFullOutput,
-onLeaveOutput: adoption.stopReadingOutput,
+onReturnToResults: adoption.returnToBaselineFailures,
 onViewSource: (failure2) => void adoption.viewBaselineSource(failure2),
 onReturnToOutput: adoption.returnToBaselineOutput
 },
-evidence.output.opID
+adoption.evidenceVersion
 ) : null,
 evidence?.kind === "repair_file" ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(
 RepairFilePane,
@@ -127831,7 +127864,7 @@ LinkButton,
 {
 variant: "text",
 disabled,
-onClick: () => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed"),
+onClick: (event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget),
 children: "View earlier test results"
 }
 ) : null,
@@ -127891,7 +127924,7 @@ LinkButton,
 {
 variant: "text",
 disabled,
-onClick: () => onOpenStartingOutput(earlierStartingCheck.op_id, "Original baseline failed"),
+onClick: (event) => onOpenStartingOutput(earlierStartingCheck.op_id, "Original baseline failed", event.currentTarget),
 children: "View starting test results"
 }
 ),
@@ -130863,7 +130896,7 @@ onDiscard: (repairID) => void adoption.discardTestRepair(repairID),
 onConfirmChange: adoption.setRepairConfirmed,
 onOpenDiff: adoption.openRepairDiff,
 onOpenFile: adoption.openRepairFile,
-onOpenOutput: (opID, title) => adoption.openOutput(opID, title),
+onOpenOutput: adoption.openOutput,
 onOpenBaselineOutput: adoption.openBaselineOutput,
 onRefresh
 }
@@ -130897,7 +130930,7 @@ onDiscardCleanup: (cleanupID) => void adoption.discardLegacyCleanup(cleanupID),
 onConfirmChange: adoption.setCleanupConfirmed,
 onOpenCleanupDiff: adoption.openCleanupDiff,
 onOpenCleanupSource: (selected, baseCommit) => void adoption.openCleanupSource(selected, baseCommit),
-onOpenOutput: (opID, title) => adoption.openOutput(opID, title),
+onOpenOutput: adoption.openOutput,
 onOpenStoryReport: (runID) => void adoption.openCleanupStoryReport(runID),
 onRetryArchitect,
 onNavigate,
@@ -130927,7 +130960,7 @@ inFeatureBrief: options?.inFeatureBrief,
 onRunBaseline: (commit) => void adoption.runBaseline(commit),
 onRerunBaseline: (opID) => void adoption.rerunBaseline(opID),
 onStartRepair: (commit) => void adoption.startTestRepair(commit),
-onOpenOutput: (opID, title) => adoption.openOutput(opID, title),
+onOpenOutput: adoption.openOutput,
 onOpenBaselineOutput: repairShowsCurrentOutput ? void 0 : adoption.openBaselineOutput,
 onRefresh: adoption.recheckRepositoryFindings,
 renderFindingFiles: (files) => /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
@@ -130950,7 +130983,7 @@ LinkButton,
 variant: "text",
 disabled,
 "aria-pressed": adoption.isOutputOpen(previous.op_id),
-onClick: () => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed"),
+onClick: (event) => adoption.openBaselineOutput(previous.op_id, "Earlier baseline tests failed", event.currentTarget),
 children: "View earlier test results"
 }
 ) : null

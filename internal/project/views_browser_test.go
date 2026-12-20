@@ -464,7 +464,9 @@ rl.once("line", async (line) => {
   if (!passing) {
     for (const [index, pkg] of (unnamed ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
       for (let item = 0; item < 11; item++) {
-        const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item;
+        const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item +
+          "/when_the_order_has_several_shipments_in_different_warehouses" +
+          "/and_the_worker_updates_the_requested_shipping_address";
         const failure = { package: "example.com/orders/" + pkg, test };
         if (item !== 0 || index !== 0) failure.output_offset = Buffer.byteLength(output);
         failures.push(failure);

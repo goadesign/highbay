@@ -41,13 +41,21 @@ export interface BaselineOutputState {
   loading: boolean;
   pages: readonly CheckLogSection[];
   nextCursor: string | undefined;
-  startCursor: string | undefined;
+  selection: BaselineLogSelection | undefined;
   capturedBytes: number;
   droppedBytes: number;
   error: { status: number; message: string } | null;
   failures?: BaselineFailureList;
   source?: BaselineSourceRead;
 }
+
+// BaselineLogSelection identifies the bytes requested from the saved check.
+export type BaselineLogSelection =
+  | { kind: "full" }
+  | { kind: "test"; test: string; package: string; cursor: string };
+
+// OpenCheckOutput names the check and the button that owns the return focus.
+export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonElement) => void;
 
 // BaselineEvidence identifies the check that produced the open log or source.
 export interface BaselineEvidence {

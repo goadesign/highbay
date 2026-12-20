@@ -18,8 +18,9 @@ interface CheckOutputLogProps {
 export function CheckOutputLog({
   output, baseline, disabled, onLoadMore, onReadFullOutput, viewSource,
 }: CheckOutputLogProps) {
-  const { pages, startCursor, loading, error, droppedBytes, nextCursor } = output;
-  const atTest = startCursor !== undefined;
+  const { pages, selection, loading, error, droppedBytes, nextCursor } = output;
+  const cursor = selection?.kind === "test" ? selection.cursor : undefined;
+  const atTest = cursor !== undefined;
   const missing = error?.status === 404;
   const complete = !atTest && nextCursor === undefined && error === null && !loading;
   return (
@@ -52,7 +53,7 @@ export function CheckOutputLog({
       )}
       {loading ? <p role="status" className="adoption-output-meta">Reading saved output…</p> : null}
       {pages.length > 0 ? (
-        <LoadedOutput key={startCursor ?? "full"} pages={pages} loading={loading} complete={complete}
+        <LoadedOutput key={cursor ?? "full"} pages={pages} loading={loading} complete={complete} disabled={disabled}
           onReadFullOutput={atTest ? onReadFullOutput : undefined} />
       ) : !loading && error === null && baseline?.diagnostic === undefined ? (
         <p className="adoption-baseline-copy">This check saved no output.</p>
@@ -68,10 +69,11 @@ export function CheckOutputLog({
 
 // LoadedOutput keeps one scrollable log and lets the browser skip offscreen
 // layout. Find scans all received sections and Copy reads them in order.
-function LoadedOutput({ pages, complete, loading, onReadFullOutput }: {
+function LoadedOutput({ pages, complete, loading, disabled, onReadFullOutput }: {
   pages: readonly CheckLogSection[];
   complete: boolean;
   loading: boolean;
+  disabled: boolean;
   onReadFullOutput?: () => void;
 }) {
   const [findOpen, setFindOpen] = useState(false);
@@ -133,7 +135,7 @@ function LoadedOutput({ pages, complete, loading, onReadFullOutput }: {
             <Icon name="copy" /> Copy {complete ? "saved" : "loaded"} output
           </DropdownItem>
           {onReadFullOutput === undefined ? null : (
-            <DropdownItem onSelect={onReadFullOutput}>Read log from start</DropdownItem>
+            <DropdownItem disabled={disabled} onSelect={onReadFullOutput}>Read log from start</DropdownItem>
           )}
         </DropdownMenu>
       </div>
