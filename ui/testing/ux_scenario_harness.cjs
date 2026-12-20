@@ -4383,6 +4383,8 @@ async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, capt
         throw new Error(`proposal arrival moved Build focus, scroll, or detail at ${[viewports[0], phone][i].name}: ${JSON.stringify({before: before[i], after})}`);
       }
     }
+    // Read each tab's recorded motion while it is the visible tab.
+    await activate(tab);
     const effects = await evaluate(tab, "window.__workspaceMotion");
     const expected = { stage: 150, "build-membership-position": 200 };
     const incorrect = Object.entries(expected).filter(([name, duration]) => {
@@ -4396,6 +4398,7 @@ async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, capt
     const reveal = await evaluate(tab, "window.__buildProposalReveal");
     assertRevealAfterSlide(reveal?.card, expected["build-membership-position"], "the first proposal card");
     assertRevealAfterSlide(reveal?.heading, expected["build-membership-position"], "the first proposal heading");
+    await activate(reducedTab);
     const reduced = await evaluate(reducedTab, `(() => {
       const style = getComputedStyle(document.querySelector("main"));
       const items = document.querySelectorAll(".build-waiting h2, .build-waiting .build-proposal-card");
@@ -6599,6 +6602,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const reducedBefore = await evaluate(reducedBuildReader, testerActivityOffset);
       const activityBounds = `document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")
         ?.getBoundingClientRect().toJSON()`;
+      // Measure each reader while it is the visible tab, as after the Builders
+      // finish: a background tab's renderer can wait longer than a step allows.
+      // The Builders still finish while both readers are in the background.
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       const activityBefore = await evaluate(activityReader, activityBounds);
       if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-before-builders-finish.png"));
       await dt.send("Target.activateTarget", { targetId: tab.targetId });
@@ -6606,6 +6613,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
         return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
       });
+      const buildAddress = await evaluate(tab, "location.href");
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       await waitForRenderedVersion(activityReader, origin, "workers finished in the background");
       const activityAfter = await evaluate(activityReader, activityBounds);
@@ -6626,7 +6634,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (typeof reducedBefore !== "number" || typeof reducedAfter !== "number" || reducedBefore !== reducedAfter) {
         throw new Error(`build-turn-pause: finishing the Builder moved the Tester's earlier row: ${reducedBefore} → ${reducedAfter}`);
       }
-      await navigate(reducedBuildReader, await evaluate(tab, "location.href"));
+      await navigate(reducedBuildReader, buildAddress);
       await waitForRenderedVersion(reducedBuildReader, origin, "completed workers in the phone Build reader");
       await observeWorkspaceMotion(reducedBuildReader);
       await dt.send("Target.activateTarget", { targetId: tab.targetId });
