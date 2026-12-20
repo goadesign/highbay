@@ -277,9 +277,6 @@ export function NeedsYouTray({
                     const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
 
                     if (req.kind === "error" || req.kind === "first_turn_without_tools") {
-                      const detail = req.kind === "error" && role?.activity !== undefined && role.activity !== ""
-                        ? role.activity
-                        : req.summary;
                       return (
                         <li key={itemKey} className="needs-you-tray-item" data-kind="error">
                           <div className="needs-you-tray-meta">
@@ -287,7 +284,7 @@ export function NeedsYouTray({
                             <strong>{name}</strong>
                             <Badge variant="warning">{agentRequestLabels[req.kind]}</Badge>
                           </div>
-                          <p className="needs-you-tray-detail">{detail}</p>
+                          <p className="needs-you-tray-detail">{req.summary}</p>
                           <div className="needs-you-tray-actions">
                             <Button
                               variant="secondary"

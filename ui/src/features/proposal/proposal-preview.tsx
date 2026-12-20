@@ -189,8 +189,7 @@ export function ProposalPreview({
                 </div>
                 <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
                   address={designAddress} onNavigate={onNavigate}
-                  diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
-                  dimUnhighlighted />
+                  diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)} />
               </aside>}
               {architectWork}
             </>

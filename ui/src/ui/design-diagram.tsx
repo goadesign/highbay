@@ -1,7 +1,7 @@
 // The workspace uses one viewer for proposal, flow, and project diagrams,
 // paired with the DDD 4-corner collision-avoiding selection card, fullscreen
 // maximize/restore, readable sequence sizing, and dynamic SVG legend.
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ModelViewer, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
 import type { Outcome } from "../transport";
@@ -11,12 +11,13 @@ import {
   type DiagramSnapshot, type DiffMarkKind,
 } from "./diagram-card";
 import {
-  C4_MIN_READABLE_SCALE, SEQUENCE_FIXED_SCALE, computeCenteredZoomLayout,
-  computeDiagramFit, computeResizedDiagramState, type DiagramViewportLayout,
+  SEQUENCE_FIXED_SCALE, computeCenteredZoomLayout,
+  computeDiagramFit, computeResizedDiagramState, readingZoomAnchor, smallestDiagramLabel,
+  type DiagramViewportLayout, type DiagramZoomAnchor,
 } from "./diagram-layout";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
-import { Button } from "./primitives";
+import { Button, LinkButton } from "./primitives";
 
 export { computeCenteredZoomLayout, computeDiagramFit, computeResizedDiagramState };
 
@@ -28,7 +29,7 @@ type ExportView = Operations["export_agreed_design_view"];
 export type AgreedDiagramExport = (input: ExportView["request"]) => Promise<Outcome<ExportView["result"]>>;
 
 interface DesignDiagramProps extends Pick<ModelViewerProps,
-  "presentation" | "highlightedKeys" | "dimUnhighlighted" | "diffMarks" | "proposed"> {
+  "presentation" | "highlightedKeys" | "diffMarks" | "proposed"> {
   scope: string;
   viewKey: string;
   embedded?: boolean;
@@ -96,6 +97,7 @@ const ROLE_SILHOUETTES: Readonly<Record<RoleShape, string>> = {
 };
 
 const READABLE_TEXT_FLOOR = 6;
+const READABLE_LABEL_SIZE = 12;
 
 // DesignDiagram fits the named scope on entry and keeps its chosen form as
 // the person pans, zooms, maximizes, or selects a part of the design.
@@ -116,13 +118,11 @@ function FittedDiagram({
   const maximizeButton = useRef<HTMLButtonElement | null>(null);
   const panned = useRef(false);
   const userZoomed = useRef(false);
-  const [mode, setMode] = useState<"fit" | "compact" | "details">(
-    arrangement?.editing ? "details" : embedded ? "compact" : "fit",
-  );
+  const [fullDetails, setFullDetails] = useState(true);
   const [maximized, setMaximized] = useState(false);
   const maximizePresence = usePresence(maximized, backdrop);
   const [ready, setReady] = useState(false);
-  const [smallNames, setSmallNames] = useState(false);
+  const [smallLabels, setSmallLabels] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -159,8 +159,10 @@ function FittedDiagram({
   const stream = selectedKey === undefined ? undefined : snapshot.pulse_streams?.find((item) => item.key === selectedKey);
   const pool = selectedKey === undefined ? undefined : snapshot.pulse_pools?.find((item) => item.key === selectedKey);
   const sequence = props.presentation === "sequence";
-  const compact = mode === "compact";
   const effectiveEmbedded = embedded && !maximized;
+  const compact = !arrangement?.editing && (effectiveEmbedded || !fullDetails);
+  const fitWhole = !effectiveEmbedded;
+  const readableLabelSize = effectiveEmbedded ? READABLE_TEXT_FLOOR : READABLE_LABEL_SIZE;
   const fullDiagram = !effectiveEmbedded && !sequence;
   const useArrangement = !sequence && !compact && arrangement !== undefined;
   const captureArrangement = useArrangement ? arrangement.onChange : undefined;
@@ -214,7 +216,6 @@ function FittedDiagram({
       setMaximized(false);
       if (embedded && !sequence) {
         setReady(false);
-        setMode("compact");
       }
       window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: true }));
     };
@@ -234,11 +235,11 @@ function FittedDiagram({
     if (stage === null || diagram === null) return;
     panned.current = false;
     userZoomed.current = false;
-    fitDiagramCentered(stage, scroller.current, diagram, { sequence, readable: mode === "details", insetRight: viewportInsetRight });
+    fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight });
     if (!effectiveEmbedded && cardSlot.current !== null) {
       placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
     }
-  }, [maximized, ready, sequence, mode, effectiveEmbedded]);
+  }, [maximized, ready, sequence, compact, effectiveEmbedded]);
 
   // A detail pane docked over the canvas (the review over Architecture)
   // shrinks the visible width: re-centre the fit in what remains, unless the
@@ -248,11 +249,37 @@ function FittedDiagram({
     const stage = host.current;
     const diagram = viewer.current;
     if (stage === null || diagram === null) return;
-    fitDiagramCentered(stage, scroller.current, diagram, { sequence, readable: mode === "details", insetRight: viewportInsetRight });
+    fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight });
     if (!effectiveEmbedded && cardSlot.current !== null) {
       placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
     }
-  }, [viewportInsetRight, ready, sequence, mode, effectiveEmbedded]);
+  }, [viewportInsetRight, ready, sequence, compact, effectiveEmbedded]);
+
+  const applyZoom = useCallback((factor: number, anchor?: DiagramZoomAnchor) => {
+    const stage = host.current;
+    if (stage === null || !zoomDiagramCentered(
+      stage, scroller.current, factor, panned.current, sequence, anchor, viewportInsetRight,
+    )) return false;
+    userZoomed.current = true;
+    setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize);
+    if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+    return true;
+  }, [sequence, readableLabelSize, effectiveEmbedded, viewportInsetRight]);
+
+  // Enlarge the labels in one step, keeping a visible selected item anchored
+  // when possible. Focus the existing return-to-fit control as the link hides.
+  const zoomToReadLabels = () => {
+    const stage = host.current;
+    if (stage === null) return;
+    const smallest = smallestDiagramLabel(stage);
+    if (smallest >= READABLE_LABEL_SIZE) return;
+    const startsSequence = sequence && !userZoomed.current && !panned.current;
+    const anchor = readingZoomAnchor(stage, viewportInsetRight, startsSequence);
+    // A tenth of a pixel leaves room for rounding in the browser's SVG scale.
+    if (applyZoom((READABLE_LABEL_SIZE + 0.1) / smallest, anchor)) {
+      stage.querySelector<HTMLButtonElement>(".mdl-zoom-whole")?.focus({ preventScroll: true });
+    }
+  };
 
   // Keep zooming in, zooming out, and Show the whole diagram centered on the
   // diagram's real bounding box instead of drifting off-center.
@@ -270,20 +297,13 @@ function FittedDiagram({
       }
     };
     const clearDrag = () => { dragOrigin = null; };
-    const applyZoom = (factor: number, cursor?: { x: number; y: number }) => {
-      if (zoomDiagramCentered(stage, scroller.current, factor, panned.current, sequence, cursor, viewportInsetRight)) {
-        userZoomed.current = true;
-        if (compact || sequence) setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR));
-        if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
-      }
-    };
     const applyWhole = () => {
       const diagram = viewer.current;
       if (diagram === null) return;
       panned.current = false;
       userZoomed.current = false;
-      fitDiagramCentered(stage, scroller.current, diagram, { sequence, readable: false, fitWhole: true, insetRight: viewportInsetRight });
-      if (compact || sequence) setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR));
+      fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: true, insetRight: viewportInsetRight });
+      setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize);
       if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
     };
     const onClickCapture = (event: MouseEvent) => {
@@ -321,7 +341,7 @@ function FittedDiagram({
       const factor = event.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR;
       const rect = stage.getBoundingClientRect();
       applyZoom(factor, event.deltaY < 0
-        ? { x: event.clientX - rect.left, y: event.clientY - rect.top }
+        ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop, source: "wheel" }
         : undefined);
     };
     stage.addEventListener("pointerdown", onPointerDown, true);
@@ -340,7 +360,7 @@ function FittedDiagram({
       stage.removeEventListener("keydown", onKeyDownCapture, true);
       stage.removeEventListener("wheel", onWheelCapture, true);
     };
-  }, [sequence, compact, effectiveEmbedded, viewportInsetRight]);
+  }, [applyZoom, sequence, readableLabelSize, effectiveEmbedded, viewportInsetRight]);
 
   useEffect(() => {
     const stage = host.current;
@@ -367,39 +387,11 @@ function FittedDiagram({
             // Detached or headless SVG environments skip getBBox sizing.
           }
         }
-        if (sequence) {
-          // Wait one animation frame after --sequence-content-height updates layout
-          // before computing the readable initial sequence scale.
-          window.requestAnimationFrame(() => {
-            if (viewer.current !== null && host.current !== null) {
-              fitDiagramCentered(host.current, scroller.current, viewer.current, { sequence: true, readable: false, insetRight: viewportInsetRight });
-              setSmallNames(diagramNamesBelow(host.current, READABLE_TEXT_FLOOR));
-            }
-          });
-        } else {
-          if (mode === "fit") {
-            const canvas = readDiagramCanvas(stage);
-            if (canvas !== undefined) {
-              const pad = Math.min(36, canvas.width / 4, canvas.height / 4);
-              const whole = Math.min(
-                (canvas.width - 2 * pad) / canvas.box.width,
-                (canvas.height - 2 * pad) / canvas.box.height,
-              );
-              if (whole < C4_MIN_READABLE_SCALE) {
-                setMode("compact");
-                return;
-              }
-            }
-          }
-          fitDiagramCentered(stage, scroller.current, diagram, { sequence: false, readable: mode === "details", insetRight: viewportInsetRight });
-        }
-        if (mode === "fit" && !sequence && diagramNamesBelow(stage, 11.5)) {
-          setMode("compact");
-          return;
-        }
+        // Read the updated stage size and fit before the reader can zoom.
+        fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight });
         setReady(true);
       }
-      if (compact || sequence) setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR));
+      setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize);
       if (!effectiveEmbedded && cardSlot.current !== null) {
         placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
       }
@@ -408,7 +400,7 @@ function FittedDiagram({
     observer.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ["transform", "class"] });
     measure();
     return () => observer.disconnect();
-  }, [mode, sequence, snapshot.model_json, effectiveEmbedded, compact]);
+  }, [fitWhole, sequence, snapshot.model_json, effectiveEmbedded, compact, readableLabelSize]);
 
   // Refit or re-center the diagram bidirectionally whenever its container
   // resizes (desktop <-> phone transitions or split-pane drags), preserving any
@@ -433,12 +425,12 @@ function FittedDiagram({
         prevWidth,
         prevHeight,
         sequence,
-        readable: mode === "details",
+        fitWhole,
         userZoomed: userZoomed.current,
         hasPanned: panned.current,
         insetRight: viewportInsetRight,
       });
-      if (compact || sequence) setSmallNames(diagramNamesBelow(stage, READABLE_TEXT_FLOOR));
+      setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize);
       if (!effectiveEmbedded && cardSlot.current !== null) {
         placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
       }
@@ -461,7 +453,7 @@ function FittedDiagram({
       resizeObserver?.disconnect();
       window.removeEventListener("resize", scheduleResize);
     };
-  }, [ready, maximized, sequence, mode, compact, effectiveEmbedded, viewportInsetRight]);
+  }, [ready, maximized, sequence, fitWhole, compact, effectiveEmbedded, viewportInsetRight, readableLabelSize]);
 
   // Re-place the floating desktop card whenever selection changes or the viewport resizes.
   useEffect(() => {
@@ -553,7 +545,6 @@ function FittedDiagram({
     setMaximized(next);
     if (embedded && !sequence) {
       setReady(false);
-      setMode(next ? "fit" : "compact");
     }
     if (!next) {
       window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: true }));
@@ -581,7 +572,6 @@ function FittedDiagram({
       }}
     />
   ) : null;
-
   return (
     <>
       {maximizePresence.mounted ? (
@@ -600,6 +590,9 @@ function FittedDiagram({
         {effectiveEmbedded ? null : (
           <div className="ui-diagram-head">
             <figcaption>{scope}</figcaption>
+            {smallLabels ? <LinkButton variant="text" data-diagram-read onClick={zoomToReadLabels}>
+              Zoom to read labels
+            </LinkButton> : null}
             <div className="workspace-actions">
               {headerControls}
               {useArrangement && arrangement.editing ? (
@@ -610,7 +603,7 @@ function FittedDiagram({
               {sequence || arrangement?.editing ? null : (
                 <Button variant="ghost" aria-pressed={!compact} onClick={() => {
                   setReady(false);
-                  setMode(compact ? "details" : "compact");
+                  setFullDetails(compact);
                 }}>Full details</Button>
               )}
               <Button variant="ghost" disabled={!ready || exporting} onClick={() => void download()}>
@@ -640,9 +633,9 @@ function FittedDiagram({
             data-diagram-presentation={props.presentation}
           >
             <div className="ui-diagram-scroll" ref={scroller}>
-              <ModelViewer {...props} modelJson={snapshot.model_json} key={mode} ref={viewer} icons={false} nameOnly={compact}
+              <ModelViewer {...props} modelJson={snapshot.model_json} key={compact ? "names" : "details"} ref={viewer} icons={false} nameOnly={compact}
                 selectedKey={selectedKey ?? null} onSelect={(key) => select(key ?? undefined)}
-                minimumTextSize={compact || sequence ? READABLE_TEXT_FLOOR : undefined} minimumMarkedStrokeWidth={1.5}
+                minimumTextSize={effectiveEmbedded ? READABLE_TEXT_FLOOR : undefined} minimumMarkedStrokeWidth={1.5}
                 layoutJson={useArrangement ? arrangement.saved : undefined}
                 onSaveLayout={captureArrangement === undefined ? undefined : (view, layout) => {
                   captureArrangement(view, JSON.stringify(layout));
@@ -665,7 +658,7 @@ function FittedDiagram({
           {effectiveEmbedded ? null : selectionCard}
         </div>
         {legend !== undefined ? <DiagramLegend legend={legend} embedded={effectiveEmbedded} /> : null}
-        {(compact || sequence) && smallNames && !hasSelection ? <p className="model-scale-hint">Zoom or select to read names</p> : null}
+        {effectiveEmbedded && smallLabels && !hasSelection ? <p className="model-scale-hint">Zoom in to read the labels</p> : null}
         {exportError === null ? null : <p role="alert">{exportError}</p>}
         {effectiveEmbedded ? selectionCard : null}
       </figure>
@@ -775,14 +768,13 @@ function readCurrentTransform(drawing: SVGGraphicsElement) {
     curTy: transMatch !== null ? Number.parseFloat(transMatch[2]) || 0 : 0,
   };
 }
-
-// fitDiagramCentered centers both C4 and sequence diagrams on their real SVG
-// bounding box with readable typography bounds and horizontal scroll when wide.
+// fitDiagramCentered frames the real SVG bounds in an opened view or keeps a
+// scrollable, readable scale in an inline preview.
 function fitDiagramCentered(
   stage: HTMLElement,
   scroller: HTMLElement | null,
   diagram: ModelViewerHandle,
-  options: { sequence: boolean; readable: boolean; fitWhole?: boolean; insetRight?: number },
+  options: { sequence: boolean; fitWhole: boolean; insetRight?: number },
 ) {
   const canvas = readDiagramCanvas(stage);
   if (canvas === undefined) {
@@ -794,7 +786,6 @@ function fitDiagramCentered(
     width: canvas.width,
     height: canvas.height,
     sequence: options.sequence,
-    readable: options.readable,
     fitWhole: options.fitWhole,
     insetRight: options.insetRight,
   });
@@ -808,7 +799,7 @@ function refitDiagramOnResize(
     prevWidth: number;
     prevHeight: number;
     sequence: boolean;
-    readable: boolean;
+    fitWhole: boolean;
     userZoomed: boolean;
     hasPanned: boolean;
     insetRight?: number;
@@ -829,7 +820,7 @@ function refitDiagramOnResize(
     curScrollLeft: scroller?.scrollLeft ?? 0,
     curScrollTop: scroller?.scrollTop ?? 0,
     sequence: options.sequence,
-    readable: options.readable,
+    fitWhole: options.fitWhole,
     userZoomed: options.userZoomed,
     hasPanned: options.hasPanned,
     insetRight: options.insetRight,
@@ -847,7 +838,7 @@ function zoomDiagramCentered(
   factor: number,
   hasPanned: boolean,
   sequence: boolean,
-  cursor?: { x: number; y: number },
+  anchor?: DiagramZoomAnchor,
   insetRight = 0,
 ): boolean {
   const canvas = readDiagramCanvas(stage);
@@ -866,7 +857,7 @@ function zoomDiagramCentered(
     factor,
     hasPanned,
     sequence,
-    cursor,
+    anchor,
     insetRight,
   });
   if (layout === undefined) return false;
@@ -985,14 +976,4 @@ function diagramLegendData(
     edges: LEGEND_EDGES.filter((edge) => presentEdges.has(edge.tag)),
     marks: DIFF_MARK_META.map(({ mark }) => mark).filter((mark) => presentMarks.has(mark)),
   };
-}
-
-// diagramNamesBelow measures the actual text after Model has fitted the SVG.
-function diagramNamesBelow(stage: HTMLElement, size: number): boolean {
-  const labels = stage.querySelectorAll<SVGTextElement>('g.node text[data-field="name"]');
-  return Array.from(labels).some((label) => {
-    const glyph = label.querySelector("tspan") ?? label;
-    const transform = glyph.getScreenCTM();
-    return transform !== null && Number.parseFloat(getComputedStyle(glyph).fontSize) * Math.hypot(transform.c, transform.d) < size;
-  });
 }

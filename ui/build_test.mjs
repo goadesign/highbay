@@ -853,9 +853,13 @@ test("Activity keeps the Tester's recovery after acceptance tests are submitted"
     );
     if (state === "assigned") {
       assert.equal(buildWork.testerActivity, work[0].actor.value);
+      assert.equal(buildWork.testerReport, work[0].actor.value);
       assert.equal(backgroundWork.length, 0);
     } else {
-      assert.equal(buildWork.testerActivity, undefined);
+      // A Tester that submitted still owes work until its tests are accepted:
+      // Build keeps its actions, and its report stays in Activity.
+      assert.equal(buildWork.testerActivity, state === "reported" ? work[0].actor.value : undefined, state);
+      assert.equal(buildWork.testerReport, undefined, state);
       assert.equal(backgroundWork[0]?.work[0], work[0], state);
     }
   }
@@ -5829,11 +5833,17 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   // width without changing scale: the diagram pans left, never shrinks.
   // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
   const fitBox = { x: 0, y: 0, width: 400, height: 200 };
-  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, readable: false });
-  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, readable: false, insetRight: 432 });
+  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false });
+  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, insetRight: 432 });
   assert.equal(insetFit.scrollX, false);
   assert.equal(insetFit.scale, plainFit.scale);
   assert.equal(insetFit.tx, plainFit.tx - 216);
+  const wideBox = { x: 0, y: 0, width: 2400, height: 400 };
+  const fitBesideReview = computeDiagramFit({
+    box: wideBox, width: 1600, height: 800, sequence: false, fitWhole: true, insetRight: 432,
+  });
+  assert.ok(fitBesideReview.tx > 0 && fitBesideReview.tx + wideBox.width * fitBesideReview.scale <= 1600 - 432,
+    "the whole drawing fits in the space beside the review pane");
   const zoomParams = {
     box: fitBox, width: 1600, height: 800, curScale: 1, curTx: 600, curTy: 300,
     curScrollLeft: 0, curScrollTop: 0, factor: 1.5, hasPanned: false, sequence: false,
@@ -6360,14 +6370,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const panel = renderToStaticMarkup(React.createElement(ActivityDetails, {
     cards: [{ subjectID: "proposal", role: {
       handle: "guide-1", title: "Architect", steps: baseRole.progress.steps,
-      message: { text: "Please also check partial refunds", onOpen: () => {} },
+      message: { id: "#team:7", text: "Please also check partial refunds", onOpen: () => {} },
     } }],
     active: true,
     focusHandle: null,
     onFocusHandled: () => {},
   }));
-  assert.ok(panel.includes("Write service contracts") && panel.includes("Open in Project channel"));
-  assert.ok(panel.includes("Please also check partial refunds"), "Activity shows the latest message under the checklist");
+  assertAppearsBefore(panel, "Message in Project channel", "Write service contracts",
+    "Activity offers the channel action before the checklist");
+  assertAppearsBefore(panel, "Please also check partial refunds", "Write service contracts",
+    "The action's message excerpt appears beside it before the checklist");
 
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const stoppedArchitect = {
@@ -6386,6 +6398,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
     address: { kind: "change", id: "chg-updating" },
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
+    delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
     agents: { state: {} },
     disabled: false,
@@ -6393,7 +6406,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.match(stopped, /data-tone="stopped"/);
   assert.match(stopped, />Start</);
-  assert.doesNotMatch(stopped, /Applying your design update/);
+  assert.match(stopped, /class="activity-panel-line"><strong>Architect<\/strong> <span class="activity-panel-separator">·<\/span> Stopped/);
+  assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
 
   const firstRequest = "chg-first";
   const followingRequest = "chg-next";
@@ -6457,17 +6471,27 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
-  const renderProjectActivity = (work, roles = roster, open = false) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const renderProjectActivity = (work, roles = roster, open = false, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     stageAgents: [],
     observed: [{ subject: { type: "project", value: {} }, work }],
     workspace: {
       designing: [], merged: [], waiting: [],
       team: { roles, recent_messages: [], channel: "#team" },
     },
-    address: { kind: "project" },
+    address: { kind: "project" }, delivery,
     changes: [], serviceTitles: new Map(), agents: { state: { open, tab: "activity", terminal: null }, mergedMessages: () => [] },
     disabled: false, disconnected: false,
   }));
+  const finishedSkeptic = {
+    ...skepticRole, state: "waiting",
+    milestones: [{ kind: "review_submitted", status: "done", title: "Review submitted" }],
+  };
+  const finished = renderProjectActivity([{ actor: { type: "agent", value: {
+    handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
+  } } }], [finishedSkeptic], true);
+  assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
+  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished|Message in Project channel/,
+    "A saved review supplies the completed card's outcome without implying a channel post");
   for (const { states, first, order } of [
     {
       states: ["working", "working", "working"],
@@ -6520,13 +6544,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const reportedFixture = (report) => [{ actor: { type: "agent", value: {
     handle: reportedRole.handle, state: { type: "reported", value: { last_report: report } },
   } } }];
-  const renderReported = (work, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work }],
-    workspace: { designing: [], merged: [], waiting: [], team: { roles: [reportedRole], recent_messages: [], channel: "#team" } },
-    address: { kind: "project" }, delivery,
-    changes: [], serviceTitles: new Map(), agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
-    disabled: false, disconnected: false,
-  }));
   const reportedWork = reportedFixture(lastReport);
   const reportedActivity = renderProjectActivity(reportedWork, [reportedRole], true);
   assert.match(reportedActivity, /data-checklist-status="true">Last report [^<·]+</);
@@ -6535,18 +6552,30 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the checklist each say it once");
   assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
   assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
-  // A message the agent has not read is acknowledged beside the dated checklist.
-  const unreadToReported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }], recipient: { type: "one", value: reportedRole.handle } }],
-    [{ ...reportedRole, channel_read_seq: 4 }], "#team");
-  const acknowledged = renderReported(reportedWork, unreadToReported);
-  assert.match(acknowledged, /class="activity-panel-state"[^>]*>Sent · Waiting to be read</);
-  assert.match(acknowledged, /data-checklist-status="true">Last report [^<·]+</);
-  // A report without a checklist is one dated line, kept beside a delivery line.
+  // A report without a checklist is one dated line in the open card.
   const headlineWork = reportedFixture({ ...lastReport, steps: [] });
   assert.match(renderProjectActivity(headlineWork, [reportedRole], true),
     /class="activity-panel-state"[^>]*>Last report [^<·]+ · Updating the dependencies</);
-  assert.match(renderReported(headlineWork, unreadToReported),
-    /class="activity-panel-state"[^>]*>Sent · Waiting to be read<span>Last report [^<·]+ · Updating the dependencies<\/span>/);
+
+  // The collapsed row receives the real tracker. The open card shows the role's report.
+  const sentToReported = { ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }],
+    recipient: { type: "one", value: reportedRole.handle } };
+  for (const { role, work, phase, label } of [
+    { role: reportedRole, work: reportedWork, phase: "unread", label: "Message unread" },
+    { role: { ...reportedRole, state: "starting" }, work: [agentActivityFixture(reportedRole.handle, "starting")],
+      phase: "waking", label: "Message sent" },
+    { role: { ...reportedRole, channel_read_seq: undefined }, work: reportedWork,
+      phase: "read_unknown", label: "No read receipt" },
+    { role: { ...reportedRole, availability: "unknown" }, work: reportedWork,
+      phase: "offline", label: "No read receipt" },
+    { role: { ...reportedRole, state: "ended", availability: "stopped", has_terminal: false }, work: [],
+      phase: "offline", label: "Agent not running" },
+  ]) {
+    const delivery = conv.messageDeliveryStatus([sentToReported], [role], "#team");
+    assert.equal(delivery?.phase, phase);
+    const summary = renderProjectActivity(work, [role], false, delivery);
+    assert.match(summary, new RegExp('class="activity-panel-line"><strong>[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
+  }
 
   // The request overview dates the Architect's last report as Activity does,
   // on a laptop and in the phone summary.
@@ -9541,7 +9570,7 @@ test("Verify and Needs you offer the same current service startup action", () =>
       build: { target_progress: { phase, paused, service_startup: serviceStartup, verification } },
     }));
     const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
-      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification,
+      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification, services: [],
       onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
     }));
     assert.equal(tray.includes('id="highbay-needs-you-toggle"'), action !== undefined, progress.state);
@@ -9581,7 +9610,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   } } } };
   const html = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(html, /class="build-detail-note">Last report [^<·]+</, "the checklist's line names only its time");
   assert.doesNotMatch(html, /earlier/, "an assignment Highbay has not read yet is still this build's");
@@ -9590,14 +9619,14 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   testerActivity.state.value.last_report.steps = [];
   const headline = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(headline, /class="build-detail-note">Last report [^<·]+ · Checking what library members see</,
     "a report without steps names its headline");
   testerActivity.state.value.last_report.subject.value.assignment = "earlier";
   const earlier = renderToStaticMarkup(createElement(BuildDetailPane, {
     selectedRow: { kind: "tests", status: "active", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity,
+    testerStatus: { ready: false, label: "In progress" }, testerRole: tester, testerActivity, testerReport: testerActivity,
   }));
   assert.match(earlier, /Last report [^<·]+ for an earlier build assignment · Checking/,
     "only an assignment Highbay has read as ended is earlier");
@@ -10274,15 +10303,60 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const walkHtml = renderToStaticMarkup(React.createElement(WalkView, walkProps));
   assert.equal(walkHtml.includes("ui-split"), false, "WalkView does not mount an empty SplitPane when no diagram exists");
+  const diagramFlow = { ...simpleFlow, diagram_view_key: "checkout-sequence" };
+  const diagramSnapshot = {
+    ...walkProps.snapshot, flows: [diagramFlow], model_json: "{}", layout_json: "{}",
+    service_contracts: [], services_views: [{ view_key: "checkout-services" }],
+  };
+  const renderWalkDiagram = (position, flow = diagramFlow) => renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, position, flows: [flow], snapshot: { ...diagramSnapshot, flows: [flow] },
+  }));
+  const defaultDiagram = renderWalkDiagram(walkProps.position);
+  assert.ok(defaultDiagram.includes('data-diagram-presentation="sequence"'), "a fresh flow opens its evaluated sequence");
+  const explicitSystem = { ...walkProps.position, diagram: "system" };
+  assert.ok(renderWalkDiagram(explicitSystem).includes("Architecture · Services"), "the reader can choose the system diagram");
+  const noSequence = renderWalkDiagram({ ...walkProps.position, diagram: "sequence" }, simpleFlow);
+  assert.ok(noSequence.includes("Architecture · Services"));
+  assert.equal(noSequence.includes('aria-label="Diagram presentation"'), false, "no switch offers an unavailable sequence");
+  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  const walkAddress = { kind: "change", id: walkProps.changeID, proposal: { revision: "rev-1", walk: explicitSystem } };
+  const systemURL = workspaceURL(walkAddress);
+  assert.equal(addressFromURL(new URL(systemURL, "https://example.test").search).proposal.walk.diagram, "system");
+  const sequenceURL = systemURL.replace("diagram=system", "diagram=sequence");
+  assert.equal(addressFromURL(new URL(sequenceURL, "https://example.test").search).proposal.walk.diagram, "sequence");
+  const { designPath, startFlow } = bundleModule("src/domain/design-path.ts");
+  const mainTick = { flow_key: "checkout", tick_index: 0, steps: [] };
+  const exampleTick = { ...mainTick, branch_label: "payment_declined", example_key: "ex1" };
+  const branchTick = { ...mainTick, branch_label: "payment_declined" };
+  assert.equal(startFlow(branchFlow).path, undefined, "a generic link lets the evaluated flow choose its path");
+  assert.equal(designPath(branchFlow, [mainTick, exampleTick]).ticks[0], mainTick, "an evaluated main path opens before examples");
+  assert.equal(designPath(branchFlow, [exampleTick]).ticks[0], exampleTick, "an evaluated example opens when main is absent");
+  assert.equal(designPath({ ...branchFlow, examples: [] }, [branchTick]).ticks[0], branchTick,
+    "a flow with only an evaluated branch opens that branch");
+  assert.equal(designPath(branchFlow, [mainTick, exampleTick], { kind: "example", key: "ex1" }).ticks[0], exampleTick,
+    "a direct case link still opens that case when main is available");
+  assert.equal(designPath(branchFlow, [mainTick], { kind: "example", key: "missing" }), undefined,
+    "a direct link to an unavailable case stays unavailable");
   const duplicateWalkFlows = [{ ...simpleFlow, title: "Checkout", story: "Orders" },
     { ...simpleFlow, key: "retry", title: "Checkout", story: "Orders" }];
   const duplicateWalk = renderToStaticMarkup(React.createElement(WalkView, {
     ...walkProps, flows: duplicateWalkFlows, snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
   }));
   assert.match(duplicateWalk, /<h1>Checkout · Orders · checkout<\/h1>/);
-  assert.match(duplicateWalk, /aria-label="Checkout · Orders · checkout"/);
-  assert.match(duplicateWalk, /aria-label="Checkout · Orders · retry"/);
+  assert.match(duplicateWalk, />Flows <svg/);
+  assert.match(duplicateWalk, /aria-label="Flow 1 · Checkout · Orders · checkout"/);
+  assert.match(duplicateWalk, /aria-label="Flow 2 · Checkout · Orders · retry"/);
   assert.match(duplicateWalk, /<small>Checkout · Orders · retry<\/small>/);
+  const manyFlows = Array.from({ length: 16 }, (_, index) => ({
+    ...simpleFlow, key: `flow-${index + 1}`, title: `Scenario ${index + 1}`,
+  }));
+  const manyWalk = renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, position: { kind: "flow", flowKey: "flow-16" },
+    flows: manyFlows, snapshot: { ...walkProps.snapshot, flows: manyFlows },
+  }));
+  assert.match(manyWalk, /aria-label="Flows"/);
+  assert.match(manyWalk, /Flows · 16 of 16/);
+  assert.doesNotMatch(manyWalk, /aria-label="Flow 16 · Scenario 16"/, "the named disclosure replaces the wide strip");
   const singleWalk = renderToStaticMarkup(React.createElement(WalkView, {
     ...walkProps, flows: duplicateWalkFlows.slice(0, 1), snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
   }));
@@ -11580,7 +11654,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true, availability: "running",
-    activity: "Process exited with code 1",
   };
   const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
@@ -11658,15 +11731,18 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     { request: { type: "agent", value: { role: "builder", handle: "builder-billing-unknown", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
     { request: { type: "agent", value: { role: "test_writer", handle: "tester-accepted-unknown", kind: "error", summary: "Agent session failed" } } },
   ];
-  // Multi-service List-Detail Build preserves actual error detail on a needs_attention error blocker.
+  // A Builder whose running session reported an error says so beside the
+  // Open terminal action that leads to that session.
   const errorDetailHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
     heading: "0 of 2 services checked",
     phase: "implementing",
+    workerActions: { restarting: false, message: () => {}, terminal: () => {}, restart: () => {} },
     services: [
       {
         id: "orders", title: "Orders", detail: "Reported an error", checked: false, attention: true,
         conflicts: [],
         builder: { ...liveOscErrorBuilder, active_change_id: "chg-orders" },
+        activity: agentActivityFixture("builder-orders", "error").actor.value,
         blocker: {
           worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
           blocker: { kind: "needs_attention", reason: "error" },
@@ -11685,8 +11761,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onNavigate: () => {},
     busy: false,
   }));
-  assert.ok(errorDetailHtml.includes("Process exited with code 1"),
-    "BuildDetailPane preserves an actual worker error reason when available");
+  const ordersTerminalRow = errorDetailHtml.split('<div class="workspace-actions">').slice(1)
+    .map((row) => row.split("</div>")[0]).find((row) => row.includes(">Open terminal<"));
+  assert.ok(ordersTerminalRow?.includes("Agent error."),
+    "the reported error reason sits with the Builder's Open terminal action");
 
   // 3. AgentsController tracks per-role restarting state, preserves another role's error,
   // and clears restart errors on recovery or matching startModelRole.
@@ -13428,14 +13506,12 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     width: 760,
     height: 460,
     sequence: true,
-    readable: false,
   });
   const wideSeqPhone = layoutMod.computeDiagramFit({
     box: { x: 0, y: 0, width: 920, height: 480 },
     width: 358,
     height: 360,
     sequence: true,
-    readable: false,
   });
   assert.equal(narrowSeqDesktop.scale, 0.75, "short sequence holds fixed 0.75x readable scale");
   assert.equal(wideSeqPhone.scale, 0.75, "wide phone sequence keeps fixed 0.75x scale instead of shrinking unreadable");
@@ -13448,7 +13524,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     width: 358,
     height: 350,
     sequence: false,
-    readable: false,
   });
   assert.equal(c4Phone.scale, 0.62, "narrow C4 diagram floors at readable 0.62x scale (>= 12px titles)");
   assert.equal(c4Phone.scrollX, true, "wide phone C4 scrolls horizontally inside its frame");
@@ -13466,11 +13541,19 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     curTy: 40,
     curScrollLeft: 0,
     sequence: false,
-    readable: false,
     userZoomed: false,
     hasPanned: false,
   });
   assert.equal(resizedAuto.scale, 0.62, "unzoomed desktop->phone resize re-fits cleanly for phone");
+  const resizedWhole = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 700, height: 900 },
+    width: 358, height: 350, prevWidth: 1360, prevHeight: 530,
+    curScale: 0.5, curTx: 380, curTy: 40, curScrollLeft: 0,
+    sequence: true, fitWhole: true, userZoomed: false, hasPanned: false,
+  });
+  assert.ok(resizedWhole.scale < 0.5);
+  assert.equal(resizedWhole.scrollX, false, "an opened wide sequence stays fitted after a passive resize");
+  assert.equal(resizedWhole.scrollY, false, "an opened tall sequence stays fitted after a passive resize");
 
   const resizedZoomedPhone = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 520 },
@@ -13483,7 +13566,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     curTy: 20,
     curScrollLeft: 0,
     sequence: false,
-    readable: false,
     userZoomed: true,
     hasPanned: false,
   });
@@ -13501,7 +13583,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     curTy: resizedZoomedPhone.ty,
     curScrollLeft: resizedZoomedPhone.scrollLeft,
     sequence: false,
-    readable: false,
     userZoomed: true,
     hasPanned: false,
   });
@@ -13512,7 +13593,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   //     and preserves the exact diagram point under a wheel cursor.
   const zoomBox = { x: 100, y: 50, width: 700, height: 520 };
   let zoomState = layoutMod.computeDiagramFit({
-    box: zoomBox, width: 1360, height: 530, sequence: false, readable: false,
+    box: zoomBox, width: 1360, height: 530, sequence: false,
   });
   for (let i = 0; i < 6; i++) {
     const next = layoutMod.computeCenteredZoomLayout({
@@ -13553,13 +13634,45 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     factor: 1.2,
     hasPanned: true,
     sequence: false,
-    cursor,
+    anchor: { ...cursor, source: "wheel" },
   });
   assert.ok(cursorZoomed !== undefined, "cursor zoom produces next layout");
   const worldAfterX = (cursor.x - (cursorZoomed.tx - cursorZoomed.scrollLeft)) / cursorZoomed.scale;
   const worldAfterY = (cursor.y - (cursorZoomed.ty - cursorZoomed.scrollTop)) / cursorZoomed.scale;
   assert.ok(Math.abs(worldAfterX - worldBeforeX) <= 1.5, "cursor zoom preserves diagram X under cursor");
   assert.ok(Math.abs(worldAfterY - worldBeforeY) <= 1.5, "cursor zoom preserves diagram Y under cursor");
+
+  const readingBox = { x: 0, y: 0, width: 1000, height: 1070 };
+  const readingFit = layoutMod.computeDiagramFit({
+    box: readingBox, width: 1200, height: 500, sequence: false, fitWhole: true,
+  });
+  const selected = { x: 500, y: 250 };
+  const reading = layoutMod.computeCenteredZoomLayout({
+    box: readingBox, width: 1200, height: 500, curScale: readingFit.scale,
+    curTx: readingFit.tx, curTy: readingFit.ty, curScrollLeft: 0, curScrollTop: 0,
+    factor: 1.68, hasPanned: false, sequence: false, anchor: { ...selected, source: "reading" },
+  });
+  const selectedWorldX = (selected.x - readingFit.tx) / readingFit.scale;
+  const selectedWorldY = (selected.y - readingFit.ty) / readingFit.scale;
+  assert.equal(reading.scrollX, false, "the enlarged drawing still fits across the desktop");
+  assert.equal(reading.scrollY, true, "the enlarged drawing can be scrolled vertically");
+  assert.equal(reading.tx + selectedWorldX * reading.scale, selected.x,
+    "reading zoom holds the selected screen point on a fitting axis");
+  assert.ok(Math.abs(reading.ty + selectedWorldY * reading.scale - reading.scrollTop - selected.y) <= 1,
+    "reading zoom holds the selected screen point on a scrolling axis");
+
+  const narrowFit = layoutMod.computeDiagramFit({
+    box: readingBox, width: 800, height: 500, sequence: false, fitWhole: true,
+  });
+  const edge = layoutMod.computeCenteredZoomLayout({
+    box: readingBox, width: 800, height: 500, curScale: narrowFit.scale,
+    curTx: narrowFit.tx, curTy: narrowFit.ty, curScrollLeft: 0, curScrollTop: 0,
+    factor: 1.68, hasPanned: false, sequence: false,
+    anchor: { x: narrowFit.tx + 900 * narrowFit.scale, y: 250, source: "reading" },
+  });
+  assert.equal(edge.scrollX, false);
+  assert.equal(edge.tx, 36, "reading zoom stops at the frame edge when the selected point cannot stay in place");
+  assert.ok(edge.tx + readingBox.width * edge.scale < 800, "the entire fitting axis remains visible");
 
   // 2. flowDocumentMarkdown omits single-service linear diagrams, retains multi-service diagrams,
   //    and humanizes snake_case branch headings.
@@ -14186,6 +14299,103 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       detail().textContent.includes("Highbay sends these failures to the Builders for repair"),
       "unblocked verification_failed explains automatic repair handoff immediately");
 
+    // 6b. A Builder whose terminal waits on the person holds the repair: the handoff note names it
+    //     and opens its row, which says why, beside a stopped worker the recovery banner names.
+    const waitingAttempt = {
+      number: 1, run_id: "run-w", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+      inputs_current: true, failure_reasons: [{ reason: "Loans returned 500.", service_key: "loans" }],
+    };
+    const waitingLoans = {
+      id: "loans", title: "Loans", detail: "Needs you", checked: false, attention: true, conflicts: [], builder: loansRole,
+      blocker: { worker: { role: "builder", handle: "builder-loans", service_key: "loans" }, blocker: { kind: "needs_attention", reason: "unknown" } },
+    };
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting", phase: "verification_failed",
+        services: [baseProps.services[0], waitingLoans], verification: { latest_attempt: waitingAttempt },
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "verify");
+    assert.ok(detail().textContent.includes(
+      "Highbay sends these failures to the Builders for repair. Builder · Loans is waiting for you."),
+      "the repair handoff names the Builder that waits on the person");
+    const openLoans = [...detail().querySelectorAll("button")].find((button) => button.textContent === "Open Loans");
+    assert.ok(openLoans, "the note opens the waiting row");
+    React.act(() => { openLoans.click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:loans");
+    assert.ok(detail().textContent.includes("Waiting for your input in its terminal."),
+      "a terminal that reports no reason still says it waits for input there");
+    assert.ok(dom.window.document.activeElement === detail().querySelector("h2"), "focus moves to the opened row");
+
+    const stoppedCatalog = {
+      ...baseProps.services[0],
+      blocker: { worker: { role: "builder", handle: "builder-catalog", service_key: "catalog" }, blocker: { kind: "ended_managed" } },
+    };
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting-repair", phase: "repairing",
+        recovery: { reason: "Builder · Catalog stopped before finishing.", action: "Start the agents", recover: () => {} },
+        services: [stoppedCatalog, waitingLoans],
+        verification: { latest_attempt: waitingAttempt, repair_attempt: waitingAttempt },
+      }));
+    });
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    assert.ok(detail().textContent.includes(
+      "Builder · Loans is waiting for you. Highbay will run verification again once the updated services are checked."),
+      "repair copy never claims a Builder that waits on the person is repairing");
+    assert.equal(detail().textContent.includes("Builders are repairing"), false);
+    React.act(() => { host.querySelector('[id="build-tab-service:loans"]').click(); });
+    assert.ok(detail().textContent.includes("Waiting for your input in its terminal."),
+      "the recovery banner for a stopped worker leaves a waiting worker's reason in place");
+
+    // 6c. A waiting Builder says why beside Open terminal, in the last row of
+    //     its detail: the reason appearing adds nothing above that row, so the
+    //     checklist does not move. A reported reason reads as reported, and
+    //     without a terminal button the sentence names the terminal.
+    const loansActivity = agentActivityFixture("builder-loans", "question",
+      [{ title: "Add loan validation", status: "in_progress" }], "Loans handler").actor.value;
+    const terminalActions = { restarting: false, message: () => {}, terminal: () => {}, restart: () => {} };
+    const renderLoans = (blocker, builder = loansRole) => React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
+        services: [baseProps.services[0], { ...waitingLoans, builder, activity: loansActivity, report: loansActivity, blocker }],
+      }));
+    });
+    const terminalRow = () => [...detail().children].find((child) =>
+      [...child.querySelectorAll("button")].some((button) => button.textContent === "Open terminal"));
+    const aboveTerminal = () => {
+      const children = [...detail().children];
+      return children.slice(0, children.indexOf(terminalRow())).map((child) => child.outerHTML);
+    };
+    renderLoans(undefined);
+    React.act(() => { host.querySelector('[id="build-tab-service:loans"]').click(); });
+    assert.ok(detail().querySelector('[aria-label="Builder checklist"]'), "the Loans row shows its checklist");
+    const settled = aboveTerminal();
+    renderLoans(waitingLoans.blocker);
+    assert.ok(terminalRow().textContent.includes("Waiting for your input."),
+      "the reason sits beside Open terminal, which already says where to answer");
+    assert.deepEqual(aboveTerminal(), settled, "the reason adds nothing above the terminal row");
+    const permission = { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "permission" } };
+    renderLoans(permission);
+    assert.ok(terminalRow().textContent.includes("Needs permission."), "a reported reason reads as reported");
+    assert.deepEqual(aboveTerminal(), settled, "a reported reason also stays in the terminal row");
+    // A managed program that failed while its terminal stays open reports
+    // the error from a stopped session, which offers no Open terminal: the
+    // reason is still the last line of the detail.
+    const stoppedActivity = agentActivityFixture("builder-loans", "stopped").actor.value;
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
+        services: [baseProps.services[0], {
+          ...waitingLoans, builder: { ...loansRole, state: "error", availability: "stopped" }, activity: stoppedActivity,
+          blocker: { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "error" } },
+        }],
+      }));
+    });
+    assert.equal(terminalRow(), undefined);
+    assert.equal(detail().lastElementChild.textContent, "Agent error.",
+      "without a terminal action, the reason is the last line of the detail");
+
     // 7. Retrying verification has one action within the detail pane.
     React.act(() => {
       root.render(React.createElement(BuildView, {
@@ -14345,6 +14555,169 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       !detail().textContent.includes("repair in progress") &&
       !detail().textContent.includes("Builders are repairing"),
       "paused during repair never claims repair is in progress");
+
+    // 6d. One Builder checked catalog and now repairs loans, while the Tester
+    //     that already submitted its tests waits on a permission prompt. Both
+    //     go from the server through buildStageWork: Verify names each worker
+    //     once and opens its live row, each row's actions reach that row's
+    //     agent, and the checked catalog row offers no action of its worker.
+    const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
+    const sharedAttempt = {
+      number: 1, run_id: "run-shared", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+      inputs_current: true, failure_reasons: [{ reason: "Loans returned 500.", service_key: "loans" }],
+    };
+    const sharedTarget = {
+      target: { id: "tgt-shared", agreements: [{ change_id: "chg-lib", request_revision: "r1" }] },
+      paused: false, setup: { progress: { state: "ready" } }, phase: "repairing", running_attached_workers: [],
+      worker_blockers: [
+        { worker: { role: "builder", handle: "builder-1", service_key: "loans" }, blocker: { kind: "needs_attention", reason: "unknown" } },
+        { worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "needs_attention", reason: "permission" } },
+      ],
+      verification: { latest_attempt: sharedAttempt, repair_attempt: sharedAttempt },
+    };
+    const sharedSaved = {
+      state: "started", target_progress: sharedTarget,
+      slices: [
+        { id: "catalog", service_key: "catalog", state: "checked", worker_handle: "builder-1", conflict_paths: [] },
+        { id: "loans", service_key: "loans", state: "needs_changes", worker_handle: "builder-1", conflict_paths: [] },
+      ],
+      test_writer: { tests: { state: "reported" } },
+    };
+    const sharedRoles = [
+      {
+        role: "builder", handle: "builder-1", service_key: "loans", active_change_id: "chg-lib", state: "needs_you",
+        attention: "unknown", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+      },
+      {
+        role: "test_writer", handle: "tester-1", active_change_id: "chg-lib", state: "needs_you",
+        attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+      },
+    ];
+    const sharedActivity = [{ subject: { type: "build", value: "tgt-shared" }, work: [
+      agentActivityFixture("builder-1", "input", [{ title: "Fix loan totals", status: "in_progress" }]),
+      agentActivityFixture("tester-1", "permission", [{ title: "Run the loan examples", status: "done" }]),
+    ] }];
+    const { buildStageWork } = bundleModule("src/features/build/build-model.ts");
+    const actions = [];
+    const sharedAgreement = { id: "chg-lib", title: "Library loans", address: { kind: "change", id: "chg-lib" } };
+    // renderBuildStage renders the Build stage from server state the way the
+    // workspace does: the work comes from buildStageWork.
+    const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
+      root.render(React.createElement(WorkspaceBuildStage, {
+        adoption: { state: { evidence: null } }, heading: "Repairing", buildTitle: "Library loans",
+        buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
+        agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
+        work: buildStageWork(target, saved, roles, activity),
+        buildDesign: { targetID: target.target.id, snapshot: {
+          service_contracts: [{ service_key: "catalog", title: "Catalog" }, { service_key: "loans", title: "Loans" }],
+          flows: [], areas: [], services_views: [], proposal_flow_keys: [],
+        } },
+        testFindings: null, subjectError: null, buildBusy: false, disconnected: false,
+        workspace: {
+          version: "v1",
+          open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: target },
+          team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
+            dismissed_notices: [], recent_messages: [], roles },
+          designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+        },
+        serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
+        agents: {
+          state: { open: false, tab: "channel", visibleTerminalHandle: undefined, restartRole: false },
+          openChannel: () => {}, focusAgentInChannel: () => {}, openTerminal: () => {}, replyToMessage: () => {},
+          consumeActivityFocus: () => {}, restartTerminal: () => {},
+          toggleTerminal: (role) => actions.push(["terminal", role.handle]),
+          openQuickMessage: (target) => actions.push(["message", target.to, target.serviceKey]),
+        },
+        onNavigate: () => {}, onRefresh: () => {}, onUpdateBuild: () => {},
+      }));
+    });
+    renderBuildStage(sharedTarget, sharedSaved, sharedRoles, sharedActivity);
+    const button = (label) => [...detail().querySelectorAll("button")].find((item) => item.textContent === label);
+    assert.ok(host.querySelector('[id="build-tab-service:catalog"]').textContent.includes("Checked"),
+      "a slice the shared Builder checked earlier stays checked");
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    assert.ok(detail().textContent.includes("Builder · Loans and Tester are waiting for you."),
+      "Verify names each waiting worker once, by the service it works on now");
+    assert.deepEqual([...detail().querySelectorAll("button")].map((item) => item.textContent).filter((label) => label.startsWith("Open ")),
+      ["Open Loans", "Open Acceptance tests"], "one Open per waiting worker, to its live row");
+    React.act(() => { button("Open Loans").click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:loans");
+    assert.ok(terminalRow()?.textContent.includes("Waiting for your input."), "the loans row holds the Builder's terminal and reason");
+    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Message").click(); });
+    React.act(() => { host.querySelector('[id="build-tab-service:catalog"]').click(); });
+    assert.ok(detail().textContent.includes("Checked by Builder · Catalog."), "the checked row keeps who checked it");
+    assert.deepEqual([...detail().querySelectorAll("button")].map((item) => item.textContent), ["Builder · Catalog"],
+      "the checked row names who checked it and offers none of that worker's current actions");
+    assert.equal(detail().textContent.includes("Waiting"), false, "and no wait that belongs to loans");
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    React.act(() => { button("Open Acceptance tests").click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "tests");
+    assert.equal(detail().querySelector('[aria-label="Tester checklist"]'), null,
+      "the submitted tests replace the Tester's checklist");
+    assert.ok(terminalRow()?.textContent.includes("Needs permission."),
+      "the Tester's terminal and reason stay in its row after it submits");
+    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Message").click(); });
+    assert.deepEqual(actions, [
+      ["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"], ["message", "test_writer", undefined],
+    ], "each row's actions reach that row's agent");
+
+    // 6e. Before a Builder or the Tester reads its assignment, Highbay files a
+    //     waiting worker's live activity under Project, not under the Build,
+    //     while the Build still reports that worker's blocker. Here every
+    //     service is checked and the Builder owes the repair notice for loans,
+    //     the last service it checked. Verify opens each worker's row, and
+    //     that row's terminal and Message reach the blocked worker. Its
+    //     activity stays in the Activity panel under Project.
+    const unreadTarget = {
+      ...sharedTarget,
+      target: { ...sharedTarget.target, id: "tgt-unread" },
+      worker_blockers: [
+        { worker: { role: "builder", handle: "builder-1", service_key: "loans" }, blocker: { kind: "needs_attention", reason: "unknown" } },
+        { worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "needs_attention", reason: "permission" } },
+      ],
+    };
+    const unreadSaved = {
+      state: "started", target_progress: unreadTarget,
+      slices: [
+        { id: "catalog", service_key: "catalog", state: "checked", worker_handle: "builder-1", conflict_paths: [] },
+        { id: "loans", service_key: "loans", state: "checked", worker_handle: "builder-1", conflict_paths: [] },
+      ],
+      test_writer: { tests: { state: "assigned" } },
+    };
+    const unreadActivity = [{ subject: { type: "project", value: {} }, work: [
+      agentActivityFixture("builder-1", "input"),
+      agentActivityFixture("tester-1", "permission"),
+    ] }];
+    const unreadWork = buildStageWork(unreadTarget, unreadSaved, sharedRoles, unreadActivity);
+    assert.equal(unreadWork.displayed.size, 0, "the waiting workers' activity stays in the Activity panel");
+    // A Builder that replaced the one that built loans acts from loans, not the earlier one.
+    const replaced = buildStageWork(unreadTarget, {
+      ...unreadSaved, slices: unreadSaved.slices.map((slice) => ({ ...slice, worker_handle: "builder-0" })),
+    }, [{ ...sharedRoles[0], handle: "builder-0", service_key: undefined, has_terminal: false }, ...sharedRoles], unreadActivity);
+    assert.equal(replaced.services.find(({ id }) => id === "loans")?.builder?.handle, "builder-1",
+      "a waiting row acts through the worker its blocker names");
+    actions.length = 0;
+    renderBuildStage(unreadTarget, unreadSaved, sharedRoles, unreadActivity);
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    assert.ok(detail().textContent.includes("Builder · Loans and Tester are waiting for you."),
+      "Verify names both workers that wait before reading their assignments");
+    React.act(() => { button("Open Loans").click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:loans");
+    assert.ok(terminalRow()?.textContent.includes("Waiting for your input."),
+      "the Builder's terminal and reason are in its row before it reads the repair");
+    assert.equal(detail().querySelector('[aria-label="Builder checklist"]'), null, "no checklist from outside the Build");
+    React.act(() => { button("Open terminal").click(); });
+    React.act(() => { button("Message").click(); });
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    React.act(() => { button("Open Acceptance tests").click(); });
+    assert.ok(terminalRow()?.textContent.includes("Needs permission."),
+      "the Tester's terminal and reason are in its row before it reads its assignment");
+    React.act(() => { button("Open terminal").click(); });
+    assert.deepEqual(actions, [["terminal", "builder-1"], ["message", "builder", "loans"], ["terminal", "tester-1"]],
+      "each action reaches the worker the blocker names");
   } finally {
     if (root !== null) React.act(() => { root.unmount(); });
     dom.window.close();

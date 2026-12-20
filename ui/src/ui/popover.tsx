@@ -6,21 +6,24 @@ import { Icon } from "./icon";
 import { Button } from "./primitives";
 
 // Popover opens nearby settings with a named button and keeps them in keyboard reach.
-export function Popover({ label, triggerRef, onCloseAutoFocus, children }: {
+export function Popover({ label, triggerRef, open, onOpenChange, onOpenAutoFocus, onCloseAutoFocus, children }: {
   label: string;
   triggerRef?: React.Ref<HTMLButtonElement>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
   children: React.ReactNode;
 }) {
   const portalContainer = useDialogPortalContainer();
   return (
-    <Primitive.Root>
+    <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Trigger asChild>
         <Button ref={triggerRef} variant="ghost">{label} <Icon name="caret" /></Button>
       </Primitive.Trigger>
       <Primitive.Portal container={portalContainer}>
         <Primitive.Content className="ui-popover" aria-label={label} align="start" sideOffset={8} collisionPadding={12}
-          onCloseAutoFocus={onCloseAutoFocus}>
+          onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
           {children}
         </Primitive.Content>
       </Primitive.Portal>

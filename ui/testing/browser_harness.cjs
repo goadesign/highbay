@@ -1965,8 +1965,23 @@ async function runDiagramExportScenario(dt, input, facts) {
   if (boundaryContrast.ratio < 4.5) throw new Error("The dark boundary label contrast is " + boundaryContrast.ratio.toFixed(2) + ", below 4.5");
   await navigate(tab, input.origin + "/views?view=architecture&diagram=stock-recheck");
   if ((await until(tab, `new URL(location.href).searchParams.get("diagram") === "stock-recheck" &&
-    document.querySelector('main[data-section="architecture"] .mdl-zoom') !== null`)).timed_out) {
-    throw new Error("The Architecture view did not open the exact evaluated branch");
+    document.querySelector('main[data-section="architecture"] figure[aria-label="Stock changed"] .mdl-zoom') !== null`)).timed_out) {
+    throw new Error("The Architecture view did not open the exact evaluated branch with a readable name");
+  }
+  await evaluate(tab, `document.querySelector(".ui-diagram-head [data-diagram-read]").click(), true`);
+  const readableStep = await evaluate(tab, `(() => {
+    const frame = document.querySelector('.ui-design-diagram-stage').getBoundingClientRect();
+    const step = document.querySelector('.ui-design-diagram-stage g.edge text[data-field=label]');
+    const glyph = step.querySelector('tspan') ?? step;
+    const matrix = glyph.getScreenCTM();
+    const box = step.getBoundingClientRect();
+    return {
+      pixels: Number.parseFloat(getComputedStyle(glyph).fontSize) * Math.hypot(matrix.c, matrix.d),
+      visible: box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom,
+    };
+  })()`);
+  if (!readableStep.visible || readableStep.pixels < 12) {
+    throw new Error("Reading zoom did not make the first sequence step readable in place: " + JSON.stringify(readableStep));
   }
   await navigate(tab, input.origin + "/views?view=document&file=docs%2Fdesign%2Fflows.md&section=stock-changed&format=markdown");
   if ((await until(tab, `document.activeElement?.id === "design-section-stock-changed" &&
@@ -2300,6 +2315,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   await checkBriefReadingAcrossFirstRead(dt, tab, input, id);
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Reading your request')`);
   const readHeading = await briefHeadingPositions(tab);
+  await checkActivityReceiptFit(tab, "Message sent");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   await reportBriefActivity(input.origin, input.brief_guide, id);
   const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
@@ -2643,6 +2659,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       return style.borderTopWidth === "0px" && style.textDecorationLine === "underline";
     })()`);
     if (!sourceActionStyled) throw new Error("Opening source notes should look like a workspace text action");
+    await checkActivityReceiptFit(tab, "No read receipt");
     await captureBriefScreens(tab, input.capture_directory, "brief-outcomes");
     const hasHealthyTerminalShortcut = await evaluate(tab, `Array.from(document.querySelectorAll('.brief-activity button')).some((button) =>
       button.textContent === "Architect terminal")`);
@@ -5241,6 +5258,37 @@ async function runObligationsScenario(dt, input, facts) {
       proposal.searchParams.delete("revision");
       await checkAgreementNavigation(tab, proposal, target, false, undefined, true);
     }
+  }
+}
+
+// checkActivityReceiptFit checks the narrowest Brief viewport even without
+// screenshot capture. It measures the actual receipt and the other labels
+// in the same role row, then restores the desktop viewport.
+async function checkActivityReceiptFit(tab, expected) {
+  await setViewport(tab, 320, 844, true);
+  try {
+    const clipped = await evaluate(tab, `(() => {
+      if (innerWidth !== 320) return ["Expected 320px, got " + innerWidth + "px"];
+      const line = document.querySelector(".workspace-activity-panel .activity-panel-line");
+      const detail = line?.lastChild;
+      if (!(detail instanceof Text) || !detail.textContent.includes(${JSON.stringify(expected)})) {
+        return ["Missing collapsed receipt: " + line?.textContent];
+      }
+      const receipt = detail.textContent;
+      const clipped = [];
+      try {
+        for (const sample of [receipt, "Message unread", "Agent not running"]) {
+          detail.textContent = sample;
+          if (line.scrollWidth > line.clientWidth + 1) clipped.push(innerWidth + "px: " + line.textContent);
+        }
+      } finally {
+        detail.textContent = receipt;
+      }
+      return clipped;
+    })()`);
+    if (clipped.length > 0) throw new Error("Activity obscures the message receipt: " + clipped.join(", "));
+  } finally {
+    await setViewport(tab, 1440, 900);
   }
 }
 

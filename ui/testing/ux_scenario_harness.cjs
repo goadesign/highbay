@@ -712,6 +712,7 @@ async function collectMetrics(tab) {
         const stage = svg.closest(".ui-design-diagram-stage");
         const drawing = svg.querySelector("g.zoom");
         let visibleOnCanvas = true;
+        let wholeDrawingOnCanvas = false;
         if (stage && drawing) {
           const sr = stage.getBoundingClientRect();
           const dr = drawing.getBoundingClientRect();
@@ -720,7 +721,10 @@ async function collectMetrics(tab) {
           const needW = Math.min(dr.width * 0.55, sr.width * 0.45);
           const needH = Math.min(dr.height * 0.55, sr.height * 0.45);
           visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
+          wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
+            overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
         }
+        const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();
         diagrams.push({
           width: Math.round(r.width),
           height: Math.round(r.height),
@@ -728,6 +732,9 @@ async function collectMetrics(tab) {
           max_font_px: Math.round(maxFontPx * 10) / 10,
           min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
           visible_on_canvas: visibleOnCanvas,
+          whole_drawing_on_canvas: wholeDrawingOnCanvas,
+          full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
+          visible_read_action: Boolean(read && read.height > 0 && read.top >= 0 && read.bottom <= innerHeight),
           bold_text_nodes: boldCount,
         });
       }
@@ -3517,6 +3524,7 @@ async function requireArchitectModelStatus(tab, status) {
 // loudly if any expected tab cannot be opened.
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
   const tabReports = [];
+  let selectedFlowURL;
   const tabsToVisit = [
     { key: "overview", pattern: /^(overview|all flows)$/i, readyExpr: "document.querySelector('.fl-body, .overview-flows, main h2') !== null" },
     { key: "design_doc", pattern: /^design doc$/i, readyExpr: "document.querySelector('.doc-nav, .doc-paper') !== null" },
@@ -3641,12 +3649,43 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           return { text: (label.textContent || "").trim(), fg, bg, ratio: Math.round(ratio * 100) / 100 };
         })()`
       );
+      const pressEnter = async () => {
+        const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+        await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+        await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+      };
+      const oneClickReading = async (viewport) => {
+        await setViewportAndTheme(tab, viewport, "dark");
+        const transform = 'document.querySelector(".ui-design-diagram-stage g.zoom").getAttribute("transform")';
+        const wholeScale = await evaluate(tab, transform);
+        const action = 'document.querySelector(".ui-diagram-head [data-diagram-read]")';
+        await evaluate(tab, `${action}.focus({ preventScroll: true })`);
+        await pressEnter();
+        if ((await until(tab, `document.activeElement?.matches(".mdl-zoom-whole") && ${action} === null`)).timed_out) {
+          throw new Error("Reading zoom did not focus the existing Show whole diagram button");
+        }
+        await waitForPaint(tab);
+        const { diagrams } = await collectMetrics(tab);
+        const readable = diagrams.find((diagram) => diagram.full_details);
+        if (captureDir) {
+          await capturePNG(tab, path.join(captureDir, scenarioName, `tab-architecture-${viewport.name}-dark-reading.png`));
+        }
+        await pressEnter();
+        if ((await until(tab, `${action} !== null && ${transform} === ${JSON.stringify(wholeScale)}`)).timed_out) {
+          throw new Error("Show whole diagram did not restore the original fit after reading zoom");
+        }
+        return readable?.min_primary_font_px ?? 0;
+      };
+      const desktopReadingFontPx = await oneClickReading(viewports[0]);
+      const phoneReadingFontPx = await oneClickReading(viewports[1]);
       await setViewportAndTheme(tab, viewports[0], themes[0]);
-      await waitForPaint(tab);
-      for (let i = 0; i < 6; i++) {
-        await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in")?.click(), true`);
-      }
-      await waitForPaint(tab);
+      const zoomForOverflow = async (steps) => {
+        for (let i = 0; i < steps; i++) {
+          await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in").click(), true`);
+        }
+        await waitForPaint(tab);
+      };
+      await zoomForOverflow(8);
       const desktopZoomProbe = await evaluate(
         tab,
         `(() => {
@@ -3706,6 +3745,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await setViewportAndTheme(tab, viewports[1], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
+      await zoomForOverflow(10);
       const phoneScrollProbe = await evaluate(
         tab,
         `(() => {
@@ -3755,6 +3795,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           };
         })()`
       );
+      await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole").click(), true`);
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
@@ -3768,10 +3809,36 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           zoomedDesktop.scale > 0 &&
           Math.abs(zoomedPhone.scale - zoomedDesktop.scale) <= 0.02 &&
           Math.abs(zoomedBackDesktop.scale - zoomedDesktop.scale) <= 0.02,
+        desktop_reading_font_px: desktopReadingFontPx,
+        phone_reading_font_px: phoneReadingFontPx,
         boundary_contrast: boundaryContrast,
         desktop_zoom_probe: desktopZoomProbe,
         phone_scroll_probe: phoneScrollProbe,
       };
+    }
+    if (item.key === "architecture" && selectedFlowURL !== undefined) {
+      const architectureURL = await evaluate(tab, "location.href");
+      const focused = new URL(architectureURL);
+      const flow = new URL(selectedFlowURL).searchParams.get("flow");
+      if (!flow) throw new Error("The open flow has no URL key");
+      focused.searchParams.set("diagram", "services");
+      focused.searchParams.set("flow", flow);
+      await navigate(tab, focused.href);
+      const highlighted = ".ui-design-diagram-stage g.node.mdl-highlighted";
+      if ((await until(tab, `document.querySelector(${JSON.stringify(highlighted)}) !== null`)).timed_out) {
+        throw new Error("The selected flow was not highlighted on the services diagram");
+      }
+      const neighbors = await evaluate(tab, `Array.from(
+        document.querySelectorAll(".ui-design-diagram-stage g.node:not(.mdl-highlighted)"),
+        (node) => ({ label: node.querySelector("text[data-field=name]")?.textContent, opacity: getComputedStyle(node).opacity })
+      ).filter((node) => node.label)`);
+      if (neighbors.length === 0 || neighbors.some((node) => node.opacity !== "1")) {
+        throw new Error("An open flow must keep other services readable: " + JSON.stringify(neighbors));
+      }
+      await navigate(tab, architectureURL);
+      if ((await until(tab, item.readyExpr)).timed_out) {
+        throw new Error("The architecture diagram did not restore after checking the highlighted flow");
+      }
     }
     let storyHeadings = null;
     let outlineLevels = null;
@@ -3831,6 +3898,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       if (multiReady.timed_out) {
         throw new Error(`${scenarioName}: multi-service flow in All flows did not render its sequence diagram`);
       }
+      selectedFlowURL = await evaluate(tab, "location.href");
       await waitForPaint(tab);
       const multiMeasured = await measureAndCaptureViewports(
         tab,
@@ -4735,6 +4803,122 @@ async function openActivityWithPointer(tab) {
   if ((await until(tab, `document.querySelector('#highbay-agents[data-state="open"][data-tab="activity"]') !== null`)).timed_out) {
     throw new Error("The pointer did not open Activity");
   }
+}
+
+// checkActivityChannelPost opens the post shown beside a saved review and
+// returns to the same Activity control and scroll position.
+async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
+  const card = '.activity-panel-role:has([data-milestone="review_submitted"])';
+  const action = `${card} .activity-panel-messages button`;
+  const excerpt = "I reviewed the reservation design and recorded two findings for the Architect.";
+  const dock = '#highbay-agents[data-state="open"]';
+  const activityTab = `${dock}[data-tab="channel"] [role="tab"][aria-selected="false"]`;
+  const viewportAndDock = `const dock = document.querySelector(${JSON.stringify(dock)});
+    const viewport = dock.querySelector(".activity-panel-details");`;
+  const geometry = `(() => {
+    ${viewportAndDock}
+    const main = document.querySelector("#highbay-workspace-view > main");
+    return { height: dock.offsetHeight, stageBottom: main.getBoundingClientRect().bottom,
+      top: viewport.scrollTop, left: viewport.scrollLeft };
+  })()`;
+  async function click(selector) {
+    const point = await evaluate(tab, `(() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      if (button === null) return null;
+      const bounds = button.getBoundingClientRect();
+      const x = (bounds.left + bounds.right) / 2;
+      const y = (bounds.top + bounds.bottom) / 2;
+      return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    })()`);
+    if (point === null) throw new Error(`answer-receipt: ${selector} was clipped`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await tab.dt.send("Input.dispatchMouseEvent", { ...point, type, button: "left", clickCount: 1 }, tab.sessionId);
+    }
+  }
+
+  await setQuestionActivity(tab, true);
+  if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(action)}))`)).timed_out) {
+    throw new Error("answer-receipt: the completed Skeptic card did not offer its channel post");
+  }
+  const widths = captureDir ? viewports : viewports.filter(({ name }) => ["wide", "laptop", "phone"].includes(name));
+  for (const viewport of widths) {
+    for (const theme of captureDir ? themes : [themes[0]]) {
+      await setViewportAndTheme(tab, viewport, theme);
+      await evaluate(tab, `(() => {
+        ${viewportAndDock}
+        const card = viewport.querySelector(${JSON.stringify(card)});
+        viewport.scrollTo({ top: card.offsetTop, left: card.offsetLeft, behavior: "instant" });
+      })()`);
+      await waitForPaint(tab);
+      const heading = await evaluate(tab, `(() => {
+        const card = document.querySelector(${JSON.stringify(card)});
+        const action = document.querySelector(${JSON.stringify(action)});
+        const label = document.getElementById(action.getAttribute("aria-describedby"));
+        return action.textContent.trim() === "Message in Project channel" && label?.textContent === ${JSON.stringify(excerpt)} &&
+          card.querySelector(".activity-panel-state") === null &&
+          action.getBoundingClientRect().bottom <= card.querySelector(".activity-panel-work").getBoundingClientRect().top;
+      })()`);
+      if (!heading) throw new Error("answer-receipt: the outcome and channel post are not distinct in Activity");
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-channel-post-${viewport.name}-${theme}.png`));
+      }
+      const before = await evaluate(tab, geometry);
+      await click(action);
+      const post = await until(tab, `(() => {
+        const selected = document.activeElement;
+        return selected?.matches(".channel-line[data-highlighted]") && selected.textContent.includes(${JSON.stringify(excerpt)});
+      })()`);
+      if (post.timed_out) throw new Error("answer-receipt: Activity did not focus the displayed channel post");
+      await click(activityTab);
+      const returned = await until(tab, `document.activeElement === document.querySelector(${JSON.stringify(action)})`);
+      if (returned.timed_out) {
+        const focus = await evaluate(tab, `(() => {
+          const current = document.activeElement;
+          return { tag: current?.tagName, role: current?.getAttribute("role"),
+            name: current?.getAttribute("role") === "tab" ? current.textContent.trim() : undefined,
+            visible: current?.matches(":focus-visible"), tab: document.querySelector("#highbay-agents")?.dataset.tab };
+        })()`);
+        throw new Error(`answer-receipt: Activity did not restore focus to the post action: ${JSON.stringify(focus)}`);
+      }
+      const after = await evaluate(tab, geometry);
+      if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
+          Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {
+        throw new Error(`answer-receipt: visiting the post moved Activity or the stage: ${JSON.stringify({ before, after })}`);
+      }
+    }
+  }
+  if (captureDir) {
+    for (const viewport of [{ width: 390, height: 844, mobile: true }, { width: 320, height: 568, mobile: true }]) {
+      await setViewportAndTheme(tab, viewport, themes[0]);
+      const actionSelector = JSON.stringify(action);
+      await evaluate(tab, `(() => {
+        const nodes = Array.from(document.querySelectorAll(".workspace-bar a, .workspace-bar button, .workspace-journey a, .ui-dock-tab, .activity-panel-role-title strong, .activity-panel-messages button, .activity-panel-messages span"));
+        const fonts = nodes.map(node => ({ node, prior: node.style.fontSize, size: parseFloat(getComputedStyle(node).fontSize) }));
+        window.__restoreActivityText = () => {
+          for (const { node, prior } of fonts) node.style.fontSize = prior;
+          delete window.__restoreActivityText;
+        };
+        for (const { node, size } of fonts) node.style.fontSize = size * 2 + "px";
+        document.querySelector(${actionSelector}).scrollIntoView({ block: "nearest", inline: "nearest" });
+      })()`);
+      try {
+        await waitForPaint(tab);
+        const fits = await evaluate(tab, `(() => {
+          const link = document.querySelector(${actionSelector});
+          const bounds = link.getBoundingClientRect();
+          const pane = link.closest(".activity-panel-details").getBoundingClientRect();
+          return bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1 &&
+            bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && link.scrollWidth <= link.clientWidth + 1;
+        })()`);
+        if (!fits) throw new Error(`answer-receipt: the channel message action is clipped at ${viewport.width}px and 200% text`);
+        await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-shell-${viewport.width}-200.png`));
+      } finally {
+        await evaluate(tab, "window.__restoreActivityText()");
+      }
+    }
+  }
+  await setQuestionActivity(tab, false);
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
 // checkActivityOverflow keeps Activity open in two real readers while the
@@ -6328,6 +6512,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      await checkActivityChannelPost(tab, viewports, themes, captureDir);
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
       await checkQuestionFlowList(tab);
     }
@@ -6354,6 +6539,66 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .some(button => /Builder.*loans/.test(button.textContent))`);
       if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      // The repair waits on the person: Verify names the Builder whose terminal
+      // waits for them and opens its row, which says why beside its terminal.
+      const waiting = await until(tab, `(() => {
+        const title = document.getElementById("build-tab-service:loans")?.getAttribute("aria-label");
+        const note = Array.from(document.querySelectorAll("#build-stage-detail .build-detail-note"))
+          .find(item => item.textContent.includes(" is waiting for you."));
+        const open = Array.from(note?.querySelectorAll("button") ?? [])
+          .filter(button => button.textContent.trim().startsWith("Open "));
+        return typeof title === "string" && note !== undefined &&
+          note.textContent.includes("Builder · " + title + " is waiting for you.") &&
+          !note.textContent.includes("Builders are repairing") &&
+          open.length === 1 && open[0].textContent.trim() === "Open " + title;
+      })()`);
+      if (waiting.timed_out) throw new Error("Verify must name the Loans Builder that waits for the person and open its row");
+      const phone = viewports.find(viewport => viewport.mobile);
+      if (captureDir && phone !== undefined) {
+        // On a phone the note sits below the list: keep a frame of it in view,
+        // then put back every pane it scrolled so later anchors stay comparable.
+        const note = `Array.from(document.querySelectorAll("#build-stage-detail .build-detail-note"))
+          .find(item => item.textContent.includes(" is waiting for you."))`;
+        await evaluate(tab, `(() => {
+          const panes = [];
+          for (let pane = (${note}).parentElement; pane !== null; pane = pane.parentElement) panes.push([pane, pane.scrollTop]);
+          window.__noteScrollPanes = panes;
+        })()`);
+        for (const theme of themes) {
+          await setViewportAndTheme(tab, phone, theme);
+          await evaluate(tab, `(${note}).scrollIntoView({ block: "center", behavior: "instant" })`);
+          await waitForPaint(tab);
+          await capturePNG(tab, path.join(captureDir, scenarioName, `repair-awaiting-worker-note-${phone.name}-${theme}.png`));
+        }
+        await setViewportAndTheme(tab, primaryVP, primaryTheme);
+        await evaluate(tab, `window.__noteScrollPanes.forEach(([pane, top]) => { pane.scrollTop = top; });
+          delete window.__noteScrollPanes`);
+        await waitForPaint(tab);
+      }
+      // The page scrolls in body, not the document element: compare where the
+      // list sits on screen, which moves whichever element scrolls.
+      const listTop = 'document.querySelector(".build-list").getBoundingClientRect().top';
+      const listBefore = await evaluate(tab, listTop);
+      await evaluate(tab, `Array.from(document.querySelectorAll("#build-stage-detail .build-detail-note button"))
+        .find(button => button.textContent.trim().startsWith("Open ")).click()`);
+      const reason = await until(tab, `(() => {
+        const pane = document.querySelector("#build-stage-detail");
+        return pane?.getAttribute("data-build-row") === "service:loans" &&
+          pane.textContent.includes("Waiting for your input");
+      })()`);
+      if (reason.timed_out) {
+        throw new Error("the Loans row opened from Verify must say it waits for the person's input");
+      }
+      await waitForPaint(tab);
+      const listAfter = await evaluate(tab, listTop);
+      if (Math.abs(listAfter - listBefore) > 1) {
+        const bodyScroll = await evaluate(tab, "document.body.scrollTop");
+        throw new Error(`opening the Loans row from Verify moved the page from ${listBefore} to ${listAfter} ` +
+          `(body scrolled to ${bodyScroll}) while the detail sits beside the list`);
+      }
+      await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
+      const verifyAgain = await until(tab, `document.querySelector("#build-stage-detail")?.getAttribute("data-build-row") === "verify"`);
+      if (verifyAgain.timed_out) throw new Error("Verify did not reopen after the Loans row");
       [repairAttemptBefore] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
