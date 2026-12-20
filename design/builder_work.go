@@ -23,7 +23,7 @@ var BuilderCommitment = Type("BuilderCommitment", func() {
 var BuilderAgreement = Type("BuilderAgreement", func() {
 	Description("An agreement in the assigned build target. Use its change and revision to read the exact saved Studio design when more context is needed.")
 	Attribute("change_id", String, "Change Card whose agreement the build includes.")
-	Attribute("request_revision", String, "Exact agreed revision passed with change_id to get_studio_snapshot.")
+	Attribute("request_revision", String, "Exact agreed revision for get_studio_snapshot and read_design_detail.")
 	Attribute("commitments", ArrayOfRequired(BuilderCommitment), "Authorized commitments in Flows that involve this service.")
 	Attribute("other_commitments", Int, "Count of other authorized commitments in the saved design.", func() { Minimum(0) })
 	Required("change_id", "request_revision", "commitments", "other_commitments")

@@ -849,6 +849,15 @@ type Service interface {
 	// and deleted flags) from baseline_layout.json into diagram/layout.json when
 	// the project working tree is clean.
 	WriteBaselineLayout(context.Context) (res *WriteBaselineLayoutResult, err error)
+	// Read the identity, readiness and initial evidence index for a saved design
+	// or the current committed project.
+	GetDesignOverview(context.Context, *GetDesignOverviewPayload) (res *DesignOverview, err error)
+	// Validate Checkpoint 2 and index the saved architecture for the exact Change
+	// Card revision without reading the workspace.
+	GetArchitectureOverview(context.Context, *PreviewArchitecturePayload) (res *ArchitectureOverview, err error)
+	// Browse one evidence collection or read one item's complete content in pages
+	// from the selected design.
+	ReadDesignDetail(context.Context, *DesignEvidenceQuery) (res *DesignEvidenceResult, err error)
 	// Save the edited Markdown as the next Design update for the change. A later
 	// save can name an earlier accepted update as its base while the Architect is
 	// applying it.
@@ -894,7 +903,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [128]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [131]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1215,6 +1224,22 @@ type ArchitectureElementRef struct {
 	ElementID string
 	// Human-readable C4 element label.
 	ElementName string
+}
+
+// ArchitectureOverview is the result type of the highbay service
+// get_architecture_overview method.
+type ArchitectureOverview struct {
+	// Change Card owning the saved revision.
+	ChangeID string
+	// Exact saved revision whose architecture was inspected.
+	RequestRevision string
+	// Digest of the design snapshot evaluated for this architecture.
+	DesignDigest string
+	// Counts of available C4 nodes and relationships, agent policies and
+	// model-facing tool contracts.
+	Sections []*DesignEvidenceCount
+	// First architecture references to open for review.
+	Evidence []*DesignEvidenceReference
 }
 
 // ArchitecturePreviewResult is the result type of the highbay service
@@ -1751,7 +1776,7 @@ type BuildWorkerBlocker struct {
 type BuilderAgreement struct {
 	// Change Card whose agreement the build includes.
 	ChangeID string
-	// Exact agreed revision passed with change_id to get_studio_snapshot.
+	// Exact agreed revision for get_studio_snapshot and read_design_detail.
 	RequestRevision string
 	// Authorized commitments in Flows that involve this service.
 	Commitments []*BuilderCommitment
@@ -2738,6 +2763,100 @@ type DesignAnswer struct {
 	SeenRevision string
 }
 
+// Browse a collection without reading its item bodies. Use scope for the
+// service, Flow or container already identified in the design.
+type DesignEvidenceCatalog struct {
+	// Collection to browse.
+	Kind DesignEvidenceKind
+	// Continuation returned by the previous catalog page.
+	Cursor *string
+	// Restrict results to this exact enclosing key, such as the service owning an
+	// operation.
+	Scope *string
+}
+
+// One page of an evidence record with the item's full key, owning scope when
+// present, and value. Concatenate text pages in byte order before reading the
+// JSON record.
+type DesignEvidenceContent struct {
+	// Format of the record's value. Markdown and Go values carry the exact
+	// authored text as a string.
+	Format string
+	// Exact JSON record bytes for this range. The record may span several pages.
+	Text string
+	// UTF-8 length of the complete JSON record.
+	TotalBytes int
+	// Continuation for this item version. Absent when complete.
+	NextCursor *string
+}
+
+// Count of items available from one named collection in the selected design.
+type DesignEvidenceCount struct {
+	// Collection to open.
+	Kind DesignEvidenceKind
+	// Number of items in this collection.
+	Count int
+}
+
+// Open the selected item or continue its content after a previous page.
+type DesignEvidenceItem struct {
+	// Collection returned in the reference.
+	Kind DesignEvidenceKind
+	// Exact reference returned in the overview or catalog.
+	Reference string
+	// Continuation returned by the previous content page.
+	Cursor *string
+}
+
+// The part of an evaluated design to read, such as a changed Flow or an
+// operation's evaluated request and response.
+type DesignEvidenceKind string
+
+// A page of references in the selected collection. Its next_cursor continues
+// the same collection and scope.
+type DesignEvidencePage struct {
+	// References to items in this page.
+	Items []*DesignEvidenceReference
+	// Continuation for this collection and scope. Absent at the end.
+	NextCursor *string
+}
+
+// DesignEvidenceQuery is the payload type of the highbay service
+// read_design_detail method.
+type DesignEvidenceQuery struct {
+	// Browse references in a collection or open one reference to read its content.
+	Selection DesignEvidenceSelection
+	// Select one saved request revision or the current committed repository design.
+	Target StudioSourceTarget
+}
+
+// Owner-issued reference for one item in a named collection of the exact
+// design.
+type DesignEvidenceReference struct {
+	// Collection containing the item.
+	Kind DesignEvidenceKind
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference string
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string
+	// Short item label, when it fits in the index page.
+	Label *string
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string
+	// Number of Examples declared on the Flow.
+	ExampleCount *int
+}
+
+// DesignEvidenceResult is the result type of the highbay service
+// read_design_detail method.
+type DesignEvidenceResult struct {
+	// Result matching the selected catalog or item.
+	Detail DesignEvidenceDetail
+}
+
 // The design item the person is writing about. The workspace supplies this as
 // plain context for the Architect to read alongside the person's own words. It
 // does not grant permission to act on the item.
@@ -2748,6 +2867,43 @@ type DesignNoteReference struct {
 	// The original wording shown to the person or the passage they selected for
 	// sharing. Empty when the reference identifies the subject on its own.
 	Quotation string
+}
+
+// DesignOverview is the result type of the highbay service get_design_overview
+// method.
+type DesignOverview struct {
+	// Change Card owning the selected revision, when reviewing a saved design.
+	ChangeID *string
+	// Exact saved revision to pass to read_design_detail.
+	RequestRevision *string
+	// Exact repository HEAD to pass to read_design_detail when reviewing the
+	// current design.
+	HeadCommit *RepositoryCommit
+	// Whether this is the repository design, a proposal, or an agreed design.
+	SubjectKind string
+	// Latest system design evaluation state.
+	RefreshState string
+	// Skeptic review state for this revision.
+	SkepticStatus string
+	// Agreement readiness for proposals that have a current readiness verdict.
+	AgreementState *string
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith string
+	// Baseline commit when compared_with is base_commit.
+	BaseCommit *RepositoryCommit
+	// Whether the reviewed repository HEAD has a passing verification.
+	HeadVerified bool
+	// True when a failed refresh left this previously evaluated design visible.
+	Stale bool
+	// Total available entries in every evidence collection.
+	Sections []*DesignEvidenceCount
+	// First review entries, including Flow and Example coverage and affected
+	// design changes.
+	Evidence []*DesignEvidenceReference
 }
 
 // Exact files of one Go module containing a Goa/Goa-AI design package at
@@ -3349,6 +3505,15 @@ type GetBuildWorkingCopyFilePayload struct {
 type GetChangePayload struct {
 	// Change identifier.
 	ChangeID string
+}
+
+// GetDesignOverviewPayload is the payload type of the highbay service
+// get_design_overview method.
+type GetDesignOverviewPayload struct {
+	// Change Card to review. Omit both arguments to read the committed project.
+	ChangeID *string
+	// Exact saved revision. Omit to read the latest revision of change_id.
+	RequestRevision *string
 }
 
 // GetLegacyCleanupDiffPayload is the payload type of the highbay service
@@ -5748,8 +5913,8 @@ type SkepticDissentResponse struct {
 type SkepticEarlyAgreementOwed struct {
 	// Change Card identifier of the agreed design.
 	ChangeID string
-	// Exact request_revision of the waived proposal to review, read with
-	// get_studio_snapshot.
+	// Exact request_revision of the waived proposal to open with
+	// get_studio_snapshot and read_design_detail.
 	ProposalRevision string
 	// How many other owed reviews, defect rechecks, and early-agreement reviews
 	// wait behind this one across the project. Zero when this is the only owed
@@ -5832,7 +5997,7 @@ type SkepticRecheckOwed struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID string
 	// Exact request_revision carrying the repairs, inspected with
-	// get_studio_snapshot and submitted against.
+	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision string
 	// IDs of the open defects to recheck, in the order Highbay recorded them. The
 	// submission must carry one recheck result for each.
@@ -5856,8 +6021,8 @@ type SkepticRecheckOwed struct {
 type SkepticReviewOwed struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID string
-	// Exact request_revision to inspect with get_studio_snapshot and submit
-	// against.
+	// Exact request_revision to open with get_studio_snapshot and
+	// read_design_detail and then submit against.
 	ReviewedRevision string
 	// How many other owed reviews, defect rechecks, and early-agreement reviews
 	// wait behind this one across the project. Zero when this is the only owed
@@ -6263,9 +6428,7 @@ type StudioAgreementBlocker struct {
 // single skeptic_running item; state is blocked iff blockers holds at least
 // one non-skeptic_running item.
 type StudioAgreementReadiness struct {
-	// ready when blockers is empty (Agree & Build enabled); skeptic_running when
-	// blockers holds only skeptic_running (Agree without review enabled); blocked
-	// when any other blocker is present.
+	// Server verdict on what Agreement actions the person can take.
 	State string
 	// Conditions ordered by priority: unfinished Design updates, user choices
 	// (decision, review_note), evaluation state (evaluation_failed,
@@ -9080,6 +9243,26 @@ func ValidatearchitectBriefIntTransport(value architectBriefIntTransport) (err e
 	return err
 }
 
+// architectureOverviewIntTransport stores JSON fields until they have been validated.
+type architectureOverviewIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *architectureOverviewIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode architectureOverviewIntTransport integer: %w", err)
+	}
+	*value = architectureOverviewIntTransport(number)
+	return nil
+}
+
+// ValidatearchitectureOverviewIntTransport checks decoded JSON before it becomes a service value.
+func ValidatearchitectureOverviewIntTransport(value architectureOverviewIntTransport) (err error) {
+
+	return err
+}
+
 // askPersonResultInt64Transport stores JSON fields until they have been validated.
 type askPersonResultInt64Transport int64
 
@@ -9376,6 +9559,26 @@ func (value *copyOffBranchIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidatecopyOffBranchIntTransport checks decoded JSON before it becomes a service value.
 func ValidatecopyOffBranchIntTransport(value copyOffBranchIntTransport) (err error) {
+
+	return err
+}
+
+// designEvidenceContentIntTransport stores JSON fields until they have been validated.
+type designEvidenceContentIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *designEvidenceContentIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode designEvidenceContentIntTransport integer: %w", err)
+	}
+	*value = designEvidenceContentIntTransport(number)
+	return nil
+}
+
+// ValidatedesignEvidenceContentIntTransport checks decoded JSON before it becomes a service value.
+func ValidatedesignEvidenceContentIntTransport(value designEvidenceContentIntTransport) (err error) {
 
 	return err
 }
@@ -10124,6 +10327,58 @@ func validatejsonArchitectureElementRefTransport(value *jsonArchitectureElementR
 	if value.ElementName != nil {
 		if utf8.RuneCountInString(*value.ElementName) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.element_name", *value.ElementName, utf8.RuneCountInString(*value.ElementName), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonArchitectureOverviewTransport stores JSON fields until they have been validated.
+type jsonArchitectureOverviewTransport struct {
+	// Change Card owning the saved revision.
+	ChangeID *string `json:"change_id"`
+	// Exact saved revision whose architecture was inspected.
+	RequestRevision *string `json:"request_revision"`
+	// Digest of the design snapshot evaluated for this architecture.
+	DesignDigest *string `json:"design_digest"`
+	// Counts of available C4 nodes and relationships, agent policies and
+	// model-facing tool contracts.
+	Sections []*jsonDesignEvidenceCountTransport `json:"sections"`
+	// First architecture references to open for review.
+	Evidence []*jsonDesignEvidenceReferenceTransport `json:"evidence"`
+}
+
+// validatejsonArchitectureOverviewTransport checks decoded JSON before it becomes a service value.
+func validatejsonArchitectureOverviewTransport(value *jsonArchitectureOverviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.DesignDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design_digest", "body"))
+	}
+	if value.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "body"))
+	}
+	if value.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "body"))
+	}
+	for _, e := range value.Sections {
+		if e != nil {
+			if err2 := validatejsonDesignEvidenceCountTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Evidence {
+		if e != nil {
+			if err2 := validatejsonDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -11759,7 +12014,7 @@ func validatejsonBuildWorkerTransport(value *jsonBuildWorkerTransport) (err erro
 type jsonBuilderAgreementTransport struct {
 	// Change Card whose agreement the build includes.
 	ChangeID *string `json:"change_id"`
-	// Exact agreed revision passed with change_id to get_studio_snapshot.
+	// Exact agreed revision for get_studio_snapshot and read_design_detail.
 	RequestRevision *string `json:"request_revision"`
 	// Authorized commitments in Flows that involve this service.
 	Commitments []*jsonBuilderCommitmentTransport `json:"commitments"`
@@ -14472,6 +14727,351 @@ func validatejsonDesignAnswerTransport(value *jsonDesignAnswerTransport) (err er
 	return err
 }
 
+// jsonDesignEvidenceCatalogTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceCatalogTransport struct {
+	// Collection to browse.
+	Kind *jsonDesignEvidenceKindTransport `json:"kind"`
+	// Continuation returned by the previous catalog page.
+	Cursor *string `json:"cursor,omitempty"`
+	// Restrict results to this exact enclosing key, such as the service owning an
+	// operation.
+	Scope *string `json:"scope,omitempty"`
+}
+
+// validatejsonDesignEvidenceCatalogTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceCatalogTransport(value *jsonDesignEvidenceCatalogTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Cursor != nil {
+		if utf8.RuneCountInString(*value.Cursor) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.cursor", *value.Cursor, utf8.RuneCountInString(*value.Cursor), 120, false))
+		}
+	}
+	if value.Scope != nil {
+		if utf8.RuneCountInString(*value.Scope) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.scope", *value.Scope, utf8.RuneCountInString(*value.Scope), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonDesignEvidenceContentTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceContentTransport struct {
+	// Format of the record's value. Markdown and Go values carry the exact
+	// authored text as a string.
+	Format *string `json:"format"`
+	// Exact JSON record bytes for this range. The record may span several pages.
+	Text *string `json:"text"`
+	// UTF-8 length of the complete JSON record.
+	TotalBytes *designEvidenceContentIntTransport `json:"total_bytes"`
+	// Continuation for this item version. Absent when complete.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonDesignEvidenceContentTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceContentTransport(value *jsonDesignEvidenceContentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.TotalBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total_bytes", "body"))
+	}
+	if value.Format != nil {
+		if !(*value.Format == "json" || *value.Format == "markdown" || *value.Format == "go") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", *value.Format, []any{"json", "markdown", "go"}))
+		}
+	}
+	if value.TotalBytes != nil {
+		if int(*value.TotalBytes) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_bytes", int(*value.TotalBytes), 0, true))
+		}
+	}
+	return err
+}
+
+// jsonDesignEvidenceCountTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceCountTransport struct {
+	// Collection to open.
+	Kind *jsonDesignEvidenceKindTransport `json:"kind"`
+	// Number of items in this collection.
+	Count *architectureOverviewIntTransport `json:"count"`
+}
+
+// validatejsonDesignEvidenceCountTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceCountTransport(value *jsonDesignEvidenceCountTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Count != nil {
+		if int(*value.Count) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.count", int(*value.Count), 0, true))
+		}
+	}
+	return err
+}
+
+// jsonDesignEvidenceItemTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceItemTransport struct {
+	// Collection returned in the reference.
+	Kind *jsonDesignEvidenceKindTransport `json:"kind"`
+	// Exact reference returned in the overview or catalog.
+	Reference *string `json:"reference"`
+	// Continuation returned by the previous content page.
+	Cursor *string `json:"cursor,omitempty"`
+}
+
+// validatejsonDesignEvidenceItemTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceItemTransport(value *jsonDesignEvidenceItemTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Cursor != nil {
+		if utf8.RuneCountInString(*value.Cursor) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.cursor", *value.Cursor, utf8.RuneCountInString(*value.Cursor), 120, false))
+		}
+	}
+	return err
+}
+
+// jsonDesignEvidenceKindTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceKindTransport string
+
+// validatejsonDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceKindTransport(value jsonDesignEvidenceKindTransport) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// jsonDesignEvidencePageTransport stores JSON fields until they have been validated.
+type jsonDesignEvidencePageTransport struct {
+	// References to items in this page.
+	Items []*jsonDesignEvidenceReferenceTransport `json:"items"`
+	// Continuation for this collection and scope. Absent at the end.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// validatejsonDesignEvidencePageTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidencePageTransport(value *jsonDesignEvidencePageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := validatejsonDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonDesignEvidenceQueryTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceQueryTransport struct {
+	// Browse references in a collection or open one reference to read its content.
+	Selection *jsonDesignEvidenceSelectionTransport `json:"selection"`
+	// Select one saved request revision or the current committed repository design.
+	Target *jsonStudioSourceTargetTransport `json:"target"`
+}
+
+// validatejsonDesignEvidenceQueryTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceQueryTransport(value *jsonDesignEvidenceQueryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Selection != nil {
+
+		if err2 := value.Selection.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Selection.Kind()) {
+			case "catalog":
+				actual, _ := value.Selection.AsCatalog()
+				if actual != nil {
+					if err2 := validatejsonDesignEvidenceCatalogTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "item":
+				actual, _ := value.Selection.AsItem()
+				if actual != nil {
+					if err2 := validatejsonDesignEvidenceItemTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "revision":
+				actual, _ := value.Target.AsRevision()
+				if actual != nil {
+					if err2 := validatejsonStudioSourceRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "head_commit":
+				actual, _ := value.Target.AsHeadCommit()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.target.value", string(actual), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonDesignEvidenceReferenceTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceReferenceTransport struct {
+	// Collection containing the item.
+	Kind *jsonDesignEvidenceKindTransport `json:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `json:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `json:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `json:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `json:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `json:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *architectureOverviewIntTransport `json:"example_count,omitempty"`
+}
+
+// validatejsonDesignEvidenceReferenceTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceReferenceTransport(value *jsonDesignEvidenceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if int(*value.ExampleCount) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", int(*value.ExampleCount), 0, true))
+		}
+	}
+	return err
+}
+
+// jsonDesignEvidenceResultTransport stores JSON fields until they have been validated.
+type jsonDesignEvidenceResultTransport struct {
+	// Result matching the selected catalog or item.
+	Detail *jsonDesignEvidenceDetailTransport `json:"detail"`
+}
+
+// validatejsonDesignEvidenceResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignEvidenceResultTransport(value *jsonDesignEvidenceResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Detail != nil {
+
+		if err2 := value.Detail.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Detail.Kind()) {
+			case "catalog":
+				actual, _ := value.Detail.AsCatalog()
+				if actual != nil {
+					if err2 := validatejsonDesignEvidencePageTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "item":
+				actual, _ := value.Detail.AsItem()
+				if actual != nil {
+					if err2 := validatejsonDesignEvidenceContentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // jsonDesignNoteReferenceTransport stores JSON fields until they have been validated.
 type jsonDesignNoteReferenceTransport struct {
 	// The saved version and exact row or path the person was reading, including
@@ -14505,6 +15105,119 @@ func validatejsonDesignNoteReferenceTransport(value *jsonDesignNoteReferenceTran
 	if value.Quotation != nil {
 		if utf8.RuneCountInString(*value.Quotation) > 16000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.quotation", *value.Quotation, utf8.RuneCountInString(*value.Quotation), 16000, false))
+		}
+	}
+	return err
+}
+
+// jsonDesignOverviewTransport stores JSON fields until they have been validated.
+type jsonDesignOverviewTransport struct {
+	// Change Card owning the selected revision, when reviewing a saved design.
+	ChangeID *string `json:"change_id,omitempty"`
+	// Exact saved revision to pass to read_design_detail.
+	RequestRevision *string `json:"request_revision,omitempty"`
+	// Exact repository HEAD to pass to read_design_detail when reviewing the
+	// current design.
+	HeadCommit *jsonRepositoryCommitTransport `json:"head_commit,omitempty"`
+	// Whether this is the repository design, a proposal, or an agreed design.
+	SubjectKind *string `json:"subject_kind"`
+	// Latest system design evaluation state.
+	RefreshState *string `json:"refresh_state"`
+	// Skeptic review state for this revision.
+	SkepticStatus *string `json:"skeptic_status"`
+	// Agreement readiness for proposals that have a current readiness verdict.
+	AgreementState *string `json:"agreement_state,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `json:"compared_with"`
+	// Baseline commit when compared_with is base_commit.
+	BaseCommit *jsonRepositoryCommitTransport `json:"base_commit,omitempty"`
+	// Whether the reviewed repository HEAD has a passing verification.
+	HeadVerified *bool `json:"head_verified"`
+	// True when a failed refresh left this previously evaluated design visible.
+	Stale *bool `json:"stale"`
+	// Total available entries in every evidence collection.
+	Sections []*jsonDesignEvidenceCountTransport `json:"sections"`
+	// First review entries, including Flow and Example coverage and affected
+	// design changes.
+	Evidence []*jsonDesignEvidenceReferenceTransport `json:"evidence"`
+}
+
+// validatejsonDesignOverviewTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignOverviewTransport(value *jsonDesignOverviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SubjectKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
+	}
+	if value.RefreshState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refresh_state", "body"))
+	}
+	if value.SkepticStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
+	}
+	if value.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if value.HeadVerified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", "body"))
+	}
+	if value.Stale == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale", "body"))
+	}
+	if value.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "body"))
+	}
+	if value.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "body"))
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.SubjectKind != nil {
+		if !(*value.SubjectKind == "repository_head" || *value.SubjectKind == "proposal" || *value.SubjectKind == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *value.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	if value.RefreshState != nil {
+		if !(*value.RefreshState == "none" || *value.RefreshState == "running" || *value.RefreshState == "succeeded" || *value.RefreshState == "succeeded_with_diagnostics" || *value.RefreshState == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	if value.SkepticStatus != nil {
+		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	if value.AgreementState != nil {
+		if !(*value.AgreementState == "ready" || *value.AgreementState == "skeptic_running" || *value.AgreementState == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.agreement_state", *value.AgreementState, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	if value.ComparedWith != nil {
+		if !(*value.ComparedWith == "none" || *value.ComparedWith == "base_commit" || *value.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if value.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", string(*value.BaseCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Sections {
+		if e != nil {
+			if err2 := validatejsonDesignEvidenceCountTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Evidence {
+		if e != nil {
+			if err2 := validatejsonDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -22591,8 +23304,8 @@ func validatejsonSkepticAssignmentOutcomeTransport(value *jsonSkepticAssignmentO
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "read_design_detail" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 			}
 		}
 	}
@@ -22645,8 +23358,8 @@ func validatejsonSkepticDissentResponseTransport(value *jsonSkepticDissentRespon
 type jsonSkepticEarlyAgreementOwedTransport struct {
 	// Change Card identifier of the agreed design.
 	ChangeID *string `json:"change_id"`
-	// Exact request_revision of the waived proposal to review, read with
-	// get_studio_snapshot.
+	// Exact request_revision of the waived proposal to open with
+	// get_studio_snapshot and read_design_detail.
 	ProposalRevision *string `json:"proposal_revision"`
 	// How many other owed reviews, defect rechecks, and early-agreement reviews
 	// wait behind this one across the project. Zero when this is the only owed
@@ -22812,8 +23525,8 @@ type jsonSkepticNextActionTransport string
 
 // validatejsonSkepticNextActionTransport checks decoded JSON before it becomes a service value.
 func validatejsonSkepticNextActionTransport(value jsonSkepticNextActionTransport) (err error) {
-	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "read_design_detail" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 	}
 	return err
 }
@@ -22847,7 +23560,7 @@ type jsonSkepticRecheckOwedTransport struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID *string `json:"change_id"`
 	// Exact request_revision carrying the repairs, inspected with
-	// get_studio_snapshot and submitted against.
+	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// IDs of the open defects to recheck, in the order Highbay recorded them. The
 	// submission must carry one recheck result for each.
@@ -22957,8 +23670,8 @@ func validatejsonSkepticRecheckTransport(value *jsonSkepticRecheckTransport) (er
 type jsonSkepticReviewOwedTransport struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID *string `json:"change_id"`
-	// Exact request_revision to inspect with get_studio_snapshot and submit
-	// against.
+	// Exact request_revision to open with get_studio_snapshot and
+	// read_design_detail and then submit against.
 	ReviewedRevision *string `json:"reviewed_revision"`
 	// How many other owed reviews, defect rechecks, and early-agreement reviews
 	// wait behind this one across the project. Zero when this is the only owed
@@ -23922,9 +24635,7 @@ func validatejsonStudioAgreementBlockerTransport(value *jsonStudioAgreementBlock
 
 // jsonStudioAgreementReadinessTransport stores JSON fields until they have been validated.
 type jsonStudioAgreementReadinessTransport struct {
-	// ready when blockers is empty (Agree & Build enabled); skeptic_running when
-	// blockers holds only skeptic_running (Agree without review enabled); blocked
-	// when any other blocker is present.
+	// Server verdict on what Agreement actions the person can take.
 	State *string `json:"state"`
 	// Conditions ordered by priority: unfinished Design updates, user choices
 	// (decision, review_note), evaluation state (evaluation_failed,
@@ -33213,6 +33924,63 @@ func validateArchitectureElementRefOriginal(value *ArchitectureElementRef) (err 
 	return err
 }
 
+// validateArchitectureOverviewOriginal checks the original typed value before JSON conversion.
+func validateArchitectureOverviewOriginal(value *ArchitectureOverview) (err error) {
+	if value.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "value"))
+	}
+	if value.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "value"))
+	}
+	for _, e := range value.Sections {
+		if e != nil {
+			if err2 := validateDesignEvidenceCountOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Evidence {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateDesignEvidenceCountOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceCountOriginal(value *DesignEvidenceCount) (err error) {
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	if value.Count < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.count", value.Count, 0, true))
+	}
+	return err
+}
+
+// validateDesignEvidenceReferenceOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceReferenceOriginal(value *DesignEvidenceReference) (err error) {
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	if utf8.RuneCountInString(value.Reference) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reference", value.Reference, utf8.RuneCountInString(value.Reference), 120, false))
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if *value.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.example_count", *value.ExampleCount, 0, true))
+		}
+	}
+	return err
+}
+
 // validateArchitecturePreviewResultOriginal checks the original typed value before JSON conversion.
 func validateArchitecturePreviewResultOriginal(value *ArchitecturePreviewResult) (err error) {
 	if value.Containers == nil {
@@ -36766,6 +37534,163 @@ func validateDeclineRevisionPayloadOriginal(value *DeclineRevisionPayload) (err 
 	return err
 }
 
+// validateDesignEvidenceCatalogOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceCatalogOriginal(value *DesignEvidenceCatalog) (err error) {
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	if value.Cursor != nil {
+		if utf8.RuneCountInString(*value.Cursor) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.cursor", *value.Cursor, utf8.RuneCountInString(*value.Cursor), 120, false))
+		}
+	}
+	if value.Scope != nil {
+		if utf8.RuneCountInString(*value.Scope) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.scope", *value.Scope, utf8.RuneCountInString(*value.Scope), 1, true))
+		}
+	}
+	return err
+}
+
+// validateDesignEvidenceContentOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceContentOriginal(value *DesignEvidenceContent) (err error) {
+	if !(value.Format == "json" || value.Format == "markdown" || value.Format == "go") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.format", value.Format, []any{"json", "markdown", "go"}))
+	}
+	if value.TotalBytes < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.total_bytes", value.TotalBytes, 0, true))
+	}
+	return err
+}
+
+// validateDesignEvidenceItemOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceItemOriginal(value *DesignEvidenceItem) (err error) {
+	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", string(value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	if utf8.RuneCountInString(value.Reference) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reference", value.Reference, utf8.RuneCountInString(value.Reference), 120, false))
+	}
+	if value.Cursor != nil {
+		if utf8.RuneCountInString(*value.Cursor) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.cursor", *value.Cursor, utf8.RuneCountInString(*value.Cursor), 120, false))
+		}
+	}
+	return err
+}
+
+// validateDesignEvidenceKindOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceKindOriginal(value DesignEvidenceKind) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// validateDesignEvidencePageOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidencePageOriginal(value *DesignEvidencePage) (err error) {
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "value"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateDesignEvidenceQueryOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceQueryOriginal(value *DesignEvidenceQuery) (err error) {
+	if value.Selection.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "value"))
+	}
+	if value.Target.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "value"))
+	}
+
+	if err2 := value.Selection.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Selection.Kind()) {
+		case "catalog":
+			actual, _ := value.Selection.AsCatalog()
+			if actual != nil {
+				if err2 := validateDesignEvidenceCatalogOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "item":
+			actual, _ := value.Selection.AsItem()
+			if actual != nil {
+				if err2 := validateDesignEvidenceItemOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	if err2 := value.Target.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Target.Kind()) {
+		case "revision":
+			actual, _ := value.Target.AsRevision()
+			if actual != nil {
+				if err2 := validateStudioSourceRevisionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "head_commit":
+			actual, _ := value.Target.AsHeadCommit()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.target.value", string(actual), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+		}
+	}
+
+	return err
+}
+
+// validateStudioSourceRevisionOriginal checks the original typed value before JSON conversion.
+func validateStudioSourceRevisionOriginal(value *StudioSourceRevision) (err error) {
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateDesignEvidenceResultOriginal checks the original typed value before JSON conversion.
+func validateDesignEvidenceResultOriginal(value *DesignEvidenceResult) (err error) {
+	if value.Detail.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "value"))
+	}
+
+	if err2 := value.Detail.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Detail.Kind()) {
+		case "catalog":
+			actual, _ := value.Detail.AsCatalog()
+			if actual != nil {
+				if err2 := validateDesignEvidencePageOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "item":
+			actual, _ := value.Detail.AsItem()
+			if actual != nil {
+				if err2 := validateDesignEvidenceContentOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
 // validateDesignNoteReferenceOriginal checks the original typed value before JSON conversion.
 func validateDesignNoteReferenceOriginal(value *DesignNoteReference) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.reference", value.Reference, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
@@ -36777,6 +37702,54 @@ func validateDesignNoteReferenceOriginal(value *DesignNoteReference) (err error)
 	}
 	if utf8.RuneCountInString(value.Quotation) > 16000 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.quotation", value.Quotation, utf8.RuneCountInString(value.Quotation), 16000, false))
+	}
+	return err
+}
+
+// validateDesignOverviewOriginal checks the original typed value before JSON conversion.
+func validateDesignOverviewOriginal(value *DesignOverview) (err error) {
+	if value.Sections == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sections", "value"))
+	}
+	if value.Evidence == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("evidence", "value"))
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if !(value.SubjectKind == "repository_head" || value.SubjectKind == "proposal" || value.SubjectKind == "confirmed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.subject_kind", value.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+	}
+	if !(value.RefreshState == "none" || value.RefreshState == "running" || value.RefreshState == "succeeded" || value.RefreshState == "succeeded_with_diagnostics" || value.RefreshState == "failed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.refresh_state", value.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+	}
+	if !(value.SkepticStatus == "pending" || value.SkepticStatus == "running" || value.SkepticStatus == "reviewed" || value.SkepticStatus == "same_model_family" || value.SkepticStatus == "waived_while_running" || value.SkepticStatus == "did_not_run") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.skeptic_status", value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+	}
+	if value.AgreementState != nil {
+		if !(*value.AgreementState == "ready" || *value.AgreementState == "skeptic_running" || *value.AgreementState == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.agreement_state", *value.AgreementState, []any{"ready", "skeptic_running", "blocked"}))
+		}
+	}
+	if !(value.ComparedWith == "none" || value.ComparedWith == "base_commit" || value.ComparedWith == "confirmed_revision") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.compared_with", value.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+	}
+	if value.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.base_commit", string(*value.BaseCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Sections {
+		if e != nil {
+			if err2 := validateDesignEvidenceCountOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Evidence {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -38673,8 +39646,8 @@ func validateSkepticAssignmentOutcomeOriginal(value *SkepticAssignmentOutcome) (
 	}
 
 	for _, e := range value.NextActions {
-		if !(string(e) == "get_skeptic_assignment" || string(e) == "get_studio_snapshot" || string(e) == "get_change" || string(e) == "get_brief" || string(e) == "report_progress" || string(e) == "submit_design_review") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+		if !(string(e) == "get_skeptic_assignment" || string(e) == "get_studio_snapshot" || string(e) == "read_design_detail" || string(e) == "get_change" || string(e) == "get_brief" || string(e) == "report_progress" || string(e) == "submit_design_review") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 		}
 	}
 	for _, e := range value.Answers {
@@ -38755,8 +39728,8 @@ func validateSkepticFindingKindOriginal(value SkepticFindingKind) (err error) {
 
 // validateSkepticNextActionOriginal checks the original typed value before JSON conversion.
 func validateSkepticNextActionOriginal(value SkepticNextAction) (err error) {
-	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "read_design_detail" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 	}
 	return err
 }
@@ -40059,15 +41032,6 @@ func validateStudioSourceIndexOriginal(value *StudioSourceIndex) (err error) {
 		}
 	}
 
-	return err
-}
-
-// validateStudioSourceRevisionOriginal checks the original typed value before JSON conversion.
-func validateStudioSourceRevisionOriginal(value *StudioSourceRevision) (err error) {
-	if utf8.RuneCountInString(value.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
 	return err
 }
 
@@ -45357,6 +46321,304 @@ func (u *jsonDecisionStandingTransport) UnmarshalJSON(data []byte) error {
 		u.DecideInPredecessor = value
 	default:
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonDecisionStandingTransportKindOpen), string(jsonDecisionStandingTransportKindRecordedHere), string(jsonDecisionStandingTransportKindRecordedInProposal), string(jsonDecisionStandingTransportKindSettledInPredecessor), string(jsonDecisionStandingTransportKindChangedCommitment), string(jsonDecisionStandingTransportKindDecideInPredecessor)})
+	}
+	return u.Validate()
+}
+
+// jsonDesignEvidenceDetailTransport stores exactly one selected Goa OneOf branch.
+type jsonDesignEvidenceDetailTransport struct {
+	kind    jsonDesignEvidenceDetailTransportKind
+	Catalog *jsonDesignEvidencePageTransport
+	Item    *jsonDesignEvidenceContentTransport
+}
+
+// jsonDesignEvidenceDetailTransportKind identifies the selected branch of jsonDesignEvidenceDetailTransport.
+type jsonDesignEvidenceDetailTransportKind string
+
+const (
+	jsonDesignEvidenceDetailTransportKindCatalog jsonDesignEvidenceDetailTransportKind = "catalog"
+	jsonDesignEvidenceDetailTransportKindItem    jsonDesignEvidenceDetailTransportKind = "item"
+)
+
+// Kind returns the selected branch.
+func (u jsonDesignEvidenceDetailTransport) Kind() jsonDesignEvidenceDetailTransportKind {
+	return u.kind
+}
+
+// newjsonDesignEvidenceDetailTransportCatalog creates jsonDesignEvidenceDetailTransport with its catalog branch selected.
+func newjsonDesignEvidenceDetailTransportCatalog(value *jsonDesignEvidencePageTransport) jsonDesignEvidenceDetailTransport {
+	return jsonDesignEvidenceDetailTransport{kind: jsonDesignEvidenceDetailTransportKindCatalog, Catalog: value}
+}
+
+// AsCatalog returns the catalog branch when it is selected.
+func (u jsonDesignEvidenceDetailTransport) AsCatalog() (_ *jsonDesignEvidencePageTransport, ok bool) {
+	if u.kind != jsonDesignEvidenceDetailTransportKindCatalog {
+		return
+	}
+	return u.Catalog, true
+}
+
+// SetCatalog selects the catalog branch.
+func (u *jsonDesignEvidenceDetailTransport) SetCatalog(value *jsonDesignEvidencePageTransport) {
+	u.kind = jsonDesignEvidenceDetailTransportKindCatalog
+	u.Catalog = value
+}
+
+// newjsonDesignEvidenceDetailTransportItem creates jsonDesignEvidenceDetailTransport with its item branch selected.
+func newjsonDesignEvidenceDetailTransportItem(value *jsonDesignEvidenceContentTransport) jsonDesignEvidenceDetailTransport {
+	return jsonDesignEvidenceDetailTransport{kind: jsonDesignEvidenceDetailTransportKindItem, Item: value}
+}
+
+// AsItem returns the item branch when it is selected.
+func (u jsonDesignEvidenceDetailTransport) AsItem() (_ *jsonDesignEvidenceContentTransport, ok bool) {
+	if u.kind != jsonDesignEvidenceDetailTransportKindItem {
+		return
+	}
+	return u.Item, true
+}
+
+// SetItem selects the item branch.
+func (u *jsonDesignEvidenceDetailTransport) SetItem(value *jsonDesignEvidenceContentTransport) {
+	u.kind = jsonDesignEvidenceDetailTransportKindItem
+	u.Item = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonDesignEvidenceDetailTransport) Validate() error {
+	switch u.kind {
+	case jsonDesignEvidenceDetailTransportKindCatalog:
+		if u.Catalog == nil {
+			return goa.MissingFieldError("value", "jsonDesignEvidenceDetailTransport")
+		}
+		return nil
+	case jsonDesignEvidenceDetailTransportKindItem:
+		if u.Item == nil {
+			return goa.MissingFieldError("value", "jsonDesignEvidenceDetailTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonDesignEvidenceDetailTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonDesignEvidenceDetailTransportKindCatalog), string(jsonDesignEvidenceDetailTransportKindItem)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonDesignEvidenceDetailTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonDesignEvidenceDetailTransportKindCatalog:
+		value = u.Catalog
+	case jsonDesignEvidenceDetailTransportKindItem:
+		value = u.Item
+	default:
+		return nil, fmt.Errorf("unexpected jsonDesignEvidenceDetailTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonDesignEvidenceDetailTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonDesignEvidenceDetailTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonDesignEvidenceDetailTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonDesignEvidenceDetailTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonDesignEvidenceDetailTransportKindCatalog):
+		var value *jsonDesignEvidencePageTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignEvidenceDetailTransportKindCatalog
+		u.Catalog = value
+	case string(jsonDesignEvidenceDetailTransportKindItem):
+		var value *jsonDesignEvidenceContentTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignEvidenceDetailTransportKindItem
+		u.Item = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonDesignEvidenceDetailTransportKindCatalog), string(jsonDesignEvidenceDetailTransportKindItem)})
+	}
+	return u.Validate()
+}
+
+// jsonDesignEvidenceSelectionTransport stores exactly one selected Goa OneOf branch.
+type jsonDesignEvidenceSelectionTransport struct {
+	kind    jsonDesignEvidenceSelectionTransportKind
+	Catalog *jsonDesignEvidenceCatalogTransport
+	Item    *jsonDesignEvidenceItemTransport
+}
+
+// jsonDesignEvidenceSelectionTransportKind identifies the selected branch of jsonDesignEvidenceSelectionTransport.
+type jsonDesignEvidenceSelectionTransportKind string
+
+const (
+	jsonDesignEvidenceSelectionTransportKindCatalog jsonDesignEvidenceSelectionTransportKind = "catalog"
+	jsonDesignEvidenceSelectionTransportKindItem    jsonDesignEvidenceSelectionTransportKind = "item"
+)
+
+// Kind returns the selected branch.
+func (u jsonDesignEvidenceSelectionTransport) Kind() jsonDesignEvidenceSelectionTransportKind {
+	return u.kind
+}
+
+// newjsonDesignEvidenceSelectionTransportCatalog creates jsonDesignEvidenceSelectionTransport with its catalog branch selected.
+func newjsonDesignEvidenceSelectionTransportCatalog(value *jsonDesignEvidenceCatalogTransport) jsonDesignEvidenceSelectionTransport {
+	return jsonDesignEvidenceSelectionTransport{kind: jsonDesignEvidenceSelectionTransportKindCatalog, Catalog: value}
+}
+
+// AsCatalog returns the catalog branch when it is selected.
+func (u jsonDesignEvidenceSelectionTransport) AsCatalog() (_ *jsonDesignEvidenceCatalogTransport, ok bool) {
+	if u.kind != jsonDesignEvidenceSelectionTransportKindCatalog {
+		return
+	}
+	return u.Catalog, true
+}
+
+// SetCatalog selects the catalog branch.
+func (u *jsonDesignEvidenceSelectionTransport) SetCatalog(value *jsonDesignEvidenceCatalogTransport) {
+	u.kind = jsonDesignEvidenceSelectionTransportKindCatalog
+	u.Catalog = value
+}
+
+// newjsonDesignEvidenceSelectionTransportItem creates jsonDesignEvidenceSelectionTransport with its item branch selected.
+func newjsonDesignEvidenceSelectionTransportItem(value *jsonDesignEvidenceItemTransport) jsonDesignEvidenceSelectionTransport {
+	return jsonDesignEvidenceSelectionTransport{kind: jsonDesignEvidenceSelectionTransportKindItem, Item: value}
+}
+
+// AsItem returns the item branch when it is selected.
+func (u jsonDesignEvidenceSelectionTransport) AsItem() (_ *jsonDesignEvidenceItemTransport, ok bool) {
+	if u.kind != jsonDesignEvidenceSelectionTransportKindItem {
+		return
+	}
+	return u.Item, true
+}
+
+// SetItem selects the item branch.
+func (u *jsonDesignEvidenceSelectionTransport) SetItem(value *jsonDesignEvidenceItemTransport) {
+	u.kind = jsonDesignEvidenceSelectionTransportKindItem
+	u.Item = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonDesignEvidenceSelectionTransport) Validate() error {
+	switch u.kind {
+	case jsonDesignEvidenceSelectionTransportKindCatalog:
+		if u.Catalog == nil {
+			return goa.MissingFieldError("value", "jsonDesignEvidenceSelectionTransport")
+		}
+		return nil
+	case jsonDesignEvidenceSelectionTransportKindItem:
+		if u.Item == nil {
+			return goa.MissingFieldError("value", "jsonDesignEvidenceSelectionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonDesignEvidenceSelectionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonDesignEvidenceSelectionTransportKindCatalog), string(jsonDesignEvidenceSelectionTransportKindItem)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonDesignEvidenceSelectionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonDesignEvidenceSelectionTransportKindCatalog:
+		value = u.Catalog
+	case jsonDesignEvidenceSelectionTransportKindItem:
+		value = u.Item
+	default:
+		return nil, fmt.Errorf("unexpected jsonDesignEvidenceSelectionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonDesignEvidenceSelectionTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonDesignEvidenceSelectionTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonDesignEvidenceSelectionTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonDesignEvidenceSelectionTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonDesignEvidenceSelectionTransportKindCatalog):
+		var value *jsonDesignEvidenceCatalogTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignEvidenceSelectionTransportKindCatalog
+		u.Catalog = value
+	case string(jsonDesignEvidenceSelectionTransportKindItem):
+		var value *jsonDesignEvidenceItemTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignEvidenceSelectionTransportKindItem
+		u.Item = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonDesignEvidenceSelectionTransportKindCatalog), string(jsonDesignEvidenceSelectionTransportKindItem)})
 	}
 	return u.Validate()
 }
@@ -56739,6 +58001,143 @@ func DecodeArchitectureElementRef(data []byte) (out *ArchitectureElementRef, err
 	return out, nil
 }
 
+// EncodeArchitectureOverview turns a service value into JSON using the field names in the Goa design.
+func EncodeArchitectureOverview(in *ArchitectureOverview) ([]byte, error) {
+	if err := checkArchitectureOverviewValue(in); err != nil {
+		return nil, fmt.Errorf("encode ArchitectureOverview JSON: %w", err)
+	}
+	if err := validateArchitectureOverviewOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ArchitectureOverview value: %w", err)
+	}
+	var body *jsonArchitectureOverviewTransport
+	{
+		body = &jsonArchitectureOverviewTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+			DesignDigest:    &in.DesignDigest,
+		}
+		body.Sections = make([]*jsonDesignEvidenceCountTransport, len(in.Sections))
+		for i, val := range in.Sections {
+			if val == nil {
+				body.Sections[i] = nil
+				continue
+			}
+			body.Sections[i] = encodeDesignEvidenceCountToDesignEvidenceCountTransport(val)
+		}
+		body.Evidence = make([]*jsonDesignEvidenceReferenceTransport, len(in.Evidence))
+		for i, val := range in.Evidence {
+			if val == nil {
+				body.Evidence[i] = nil
+				continue
+			}
+			body.Evidence[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+		}
+	}
+	if err := validatejsonArchitectureOverviewTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ArchitectureOverview JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ArchitectureOverview JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateArchitectureOverviewValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateArchitectureOverviewValue(in *ArchitectureOverview) error {
+	if err := checkArchitectureOverviewValue(in); err != nil {
+		return fmt.Errorf("validate ArchitectureOverview value: %w", err)
+	}
+	if err := validateArchitectureOverviewOriginal(in); err != nil {
+		return fmt.Errorf("validate ArchitectureOverview value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ArchitectureOverview")
+	}
+
+	var body *jsonArchitectureOverviewTransport
+	{
+		body = &jsonArchitectureOverviewTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+			DesignDigest:    &in.DesignDigest,
+		}
+		body.Sections = make([]*jsonDesignEvidenceCountTransport, len(in.Sections))
+		for i, val := range in.Sections {
+			if val == nil {
+				body.Sections[i] = nil
+				continue
+			}
+			body.Sections[i] = encodeDesignEvidenceCountToDesignEvidenceCountTransport(val)
+		}
+		body.Evidence = make([]*jsonDesignEvidenceReferenceTransport, len(in.Evidence))
+		for i, val := range in.Evidence {
+			if val == nil {
+				body.Evidence[i] = nil
+				continue
+			}
+			body.Evidence[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+		}
+	}
+	if err := validatejsonArchitectureOverviewTransport(body); err != nil {
+		return fmt.Errorf("validate ArchitectureOverview value: %w", err)
+	}
+	return nil
+}
+
+// DecodeArchitectureOverview checks JSON field names from the Goa design and returns a service value.
+func DecodeArchitectureOverview(data []byte) (out *ArchitectureOverview, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ArchitectureOverview JSON: %w", err)
+	}
+	if err := validateArchitectureOverviewJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ArchitectureOverview JSON: %w", err)
+	}
+	var body *jsonArchitectureOverviewTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ArchitectureOverview JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ArchitectureOverview JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ArchitectureOverview JSON after first value: %w", err)
+	}
+	if err := validatejsonArchitectureOverviewTransport(body); err != nil {
+		return out, fmt.Errorf("validate ArchitectureOverview JSON: %w", err)
+	}
+	{
+		out = &ArchitectureOverview{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+			DesignDigest:    *body.DesignDigest,
+		}
+		out.Sections = make([]*DesignEvidenceCount, len(body.Sections))
+		for i, val := range body.Sections {
+			if val == nil {
+				out.Sections[i] = nil
+				continue
+			}
+			out.Sections[i] = decodeDesignEvidenceCountTransportToDesignEvidenceCount(val)
+		}
+		out.Evidence = make([]*DesignEvidenceReference, len(body.Evidence))
+		for i, val := range body.Evidence {
+			if val == nil {
+				out.Evidence[i] = nil
+				continue
+			}
+			out.Evidence[i] = decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeArchitecturePreviewResult turns a service value into JSON using the field names in the Goa design.
 func EncodeArchitecturePreviewResult(in *ArchitecturePreviewResult) ([]byte, error) {
 	if err := checkArchitecturePreviewResultValue(in); err != nil {
@@ -67564,6 +68963,1002 @@ func DecodeDesignAnswer(data []byte) (out *DesignAnswer, err error) {
 	return out, nil
 }
 
+// EncodeDesignEvidenceCatalog turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceCatalog(in *DesignEvidenceCatalog) ([]byte, error) {
+	if err := checkDesignEvidenceCatalogValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceCatalog JSON: %w", err)
+	}
+	if err := validateDesignEvidenceCatalogOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceCatalog value: %w", err)
+	}
+	var body *jsonDesignEvidenceCatalogTransport
+	{
+		body = &jsonDesignEvidenceCatalogTransport{
+			Cursor: in.Cursor,
+			Scope:  in.Scope,
+		}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+	}
+	if err := validatejsonDesignEvidenceCatalogTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceCatalog JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceCatalog JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceCatalogValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceCatalogValue(in *DesignEvidenceCatalog) error {
+	if err := checkDesignEvidenceCatalogValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceCatalog value: %w", err)
+	}
+	if err := validateDesignEvidenceCatalogOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceCatalog value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceCatalog")
+	}
+
+	var body *jsonDesignEvidenceCatalogTransport
+	{
+		body = &jsonDesignEvidenceCatalogTransport{
+			Cursor: in.Cursor,
+			Scope:  in.Scope,
+		}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+	}
+	if err := validatejsonDesignEvidenceCatalogTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceCatalog value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceCatalog checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceCatalog(data []byte) (out *DesignEvidenceCatalog, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceCatalog JSON: %w", err)
+	}
+	if err := validateDesignEvidenceCatalogJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceCatalog JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceCatalogTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceCatalog JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceCatalog JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceCatalog JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceCatalogTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceCatalog JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceCatalog{
+			Kind:   DesignEvidenceKind(*body.Kind),
+			Cursor: body.Cursor,
+			Scope:  body.Scope,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceContent turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceContent(in *DesignEvidenceContent) ([]byte, error) {
+	if err := checkDesignEvidenceContentValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceContent JSON: %w", err)
+	}
+	if err := validateDesignEvidenceContentOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceContent value: %w", err)
+	}
+	var body *jsonDesignEvidenceContentTransport
+	{
+		body = &jsonDesignEvidenceContentTransport{
+			Format:     &in.Format,
+			Text:       &in.Text,
+			NextCursor: in.NextCursor,
+		}
+		totalBytes := designEvidenceContentIntTransport(in.TotalBytes)
+		body.TotalBytes = &totalBytes
+	}
+	if err := validatejsonDesignEvidenceContentTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceContent JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceContent JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceContentValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceContentValue(in *DesignEvidenceContent) error {
+	if err := checkDesignEvidenceContentValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceContent value: %w", err)
+	}
+	if err := validateDesignEvidenceContentOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceContent value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceContent")
+	}
+
+	var body *jsonDesignEvidenceContentTransport
+	{
+		body = &jsonDesignEvidenceContentTransport{
+			Format:     &in.Format,
+			Text:       &in.Text,
+			NextCursor: in.NextCursor,
+		}
+		totalBytes := designEvidenceContentIntTransport(in.TotalBytes)
+		body.TotalBytes = &totalBytes
+	}
+	if err := validatejsonDesignEvidenceContentTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceContent value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceContent checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceContent(data []byte) (out *DesignEvidenceContent, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceContent JSON: %w", err)
+	}
+	if err := validateDesignEvidenceContentJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceContent JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceContentTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceContent JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceContent JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceContent JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceContentTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceContent JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceContent{
+			Format:     *body.Format,
+			Text:       *body.Text,
+			TotalBytes: int(*body.TotalBytes),
+			NextCursor: body.NextCursor,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceCount turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceCount(in *DesignEvidenceCount) ([]byte, error) {
+	if err := checkDesignEvidenceCountValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceCount JSON: %w", err)
+	}
+	if err := validateDesignEvidenceCountOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceCount value: %w", err)
+	}
+	var body *jsonDesignEvidenceCountTransport
+	{
+		body = &jsonDesignEvidenceCountTransport{}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+		count := architectureOverviewIntTransport(in.Count)
+		body.Count = &count
+	}
+	if err := validatejsonDesignEvidenceCountTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceCount JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceCount JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceCountValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceCountValue(in *DesignEvidenceCount) error {
+	if err := checkDesignEvidenceCountValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceCount value: %w", err)
+	}
+	if err := validateDesignEvidenceCountOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceCount value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceCount")
+	}
+
+	var body *jsonDesignEvidenceCountTransport
+	{
+		body = &jsonDesignEvidenceCountTransport{}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+		count := architectureOverviewIntTransport(in.Count)
+		body.Count = &count
+	}
+	if err := validatejsonDesignEvidenceCountTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceCount value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceCount checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceCount(data []byte) (out *DesignEvidenceCount, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceCount JSON: %w", err)
+	}
+	if err := validateArchitectureOverviewJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceCount JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceCountTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceCount JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceCount JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceCount JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceCountTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceCount JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceCount{
+			Kind:  DesignEvidenceKind(*body.Kind),
+			Count: int(*body.Count),
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceItem turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceItem(in *DesignEvidenceItem) ([]byte, error) {
+	if err := checkDesignEvidenceItemValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceItem JSON: %w", err)
+	}
+	if err := validateDesignEvidenceItemOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceItem value: %w", err)
+	}
+	var body *jsonDesignEvidenceItemTransport
+	{
+		body = &jsonDesignEvidenceItemTransport{
+			Reference: &in.Reference,
+			Cursor:    in.Cursor,
+		}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+	}
+	if err := validatejsonDesignEvidenceItemTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceItem JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceItem JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceItemValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceItemValue(in *DesignEvidenceItem) error {
+	if err := checkDesignEvidenceItemValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceItem value: %w", err)
+	}
+	if err := validateDesignEvidenceItemOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceItem value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceItem")
+	}
+
+	var body *jsonDesignEvidenceItemTransport
+	{
+		body = &jsonDesignEvidenceItemTransport{
+			Reference: &in.Reference,
+			Cursor:    in.Cursor,
+		}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+	}
+	if err := validatejsonDesignEvidenceItemTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceItem value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceItem checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceItem(data []byte) (out *DesignEvidenceItem, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceItem JSON: %w", err)
+	}
+	if err := validateDesignEvidenceItemJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceItem JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceItemTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceItem JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceItem JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceItem JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceItemTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceItem JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceItem{
+			Kind:      DesignEvidenceKind(*body.Kind),
+			Reference: *body.Reference,
+			Cursor:    body.Cursor,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceKind turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceKind(in DesignEvidenceKind) ([]byte, error) {
+	if err := checkDesignEvidenceKindValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceKind JSON: %w", err)
+	}
+	if err := validateDesignEvidenceKindOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceKind value: %w", err)
+	}
+	var body jsonDesignEvidenceKindTransport
+	{
+		body = jsonDesignEvidenceKindTransport(in)
+	}
+	if err := validatejsonDesignEvidenceKindTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceKind JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceKind JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceKindValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceKindValue(in DesignEvidenceKind) error {
+	if err := checkDesignEvidenceKindValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceKind value: %w", err)
+	}
+	if err := validateDesignEvidenceKindOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceKind value: %w", err)
+	}
+
+	var body jsonDesignEvidenceKindTransport
+	{
+		body = jsonDesignEvidenceKindTransport(in)
+	}
+	if err := validatejsonDesignEvidenceKindTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceKind value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceKind checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceKind(data []byte) (out DesignEvidenceKind, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceKind JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceKind JSON: %w", err)
+	}
+	var body jsonDesignEvidenceKindTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceKind JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceKind JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceKind JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceKindTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceKind JSON: %w", err)
+	}
+	{
+		out = DesignEvidenceKind(body)
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidencePage turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidencePage(in *DesignEvidencePage) ([]byte, error) {
+	if err := checkDesignEvidencePageValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidencePage JSON: %w", err)
+	}
+	if err := validateDesignEvidencePageOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidencePage value: %w", err)
+	}
+	var body *jsonDesignEvidencePageTransport
+	{
+		body = &jsonDesignEvidencePageTransport{
+			NextCursor: in.NextCursor,
+		}
+		body.Items = make([]*jsonDesignEvidenceReferenceTransport, len(in.Items))
+		for i, val := range in.Items {
+			if val == nil {
+				body.Items[i] = nil
+				continue
+			}
+			body.Items[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+		}
+	}
+	if err := validatejsonDesignEvidencePageTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidencePage JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidencePage JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidencePageValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidencePageValue(in *DesignEvidencePage) error {
+	if err := checkDesignEvidencePageValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidencePage value: %w", err)
+	}
+	if err := validateDesignEvidencePageOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidencePage value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidencePage")
+	}
+
+	var body *jsonDesignEvidencePageTransport
+	{
+		body = &jsonDesignEvidencePageTransport{
+			NextCursor: in.NextCursor,
+		}
+		body.Items = make([]*jsonDesignEvidenceReferenceTransport, len(in.Items))
+		for i, val := range in.Items {
+			if val == nil {
+				body.Items[i] = nil
+				continue
+			}
+			body.Items[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+		}
+	}
+	if err := validatejsonDesignEvidencePageTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidencePage value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidencePage checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidencePage(data []byte) (out *DesignEvidencePage, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidencePage JSON: %w", err)
+	}
+	if err := validateDesignEvidencePageJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidencePage JSON: %w", err)
+	}
+	var body *jsonDesignEvidencePageTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidencePage JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidencePage JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidencePage JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidencePageTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidencePage JSON: %w", err)
+	}
+	{
+		out = &DesignEvidencePage{
+			NextCursor: body.NextCursor,
+		}
+		out.Items = make([]*DesignEvidenceReference, len(body.Items))
+		for i, val := range body.Items {
+			if val == nil {
+				out.Items[i] = nil
+				continue
+			}
+			out.Items[i] = decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceQuery turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceQuery(in *DesignEvidenceQuery) ([]byte, error) {
+	if err := checkDesignEvidenceQueryValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceQuery JSON: %w", err)
+	}
+	if err := validateDesignEvidenceQueryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceQuery value: %w", err)
+	}
+	var body *jsonDesignEvidenceQueryTransport
+	{
+		body = &jsonDesignEvidenceQueryTransport{}
+		var selectionValue jsonDesignEvidenceSelectionTransport
+		switch string(in.Selection.Kind()) {
+		case "catalog":
+			actual, _ := in.Selection.AsCatalog()
+			var obj *jsonDesignEvidenceCatalogTransport
+			if actual != nil {
+				obj = encodeDesignEvidenceCatalogToDesignEvidenceCatalogTransport(actual)
+			}
+			u := selectionValue
+			u.SetCatalog((*jsonDesignEvidenceCatalogTransport)(obj))
+			selectionValue = u
+		case "item":
+			actual, _ := in.Selection.AsItem()
+			var obj *jsonDesignEvidenceItemTransport
+			if actual != nil {
+				obj = encodeDesignEvidenceItemToDesignEvidenceItemTransport(actual)
+			}
+			u := selectionValue
+			u.SetItem((*jsonDesignEvidenceItemTransport)(obj))
+			selectionValue = u
+		}
+		body.Selection = &selectionValue
+		var targetValue jsonStudioSourceTargetTransport
+		switch string(in.Target.Kind()) {
+		case "revision":
+			actual, _ := in.Target.AsRevision()
+			var obj *jsonStudioSourceRevisionTransport
+			if actual != nil {
+				obj = encodeStudioSourceRevisionToStudioSourceRevisionTransport(actual)
+			}
+			u := targetValue
+			u.SetRevision((*jsonStudioSourceRevisionTransport)(obj))
+			targetValue = u
+		case "head_commit":
+			actual, _ := in.Target.AsHeadCommit()
+			obj := jsonStudioSourceTargetBranchHeadCommitTransport(actual)
+
+			u := targetValue
+			u.SetHeadCommit((jsonStudioSourceTargetBranchHeadCommitTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonDesignEvidenceQueryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceQuery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceQuery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceQueryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceQueryValue(in *DesignEvidenceQuery) error {
+	if err := checkDesignEvidenceQueryValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceQuery value: %w", err)
+	}
+	if err := validateDesignEvidenceQueryOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceQuery value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceQuery")
+	}
+
+	var body *jsonDesignEvidenceQueryTransport
+	{
+		body = &jsonDesignEvidenceQueryTransport{}
+		var selectionValue jsonDesignEvidenceSelectionTransport
+		switch string(in.Selection.Kind()) {
+		case "catalog":
+			actual, _ := in.Selection.AsCatalog()
+			var obj *jsonDesignEvidenceCatalogTransport
+			if actual != nil {
+				obj = encodeDesignEvidenceCatalogToDesignEvidenceCatalogTransport(actual)
+			}
+			u := selectionValue
+			u.SetCatalog((*jsonDesignEvidenceCatalogTransport)(obj))
+			selectionValue = u
+		case "item":
+			actual, _ := in.Selection.AsItem()
+			var obj *jsonDesignEvidenceItemTransport
+			if actual != nil {
+				obj = encodeDesignEvidenceItemToDesignEvidenceItemTransport(actual)
+			}
+			u := selectionValue
+			u.SetItem((*jsonDesignEvidenceItemTransport)(obj))
+			selectionValue = u
+		}
+		body.Selection = &selectionValue
+		var targetValue jsonStudioSourceTargetTransport
+		switch string(in.Target.Kind()) {
+		case "revision":
+			actual, _ := in.Target.AsRevision()
+			var obj *jsonStudioSourceRevisionTransport
+			if actual != nil {
+				obj = encodeStudioSourceRevisionToStudioSourceRevisionTransport(actual)
+			}
+			u := targetValue
+			u.SetRevision((*jsonStudioSourceRevisionTransport)(obj))
+			targetValue = u
+		case "head_commit":
+			actual, _ := in.Target.AsHeadCommit()
+			obj := jsonStudioSourceTargetBranchHeadCommitTransport(actual)
+
+			u := targetValue
+			u.SetHeadCommit((jsonStudioSourceTargetBranchHeadCommitTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonDesignEvidenceQueryTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceQuery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceQuery checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceQuery(data []byte) (out *DesignEvidenceQuery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceQuery JSON: %w", err)
+	}
+	if err := validateDesignEvidenceQueryJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceQuery JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceQueryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceQuery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceQuery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceQuery JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceQueryTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceQuery JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceQuery{}
+		switch string(body.Selection.Kind()) {
+		case "catalog":
+			actual, _ := body.Selection.AsCatalog()
+			var obj *DesignEvidenceCatalog
+			if actual != nil {
+				obj = decodeDesignEvidenceCatalogTransportToDesignEvidenceCatalog(actual)
+			}
+			u := out.Selection
+			u.SetCatalog((*DesignEvidenceCatalog)(obj))
+			out.Selection = u
+		case "item":
+			actual, _ := body.Selection.AsItem()
+			var obj *DesignEvidenceItem
+			if actual != nil {
+				obj = decodeDesignEvidenceItemTransportToDesignEvidenceItem(actual)
+			}
+			u := out.Selection
+			u.SetItem((*DesignEvidenceItem)(obj))
+			out.Selection = u
+		}
+		switch string(body.Target.Kind()) {
+		case "revision":
+			actual, _ := body.Target.AsRevision()
+			var obj *StudioSourceRevision
+			if actual != nil {
+				obj = decodeStudioSourceRevisionTransportToStudioSourceRevision(actual)
+			}
+			u := out.Target
+			u.SetRevision((*StudioSourceRevision)(obj))
+			out.Target = u
+		case "head_commit":
+			actual, _ := body.Target.AsHeadCommit()
+			obj := StudioSourceTargetBranchHeadCommit(actual)
+
+			u := out.Target
+			u.SetHeadCommit((StudioSourceTargetBranchHeadCommit)(obj))
+			out.Target = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceReference turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceReference(in *DesignEvidenceReference) ([]byte, error) {
+	if err := checkDesignEvidenceReferenceValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceReference JSON: %w", err)
+	}
+	if err := validateDesignEvidenceReferenceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceReference value: %w", err)
+	}
+	var body *jsonDesignEvidenceReferenceTransport
+	{
+		body = &jsonDesignEvidenceReferenceTransport{
+			Reference:    &in.Reference,
+			Key:          in.Key,
+			Scope:        in.Scope,
+			Label:        in.Label,
+			Verification: in.Verification,
+		}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+		if in.ExampleCount != nil {
+			exampleCount := architectureOverviewIntTransport(*in.ExampleCount)
+			body.ExampleCount = &exampleCount
+		}
+	}
+	if err := validatejsonDesignEvidenceReferenceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceReference JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceReference JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceReferenceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceReferenceValue(in *DesignEvidenceReference) error {
+	if err := checkDesignEvidenceReferenceValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceReference value: %w", err)
+	}
+	if err := validateDesignEvidenceReferenceOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceReference value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceReference")
+	}
+
+	var body *jsonDesignEvidenceReferenceTransport
+	{
+		body = &jsonDesignEvidenceReferenceTransport{
+			Reference:    &in.Reference,
+			Key:          in.Key,
+			Scope:        in.Scope,
+			Label:        in.Label,
+			Verification: in.Verification,
+		}
+		kind := jsonDesignEvidenceKindTransport(in.Kind)
+		body.Kind = &kind
+		if in.ExampleCount != nil {
+			exampleCount := architectureOverviewIntTransport(*in.ExampleCount)
+			body.ExampleCount = &exampleCount
+		}
+	}
+	if err := validatejsonDesignEvidenceReferenceTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceReference value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceReference checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceReference(data []byte) (out *DesignEvidenceReference, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceReference JSON: %w", err)
+	}
+	if err := validateArchitectureOverviewJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceReference JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceReferenceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceReference JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceReference JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceReference JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceReferenceTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceReference JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceReference{
+			Kind:         DesignEvidenceKind(*body.Kind),
+			Reference:    *body.Reference,
+			Key:          body.Key,
+			Scope:        body.Scope,
+			Label:        body.Label,
+			Verification: body.Verification,
+		}
+		if body.ExampleCount != nil {
+			exampleCount := int(*body.ExampleCount)
+			out.ExampleCount = &exampleCount
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignEvidenceResult turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignEvidenceResult(in *DesignEvidenceResult) ([]byte, error) {
+	if err := checkDesignEvidenceResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceResult JSON: %w", err)
+	}
+	if err := validateDesignEvidenceResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceResult value: %w", err)
+	}
+	var body *jsonDesignEvidenceResultTransport
+	{
+		body = &jsonDesignEvidenceResultTransport{}
+		var detailValue jsonDesignEvidenceDetailTransport
+		switch string(in.Detail.Kind()) {
+		case "catalog":
+			actual, _ := in.Detail.AsCatalog()
+			var obj *jsonDesignEvidencePageTransport
+			if actual != nil {
+				obj = encodeDesignEvidencePageToDesignEvidencePageTransport(actual)
+			}
+			u := detailValue
+			u.SetCatalog((*jsonDesignEvidencePageTransport)(obj))
+			detailValue = u
+		case "item":
+			actual, _ := in.Detail.AsItem()
+			var obj *jsonDesignEvidenceContentTransport
+			if actual != nil {
+				obj = encodeDesignEvidenceContentToDesignEvidenceContentTransport(actual)
+			}
+			u := detailValue
+			u.SetItem((*jsonDesignEvidenceContentTransport)(obj))
+			detailValue = u
+		}
+		body.Detail = &detailValue
+	}
+	if err := validatejsonDesignEvidenceResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignEvidenceResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignEvidenceResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignEvidenceResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignEvidenceResultValue(in *DesignEvidenceResult) error {
+	if err := checkDesignEvidenceResultValue(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceResult value: %w", err)
+	}
+	if err := validateDesignEvidenceResultOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignEvidenceResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignEvidenceResult")
+	}
+
+	var body *jsonDesignEvidenceResultTransport
+	{
+		body = &jsonDesignEvidenceResultTransport{}
+		var detailValue jsonDesignEvidenceDetailTransport
+		switch string(in.Detail.Kind()) {
+		case "catalog":
+			actual, _ := in.Detail.AsCatalog()
+			var obj *jsonDesignEvidencePageTransport
+			if actual != nil {
+				obj = encodeDesignEvidencePageToDesignEvidencePageTransport(actual)
+			}
+			u := detailValue
+			u.SetCatalog((*jsonDesignEvidencePageTransport)(obj))
+			detailValue = u
+		case "item":
+			actual, _ := in.Detail.AsItem()
+			var obj *jsonDesignEvidenceContentTransport
+			if actual != nil {
+				obj = encodeDesignEvidenceContentToDesignEvidenceContentTransport(actual)
+			}
+			u := detailValue
+			u.SetItem((*jsonDesignEvidenceContentTransport)(obj))
+			detailValue = u
+		}
+		body.Detail = &detailValue
+	}
+	if err := validatejsonDesignEvidenceResultTransport(body); err != nil {
+		return fmt.Errorf("validate DesignEvidenceResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignEvidenceResult checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignEvidenceResult(data []byte) (out *DesignEvidenceResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceResult JSON: %w", err)
+	}
+	if err := validateDesignEvidenceResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceResult JSON: %w", err)
+	}
+	var body *jsonDesignEvidenceResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignEvidenceResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignEvidenceResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignEvidenceResult JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignEvidenceResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignEvidenceResult JSON: %w", err)
+	}
+	{
+		out = &DesignEvidenceResult{}
+		switch string(body.Detail.Kind()) {
+		case "catalog":
+			actual, _ := body.Detail.AsCatalog()
+			var obj *DesignEvidencePage
+			if actual != nil {
+				obj = decodeDesignEvidencePageTransportToDesignEvidencePage(actual)
+			}
+			u := out.Detail
+			u.SetCatalog((*DesignEvidencePage)(obj))
+			out.Detail = u
+		case "item":
+			actual, _ := body.Detail.AsItem()
+			var obj *DesignEvidenceContent
+			if actual != nil {
+				obj = decodeDesignEvidenceContentTransportToDesignEvidenceContent(actual)
+			}
+			u := out.Detail
+			u.SetItem((*DesignEvidenceContent)(obj))
+			out.Detail = u
+		}
+	}
+	return out, nil
+}
+
 // EncodeDesignNoteReference turns a service value into JSON using the field names in the Goa design.
 func EncodeDesignNoteReference(in *DesignNoteReference) ([]byte, error) {
 	if err := checkDesignNoteReferenceValue(in); err != nil {
@@ -67645,6 +70040,185 @@ func DecodeDesignNoteReference(data []byte) (out *DesignNoteReference, err error
 		out = &DesignNoteReference{
 			Reference: *body.Reference,
 			Quotation: *body.Quotation,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignOverview turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignOverview(in *DesignOverview) ([]byte, error) {
+	if err := checkDesignOverviewValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignOverview JSON: %w", err)
+	}
+	if err := validateDesignOverviewOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignOverview value: %w", err)
+	}
+	var body *jsonDesignOverviewTransport
+	{
+		body = &jsonDesignOverviewTransport{
+			ChangeID:        in.ChangeID,
+			RequestRevision: in.RequestRevision,
+			SubjectKind:     &in.SubjectKind,
+			RefreshState:    &in.RefreshState,
+			SkepticStatus:   &in.SkepticStatus,
+			AgreementState:  in.AgreementState,
+			ComparedWith:    &in.ComparedWith,
+			HeadVerified:    &in.HeadVerified,
+			Stale:           &in.Stale,
+		}
+		if in.HeadCommit != nil {
+			headCommit := jsonRepositoryCommitTransport(*in.HeadCommit)
+			body.HeadCommit = &headCommit
+		}
+		if in.BaseCommit != nil {
+			baseCommit := jsonRepositoryCommitTransport(*in.BaseCommit)
+			body.BaseCommit = &baseCommit
+		}
+		body.Sections = make([]*jsonDesignEvidenceCountTransport, len(in.Sections))
+		for i, val := range in.Sections {
+			if val == nil {
+				body.Sections[i] = nil
+				continue
+			}
+			body.Sections[i] = encodeDesignEvidenceCountToDesignEvidenceCountTransport(val)
+		}
+		body.Evidence = make([]*jsonDesignEvidenceReferenceTransport, len(in.Evidence))
+		for i, val := range in.Evidence {
+			if val == nil {
+				body.Evidence[i] = nil
+				continue
+			}
+			body.Evidence[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+		}
+	}
+	if err := validatejsonDesignOverviewTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignOverview JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignOverview JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignOverviewValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignOverviewValue(in *DesignOverview) error {
+	if err := checkDesignOverviewValue(in); err != nil {
+		return fmt.Errorf("validate DesignOverview value: %w", err)
+	}
+	if err := validateDesignOverviewOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignOverview value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignOverview")
+	}
+
+	var body *jsonDesignOverviewTransport
+	{
+		body = &jsonDesignOverviewTransport{
+			ChangeID:        in.ChangeID,
+			RequestRevision: in.RequestRevision,
+			SubjectKind:     &in.SubjectKind,
+			RefreshState:    &in.RefreshState,
+			SkepticStatus:   &in.SkepticStatus,
+			AgreementState:  in.AgreementState,
+			ComparedWith:    &in.ComparedWith,
+			HeadVerified:    &in.HeadVerified,
+			Stale:           &in.Stale,
+		}
+		if in.HeadCommit != nil {
+			headCommit := jsonRepositoryCommitTransport(*in.HeadCommit)
+			body.HeadCommit = &headCommit
+		}
+		if in.BaseCommit != nil {
+			baseCommit := jsonRepositoryCommitTransport(*in.BaseCommit)
+			body.BaseCommit = &baseCommit
+		}
+		body.Sections = make([]*jsonDesignEvidenceCountTransport, len(in.Sections))
+		for i, val := range in.Sections {
+			if val == nil {
+				body.Sections[i] = nil
+				continue
+			}
+			body.Sections[i] = encodeDesignEvidenceCountToDesignEvidenceCountTransport(val)
+		}
+		body.Evidence = make([]*jsonDesignEvidenceReferenceTransport, len(in.Evidence))
+		for i, val := range in.Evidence {
+			if val == nil {
+				body.Evidence[i] = nil
+				continue
+			}
+			body.Evidence[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+		}
+	}
+	if err := validatejsonDesignOverviewTransport(body); err != nil {
+		return fmt.Errorf("validate DesignOverview value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignOverview checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignOverview(data []byte) (out *DesignOverview, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignOverview JSON: %w", err)
+	}
+	if err := validateDesignOverviewJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignOverview JSON: %w", err)
+	}
+	var body *jsonDesignOverviewTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignOverview JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignOverview JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignOverview JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignOverviewTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignOverview JSON: %w", err)
+	}
+	{
+		out = &DesignOverview{
+			ChangeID:        body.ChangeID,
+			RequestRevision: body.RequestRevision,
+			SubjectKind:     *body.SubjectKind,
+			RefreshState:    *body.RefreshState,
+			SkepticStatus:   *body.SkepticStatus,
+			AgreementState:  body.AgreementState,
+			ComparedWith:    *body.ComparedWith,
+			HeadVerified:    *body.HeadVerified,
+			Stale:           *body.Stale,
+		}
+		if body.HeadCommit != nil {
+			headCommit := RepositoryCommit(*body.HeadCommit)
+			out.HeadCommit = &headCommit
+		}
+		if body.BaseCommit != nil {
+			baseCommit := RepositoryCommit(*body.BaseCommit)
+			out.BaseCommit = &baseCommit
+		}
+		out.Sections = make([]*DesignEvidenceCount, len(body.Sections))
+		for i, val := range body.Sections {
+			if val == nil {
+				out.Sections[i] = nil
+				continue
+			}
+			out.Sections[i] = decodeDesignEvidenceCountTransportToDesignEvidenceCount(val)
+		}
+		out.Evidence = make([]*DesignEvidenceReference, len(body.Evidence))
+		for i, val := range body.Evidence {
+			if val == nil {
+				out.Evidence[i] = nil
+				continue
+			}
+			out.Evidence[i] = decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(val)
 		}
 	}
 	return out, nil
@@ -97125,7 +99699,7 @@ func DecodeStudioSourceRevision(data []byte) (out *StudioSourceRevision, err err
 	if err != nil {
 		return out, fmt.Errorf("decode StudioSourceRevision JSON: %w", err)
 	}
-	if err := validateStudioSourceIndexJSONValue6("", root, ""); err != nil {
+	if err := validateDesignEvidenceQueryJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioSourceRevision JSON: %w", err)
 	}
 	var body *jsonStudioSourceRevisionTransport
@@ -112661,6 +115235,79 @@ func decodeDesignAnswerTransportToDesignAnswer(v *jsonDesignAnswerTransport) *De
 	return res
 }
 
+func decodeDesignEvidenceCatalogTransportToDesignEvidenceCatalog(v *jsonDesignEvidenceCatalogTransport) *DesignEvidenceCatalog {
+	res := &DesignEvidenceCatalog{
+		Kind:   DesignEvidenceKind(*v.Kind),
+		Cursor: v.Cursor,
+		Scope:  v.Scope,
+	}
+
+	return res
+}
+
+func decodeDesignEvidenceContentTransportToDesignEvidenceContent(v *jsonDesignEvidenceContentTransport) *DesignEvidenceContent {
+	res := &DesignEvidenceContent{
+		Format:     *v.Format,
+		Text:       *v.Text,
+		TotalBytes: int(*v.TotalBytes),
+		NextCursor: v.NextCursor,
+	}
+
+	return res
+}
+
+func decodeDesignEvidenceCountTransportToDesignEvidenceCount(v *jsonDesignEvidenceCountTransport) *DesignEvidenceCount {
+	res := &DesignEvidenceCount{
+		Kind:  DesignEvidenceKind(*v.Kind),
+		Count: int(*v.Count),
+	}
+
+	return res
+}
+
+func decodeDesignEvidenceItemTransportToDesignEvidenceItem(v *jsonDesignEvidenceItemTransport) *DesignEvidenceItem {
+	res := &DesignEvidenceItem{
+		Kind:      DesignEvidenceKind(*v.Kind),
+		Reference: *v.Reference,
+		Cursor:    v.Cursor,
+	}
+
+	return res
+}
+
+func decodeDesignEvidencePageTransportToDesignEvidencePage(v *jsonDesignEvidencePageTransport) *DesignEvidencePage {
+	res := &DesignEvidencePage{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*DesignEvidenceReference, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(val)
+	}
+
+	return res
+}
+
+func decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(v *jsonDesignEvidenceReferenceTransport) *DesignEvidenceReference {
+	res := &DesignEvidenceReference{
+		Kind:         DesignEvidenceKind(*v.Kind),
+		Reference:    *v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+	}
+	if v.ExampleCount != nil {
+		exampleCount := int(*v.ExampleCount)
+		res.ExampleCount = &exampleCount
+	}
+
+	return res
+}
+
 func decodeDesignNoteReferenceTransportToDesignNoteReference(v *jsonDesignNoteReferenceTransport) *DesignNoteReference {
 	res := &DesignNoteReference{
 		Reference: *v.Reference,
@@ -120061,6 +122708,84 @@ func encodeDesignAnswerToDesignAnswerTransport2(v *DesignAnswer) *jsonDesignAnsw
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignEvidenceCatalogToDesignEvidenceCatalogTransport(v *DesignEvidenceCatalog) *jsonDesignEvidenceCatalogTransport {
+	res := &jsonDesignEvidenceCatalogTransport{
+		Cursor: v.Cursor,
+		Scope:  v.Scope,
+	}
+	kind := jsonDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidenceContentToDesignEvidenceContentTransport(v *DesignEvidenceContent) *jsonDesignEvidenceContentTransport {
+	res := &jsonDesignEvidenceContentTransport{
+		Format:     &v.Format,
+		Text:       &v.Text,
+		NextCursor: v.NextCursor,
+	}
+	totalBytes := designEvidenceContentIntTransport(v.TotalBytes)
+	res.TotalBytes = &totalBytes
+
+	return res
+}
+
+func encodeDesignEvidenceCountToDesignEvidenceCountTransport(v *DesignEvidenceCount) *jsonDesignEvidenceCountTransport {
+	res := &jsonDesignEvidenceCountTransport{}
+	kind := jsonDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+	count := architectureOverviewIntTransport(v.Count)
+	res.Count = &count
+
+	return res
+}
+
+func encodeDesignEvidenceItemToDesignEvidenceItemTransport(v *DesignEvidenceItem) *jsonDesignEvidenceItemTransport {
+	res := &jsonDesignEvidenceItemTransport{
+		Reference: &v.Reference,
+		Cursor:    v.Cursor,
+	}
+	kind := jsonDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidencePageToDesignEvidencePageTransport(v *DesignEvidencePage) *jsonDesignEvidencePageTransport {
+	res := &jsonDesignEvidencePageTransport{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*jsonDesignEvidenceReferenceTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+	}
+
+	return res
+}
+
+func encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(v *DesignEvidenceReference) *jsonDesignEvidenceReferenceTransport {
+	res := &jsonDesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+	}
+	kind := jsonDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+	if v.ExampleCount != nil {
+		exampleCount := architectureOverviewIntTransport(*v.ExampleCount)
+		res.ExampleCount = &exampleCount
 	}
 
 	return res
@@ -130904,6 +133629,256 @@ func validateArchitectureElementRefJSONValue(path string, value any, description
 	return nil
 }
 
+// validateArchitectureOverviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectureOverviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card owning the saved revision.",
+			); err != nil {
+				return err
+			}
+		case "design_digest":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Digest of the design snapshot evaluated for this architecture.",
+			); err != nil {
+				return err
+			}
+		case "evidence":
+			if err := validateArchitectureOverviewJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "First architecture references to open for review.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact saved revision whose architecture was inspected.",
+			); err != nil {
+				return err
+			}
+		case "sections":
+			if err := validateArchitectureOverviewJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Counts of available C4 nodes and relationships, agent policies and model-facing tool contracts.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"design_digest",
+				"evidence",
+				"request_revision",
+				"sections",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectureOverviewJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectureOverviewJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateArchitectureOverviewJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateArchitectureOverviewJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectureOverviewJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "example_count":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of Examples declared on the Flow.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored or server-assigned key, when it fits in the index page.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Collection containing the item.",
+			); err != nil {
+				return err
+			}
+		case "label":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short item label, when it fits in the index page.",
+			); err != nil {
+				return err
+			}
+		case "reference":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Owner-issued identity to pass unchanged when opening this item.",
+			); err != nil {
+				return err
+			}
+		case "scope":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Flow, service or container key, when applicable and it fits in the index page.",
+			); err != nil {
+				return err
+			}
+		case "verification":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow coverage in generated Story tests, when the item is a Flow.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"example_count",
+				"key",
+				"kind",
+				"label",
+				"reference",
+				"scope",
+				"verification",
+			})
+		}
+	}
+	return nil
+}
+
+// validateArchitectureOverviewJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectureOverviewJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateArchitectureOverviewJSONValue5(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateArchitectureOverviewJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateArchitectureOverviewJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "count":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of items in this collection.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Collection to open.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"count",
+				"kind",
+			})
+		}
+	}
+	return nil
+}
+
 // validateArchitecturePreviewResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateArchitecturePreviewResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -136666,7 +139641,7 @@ func validateBuilderAgreementJSONValue(path string, value any, description strin
 		case "request_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact agreed revision passed with change_id to get_studio_snapshot.",
+				typed[key], "Exact agreed revision for get_studio_snapshot and read_design_detail.",
 			); err != nil {
 				return err
 			}
@@ -145646,6 +148621,473 @@ func validateDeclineRevisionPayloadJSONValue(path string, value any, description
 	return nil
 }
 
+// validateDesignEvidenceCatalogJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceCatalogJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation returned by the previous catalog page.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Collection to browse.",
+			); err != nil {
+				return err
+			}
+		case "scope":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Restrict results to this exact enclosing key, such as the service owning an operation.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"cursor",
+				"kind",
+				"scope",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidenceContentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceContentJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "format":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Format of the record's value. Markdown and Go values carry the exact authored text as a string.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation for this item version. Absent when complete.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact JSON record bytes for this range. The record may span several pages.",
+			); err != nil {
+				return err
+			}
+		case "total_bytes":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTF-8 length of the complete JSON record.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"format",
+				"next_cursor",
+				"text",
+				"total_bytes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidenceItemJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceItemJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation returned by the previous content page.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Collection returned in the reference.",
+			); err != nil {
+				return err
+			}
+		case "reference":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact reference returned in the overview or catalog.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"cursor",
+				"kind",
+				"reference",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidencePageJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidencePageJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "items":
+			if err := validateDesignEvidencePageJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "References to items in this page.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation for this collection and scope. Absent at the end.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"items",
+				"next_cursor",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidencePageJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidencePageJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateArchitectureOverviewJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidenceQueryJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceQueryJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "selection":
+			if err := validateDesignEvidenceQueryJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Browse references in a collection or open one reference to read its content.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateDesignEvidenceQueryJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Select one saved request revision or the current committed repository design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"selection",
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidenceQueryJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceQueryJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "catalog":
+		return validateDesignEvidenceCatalogJSONValue(generatedJSONChildPath(path, "value", false), branch, "Browse a collection, optionally for an exact scope.")
+	case "item":
+		return validateDesignEvidenceItemJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the exact reference returned by the overview or catalog.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateDesignEvidenceQueryJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceQueryJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "revision":
+		return validateDesignEvidenceQueryJSONValue4(generatedJSONChildPath(path, "value", false), branch, "Read the exact saved revision of this Change Card.")
+	case "head_commit":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Read the repository HEAD already displayed in the workspace.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateDesignEvidenceQueryJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceQueryJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card that owns the saved Go files.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact saved revision displayed in the workspace.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidenceResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "detail":
+			if err := validateDesignEvidenceResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Result matching the selected catalog or item.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"detail",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignEvidenceResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignEvidenceResultJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "catalog":
+		return validateDesignEvidencePageJSONValue(generatedJSONChildPath(path, "value", false), branch, "Page of item references.")
+	case "item":
+		return validateDesignEvidenceContentJSONValue(generatedJSONChildPath(path, "value", false), branch, "Page of the selected item's content.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
 // validateDesignNoteReferenceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateDesignNoteReferenceJSONValue(path string, value any, description string) error {
 	field := path
@@ -145685,6 +149127,192 @@ func validateDesignNoteReferenceJSONValue(path string, value any, description st
 				"quotation",
 				"reference",
 			})
+		}
+	}
+	return nil
+}
+
+// validateDesignOverviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignOverviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agreement_state":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreement readiness for proposals that have a current readiness verdict.",
+			); err != nil {
+				return err
+			}
+		case "base_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Baseline commit when compared_with is base_commit.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card owning the selected revision, when reviewing a saved design.",
+			); err != nil {
+				return err
+			}
+		case "compared_with":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Comparison baseline used to compute changes: none when viewing repository_head or an initial greenfield Change Card with no prior baseline; base_commit when comparing against the Change Card's starting repository commit; confirmed_revision when comparing a waiting mid-build Proposed Revision against the agreed revision in force.",
+			); err != nil {
+				return err
+			}
+		case "evidence":
+			if err := validateDesignOverviewJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "First review entries, including Flow and Example coverage and affected design changes.",
+			); err != nil {
+				return err
+			}
+		case "head_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact repository HEAD to pass to read_design_detail when reviewing the current design.",
+			); err != nil {
+				return err
+			}
+		case "head_verified":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the reviewed repository HEAD has a passing verification.",
+			); err != nil {
+				return err
+			}
+		case "refresh_state":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Latest system design evaluation state.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact saved revision to pass to read_design_detail.",
+			); err != nil {
+				return err
+			}
+		case "sections":
+			if err := validateDesignOverviewJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Total available entries in every evidence collection.",
+			); err != nil {
+				return err
+			}
+		case "skeptic_status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Skeptic review state for this revision.",
+			); err != nil {
+				return err
+			}
+		case "stale":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when a failed refresh left this previously evaluated design visible.",
+			); err != nil {
+				return err
+			}
+		case "subject_kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether this is the repository design, a proposal, or an agreed design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"agreement_state",
+				"base_commit",
+				"change_id",
+				"compared_with",
+				"evidence",
+				"head_commit",
+				"head_verified",
+				"refresh_state",
+				"request_revision",
+				"sections",
+				"skeptic_status",
+				"stale",
+				"subject_kind",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignOverviewJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignOverviewJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateArchitectureOverviewJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateDesignOverviewJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignOverviewJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateArchitectureOverviewJSONValue5(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -153863,7 +157491,7 @@ func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, descript
 		case "reviewed_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact request_revision to inspect with get_studio_snapshot and submit against.",
+				typed[key], "Exact request_revision to open with get_studio_snapshot and read_design_detail and then submit against.",
 			); err != nil {
 				return err
 			}
@@ -153937,7 +157565,7 @@ func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, descript
 		case "reviewed_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.",
+				typed[key], "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and read_design_detail and submitted against.",
 			); err != nil {
 				return err
 			}
@@ -154016,7 +157644,7 @@ func validateSkepticAssignmentOutcomeJSONValue8(path string, value any, descript
 		case "proposal_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact request_revision of the waived proposal to review, read with get_studio_snapshot.",
+				typed[key], "Exact request_revision of the waived proposal to open with get_studio_snapshot and read_design_detail.",
 			); err != nil {
 				return err
 			}
@@ -154659,7 +158287,7 @@ func validateStudioAgreementReadinessJSONValue(path string, value any, descripti
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.",
+				typed[key], "Server verdict on what Agreement actions the person can take.",
 			); err != nil {
 				return err
 			}
@@ -159698,14 +163326,14 @@ func validateStudioSourceIndexJSONValue(path string, value any, description stri
 				return err
 			}
 		case "target":
-			if err := validateStudioSourceIndexJSONValue5(
+			if err := validateDesignEvidenceQueryJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Select one saved request revision or the current committed repository design.",
 			); err != nil {
 				return err
 			}
 		case "types":
-			if err := validateStudioSourceIndexJSONValue7(
+			if err := validateStudioSourceIndexJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Goa named type and result declaration calls recognized in the design.",
 			); err != nil {
@@ -159812,86 +163440,6 @@ func validateStudioSourceIndexJSONValue5(path string, value any, description str
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	for key := range typed {
-		if key != "type" && key != "value" {
-			return unknownJSONFieldError(path, key, []string{"type", "value"})
-		}
-	}
-	discriminator, ok := typed["type"].(string)
-	if !ok {
-		return fmt.Errorf("%s: missing or invalid union discriminator", field)
-	}
-	branch, exists := typed["value"]
-	if !exists {
-		return fmt.Errorf("%s: missing union value", field)
-	}
-	switch discriminator {
-	case "revision":
-		return validateStudioSourceIndexJSONValue6(generatedJSONChildPath(path, "value", false), branch, "Read the exact saved revision of this Change Card.")
-	case "head_commit":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Read the repository HEAD already displayed in the workspace.")
-	default:
-		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
-	}
-}
-
-// validateStudioSourceIndexJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSourceIndexJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card that owns the saved Go files.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact saved revision displayed in the workspace.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"request_revision",
-			})
-		}
-	}
-	return nil
-}
-
-// validateStudioSourceIndexJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSourceIndexJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
 		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
 	typed, ok := value.([]any)
@@ -159933,7 +163481,7 @@ func validateStudioSourceSelectionJSONValue(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "target":
-			if err := validateStudioSourceIndexJSONValue5(
+			if err := validateDesignEvidenceQueryJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Select one saved request revision or the current committed repository design.",
 			); err != nil {
@@ -167412,6 +170960,123 @@ func checkArchitectureElementRefArchitectureElementRefValue(in *ArchitectureElem
 	return "", nil
 }
 
+// checkArchitectureOverviewValue checks text and cycles before conversion.
+func checkArchitectureOverviewValue(in *ArchitectureOverview) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectureOverviewArchitectureOverviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkArchitectureOverviewArchitectureOverviewValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectureOverviewArchitectureOverviewValue(in *ArchitectureOverview, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.DesignDigest)) {
+			return generatedJSONChildPath("", "design_digest", false), fmt.Errorf("invalid UTF-8")
+		}
+		for index1, item1 := range in.Sections {
+			_ = index1
+			_ = item1
+			if suffix, err := checkArchitectureOverviewDesignEvidenceCountValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "sections", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		for index1, item1 := range in.Evidence {
+			_ = index1
+			_ = item1
+			if suffix, err := checkArchitectureOverviewDesignEvidenceReferenceValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "evidence", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectureOverviewDesignEvidenceCountValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectureOverviewDesignEvidenceCountValue(in *DesignEvidenceCount, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectureOverviewDesignEvidenceKindValue(in.Kind, active); err != nil {
+			return generatedJSONChildPath("", "kind", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkArchitectureOverviewDesignEvidenceKindValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectureOverviewDesignEvidenceKindValue(in DesignEvidenceKind, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkArchitectureOverviewDesignEvidenceReferenceValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectureOverviewDesignEvidenceReferenceValue(in *DesignEvidenceReference, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectureOverviewDesignEvidenceKindValue(in.Kind, active); err != nil {
+			return generatedJSONChildPath("", "kind", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Reference)) {
+			return generatedJSONChildPath("", "reference", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Key != nil {
+			if !utf8.ValidString(string(*in.Key)) {
+				return generatedJSONChildPath("", "key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Scope != nil {
+			if !utf8.ValidString(string(*in.Scope)) {
+				return generatedJSONChildPath("", "scope", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Label != nil {
+			if !utf8.ValidString(string(*in.Label)) {
+				return generatedJSONChildPath("", "label", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Verification != nil {
+			if !utf8.ValidString(string(*in.Verification)) {
+				return generatedJSONChildPath("", "verification", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkArchitecturePreviewResultValue checks text and cycles before conversion.
 func checkArchitecturePreviewResultValue(in *ArchitecturePreviewResult) error {
 	if in == nil {
@@ -174706,6 +178371,313 @@ func checkDesignAnswerValue(in *DesignAnswer) error {
 	return nil
 }
 
+// checkDesignEvidenceCatalogValue checks text and cycles before conversion.
+func checkDesignEvidenceCatalogValue(in *DesignEvidenceCatalog) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignEvidenceCatalogDesignEvidenceCatalogValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceCatalogDesignEvidenceCatalogValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceCatalogDesignEvidenceCatalogValue(in *DesignEvidenceCatalog, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectureOverviewDesignEvidenceKindValue(in.Kind, active); err != nil {
+			return generatedJSONChildPath("", "kind", false) + suffix, err
+		}
+		if in.Cursor != nil {
+			if !utf8.ValidString(string(*in.Cursor)) {
+				return generatedJSONChildPath("", "cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Scope != nil {
+			if !utf8.ValidString(string(*in.Scope)) {
+				return generatedJSONChildPath("", "scope", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceContentValue checks text and cycles before conversion.
+func checkDesignEvidenceContentValue(in *DesignEvidenceContent) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignEvidenceContentDesignEvidenceContentValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceContentDesignEvidenceContentValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceContentDesignEvidenceContentValue(in *DesignEvidenceContent, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Format)) {
+			return generatedJSONChildPath("", "format", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Text)) {
+			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceCountValue checks text and cycles before conversion.
+func checkDesignEvidenceCountValue(in *DesignEvidenceCount) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectureOverviewDesignEvidenceCountValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceItemValue checks text and cycles before conversion.
+func checkDesignEvidenceItemValue(in *DesignEvidenceItem) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignEvidenceItemDesignEvidenceItemValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceItemDesignEvidenceItemValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceItemDesignEvidenceItemValue(in *DesignEvidenceItem, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectureOverviewDesignEvidenceKindValue(in.Kind, active); err != nil {
+			return generatedJSONChildPath("", "kind", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Reference)) {
+			return generatedJSONChildPath("", "reference", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Cursor != nil {
+			if !utf8.ValidString(string(*in.Cursor)) {
+				return generatedJSONChildPath("", "cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceKindValue checks text and cycles before conversion.
+func checkDesignEvidenceKindValue(in DesignEvidenceKind) error {
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectureOverviewDesignEvidenceKindValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidencePageValue checks text and cycles before conversion.
+func checkDesignEvidencePageValue(in *DesignEvidencePage) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignEvidencePageDesignEvidencePageValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidencePageDesignEvidencePageValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidencePageDesignEvidencePageValue(in *DesignEvidencePage, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Items {
+			_ = index1
+			_ = item1
+			if suffix, err := checkArchitectureOverviewDesignEvidenceReferenceValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "items", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.NextCursor != nil {
+			if !utf8.ValidString(string(*in.NextCursor)) {
+				return generatedJSONChildPath("", "next_cursor", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceQueryValue checks text and cycles before conversion.
+func checkDesignEvidenceQueryValue(in *DesignEvidenceQuery) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignEvidenceQueryDesignEvidenceQueryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceQueryDesignEvidenceQueryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceQueryDesignEvidenceQueryValue(in *DesignEvidenceQuery, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Selection.AsCatalog(); ok {
+			_ = branch1
+			if suffix, err := checkDesignEvidenceCatalogDesignEvidenceCatalogValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "selection", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Selection.AsItem(); ok {
+			_ = branch1
+			if suffix, err := checkDesignEvidenceItemDesignEvidenceItemValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "selection", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Target.AsRevision(); ok {
+			_ = branch1
+			if suffix, err := checkDesignEvidenceQueryStudioSourceRevisionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Target.AsHeadCommit(); ok {
+			_ = branch1
+			if suffix, err := checkDesignEvidenceQueryStudioSourceTargetHeadCommitValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceQueryStudioSourceRevisionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceQueryStudioSourceRevisionValue(in *StudioSourceRevision, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceQueryStudioSourceTargetHeadCommitValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceQueryStudioSourceTargetHeadCommitValue(in StudioSourceTargetBranchHeadCommit, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkDesignEvidenceReferenceValue checks text and cycles before conversion.
+func checkDesignEvidenceReferenceValue(in *DesignEvidenceReference) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectureOverviewDesignEvidenceReferenceValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceResultValue checks text and cycles before conversion.
+func checkDesignEvidenceResultValue(in *DesignEvidenceResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignEvidenceResultDesignEvidenceResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignEvidenceResultDesignEvidenceResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignEvidenceResultDesignEvidenceResultValue(in *DesignEvidenceResult, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Detail.AsCatalog(); ok {
+			_ = branch1
+			if suffix, err := checkDesignEvidencePageDesignEvidencePageValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "detail", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Detail.AsItem(); ok {
+			_ = branch1
+			if suffix, err := checkDesignEvidenceContentDesignEvidenceContentValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "detail", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkDesignNoteReferenceValue checks text and cycles before conversion.
 func checkDesignNoteReferenceValue(in *DesignNoteReference) error {
 	if in == nil {
@@ -174734,6 +178706,84 @@ func checkDesignNoteReferenceDesignNoteReferenceValue(in *DesignNoteReference, a
 		}
 		if !utf8.ValidString(string(in.Quotation)) {
 			return generatedJSONChildPath("", "quotation", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkDesignOverviewValue checks text and cycles before conversion.
+func checkDesignOverviewValue(in *DesignOverview) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignOverviewDesignOverviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignOverviewDesignOverviewValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignOverviewDesignOverviewValue(in *DesignOverview, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.ChangeID != nil {
+			if !utf8.ValidString(string(*in.ChangeID)) {
+				return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.RequestRevision != nil {
+			if !utf8.ValidString(string(*in.RequestRevision)) {
+				return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.HeadCommit != nil {
+			if suffix, err := checkArchitectBriefRepositoryCommitValue(*in.HeadCommit, active); err != nil {
+				return generatedJSONChildPath("", "head_commit", false) + suffix, err
+			}
+		}
+		if !utf8.ValidString(string(in.SubjectKind)) {
+			return generatedJSONChildPath("", "subject_kind", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.RefreshState)) {
+			return generatedJSONChildPath("", "refresh_state", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.SkepticStatus)) {
+			return generatedJSONChildPath("", "skeptic_status", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.AgreementState != nil {
+			if !utf8.ValidString(string(*in.AgreementState)) {
+				return generatedJSONChildPath("", "agreement_state", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if !utf8.ValidString(string(in.ComparedWith)) {
+			return generatedJSONChildPath("", "compared_with", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.BaseCommit != nil {
+			if suffix, err := checkArchitectBriefRepositoryCommitValue(*in.BaseCommit, active); err != nil {
+				return generatedJSONChildPath("", "base_commit", false) + suffix, err
+			}
+		}
+		for index1, item1 := range in.Sections {
+			_ = index1
+			_ = item1
+			if suffix, err := checkArchitectureOverviewDesignEvidenceCountValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "sections", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		for index1, item1 := range in.Evidence {
+			_ = index1
+			_ = item1
+			if suffix, err := checkArchitectureOverviewDesignEvidenceReferenceValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "evidence", false), strconv.Itoa(index1), true) + suffix, err
+			}
 		}
 	}
 	return "", nil
@@ -183361,45 +187411,16 @@ func checkStudioSourceIndexStudioSourceIndexValue(in *StudioSourceIndex, active 
 		}
 		if branch1, ok := in.Target.AsRevision(); ok {
 			_ = branch1
-			if suffix, err := checkStudioSourceIndexStudioSourceRevisionValue(branch1, active); err != nil {
+			if suffix, err := checkDesignEvidenceQueryStudioSourceRevisionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
 			}
 		}
 		if branch1, ok := in.Target.AsHeadCommit(); ok {
 			_ = branch1
-			if suffix, err := checkStudioSourceIndexStudioSourceTargetHeadCommitValue(branch1, active); err != nil {
+			if suffix, err := checkDesignEvidenceQueryStudioSourceTargetHeadCommitValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
 			}
 		}
-	}
-	return "", nil
-}
-
-// checkStudioSourceIndexStudioSourceRevisionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkStudioSourceIndexStudioSourceRevisionValue(in *StudioSourceRevision, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
-}
-
-// checkStudioSourceIndexStudioSourceTargetHeadCommitValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkStudioSourceIndexStudioSourceTargetHeadCommitValue(in StudioSourceTargetBranchHeadCommit, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -183410,7 +187431,7 @@ func checkStudioSourceRevisionValue(in *StudioSourceRevision) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if suffix, err := checkStudioSourceIndexStudioSourceRevisionValue(in, active); err != nil {
+	if suffix, err := checkDesignEvidenceQueryStudioSourceRevisionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -183441,13 +187462,13 @@ func checkStudioSourceSelectionStudioSourceSelectionValue(in *StudioSourceSelect
 	if in != nil {
 		if branch1, ok := in.Target.AsRevision(); ok {
 			_ = branch1
-			if suffix, err := checkStudioSourceIndexStudioSourceRevisionValue(branch1, active); err != nil {
+			if suffix, err := checkDesignEvidenceQueryStudioSourceRevisionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
 			}
 		}
 		if branch1, ok := in.Target.AsHeadCommit(); ok {
 			_ = branch1
-			if suffix, err := checkStudioSourceIndexStudioSourceTargetHeadCommitValue(branch1, active); err != nil {
+			if suffix, err := checkDesignEvidenceQueryStudioSourceTargetHeadCommitValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "target", false), "value", false) + suffix, err
 			}
 		}

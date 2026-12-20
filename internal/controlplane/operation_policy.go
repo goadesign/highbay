@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,6 +55,15 @@ const (
 	CallerManagement CallerKind = "management"
 )
 
+// designEvidenceReaders grants the same trust to full HTTP and focused MCP reads.
+var designEvidenceReaders = []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}
+
+// designReadToolNames gives an aliased method's public spelling in a refusal.
+var designReadToolNames = map[string]string{
+	"get_design_overview":       "get_studio_snapshot",
+	"get_architecture_overview": "preview_architecture",
+}
+
 // operationRoles is the only role-to-operation table. Missing operations are refused.
 var operationRoles = map[string][]CallerKind{
 	"ensure_team": {CallerManagement}, "identity": {CallerManagement}, "stop": {CallerManagement}, "browser_link": {CallerManagement},
@@ -89,7 +99,8 @@ var operationRoles = map[string][]CallerKind{
 	"list_target_verifications":      {CallerUser},
 	"review_verification":            {CallerUser},
 	"get_change":                     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"preview_architecture":           {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"preview_architecture":           designEvidenceReaders,
+	"get_architecture_overview":      designEvidenceReaders,
 	"diff":                           {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"get_verification":               {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
 	"list_verifications":             {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
@@ -151,7 +162,9 @@ var operationRoles = map[string][]CallerKind{
 	"propose_service_startup":    {CallerTestWriter},
 	"approve_service_startup":    {CallerUser},
 	"decline_revision":           {CallerUser},
-	"get_studio_snapshot":        {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_studio_snapshot":        designEvidenceReaders,
+	"get_design_overview":        designEvidenceReaders,
+	"read_design_detail":         designEvidenceReaders,
 	"get_studio_source_index":    {CallerUser},
 	"get_repository_document":    {CallerUser},
 	"submit_design_update":       {CallerUser},
@@ -204,7 +217,7 @@ func authorizeOperation(
 
 		principal, ok := PrincipalFromContext(ctx)
 		if !ok || !OperationAllowed(principal.Kind, name) {
-			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
+			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", cmp.Or(designReadToolNames[name], name)))
 		}
 		if admitted, ok := ctx.Value(mcpToolAdmissionKey{}).(func(Principal)); ok {
 			admitted(principal)
@@ -244,6 +257,7 @@ func applyOperationPolicy(
 	e.ConfirmIntent = wrap("confirm_intent", e.ConfirmIntent)
 	e.GetChange = wrap("get_change", e.GetChange)
 	e.PreviewArchitecture = wrap("preview_architecture", e.PreviewArchitecture)
+	e.GetArchitectureOverview = wrap("get_architecture_overview", e.GetArchitectureOverview)
 	e.DraftOverride = wrap("draft_override", e.DraftOverride)
 	e.StartLiveTarget = wrap("start_live_target", e.StartLiveTarget)
 	e.StopLiveTarget = wrap("stop_live_target", e.StopLiveTarget)
@@ -339,6 +353,8 @@ func applyOperationPolicy(
 	e.ApproveServiceStartup = wrap("approve_service_startup", e.ApproveServiceStartup)
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
+	e.GetDesignOverview = wrap("get_design_overview", e.GetDesignOverview)
+	e.ReadDesignDetail = wrap("read_design_detail", e.ReadDesignDetail)
 	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)
 	e.GetRepositoryDocument = wrap("get_repository_document", e.GetRepositoryDocument)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)

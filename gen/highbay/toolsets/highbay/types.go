@@ -855,111 +855,45 @@ type (
 	}
 	// GetStudioSnapshotPayload defines the JSON payload for the highbay.get_studio_snapshot tool.
 	GetStudioSnapshotPayload = struct {
-		// Optional Change Card identifier; omit to read repository HEAD.
+		// Change Card to review. Omit both arguments to read the committed project.
 		ChangeID *string
-		// Exact saved revision on change_id. Omit to open the latest revision.
+		// Exact saved revision. Omit to read the latest revision of change_id.
 		RequestRevision *string
 	}
 	// GetStudioSnapshotResult defines the JSON result for the highbay.get_studio_snapshot tool.
 	GetStudioSnapshotResult = struct {
-		// Which subject this snapshot describes.
-		SubjectKind string
-		// Bound Change Card ID when subject_kind is proposal or confirmed.
+		// Change Card owning the selected revision, when reviewing a saved design.
 		ChangeID *string
-		// Bound request_revision when subject_kind is proposal or confirmed.
+		// Exact saved revision to pass to read_design_detail.
 		RequestRevision *string
-		// Earlier design revisions Highbay recorded with this exact design, in design
-		// order. Empty for the project design and standalone changes.
-		BasedOn []*ChangeRevision
-		// The first earlier designs whose current agreements keep the reviewed design
-		// and commitments. Stops before the first predecessor that has no matching
-		// agreement.
-		AgreedPredecessors []*BuildAgreement
-		// Repository HEAD commit when subject_kind is repository_head.
-		HeadCommit *string
-		// Read-only repository Markdown paths at head_commit for the user in Current
-		// design.
-		RepositoryDocuments *RepositoryDocumentCatalog
-		// True when repository_head has a passed verification report; false shows
-		// Design read from repository · Not yet checked.
-		HeadVerified bool
-		// Selected module versions that prevent Current design from being evaluated at
-		// head_commit.
-		DependencyFloorBlock *DependencyFloorBlock
+		// Exact repository HEAD to pass to read_design_detail when reviewing the
+		// current design.
+		HeadCommit *RepositoryCommit
+		// Whether this is the repository design, a proposal, or an agreed design.
+		SubjectKind string
 		// Latest system design evaluation state.
 		RefreshState string
-		// True when the latest draft evaluation failed and the canvas retains the last
-		// valid twin.
-		Stale bool
-		// Structured system design evaluation diagnostics.
-		Diagnostics []*StudioDesignDiagnostic
-		// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
-		// and sequence views returned on this snapshot.
-		ModelJSON string
-		// Authored System context views in model order. Empty when there is no System
-		// context view.
-		SystemContextViews []*StudioModelView
-		// Authored Services views in model order. Empty when there is no Services view.
-		ServicesViews []*StudioModelView
-		// Exact Model view for elements and connections reached by this proposal, when
-		// any are known.
-		ProposalViewKey *string
-		// Merged diagram layout JSON string keyed by viewKey -> elementKey.
-		LayoutJSON string
-		// True when viewing repository_head with unsaved drags in baseline_layout.json
-		// ready to write to diagram/layout.json.
-		BaselineLayoutDirty bool
-		// Declared domain Areas.
-		Areas []*StudioArea
-		// Declared causal Flows.
-		Flows []*StudioFlow
-		// Flows still present in the proposal that changed relative to its base, in
-		// Flow order. All Flows on an initial proposal and empty for repository_head.
-		ProposalFlowKeys []string
-		// All Decisions across Flows and which options this revision implements.
-		Decisions []*RevisionDecision
-		// Previously accepted choices whose removal still needs a response.
-		DecisionRemovals []*DecisionRemoval
-		// Revision-bound Decision answer records.
-		DecisionAnswers []*DecisionAnswerState
 		// Skeptic review state for this revision.
 		SkepticStatus string
-		// Server-owned Skeptic findings.
-		SkepticFindings []*SkepticFinding
-		// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
-		// is owed.
-		DefectsToRecheck []string
-		// Server-evaluated Agreement gate readiness, present if and only if
-		// subject_kind is proposal.
-		Agreement *StudioAgreementReadiness
-		// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
-		TraceTicks []*TraceTick
-		// Per-service Contract Sheet summaries.
-		ServiceContracts []*StudioServiceContract
-		// Locations the proposed design reserves for the Builder to write new service
-		// code. Empty when the proposal reserves none or the snapshot describes the
-		// current or agreed design.
-		NewServiceCode []*ServicePlacement
-		// Declared Pulse event streams.
-		PulseStreams []*StudioPulseStream
-		// Declared Pulse worker pools.
-		PulsePools []*StudioPulsePool
-		// Modular docs/design/ specifications and read-only Go design source tree.
-		DesignDocs *StudioDesignDocs
+		// Agreement readiness for proposals that have a current readiness verdict.
+		AgreementState *string
 		// Comparison baseline used to compute changes: none when viewing
 		// repository_head or an initial greenfield Change Card with no prior baseline;
 		// base_commit when comparing against the Change Card's starting repository
 		// commit; confirmed_revision when comparing a waiting mid-build Proposed
 		// Revision against the agreed revision in force.
 		ComparedWith string
-		// Repository commit SHA compared against when compared_with is base_commit.
-		BaseCommit *string
-		// Added, changed, and removed items relative to compared_with (empty when
-		// compared_with is none or nothing changed).
-		Changes []*StudioChange
-		// Changes to files used by Go embed in this design compared with the same
-		// baseline. Present when at least one embedded file changed.
-		EmbeddedDesignChanges *EmbeddedDesignChanges
+		// Baseline commit when compared_with is base_commit.
+		BaseCommit *RepositoryCommit
+		// Whether the reviewed repository HEAD has a passing verification.
+		HeadVerified bool
+		// True when a failed refresh left this previously evaluated design visible.
+		Stale bool
+		// Total available entries in every evidence collection.
+		Sections []*DesignEvidenceCount
+		// First review entries, including Flow and Example coverage and affected
+		// design changes.
+		Evidence []*DesignEvidenceReference
 	}
 	// GetTestRepairAssignmentPayload defines the JSON payload for the highbay.get_test_repair_assignment tool.
 	GetTestRepairAssignmentPayload = struct {
@@ -1185,25 +1119,17 @@ type (
 	}
 	// PreviewArchitectureResult defines the JSON result for the highbay.preview_architecture tool.
 	PreviewArchitectureResult = struct {
-		// Bound Change Card identifier.
+		// Change Card owning the saved revision.
 		ChangeID string
-		// Bound CP1 request_revision digest.
+		// Exact saved revision whose architecture was inspected.
 		RequestRevision string
-		// SHA-256 digest of the design snapshot the revision's refresh evaluated
-		// (sorted path and content pairs).
+		// Digest of the design snapshot evaluated for this architecture.
 		DesignDigest string
-		// API or primary service name declared in the design.
-		SystemName string
-		// Derived C4 containers.
-		Containers []*C4Container
-		// Validated directed edges between declared containers.
-		Edges []*C4Edge
-		// Evaluated Goa-AI runtime policies per declared agent.
-		AgentPolicies []*AgentPolicy
-		// Evaluated Goa-AI tool contracts.
-		Tools []*ToolContract
-		// Plain-English summary of topology and guardrails.
-		Banner string
+		// Counts of available C4 nodes and relationships, agent policies and
+		// model-facing tool contracts.
+		Sections []*DesignEvidenceCount
+		// First architecture references to open for review.
+		Evidence []*DesignEvidenceReference
 	}
 	// ProposeChangePayload defines the JSON payload for the highbay.propose_change tool.
 	ProposeChangePayload = struct {
@@ -1360,6 +1286,18 @@ type (
 		// Bytes the operation produced beyond its capture limit and did not keep;
 		// nonzero means the output has a stated gap.
 		DroppedBytes int64
+	}
+	// ReadDesignDetailPayload defines the JSON payload for the highbay.read_design_detail tool.
+	ReadDesignDetailPayload = struct {
+		// Browse references in a collection or open one reference to read its content.
+		Selection DesignEvidenceSelection
+		// Select one saved request revision or the current committed repository design.
+		Target StudioSourceTarget
+	}
+	// ReadDesignDetailResult defines the JSON result for the highbay.read_design_detail tool.
+	ReadDesignDetailResult = struct {
+		// Result matching the selected catalog or item.
+		Detail DesignEvidenceDetail
 	}
 	// RecordBriefOutcomesPayload defines the JSON payload for the highbay.record_brief_outcomes tool.
 	RecordBriefOutcomesPayload = struct {
@@ -1919,25 +1857,6 @@ type (
 		// Evaluator check classification (deterministic or model_judged).
 		VerificationKind string
 	}
-	// AgentPolicy is a nested type used by the generated JSON contract.
-	AgentPolicy = struct {
-		// Scoped agent container identifier.
-		AgentID string
-		// Per-run execution time budget in seconds.
-		MaxExecutionSeconds int
-		// Per-run retrieval tool-call budget.
-		MaxToolCalls int
-		// Maximum consecutive recovery turns after validation failure.
-		MaxRecoveryTurns int
-		// Turn threshold for history compression.
-		CompressAtTurns int
-		// Recent turns retained uncompressed.
-		KeepRecentTurns int
-		// True when prompt caching places a checkpoint after system prompts.
-		CacheAfterSystem bool
-		// True when prompt caching places a checkpoint after tool definitions.
-		CacheAfterTools bool
-	}
 	// AgentWrittenTests is a nested type used by the generated JSON contract.
 	AgentWrittenTests = struct {
 		// Commit Highbay recorded the accepted tests at; the same as suite_commit.
@@ -2229,7 +2148,7 @@ type (
 	BuilderAgreement = struct {
 		// Change Card whose agreement the build includes.
 		ChangeID string
-		// Exact agreed revision passed with change_id to get_studio_snapshot.
+		// Exact agreed revision for get_studio_snapshot and read_design_detail.
 		RequestRevision string
 		// Authorized commitments in Flows that involve this service.
 		Commitments []*BuilderCommitment
@@ -2424,26 +2343,6 @@ type (
 		// passing result.
 		Reason string
 	}
-	// C4Container is a nested type used by the generated JSON contract.
-	C4Container = struct {
-		// Stable container identifier.
-		ID string
-		// Human-readable container name.
-		Name string
-		// Declared service, agent, toolset, person, system, container, or component.
-		Kind string
-		// Summary of the container's responsibility.
-		Description string
-	}
-	// C4Edge is a nested type used by the generated JSON contract.
-	C4Edge = struct {
-		// Source container ID.
-		FromID string
-		// Target container ID.
-		ToID string
-		// Contract or transport relationship.
-		Protocol string
-	}
 	// CP1Analysis is a nested type used by the generated JSON contract.
 	CP1Analysis = struct {
 		// Write a short proposal headline about what changes for the person, following
@@ -2614,26 +2513,6 @@ type (
 		// Commit the saved request and the inspected workspace agree on.
 		Commit RepositoryCommit
 	}
-	// DecisionAnswerState is a nested type used by the generated JSON contract.
-	DecisionAnswerState = struct {
-		// Decision key.
-		DecisionKey string
-		// Chosen option label or custom user text.
-		Answer string
-		// Exact promise the person authorized by selecting a declared option. Free
-		// text and exploratory choices do not authorize a declared promise.
-		Commitment *string
-		// request_revision visible to the user when the answer was submitted.
-		SeenRevision string
-		// request_revision where the chosen Option's structural deltas were verified.
-		VerifiedAtRevision *string
-		// Resolution state: confirmed, draft, pending_architect, options_updated, or
-		// superseded.
-		Status string
-		// Later Decision key or gesture description that modified those keys after
-		// verified_at_revision.
-		SupersededBy *string
-	}
 	// DecisionAssessment is a nested type used by the generated JSON contract.
 	DecisionAssessment = struct {
 		// How a Decision stands in this design.
@@ -2674,6 +2553,71 @@ type (
 		// Exact proposal that defined the question and choices when the person
 		// answered.
 		SeenRevision string
+	}
+	// DesignEvidenceCatalog is a nested type used by the generated JSON contract.
+	DesignEvidenceCatalog = struct {
+		// Collection to browse.
+		Kind DesignEvidenceKind
+		// Continuation returned by the previous catalog page.
+		Cursor *string
+		// Restrict results to this exact enclosing key, such as the service owning an
+		// operation.
+		Scope *string
+	}
+	// DesignEvidenceContent is a nested type used by the generated JSON contract.
+	DesignEvidenceContent = struct {
+		// Format of the record's value. Markdown and Go values carry the exact
+		// authored text as a string.
+		Format string
+		// Exact JSON record bytes for this range. The record may span several pages.
+		Text string
+		// UTF-8 length of the complete JSON record.
+		TotalBytes int
+		// Continuation for this item version. Absent when complete.
+		NextCursor *string
+	}
+	// DesignEvidenceCount is a nested type used by the generated JSON contract.
+	DesignEvidenceCount = struct {
+		// Collection to open.
+		Kind DesignEvidenceKind
+		// Number of items in this collection.
+		Count int
+	}
+	// DesignEvidenceItem is a nested type used by the generated JSON contract.
+	DesignEvidenceItem = struct {
+		// Collection returned in the reference.
+		Kind DesignEvidenceKind
+		// Exact reference returned in the overview or catalog.
+		Reference string
+		// Continuation returned by the previous content page.
+		Cursor *string
+	}
+	// DesignEvidenceKind is a nested type used by the generated JSON contract.
+	DesignEvidenceKind = string
+	// DesignEvidencePage is a nested type used by the generated JSON contract.
+	DesignEvidencePage = struct {
+		// References to items in this page.
+		Items []*DesignEvidenceReference
+		// Continuation for this collection and scope. Absent at the end.
+		NextCursor *string
+	}
+	// DesignEvidenceReference is a nested type used by the generated JSON contract.
+	DesignEvidenceReference = struct {
+		// Collection containing the item.
+		Kind DesignEvidenceKind
+		// Owner-issued identity to pass unchanged when opening this item.
+		Reference string
+		// Authored or server-assigned key, when it fits in the index page.
+		Key *string
+		// Enclosing Flow, service or container key, when applicable and it fits in the
+		// index page.
+		Scope *string
+		// Short item label, when it fits in the index page.
+		Label *string
+		// Flow coverage in generated Story tests, when the item is a Flow.
+		Verification *string
+		// Number of Examples declared on the Flow.
+		ExampleCount *int
 	}
 	// DesignSnapshot is a nested type used by the generated JSON contract.
 	DesignSnapshot = struct {
@@ -2942,28 +2886,6 @@ type (
 		// Observations on that proposal received after agreement. An empty array with
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFinding
-	}
-	// EmbeddedDesignChange is a nested type used by the generated JSON contract.
-	EmbeddedDesignChange = struct {
-		// Path relative to the project's Go module.
-		Path string
-		// How the file changed relative to the design baseline.
-		Change string
-		// Size of the current file, or of the baseline file if it was removed.
-		SizeBytes int64
-		// Complete UTF-8 text from the baseline when it fits within the preview budget.
-		Before *string
-		// Complete UTF-8 text from the current design when it fits within the preview
-		// budget.
-		After *string
-	}
-	// EmbeddedDesignChanges is a nested type used by the generated JSON contract.
-	EmbeddedDesignChanges = struct {
-		// Files included in path order.
-		Files []*EmbeddedDesignChange
-		// Number of changed embedded files left out to keep this result within its
-		// byte budget.
-		Remaining int
 	}
 	// EndedManagedWorker is a nested type used by the generated JSON contract.
 	EndedManagedWorker = struct {
@@ -3643,46 +3565,6 @@ type (
 	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
 	RetainQuestionAnswer = struct {
 	}
-	// RevisionDecision is a nested type used by the generated JSON contract.
-	RevisionDecision = struct {
-		// Stable Decision key.
-		Key string
-		// Owning Flow key.
-		FlowKey string
-		// Optional Step key when anchored directly to one step.
-		StepKey *string
-		// Ask what should happen in one plain question.
-		Prompt string
-		// The Architect's recommendation and tradeoff in one or two plain sentences.
-		ArchitectView *string
-		// Optional server-owned skeptic_findings[].id this Decision resolves.
-		AddressesFindingID *string
-		// Choices and their status in the displayed draft.
-		Options []*RevisionOption
-		// How the Decision stands on this revision.
-		Assessment *DecisionAssessment
-	}
-	// RevisionOption is a nested type used by the generated JSON contract.
-	RevisionOption = struct {
-		// True when this revision implements the choice. Highbay derives this from the
-		// applied answer, or a sole option with no structural change before there is
-		// an applied answer. The Architect does not set this field.
-		InDraft bool
-		// Short label that says what happens under this choice.
-		Label string
-		// Exact promise authorized by choosing this option. An option without a
-		// declared promise cannot record authorization.
-		Commitment *string
-		// Optional explanation of this choice's tradeoff in one or two plain sentences.
-		Summary *string
-		// True when DraftOption marked this choice in the Story DSL.
-		Draft bool
-		// Structural deltas previewed on Flows and C4 when focusing or hovering this
-		// option.
-		Deltas []*StudioProposedDelta
-		// True when this option keeps the current C4/Contract/Flow topology unchanged.
-		NoStructuralChange bool
-	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {
 	}
@@ -3877,8 +3759,8 @@ type (
 	SkepticEarlyAgreementOwed = struct {
 		// Change Card identifier of the agreed design.
 		ChangeID string
-		// Exact request_revision of the waived proposal to review, read with
-		// get_studio_snapshot.
+		// Exact request_revision of the waived proposal to open with
+		// get_studio_snapshot and read_design_detail.
 		ProposalRevision string
 		// How many other owed reviews, defect rechecks, and early-agreement reviews
 		// wait behind this one across the project. Zero when this is the only owed
@@ -3939,7 +3821,7 @@ type (
 		// Change Card identifier of the proposal carrying the repairs.
 		ChangeID string
 		// Exact request_revision carrying the repairs, inspected with
-		// get_studio_snapshot and submitted against.
+		// get_studio_snapshot and read_design_detail and submitted against.
 		ReviewedRevision string
 		// IDs of the open defects to recheck, in the order Highbay recorded them. The
 		// submission must carry one recheck result for each.
@@ -3959,8 +3841,8 @@ type (
 	SkepticReviewOwed = struct {
 		// Change Card identifier of the proposal to review.
 		ChangeID string
-		// Exact request_revision to inspect with get_studio_snapshot and submit
-		// against.
+		// Exact request_revision to open with get_studio_snapshot and
+		// read_design_detail and then submit against.
 		ReviewedRevision string
 		// How many other owed reviews, defect rechecks, and early-agreement reviews
 		// wait behind this one across the project. Zero when this is the only owed
@@ -4126,45 +4008,6 @@ type (
 		// Timeline paths declared in the Story in declaration order.
 		Flows []*StoryFlow
 	}
-	// StudioAgreementBlocker is a nested type used by the generated JSON contract.
-	StudioAgreementBlocker = struct {
-		// Blocker category.
-		Kind string
-		// Design update ID, decision key, Skeptic finding ID, service key, or
-		// diagnostic target key when applicable.
-		TargetKey *string
-		// Plain-English explanation of what needs attention before Agreement.
-		Message string
-	}
-	// StudioAgreementReadiness is a nested type used by the generated JSON contract.
-	StudioAgreementReadiness = struct {
-		// ready when blockers is empty (Agree & Build enabled); skeptic_running when
-		// blockers holds only skeptic_running (Agree without review enabled); blocked
-		// when any other blocker is present.
-		State string
-		// Conditions ordered by priority: unfinished Design updates, user choices
-		// (decision, review_note), evaluation state (evaluation_failed,
-		// evaluation_running, evaluation_not_run), team obligations (defect,
-		// diagnostic, missing_specification, missing_flow_or_example), and
-		// skeptic_running only when no other blocker exists.
-		Blockers []*StudioAgreementBlocker
-	}
-	// StudioArea is a nested type used by the generated JSON contract.
-	StudioArea = struct {
-		// Stable Area identifier.
-		Key string
-		// Plain-English Area title.
-		Title string
-		// Enclosing Story name.
-		Story string
-		// Optional explanation of the Area's responsibility.
-		Description *string
-		// C4 service container key hosting this Area; absent while unassigned in an
-		// early draft.
-		ContainerKey *string
-		// Durable tables, state records, or stores owned exclusively by this Area.
-		OwnedState []string
-	}
 	// StudioChange is a nested type used by the generated JSON contract.
 	StudioChange = struct {
 		// Domain item category.
@@ -4187,174 +4030,6 @@ type (
 		// revision when change is changed or added.
 		After *string
 	}
-	// StudioClientPackage is a nested type used by the generated JSON contract.
-	StudioClientPackage = struct {
-		// Caller service key.
-		CallerService string
-		// Client package directory name under services/<caller>/clients/.
-		PackageName string
-		// Destination C4 container, external system, stream, or pool key.
-		TargetKey string
-		// Client wrapper kind.
-		Kind string
-		// Wrapped methods, tools, topics, or job types.
-		Operations []string
-		// @client:<caller>.<pkg> symbol anchor.
-		DocSymbol string
-	}
-	// StudioContractAccess is a nested type used by the generated JSON contract.
-	StudioContractAccess = struct {
-		// Authentication schemes required together.
-		Schemes []*StudioContractScheme
-		// Scopes required by the design for this alternative.
-		Scopes []string
-	}
-	// StudioContractError is a nested type used by the generated JSON contract.
-	StudioContractError = struct {
-		// Declared error name.
-		Name string
-		// Condition that causes the service to return the error.
-		Description *string
-		// Shape of the error payload.
-		Value *StudioContractValue
-	}
-	// StudioContractExample is a nested type used by the generated JSON contract.
-	StudioContractExample = struct {
-		// Example caption.
-		Summary *string
-		// What the example demonstrates.
-		Description *string
-		// Example value encoded as JSON.
-		ValueJSON string
-	}
-	// StudioContractField is a nested type used by the generated JSON contract.
-	StudioContractField struct {
-		// Evaluated field or alternative name.
-		Name string
-		// Whether the enclosing object requires this field.
-		Required bool
-		// Protobuf field number when the declaration assigns one.
-		Number *int
-		// Evaluated field or alternative value.
-		Value *StudioContractValue
-	}
-	// StudioContractScheme is a nested type used by the generated JSON contract.
-	StudioContractScheme = struct {
-		// Declared scheme name.
-		Name *string
-		// Goa scheme kind.
-		Kind string
-		// Location of the credential on the wire.
-		Location *string
-		// Credential field name at that location.
-		WireName *string
-	}
-	// StudioContractType is a nested type used by the generated JSON contract.
-	StudioContractType = struct {
-		// Key used by named values in this service.
-		TypeKey string
-		// Declared Goa type name.
-		Name string
-		// Media type identifier of a Goa result type.
-		MediaType *string
-		// Shape, validations, and examples of the type.
-		Value *StudioContractValue
-	}
-	// StudioContractUnion is a nested type used by the generated JSON contract.
-	StudioContractUnion = struct {
-		// Name of the discriminator field when used.
-		TypeField *string
-		// Name of the value field when used.
-		ValueField *string
-		// Whether the discriminator is written beside the selected value's fields.
-		Flatten bool
-		// Whether the selected value is written without a discriminator.
-		Untagged bool
-	}
-	// StudioContractValidation is a nested type used by the generated JSON contract.
-	StudioContractValidation = struct {
-		// Allowed values encoded as JSON.
-		EnumJSON []string
-		// Goa format name.
-		Format *string
-		// Required regular expression.
-		Pattern *string
-		// Inclusive lower bound.
-		Minimum *float64
-		// Inclusive upper bound.
-		Maximum *float64
-		// Exclusive lower bound.
-		ExclusiveMinimum *float64
-		// Exclusive upper bound.
-		ExclusiveMaximum *float64
-		// Minimum length.
-		MinLength *int
-		// Maximum length.
-		MaxLength *int
-		// Required fields on this use of a named object.
-		RequiredFields []string
-	}
-	// StudioContractValue is a nested type used by the generated JSON contract.
-	StudioContractValue struct {
-		// Goa type name, or named for a type reference.
-		Type string
-		// Key of the named definition in the service's types.
-		TypeKey *string
-		// Description of this use of the value.
-		Description *string
-		// Object fields or union alternatives in declaration order.
-		Fields []*StudioContractField
-		// Shape and validation of each array item.
-		Item *StudioContractValue
-		// Shape and validation of each map key.
-		Key *StudioContractValue
-		// Shape and validation of each map value.
-		Value *StudioContractValue
-		// Whether the declaration rules out null array items.
-		NonNullableItems *bool
-		// How the declaration identifies a union alternative.
-		Union *StudioContractUnion
-		// Validation declared on this value.
-		Validation *StudioContractValidation
-		// The declared default encoded as JSON, including zero or false when declared.
-		DefaultJSON *string
-		// Examples attached to this value by the design.
-		Examples []*StudioContractExample
-	}
-	// StudioDecision is a nested type used by the generated JSON contract.
-	StudioDecision = struct {
-		// Stable Decision key.
-		Key string
-		// Owning Flow key.
-		FlowKey string
-		// Optional Step key when anchored directly to one step.
-		StepKey *string
-		// Ask what should happen in one plain question.
-		Prompt string
-		// The Architect's recommendation and tradeoff in one or two plain sentences.
-		ArchitectView *string
-		// Optional server-owned skeptic_findings[].id this Decision resolves.
-		AddressesFindingID *string
-		// Declared options.
-		Options []*StudioDecisionOption
-	}
-	// StudioDecisionOption is a nested type used by the generated JSON contract.
-	StudioDecisionOption = struct {
-		// Short label that says what happens under this choice.
-		Label string
-		// Exact promise authorized by choosing this option. An option without a
-		// declared promise cannot record authorization.
-		Commitment *string
-		// Optional explanation of this choice's tradeoff in one or two plain sentences.
-		Summary *string
-		// True when DraftOption marked this choice in the Story DSL.
-		Draft bool
-		// Structural deltas previewed on Flows and C4 when focusing or hovering this
-		// option.
-		Deltas []*StudioProposedDelta
-		// True when this option keeps the current C4/Contract/Flow topology unchanged.
-		NoStructuralChange bool
-	}
 	// StudioDesignDiagnostic is a nested type used by the generated JSON contract.
 	StudioDesignDiagnostic = struct {
 		// Diagnostic category.
@@ -4374,359 +4049,15 @@ type (
 		// action and any known remedy without including compiler or Git output.
 		Message string
 	}
-	// StudioDesignDocRef is a nested type used by the generated JSON contract.
-	StudioDesignDocRef = struct {
-		// Repository-relative Markdown file path.
-		File string
-		// 1-based line number.
-		Line int
-		// Referenced symbol kind.
-		Kind string
-		// Referenced target identifier.
-		Target string
+	// StudioSourceRevision is a nested type used by the generated JSON contract.
+	StudioSourceRevision = struct {
+		// Change Card that owns the saved Go files.
+		ChangeID string
+		// Exact saved revision displayed in the workspace.
+		RequestRevision string
 	}
-	// StudioDesignDocs is a nested type used by the generated JSON contract.
-	StudioDesignDocs = struct {
-		// Sorted Markdown paths under docs/design/.
-		Files []string
-		// True when docs/design/index.md exists and is non-empty.
-		HasModularIndex bool
-		// Map of service_key to docs/design/<service_key>.md path.
-		ServiceDocs map[string]string
-		// Map of decision_key to docs/design/decisions/<decision_key>.md path.
-		DecisionDocs map[string]string
-		// Extracted @symbol references in file/line order.
-		Refs []*StudioDesignDocRef
-		// Full Markdown contents keyed by repository-relative path.
-		MarkdownFiles map[string]string
-		// Read-only authored Go files under design/, services/*/design/, and diagram/.
-		SourceFiles map[string]string
-	}
-	// StudioFlow is a nested type used by the generated JSON contract.
-	StudioFlow = struct {
-		// Stable Flow key.
-		Key string
-		// Human-facing Flow title.
-		Title string
-		// Enclosing Story name.
-		Story string
-		// Optional summary of the Flow.
-		Description *string
-		// Exact Model dynamic view for the trunk path when at least one step is bound
-		// to the model.
-		DiagramViewKey *string
-		// True when every trunk and branch path has a reachable outcome from the trunk
-		// Trigger.
-		Complete bool
-		// All trunk and branch steps in declaration order.
-		Steps []*StudioFlowStep
-		// Declared alternate/failure branches.
-		Branches []*StudioFlowBranch
-		// Concrete per-flow Examples.
-		Examples []*StudioFlowExample
-		// Flow- and step-anchored Decisions.
-		Decisions []*StudioDecision
-	}
-	// StudioFlowBranch is a nested type used by the generated JSON contract.
-	StudioFlowBranch = struct {
-		// Authored branch condition label.
-		Label string
-		// Ordered step keys declared inside this branch.
-		StepKeys []string
-		// Exact Model dynamic view for this alternate path when at least one step is
-		// bound to the model.
-		DiagramViewKey *string
-	}
-	// StudioFlowCall is a nested type used by the generated JSON contract.
-	StudioFlowCall = struct {
-		// Target Goa service / C4 container key.
-		ServiceKey string
-		// Method or MCP tool name.
-		Operation string
-	}
-	// StudioFlowExample is a nested type used by the generated JSON contract.
-	StudioFlowExample = struct {
-		// Flow-scoped Example key.
-		Key string
-		// Short domain scenario title.
-		Title string
-		// Concrete starting request and state.
-		Input string
-		// Concrete intermediate payloads or observations keyed by step_key.
-		StepValues map[string]string
-		// Exact alternate path when the example names steps in a single branch.
-		BranchLabel *string
-		// Model view for the example's path. Omitted when the example spans several
-		// branches or its path has no Model view.
-		DiagramViewKey *string
-		// Expected observable outcome or refusal.
-		Expect string
-		// deterministic or model_judged check classification.
-		VerificationKind string
-	}
-	// StudioFlowPoolJob is a nested type used by the generated JSON contract.
-	StudioFlowPoolJob = struct {
-		// Pulse worker pool key.
-		PoolKey string
-		// Job type name.
-		JobType string
-	}
-	// StudioFlowStep is a nested type used by the generated JSON contract.
-	StudioFlowStep = struct {
-		// Flow-scoped stable step key.
-		Key string
-		// Causal step role.
-		Kind string
-		// Actor key initiating a Trigger step.
-		ActorKey *string
-		// Area key hosting this step when assigned.
-		AreaKey *string
-		// Optional chapter band title for large multi-flow overviews.
-		Chapter *string
-		// Plain-English step sentence (may be empty in an incomplete early draft).
-		Summary string
-		// Optional detailed step explanation.
-		Description *string
-		// Context visible to the actor before a Trigger fires.
-		Sees *string
-		// Assumptions declared on this step in source order. Empty when the step
-		// declares none.
-		Assumptions []string
-		// Predecessor step keys that precede this step.
-		After []string
-		// Preceding step key that triggers a Reaction.
-		When *string
-		// Goa-AI durable Agent key executing this Reaction when agent-driven.
-		ByAgent *string
-		// True when this step gates side effects behind human Confirmation.
-		RequiresConfirmation bool
-		// True when this step marks a terminal Flow or Branch outcome.
-		IsOutcome bool
-		// Authored Branch label when declared inside a Branch; omitted for trunk steps.
-		BranchLabel *string
-		// Synchronous Goa RPC or MCP calls performed by this step.
-		Calls []*StudioFlowCall
-		// Pulse stream topics published by this step.
-		Publishes []*StudioFlowStreamEvent
-		// Pulse pool jobs dispatched by this step.
-		Dispatches []*StudioFlowPoolJob
-		// Pulse pool jobs processed by this step.
-		Processes []*StudioFlowPoolJob
-	}
-	// StudioFlowStreamEvent is a nested type used by the generated JSON contract.
-	StudioFlowStreamEvent = struct {
-		// Pulse stream key.
-		StreamKey string
-		// Published event topic.
-		Topic string
-	}
-	// StudioMethod is a nested type used by the generated JSON contract.
-	StudioMethod = struct {
-		// Method or tool name.
-		Name string
-		// Stable transport kind and operation name within this service.
-		ExposureKey string
-		// Transport/exposure kind.
-		Kind string
-		// Concise domain description.
-		Description *string
-		// Initial Goa method input.
-		Payload *StudioContractValue
-		// Goa method result outside the stream, when declared.
-		Result *StudioContractValue
-		// Value received in each client stream item.
-		StreamingPayload *StudioContractValue
-		// Value sent in each server stream item.
-		StreamingResult *StudioContractValue
-		// Declared errors for this exposure.
-		Errors []*StudioContractError
-		// Alternative security requirements declared for this exposure.
-		Access []*StudioContractAccess
-		// Names and shapes that this transport exchanges.
-		Wire *StudioMethodWire
-		// Model relationships that call this operation on this transport.
-		Callers []*StudioMethodCaller
-		// @method:<svc>.<op> symbol anchor.
-		DocSymbol string
-	}
-	// StudioMethodCaller is a nested type used by the generated JSON contract.
-	StudioMethodCaller = struct {
-		// Model key of the caller.
-		CallerKey string
-		// Goa service key when the caller is bound to a service.
-		ServiceKey *string
-		// Model relationship key for the declared call.
-		RelationshipKey string
-	}
-	// StudioMethodRoute is a nested type used by the generated JSON contract.
-	StudioMethodRoute = struct {
-		// HTTP verb.
-		Verb string
-		// Full route with its declared parameter names.
-		Path string
-	}
-	// StudioMethodWire is a nested type used by the generated JSON contract.
-	StudioMethodWire = struct {
-		// HTTP routes, including inherited path prefixes.
-		Routes []*StudioMethodRoute
-		// Path, query, cookie, header, or metadata mappings.
-		RequestFields []*StudioWireField
-		// Body, params, or initial request message.
-		Request *StudioContractValue
-		// Request item as encoded on the stream.
-		StreamRequest *StudioContractValue
-		// Payload field used as the whole request body.
-		BodyAttribute *string
-		// Payload field receiving the query map, or the empty string for the entire
-		// payload.
-		QueryMapAttribute *string
-		// Declared multipart, URL-encoded or raw request body.
-		RequestEncoding *string
-		// Success and declared error responses for this exposure.
-		Responses []*StudioWireResponse
-		// MCP request method that selects the tool or resource.
-		ProtocolMethod *string
-		// Address of a declared MCP resource.
-		ResourceURI *string
-		// Media type of a declared MCP resource.
-		ResourceMimeType *string
-	}
-	// StudioModelView is a nested type used by the generated JSON contract.
-	StudioModelView = struct {
-		// Exact key to pass to the Model viewer.
-		ViewKey string
-		// Authored title that describes the view's scope.
-		Title *string
-	}
-	// StudioProposedDelta is a nested type used by the generated JSON contract.
-	StudioProposedDelta = struct {
-		// Structural operation kind.
-		Op string
-		// Primary target key (container key, caller container key, stream key, step
-		// key, or area key).
-		Target string
-		// Secondary target key (callee container key for calls, topic for streams, or
-		// destination container key for moves_area).
-		Detail *string
-		// Method or MCP tool name on adds_call, changes_call, or removes_call.
-		Operation *string
-		// Call transport when specified.
-		Transport *string
-		// Container classification on adds_container or changes_container.
-		ContainerKind *string
-		// Optional human-facing label shown in the delta preview.
-		Summary *string
-	}
-	// StudioPulsePayload is a nested type used by the generated JSON contract.
-	StudioPulsePayload = struct {
-		// Goa type name given by the Pulse declaration.
-		TypeName string
-		// Named type definition in the stream or worker pool's types.
-		TypeKey *string
-		// When the event is published or what the worker does.
-		Description *string
-	}
-	// StudioPulsePool is a nested type used by the generated JSON contract.
-	StudioPulsePool = struct {
-		// Pool key.
-		Key string
-		// Pool responsibility.
-		Description *string
-		// Maximum queued jobs per pool.
-		MaxQueuedJobs int
-		// Sink idle recovery and orphan convergence duration (WithRecoveryGrace).
-		RecoveryGrace *string
-		// Evaluated payload contract for each job type.
-		Jobs map[string]*StudioPulsePayload
-		// Named values in the pool's job payloads.
-		Types []*StudioContractType
-	}
-	// StudioPulseStream is a nested type used by the generated JSON contract.
-	StudioPulseStream = struct {
-		// Stream key.
-		Key string
-		// Stream responsibility.
-		Description *string
-		// Bounded retention length when capped; 0 when unbounded.
-		MaxLen int
-		// True when the stream explicitly retains events without a MaxLen trim.
-		Unbounded bool
-		// Evaluated payload contract for each topic name.
-		Topics map[string]*StudioPulsePayload
-		// Named values in the stream's topic payloads.
-		Types []*StudioContractType
-	}
-	// StudioServiceContract is a nested type used by the generated JSON contract.
-	StudioServiceContract = struct {
-		// Service key.
-		ServiceKey string
-		// C4 Container key when bound in the C4 model.
-		ContainerKey *string
-		// Display name of the container or service.
-		Title string
-		// Responsibility summary.
-		Description *string
-		// Exposed transports (for example http, sse, mcp, grpc, pulse).
-		Transports []string
-		// Nested domain Area keys hosted in this service.
-		AreaKeys []string
-		// Union of durable state owned by this service's Areas.
-		OwnedState []string
-		// Declared HTTP/gRPC methods and MCP tools and resources.
-		Methods []*StudioMethod
-		// Named types used by this service's method exposures.
-		Types []*StudioContractType
-		// Goa-AI durable Agents hosted in this service.
-		Agents []*AgentPolicy
-		// Goa-AI Agent tool contracts (Inject, BoundedResult, Confirmation).
-		AgentTools []*ToolContract
-		// Pulse stream topics published by this service.
-		Publishes []*StudioFlowStreamEvent
-		// Pulse stream topics subscribed by this service.
-		Subscribes []*StudioFlowStreamEvent
-		// Pulse pool jobs dispatched by this service.
-		Dispatches []*StudioFlowPoolJob
-		// Pulse pool jobs processed by this service.
-		Processes []*StudioFlowPoolJob
-		// Generated services/<service_key>/clients/<pkg> wrappers.
-		Clients []*StudioClientPackage
-		// Path to docs/design/<service_key>.md when present.
-		DocFile *string
-	}
-	// StudioWireField is a nested type used by the generated JSON contract.
-	StudioWireField = struct {
-		// Part of the message carrying the field.
-		Location string
-		// Name in the Goa payload, result or error.
-		Attribute string
-		// Name transmitted by the client or server.
-		WireName string
-		// Whether this transport field must be present.
-		Required bool
-		// Evaluated field type and constraints.
-		Value *StudioContractValue
-	}
-	// StudioWireResponse is a nested type used by the generated JSON contract.
-	StudioWireResponse = struct {
-		// HTTP status, gRPC status, or JSON-RPC error code when assigned.
-		Code *int
-		// Declared Goa error returned by this response.
-		ErrorName *string
-		// Condition or purpose of the response.
-		Description *string
-		// Declared response media type.
-		ContentType *string
-		// Result or error field used as the entire body.
-		Attribute *string
-		// Result field that selects this response.
-		WhenAttribute *string
-		// Value of that field for which the response is selected.
-		WhenValue *string
-		// Mapped response headers, cookies, or trailers.
-		Fields []*StudioWireField
-		// Response body or message shape.
-		Body *StudioContractValue
-	}
+	// StudioSourceTargetHeadCommit is a nested type used by the generated JSON contract.
+	StudioSourceTargetHeadCommit = string
 	// TeamMessageRef is a nested type used by the generated JSON contract.
 	TeamMessageRef = struct {
 		// Chorus target (#channel or @handle) carrying the message.
@@ -4968,51 +4299,6 @@ type (
 	// TestsReported is a nested type used by the generated JSON contract.
 	TestsReported = struct {
 	}
-	// ToolContract is a nested type used by the generated JSON contract.
-	ToolContract = struct {
-		// Consumer agent ID followed by the compiler's tool ID (<agent_id>/<tool_id>).
-		ID string
-		// Compiler-selected toolset registration route.
-		Toolset string
-		// Tool name.
-		Name string
-		// Tool description.
-		Description string
-		// Generated provider model input before consumer binding.
-		ArgsSchema string
-		// Generated provider text-only input, when supported.
-		TextOnlyArgsSchema *string
-		// Compiled consumer input choices, when binding is declared.
-		InputBinding *ToolInputBinding
-		// Generated model-visible result schema; empty when the tool declares no
-		// result.
-		ReturnSchema string
-		// Compiler-listed runtime or provider fields omitted from the provider model
-		// input.
-		InjectedFields []string
-		// True when the tool requires a UI-capable runtime.
-		RequiresUI bool
-		// True when the tool declares a design-time Confirmation gate. This is a
-		// declaration: it does not show that the application delivers the approval
-		// request or continues after the answer.
-		RequiresConfirmation bool
-		// True when the tool declares a BoundedResult cursor/truncation contract.
-		BoundedResult bool
-	}
-	// ToolInputBinding is a nested type used by the generated JSON contract.
-	ToolInputBinding = struct {
-		// Generated ordinary bound model input.
-		ArgsSchema string
-		// Generated ordinary text-only input, when supported.
-		TextOnlyArgsSchema *string
-		// Generated lookup-key input, when declared; application lookup values are not
-		// inspected.
-		LookupArgsSchema *string
-		// Generated text-only lookup-key input, when supported.
-		LookupTextOnlyArgsSchema *string
-		// Compiler-listed fields supplied outside the ordinary bound model input.
-		InjectedFields []string
-	}
 	// TraceSpan is a nested type used by the generated JSON contract.
 	TraceSpan = struct {
 		// OpenTelemetry trace identifier.
@@ -5040,38 +4326,6 @@ type (
 		// True when text was shortened to fit this diagnostic record; use operator
 		// telemetry for the full values.
 		Shortened bool
-	}
-	// TraceStepCue is a nested type used by the generated JSON contract.
-	TraceStepCue = struct {
-		// Active Flow step key.
-		StepKey string
-		// Area key of the step when assigned.
-		AreaKey *string
-		// Resolved C4 container key hosting this step when bound.
-		ContainerKey *string
-		// All C4 relationship keys traversed by this step.
-		C4EdgeKeys []string
-		// Human-readable RPC, MCP tool, stream topic, or pool job label.
-		ContractRef *string
-		// Concrete Example input, intermediate StepValue, or expected outcome at this
-		// step.
-		ValueSummary *string
-		// True when the step's Area or contract target is not yet bound in an early
-		// draft.
-		Unbound bool
-	}
-	// TraceTick is a nested type used by the generated JSON contract.
-	TraceTick = struct {
-		// Flow key.
-		FlowKey string
-		// Selected authored Branch label; omitted for the trunk path.
-		BranchLabel *string
-		// Selected Example key (empty when stepping without an Example).
-		ExampleKey *string
-		// Zero-based topological rank index.
-		TickIndex int
-		// Steps firing concurrently at this rank.
-		Steps []*TraceStepCue
 	}
 	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
 	UnavailableBuildWorker = struct {

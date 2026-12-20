@@ -134,9 +134,9 @@ paths:
                                       question: Omnis delectus.
                                       question_id: z
                                 next_actions:
-                                    - report_progress
-                                    - report_progress
-                                    - report_progress
+                                    - submit_design_review
+                                    - submit_design_review
+                                    - submit_design_review
                                 work:
                                     state: no_work
                 "403":
@@ -9779,8 +9779,8 @@ paths:
                                       question: Omnis delectus.
                                       question_id: z
                                 next_actions:
-                                    - report_progress
-                                    - report_progress
+                                    - submit_design_review
+                                    - submit_design_review
                                 work:
                                     based_on: 80ebac1b3bf947d80dad763b27e5c00feca2c675b56869a9ba777ebe9900fb41
                                     change_id: Ea libero et.
@@ -36286,7 +36286,7 @@ components:
                     minimum: 0
                 request_revision:
                     type: string
-                    description: Exact agreed revision passed with change_id to get_studio_snapshot.
+                    description: Exact agreed revision for get_studio_snapshot and read_design_detail.
                     example: Aliquid non voluptas molestias eaque dolores nihil.
             description: An agreement in the assigned build target. Use its change and revision to read the exact saved Studio design when more context is needed.
             example:
@@ -54322,19 +54322,20 @@ components:
                     items:
                         type: string
                         description: 'One valid next call for the Skeptic, computed by Highbay from the same saved state that derived the work outcome: read the work again, open the proposal snapshot or the original brief, update the progress checklist the person sees, or submit the review.'
-                        example: report_progress
+                        example: submit_design_review
                         enum:
                             - get_skeptic_assignment
                             - get_studio_snapshot
+                            - read_design_detail
                             - get_change
                             - get_brief
                             - report_progress
                             - submit_design_review
                     description: The calls valid from this outcome, computed by the same saved state that derived it.
                     example:
-                        - report_progress
-                        - report_progress
-                        - report_progress
+                        - submit_design_review
+                        - submit_design_review
+                        - submit_design_review
                 work:
                     type: object
                     description: 'Where the Skeptic''s work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.'
@@ -54357,7 +54358,7 @@ components:
                                 minimum: 0
                             reviewed_revision:
                                 type: string
-                                description: Exact request_revision to inspect with get_studio_snapshot and submit against.
+                                description: Exact request_revision to open with get_studio_snapshot and read_design_detail and then submit against.
                                 example: daa062bc37d3b3c10cfd6751445bb081cf949ede0986a2ca7f3876eeb4b408aa
                                 pattern: ^[0-9a-f]{64}$
                             state:
@@ -54410,7 +54411,7 @@ components:
                                 minimum: 0
                             reviewed_revision:
                                 type: string
-                                description: Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.
+                                description: Exact request_revision carrying the repairs, inspected with get_studio_snapshot and read_design_detail and submitted against.
                                 example: 3e52e3c607314911cf8d4521aef052c535b8b99f4c26cee6f6a1d39bb7fb7487
                                 pattern: ^[0-9a-f]{64}$
                             state:
@@ -54449,7 +54450,7 @@ components:
                                 $ref: '#/components/schemas/OriginalBrief'
                             proposal_revision:
                                 type: string
-                                description: Exact request_revision of the waived proposal to review, read with get_studio_snapshot.
+                                description: Exact request_revision of the waived proposal to open with get_studio_snapshot and read_design_detail.
                                 example: bbcb94794b6871c0f7cff34d1920b575188455af22ec2f496809b34d72c15fae
                                 pattern: ^[0-9a-f]{64}$
                             remaining_owed:
@@ -54506,9 +54507,9 @@ components:
                       question: Omnis delectus.
                       question_id: z
                 next_actions:
-                    - report_progress
-                    - report_progress
-                    - report_progress
+                    - submit_design_review
+                    - submit_design_review
+                    - submit_design_review
                 work:
                     state: no_work
             required:
@@ -57201,7 +57202,7 @@ components:
                           target_key: Eum recusandae cum magnam.
                 state:
                     type: string
-                    description: ready when blockers is empty (Agree & Build enabled); skeptic_running when blockers holds only skeptic_running (Agree without review enabled); blocked when any other blocker is present.
+                    description: Server verdict on what Agreement actions the person can take.
                     example: blocked
                     enum:
                         - ready

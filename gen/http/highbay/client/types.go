@@ -16759,7 +16759,7 @@ type TestsNotYetAcceptedResponseBody struct {
 type BuilderAgreementResponseBody struct {
 	// Change Card whose agreement the build includes.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Exact agreed revision passed with change_id to get_studio_snapshot.
+	// Exact agreed revision for get_studio_snapshot and read_design_detail.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Authorized commitments in Flows that involve this service.
 	Commitments []*BuilderCommitmentResponseBody `form:"commitments,omitempty" json:"commitments,omitempty" xml:"commitments,omitempty"`
@@ -17440,9 +17440,7 @@ type DecisionAnswerStateResponseBody struct {
 // StudioAgreementReadinessResponseBody is used to define fields on response
 // body types.
 type StudioAgreementReadinessResponseBody struct {
-	// ready when blockers is empty (Agree & Build enabled); skeptic_running when
-	// blockers holds only skeptic_running (Agree without review enabled); blocked
-	// when any other blocker is present.
+	// Server verdict on what Agreement actions the person can take.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Conditions ordered by priority: unfinished Design updates, user choices
 	// (decision, review_note), evaluation state (evaluation_failed,
@@ -17994,8 +17992,8 @@ type DecisionAnswerDestinationQueuedResponseBody struct {
 type SkepticReviewOwedResponseBody struct {
 	// Change Card identifier of the proposal to review.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Exact request_revision to inspect with get_studio_snapshot and submit
-	// against.
+	// Exact request_revision to open with get_studio_snapshot and
+	// read_design_detail and then submit against.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
 	// How many other owed reviews, defect rechecks, and early-agreement reviews
 	// wait behind this one across the project. Zero when this is the only owed
@@ -18030,7 +18028,7 @@ type SkepticRecheckOwedResponseBody struct {
 	// Change Card identifier of the proposal carrying the repairs.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Exact request_revision carrying the repairs, inspected with
-	// get_studio_snapshot and submitted against.
+	// get_studio_snapshot and read_design_detail and submitted against.
 	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
 	// IDs of the open defects to recheck, in the order Highbay recorded them. The
 	// submission must carry one recheck result for each.
@@ -18052,8 +18050,8 @@ type SkepticRecheckOwedResponseBody struct {
 type SkepticEarlyAgreementOwedResponseBody struct {
 	// Change Card identifier of the agreed design.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Exact request_revision of the waived proposal to review, read with
-	// get_studio_snapshot.
+	// Exact request_revision of the waived proposal to open with
+	// get_studio_snapshot and read_design_detail.
 	ProposalRevision *string `form:"proposal_revision,omitempty" json:"proposal_revision,omitempty" xml:"proposal_revision,omitempty"`
 	// How many other owed reviews, defect rechecks, and early-agreement reviews
 	// wait behind this one across the project. Zero when this is the only owed
@@ -55833,8 +55831,8 @@ func ValidateGetSkepticAssignmentResponseBody(body *GetSkepticAssignmentResponse
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "read_design_detail" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 			}
 		}
 	}
@@ -55899,8 +55897,8 @@ func ValidateSubmitDesignReviewResponseBody(body *SubmitDesignReviewResponseBody
 			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "read_design_detail" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "read_design_detail", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 			}
 		}
 	}
