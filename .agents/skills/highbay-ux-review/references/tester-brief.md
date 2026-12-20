@@ -137,7 +137,8 @@ A step that completes with a hint or after an intervention that enabled it
 is "completed with help". Record the hint levels and the interventions the
 facilitator reports separately. A terminal workaround the user must enter
 after setup can complete the product task while still failing the zero-command
-journey goal. Record both outcomes.
+journey goal. Record both outcomes. Hints are evidence of where the UX failed,
+not a way to rescue the session.
 
 **Record what you see** in `observations.md` as numbered observations. Each
 one gets the step where it happened, what the participant did or said

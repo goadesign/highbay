@@ -53,8 +53,8 @@ it in your own notes for the report's limitations section instead.
 
 An intervention is a facilitator or operator action that changes what the
 participant can do by changing the session's state or access, such as
-restarting a stopped agent. Record actions under the tester's hint procedure
-with that hint. Leave the participant's decisions and answers to them.
+restarting a stopped agent. Leave the participant's decisions and answers to
+them.
 
 Use the person's own task and participant profile when they give them.
 Otherwise use the defaults:
