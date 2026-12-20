@@ -8136,6 +8136,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .walk-flow-list .workspace-link {
     display: block;
+    scroll-margin-block: var(--s2);
     text-align: start;
     overflow-wrap: anywhere;
   }
@@ -132881,7 +132882,9 @@ open: flowListOpen,
 onOpenChange: setFlowListOpen,
 onOpenAutoFocus: (event) => {
 let current = flowList.current?.querySelector("[aria-current]");
-current != null && (event.preventDefault(), current.focus());
+current != null && (event.preventDefault(), current.focus({ preventScroll: !0 }), window.requestAnimationFrame(() => {
+document.activeElement === current && current.scrollIntoView({ block: "nearest", inline: "nearest" });
+}));
 },
 children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { ref: flowList, className: "walk-flow-list", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(Ledger, { label: "Flows", children: [
 flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(

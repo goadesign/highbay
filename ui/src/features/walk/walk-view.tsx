@@ -73,7 +73,11 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
                   const current = flowList.current?.querySelector<HTMLAnchorElement>("[aria-current]");
                   if (current === null || current === undefined) return;
                   event.preventDefault();
-                  current.focus();
+                  current.focus({ preventScroll: true });
+                  // The popover gains its scrollable height when it positions.
+                  window.requestAnimationFrame(() => {
+                    if (document.activeElement === current) current.scrollIntoView({ block: "nearest", inline: "nearest" });
+                  });
                 }}>
                 <div ref={flowList} className="walk-flow-list">
                   <Ledger label="Flows">

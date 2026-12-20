@@ -47,6 +47,7 @@
 
 .walk-flow-list .workspace-link {
   display: block;
+  scroll-margin-block: var(--s2);
   text-align: start;
   overflow-wrap: anywhere;
 }
