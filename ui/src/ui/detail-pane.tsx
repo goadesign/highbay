@@ -14,6 +14,8 @@
 // every place becomes the full-screen sheet under the 56 px top bar, whose
 // 48 px back-arrow button is named "Back to {returnTo}".
 // A parent view inside the pane uses that back action at every width.
+// Panes with a reading footer keep Back and Close beside the log at every
+// scroll position. The header still holds the heading and width control.
 //
 // Opening moves keyboard focus to the pane heading; Escape, Back or ×
 // closes it and returns focus to the control that opened it. Entry motion
@@ -21,6 +23,8 @@
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { resolveDialogReturnFocus } from "./dialog";
+import { Icon } from "./icon";
+import { Button } from "./primitives";
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
@@ -40,20 +44,29 @@ export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 //   - onExpand: when present, an Expand control renders for long logs or
 //     diffs at desktop widths; the host owns the expanded layout and omits the callback
 //     while expanded so the control disappears until Collapse.
+//   - onCollapse: restores the docked width from the reading layout.
 //   - onClose: closes the pane (Back, ×, or Escape).
+//   - returnFocusTo: the button that opened the pane, when the browser may
+//     have left keyboard focus on a different control.
 //   - back: returns to a parent view inside the pane. Back uses this action
 //     while × and Escape still close the pane.
 //   - bodyRef: lets a host preserve the pane body's reading position when
 //     it swaps between related views inside the same pane.
+//   - readingFooter: gives long evidence a persistent navigation bar. On
+//     the root view, leading holds the route to related evidence, if any.
+//     A nested view uses Back in that position instead.
 export interface DetailPaneProps {
   place: DetailPanePlace;
   title: string;
   returnTo: string;
   sub?: React.ReactNode;
   onExpand?: () => void;
+  onCollapse?: () => void;
   onClose: () => void;
+  returnFocusTo?: HTMLElement;
   back?: { onClick: () => void; ref: React.Ref<HTMLButtonElement> };
   bodyRef?: React.Ref<HTMLDivElement>;
+  readingFooter?: { leading?: React.ReactNode };
   children: React.ReactNode;
 }
 
@@ -61,7 +74,9 @@ export interface DetailPaneProps {
 // it inside the column it replaces (rail) or anywhere (side, overlay,
 // sheet); a rail pane measures that host column's left edge so it runs
 // from the rail's left edge to the window's right edge and bottom.
-export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, back, bodyRef, children }: DetailPaneProps) {
+export function DetailPane({
+  place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, back, bodyRef, readingFooter, children,
+}: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -74,8 +89,8 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, bac
   useEffect(() => {
     const aside = asideRef.current;
     const active = typeof document === "undefined" ? null : document.activeElement;
-    openerRef.current = active instanceof HTMLElement && aside !== null && !aside.contains(active)
-      ? active : null;
+    openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active)
+      ? active : null);
     headingRef.current?.focus({ preventScroll: true });
     return () => {
       if (typeof document === "undefined") return;
@@ -95,7 +110,8 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, bac
   // cancel closes it and returns focus into this pane).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector("dialog[open]") !== null) return;
+      if (event.key !== "Escape" || event.defaultPrevented ||
+          document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
       onCloseRef.current();
     };
     document.addEventListener("keydown", handleKeyDown);
@@ -170,9 +186,10 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, bac
 
   return (
     <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""
+      data-reading-footer={readingFooter === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}>
       <header className="dp-head">
-        <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
+        {readingFooter === undefined ? <button type="button" className="dp-back" aria-label={"Back to " + returnTo}
           ref={back?.ref} onClick={() => (back?.onClick ?? onClose)()}>
           <svg className="dp-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -180,23 +197,46 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, bac
           </svg>
           <span aria-hidden="true">←</span>
           <span>Back to {returnTo}</span>
-        </button>
+        </button> : null}
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
-          {onExpand === undefined ? null : (
-            <button type="button" className="dp-expand" onClick={() => onExpand()}>Expand</button>
+          {readingFooter === undefined ? onExpand === undefined ? null : (
+            <button type="button" className="dp-expand" onClick={onExpand}>Expand</button>
+          ) : (onExpand ?? onCollapse) === undefined ? null : (
+            <span className="dp-reading-width">
+              <Button variant="ghost" aria-label={onCollapse === undefined ? "Expand" : "Collapse"}
+                title={onCollapse === undefined ? "Expand" : "Collapse"}
+                onClick={onCollapse ?? onExpand}>
+                <Icon name={onCollapse === undefined ? "maximize" : "restore"} />
+              </Button>
+            </span>
           )}
-          <button type="button" className="dp-close" aria-label={"Close " + title}
+          {readingFooter === undefined ? <button type="button" className="dp-close" aria-label={"Close " + title}
             onClick={() => onClose()}>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"
               strokeLinecap="round" aria-hidden="true">
               <path d="m5 5 10 10M15 5 5 15" />
             </svg>
-          </button>
+          </button> : null}
         </div>
         {sub === undefined ? null : <p className="dp-sub">{sub}</p>}
       </header>
       <div className="dp-body" ref={bodyRef}>{children}</div>
+      {readingFooter === undefined ? null : (
+        <footer className="dp-reading-footer">
+          {back === undefined ? readingFooter.leading : (
+            <Button ref={back.ref} variant="ghost" aria-label={"Back to " + returnTo}
+              title={"Back to " + returnTo} onClick={back.onClick}>
+              <Icon name="back" />
+            </Button>
+          )}
+          <span className="dp-reading-close">
+            <Button variant="ghost" aria-label={"Close " + title} title="Close" onClick={onClose}>
+              <Icon name="close" />
+            </Button>
+          </span>
+        </footer>
+      )}
     </aside>
   );
 }

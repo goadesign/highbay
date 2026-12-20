@@ -4,6 +4,7 @@ import type {
   TestRepair, WorkspaceAdoption, WorkspaceChange,
 } from "../types";
 import { migrationRowLabel } from "./migration";
+import type { CheckLogSection } from "./check-log";
 import { isActiveTestRepair, repairRowLabel } from "./test-repair";
 
 export type AdoptionBadgeVariant = "default" | "accent" | "success" | "warning" | "destructive" | "outline";
@@ -38,15 +39,23 @@ export interface BaselineOutputState {
   title: string;
   opID: string;
   loading: boolean;
-  text: string;
+  pages: readonly CheckLogSection[];
   nextCursor: string | undefined;
+  selection: BaselineLogSelection | undefined;
   capturedBytes: number;
   droppedBytes: number;
   error: { status: number; message: string } | null;
-  fromFailure: boolean;
   failures?: BaselineFailureList;
   source?: BaselineSourceRead;
 }
+
+// BaselineLogSelection identifies the bytes requested from the saved check.
+export type BaselineLogSelection =
+  | { kind: "full" }
+  | { kind: "test"; test: string; package: string; cursor: string };
+
+// OpenCheckOutput names the check and the button that owns the return focus.
+export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonElement) => void;
 
 // BaselineEvidence identifies the check that produced the open log or source.
 export interface BaselineEvidence {

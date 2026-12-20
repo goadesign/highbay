@@ -8,7 +8,7 @@ import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
   adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice,
-  repositorySetupHeading, shortCommit,
+  repositorySetupHeading, shortCommit, type OpenCheckOutput,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
 import {
@@ -33,7 +33,7 @@ interface BriefViewProps {
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
   adoptionPanel?: React.ReactNode;
-  onOpenStartingOutput: (opID: string, title: string) => void;
+  onOpenStartingOutput: OpenCheckOutput;
   originalRepairEvidence?: React.ReactNode;
   importReview?: React.ReactNode;
   savedStrategySelector?: React.ReactNode;
@@ -315,7 +315,7 @@ export function BriefView({
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
-            onClick={() => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed")}>
+            onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>
             View earlier test results
           </LinkButton>
         ) : null}
@@ -377,7 +377,7 @@ export function BriefView({
             ) : null}
             {earlierStartingCheck === undefined ? null : (
               <LinkButton variant="text" disabled={disabled}
-                onClick={() => onOpenStartingOutput(earlierStartingCheck.op_id, "Original baseline failed")}>
+                onClick={(event) => onOpenStartingOutput(earlierStartingCheck.op_id, "Original baseline failed", event.currentTarget)}>
                 View starting test results
               </LinkButton>
             )}
