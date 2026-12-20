@@ -2,7 +2,7 @@
 // live Chorus delivery tracker pill so the user can message any agent without
 // covering diagrams, proposals, or build screens, and see truthful read/work
 // status while the agent finishes its current task.
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
   contextualQuickPrompts, decodeRecipient, encodeRecipient, teamMessageRefKey, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
@@ -11,7 +11,7 @@ import { matchesStart, type ModelAction, type ModelActionFailure } from "../../d
 import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import {
-  Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption,
+  Button, Icon, LinkButton, Popover, RoleAvatar, Select, Textarea, type SelectOption,
 } from "../../ui";
 
 // DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
@@ -21,6 +21,11 @@ export interface DeliveryStartAction {
   failure: ModelActionFailure | null;
 }
 
+interface DeliveryRecovery {
+  composer: React.RefObject<HTMLTextAreaElement | null>;
+  openTerminal: (agent: TeamRoleState, opener?: HTMLElement) => void;
+}
+
 export interface DeliveryStatusLineProps {
   tracker: MessageDeliveryTracker;
   offline?: boolean;
@@ -28,6 +33,7 @@ export interface DeliveryStatusLineProps {
   singleServiceKey?: string;
   onOpenChannel?: () => void;
   startRole?: DeliveryStartAction;
+  recovery?: DeliveryRecovery;
   compact?: boolean;
   inChannel?: boolean;
 }
@@ -41,6 +47,7 @@ export function DeliveryStatusLine({
   singleServiceKey,
   onOpenChannel,
   startRole,
+  recovery,
   compact = false,
   inChannel = false,
 }: DeliveryStatusLineProps) {
@@ -55,6 +62,8 @@ export function DeliveryStatusLine({
     ? failure.message : undefined;
   const animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking");
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
+  const showRecovery = recovery !== undefined && !offline && phase === "unread" &&
+    agent.state === "waiting" && agent.has_terminal;
 
   let summary: string;
   switch (phase) {
@@ -108,7 +117,10 @@ export function DeliveryStatusLine({
         {phase === "read" ? <Icon name="check" /> : null}
       </span>
       <span className="delivery-copy" role="status">
-        <strong className="delivery-summary">{summary}</strong>
+        {showRecovery ? (
+          <UnreadDeliveryHelp key={JSON.stringify([messageKey, agent.handle, agent.terminal_managed, agent.state_since])}
+            summary={summary} name={name} agent={agent} recovery={recovery} />
+        ) : <strong className="delivery-summary">{summary}</strong>}
       </span>
       <span className="delivery-actions">
         {start !== undefined ? (
@@ -130,6 +142,44 @@ export function DeliveryStatusLine({
       )}
     </div>
   );
+}
+
+// UnreadDeliveryHelp keeps recovery optional while the agent is idle. Its key
+// ties the open popover to the exact message, recipient, and observed wait.
+function UnreadDeliveryHelp({ summary, name, agent, recovery: { composer, openTerminal } }: {
+  summary: string;
+  name: string;
+  agent: TeamRoleState;
+  recovery: DeliveryRecovery;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    return () => {
+      if (button !== null && button.ownerDocument.activeElement === button) focusDeliveryComposer(composer.current);
+    };
+  }, [composer]);
+
+  return (
+    <Popover label={summary} triggerRef={trigger} onCloseAutoFocus={(event) => {
+      if (trigger.current?.isConnected) return;
+      event.preventDefault();
+      const editor = composer.current;
+      if (editor !== null && editor.ownerDocument.activeElement === editor.ownerDocument.body) focusDeliveryComposer(editor);
+    }}>
+      <p>If the {name} stays idle, ask it to read Project channel in {agent.terminal_managed
+        ? "its terminal" : "the terminal where you started it"}.</p>
+      {agent.terminal_managed ? (
+        <Button variant="secondary" onClick={() => openTerminal(agent, trigger.current ?? undefined)}>Open terminal</Button>
+      ) : null}
+    </Popover>
+  );
+}
+
+// focusDeliveryComposer keeps focus in the visible channel when the receipt
+// changes. A terminal or another tab owns focus once the channel closes.
+function focusDeliveryComposer(editor: HTMLTextAreaElement | null) {
+  if (editor?.isConnected && editor.closest("[hidden], [inert]") === null) editor.focus({ preventScroll: true });
 }
 
 export interface QuickMessagePopoverProps {
