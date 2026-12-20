@@ -453,6 +453,10 @@ export function BuildView({
     });
   }
   const servicesChecked = services.length > 0 && services.every((service) => service.checked);
+  const awaitingRepairChecks = phase === "repairing" && !paused && !offline && services.length > 0 &&
+    !servicesChecked && services.every(service => service.checked || (service.blocker === undefined &&
+      service.rechecking !== true && service.report?.state.type === "current" &&
+      service.report.state.value.status === "between_steps"));
   const allReady = servicesChecked && (testerStatus === undefined || testerStatus.ready);
   const startupReview = serviceStartup?.progress;
   const startupChanges = useMemo(() => startupReview?.state === "update_review"
@@ -557,6 +561,7 @@ export function BuildView({
         <div className="build-stage-title">
           <h1>{heading}</h1>
           {paused && heading !== "Build paused" ? <Badge variant="default">Paused</Badge> : null}
+          {awaitingRepairChecks ? <p className="build-stage-note">Waiting for the Builders’ repair checks.</p> : null}
         </div>
         <div className="build-stage-actions">
           {phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== undefined ? (

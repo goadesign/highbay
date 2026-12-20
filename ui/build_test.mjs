@@ -12562,8 +12562,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.equal(idleWaitingHtml.includes('data-animated="true"'), false,
     "BuildView stays motionless while waiting for workers");
-  assert.ok(idleWaitingHtml.includes("Building · Between steps"),
-    "an observed turn pause keeps the assigned phase and distinguishes it from live work");
+  assert.ok(idleWaitingHtml.includes("Between steps"),
+    "an observed turn pause is distinguishable from live work");
 
   const attachedWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
     ...prepBase,
@@ -14268,7 +14268,11 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         ...baseProps,
         targetID: "tgt-2",
         phase: "verification_failed",
-        flowLabels: new Map([["catalog_flow_2", "Catalog · Check book availability"]]),
+        serviceTitles: new Map([["catalog", "Library"], ["loans", "Library"]]),
+        flowLabels: new Map([
+          ["catalog_flow_2", "Library · Check book availability"],
+          ["loans_flow_1", "Library · Check book availability"],
+        ]),
         verification: {
           latest_attempt: {
             number: 1,
@@ -14277,7 +14281,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             accepted_at: "2026-12-09T12:05:00Z",
             inputs_current: true,
             failure_reasons: [
-              { reason: "Expected Available.", flow_key: "catalog_flow_2" },
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2" },
+              { reason: "Expected Available.", service_key: "loans", flow_key: "loans_flow_1" },
               { reason: "Timeout checking notices.", flow_key: "notices_flow_3" },
             ],
           },
@@ -14286,12 +14291,53 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "verify",
       "new targetID resets sticky manual selection to defaultSelectedBuildRow");
-    assert.ok(detail().textContent.includes("Catalog · Check book availability"),
-      "mapped flow_key renders its resolved plain-English title");
+    const failureRows = [...detail().querySelectorAll(".build-failure-list li")];
+    assert.equal(failureRows.length, 2, "the same diagnostic is printed once for consecutive recorded targets");
+    assert.deepEqual([...failureRows[0].querySelectorAll(".build-failure-meta .ui-badge")].map(item => item.textContent),
+      ["Library (catalog) · Check book availability", "Library (loans) · Check book availability"],
+      "each service keeps its matching flow even when both titles are the same");
     assert.ok(detail().textContent.includes("Notices flow 3"),
       "unmapped flow_key renders a humanized fallback rather than raw snake_case");
     assert.equal(/catalog_flow_2|notices_flow_3/.test(detail().textContent), false,
       "raw snake_case flow_key never leaks into Build verification attempts");
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-bounded-failures", phase: "verification_failed",
+        verification: {
+          latest_attempt: {
+            number: 1, run_id: "run-bounded", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true,
+            failure_reasons: [
+              { reason: "The diagnostic was shortened…", service_key: "catalog" },
+              { reason: "The diagnostic was shortened…", service_key: "loans" },
+              { reason: "A private acceptance test did not pass." },
+            ],
+          },
+        },
+      }));
+    });
+    const boundedReasons = [...detail().querySelectorAll(".build-failure-list li > span:first-child")];
+    assert.deepEqual(boundedReasons.map(reason => reason.textContent),
+      ["The diagnostic was shortened…", "The diagnostic was shortened…", "A private acceptance test did not pass."],
+      "Verify preserves separate truncated summaries and the safe unattributed failure in order");
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-unattributed-failures", phase: "verification_failed",
+        verification: {
+          latest_attempt: {
+            number: 1, run_id: "run-unattributed", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true,
+            failure_reasons: [
+              { reason: "Expected Available.", service_key: "catalog" },
+              { reason: "Expected Available." },
+            ],
+          },
+        },
+      }));
+    });
+    const unattributed = [...detail().querySelectorAll(".build-failure-list li")];
+    assert.equal(unattributed.length, 2, "identical wording without a target does not borrow the other failure’s service");
+    assert.equal(unattributed[1].querySelector(".build-failure-meta"), null);
 
     // 5. ARIA tablist semantics: vertical orientation on ul and presentation on li items.
     const tablist = host.querySelector("ul.build-list");
@@ -14434,32 +14480,40 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal((detail().textContent.match(/Run verification now/g) ?? []).length, 1,
       "Run verification now is rendered once, not duplicated");
 
-    // 8. Service repair panel filters failure reasons to that service plus unattributed holdouts.
+    // 8. Service repair evidence follows the exact service or recorded flow.
     const buildModelMod = bundleModule("src/features/build/build-model.ts");
     const repairAttempt = {
       number: 1, run_id: "run-rep", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
       inputs_current: false,
       failure_reasons: [
-        { reason: "Orders timeout.", service_key: "orders" },
-        { reason: "Catalog mismatch.", service_key: "catalog" },
+        { reason: "Orders timeout.", service_key: "orders", flow_key: "catalog-flow" },
+        { reason: "Catalog mismatch.", flow_key: "catalog-flow" },
         { reason: "A private acceptance test did not pass." },
       ],
     };
-    React.act(() => {
-      root.render(React.createElement(BuildView, {
-        ...baseProps,
-        targetID: "tgt-repair",
-        phase: "repairing",
-        services: [
-          { id: "catalog", title: "Catalog", detail: "Repairing", checked: false, active: true, conflicts: [], builder: catalogRole },
-        ],
-        verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
-        onFocusAgent: () => {},
-      }));
-    });
+    const repairBuild = {
+      ...baseProps, targetID: "tgt-repair", phase: "repairing",
+      verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
+      flowServices: new Map([["catalog-flow", new Set(["catalog"])]]),
+      verdict: { kind: "verdict", id: "chg-lib", runID: "another-run" },
+      onFocusAgent: () => {},
+    };
+    React.act(() => { root.render(React.createElement(BuildView, {
+      ...repairBuild, targetID: "tgt-repair-notices",
+      services: [{ id: "notices", title: "Notices", detail: "Repairing", checked: false, active: true, conflicts: [] }],
+    })); });
+    assert.equal(detail().querySelector(".build-failure-list"), null, "a service without a matching target receives no borrowed failures");
+    const fullRepairResult = detail().querySelector('a[href*="verdict=run-rep"]');
+    assert.equal(fullRepairResult?.textContent, "Review result", "the full report opens the actual repair run");
+    React.act(() => { root.render(React.createElement(BuildView, {
+      ...repairBuild,
+      services: [{ id: "catalog", title: "Catalog", detail: "Repairing", checked: false, active: true, conflicts: [], builder: catalogRole }],
+    })); });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
-    assert.ok(detail().textContent.includes("Catalog mismatch.") && detail().textContent.includes("A private acceptance test did not pass."),
-      "service repair panel keeps its own failures and unattributed holdouts");
+    assert.ok(detail().textContent.includes("Catalog mismatch."),
+      "a recorded flow identifies the service when an explicit service is absent");
+    assert.equal(detail().textContent.includes("A private acceptance test did not pass."), false,
+      "an unattributed failure stays with the full verification result");
     assert.equal(detail().textContent.includes("Orders timeout."), false,
       "service repair panel omits failures attributed exclusively to other services");
 

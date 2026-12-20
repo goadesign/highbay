@@ -642,7 +642,7 @@ body {
 }
 
 @media (max-width: 480px) {
-  .workspace-main[data-view="build"] { padding-block-start: var(--s4); }
+  .workspace-main[data-view="build"] { padding-block-start: var(--s2); }
 }
 
 @media (min-width: 861px) and (max-width: 1040px) {

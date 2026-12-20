@@ -260,6 +260,7 @@ await until(() => page.$('main a[href="' + address + '"]'), "the project did not
 const requests = await until(() => page.$('#highbay-needs-you-toggle'), "the workspace did not open");
 requests.click();
 const verdict = await until(() => page.$('#highbay-needs-you-tray a[href="' + address + '"]'), "the verdict was not listed");
+expect(verdict.textContent.includes("Review result"), "Needs you did not name the action for the passing run");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
 expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the verification result");

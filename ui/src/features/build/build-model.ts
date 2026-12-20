@@ -107,10 +107,10 @@ export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined): B
   return step.title === undefined ? { title: "Working" } : { title: step.title, count: step.count };
 }
 
-// buildWorkerSummary keeps the assigned phase visible when the worker is between steps.
+// buildWorkerSummary names an observed pause while the stage heading carries the build phase.
 export function buildWorkerSummary(phase: string, activity: WorkspaceAgentActivity | undefined): string {
   const state = activity?.state;
-  return state?.type === "current" && state.value.status === "between_steps" ? `${phase} · Between steps` : phase;
+  return state?.type === "current" && state.value.status === "between_steps" ? "Between steps" : phase;
 }
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {

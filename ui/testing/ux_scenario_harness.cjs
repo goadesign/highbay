@@ -2516,7 +2516,7 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     throw new Error("verify-repair-recovery: could not open Validate from Build completion");
   }
   const review = `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row a"))
-    .find(link => link.href === ${JSON.stringify(opened)} && link.textContent.includes("Verification passed"))`;
+    .find(link => link.href === ${JSON.stringify(opened)} && link.textContent.includes("Review result"))`;
   if ((await until(tab, `Boolean(${review})`)).timed_out) {
     throw new Error("verify-repair-recovery: Needs you must offer the same passed run as Review result");
   }
@@ -7062,6 +7062,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-workers-idle") {
+      const repairWait = await until(tab, `document.querySelector(".build-stage-note")?.textContent ===
+        "Waiting for the Builders’ repair checks."`);
+      if (repairWait.timed_out) throw new Error("the idle Build must name who Highbay is waiting for");
       const current = await evaluate(tab, 'document.querySelector(".build-list [aria-selected=true]")?.id');
       for (const id of ["build-tab-service:catalog", "build-tab-service:loans"]) {
         await evaluate(tab, `document.getElementById(${JSON.stringify(id)})?.click()`);
@@ -7069,7 +7072,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           const detail = document.getElementById("build-stage-detail");
           return detail?.getAttribute("aria-labelledby") === ${JSON.stringify(id)} &&
             detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6 &&
-            document.getElementById(${JSON.stringify(id)})?.textContent.includes("Repairing · Between steps") &&
+            document.getElementById(${JSON.stringify(id)})?.textContent.includes("Between steps") &&
             detail.querySelector(".build-detail-head .build-status-mark")?.dataset.status === "pending";
         })()`);
         if (retained.timed_out) throw new Error(`the idle ${id} must keep its own repair checklist`);
