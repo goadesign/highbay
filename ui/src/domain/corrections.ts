@@ -1,5 +1,5 @@
 import { draftKey } from "../browser-storage";
-import type { DesignCorrection } from "../types";
+import type { DesignNoteReference } from "../types";
 import type { DesignNoteDraft } from "../workspace-route";
 import { addressFromURL, workspaceURL } from "./journey";
 
@@ -74,7 +74,7 @@ export function* earlierCorrectionKeys(matches: (key: string) => boolean): Itera
 }
 
 // correctionReference gives the Architect the version and exact item behind a note.
-export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): DesignCorrection {
+export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): DesignNoteReference {
   const [kind, key, child] = target;
   if (version.kind === "discover") {
     const row = kind === "outcome" ? `outcome ${key}` : "system scope";

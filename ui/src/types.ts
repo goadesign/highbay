@@ -460,7 +460,7 @@ export interface DesignAnswer {
   selection: "selected_option" | "custom_answer";
 }
 
-export interface DesignCorrection {
+export interface DesignNoteReference {
   quotation: string;
   reference: string;
 }
@@ -1074,7 +1074,7 @@ export interface SavedAgentChoice {
 
 export interface SendTeamMessagePayload {
   attachments?: TeamMessageAttachment[];
-  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_correction"; "value": DesignCorrection } | { "type": "live_target"; "value": LiveTargetTrialRef });
+  context?: ({ "type": "refine_change"; "value": ChangeRevisionRef } | { "type": "revise_answers"; "value": DraftAmbiguityAnswers } | { "type": "architecture_element"; "value": ArchitectureElementRef } | { "type": "story_flow"; "value": StoryFlowRef } | { "type": "design_note"; "value": DesignNoteReference } | { "type": "live_target"; "value": LiveTargetTrialRef });
   guide_choice?: RoleAgentChoice;
   reply_to?: number;
   service_key?: string;
@@ -6440,7 +6440,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "DesignCorrection": {
+  "DesignNoteReference": {
     "type": "object",
     "required": [
       "reference",
@@ -10002,11 +10002,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "design_correction"
+                  "design_note"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/DesignCorrection"
+                "$ref": "#/$defs/DesignNoteReference"
               }
             },
             "additionalProperties": false

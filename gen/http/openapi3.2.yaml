@@ -26076,7 +26076,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The message lacks text or an attachment, a design correction lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design correction), an authoring or correction context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.'
+                    description: 'unprocessable: The message lacks text or an attachment, a design note lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design note), an authoring or design note context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -42875,25 +42875,25 @@ components:
                 - answer
                 - selection
                 - seen_revision
-        DesignCorrection:
+        DesignNoteReference:
             type: object
             properties:
                 quotation:
                     type: string
-                    description: The original wording of the saved item when the reference alone does not identify it. Empty when no quotation is needed.
-                    example: pu6
+                    description: The original wording shown to the person or the passage they selected for sharing. Empty when the reference identifies the subject on its own.
+                    example: fbm
                     maxLength: 16000
                 reference:
                     type: string
                     description: The saved version and exact row or path the person was reading, including its keys or address when needed.
-                    example: n5a
+                    example: d
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     minLength: 1
                     maxLength: 16000
-            description: The exact saved item addressed by a person's correction. The workspace supplies this as plain context for the Architect to read alongside the person's words. It does not grant permission to act on the item.
+            description: The design item the person is writing about. The workspace supplies this as plain context for the Architect to read alongside the person's own words. It does not grant permission to act on the item.
             example:
-                quotation: pu6
-                reference: n5a
+                quotation: fbm
+                reference: d
             required:
                 - reference
                 - quotation
@@ -52449,9 +52449,9 @@ components:
                             type:
                                 type: string
                                 enum:
-                                    - design_correction
+                                    - design_note
                             value:
-                                $ref: '#/components/schemas/DesignCorrection'
+                                $ref: '#/components/schemas/DesignNoteReference'
                           required:
                             - type
                             - value

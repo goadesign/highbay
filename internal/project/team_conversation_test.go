@@ -197,23 +197,23 @@ func TestMessageText(t *testing.T) {
 	}
 }
 
-// TestDesignCorrectionMessage checks the complete correction against the
+// TestDesignNoteMessage checks the complete note against the
 // pinned Chorus decoder and proves which mentions can wake a role.
-func TestDesignCorrectionMessage(t *testing.T) {
+func TestDesignNoteMessage(t *testing.T) {
 	guide := teamRole{Role: "guide", Handle: "guide-1"}
 	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
 	roles := []teamRole{guide, skeptic}
 	const reference = "Design in view: /views?revision=saved&flow=notify\nAssumption on step: send-note"
 	const quotation = "Copy `@all` & @Skeptic exactly.\n\n    \tWait for confirmation."
-	const footer = "\n\nCorrection target:\n\n> " +
+	const footer = "\n\nDesign reference:\n\n> " +
 		`Design in view\: /views?revision\=saved&amp;flow\=notify` + "  \n> " +
 		`Assumption on step\: send\-note` + "  \n> " +
 		"Copy \\`&#64;all\\` &amp; &#64;Skeptic exactly\\.  \n>   \n> &#32;&#32;&#32;&#32;&#9;Wait for confirmation\\."
 	// Only the person-authored mention becomes a routing mention.
-	correction := &genhighbay.DesignCorrection{Reference: reference, Quotation: quotation}
+	designNote := &genhighbay.DesignNoteReference{Reference: reference, Quotation: quotation}
 	payload := genhighbay.SendTeamMessagePayload{
 		To: "guide", Text: "@Skeptic Check this assumption.",
-		Context: genhighbay.NewTeamMessageSubjectDesignCorrection(correction),
+		Context: genhighbay.NewTeamMessageSubjectDesignNote(designNote),
 	}
 	got, mentions, err := messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
 	require.NoError(t, err)
@@ -225,7 +225,7 @@ func TestDesignCorrectionMessage(t *testing.T) {
 	payload.Text = strings.Repeat("é", 3000)
 	want := "@guide-1 " + payload.Text + footer
 	extra := strings.Repeat("語", 16000-utf8.RuneCountInString(want))
-	correction.Quotation += extra
+	designNote.Quotation += extra
 	got, mentions, err = messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, want+extra, got)
@@ -235,13 +235,13 @@ func TestDesignCorrectionMessage(t *testing.T) {
 	}
 	require.NoError(t, genchorusserver.ValidatePostMessageRequestBody(post))
 
-	correction.Quotation += "語"
+	designNote.Quotation += "語"
 	over := got + "語"
 	post.Text = &over
 	require.Error(t, genchorusserver.ValidatePostMessageRequestBody(post))
 	_, _, err = messageText(&payload, guide, skeptic, roles, "", false, nil, nil)
 	assert.Equal(t, "unprocessable", errorName(err))
-	assert.ErrorContains(t, err, "correction and its saved design reference are too long")
+	assert.ErrorContains(t, err, "message and its design reference are too long")
 }
 
 // TestMessageTextResolvesRoleMentions follows a user's role names through the
@@ -662,14 +662,14 @@ func TestSendMessageRefusals(t *testing.T) {
 		{
 			name: "a correction sent to the Skeptic refuses before starting any role",
 			payload: genhighbay.SendTeamMessagePayload{To: "skeptic", Text: "Check the assumption.",
-				Context: genhighbay.NewTeamMessageSubjectDesignCorrection(&genhighbay.DesignCorrection{Reference: "Saved proposal"})},
+				Context: genhighbay.NewTeamMessageSubjectDesignNote(&genhighbay.DesignNoteReference{Reference: "Saved proposal"})},
 			arrange: func(*testing.T, *Server, *teamFakes) {},
 			want:    "unprocessable",
 		},
 		{
 			name: "a long correction refuses before the guide starts or the attachment is saved",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: strings.Repeat("é", 3000),
-				Context: genhighbay.NewTeamMessageSubjectDesignCorrection(&genhighbay.DesignCorrection{
+				Context: genhighbay.NewTeamMessageSubjectDesignNote(&genhighbay.DesignNoteReference{
 					Reference: "Saved proposal and step", Quotation: strings.Repeat("語", 14000),
 				}), Attachments: []*genhighbay.TeamMessageAttachment{{Name: "details.txt", MediaType: "text/plain", Data: []byte("evidence")}}},
 			arrange: func(*testing.T, *Server, *teamFakes) {},

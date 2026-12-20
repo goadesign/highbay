@@ -44,9 +44,9 @@ type (
 const (
 	// chorusTextLimit is Highbay's existing formatted-message limit for ordinary conversation.
 	chorusTextLimit = 4000
-	// correctionPostLimit matches the Chorus post_message character limit in every
+	// designNotePostLimit matches the Chorus post_message character limit in every
 	// supported daemon. The person's note retains the separate browser input limit.
-	correctionPostLimit = 16000
+	designNotePostLimit = 16000
 )
 
 // ReadConversation returns the project's Chorus channel and the direct
@@ -230,12 +230,15 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 	}
 	_, isRefine := p.Context.AsRefineChange()
 	_, isAnswers := p.Context.AsReviseAnswers()
-	_, isCorrection := p.Context.AsDesignCorrection()
-	if (isRefine || isAnswers || isCorrection) && p.To != "guide" {
+	_, isDesignNote := p.Context.AsDesignNote()
+	if isDesignNote && p.To != "guide" {
+		return genhighbay.MakeUnprocessable(errors.New("Send design notes to the Architect."))
+	}
+	if (isRefine || isAnswers) && p.To != "guide" {
 		return genhighbay.MakeUnprocessable(errors.New("Send change authoring messages to the Architect."))
 	}
-	if isCorrection && strings.TrimSpace(p.Text) == "" {
-		return genhighbay.MakeUnprocessable(errors.New("Write a correction before sending."))
+	if isDesignNote && strings.TrimSpace(p.Text) == "" {
+		return genhighbay.MakeUnprocessable(errors.New("Write a question or correction before sending."))
 	}
 	if p.ServiceKey != nil {
 		if p.To != "builder" {
@@ -329,9 +332,9 @@ func messageText(
 	message := text.String()
 	limit := chorusTextLimit
 	tooLong := "the message with its context is too long; shorten it and send it again"
-	if _, isCorrection := p.Context.AsDesignCorrection(); isCorrection {
-		limit = correctionPostLimit
-		tooLong = "The correction and its saved design reference are too long for Project channel. Your correction is still in the editor."
+	if _, isDesignNote := p.Context.AsDesignNote(); isDesignNote {
+		limit = designNotePostLimit
+		tooLong = "Your message and its design reference are too long for Project channel. Your draft is still in the editor."
 	}
 	if utf8.RuneCountInString(message) > limit {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(tooLong))
@@ -343,8 +346,8 @@ func messageText(
 // the user's message is about. It is empty when the message carries no
 // context. answers are the recorded answers of a revise_answers context.
 func messageContext(context genhighbay.TeamMessageSubject, answers []controlplane.RequestedAnswer) string {
-	if correction, ok := context.AsDesignCorrection(); ok {
-		return correctionContext(correction)
+	if reference, ok := context.AsDesignNote(); ok {
+		return formatDesignNoteReference(reference)
 	}
 	var text strings.Builder
 	if refine, ok := context.AsRefineChange(); ok {
@@ -382,15 +385,15 @@ func messageContext(context genhighbay.TeamMessageSubject, answers []controlplan
 	return text.String()
 }
 
-// correctionContext quotes the saved item as literal Markdown. Chorus scans
+// formatDesignNoteReference quotes the design item as literal Markdown. Chorus scans
 // the stored source for mentions, then its renderer decodes the quoted text.
-func correctionContext(correction *genhighbay.DesignCorrection) string {
-	context := correction.Reference
-	if correction.Quotation != "" {
-		context += "\n" + correction.Quotation
+func formatDesignNoteReference(reference *genhighbay.DesignNoteReference) string {
+	context := reference.Reference
+	if reference.Quotation != "" {
+		context += "\n" + reference.Quotation
 	}
 	var quote strings.Builder
-	quote.WriteString("\n\nCorrection target:\n\n> ")
+	quote.WriteString("\n\nDesign reference:\n\n> ")
 	indent := true
 	for _, char := range context {
 		switch {

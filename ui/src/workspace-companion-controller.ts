@@ -187,7 +187,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const result = await host.request("send_team_message", {
       to: "guide",
       text,
-      context: correction === undefined ? undefined : { type: "design_correction", value: correction },
+      context: correction === undefined ? undefined : { type: "design_note", value: correction },
       attachments: [],
     });
     state.sendingDesignNote = false;

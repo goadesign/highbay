@@ -21749,11 +21749,11 @@ func marshalHighbayStoryFlowRefToStoryFlowRefRequestBody(v *highbay.StoryFlowRef
 	return res
 }
 
-// marshalHighbayDesignCorrectionToDesignCorrectionRequestBody builds a value
-// of type *DesignCorrectionRequestBody from a value of type
-// *highbay.DesignCorrection.
-func marshalHighbayDesignCorrectionToDesignCorrectionRequestBody(v *highbay.DesignCorrection) *DesignCorrectionRequestBody {
-	res := &DesignCorrectionRequestBody{
+// marshalHighbayDesignNoteReferenceToDesignNoteReferenceRequestBody builds a
+// value of type *DesignNoteReferenceRequestBody from a value of type
+// *highbay.DesignNoteReference.
+func marshalHighbayDesignNoteReferenceToDesignNoteReferenceRequestBody(v *highbay.DesignNoteReference) *DesignNoteReferenceRequestBody {
+	res := &DesignNoteReferenceRequestBody{
 		Reference: v.Reference,
 		Quotation: v.Quotation,
 	}
@@ -21862,11 +21862,11 @@ func marshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(v *StoryFlowRefRequestB
 	return res
 }
 
-// marshalDesignCorrectionRequestBodyToHighbayDesignCorrection builds a value
-// of type *highbay.DesignCorrection from a value of type
-// *DesignCorrectionRequestBody.
-func marshalDesignCorrectionRequestBodyToHighbayDesignCorrection(v *DesignCorrectionRequestBody) *highbay.DesignCorrection {
-	res := &highbay.DesignCorrection{
+// marshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference builds a
+// value of type *highbay.DesignNoteReference from a value of type
+// *DesignNoteReferenceRequestBody.
+func marshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(v *DesignNoteReferenceRequestBody) *highbay.DesignNoteReference {
+	res := &highbay.DesignNoteReference{
 		Reference: v.Reference,
 		Quotation: v.Quotation,
 	}

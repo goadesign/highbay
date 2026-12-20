@@ -16433,11 +16433,11 @@ func unmarshalStoryFlowRefRequestBodyToHighbayStoryFlowRef(v *StoryFlowRefReques
 	return res
 }
 
-// unmarshalDesignCorrectionRequestBodyToHighbayDesignCorrection builds a value
-// of type *highbay.DesignCorrection from a value of type
-// *DesignCorrectionRequestBody.
-func unmarshalDesignCorrectionRequestBodyToHighbayDesignCorrection(v *DesignCorrectionRequestBody) *highbay.DesignCorrection {
-	res := &highbay.DesignCorrection{
+// unmarshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference builds a
+// value of type *highbay.DesignNoteReference from a value of type
+// *DesignNoteReferenceRequestBody.
+func unmarshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(v *DesignNoteReferenceRequestBody) *highbay.DesignNoteReference {
+	res := &highbay.DesignNoteReference{
 		Reference: *v.Reference,
 		Quotation: *v.Quotation,
 	}

@@ -2691,7 +2691,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     const { postData } = await dt.send("Network.getRequestPostData", { requestId }, tab.sessionId);
     const { text, context } = JSON.parse(postData);
     const reference = `Discover v1, outcome 2 (${id})`;
-    if (text !== correctionWords || context.type !== "design_correction" ||
+    if (text !== correctionWords || context.type !== "design_note" ||
       context.value.reference !== reference || context.value.quotation !== correctedOutcome) {
       throw new Error("The Discover request did not keep the complete note and exact outcome separate");
     }
@@ -2700,7 +2700,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     const { body } = await dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
     const received = JSON.parse(body);
     const exactContext = reference + "\n" + correctedOutcome;
-    if (!received.text.includes(correctionWords + "\n\nCorrection target:\n\n> Discover v1") ||
+    if (!received.text.includes(correctionWords + "\n\nDesign reference:\n\n> Discover v1") ||
       !received.text.includes("\\`&#64;all\\` &amp; &#64;Skeptic") || [...received.text].length > 16000) {
       throw new Error("The Architect's message lost the note or its exact Discover outcome during channel formatting");
     }

@@ -385,15 +385,15 @@ var StoryFlowRef = Type("StoryFlowRef", func() {
 	Required("story")
 })
 
-// DesignCorrection identifies the saved item the person is correcting.
-var DesignCorrection = Type("DesignCorrection", func() {
-	Description("The exact saved item addressed by a person's correction. The workspace supplies this as plain context for the Architect to read alongside the person's words. It does not grant permission to act on the item.")
+// DesignNoteReference identifies the design item a person is writing about.
+var DesignNoteReference = Type("DesignNoteReference", func() {
+	Description("The design item the person is writing about. The workspace supplies this as plain context for the Architect to read alongside the person's own words. It does not grant permission to act on the item.")
 	Attribute("reference", String, "The saved version and exact row or path the person was reading, including its keys or address when needed.", func() {
 		MinLength(1)
 		MaxLength(16000)
 		Pattern(nonBlank)
 	})
-	Attribute("quotation", String, "The original wording of the saved item when the reference alone does not identify it. Empty when no quotation is needed.", func() {
+	Attribute("quotation", String, "The original wording shown to the person or the passage they selected for sharing. Empty when the reference identifies the subject on its own.", func() {
 		MaxLength(16000)
 	})
 	Required("reference", "quotation")
@@ -452,7 +452,7 @@ var SendTeamMessagePayload = Type("SendTeamMessagePayload", func() {
 		Attribute("revise_answers", DraftAmbiguityAnswers)
 		Attribute("architecture_element", ArchitectureElementRef)
 		Attribute("story_flow", StoryFlowRef)
-		Attribute("design_correction", DesignCorrection)
+		Attribute("design_note", DesignNoteReference)
 		Attribute("live_target", LiveTargetTrialRef)
 	})
 	Required("to", "text")
@@ -566,7 +566,7 @@ func teamMethods() {
 		Error("answer_not_recorded", UnrecordedPersonAnswer, "Chorus accepted the reply to a person question, but Highbay could not save it as the answer.")
 		Error("not_found", ErrorResult, "A revise_answers context names a change_id with no Change Card.")
 		Error("conflict", ErrorResult, "The person question was already answered or was closed during this send. A revise_answers context may also name a request_revision that is not the change's latest revision, or another revision may have become latest during the post, in which case the message was sent and no answer was recorded.")
-		Error("unprocessable", ErrorResult, "The message lacks text or an attachment, a design correction lacks the person's words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus's 16,000 characters for a design correction), an authoring or correction context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.")
+		Error("unprocessable", ErrorResult, "The message lacks text or an attachment, a design note lacks the person's words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus's 16,000 characters for a design note), an authoring or design note context targets someone other than the Architect, or a revise_answers context answers no question or a question the revision does not ask.")
 		HTTP(func() {
 			POST("/team/messages")
 			Response(StatusCreated)

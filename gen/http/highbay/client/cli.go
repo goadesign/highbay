@@ -715,10 +715,10 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 							err = goa.MergeErrors(err, err2)
 						}
 					}
-				case "design_correction":
-					actual, _ := body.Context.AsDesignCorrection()
+				case "design_note":
+					actual, _ := body.Context.AsDesignNote()
 					if actual != nil {
-						if err2 := validateDesignCorrectionRequestBody(actual, "body.context.value"); err2 != nil {
+						if err2 := validateDesignNoteReferenceRequestBody(actual, "body.context.value"); err2 != nil {
 							err = goa.MergeErrors(err, err2)
 						}
 					}
@@ -794,14 +794,14 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
 			v.Context = u
-		case "design_correction":
-			actual, _ := body.Context.AsDesignCorrection()
-			var obj *highbay.DesignCorrection
+		case "design_note":
+			actual, _ := body.Context.AsDesignNote()
+			var obj *highbay.DesignNoteReference
 			if actual != nil {
-				obj = marshalDesignCorrectionRequestBodyToHighbayDesignCorrection(actual)
+				obj = marshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(actual)
 			}
 			u := v.Context
-			u.SetDesignCorrection((*highbay.DesignCorrection)(obj))
+			u.SetDesignNote((*highbay.DesignNoteReference)(obj))
 			v.Context = u
 		case "live_target":
 			actual, _ := body.Context.AsLiveTarget()

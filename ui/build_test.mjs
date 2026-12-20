@@ -7183,7 +7183,7 @@ test("design corrections keep separate drafts for identical titles and preserve 
   assert.equal(sent.length, 1);
   assert.match(sent[0].context.value.reference, /revision=design-1/);
   assert.match(sent[0].context.value.reference, /flow=notify-sender/);
-  assert.equal(sent[0].context.type, "design_correction");
+  assert.equal(sent[0].context.type, "design_note");
   assert.equal(sent[0].text, "Notify by email.");
   assert.equal(storage.get(legacyKey), "Check the delivery address.");
   assert.equal(earlierWords("design-1").join("\n"), "Check the delivery address.");

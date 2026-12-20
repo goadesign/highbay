@@ -11434,7 +11434,7 @@ type TeamMessageSubject struct {
 	reviseAnswers       *DraftAmbiguityAnswers
 	architectureElement *ArchitectureElementRef
 	storyFlow           *StoryFlowRef
-	designCorrection    *DesignCorrection
+	designNote          *DesignNoteReference
 	liveTarget          *LiveTargetTrialRef
 }
 
@@ -11450,8 +11450,8 @@ const (
 	TeamMessageSubjectKindArchitectureElement TeamMessageSubjectKind = "architecture_element"
 	// TeamMessageSubjectKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectKindStoryFlow TeamMessageSubjectKind = "story_flow"
-	// TeamMessageSubjectKindDesignCorrection identifies the design_correction branch.
-	TeamMessageSubjectKindDesignCorrection TeamMessageSubjectKind = "design_correction"
+	// TeamMessageSubjectKindDesignNote identifies the design_note branch.
+	TeamMessageSubjectKindDesignNote TeamMessageSubjectKind = "design_note"
 	// TeamMessageSubjectKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectKindLiveTarget TeamMessageSubjectKind = "live_target"
 )
@@ -11557,27 +11557,27 @@ func (u *TeamMessageSubject) SetStoryFlow(v *StoryFlowRef) {
 	}
 }
 
-// NewTeamMessageSubjectDesignCorrection constructs TeamMessageSubject with the design_correction branch set.
-func NewTeamMessageSubjectDesignCorrection(v *DesignCorrection) TeamMessageSubject {
+// NewTeamMessageSubjectDesignNote constructs TeamMessageSubject with the design_note branch set.
+func NewTeamMessageSubjectDesignNote(v *DesignNoteReference) TeamMessageSubject {
 	return TeamMessageSubject{
-		kind:             TeamMessageSubjectKindDesignCorrection,
-		designCorrection: v,
+		kind:       TeamMessageSubjectKindDesignNote,
+		designNote: v,
 	}
 }
 
-// AsDesignCorrection returns the value when the design_correction branch is selected.
-func (u TeamMessageSubject) AsDesignCorrection() (_ *DesignCorrection, ok bool) {
-	if u.kind != TeamMessageSubjectKindDesignCorrection {
+// AsDesignNote returns the value when the design_note branch is selected.
+func (u TeamMessageSubject) AsDesignNote() (_ *DesignNoteReference, ok bool) {
+	if u.kind != TeamMessageSubjectKindDesignNote {
 		return
 	}
-	return u.designCorrection, true
+	return u.designNote, true
 }
 
-// SetDesignCorrection selects the design_correction branch and stores v.
-func (u *TeamMessageSubject) SetDesignCorrection(v *DesignCorrection) {
+// SetDesignNote selects the design_note branch and stores v.
+func (u *TeamMessageSubject) SetDesignNote(v *DesignNoteReference) {
 	*u = TeamMessageSubject{
-		kind:             TeamMessageSubjectKindDesignCorrection,
-		designCorrection: v,
+		kind:       TeamMessageSubjectKindDesignNote,
+		designNote: v,
 	}
 }
 
@@ -11621,7 +11621,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
-			string(TeamMessageSubjectKindDesignCorrection),
+			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
 		})
 	case TeamMessageSubjectKindRefineChange:
@@ -11644,11 +11644,11 @@ func (u TeamMessageSubject) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
 		}
 		return u.storyFlow, nil
-	case TeamMessageSubjectKindDesignCorrection:
-		if u.designCorrection == nil {
+	case TeamMessageSubjectKindDesignNote:
+		if u.designNote == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
 		}
-		return u.designCorrection, nil
+		return u.designNote, nil
 	case TeamMessageSubjectKindLiveTarget:
 		if u.liveTarget == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubject")
@@ -11660,7 +11660,7 @@ func (u TeamMessageSubject) Value() (any, error) {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
-			string(TeamMessageSubjectKindDesignCorrection),
+			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
 		})
 	}
@@ -11721,12 +11721,12 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
-	case string(TeamMessageSubjectKindDesignCorrection):
-		var v *DesignCorrection
+	case string(TeamMessageSubjectKindDesignNote):
+		var v *DesignNoteReference
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetDesignCorrection(v)
+		u.SetDesignNote(v)
 	case string(TeamMessageSubjectKindLiveTarget):
 		var v *LiveTargetTrialRef
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -11742,7 +11742,7 @@ func (u *TeamMessageSubject) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectKindReviseAnswers),
 			string(TeamMessageSubjectKindArchitectureElement),
 			string(TeamMessageSubjectKindStoryFlow),
-			string(TeamMessageSubjectKindDesignCorrection),
+			string(TeamMessageSubjectKindDesignNote),
 			string(TeamMessageSubjectKindLiveTarget),
 		})
 	}

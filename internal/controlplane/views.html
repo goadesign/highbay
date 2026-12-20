@@ -105147,7 +105147,7 @@ enum: [
 },
 additionalProperties: !1
 },
-DesignCorrection: {
+DesignNoteReference: {
 type: "object",
 required: [
 "reference",
@@ -108709,11 +108709,11 @@ properties: {
 type: {
 type: "string",
 enum: [
-"design_correction"
+"design_note"
 ]
 },
 value: {
-$ref: "#/$defs/DesignCorrection"
+$ref: "#/$defs/DesignNoteReference"
 }
 },
 additionalProperties: !1
@@ -121085,7 +121085,7 @@ state.sendingDesignNote = !0, note.error = null, host.render();
 let context = note.context, text = context.kind === "inspection" ? note.words + "\n\n> " + note.subject.replaceAll("\n", "\n> ") + "\n\n" + context.label + ": " + context.location : note.words, correction = context.kind === "walk" ? { reference: "Design in view: ".concat(context.location, "&version=saved"), quotation: "" } : context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : void 0, result = await host.request("send_team_message", {
 to: "guide",
 text,
-context: correction === void 0 ? void 0 : { type: "design_correction", value: correction },
+context: correction === void 0 ? void 0 : { type: "design_note", value: correction },
 attachments: []
 });
 state.sendingDesignNote = !1, result.ok ? (storedValue(note.key) === note.words && saveStoredValue(note.key, null), state.designNote === note && (state.designNote = null), host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect."), context.kind === "walk" ? state.sentWalkNote = { location: context.location, words: note.words } : host.openChannel()) : note.error = result.message, host.render();

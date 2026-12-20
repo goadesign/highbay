@@ -18351,13 +18351,14 @@ type StoryFlowRefRequestBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 }
 
-// DesignCorrectionRequestBody is used to define fields on request body types.
-type DesignCorrectionRequestBody struct {
+// DesignNoteReferenceRequestBody is used to define fields on request body
+// types.
+type DesignNoteReferenceRequestBody struct {
 	// The saved version and exact row or path the person was reading, including
 	// its keys or address when needed.
 	Reference *string `form:"reference,omitempty" json:"reference,omitempty" xml:"reference,omitempty"`
-	// The original wording of the saved item when the reference alone does not
-	// identify it. Empty when no quotation is needed.
+	// The original wording shown to the person or the passage they selected for
+	// sharing. Empty when the reference identifies the subject on its own.
 	Quotation *string `form:"quotation,omitempty" json:"quotation,omitempty" xml:"quotation,omitempty"`
 }
 
@@ -31215,7 +31216,7 @@ type TeamMessageSubjectRequestBody struct {
 	reviseAnswers       *DraftAmbiguityAnswersRequestBody
 	architectureElement *ArchitectureElementRefRequestBody
 	storyFlow           *StoryFlowRefRequestBody
-	designCorrection    *DesignCorrectionRequestBody
+	designNote          *DesignNoteReferenceRequestBody
 	liveTarget          *LiveTargetTrialRefRequestBody
 }
 
@@ -31231,8 +31232,8 @@ const (
 	TeamMessageSubjectRequestBodyKindArchitectureElement TeamMessageSubjectRequestBodyKind = "architecture_element"
 	// TeamMessageSubjectRequestBodyKindStoryFlow identifies the story_flow branch.
 	TeamMessageSubjectRequestBodyKindStoryFlow TeamMessageSubjectRequestBodyKind = "story_flow"
-	// TeamMessageSubjectRequestBodyKindDesignCorrection identifies the design_correction branch.
-	TeamMessageSubjectRequestBodyKindDesignCorrection TeamMessageSubjectRequestBodyKind = "design_correction"
+	// TeamMessageSubjectRequestBodyKindDesignNote identifies the design_note branch.
+	TeamMessageSubjectRequestBodyKindDesignNote TeamMessageSubjectRequestBodyKind = "design_note"
 	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
 )
@@ -31338,27 +31339,27 @@ func (u *TeamMessageSubjectRequestBody) SetStoryFlow(v *StoryFlowRefRequestBody)
 	}
 }
 
-// NewTeamMessageSubjectRequestBodyDesignCorrection constructs TeamMessageSubjectRequestBody with the design_correction branch set.
-func NewTeamMessageSubjectRequestBodyDesignCorrection(v *DesignCorrectionRequestBody) TeamMessageSubjectRequestBody {
+// NewTeamMessageSubjectRequestBodyDesignNote constructs TeamMessageSubjectRequestBody with the design_note branch set.
+func NewTeamMessageSubjectRequestBodyDesignNote(v *DesignNoteReferenceRequestBody) TeamMessageSubjectRequestBody {
 	return TeamMessageSubjectRequestBody{
-		kind:             TeamMessageSubjectRequestBodyKindDesignCorrection,
-		designCorrection: v,
+		kind:       TeamMessageSubjectRequestBodyKindDesignNote,
+		designNote: v,
 	}
 }
 
-// AsDesignCorrection returns the value when the design_correction branch is selected.
-func (u TeamMessageSubjectRequestBody) AsDesignCorrection() (_ *DesignCorrectionRequestBody, ok bool) {
-	if u.kind != TeamMessageSubjectRequestBodyKindDesignCorrection {
+// AsDesignNote returns the value when the design_note branch is selected.
+func (u TeamMessageSubjectRequestBody) AsDesignNote() (_ *DesignNoteReferenceRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindDesignNote {
 		return
 	}
-	return u.designCorrection, true
+	return u.designNote, true
 }
 
-// SetDesignCorrection selects the design_correction branch and stores v.
-func (u *TeamMessageSubjectRequestBody) SetDesignCorrection(v *DesignCorrectionRequestBody) {
+// SetDesignNote selects the design_note branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetDesignNote(v *DesignNoteReferenceRequestBody) {
 	*u = TeamMessageSubjectRequestBody{
-		kind:             TeamMessageSubjectRequestBodyKindDesignCorrection,
-		designCorrection: v,
+		kind:       TeamMessageSubjectRequestBodyKindDesignNote,
+		designNote: v,
 	}
 }
 
@@ -31402,7 +31403,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
-			string(TeamMessageSubjectRequestBodyKindDesignCorrection),
+			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
@@ -31425,11 +31426,11 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.storyFlow, nil
-	case TeamMessageSubjectRequestBodyKindDesignCorrection:
-		if u.designCorrection == nil {
+	case TeamMessageSubjectRequestBodyKindDesignNote:
+		if u.designNote == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
-		return u.designCorrection, nil
+		return u.designNote, nil
 	case TeamMessageSubjectRequestBodyKindLiveTarget:
 		if u.liveTarget == nil {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
@@ -31441,7 +31442,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
-			string(TeamMessageSubjectRequestBodyKindDesignCorrection),
+			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
@@ -31502,12 +31503,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStoryFlow(v)
-	case string(TeamMessageSubjectRequestBodyKindDesignCorrection):
-		var v *DesignCorrectionRequestBody
+	case string(TeamMessageSubjectRequestBodyKindDesignNote):
+		var v *DesignNoteReferenceRequestBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetDesignCorrection(v)
+		u.SetDesignNote(v)
 	case string(TeamMessageSubjectRequestBodyKindLiveTarget):
 		var v *LiveTargetTrialRefRequestBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -31523,7 +31524,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindReviseAnswers),
 			string(TeamMessageSubjectRequestBodyKindArchitectureElement),
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
-			string(TeamMessageSubjectRequestBodyKindDesignCorrection),
+			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
 		})
 	}
@@ -49280,14 +49281,14 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 			u := v.Context
 			u.SetStoryFlow((*highbay.StoryFlowRef)(obj))
 			v.Context = u
-		case "design_correction":
-			actual, _ := body.Context.AsDesignCorrection()
-			var obj *highbay.DesignCorrection
+		case "design_note":
+			actual, _ := body.Context.AsDesignNote()
+			var obj *highbay.DesignNoteReference
 			if actual != nil {
-				obj = unmarshalDesignCorrectionRequestBodyToHighbayDesignCorrection(actual)
+				obj = unmarshalDesignNoteReferenceRequestBodyToHighbayDesignNoteReference(actual)
 			}
 			u := v.Context
-			u.SetDesignCorrection((*highbay.DesignCorrection)(obj))
+			u.SetDesignNote((*highbay.DesignNoteReference)(obj))
 			v.Context = u
 		case "live_target":
 			actual, _ := body.Context.AsLiveTarget()
@@ -50816,10 +50817,10 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "design_correction":
-				actual, _ := body.Context.AsDesignCorrection()
+			case "design_note":
+				actual, _ := body.Context.AsDesignNote()
 				if actual != nil {
-					if err2 := validateDesignCorrectionRequestBody(actual, "body.context.value"); err2 != nil {
+					if err2 := validateDesignNoteReferenceRequestBody(actual, "body.context.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -53049,9 +53050,9 @@ func validateStoryFlowRefRequestBody(body *StoryFlowRefRequestBody, path string)
 	return
 }
 
-// ValidateDesignCorrectionRequestBody runs the validations defined on
-// DesignCorrection
-func ValidateDesignCorrectionRequestBody(body *DesignCorrectionRequestBody) (err error) {
+// ValidateDesignNoteReferenceRequestBody runs the validations defined on
+// DesignNoteReference
+func ValidateDesignNoteReferenceRequestBody(body *DesignNoteReferenceRequestBody) (err error) {
 	if body.Reference == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
@@ -53075,9 +53076,9 @@ func ValidateDesignCorrectionRequestBody(body *DesignCorrectionRequestBody) (err
 	return
 }
 
-// validateDesignCorrectionRequestBody checks DesignCorrection and reports
-// errors using the path supplied by its caller
-func validateDesignCorrectionRequestBody(body *DesignCorrectionRequestBody, path string) (err error) {
+// validateDesignNoteReferenceRequestBody checks DesignNoteReference and
+// reports errors using the path supplied by its caller
+func validateDesignNoteReferenceRequestBody(body *DesignNoteReferenceRequestBody, path string) (err error) {
 	if body.Reference == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", path))
 	}
