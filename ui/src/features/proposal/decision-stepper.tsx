@@ -209,7 +209,7 @@ export function DecisionStepper({
         <div className="ui-question-card">
           <h2 tabIndex={-1}>{active.text}</h2>
           <p className="ui-question-current" data-agreement-comparison>
-            Each choice applies to the item shown. Keep it to restore the agreed version in the next revision.{" "}
+            Keep an item to restore the agreed version in the next revision.{" "}
             <RecordedChoiceLink choice={agreed} label="Read agreed design"
               onNavigate={(address) => onNavigate(address, snapshot.request_revision)} />
           </p>
@@ -246,8 +246,7 @@ export function DecisionStepper({
           {obligations.preserved.map((review) => (
             <div className="ui-question-box" key={review.previous.text}>
               <p className="ui-question-current">
-                <strong>Preserved behavior.</strong> You agreed: {review.previous.text}{" "}
-                This proposal no longer lists it.
+                <strong>This proposal drops:</strong>{" "}{review.previous.text}
               </p>
               <div className="workspace-actions">
                 <Button variant="secondary" disabled={disabled}

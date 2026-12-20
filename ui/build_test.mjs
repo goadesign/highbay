@@ -7883,6 +7883,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       assert.equal(html.split(text).length - 1, 1, "new wording appears once across both old behaviors");
     }
     assert.doesNotMatch(html, /It adds instead/, "the proposal-wide additions are independent of each removal");
+    assert.match(html, /This proposal drops:<\/strong> Cross-tenant order lookups return 404\./u);
     const agreedLink = html.match(/<p class="ui-question-current" data-agreement-comparison="true">[^<]*<a\b[^>]*href="([^"]+)"[^>]*>Read agreed design<\/a>/)?.[1];
     return {
       route: focused ? "focused" : "inline",

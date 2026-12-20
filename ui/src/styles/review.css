@@ -130,6 +130,7 @@
 }
 
 .ui-question-current[data-agreement-comparison] .workspace-link {
+  margin-inline-start: var(--s1);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
