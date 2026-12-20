@@ -780,6 +780,126 @@ func TestStoryRefreshReplacementFailureRetryAndExpiry(t *testing.T) {
 	})
 }
 
+// TestDesignCheckStepFollowsOnlyTheRunningCheck proves that the workspace
+// read sees the stage of the running check, that a replaced check cannot move
+// it, and that a check that ended reports no stage.
+func TestDesignCheckStepFollowsOnlyTheRunningCheck(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	key := storyRefreshKey{owner: "alice", workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+	replaced := &storyRefreshOp{id: "replaced", state: storyRefreshStateRunning, step: designCheckReadingDraft}
+	running := &storyRefreshOp{id: "running", state: storyRefreshStateRunning, step: designCheckReadingDraft}
+	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{key: running}
+
+	cp.enterDesignCheckStep(key, running, designCheckCompiling)
+	cp.enterDesignCheckStep(key, replaced, designCheckFinishing)
+	version, _ := cp.storyEvaluation("alice", madeFromRecord{}, false)
+	assert.Equal(t, designCheckCompiling, version.Step)
+	assert.Equal(t, designCheckReadingDraft, replaced.step)
+
+	running.state = storyRefreshStateFailed
+	cp.enterDesignCheckStep(key, running, designCheckFinishing)
+	version, _ = cp.storyEvaluation("alice", madeFromRecord{}, false)
+	assert.Equal(t, storyRefreshStateFailed, version.State)
+	assert.Empty(t, version.Step)
+
+	// Calls still reading the draft show reading_draft without making an
+	// operation active, and a running check keeps its own stage.
+	cp.storyRefreshMu.Lock()
+	cp.beginStoryRefreshAdmissionLocked(key)
+	cp.beginStoryRefreshAdmissionLocked(key)
+	cp.storyRefreshMu.Unlock()
+	version, _ = cp.storyEvaluation("alice", madeFromRecord{}, false)
+	assert.Equal(t, storyRefreshStateFailed, version.State)
+	assert.Equal(t, designCheckReadingDraft, version.Step)
+	next := &storyRefreshOp{id: "next", state: storyRefreshStateRunning, step: designCheckGenerating}
+	cp.storyRefreshes[key] = next
+	version, _ = cp.storyEvaluation("alice", madeFromRecord{}, false)
+	assert.Equal(t, designCheckGenerating, version.Step)
+	next.state = storyRefreshStateSucceeded
+	cp.storyRefreshMu.Lock()
+	cp.endStoryRefreshAdmissionLocked(key)
+	cp.storyRefreshMu.Unlock()
+	version, _ = cp.storyEvaluation("alice", madeFromRecord{}, false)
+	assert.Equal(t, storyRefreshStateSucceeded, version.State)
+	assert.Equal(t, designCheckReadingDraft, version.Step, "the other call is still reading the draft")
+	cp.storyRefreshMu.Lock()
+	cp.endStoryRefreshAdmissionLocked(key)
+	cp.storyRefreshMu.Unlock()
+	version, _ = cp.storyEvaluation("alice", madeFromRecord{}, false)
+	assert.Empty(t, version.Step)
+	assert.Empty(t, cp.storyRefreshAdmissions)
+
+	// A first call shows reading_draft before any operation exists.
+	first := storyRefreshKey{owner: "bob", workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+	cp.storyRefreshMu.Lock()
+	cp.beginStoryRefreshAdmissionLocked(first)
+	cp.storyRefreshMu.Unlock()
+	version, _ = cp.storyEvaluation("bob", madeFromRecord{}, false)
+	assert.Equal(t, storyEvaluationVersion{State: storyRefreshStateNone, Step: designCheckReadingDraft}, version)
+}
+
+// TestStoryRefreshEndsItsReadingStepBeforeWaiting verifies that a
+// refresh_story call stops showing reading_draft once it starts or reuses the
+// check, before it waits for the result, and when it fails before starting it.
+func TestStoryRefreshEndsItsReadingStepBeforeWaiting(t *testing.T) {
+	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+
+	t.Run("a starting call and a concurrent reusing call", func(t *testing.T) {
+		wsDir := t.TempDir()
+		writeWorkspaceFiles(t, wsDir, validWorkspaceStub("package design\n"))
+		gateDir := t.TempDir()
+		started := filepath.Join(gateDir, "started")
+		release := filepath.Join(gateDir, "release")
+		installFakeGo(t, "#!/bin/sh\n: > "+started+"\nwhile [ ! -f "+release+" ]; do sleep 0.02; done\nexit 1\n")
+		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		cp.storyRefreshWait = time.Minute
+		results := make(chan *genhighbay.StoryRefresh, 2)
+		call := func() {
+			result, err := cp.RefreshStory(alice)
+			assert.NoError(t, err)
+			results <- result
+		}
+
+		go call()
+		require.Eventually(t, func() bool {
+			_, statErr := os.Stat(started)
+			return statErr == nil
+		}, 5*time.Second, 10*time.Millisecond)
+		go call()
+		require.Eventually(t, func() bool {
+			cp.storyRefreshMu.Lock()
+			defer cp.storyRefreshMu.Unlock()
+			return len(cp.storyRefreshAdmissions) == 0
+		}, 5*time.Second, 10*time.Millisecond)
+		version, _ := cp.storyEvaluation("alice@example.com", madeFromRecord{}, false)
+		assert.Equal(t, storyRefreshStateRunning, version.State)
+		assert.Len(t, results, 0, "both calls are still waiting for the check")
+
+		require.NoError(t, os.WriteFile(release, []byte("ok\n"), 0o600))
+		firstResult, secondResult := <-results, <-results
+		require.NotNil(t, firstResult.OpID)
+		require.NotNil(t, secondResult.OpID)
+		assert.Equal(t, *firstResult.OpID, *secondResult.OpID, "the second call reused the running check")
+		version, _ = cp.storyEvaluation("alice@example.com", madeFromRecord{}, false)
+		assert.Empty(t, version.Step)
+	})
+
+	t.Run("a call that fails before starting the check", func(t *testing.T) {
+		wsDir := t.TempDir()
+		files := validWorkspaceStub("package design\n// \xff\n")
+		writeWorkspaceFiles(t, wsDir, files)
+		cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
+		_, err := cp.RefreshStory(alice)
+		assertServiceError(t, err, "unprocessable")
+		assert.ErrorContains(t, err, "not valid UTF-8")
+		assert.Empty(t, cp.storyRefreshAdmissions)
+		version, _ := cp.storyEvaluation("alice@example.com", madeFromRecord{}, false)
+		assert.Equal(t, storyEvaluationVersion{State: storyRefreshStateNone}, version)
+	})
+}
+
 // TestStoryRefreshNamesTheStepThatRequiresTheStoryLanguage verifies that a
 // refresh of a design that imports the Story language, in a project whose
 // go.mod does not require the Story module, fails with a diagnostic naming

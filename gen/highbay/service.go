@@ -2763,6 +2763,21 @@ type DesignAnswer struct {
 	SeenRevision string
 }
 
+// Highbay's check of the project's design draft, from the moment refresh_story
+// starts reading the draft until the check ends. It belongs to the project
+// because the draft names no change. It disappears when the check ends, or
+// when refresh_story fails before starting it.
+type DesignCheckProgress struct {
+	// The step the check has reached.
+	Step DesignCheckStep
+}
+
+// The stage the design check is in: reading the draft and its project commit,
+// compiling the design, generating its code in memory, finding each service's
+// code, then the remaining checks. A check skips the stages its draft does not
+// need, such as finding service code for a design without services.
+type DesignCheckStep string
+
 // Browse a collection without reading its item bodies. Use scope for the
 // service, Flow or container already identified in the design.
 type DesignEvidenceCatalog struct {
@@ -8636,7 +8651,7 @@ type WorkspaceActivity struct {
 	// The work's project, change, build target, or verification run.
 	Subject WorkspaceActivitySubject
 	// Current agents in team order, followed by saved Design updates in queue
-	// order and Highbay operations.
+	// order, Highbay operations and the running design check.
 	Work []*WorkspaceActivityWork
 }
 
@@ -8646,7 +8661,7 @@ type WorkspaceActivitySubjectBranchChange string
 // Work observed by the server, including saved Design updates still in the
 // queue.
 type WorkspaceActivityWork struct {
-	// A role, project operation, or saved Design update.
+	// A role, project operation, running design check, or saved Design update.
 	Actor WorkspaceActivityActor
 }
 
@@ -14723,6 +14738,39 @@ func validatejsonDesignAnswerTransport(value *jsonDesignAnswerTransport) (err er
 	}
 	if value.SeenRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// jsonDesignCheckProgressTransport stores JSON fields until they have been validated.
+type jsonDesignCheckProgressTransport struct {
+	// The step the check has reached.
+	Step *jsonDesignCheckStepTransport `json:"step"`
+}
+
+// validatejsonDesignCheckProgressTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignCheckProgressTransport(value *jsonDesignCheckProgressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.Step != nil {
+		if !(string(*value.Step) == "reading_draft" || string(*value.Step) == "compiling" || string(*value.Step) == "generating" || string(*value.Step) == "finding_service_code" || string(*value.Step) == "finishing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", string(*value.Step), []any{"reading_draft", "compiling", "generating", "finding_service_code", "finishing"}))
+		}
+	}
+	return err
+}
+
+// jsonDesignCheckStepTransport stores JSON fields until they have been validated.
+type jsonDesignCheckStepTransport string
+
+// validatejsonDesignCheckStepTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignCheckStepTransport(value jsonDesignCheckStepTransport) (err error) {
+	if !(string(value) == "reading_draft" || string(value) == "compiling" || string(value) == "generating" || string(value) == "finding_service_code" || string(value) == "finishing") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reading_draft", "compiling", "generating", "finding_service_code", "finishing"}))
 	}
 	return err
 }
@@ -31629,7 +31677,7 @@ type jsonWorkspaceActivityTransport struct {
 	// The work's project, change, build target, or verification run.
 	Subject *jsonWorkspaceActivitySubjectTransport `json:"subject"`
 	// Current agents in team order, followed by saved Design updates in queue
-	// order and Highbay operations.
+	// order, Highbay operations and the running design check.
 	Work []*jsonWorkspaceActivityWorkTransport `json:"work"`
 }
 
@@ -31684,7 +31732,7 @@ func validatejsonWorkspaceActivityTransport(value *jsonWorkspaceActivityTranspor
 
 // jsonWorkspaceActivityWorkTransport stores JSON fields until they have been validated.
 type jsonWorkspaceActivityWorkTransport struct {
-	// A role, project operation, or saved Design update.
+	// A role, project operation, running design check, or saved Design update.
 	Actor *jsonWorkspaceActivityActorTransport `json:"actor"`
 }
 
@@ -31711,8 +31759,15 @@ func validatejsonWorkspaceActivityWorkTransport(value *jsonWorkspaceActivityWork
 				}
 			case "highbay":
 				actual, _ := value.Actor.AsHighbay()
-				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "evaluating_design" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
+				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				}
+			case "design_check":
+				actual, _ := value.Actor.AsDesignCheck()
+				if actual != nil {
+					if err2 := validatejsonDesignCheckProgressTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
 				}
 			case "design_update":
 				actual, _ := value.Actor.AsDesignUpdate()
@@ -32196,8 +32251,8 @@ type jsonWorkspaceOperationActivityTransport string
 
 // validatejsonWorkspaceOperationActivityTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceOperationActivityTransport(value jsonWorkspaceOperationActivityTransport) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "evaluating_design" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -37534,6 +37589,22 @@ func validateDeclineRevisionPayloadOriginal(value *DeclineRevisionPayload) (err 
 	return err
 }
 
+// validateDesignCheckProgressOriginal checks the original typed value before JSON conversion.
+func validateDesignCheckProgressOriginal(value *DesignCheckProgress) (err error) {
+	if !(string(value.Step) == "reading_draft" || string(value.Step) == "compiling" || string(value.Step) == "generating" || string(value.Step) == "finding_service_code" || string(value.Step) == "finishing") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", string(value.Step), []any{"reading_draft", "compiling", "generating", "finding_service_code", "finishing"}))
+	}
+	return err
+}
+
+// validateDesignCheckStepOriginal checks the original typed value before JSON conversion.
+func validateDesignCheckStepOriginal(value DesignCheckStep) (err error) {
+	if !(string(value) == "reading_draft" || string(value) == "compiling" || string(value) == "generating" || string(value) == "finding_service_code" || string(value) == "finishing") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"reading_draft", "compiling", "generating", "finding_service_code", "finishing"}))
+	}
+	return err
+}
+
 // validateDesignEvidenceCatalogOriginal checks the original typed value before JSON conversion.
 func validateDesignEvidenceCatalogOriginal(value *DesignEvidenceCatalog) (err error) {
 	if !(string(value.Kind) == "agreement_blockers" || string(value.Kind) == "diagnostics" || string(value.Kind) == "flows" || string(value.Kind) == "changes" || string(value.Kind) == "decisions" || string(value.Kind) == "decision_removals" || string(value.Kind) == "decision_answers" || string(value.Kind) == "findings" || string(value.Kind) == "areas" || string(value.Kind) == "services" || string(value.Kind) == "operations" || string(value.Kind) == "types" || string(value.Kind) == "containers" || string(value.Kind) == "relationships" || string(value.Kind) == "agent_policies" || string(value.Kind) == "agent_tools" || string(value.Kind) == "service_policies" || string(value.Kind) == "service_tools" || string(value.Kind) == "streams" || string(value.Kind) == "pools" || string(value.Kind) == "documents" || string(value.Kind) == "dependency_floor" || string(value.Kind) == "verification_plan" || string(value.Kind) == "trace_ticks" || string(value.Kind) == "embedded_files" || string(value.Kind) == "model" || string(value.Kind) == "design_predecessors" || string(value.Kind) == "architecture_summary" || string(value.Kind) == "source_files" || string(value.Kind) == "agreed_predecessors" || string(value.Kind) == "clients" || string(value.Kind) == "published_events" || string(value.Kind) == "subscribed_events" || string(value.Kind) == "dispatched_jobs" || string(value.Kind) == "processed_jobs" || string(value.Kind) == "service_placements" || string(value.Kind) == "document_references") {
@@ -42403,8 +42474,15 @@ func validateWorkspaceActivityWorkOriginal(value *WorkspaceActivityWork) (err er
 			}
 		case "highbay":
 			actual, _ := value.Actor.AsHighbay()
-			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "evaluating_design" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
+			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+			}
+		case "design_check":
+			actual, _ := value.Actor.AsDesignCheck()
+			if actual != nil {
+				if err2 := validateDesignCheckProgressOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
 			}
 		case "design_update":
 			actual, _ := value.Actor.AsDesignUpdate()
@@ -42604,8 +42682,8 @@ func validateWorkspaceOpenBuildOriginal(value *WorkspaceOpenBuild) (err error) {
 
 // validateWorkspaceOperationActivityOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceOperationActivityOriginal(value WorkspaceOperationActivity) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "evaluating_design" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -55259,6 +55337,7 @@ type jsonWorkspaceActivityActorTransport struct {
 	kind         jsonWorkspaceActivityActorTransportKind
 	Agent        *jsonWorkspaceAgentActivityTransport
 	Highbay      jsonWorkspaceOperationActivityTransport
+	DesignCheck  *jsonDesignCheckProgressTransport
 	DesignUpdate *jsonWorkspaceDesignUpdateActivityTransport
 }
 
@@ -55268,6 +55347,7 @@ type jsonWorkspaceActivityActorTransportKind string
 const (
 	jsonWorkspaceActivityActorTransportKindAgent        jsonWorkspaceActivityActorTransportKind = "agent"
 	jsonWorkspaceActivityActorTransportKindHighbay      jsonWorkspaceActivityActorTransportKind = "highbay"
+	jsonWorkspaceActivityActorTransportKindDesignCheck  jsonWorkspaceActivityActorTransportKind = "design_check"
 	jsonWorkspaceActivityActorTransportKindDesignUpdate jsonWorkspaceActivityActorTransportKind = "design_update"
 )
 
@@ -55314,6 +55394,25 @@ func (u *jsonWorkspaceActivityActorTransport) SetHighbay(value jsonWorkspaceOper
 	u.Highbay = value
 }
 
+// newjsonWorkspaceActivityActorTransportDesignCheck creates jsonWorkspaceActivityActorTransport with its design_check branch selected.
+func newjsonWorkspaceActivityActorTransportDesignCheck(value *jsonDesignCheckProgressTransport) jsonWorkspaceActivityActorTransport {
+	return jsonWorkspaceActivityActorTransport{kind: jsonWorkspaceActivityActorTransportKindDesignCheck, DesignCheck: value}
+}
+
+// AsDesignCheck returns the design_check branch when it is selected.
+func (u jsonWorkspaceActivityActorTransport) AsDesignCheck() (_ *jsonDesignCheckProgressTransport, ok bool) {
+	if u.kind != jsonWorkspaceActivityActorTransportKindDesignCheck {
+		return
+	}
+	return u.DesignCheck, true
+}
+
+// SetDesignCheck selects the design_check branch.
+func (u *jsonWorkspaceActivityActorTransport) SetDesignCheck(value *jsonDesignCheckProgressTransport) {
+	u.kind = jsonWorkspaceActivityActorTransportKindDesignCheck
+	u.DesignCheck = value
+}
+
 // newjsonWorkspaceActivityActorTransportDesignUpdate creates jsonWorkspaceActivityActorTransport with its design_update branch selected.
 func newjsonWorkspaceActivityActorTransportDesignUpdate(value *jsonWorkspaceDesignUpdateActivityTransport) jsonWorkspaceActivityActorTransport {
 	return jsonWorkspaceActivityActorTransport{kind: jsonWorkspaceActivityActorTransportKindDesignUpdate, DesignUpdate: value}
@@ -55343,6 +55442,11 @@ func (u jsonWorkspaceActivityActorTransport) Validate() error {
 		return nil
 	case jsonWorkspaceActivityActorTransportKindHighbay:
 		return nil
+	case jsonWorkspaceActivityActorTransportKindDesignCheck:
+		if u.DesignCheck == nil {
+			return goa.MissingFieldError("value", "jsonWorkspaceActivityActorTransport")
+		}
+		return nil
 	case jsonWorkspaceActivityActorTransportKindDesignUpdate:
 		if u.DesignUpdate == nil {
 			return goa.MissingFieldError("value", "jsonWorkspaceActivityActorTransport")
@@ -55351,7 +55455,7 @@ func (u jsonWorkspaceActivityActorTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceActivityActorTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindDesignCheck), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
 	}
 }
 
@@ -55366,6 +55470,8 @@ func (u jsonWorkspaceActivityActorTransport) MarshalJSON() ([]byte, error) {
 		value = u.Agent
 	case jsonWorkspaceActivityActorTransportKindHighbay:
 		value = u.Highbay
+	case jsonWorkspaceActivityActorTransportKindDesignCheck:
+		value = u.DesignCheck
 	case jsonWorkspaceActivityActorTransportKindDesignUpdate:
 		value = u.DesignUpdate
 	default:
@@ -55422,6 +55528,15 @@ func (u *jsonWorkspaceActivityActorTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceActivityActorTransportKindHighbay
 		u.Highbay = value
+	case string(jsonWorkspaceActivityActorTransportKindDesignCheck):
+		var value *jsonDesignCheckProgressTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkspaceActivityActorTransportKindDesignCheck
+		u.DesignCheck = value
 	case string(jsonWorkspaceActivityActorTransportKindDesignUpdate):
 		var value *jsonWorkspaceDesignUpdateActivityTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -55432,7 +55547,7 @@ func (u *jsonWorkspaceActivityActorTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonWorkspaceActivityActorTransportKindDesignUpdate
 		u.DesignUpdate = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceActivityActorTransportKindAgent), string(jsonWorkspaceActivityActorTransportKindHighbay), string(jsonWorkspaceActivityActorTransportKindDesignCheck), string(jsonWorkspaceActivityActorTransportKindDesignUpdate)})
 	}
 	return u.Validate()
 }
@@ -68959,6 +69074,162 @@ func DecodeDesignAnswer(data []byte) (out *DesignAnswer, err error) {
 			Selection:    *body.Selection,
 			SeenRevision: *body.SeenRevision,
 		}
+	}
+	return out, nil
+}
+
+// EncodeDesignCheckProgress turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignCheckProgress(in *DesignCheckProgress) ([]byte, error) {
+	if err := checkDesignCheckProgressValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignCheckProgress JSON: %w", err)
+	}
+	if err := validateDesignCheckProgressOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignCheckProgress value: %w", err)
+	}
+	var body *jsonDesignCheckProgressTransport
+	{
+		body = &jsonDesignCheckProgressTransport{}
+		step := jsonDesignCheckStepTransport(in.Step)
+		body.Step = &step
+	}
+	if err := validatejsonDesignCheckProgressTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignCheckProgress JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignCheckProgress JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignCheckProgressValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignCheckProgressValue(in *DesignCheckProgress) error {
+	if err := checkDesignCheckProgressValue(in); err != nil {
+		return fmt.Errorf("validate DesignCheckProgress value: %w", err)
+	}
+	if err := validateDesignCheckProgressOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignCheckProgress value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignCheckProgress")
+	}
+
+	var body *jsonDesignCheckProgressTransport
+	{
+		body = &jsonDesignCheckProgressTransport{}
+		step := jsonDesignCheckStepTransport(in.Step)
+		body.Step = &step
+	}
+	if err := validatejsonDesignCheckProgressTransport(body); err != nil {
+		return fmt.Errorf("validate DesignCheckProgress value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignCheckProgress checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignCheckProgress(data []byte) (out *DesignCheckProgress, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignCheckProgress JSON: %w", err)
+	}
+	if err := validateDesignCheckProgressJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignCheckProgress JSON: %w", err)
+	}
+	var body *jsonDesignCheckProgressTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignCheckProgress JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignCheckProgress JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignCheckProgress JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignCheckProgressTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignCheckProgress JSON: %w", err)
+	}
+	{
+		out = &DesignCheckProgress{
+			Step: DesignCheckStep(*body.Step),
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignCheckStep turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignCheckStep(in DesignCheckStep) ([]byte, error) {
+	if err := checkDesignCheckStepValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignCheckStep JSON: %w", err)
+	}
+	if err := validateDesignCheckStepOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignCheckStep value: %w", err)
+	}
+	var body jsonDesignCheckStepTransport
+	{
+		body = jsonDesignCheckStepTransport(in)
+	}
+	if err := validatejsonDesignCheckStepTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignCheckStep JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignCheckStep JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignCheckStepValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignCheckStepValue(in DesignCheckStep) error {
+	if err := checkDesignCheckStepValue(in); err != nil {
+		return fmt.Errorf("validate DesignCheckStep value: %w", err)
+	}
+	if err := validateDesignCheckStepOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignCheckStep value: %w", err)
+	}
+
+	var body jsonDesignCheckStepTransport
+	{
+		body = jsonDesignCheckStepTransport(in)
+	}
+	if err := validatejsonDesignCheckStepTransport(body); err != nil {
+		return fmt.Errorf("validate DesignCheckStep value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignCheckStep checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignCheckStep(data []byte) (out DesignCheckStep, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignCheckStep JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignCheckStep JSON: %w", err)
+	}
+	var body jsonDesignCheckStepTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignCheckStep JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignCheckStep JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignCheckStep JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignCheckStepTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignCheckStep JSON: %w", err)
+	}
+	{
+		out = DesignCheckStep(body)
 	}
 	return out, nil
 }
@@ -111620,6 +111891,15 @@ func EncodeWorkspaceActivityWork(in *WorkspaceActivityWork) ([]byte, error) {
 			u := actorValue
 			u.SetHighbay((jsonWorkspaceOperationActivityTransport)(obj))
 			actorValue = u
+		case "design_check":
+			actual, _ := in.Actor.AsDesignCheck()
+			var obj *jsonDesignCheckProgressTransport
+			if actual != nil {
+				obj = encodeDesignCheckProgressToDesignCheckProgressTransport(actual)
+			}
+			u := actorValue
+			u.SetDesignCheck((*jsonDesignCheckProgressTransport)(obj))
+			actorValue = u
 		case "design_update":
 			actual, _ := in.Actor.AsDesignUpdate()
 			var obj *jsonWorkspaceDesignUpdateActivityTransport
@@ -111677,6 +111957,15 @@ func ValidateWorkspaceActivityWorkValue(in *WorkspaceActivityWork) error {
 
 			u := actorValue
 			u.SetHighbay((jsonWorkspaceOperationActivityTransport)(obj))
+			actorValue = u
+		case "design_check":
+			actual, _ := in.Actor.AsDesignCheck()
+			var obj *jsonDesignCheckProgressTransport
+			if actual != nil {
+				obj = encodeDesignCheckProgressToDesignCheckProgressTransport(actual)
+			}
+			u := actorValue
+			u.SetDesignCheck((*jsonDesignCheckProgressTransport)(obj))
 			actorValue = u
 		case "design_update":
 			actual, _ := in.Actor.AsDesignUpdate()
@@ -111738,6 +112027,15 @@ func DecodeWorkspaceActivityWork(data []byte) (out *WorkspaceActivityWork, err e
 
 			u := out.Actor
 			u.SetHighbay((WorkspaceOperationActivity)(obj))
+			out.Actor = u
+		case "design_check":
+			actual, _ := body.Actor.AsDesignCheck()
+			var obj *DesignCheckProgress
+			if actual != nil {
+				obj = decodeDesignCheckProgressTransportToDesignCheckProgress(actual)
+			}
+			u := out.Actor
+			u.SetDesignCheck((*DesignCheckProgress)(obj))
 			out.Actor = u
 		case "design_update":
 			actual, _ := body.Actor.AsDesignUpdate()
@@ -115230,6 +115528,14 @@ func decodeDesignAnswerTransportToDesignAnswer(v *jsonDesignAnswerTransport) *De
 		Answer:       *v.Answer,
 		Selection:    *v.Selection,
 		SeenRevision: *v.SeenRevision,
+	}
+
+	return res
+}
+
+func decodeDesignCheckProgressTransportToDesignCheckProgress(v *jsonDesignCheckProgressTransport) *DesignCheckProgress {
+	res := &DesignCheckProgress{
+		Step: DesignCheckStep(*v.Step),
 	}
 
 	return res
@@ -120404,6 +120710,15 @@ func decodeWorkspaceActivityWorkTransportToWorkspaceActivityWork(v *jsonWorkspac
 		u := res.Actor
 		u.SetHighbay((WorkspaceOperationActivity)(obj))
 		res.Actor = u
+	case "design_check":
+		actual, _ := v.Actor.AsDesignCheck()
+		var obj *DesignCheckProgress
+		if actual != nil {
+			obj = decodeDesignCheckProgressTransportToDesignCheckProgress(actual)
+		}
+		u := res.Actor
+		u.SetDesignCheck((*DesignCheckProgress)(obj))
+		res.Actor = u
 	case "design_update":
 		actual, _ := v.Actor.AsDesignUpdate()
 		var obj *WorkspaceDesignUpdateActivity
@@ -122709,6 +123024,14 @@ func encodeDesignAnswerToDesignAnswerTransport2(v *DesignAnswer) *jsonDesignAnsw
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+
+	return res
+}
+
+func encodeDesignCheckProgressToDesignCheckProgressTransport(v *DesignCheckProgress) *jsonDesignCheckProgressTransport {
+	res := &jsonDesignCheckProgressTransport{}
+	step := jsonDesignCheckStepTransport(v.Step)
+	res.Step = &step
 
 	return res
 }
@@ -129998,6 +130321,15 @@ func encodeWorkspaceActivityWorkToWorkspaceActivityWorkTransport(v *WorkspaceAct
 
 		u := actorValue
 		u.SetHighbay((jsonWorkspaceOperationActivityTransport)(obj))
+		actorValue = u
+	case "design_check":
+		actual, _ := v.Actor.AsDesignCheck()
+		var obj *jsonDesignCheckProgressTransport
+		if actual != nil {
+			obj = encodeDesignCheckProgressToDesignCheckProgressTransport(actual)
+		}
+		u := actorValue
+		u.SetDesignCheck((*jsonDesignCheckProgressTransport)(obj))
 		actorValue = u
 	case "design_update":
 		actual, _ := v.Actor.AsDesignUpdate()
@@ -148615,6 +148947,42 @@ func validateDeclineRevisionPayloadJSONValue(path string, value any, description
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateDesignCheckProgressJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignCheckProgressJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The step the check has reached.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"step",
 			})
 		}
 	}
@@ -167672,7 +168040,7 @@ func validateWorkspaceActivityJSONValue(path string, value any, description stri
 		case "work":
 			if err := validateWorkspaceActivityJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current agents in team order, followed by saved Design updates in queue order and Highbay operations.",
+				typed[key], "Current agents in team order, followed by saved Design updates in queue order, Highbay operations and the running design check.",
 			); err != nil {
 				return err
 			}
@@ -167776,7 +168144,7 @@ func validateWorkspaceActivityJSONValue4(path string, value any, description str
 		case "actor":
 			if err := validateWorkspaceActivityJSONValue5(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "A role, project operation, or saved Design update.",
+				typed[key], "A role, project operation, running design check, or saved Design update.",
 			); err != nil {
 				return err
 			}
@@ -167820,6 +168188,8 @@ func validateWorkspaceActivityJSONValue5(path string, value any, description str
 		return validateWorkspaceActivityJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
 	case "highbay":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
+	case "design_check":
+		return validateDesignCheckProgressJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "design_update":
 		return validateWorkspaceActivityJSONValue8(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
@@ -178366,6 +178736,53 @@ func checkDesignAnswerValue(in *DesignAnswer) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkChangeCardDesignAnswerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignCheckProgressValue checks text and cycles before conversion.
+func checkDesignCheckProgressValue(in *DesignCheckProgress) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkDesignCheckProgressDesignCheckProgressValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignCheckProgressDesignCheckProgressValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignCheckProgressDesignCheckProgressValue(in *DesignCheckProgress, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkDesignCheckProgressDesignCheckStepValue(in.Step, active); err != nil {
+			return generatedJSONChildPath("", "step", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkDesignCheckProgressDesignCheckStepValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkDesignCheckProgressDesignCheckStepValue(in DesignCheckStep, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkDesignCheckStepValue checks text and cycles before conversion.
+func checkDesignCheckStepValue(in DesignCheckStep) error {
+	active := make(map[any]bool)
+	if suffix, err := checkDesignCheckProgressDesignCheckStepValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -190458,6 +190875,12 @@ func checkWorkspaceActivityWorkspaceActivityWorkValue(in *WorkspaceActivityWork,
 		if branch1, ok := in.Actor.AsHighbay(); ok {
 			_ = branch1
 			if suffix, err := checkWorkspaceActivityWorkspaceOperationActivityValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "actor", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Actor.AsDesignCheck(); ok {
+			_ = branch1
+			if suffix, err := checkDesignCheckProgressDesignCheckProgressValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "actor", false), "value", false) + suffix, err
 			}
 		}

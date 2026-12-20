@@ -2073,8 +2073,15 @@ project. It shows its ordinary reconnect state for a lost connection.
   labels only an `earlier` report as past work. While the assignments are
   unread, a Builder's or Tester's report on the build this page shows stays
   with that build. Passing results that need your review appear in `waiting`. While
-  Highbay evaluates the workspace draft, `evaluating_design` appears on the
-  active open proposal.
+  Highbay checks the Architect's draft after `refresh_story`, the project
+  subject carries a `design_check` entry whose `step` names the stage the
+  check is in: `reading_draft`, `compiling`, `generating` (Goa code generated
+  in memory, never written to the project), `finding_service_code`, or
+  `finishing`. The entry appears at `reading_draft` as soon as
+  `refresh_story` starts reading the draft, before the check itself starts.
+  A check skips stages its draft does not need. The entry stays on the
+  project because the draft names no change. It disappears when the check
+  ends, or when `refresh_story` fails before starting the check.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under

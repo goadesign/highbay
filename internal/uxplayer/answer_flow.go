@@ -80,6 +80,13 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	default:
 		return fmt.Errorf("answer scenario cannot start design while %s", view.Adoption.NextAction)
 	}
+	// Like a real Architect, open the started request before asking Highbay
+	// to check the draft, so while the check runs the reader sees the
+	// Architect's card with its current step, not a request still waiting to
+	// be opened.
+	if _, err := ws.guide.GetBrief()(ctx, &genhighbay.GetBriefPayload{ChangeID: ws.run.changeID}); err != nil {
+		return err
+	}
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err

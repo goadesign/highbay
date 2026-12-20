@@ -91,8 +91,14 @@ var _ = Design("Architecture", func() {
 	authored := maps.Clone(files)
 	delete(authored, "go.mod")
 	delete(authored, "go.sum")
-	evaluated, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
+	// The progress observer sees each stage once, in order.
+	var steps []SystemStep
+	evaluated, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{
+		Authored: authored, Manifests: manifests,
+		Progress: func(step SystemStep) { steps = append(steps, step) },
+	})
 	require.NoError(t, err)
+	assert.Equal(t, []SystemStep{SystemStepCompiling, SystemStepGenerating}, steps)
 	assert.Equal(t, map[string]string{"orders": "orders_http"}, evaluated.Bindings.ServiceContainers)
 	assert.Contains(t, evaluated.Declarations, "Service:orders/Agent:order_summary")
 	assert.True(t, evaluated.Bindings.Operations[contractOperationKey("call", "orders_http", "get_order")])

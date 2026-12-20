@@ -26,7 +26,7 @@ var activitySubjectOrder = map[genhighbay.WorkspaceActivitySubjectKind]int{
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
 // New reports do not move their subject or change team order within it.
-func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecking bool) []*genhighbay.WorkspaceActivity {
+func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*genhighbay.WorkspaceActivity {
 	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
 	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
 	for _, brief := range state.pendingBriefs {
@@ -146,11 +146,16 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 	} else if baselineChecking {
 		operation(project, "project", "baseline")
 	}
-	if state.storyRefreshState == storyRefreshStateRunning {
-		if draft, _ := activeWorkspaceProposal(state.records, owner); draft.ChangeID != "" {
-			subject := genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(draft.ChangeID))
-			operation(subject, "change:"+draft.ChangeID, "evaluating_design")
-		}
+	// The draft names no change, so its check in progress belongs to the
+	// project and stays there when the Architect stops or moves to another
+	// request.
+	if check := state.storyEvaluation; check.Step != "" {
+		entries = append(entries, activityWork{
+			subject: project, key: "project",
+			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorDesignCheck(
+				&genhighbay.DesignCheckProgress{Step: check.Step},
+			)},
+		})
 	}
 	if open, target := state.list.OpenBuild, state.target; open != nil && target != nil && !target.Paused {
 		if _, preparing := target.Setup.Progress.AsPreparing(); preparing {

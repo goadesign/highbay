@@ -23,7 +23,7 @@ func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	} {
 		second := state.workspaceTeam.Snapshot.Roles[1].Progress
 		second.UpdatedAt, second.Steps[0].Title = report.updatedAt, report.step
-		activity := selectWorkspaceActivity(state, "alice", false)
+		activity := selectWorkspaceActivity(state, false)
 		require.Len(t, activity, 1)
 		target, ok := activity[0].Subject.AsBuild()
 		require.True(t, ok)
@@ -65,7 +65,7 @@ func TestWorkspaceActivityKeepsSubjectOrder(t *testing.T) {
 	}
 	for _, updatedAt := range []string{"2026-12-10T08:01:00Z", "2026-12-10T08:03:00Z"} {
 		architect.Progress.UpdatedAt = updatedAt
-		activity := selectWorkspaceActivity(state, "alice", false)
+		activity := selectWorkspaceActivity(state, false)
 		require.Len(t, activity, 2)
 		for index, id := range []string{first, second} {
 			subject, ok := activity[index].Subject.AsChange()
@@ -84,7 +84,7 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 		builder.State = "waiting"
 	}
 
-	activity := selectWorkspaceActivity(state, "alice", false)
+	activity := selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	target, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -103,7 +103,7 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	// A newly executing assignment may not have reported a checklist yet.
 	builder := state.workspaceTeam.Snapshot.Roles[0]
 	builder.State, builder.Progress = "working", nil
-	activity = selectWorkspaceActivity(state, "alice", false)
+	activity = selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	require.Len(t, activity[0].Work, 2)
 	agent, ok := activity[0].Work[0].Actor.AsAgent()
@@ -153,7 +153,7 @@ func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
 	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{worker}
 	delete(state.workspaceTeam.ObservedWork, worker.Handle)
 
-	activity := selectWorkspaceActivity(state, "alice", false)
+	activity := selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	_, ok := activity[0].Subject.AsProject()
 	require.True(t, ok)
@@ -198,7 +198,7 @@ func TestWorkspaceActivityDatesAReportOnTheOpenBuildBeforeAssignmentRead(t *test
 			}
 			state.workspaceTeam.ObservedWork[worker.Handle] = ObservedWorkspaceWork{LastReport: report}
 
-			activity := selectWorkspaceActivity(state, "alice", false)
+			activity := selectWorkspaceActivity(state, false)
 			require.Len(t, activity, 1)
 			build, ok := activity[0].Subject.AsBuild()
 			require.True(t, ok)
@@ -223,7 +223,7 @@ func TestWorkspaceActivityDatesAReportOnTheOpenBuildBeforeAssignmentRead(t *test
 				TargetID: genhighbay.BuildTargetID(strings.Repeat("b", 32)), Assignment: "unknown",
 			})
 			state.workspaceTeam.ObservedWork[worker.Handle] = ObservedWorkspaceWork{LastReport: &other}
-			assert.Empty(t, selectWorkspaceActivity(state, "alice", false), "a report on another build")
+			assert.Empty(t, selectWorkspaceActivity(state, false), "a report on another build")
 		})
 	}
 }
@@ -239,7 +239,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	facts := state.workspaceTeam.ObservedWork[role.Handle]
 	role.State, role.Availability = "ended", "stopped"
 
-	activity := selectWorkspaceActivity(state, "alice", false)
+	activity := selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	agent, ok := activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
@@ -256,7 +256,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 		}),
 	}
 	state.workspaceTeam.ObservedWork[role.Handle] = facts
-	activity = selectWorkspaceActivity(state, "alice", false)
+	activity = selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	build, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -276,7 +276,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 
 	role.State, role.Availability = "working", "running"
 	role.Progress = nil
-	activity = selectWorkspaceActivity(state, "alice", false)
+	activity = selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	agent, ok = activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
@@ -303,7 +303,7 @@ func TestWorkspaceActivityExcludesPreviousTargetProgress(t *testing.T) {
 		assert.Equal(t, previousID, observed.AssignedTarget)
 	}
 
-	activity := selectWorkspaceActivity(state, "alice", false)
+	activity := selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
 	target, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -353,58 +353,45 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	assert.Equal(t, "waiting_to_open", current.Status)
 }
 
-// TestWorkspaceActivityEvaluatesOnlyTheOpenProposal proves that the running
-// workspace evaluation describes its active proposal and is removed when it ends.
-func TestWorkspaceActivityEvaluatesOnlyTheOpenProposal(t *testing.T) {
-	t.Parallel()
-	state := &projectChanges{
-		list:              &genhighbay.ChangeList{},
-		workspaceTeam:     WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
-		storyRefreshState: storyRefreshStateRunning,
-		records: []storedChangeCard{
-			{owner: "alice", draftSeq: 1, card: &genhighbay.ChangeCard{ChangeID: "earlier", Status: StatusNeedsConfirmation}},
-			{owner: "alice", draftSeq: 2, card: &genhighbay.ChangeCard{ChangeID: "current", Status: StatusNeedsConfirmation}},
-			{owner: "bob", draftSeq: 3, card: &genhighbay.ChangeCard{ChangeID: "unowned", Status: StatusNeedsConfirmation}},
-		},
-	}
-	activity := selectWorkspaceActivity(state, "alice", false)
-	require.Len(t, activity, 1)
-	subject, ok := activity[0].Subject.AsChange()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("current"), subject)
-	require.Len(t, activity[0].Work, 1)
-	operation, ok := activity[0].Work[0].Actor.AsHighbay()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.WorkspaceOperationActivity("evaluating_design"), operation)
-
-	state.storyRefreshState = storyRefreshStateFailed
-	assert.Empty(t, selectWorkspaceActivity(state, "alice", false))
-}
-
-// TestWorkspaceActivityShowsFirstEvaluationOnSavedIntent tracks the initial
-// refresh after the Architect saves an intent in an empty folder.
-func TestWorkspaceActivityShowsFirstEvaluationOnSavedIntent(t *testing.T) {
+// TestWorkspaceActivityShowsTheDesignCheckInProgressOnTheProject proves that
+// the check of the draft, which names no change, belongs to the project with
+// its current stage, and disappears when no check is in progress.
+func TestWorkspaceActivityShowsTheDesignCheckInProgressOnTheProject(t *testing.T) {
 	t.Parallel()
 	state := &projectChanges{
 		list:          &genhighbay.ChangeList{},
 		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
-		records: []storedChangeCard{{
-			owner: "alice",
-			card:  &genhighbay.ChangeCard{ChangeID: "first-intent", Status: StatusNeedsConfirmation},
-		}},
+		records: []storedChangeCard{
+			{owner: "alice", draftSeq: 1, card: &genhighbay.ChangeCard{ChangeID: "earlier", Status: StatusNeedsConfirmation}},
+			{owner: "alice", draftSeq: 2, card: &genhighbay.ChangeCard{ChangeID: "current", Status: StatusNeedsConfirmation}},
+			{owner: "alice", card: &genhighbay.ChangeCard{ChangeID: "first-intent", Status: StatusNeedsConfirmation}},
+		},
 	}
-	assert.Empty(t, selectWorkspaceActivity(state, "alice", false))
+	assert.Empty(t, selectWorkspaceActivity(state, false))
 
-	state.storyRefreshState = storyRefreshStateRunning
-	activity := selectWorkspaceActivity(state, "alice", false)
+	state.storyEvaluation = storyEvaluationVersion{State: storyRefreshStateRunning, Step: designCheckGenerating}
+	activity := selectWorkspaceActivity(state, false)
 	require.Len(t, activity, 1)
-	subject, ok := activity[0].Subject.AsChange()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("first-intent"), subject)
+	_, onProject := activity[0].Subject.AsProject()
+	assert.True(t, onProject)
 	require.Len(t, activity[0].Work, 1)
-	operation, ok := activity[0].Work[0].Actor.AsHighbay()
+	check, ok := activity[0].Work[0].Actor.AsDesignCheck()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.WorkspaceOperationActivity("evaluating_design"), operation)
+	assert.Equal(t, designCheckGenerating, check.Step)
+
+	// A call reading the draft shows the check before its operation starts.
+	state.storyEvaluation = storyEvaluationVersion{State: storyRefreshStateSucceeded, Step: designCheckReadingDraft}
+	activity = selectWorkspaceActivity(state, false)
+	require.Len(t, activity, 1)
+	require.Len(t, activity[0].Work, 1)
+	check, ok = activity[0].Work[0].Actor.AsDesignCheck()
+	require.True(t, ok)
+	assert.Equal(t, designCheckReadingDraft, check.Step)
+
+	for _, ended := range []string{storyRefreshStateFailed, storyRefreshStateSucceeded} {
+		state.storyEvaluation = storyEvaluationVersion{State: ended}
+		assert.Empty(t, selectWorkspaceActivity(state, false), ended)
+	}
 }
 
 // TestWorkspaceActivityShowsSavedDesignUpdates checks the user's activity and
@@ -466,7 +453,7 @@ func TestWorkspaceActivityShowsSavedDesignUpdates(t *testing.T) {
 		}},
 	}
 
-	state.activity = selectWorkspaceActivity(state, "alice", false)
+	state.activity = selectWorkspaceActivity(state, false)
 	overview := (&ControlPlane{}).workspaceOverview(t.Context(), state)
 	require.Len(t, overview.Activity, 1)
 	subject, ok := overview.Activity[0].Subject.AsChange()
@@ -490,7 +477,7 @@ func TestWorkspaceActivityShowsSavedDesignUpdates(t *testing.T) {
 	assert.Equal(t, "needs-decision", waiting.UpdateID)
 
 	state.records[0].designUpdates[0].Item.Status = applying
-	next := selectWorkspaceActivity(state, "alice", false)
+	next := selectWorkspaceActivity(state, false)
 	require.Len(t, next, 1)
 	require.Len(t, next[0].Work, 4)
 	update, ok := next[0].Work[0].Actor.AsDesignUpdate()

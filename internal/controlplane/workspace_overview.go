@@ -380,7 +380,7 @@ func (c *ControlPlane) appendProposalRequests(
 	}
 	var opState string
 	if isActiveWorkspaceProposal(state.records, record.owner, card.ChangeID) {
-		opState = state.storyRefreshState
+		opState = state.storyEvaluation.State
 	}
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
 		return nil

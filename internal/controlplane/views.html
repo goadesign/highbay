@@ -37933,7 +37933,7 @@ if (row.type === "agent") {
 let tone = agentActivityTone(row.value.state);
 return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
 }
-return row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
+return row.type === "design_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }
 
 function startupAttention(phase, paused, startup, latest) {
@@ -105179,6 +105179,25 @@ enum: [
 },
 additionalProperties: !1
 },
+DesignCheckProgress: {
+type: "object",
+required: [
+"step"
+],
+properties: {
+step: {
+type: "string",
+enum: [
+"reading_draft",
+"compiling",
+"generating",
+"finding_service_code",
+"finishing"
+]
+}
+},
+additionalProperties: !1
+},
 DesignNoteReference: {
 type: "object",
 required: [
@@ -114994,11 +115013,29 @@ type: "string",
 enum: [
 "initializing",
 "baseline",
-"evaluating_design",
 "build_setup",
 "verification_running",
 "verification_passed"
 ]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"design_check"
+]
+},
+value: {
+$ref: "#/$defs/DesignCheckProgress"
 }
 },
 additionalProperties: !1
@@ -126923,7 +126960,13 @@ return (unanswered[index2 + 1] ?? unanswered.find((item) => item.key !== current
 }
 
 var import_react55 = __toESM(require_react());
-var import_jsx_runtime82 = __toESM(require_jsx_runtime()), openedResultKey = "highbay.activity-panel.opened-result", phoneQuery = "(max-width: 600px)";
+var import_jsx_runtime82 = __toESM(require_jsx_runtime()), openedResultKey = "highbay.activity-panel.opened-result", phoneQuery = "(max-width: 600px)", designCheckHandle = "design_check", designCheckSteps = {
+reading_draft: "Reading the draft",
+compiling: "Compiling the design",
+generating: "Generating code from the design",
+finding_service_code: "Finding each service\u2019s code",
+finishing: "Finishing the check"
+};
 function WorkspaceActivity(props) {
 let restoreActivity = (0, import_react55.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react55.useRef)(void 0), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react55.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react55.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react55.useState)({ address: "" });
 (0, import_react55.useEffect)(() => {
@@ -127005,6 +127048,7 @@ actions: review === void 0 ? void 0 : [{ ...review, id: "open" }]
 }
 }];
 }
+if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
 if (actor.type !== "highbay") return [];
 let run = subject.type === "verification" ? subject.value : void 0, finished = actor.value === "verification_passed";
 if (finished && (run === void 0 || openedResult === run.run_id)) return [];
@@ -127014,14 +127058,14 @@ onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_i
 } : void 0;
 return [describeOperation(actor.value, open2, run?.run_id)];
 });
-return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, presented }];
+return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
 }), visibleIndex = groups.findIndex((group) => group.id === visible);
 visibleIndex > 0 && groups.unshift(...groups.splice(visibleIndex, 1));
 let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
 handle: delivery.agent.handle,
 state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
 }, latestChat.get(delivery.agent.handle)) : void 0;
-deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, presented: [deliveryOnly] });
+deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, onPage: !1, presented: [deliveryOnly] });
 let requestedFocus = props.agents.state.activityFocusHandle, focusHandle = observed.some(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
 (0, import_react55.useEffect)(() => {
 if (!expanded || tab !== "activity" || terminalSelected || focusHandle !== null || !window.matchMedia(phoneQuery).matches) return;
@@ -127039,11 +127083,15 @@ for (let row2 of orderedRows) {
 let group = groupedRows.get(row2.id);
 group === void 0 ? groupedRows.set(row2.id, [row2]) : group.push(row2);
 }
-let activityRows = Array.from(groupedRows.values()).flat(), summaryRows = expanded ? activityRows : groups.flatMap(({ id, title, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, item }))), first = summaryRows[0]?.item, workingAgents = summaryRows.filter(({ item }) => item.role.working).length, waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length, row = first === void 0 ? void 0 : {
+let activityRows = Array.from(groupedRows.values()).flat(), unfinished = groups.flatMap(({ id, title, onPage, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, here: onPage || id === "project", item }))), summaryRows = expanded ? activityRows : [
+...unfinished.filter(({ here }) => here).sort((a2, b3) => summaryRank(a2.item) - summaryRank(b3.item)),
+...unfinished.filter(({ here }) => !here)
+], first = summaryRows[0]?.item, workingAgents = summaryRows.filter(({ item }) => item.role.working).length, waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length, row = first === void 0 ? void 0 : {
 ...first.row,
 detail: [
 address.kind === "project" && workingAgents > 1 && first.role.working ? "".concat(workingAgents, " agents working") : first.row.detail,
-address.kind === "project" ? void 0 : summaryRows[0]?.title
+// The design check always belongs to the project: naming it adds nothing.
+address.kind === "project" || first.role.handle === designCheckHandle ? void 0 : summaryRows[0]?.title
 ].filter(Boolean).join(" \xB7 ")
 }, details = activityRows.map(({ id, title, item }) => ({
 subjectID: id,
@@ -127066,7 +127114,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, summaryOnly = row !== void 0 && summaryRows.length === 1 && summaryRows[0].title === void 0 && summaryRole !== void 0 && summaryRole.title === row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -127301,11 +127349,25 @@ agents.closeAgentMessage(), restoreFocus();
 draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "workspace-error", role: "alert", children: draft.error })
 ] });
 }
+function summaryRank({ row, role }) {
+return row.tone === "you" ? 0 : role.handle === designCheckHandle ? 1 : row.tone === "working" ? 2 : 3;
+}
+function describeDesignCheck({ step }) {
+let detail = designCheckSteps[step];
+return {
+row: { title: "Highbay", detail, tone: "working", announcement: "Highbay is checking the design. ".concat(detail, ".") },
+role: {
+handle: designCheckHandle,
+title: "Highbay",
+summary: detail,
+actions: []
+}
+};
+}
 function describeOperation(kind, open2, runID) {
 let detail = {
 initializing: "Preparing the project",
 baseline: "Checking the repository",
-evaluating_design: "Evaluating the draft",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"

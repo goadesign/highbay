@@ -25,6 +25,16 @@ const DEFAULT_VIEWPORTS = [
 ];
 
 const DEFAULT_THEMES = ["light", "dark"];
+// DESIGN_CHECK_STAGES names each stage of Highbay's check of the Architect's
+// draft. A scenario's check can be in any of them when the page reads it.
+const DESIGN_CHECK_STAGES = [
+  "Reading the draft", "Compiling the design", "Generating code from the design",
+  "Finding each service’s code", "Finishing the check",
+];
+// runningDesignCheck reports whether the text names Highbay and then the stage
+// its check is in, as the collapsed row does ("Highbay · stage").
+const runningDesignCheck = (text) => `(${JSON.stringify(DESIGN_CHECK_STAGES)}
+  .some((stage) => (${text} ?? "").replace(/[\\s·]+/g, " ").includes("Highbay " + stage)))`;
 
 // BOOTSTRAP_COLLECTORS records CSP violations and real browser LayoutShift
 // entries from document start so every live transition has objective CLS data.
@@ -4040,6 +4050,64 @@ async function checkMobileBuildHeader(tab, themes) {
   await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
 }
 
+// checkDesignCheckOffStage finalizes the answers while no Architect card is on
+// the stage. While Highbay checks the draft, the collapsed row names the
+// check's stage, not the waiting Architect, and drops it once the check ends.
+async function checkDesignCheckOffStage(tab, origin, captureDir) {
+  const summary = 'document.querySelector(".workspace-activity-panel .activity-panel-line")?.textContent';
+  // Read the row and capture it while the check is still running.
+  const seen = async () => {
+    const checking = await until(tab, `document.querySelector("main .architect-work") === null && ${runningDesignCheck(summary)}`, 15000);
+    const label = await evaluate(tab, summary);
+    if (!checking.timed_out && captureDir) {
+      await capturePNG(tab, path.join(captureDir, "answer-receipt", "design-check-off-stage-desktop.png"));
+    }
+    return { timedOut: checking.timed_out, label };
+  };
+  const [stepped, checking] = await Promise.all([advanceStep(origin, "answer-receipt/after-answers-applied"), seen()]);
+  if (checking.timedOut) {
+    throw new Error("answer-receipt: the collapsed Activity row did not name Highbay's design check while the Architect was off the stage: " +
+      JSON.stringify(checking.label));
+  }
+  if (/·\s*Project\b/.test(checking.label)) {
+    throw new Error(`answer-receipt: the design check row repeated the project: ${checking.label}`);
+  }
+  const next = await waitForRenderedVersion(tab, origin, `answer-receipt/${stepped.step_name}`);
+  const ended = await until(tab, `!${runningDesignCheck('document.querySelector(".workspace-activity-panel")?.innerText')}`, 5000);
+  if (ended.timed_out) throw new Error("answer-receipt: the design check stayed in Activity after it ended");
+  if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", "design-check-ended-desktop.png"));
+  return next;
+}
+
+// checkDesignCheckOnBrief starts design from the saved request. The Architect
+// opens the request and keeps its card on the stage while Highbay checks its
+// first draft, and Activity shows that check in view: the collapsed row names
+// it, or the open panel shows its card where the reader can see it.
+async function checkDesignCheckOnBrief(tab, origin, captureDir) {
+  const panel = 'document.querySelector("#highbay-agents[data-state=open], .workspace-activity-panel")?.innerText ?? null';
+  const seen = async () => {
+    const shown = await until(tab, `(() => {
+      if (document.querySelector("main .architect-work") === null) return false;
+      if (${runningDesignCheck('document.querySelector(".workspace-activity-panel .activity-panel-line")?.textContent')}) return true;
+      const card = document.querySelector("#highbay-agents[data-state=open][data-tab=activity] [data-activity-role=design_check]");
+      const state = card?.querySelector(".activity-panel-state")?.textContent.trim();
+      if (!${JSON.stringify(DESIGN_CHECK_STAGES)}.includes(state)) return false;
+      const title = card.querySelector(".activity-panel-role-title").getBoundingClientRect();
+      return card.contains(document.elementFromPoint(title.x + title.width / 2, title.y + title.height / 2));
+    })()`, 45000);
+    const text = await evaluate(tab, panel);
+    if (!shown.timed_out && captureDir) {
+      await capturePNG(tab, path.join(captureDir, "answer-receipt", "design-check-brief-desktop.png"));
+    }
+    return { timedOut: shown.timed_out, text };
+  };
+  const [, checking] = await Promise.all([advanceStep(origin, "answer-receipt/skeptic-starting", 45000), seen()]);
+  if (checking.timedOut) {
+    throw new Error("answer-receipt: Activity did not show Highbay's first design check in view while the Architect's card was on the saved request: " +
+      JSON.stringify(checking.text));
+  }
+}
+
 // holdProposalOverviews delays two real workspace responses after the browser
 // reads the running evaluation. The next proposal publication can then happen
 // between the first workspace read and the Change Card read that follows it.
@@ -5609,7 +5677,7 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       return true;
     })()`);
     if (!started) throw new Error("answer-receipt: the saved request did not offer to start design");
-    await advanceStep(origin, "answer-receipt/skeptic-starting", 45000);
+    await checkDesignCheckOnBrief(tab, origin, captureDir);
     await checkQuestionArrival(tab, "live publication on desktop", true);
     let desktopFailure;
     try {
@@ -6464,7 +6532,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         advanceStep(origin, "answer-receipt/architect-evaluated-draft"),
         until(tab, `(() => {
           const panel = document.querySelector("#highbay-agents[data-tab=activity], .workspace-activity-panel");
-          if (!panel?.innerText.includes("Evaluating the draft")) {
+          if (!${runningDesignCheck("panel?.innerText")}) {
             document.getElementById("highbay-activity-toggle")?.click();
             return false;
           }
@@ -6584,6 +6652,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await checkActivityRecovery(tab, origin, captureDir, primaryTheme);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
       state = await checkHeldActivityRecovery(tab, origin, captureDir);
+    } else if (scenarioName === "answer-receipt" && state.step_name === "answers-applied") {
+      state = await checkDesignCheckOffStage(tab, origin, captureDir);
     } else {
       const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`).catch((error) => {
         if (scenarioName !== "reopen-architect-delivery" || state.step_name !== "project-reopened") {
@@ -6690,14 +6760,22 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (state.step_name === "architect-evaluated-draft") {
         await setViewportAndTheme(tab, primaryVP, primaryTheme);
         await setQuestionActivity(tab, false);
-        const clear = await until(tab, `(() => {
-          const activity = document.querySelector(".workspace-activity-panel");
-          const architect = document.querySelector("main .architect-work");
-          if (!activity?.querySelector(".activity-panel-summary")?.textContent.includes("Evaluating the draft") ||
-              activity.querySelector("button") !== null || !architect?.querySelector('[aria-label="Architect checklist"]')) return false;
-          return ${stageActivityGeometry("main .architect-work, main .ui-question-card")}.clear;
+        // Each condition fails on its own, so a report names the one that broke.
+        const labeled = await until(tab, `(() => {
+          const summary = document.querySelector(".workspace-activity-panel .activity-panel-summary");
+          return ${runningDesignCheck("summary?.textContent")} &&
+            document.querySelector('main .architect-work [aria-label="Architect checklist"]') !== null;
         })()`);
-        if (clear.timed_out) throw new Error("One Activity status must leave the Architect and question cards uncovered at 1440×900");
+        if (labeled.timed_out) {
+          throw new Error("At 1440×900 the collapsed Activity row must name Highbay's current design check stage beside the Architect's checklist: " +
+            JSON.stringify(await evaluate(tab, `document.querySelector(".workspace-activity-panel")?.innerText ?? null`)));
+        }
+        const controls = await evaluate(tab, `Array.from(document.querySelectorAll(".workspace-activity-panel button"), (button) => button.innerText)`);
+        if (controls.length !== 0) {
+          throw new Error("A collapsed Activity row that only repeats one status must offer no control: " + JSON.stringify(controls));
+        }
+        const clear = await until(tab, `${stageActivityGeometry("main .architect-work, main .ui-question-card")}.clear`);
+        if (clear.timed_out) throw new Error("The collapsed Activity row must leave the Architect and question cards uncovered at 1440×900");
         if (tab.terminalLineRequests !== 0) throw new Error("Design requested an inline terminal line");
       }
       const phone = viewports.find(({ width }) => width === 390);

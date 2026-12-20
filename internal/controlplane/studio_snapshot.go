@@ -351,7 +351,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		if hasMod && hasSum {
 			manifests := map[string]string{"go.mod": string(goModBytes), "go.sum": string(goSumBytes)}
 			evaluation, cancel := context.WithTimeout(ctx, defaultStoryRefreshTimeout)
-			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests)
+			sysEval, err = c.evaluateSystemAt(evaluation, repo, prefix, commit, "", authored, manifests, nil)
 			timedOut := errors.Is(evaluation.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 			cancel()
 			if timedOut {
