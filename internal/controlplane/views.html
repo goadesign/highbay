@@ -46666,15 +46666,20 @@ return "../".repeat(directory.length - common) + target.slice(common).map((segme
 }
 
 function headingID(heading) {
-return heading.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "").replace(/\s+/g, "-");
+return headingSlugText(heading).replace(/\s+/g, "-");
 }
 function headingIDs() {
 let used = /* @__PURE__ */ new Set();
-return (label) => {
-let base = headingID(label), id = base;
-for (let suffix = 1; used.has(id); suffix++) id = "".concat(base, "-").concat(suffix);
-return used.add(id), id;
-};
+return (label) => uniqueHeadingID(headingID(label), used);
+}
+function resolveDocumentSection(headings, fragment) {
+if (fragment === "") return;
+if (headings.some(({ id }) => id === fragment)) return fragment;
+let used = /* @__PURE__ */ new Set();
+for (let { id, label } of headings) {
+let base = headingSlugText(label).replace(/[^\S ]/g, "").replaceAll(" ", "-");
+if (uniqueHeadingID(base, used) === fragment) return id;
+}
 }
 function sectionAtLine(markdown, line) {
 if (documentParts(markdown).some((part) => part.kind === "generated")) return;
@@ -46689,6 +46694,64 @@ let id = nextID(label);
 return lines[headingLine].start <= target && (section2 = id), null;
 }
 }), section2;
+}
+function headingSlugText(heading) {
+return heading.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "");
+}
+function uniqueHeadingID(base, used) {
+let id = base;
+for (let suffix = 1; used.has(id); suffix++) id = "".concat(base, "-").concat(suffix);
+return used.add(id), id;
+}
+
+var returning;
+function documentReadingPlace(destination) {
+let link = document.activeElement;
+if (!(link instanceof HTMLAnchorElement) || !link.hasAttribute("data-document-link") || link.href !== new URL(destination, window.location.href).href) return;
+let region = link.closest("[data-document-reading-file]"), file2 = region?.dataset.documentReadingFile;
+if (region === null || file2 === void 0) return;
+let href = readingDestination(link.href), links = linksTo(region, href);
+return {
+file: file2,
+href,
+occurrence: links.indexOf(link),
+scroll: scrollingParents(link).map((element) => element.scrollTop),
+pageTop: document.scrollingElement?.scrollTop ?? 0
+};
+}
+function setDocumentReadingReturn(state) {
+if (returning = void 0, typeof state != "object" || state === null || !("documentReadingPlace" in state)) return;
+let place = state.documentReadingPlace;
+if (typeof place != "object" || place === null || !("file" in place) || typeof place.file != "string" || !("href" in place) || typeof place.href != "string" || !("occurrence" in place) || typeof place.occurrence != "number" || !("pageTop" in place) || typeof place.pageTop != "number" || !("scroll" in place) || !Array.isArray(place.scroll)) return;
+let scroll = place.scroll;
+scroll.every((value) => typeof value == "number") && (returning = { file: place.file, href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll });
+}
+function isReturningToDocument() {
+return returning !== void 0;
+}
+function restoreDocumentReadingPlace(region) {
+let place = returning;
+if (place === void 0 || region === null || region.dataset.documentReadingFile !== place.file) return !1;
+let link = linksTo(region, place.href)[place.occurrence];
+if (link === void 0) return !1;
+returning = void 0, link.focus({ preventScroll: !0 });
+let parents = scrollingParents(link);
+return parents.length === place.scroll.length ? (parents.forEach((element, index2) => {
+element.scrollTop = place.scroll[index2];
+}), document.scrollingElement !== null && (document.scrollingElement.scrollTop = place.pageTop)) : link.scrollIntoView({ block: "nearest" }), !0;
+}
+function linksTo(region, href) {
+return Array.from(region.querySelectorAll("a[data-document-link]")).filter((anchor2) => readingDestination(anchor2.href) === href);
+}
+function readingDestination(href) {
+let url2 = new URL(href);
+return url2.searchParams.delete("version"), url2.searchParams.delete("repository-document"), url2.href;
+}
+function scrollingParents(link) {
+let parents = [];
+for (let parent = link.parentElement; parent !== null && parent !== document.scrollingElement; parent = parent.parentElement)
+/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) && parents.push(parent);
+return parents;
 }
 
 var import_react13 = __toESM(require_react());
@@ -46738,7 +46801,7 @@ let revision = query.get("revision");
 if (revision !== null && revision !== "") {
 let saved = query.get("version") === "saved" ? !0 : void 0, walk = walkFromURL(query);
 if (walk !== void 0) return { kind: "change", id: change, proposal: { revision, saved, walk } };
-let design2 = designFromURL(query);
+let design2 = designFromURL(query, !0);
 if (design2 !== void 0) return { kind: "change", id: change, proposal: { revision, saved, design: design2 } };
 let update = query.get("answer-update"), recorded = query.get("recorded-answer"), receipt = update ? { kind: "update", updateID: update } : recorded ? { kind: "recorded", decisionKey: recorded } : void 0;
 return { kind: "change", id: change, proposal: {
@@ -46774,11 +46837,11 @@ case "source":
 design.declaration !== void 0 ? (query.set("service", design.declaration.service), design.declaration.method !== void 0 && query.set("method", design.declaration.method)) : (design.file !== void 0 && query.set("file", design.file), design.line !== void 0 && query.set("line", String(design.line)), design.column !== void 0 && query.set("column", String(design.column)));
 break;
 case "document":
-design.file !== void 0 && query.set("file", design.file), design.section !== void 0 && query.set("section", design.section), design.format !== void 0 && query.set("format", design.format), design.update !== void 0 && query.set("update", design.update);
+design.file !== void 0 && query.set("file", design.file), design.section !== void 0 && query.set("section", design.section), design.format !== void 0 && query.set("format", design.format), design.update !== void 0 && query.set("update", design.update), design.repositoryCommit !== void 0 && query.set("repository-document", design.repositoryCommit);
 break;
 }
 }
-function designFromURL(query) {
+function designFromURL(query, savedDesign = !1) {
 switch (query.get("view")) {
 case "overview":
 return { kind: "overview", flowKey: query.get("flow") || void 0 };
@@ -46812,7 +46875,8 @@ kind: "document",
 file: query.get("file") || void 0,
 section: query.get("section") || void 0,
 update: query.get("update") || void 0,
-format: format === "markdown" ? format : void 0
+format: format === "markdown" ? format : void 0,
+repositoryCommit: savedDesign && query.get("repository-document") || void 0
 };
 }
 case "changes":
@@ -47009,20 +47073,21 @@ step
 );
 }) }) });
 }
-function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate }) {
+function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink: documentLink2 }) {
 return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
 "a",
 {
 className: "workspace-link",
 href: workspaceURL(address),
 "data-variant": variant,
+"data-document-link": documentLink2 || void 0,
 "data-muted": muted || void 0,
 "data-attention": attention || void 0,
 title,
 "aria-current": current === !0 ? "page" : current || void 0,
 "aria-label": label,
 onClick: (event) => {
-event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.preventDefault(), onNavigate(address));
+event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.preventDefault(), documentLink2 && event.currentTarget.focus({ preventScroll: !0 }), onNavigate(address));
 },
 children
 }
@@ -91673,16 +91738,29 @@ snapshot,
 address,
 onNavigate,
 flowAddress,
-onSystemContextDiagram
+onSystemContextDiagram,
+repositoryCommit
 }) {
-let docs = snapshot.design_docs, view = (targetFile, section2) => address({ kind: "document", file: targetFile, section: section2 });
+let docs = snapshot.design_docs, baseline = repositoryCommit ?? snapshot.repository_document_commit;
 return { link: (label, destination, key) => {
-let target = file2 === void 0 ? void 0 : documentLink(file2, destination, docs.markdown_files, docs.source_files);
-return target === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(
+let target = file2 === void 0 ? void 0 : documentLink(file2, destination);
+if (target === void 0) return;
+let next;
+if (Object.hasOwn(docs.source_files, target.file))
+next = address({ kind: "source", file: target.file });
+else if (Object.hasOwn(docs.markdown_files, target.file) || snapshot.repository_documents?.paths.includes(target.file))
+next = address({ kind: "document", ...target });
+else if (baseline !== void 0 && repositoryMarkdownLink(target.file))
+next = address({ kind: "document", ...target, repositoryCommit: baseline });
+else
+return;
+let savedReference = next.kind === "change" && next.proposal?.design?.kind === "document" && next.proposal.design.repositoryCommit !== void 0;
+return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(
 WorkspaceLink,
 {
-address: target.source ? address({ kind: "source", file: target.file }) : view(target.file, target.section),
+address: next,
 onNavigate,
+documentLink: savedReference || repositoryCommit !== void 0,
 children: label
 },
 key
@@ -91734,13 +91812,24 @@ diagrams = !0,
 baseHeadingLevel = 2,
 surface = "document"
 }) {
+let documentRegion = (0, import_react18.useRef)(null);
+(0, import_react18.useLayoutEffect)(() => {
+restoreDocumentReadingPlace(documentRegion.current);
+});
 let resolvers = createDesignMarkdownResolvers({ file: file2, snapshot, address, onNavigate, flowAddress }), heading = (_label, level, key, content) => {
 if (surface === "document" && baseHeadingLevel === 2 && level === 1)
 return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("h2", { className: "doc-h1", children: content }, key);
 let targetLevel = Math.min(level + (baseHeadingLevel - 1), 6);
 return import_react18.default.createElement("h".concat(targetLevel), { key }, content);
 };
-return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "doc-paper", "data-doc-surface": surface === "card" ? "card" : void 0, children: documentParts(markdown).map((part) => {
+return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(
+"div",
+{
+ref: documentRegion,
+className: "doc-paper",
+"data-document-reading-file": file2,
+"data-doc-surface": surface === "card" ? "card" : void 0,
+children: documentParts(markdown).map((part) => {
 let authored = part.kind === "authored", content = authored ? markdown.slice(part.start, part.end) : markdown.slice(part.contentStart, part.contentEnd);
 if (content.trim() === "") return null;
 let body = renderMessageMarkdown(content, {
@@ -91755,7 +91844,9 @@ return authored ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(import_react18.d
 /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "doc-source", children: "Generated" }),
 body
 ] }, part.start);
-}) });
+})
+}
+);
 }
 function resolveDesignSymbol(snapshot, kind, target, address) {
 let docs = snapshot.design_docs;
@@ -91833,20 +91924,20 @@ return { label: target, mono: !0 };
 }
 }
 }
-function documentLink(file2, destination, markdown, source) {
+function documentLink(file2, destination) {
 if (!/^(?:[^/#]+:|\/|\\)/.test(destination))
 try {
 let url2 = new URL(destination, "https://project.invalid/" + file2);
-if (url2.origin !== "https://project.invalid" || url2.search !== "") return;
-let path = decodeURIComponent(url2.pathname.slice(1)), goSource = Object.hasOwn(source, path);
-return !goSource && !Object.hasOwn(markdown, path) ? void 0 : {
-file: path,
-section: url2.hash === "" ? void 0 : decodeURIComponent(url2.hash.slice(1)),
-source: goSource
+return url2.origin !== "https://project.invalid" || url2.search !== "" ? void 0 : {
+file: decodeURIComponent(url2.pathname.slice(1)),
+section: url2.hash === "" ? void 0 : decodeURIComponent(url2.hash.slice(1))
 };
 } catch {
 return;
 }
+}
+function repositoryMarkdownLink(file2) {
+return file2.endsWith(".md") && (!file2.includes("/") || file2.startsWith("docs/") && !file2.startsWith("docs/design/"));
 }
 
 var import_react19 = __toESM(require_react());
@@ -102004,6 +102095,12 @@ query.set("commit", String(request.commit)), query.set("path", String(request.pa
 let search = query.toString();
 return { path: "/studio/repository-document" + (search === "" ? "" : "?" + search), body: void 0 };
 }
+function encodeGetRevisionRepositoryDocument(request) {
+let query = new URLSearchParams();
+query.set("request_revision", String(request.request_revision)), query.set("expected_commit", String(request.expected_commit)), query.set("path", String(request.path));
+let search = query.toString();
+return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/studio/repository-document" + (search === "" ? "" : "?" + search), body: void 0 };
+}
 function encodeExportAgreedDesignView(request) {
 return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 }
@@ -102289,6 +102386,9 @@ return isServerError(value);
 function decodeGetRepositoryDocumentFailure(_status, value) {
 return isServerError(value);
 }
+function decodeGetRevisionRepositoryDocumentFailure(_status, value) {
+return isServerError(value);
+}
 function decodeExportAgreedDesignViewFailure(_status, value) {
 return isServerError(value);
 }
@@ -102431,6 +102531,7 @@ configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, d
 get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
 get_studio_source_index: { method: "POST", success: 200, encode: encodeGetStudioSourceIndex, decode: isStudioSourceIndex, decodeFailure: decodeGetStudioSourceIndexFailure },
 get_repository_document: { method: "GET", success: 200, encode: encodeGetRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRepositoryDocumentFailure },
+get_revision_repository_document: { method: "GET", success: 200, encode: encodeGetRevisionRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRevisionRepositoryDocumentFailure },
 export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
 save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
 write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
@@ -111762,6 +111863,9 @@ enum: [
 "failed"
 ]
 },
+repository_document_commit: {
+type: "string"
+},
 repository_documents: {
 $ref: "#/$defs/RepositoryDocumentCatalog"
 },
@@ -119105,10 +119209,10 @@ return { kind: "ok", selected: { brief: briefRead.result, card }, subjectError: 
 let pendingVerdict = verdictAt(current, card, latest.waiting);
 if (pendingVerdict !== void 0)
 return { kind: "verdict", changeID: pendingVerdict.change_id, runID: pendingVerdict.run_id };
-let published = savedProposal ?? card, changed = opened !== void 0 && opened.revision !== published.request_revision, keepDraft = () => changed && !opened.saved && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+let published = savedProposal ?? card, changed = opened !== void 0 && opened.revision !== published.request_revision, openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== void 0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDocument?.() === !0), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
 if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
-let requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
+let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
 change_id: current.id,
 request_revision: requested
 }, signal);
@@ -119139,7 +119243,7 @@ subjectError: "This link points to a design version that Highbay could not find.
 }
 return { kind: "ok", subjectError };
 }
-let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : void 0, carriedDrafts = requested === published.request_revision && !opened?.saved && existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(options.draftScope, current.id, requested) : void 0;
+let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0, carriedDrafts = requested === published.request_revision && !opened?.saved && existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(options.draftScope, current.id, requested) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress, carriedDrafts };
 }
 function agreementRowFor(agreement, titles) {
@@ -128425,17 +128529,27 @@ reloadPage
 };
 }
 
+function replaceFollowedProposalAddress(address) {
+let saved = address.kind === "change" && address.proposal?.saved === !0;
+window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
+}
 function createWorkspaceNavigation(host) {
 function navigate(next, content = null, { arrival, comparisonRevision } = {}) {
 host.clearAnswerHandoff(), host.setProposalArrival(arrival);
 let address = host.getAddress(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && sameRevision, sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
-workspaceURL(next) !== workspaceURL(address) && ((comparisonRevision !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 ? null : { comparisonRevision }, ""), window.history.pushState(null, "", workspaceURL(next))), host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
+if (workspaceURL(next) !== workspaceURL(address)) {
+let place = documentReadingPlace(workspaceURL(next));
+(comparisonRevision !== void 0 || place !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 ? null : { comparisonRevision, documentReadingPlace: place }, ""), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
+}
+host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
 }
 function replaceAddress(next) {
 workspaceURL(next) !== workspaceURL(host.getAddress()) && window.history.replaceState(null, "", workspaceURL(next)), host.setAddress(next), host.render();
 }
 function onPopState() {
-let previous = host.getAddress(), next = addressFromURL(window.location.search), state = window.history.state, revision = typeof state == "object" && state !== null && "comparisonRevision" in state ? state.comparisonRevision : void 0;
+let previous = host.getAddress(), next = addressFromURL(window.location.search), state = window.history.state;
+setDocumentReadingReturn(state);
+let revision = typeof state == "object" && state !== null && "comparisonRevision" in state ? state.comparisonRevision : void 0;
 host.setAddress(next), host.setProposalArrival(typeof revision == "string" && previous.kind === "change" && previous.proposal?.saved === !0 && previous.proposal.design?.kind === "overview" && next.kind === "change" && next.id === previous.id ? {
 kind: "agreement-comparison",
 changeID: next.id,
@@ -130106,23 +130220,49 @@ var import_jsx_runtime91 = __toESM(require_jsx_runtime()), generatedFlowsPath = 
 function DesignDocument({ snapshot, position, address, onNavigate, flowAddress, editing, onAsk, request, onRefresh }) {
 let [activeParagraph, setActiveParagraph] = (0, import_react62.useState)(), [editingAgreement, setEditingAgreement] = (0, import_react62.useState)(!1), [passage, setPassage] = (0, import_react62.useState)(), [outlineFilter, setOutlineFilter] = (0, import_react62.useState)({ query: "" }), [repositoryRead, setRepositoryRead] = (0, import_react62.useState)(), [readAttempt, setReadAttempt] = (0, import_react62.useState)(0), refresh = (0, import_react62.useRef)(onRefresh);
 refresh.current = onRefresh;
-let article = (0, import_react62.useRef)(null), openingSection = (0, import_react62.useRef)(!1), docs = snapshot.design_docs, hasGeneratedFlows = snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files, generatedFlowsPath), firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0] ?? (hasGeneratedFlows ? generatedFlowsPath : void 0), file2 = position.file ?? firstDocument, repositoryDocs = snapshot.repository_documents, referencePaths = repositoryDocs?.paths ?? [], repositoryPath = position.file !== void 0 && referencePaths.includes(position.file) ? position.file : void 0, repositoryCommit = repositoryPath === void 0 ? void 0 : repositoryDocs?.commit, repositoryKey = repositoryCommit === void 0 ? void 0 : "".concat(repositoryCommit, ":").concat(repositoryPath), referenceRead = repositoryRead?.key === repositoryKey ? repositoryRead : void 0, referenceFailure = referenceRead !== void 0 && "status" in referenceRead ? referenceRead : void 0;
+let article = (0, import_react62.useRef)(null), missingSection = (0, import_react62.useRef)(null), openingSection = (0, import_react62.useRef)(!1), docs = snapshot.design_docs, hasGeneratedFlows = snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files, generatedFlowsPath), firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0] ?? (hasGeneratedFlows ? generatedFlowsPath : void 0), file2 = position.file ?? firstDocument, repositoryDocs = snapshot.repository_documents, repositoryChange = snapshot.change_id, repositoryRevision = snapshot.request_revision, savedReference = position.repositoryCommit !== void 0 && repositoryChange !== void 0 && repositoryRevision !== void 0 && position.file !== void 0 && !Object.hasOwn(docs.markdown_files, position.file) && !(hasGeneratedFlows && position.file === generatedFlowsPath), referencePaths = savedReference && position.file !== void 0 ? [position.file] : repositoryDocs?.paths ?? [], repositoryPath = position.file !== void 0 && referencePaths.includes(position.file) ? position.file : void 0, repositoryCommit = savedReference ? position.repositoryCommit : repositoryDocs?.commit, repositoryKey = repositoryCommit === void 0 || repositoryPath === void 0 ? void 0 : JSON.stringify([repositoryChange, repositoryRevision, repositoryCommit, repositoryPath]), staleReference = savedReference && snapshot.repository_document_commit !== repositoryCommit, referenceRead = !staleReference && repositoryRead?.key === repositoryKey ? repositoryRead : void 0, referenceFailure = staleReference ? { status: 409 } : referenceRead !== void 0 && "status" in referenceRead ? referenceRead : void 0;
 (0, import_react62.useEffect)(() => {
+if (staleReference) {
+setRepositoryRead(void 0);
+return;
+}
 if (repositoryKey === void 0 || repositoryCommit === void 0 || repositoryPath === void 0) return;
 let controller = new AbortController();
-return request("get_repository_document", { commit: repositoryCommit, path: repositoryPath }, controller.signal).then((result) => {
+return (savedReference && repositoryChange !== void 0 && repositoryRevision !== void 0 ? request("get_revision_repository_document", {
+change_id: repositoryChange,
+request_revision: repositoryRevision,
+expected_commit: repositoryCommit,
+path: repositoryPath
+}, controller.signal) : request("get_repository_document", { commit: repositoryCommit, path: repositoryPath }, controller.signal)).then((result) => {
 controller.signal.aborted || (result.ok ? setRepositoryRead({ key: repositoryKey, markdown: result.result.markdown }) : (setRepositoryRead({ key: repositoryKey, status: result.status, message: result.message }), result.status === 409 && refresh.current()));
 }), () => controller.abort();
-}, [readAttempt, repositoryCommit, repositoryKey, repositoryPath, request]);
+}, [
+readAttempt,
+repositoryChange,
+repositoryCommit,
+repositoryKey,
+repositoryPath,
+repositoryRevision,
+request,
+savedReference,
+staleReference
+]);
 let generatedFlows = hasGeneratedFlows && file2 === generatedFlowsPath, evaluated = repositoryPath !== void 0 ? referenceRead !== void 0 && "markdown" in referenceRead ? referenceRead.markdown : void 0 : file2 === void 0 ? void 0 : generatedFlows ? flowDocumentMarkdown(snapshot.flows, snapshot.model_json) : docs.markdown_files[file2], agreed = snapshot.subject_kind === "confirmed", editor = repositoryPath !== void 0 || generatedFlows || agreed && !editingAgreement ? void 0 : editing, editable = file2 === void 0 || evaluated === void 0 ? void 0 : editor?.read(file2, evaluated), text = editable?.markdown ?? evaluated, active = editor !== void 0 && position.format === void 0 && activeParagraph?.file === file2 ? activeParagraph : void 0, display = active?.source ?? text, pending = file2 !== void 0 && editor?.pending(file2) === !0, changedAt = evaluated === void 0 || text === void 0 || evaluated === text ? void 0 : firstChangedCharacter(evaluated, text), checkedGenerated = evaluated === void 0 || display === evaluated ? [] : generatedParts(evaluated), generatedIndex = 0, sourceGeneratedIndex = 0, jumpToEdit = changedAt === void 0 ? void 0 : () => {
 let targets = Array.from(article.current?.querySelectorAll("[data-document-offset]") ?? []), target = targets.filter((item) => Number(item.dataset.documentOffset) <= changedAt).at(-1) ?? targets[0];
 target?.focus(), target?.scrollIntoView({ block: "center" });
-}, headings = [], view = (targetFile, section2, format) => address({ kind: "document", file: targetFile, section: section2, format }), renderedSystemContext = !1, { link, symbol: symbol2, image } = createDesignMarkdownResolvers({
+}, headings = [], view = (targetFile, section3, format) => address({
+kind: "document",
+file: targetFile,
+section: section3,
+format,
+repositoryCommit: savedReference && targetFile === repositoryPath ? repositoryCommit : void 0
+}), renderedSystemContext = !1, { link, symbol: symbol2, image } = createDesignMarkdownResolvers({
 file: file2,
 snapshot,
 address,
 onNavigate,
 flowAddress,
+repositoryCommit: savedReference ? repositoryCommit : void 0,
 onSystemContextDiagram: () => {
 renderedSystemContext = !0;
 }
@@ -130142,8 +130282,8 @@ if (words.trim().replace(/^#{1,6}\s*/, "") === "") {
 active.write(active.source);
 return;
 }
-let gap = active.source.endsWith("\n\n") ? "" : active.source.endsWith("\n") ? "\n" : "\n\n", section2 = /^#{1,6}\s/.test(words.trimStart()) ? words : "## " + words;
-active.write(active.source + gap + section2 + "\n");
+let gap = active.source.endsWith("\n\n") ? "" : active.source.endsWith("\n") ? "\n" : "\n\n", section3 = /^#{1,6}\s/.test(words.trimStart()) ? words : "## " + words;
+active.write(active.source + gap + section3 + "\n");
 } else
 active.write(active.source.slice(0, active.start) + words + active.source.slice(active.end));
 },
@@ -130154,16 +130294,19 @@ active.finish(), setActiveParagraph(void 0);
 )
 ] }, key), currentH2, currentH3, nextHeadingID = headingIDs(), renderDocHeading = (label, level, key, content, partStart, offset4) => {
 let id = nextHeadingID(label), parentLabel;
-level <= 1 ? (currentH2 = void 0, currentH3 = void 0) : level === 2 ? (currentH2 = label, currentH3 = void 0) : level === 3 ? (parentLabel = currentH2, currentH3 = label) : parentLabel = currentH3 ?? currentH2, headings.push({ id, label, level, parentLabel, partStart, offset: offset4 });
-let targeted = position.section === id || void 0;
-return level === 1 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("h2", { className: "doc-h1", id: sectionID(id), tabIndex: -1, "data-jump-highlight": targeted, children: content }, key) : import_react62.default.createElement("h".concat(Math.min(level, 6)), {
+return level <= 1 ? (currentH2 = void 0, currentH3 = void 0) : level === 2 ? (currentH2 = label, currentH3 = void 0) : level === 3 ? (parentLabel = currentH2, currentH3 = label) : parentLabel = currentH3 ?? currentH2, headings.push({ id, label, level, parentLabel, partStart, offset: offset4 }), import_react62.default.createElement("h".concat(level === 1 ? 2 : Math.min(level, 6)), {
 id: sectionID(id),
 key,
 tabIndex: -1,
-"data-jump-highlight": targeted
+className: level === 1 ? "doc-h1" : void 0,
+// The ref runs after the full heading list has resolved the section.
+ref: (element) => {
+element?.toggleAttribute("data-jump-highlight", id === section2);
+}
 }, content);
 }, referenceLines = repositoryPath !== void 0 && display !== void 0 ? documentLines(display) : [], rendered = display === void 0 ? void 0 : repositoryPath !== void 0 ? renderMessageMarkdown(display, {
 stripHtmlComments: !0,
+link,
 heading: (label, level, key, words, line) => renderDocHeading(label, level, key, words, 0, referenceLines[line].start)
 }) : documentParts(display).map((part) => {
 let authored = part.kind === "authored", checked = authored ? void 0 : checkedGenerated[generatedIndex++], content = authored ? display.slice(part.start, part.end) : checked === void 0 || evaluated === void 0 ? display.slice(part.contentStart, part.contentEnd) : evaluated.slice(checked.contentStart, checked.contentEnd), lines = documentLines(content), bodyOffset = authored ? part.start : checked === void 0 ? part.contentStart : part.start + checked.contentStart - checked.start, body = renderMessageMarkdown(content, {
@@ -130248,10 +130391,10 @@ value: item.path,
 label: item.name,
 group: ["Repository docs", folder === "." ? "Project folder" : folder]
 }))).flat()
-], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), sourceHeading = headings.find(({ id }) => id === position.section), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("System context", "diagrams/system-context.svg", "system-context") : null;
+], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), section2 = position.section === void 0 ? void 0 : resolveDocumentSection(headings, position.section), sourceHeading = headings.find(({ id }) => id === section2), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("System context", "diagrams/system-context.svg", "system-context") : null;
 (0, import_react62.useEffect)(() => {
-if (position.section === void 0) return;
-let heading = document.getElementById(sectionID(position.section));
+if (restoreDocumentReadingPlace(article.current) || position.section === void 0) return;
+let heading = section2 === void 0 ? null : document.getElementById(sectionID(section2));
 if (heading !== null)
 heading.focus(), heading.scrollIntoView({ block: "start" });
 else if (position.format === "markdown" && sourceHeading !== void 0) {
@@ -130259,8 +130402,9 @@ let field = article.current?.querySelector('textarea[data-document-offset="'.con
 if (field == null) return;
 let prefix = text?.slice(sourceHeading.partStart, sourceHeading.offset).replaceAll("\r\n", "\n") ?? "", line = prefix.split("\n").length - 1;
 field.focus({ preventScroll: !0 }), field.setSelectionRange(prefix.length, prefix.length), field.scrollTop = line * Number.parseFloat(getComputedStyle(field).lineHeight), field.scrollIntoView({ block: "start" });
-}
-}, [file2, position.section, position.format, evaluated]);
+} else
+missingSection.current?.focus();
+}, [file2, position.section, position.format, evaluated, section2]);
 function sourceText(content, start) {
 if (sourceHeading === void 0 || sourceHeading.offset < start || sourceHeading.offset >= start + content.length) return content;
 let offset4 = sourceHeading.offset - start, lineEnd = content.indexOf("\n", offset4), end = lineEnd === -1 ? content.length : lineEnd;
@@ -130295,7 +130439,11 @@ return;
 setPassage({ key, words, section: start.dataset.documentSection });
 };
 return document.addEventListener("selectionchange", rememberSelection), () => document.removeEventListener("selectionchange", rememberSelection);
-}, [onAsk, position.format]), tabHasContent(snapshot, "document") ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "doc-stage", children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
+}, [onAsk, position.format]), repositoryPath === void 0 && !tabHasContent(snapshot, "document") ? repositoryDocs?.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("p", { className: "inspect-status", role: "status", children: [
+"Repository docs could not be listed.",
+" ",
+/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", onClick: onRefresh, children: "Try again" })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { className: "inspect-status", children: "There's no design document here yet. The Architect writes one when a service changes." }) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "doc-stage", children: /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
 SplitPane,
 {
 storageKey: "highbay:doc-split",
@@ -130355,7 +130503,7 @@ matchingHeadings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.
 Select2,
 {
 "aria-label": "In this document",
-value: matchingHeadings.some(({ id }) => id === position.section) ? position.section ?? "" : "",
+value: matchingHeadings.some(({ id }) => id === section2) ? section2 ?? "" : "",
 options: [
 { value: "", label: "Jump to a section", disabled: !0 },
 ...matchingHeadings.map(({ id, label, level, parentLabel }) => ({
@@ -130363,8 +130511,8 @@ value: id,
 label: level >= 3 && parentLabel !== void 0 && (labelCounts.get(label) ?? 0) > 1 ? "".concat(parentLabel, " \xB7 ").concat(label) : label
 }))
 ],
-onValueChange: (section2) => {
-openingSection.current = !0, onNavigate(view(file2, section2, position.format));
+onValueChange: (section3) => {
+openingSection.current = !0, onNavigate(view(file2, section3, position.format));
 },
 onCloseAutoFocus: (event) => {
 openingSection.current && (openingSection.current = !1, event.preventDefault());
@@ -130377,7 +130525,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("div", { className: "doc-ou
 WorkspaceLink,
 {
 address: view(file2, heading.id, position.format),
-current: heading.id === position.section,
+current: heading.id === section2,
 title: heading.parentLabel === void 0 ? heading.label : "".concat(heading.parentLabel, " \xB7 ").concat(heading.label),
 onNavigate,
 children: displayLabel
@@ -130397,14 +130545,14 @@ repositoryDocs?.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", onClick: onRefresh, children: "Try again" })
 ] }) : null
 ] }),
-secondary: /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("article", { className: "doc-paper", "aria-label": "Selected design document", ref: article, children: [
+secondary: /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("article", { className: "doc-paper", "aria-label": "Selected design document", ref: article, "data-document-reading-file": file2, children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "doc-filebar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("div", { className: "doc-filebar-info", "data-repository": repositoryPath === void 0 ? void 0 : !0, children: [
 file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)(import_jsx_runtime91.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("code", { children: repositoryPath ?? file2.slice(file2.lastIndexOf("/") + 1) }),
 editor?.actions(file2)
 ] }),
-generatedFlows || !agreed || editing === void 0 || active !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", disabled: editing.disabled, onClick: () => setEditingAgreement(!editingAgreement), children: editingAgreement ? "Read agreed design" : "Edit document" })
+generatedFlows || repositoryPath !== void 0 || !agreed || editing === void 0 || active !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", disabled: editing.disabled, onClick: () => setEditingAgreement(!editingAgreement), children: editingAgreement ? "Read agreed design" : "Edit document" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("nav", { className: "doc-mode", "aria-label": "Document format", children: [
 /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
@@ -130428,11 +130576,20 @@ children: "Markdown"
 ] })
 ] }),
 file2 === void 0 ? null : editor?.feedback(file2, jumpToEdit),
+text !== void 0 && position.section !== void 0 && sourceHeading === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { role: "status", tabIndex: -1, ref: missingSection, children: "The linked section is missing from this document." }) : null,
 text === void 0 && repositoryPath !== void 0 ? referenceFailure === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { role: "status", children: "Reading repository document\u2026" }) : referenceFailure.status === 409 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("p", { role: "status", children: [
-"The committed design changed. ",
-/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", onClick: onRefresh, children: "Refresh design" })
+savedReference ? "This design now uses a different version of the repository." : "The committed design changed.",
+" ",
+savedReference && snapshot.repository_document_commit !== void 0 && snapshot.repository_document_commit !== repositoryCommit ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(
+WorkspaceLink,
+{
+address: address({ ...position, repositoryCommit: snapshot.repository_document_commit }),
+onNavigate,
+children: "Reopen document"
+}
+) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", onClick: onRefresh, children: "Refresh design" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("p", { role: "status", children: [
-referenceFailure.status === 422 ? referenceFailure.message : "The repository document could not be opened.",
+"message" in referenceFailure && (referenceFailure.status === 404 || referenceFailure.status === 422) ? referenceFailure.message : "The repository document could not be opened.",
 referenceFailure.status === 422 || referenceFailure.status === 404 ? null : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", onClick: () => {
 setRepositoryRead(void 0), setReadAttempt(readAttempt + 1);
 }, children: "Try again" })
@@ -130476,11 +130633,7 @@ finish: editable.finish
 }), children: "Add section" }) })
 ] })
 }
-) }) : repositoryDocs?.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime91.jsxs)("p", { className: "inspect-status", role: "status", children: [
-"Repository docs could not be listed.",
-" ",
-/* @__PURE__ */ (0, import_jsx_runtime91.jsx)(Button, { variant: "ghost", onClick: onRefresh, children: "Try again" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("p", { className: "inspect-status", children: "There's no design document here yet. The Architect writes one when a service changes." });
+) });
 }
 function multiParticipantSequenceViews(modelJSON) {
 let multi = /* @__PURE__ */ new Set();
@@ -131231,11 +131384,7 @@ let saved = historical ? !0 : subject?.saved, resolved = position ?? firstConten
 (0, import_react65.useEffect)(() => {
 position === void 0 && subject === void 0 && onResolveLanding?.(address(firstContentDesignPosition(snapshot)));
 }, [position === void 0, subject === void 0]);
-let back = subject === void 0 ? { kind: "project" } : historical && subject.latestRevision !== void 0 ? {
-kind: "change",
-id: subject.changeID,
-proposal: { revision: subject.latestRevision, design: resolved }
-} : { kind: "change", id: subject.changeID, proposal: saved ? void 0 : { revision: subject.revision } }, navigation = [
+let latestPosition = resolved.kind === "document" && resolved.repositoryCommit !== void 0 ? { kind: "document" } : resolved, latestAddress = subject?.latestRevision === void 0 ? void 0 : { kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: latestPosition } }, back = latestAddress ?? (subject === void 0 ? { kind: "project" } : { kind: "change", id: subject.changeID }), navigation = [
 { label: subject === void 0 ? "All flows" : "Overview", view: { kind: "overview" } },
 { label: "Architecture", view: { kind: "architecture" } },
 { label: "Contracts", view: { kind: "contracts" } },
@@ -131267,11 +131416,11 @@ showChanges: hasDesignComparison(snapshot),
 overviewAddress,
 designAddress: address,
 onNavigate,
-eyebrow: historical ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(WorkspaceLink, { variant: "quiet", address: back, title: subject.title, onNavigate, children: "Earlier version \xB7 Go to latest" }) : saved ? subject.latestRevision !== void 0 && subject.latestRevision !== subject.revision ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
+eyebrow: historical ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(WorkspaceLink, { variant: "quiet", address: back, title: subject.title, onNavigate, children: "Earlier version \xB7 Go to latest" }) : saved && snapshot.subject_kind === "confirmed" ? latestAddress !== void 0 && subject.latestRevision !== subject.revision ? /* @__PURE__ */ (0, import_jsx_runtime94.jsx)(
 WorkspaceLink,
 {
 variant: "quiet",
-address: { kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: resolved } },
+address: latestAddress,
 title: subject.title,
 onNavigate,
 children: "Agreed version \xB7 Go to latest"
@@ -134250,6 +134399,7 @@ if (current.kind === "change" && !showsBuild) {
 let read = await readSelectedChange(current, latest, selected, controller.signal, request, {
 draftScope,
 editingProposal: () => editingProposal(current),
+returningToDocument: isReturningToDocument,
 observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items)
 });
 if (read.kind === "aborted" || read.kind === "outdated") return !1;
@@ -134257,7 +134407,7 @@ if (read.kind === "retry")
 return reconnecting = !0, readError = { message: read.message }, render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
-read.selected !== void 0 && (selected = read.selected), answerDraft !== null && read.carriedDrafts?.has(answerDraft.key) && (answerDraft = null), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), window.history.replaceState(null, "", workspaceURL(address)));
+read.selected !== void 0 && (selected = read.selected), answerDraft !== null && read.carriedDrafts?.has(answerDraft.key) && (answerDraft = null), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
 }
 }
 if (controller.signal.aborted) return !1;

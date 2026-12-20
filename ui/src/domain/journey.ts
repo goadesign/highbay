@@ -20,7 +20,7 @@ export type DesignPosition =
   | { kind: "architecture"; viewKey?: string; selection?: string; flowKey?: string }
   | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string }
   | { kind: "source"; file?: string; line?: number; column?: number; declaration?: { service: string; method?: string } }
-  | { kind: "document"; file?: string; section?: string; format?: "markdown"; update?: string }
+  | { kind: "document"; file?: string; section?: string; format?: "markdown"; update?: string; repositoryCommit?: string }
   | { kind: "changes" };
 
 // AnswerReceiptAddress identifies a saved answer or the exact update that owns it.
@@ -129,7 +129,7 @@ export function addressFromURL(search: string): WorkspaceAddress {
       const saved = query.get("version") === "saved" ? true : undefined;
       const walk = walkFromURL(query);
       if (walk !== undefined) return { kind: "change", id: change, proposal: { revision, saved, walk } };
-      const design = designFromURL(query);
+      const design = designFromURL(query, true);
       if (design !== undefined) return { kind: "change", id: change, proposal: { revision, saved, design } };
       const update = query.get("answer-update");
       const recorded = query.get("recorded-answer");
@@ -192,12 +192,13 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition | un
       if (design.section !== undefined) query.set("section", design.section);
       if (design.format !== undefined) query.set("format", design.format);
       if (design.update !== undefined) query.set("update", design.update);
+      if (design.repositoryCommit !== undefined) query.set("repository-document", design.repositoryCommit);
       break;
   }
 }
 
 // designFromURL reopens the same declared view or contract at its saved revision.
-function designFromURL(query: URLSearchParams): DesignPosition | undefined {
+function designFromURL(query: URLSearchParams, savedDesign = false): DesignPosition | undefined {
   switch (query.get("view")) {
     case "overview": return { kind: "overview", flowKey: query.get("flow") || undefined };
     case "architecture":
@@ -221,7 +222,8 @@ function designFromURL(query: URLSearchParams): DesignPosition | undefined {
     case "document": {
       const format = query.get("format");
       return { kind: "document", file: query.get("file") || undefined, section: query.get("section") || undefined, update: query.get("update") || undefined,
-        format: format === "markdown" ? format : undefined };
+        format: format === "markdown" ? format : undefined,
+        repositoryCommit: savedDesign ? query.get("repository-document") || undefined : undefined };
     }
     case "changes": return { kind: "changes" };
   }

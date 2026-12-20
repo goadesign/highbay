@@ -861,6 +861,10 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_repository_document":
 			query.Set("commit", strings.Repeat("a", 40))
 			query.Set("path", "README.md")
+		case "get_revision_repository_document":
+			query.Set("request_revision", card.RequestRevision)
+			query.Set("expected_commit", strings.Repeat("a", 40))
+			query.Set("path", "README.md")
 		case "get_baseline_test_source":
 			query.Set("package", "example.com/shop")
 			query.Set("test", "TestTotal")

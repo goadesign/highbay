@@ -16800,7 +16800,7 @@ test("person-facing copy removes internal plumbing words", () => {
 // B93: the Current design landing carries no tab, resolves to the first tab
 // with content, and empty tabs show no dead search chrome.
 
-function bundleForTest(entry) {
+function bundleForTest(entry, globals = {}) {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, entry)],
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -16810,7 +16810,7 @@ function bundleForTest(entry) {
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
   vm.runInNewContext(bundle.outputFiles[0].text, {
     module, exports: module.exports, require: (name) => uiRequireLocal(name),
-    AbortController, URL, URLSearchParams, console,
+    AbortController, URL, URLSearchParams, console, ...globals,
   });
   return module.exports;
 }
@@ -17541,6 +17541,123 @@ test("the typed dependency notice explains a failed check on source and contract
   } finally { await cleanup(); }
 });
 
+test("authored design links focus and highlight compatible headings", async () => {
+  const file = "docs/design/pickup.md";
+  const snapshot = {
+    change_id: "library", request_revision: "1".repeat(64), subject_kind: "proposal",
+    flows: [], service_contracts: [], system_context_views: [],
+    design_docs: { files: [file], source_files: {}, decision_docs: {}, service_docs: {},
+      markdown_files: { [file]: "# Pickup\n\n## Retries / recovery\n\nFirst procedure.\n\n## Retries / recovery\n\nSecond procedure." } },
+  };
+  const props = (section) => ({
+    snapshot, position: { kind: "document", file, section }, address: inspectAddress,
+    request: {}, onNavigate: noopNavigate, onRefresh: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/design-document.tsx", "DesignDocument", props(),
+  );
+  try {
+    const doc = rootElement.ownerDocument;
+    doc.defaultView.HTMLElement.prototype.scrollIntoView = () => {};
+    for (const [fragment, resolved] of [
+      ["retries--recovery", "retries-recovery"], ["retries--recovery-1", "retries-recovery-1"],
+    ]) {
+      await rerender(props(fragment));
+      const id = `design-section-${resolved}`;
+      assert.equal(doc.activeElement.id, id, doc.activeElement.textContent);
+      assert.deepEqual([...rootElement.querySelectorAll("[data-jump-highlight]")].map((element) => element.id), [id]);
+      assert.doesNotMatch(rootElement.textContent, /linked section is missing/);
+    }
+    await rerender(props("old-retries"));
+    assert.match(doc.activeElement.textContent, /linked section is missing/);
+    assert.equal(rootElement.querySelector("[data-jump-highlight]"), null);
+  } finally { await cleanup(); }
+});
+
+test("Back restores a repository link when its proposal becomes an earlier version", () => {
+  const { JSDOM } = createRequire(import.meta.url)("jsdom");
+  const { window } = new JSDOM(`<main data-document-reading-file="docs/design/pickup.md" style="overflow-y:auto">
+    <a data-document-link href="/views?change=library&revision=one&view=document&file=README.md&repository-document=first">Pickup</a>
+  </main>`, { url: "http://localhost/views?change=library&revision=one&view=document" });
+  try {
+    const { document } = window;
+    Object.defineProperty(document, "scrollingElement", { value: document.documentElement });
+    const { documentReadingPlace, restoreDocumentReadingPlace, setDocumentReadingReturn } = bundleForTest(
+      "src/ui/document-reading-place.ts",
+      { window, document, HTMLAnchorElement: window.HTMLAnchorElement, getComputedStyle: window.getComputedStyle },
+    );
+    const region = document.querySelector("main");
+    const link = region.querySelector("a");
+    link.focus();
+    region.scrollTop = 140;
+    const state = { documentReadingPlace: documentReadingPlace(link.href) };
+    link.blur();
+    region.scrollTop = 0;
+    link.href = "/views?change=library&revision=one&version=saved&view=document&file=README.md&repository-document=first";
+    setDocumentReadingReturn(state);
+    assert.equal(restoreDocumentReadingPlace(region), true);
+    assert.equal(document.activeElement, link);
+    assert.equal(region.scrollTop, 140);
+  } finally { window.close(); }
+});
+
+test("an open repository reference requires a deliberate reopen when its saved baseline changes", async () => {
+  const first = "1".repeat(40);
+  const second = "2".repeat(40);
+  const revision = "3".repeat(64);
+  const change = "change-queue";
+  const doc = "docs/queue.md";
+  const other = "docs/other.md";
+  let late;
+  let lateSignal;
+  let opened;
+  const reads = [];
+  const request = (_name, input, signal) => {
+    reads.push(input);
+    if (input.path === other) {
+      lateSignal = signal;
+      return new Promise((resolve) => { late = resolve; });
+    }
+    const markdown = input.expected_commit === first ? "# Earlier queue instructions" : "# Updated queue instructions";
+    return Promise.resolve({ ok: true, result: { markdown } });
+  };
+  const props = (baseline, shown, file = doc) => ({
+    snapshot: {
+      change_id: change, request_revision: revision, subject_kind: "proposal", repository_document_commit: baseline,
+      flows: [], service_contracts: [], system_context_views: [],
+      design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
+    },
+    position: { kind: "document", file, repositoryCommit: shown },
+    address: (design) => ({ kind: "change", id: change, proposal: { revision, saved: true, design } }),
+    request, onNavigate: (address) => { opened = address; }, onRefresh: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/design-document.tsx", "DesignDocument", props(first, first),
+  );
+  try {
+    assert.match(rootElement.textContent, /Earlier queue instructions/);
+    await rerender(props(second, first));
+    assert.doesNotMatch(rootElement.textContent, /Earlier queue instructions/);
+    assert.equal(reads.length, 1, "a new baseline cannot replace the opened document automatically");
+    assert.match(rootElement.querySelector(".doc-paper [role=status]")?.textContent ?? "", /different version of the repository/);
+    const recovery = rootElement.querySelector(".doc-paper [role=status] a");
+    assert.equal(recovery?.textContent, "Reopen document");
+    recovery.click();
+    assert.equal(opened.proposal.revision, revision);
+    assert.equal(opened.proposal.design.repositoryCommit, second);
+    await rerender(props(second, second));
+    assert.match(rootElement.textContent, /Updated queue instructions/);
+
+    await rerender(props(second, second, other));
+    assert.equal(lateSignal.aborted, false);
+    await rerender(props(first, second, other));
+    assert.equal(lateSignal.aborted, true);
+    late({ ok: true, result: { markdown: "# Arrived too late" } });
+    await rerender(props(first, second, other));
+    assert.doesNotMatch(rootElement.textContent, /Arrived too late/);
+  } finally { await cleanup(); }
+});
+
 test("design check person text states the missing fact for every code", () => {
   const { designCheckLeadLine, designCheckPersonText } = bundleForTest("src/domain/design-path.ts");
   assert.equal(typeof designCheckPersonText, "function", "design-path exports the person-text writer");
@@ -17733,6 +17850,40 @@ test("a design check location opens its document at the section the view shows f
   assert.match(sectionShown(undefined, "refunds-1"), /Again/, "the linked section holds the checked line");
   assert.doesNotMatch(sectionShown(showing(edited), "refunds-1"), /Again/,
     "in the edited text the same id names another section, which is why the link drops it");
+});
+
+test("repository Markdown fragments open the exact rendered heading or a unique compatible anchor", () => {
+  const { headingIDs, resolveDocumentSection } = bundleForTest("src/ui/document-sections.ts");
+  const nextID = headingIDs();
+  const headings = ["Publish & verify", "Retries / recovery", "Publish & verify", "HTTP 202", "Publish---verify"]
+    .map((label) => ({ id: nextID(label), label }));
+  assert.deepEqual(headings.map(({ id }) => id), [
+    "publish-verify", "retries-recovery", "publish-verify-1", "http-202", "publish---verify",
+  ]);
+
+  for (const [fragment, expected] of [
+    ["publish-verify", "publish-verify"],
+    ["retries--recovery", "retries-recovery"],
+    ["publish--verify", "publish-verify"],
+    ["publish--verify-1", "publish-verify-1"],
+    ["publish---verify", "publish---verify"],
+    ["http-202", "http-202"],
+    ["http", undefined],
+    ["http-2", undefined],
+    ["publish--verify-2", undefined],
+    ["retries-recover", undefined],
+  ]) {
+    assert.equal(resolveDocumentSection(headings, fragment), expected, fragment);
+  }
+
+  const collisionID = headingIDs();
+  const collision = ["Publish & verify", "Publish--verify", "Publish & verify"]
+    .map((label) => ({ id: collisionID(label), label }));
+  assert.equal(resolveDocumentSection(collision, "publish--verify"), "publish--verify",
+    "an exact rendered ID wins when it also names a compatible anchor on another heading");
+  assert.equal(resolveDocumentSection(collision, "publish--verify-1"), "publish--verify",
+    "a compatible suffix follows the document order of headings that produce the same anchor");
+  assert.equal(resolveDocumentSection(collision, "publish--verify-2"), "publish-verify-1");
 });
 
 test("Check again on a blocked commit says so once its own read still finds the blocker", async () => {

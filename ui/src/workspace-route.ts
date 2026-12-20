@@ -761,6 +761,7 @@ export async function readSelectedChange(
   options: {
     draftScope: string;
     editingProposal: () => boolean;
+    returningToDocument?: () => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
 ): Promise<
@@ -819,13 +820,18 @@ export async function readSelectedChange(
   }
   const published = savedProposal ?? card;
   const changed = opened !== undefined && opened.revision !== published.request_revision;
-  const keepDraft = () => changed && !opened.saved && options.editingProposal();
+  // A reference keeps its original revision if a newer proposal arrives while
+  // it is open. Before that happens it is part of the ordinary proposal.
+  const openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== undefined;
+  const pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDocument?.() === true);
+  const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal();
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;
   if (keepDraft() && retain !== null) {
     return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
   }
-  const requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision;
+  const requested = changed && (opened.saved || pinEarlierDesign || keepDraft())
+    ? opened.revision : published.request_revision;
   const snapshot = await request("get_studio_snapshot", {
     change_id: current.id, request_revision: requested,
   }, signal);
@@ -867,7 +873,9 @@ export async function readSelectedChange(
   const nextSelected: SelectedChangeContent = revision === undefined
     ? { brief: briefRead.result, card, earlierDesign: resolved }
     : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== undefined } };
-  const followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
+  const followAddress = pinEarlierDesign
+    ? { ...current, proposal: { ...opened, saved: true } } satisfies WorkspaceAddress
+    : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
   const carriedDrafts = requested === published.request_revision && !opened?.saved &&
     existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(options.draftScope, current.id, requested) : undefined;
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress, carriedDrafts };

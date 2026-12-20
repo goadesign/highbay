@@ -589,6 +589,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid
 	res.RequestRevision = &rev
+	if principal.Kind == CallerUser && targetRev.baselineCommit != "" {
+		res.RepositoryDocumentCommit = new(genhighbay.RepositoryCommit(targetRev.baselineCommit))
+	}
 	res.BasedOn = targetRev.card.BasedOn
 	res.AgreedPredecessors = agreedPredecessors
 	return &studioDesign{

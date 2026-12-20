@@ -32,12 +32,8 @@ const (
 func (c *ControlPlane) GetRepositoryDocument(
 	ctx context.Context, p *genhighbay.GetRepositoryDocumentPayload,
 ) (_ *genhighbay.GetRepositoryDocumentResult, err error) {
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok || principal.Kind != CallerUser || principal.ID != c.team.Owner {
-		return nil, genhighbay.MakeForbidden(errors.New("only the project owner can open repository documents"))
-	}
-	if !repositoryDocumentPath(p.Path) {
-		return nil, genhighbay.MakeNotFound(errors.New("this path is outside Repository docs"))
+	if _, err := c.repositoryDocumentReader(ctx, p.Path); err != nil {
+		return nil, err
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_repository_document")
 	defer func() {
@@ -60,20 +56,136 @@ func (c *ControlPlane) GetRepositoryDocument(
 	if string(p.Commit) != commit {
 		return nil, genhighbay.MakeConflict(errors.New("the committed design changed; refresh Current design"))
 	}
-	text, found, err := readGitBlob(ctx, repo, commit, prefix+p.Path)
-	if errors.Is(err, errGitReadOutputLimit) {
-		return nil, genhighbay.MakeUnprocessable(errors.New("the repository document is larger than 1 MiB"))
+	markdown, err := readRepositoryMarkdown(ctx, repo, commit, prefix+p.Path)
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.GetRepositoryDocumentResult{Markdown: markdown}, nil
+}
+
+// GetRevisionRepositoryDocument reads the scoped file from the baseline owned by
+// the exact saved revision. ExpectedCommit checks that the reader still has that
+// baseline open and cannot authorize reading any other Git object.
+func (c *ControlPlane) GetRevisionRepositoryDocument(
+	ctx context.Context, p *genhighbay.GetRevisionRepositoryDocumentPayload,
+) (_ *genhighbay.GetRevisionRepositoryDocumentResult, err error) {
+	reader, err := c.repositoryDocumentReader(ctx, p.Path)
+	if err != nil {
+		return nil, err
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_revision_repository_document")
+	defer func() {
+		if err != nil && !expectedRequestRefusal(err) && !errors.Is(err, context.Canceled) {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read saved design's repository Markdown")
+		}
+		span.End()
+	}()
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+
+	c.initGate.RLock()
+	defer c.initGate.RUnlock()
+	commit, target, err := c.revisionDocumentBaseline(reader.ID, p.ChangeID, p.RequestRevision)
+	if err != nil {
+		return nil, err
+	}
+	if commit == "" {
+		return nil, genhighbay.MakeNotFound(errors.New("this design has no committed repository documents"))
+	}
+	if commit != string(p.ExpectedCommit) {
+		return nil, genhighbay.MakeConflict(errors.New("this design now uses a different version of the repository. Reopen the design"))
+	}
+
+	dir, dev, ino := c.currentWorkspaceTarget()
+	physical, observedDev, observedIno, volume, err := openWorkspaceRootAndStat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, genhighbay.MakeNotFound(errors.New("this design's repository folder is unavailable"))
 	}
 	if err != nil {
 		return nil, err
 	}
+	if physical != dir || observedDev != dev || observedIno != ino ||
+		(target != nil && !target.matchesWorkspace(physical, observedDev, observedIno, volume)) {
+		return nil, genhighbay.MakeNotFound(errors.New("this design's repository folder is unavailable"))
+	}
+	repo, prefix, err := resolveStarterRepo(ctx, physical)
+	if errors.Is(err, errNoRepository) {
+		return nil, genhighbay.MakeNotFound(errors.New("this design's repository is unavailable"))
+	}
+	if err != nil {
+		return nil, err
+	}
+	exists, err := commitExists(ctx, repo, commit)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, genhighbay.MakeNotFound(errors.New("this design's committed repository documents are unavailable"))
+	}
+	markdown, err := readRepositoryMarkdown(ctx, repo, commit, prefix+p.Path)
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.GetRevisionRepositoryDocumentResult{Markdown: markdown}, nil
+}
+
+// repositoryDocumentReader admits the owner and eligible project-relative
+// Markdown paths before either reader accesses a repository.
+func (c *ControlPlane) repositoryDocumentReader(ctx context.Context, file string) (Principal, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerUser || principal.ID != c.team.Owner {
+		return Principal{}, genhighbay.MakeForbidden(errors.New("only the project owner can open repository documents"))
+	}
+	if !repositoryDocumentPath(file) {
+		return Principal{}, genhighbay.MakeNotFound(errors.New("this path is outside Repository docs"))
+	}
+	return principal, nil
+}
+
+// revisionDocumentBaseline selects the metadata the saved design reader uses.
+// Its repository baseline and any owner-authorized folder are read together.
+func (c *ControlPlane) revisionDocumentBaseline(
+	owner, changeID, revision string,
+) (string, *adoptionTarget, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	record, err := c.ownedCardWorkflow(owner, changeID)
+	if err != nil {
+		return "", nil, err
+	}
+	selected, err := studioRevisionAt(&record, &revision)
+	if err != nil {
+		return "", nil, err
+	}
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return "", nil, err
+	}
+	var target *adoptionTarget
+	if found && brief.Delivery != nil {
+		target = brief.Delivery.DesignTarget
+	}
+	return selected.revision.baselineCommit, target, nil
+}
+
+// readRepositoryMarkdown reads one regular Git blob and enforces the document
+// read limit and text format after the caller has selected its repository scope.
+func readRepositoryMarkdown(ctx context.Context, repo, commit, file string) (string, error) {
+	text, found, err := readGitBlob(ctx, repo, commit, file)
+	if errors.Is(err, errGitReadOutputLimit) {
+		return "", genhighbay.MakeUnprocessable(errors.New("the repository document is larger than 1 MiB"))
+	}
+	if err != nil {
+		return "", err
+	}
 	if !found {
-		return nil, genhighbay.MakeNotFound(errors.New("this commit has no regular Markdown file at that path"))
+		return "", genhighbay.MakeNotFound(errors.New("this commit has no regular Markdown file at that path"))
 	}
 	if !utf8.Valid(text) || slices.Contains(text, 0) {
-		return nil, genhighbay.MakeUnprocessable(errors.New("the repository document must be UTF-8 text"))
+		return "", genhighbay.MakeUnprocessable(errors.New("the repository document must be UTF-8 text"))
 	}
-	return &genhighbay.GetRepositoryDocumentResult{Markdown: string(text)}, nil
+	return string(text), nil
 }
 
 // studioRepositoryDocuments lists references at the same commit as Current design.

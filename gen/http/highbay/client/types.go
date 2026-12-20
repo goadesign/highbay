@@ -3513,6 +3513,13 @@ type GetRepositoryDocumentResponseBody struct {
 	Markdown *string `form:"markdown,omitempty" json:"markdown,omitempty" xml:"markdown,omitempty"`
 }
 
+// GetRevisionRepositoryDocumentResponseBody is the type of the "highbay"
+// service "get_revision_repository_document" endpoint HTTP response body.
+type GetRevisionRepositoryDocumentResponseBody struct {
+	// Committed UTF-8 Markdown for the selected file.
+	Markdown *string `form:"markdown,omitempty" json:"markdown,omitempty" xml:"markdown,omitempty"`
+}
+
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body.
 type GetStudioSnapshotResponseBody struct {
@@ -3534,6 +3541,10 @@ type GetStudioSnapshotResponseBody struct {
 	// Read-only repository Markdown paths at head_commit for the user in Current
 	// design.
 	RepositoryDocuments *RepositoryDocumentCatalogResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
+	// The owned saved design's repository baseline to check when opening linked
+	// Markdown. Omitted for Current design and a saved design without a committed
+	// baseline.
+	RepositoryDocumentCommit *string `form:"repository_document_commit,omitempty" json:"repository_document_commit,omitempty" xml:"repository_document_commit,omitempty"`
 	// True when repository_head has a passed verification report; false shows
 	// Design read from repository · Not yet checked.
 	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
@@ -12109,6 +12120,82 @@ type GetRepositoryDocumentUnprocessableResponseBody struct {
 // service "get_repository_document" endpoint HTTP response body for the
 // "forbidden" error.
 type GetRepositoryDocumentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRevisionRepositoryDocumentNotFoundResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "not_found" error.
+type GetRevisionRepositoryDocumentNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRevisionRepositoryDocumentConflictResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "conflict" error.
+type GetRevisionRepositoryDocumentConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRevisionRepositoryDocumentUnprocessableResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "unprocessable" error.
+type GetRevisionRepositoryDocumentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetRevisionRepositoryDocumentForbiddenResponseBody is the type of the
+// "highbay" service "get_revision_repository_document" endpoint HTTP response
+// body for the "forbidden" error.
+type GetRevisionRepositoryDocumentForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -46996,6 +47083,76 @@ func NewGetRepositoryDocumentForbidden(body *GetRepositoryDocumentForbiddenRespo
 	return v
 }
 
+// NewGetRevisionRepositoryDocumentResultOK builds a "highbay" service
+// "get_revision_repository_document" endpoint result from a HTTP "OK" response.
+func NewGetRevisionRepositoryDocumentResultOK(body *GetRevisionRepositoryDocumentResponseBody) *highbay.GetRevisionRepositoryDocumentResult {
+	v := &highbay.GetRevisionRepositoryDocumentResult{
+		Markdown: *body.Markdown,
+	}
+
+	return v
+}
+
+// NewGetRevisionRepositoryDocumentNotFound builds a highbay service
+// get_revision_repository_document endpoint not_found error.
+func NewGetRevisionRepositoryDocumentNotFound(body *GetRevisionRepositoryDocumentNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetRevisionRepositoryDocumentConflict builds a highbay service
+// get_revision_repository_document endpoint conflict error.
+func NewGetRevisionRepositoryDocumentConflict(body *GetRevisionRepositoryDocumentConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetRevisionRepositoryDocumentUnprocessable builds a highbay service
+// get_revision_repository_document endpoint unprocessable error.
+func NewGetRevisionRepositoryDocumentUnprocessable(body *GetRevisionRepositoryDocumentUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetRevisionRepositoryDocumentForbidden builds a highbay service
+// get_revision_repository_document endpoint forbidden error.
+func NewGetRevisionRepositoryDocumentForbidden(body *GetRevisionRepositoryDocumentForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetStudioSnapshotStudioSnapshotOK builds a "highbay" service
 // "get_studio_snapshot" endpoint result from a HTTP "OK" response.
 func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *highbay.StudioSnapshot {
@@ -47014,6 +47171,10 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		SkepticStatus:       *body.SkepticStatus,
 		ComparedWith:        *body.ComparedWith,
 		BaseCommit:          body.BaseCommit,
+	}
+	if body.RepositoryDocumentCommit != nil {
+		repositoryDocumentCommit := highbay.RepositoryCommit(*body.RepositoryDocumentCommit)
+		v.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
 	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
 	for i, val := range body.BasedOn {
@@ -55332,6 +55493,15 @@ func ValidateGetRepositoryDocumentResponseBody(body *GetRepositoryDocumentRespon
 	return
 }
 
+// ValidateGetRevisionRepositoryDocumentResponseBody runs the validations
+// defined on GetRevisionRepositoryDocumentResponseBody
+func ValidateGetRevisionRepositoryDocumentResponseBody(body *GetRevisionRepositoryDocumentResponseBody) (err error) {
+	if body.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return
+}
+
 // ValidateGetStudioSnapshotResponseBody runs the validations defined on
 // GetStudioSnapshotResponseBody
 func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) (err error) {
@@ -55445,6 +55615,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 		if err2 := validateRepositoryDocumentCatalogResponseBody(body.RepositoryDocuments, "body.repository_documents"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.RepositoryDocumentCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.repository_document_commit", *body.RepositoryDocumentCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.DependencyFloorBlock != nil {
 		if err2 := validateDependencyFloorBlockResponseBody(body.DependencyFloorBlock, "body.dependency_floor_block"); err2 != nil {
@@ -67490,6 +67663,102 @@ func ValidateGetRepositoryDocumentUnprocessableResponseBody(body *GetRepositoryD
 // ValidateGetRepositoryDocumentForbiddenResponseBody runs the validations
 // defined on GetRepositoryDocumentForbiddenResponseBody
 func ValidateGetRepositoryDocumentForbiddenResponseBody(body *GetRepositoryDocumentForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRevisionRepositoryDocumentNotFoundResponseBody runs the
+// validations defined on GetRevisionRepositoryDocumentNotFoundResponseBody
+func ValidateGetRevisionRepositoryDocumentNotFoundResponseBody(body *GetRevisionRepositoryDocumentNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRevisionRepositoryDocumentConflictResponseBody runs the
+// validations defined on GetRevisionRepositoryDocumentConflictResponseBody
+func ValidateGetRevisionRepositoryDocumentConflictResponseBody(body *GetRevisionRepositoryDocumentConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRevisionRepositoryDocumentUnprocessableResponseBody runs the
+// validations defined on GetRevisionRepositoryDocumentUnprocessableResponseBody
+func ValidateGetRevisionRepositoryDocumentUnprocessableResponseBody(body *GetRevisionRepositoryDocumentUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetRevisionRepositoryDocumentForbiddenResponseBody runs the
+// validations defined on GetRevisionRepositoryDocumentForbiddenResponseBody
+func ValidateGetRevisionRepositoryDocumentForbiddenResponseBody(body *GetRevisionRepositoryDocumentForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

@@ -418,6 +418,10 @@ multiple Stories, **All flows** and the **Flows** page in **Design doc**
 no authored `docs/design/flows.md` file) group flows under their enclosing Story
 headings, and **Contracts** qualifies duplicate Area names with their Story.
 
+Links in a proposal's **Design doc** can open Markdown from the repository
+version that proposal used. Follow related links in the same reader and use
+your browser's Back button to return to your place.
+
 Open **Walk the design** on a ready proposal to rehearse its flows. Choose a
 case to see the expected outcome, the steps that run together, and the steps
 that wait for them. A named branch is readable even when the Architect has

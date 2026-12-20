@@ -10625,6 +10625,118 @@ paths:
                                         name: working_copy_busy
                                         temporary: false
                                         timeout: false
+    /changes/{change_id}/studio/repository-document:
+        get:
+            tags:
+                - highbay
+            summary: get_revision_repository_document highbay
+            description: Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.
+            operationId: highbay#get_revision_repository_document
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: Exact design version whose repository baseline supplies the file.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact design version whose repository baseline supplies the file.
+                    example: 3c8afea088615a4ecc6a69e3707aaee1eb0a582ed7ee303966c0c0e791c98052
+                    pattern: ^[0-9a-f]{64}$
+                  example: 3c8afea088615a4ecc6a69e3707aaee1eb0a582ed7ee303966c0c0e791c98052
+                - name: expected_commit
+                  in: query
+                  description: Document baseline commit shown by the saved design. Highbay compares it with the revision's own commit before reading.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Document baseline commit shown by the saved design. Highbay compares it with the revision's own commit before reading.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Markdown path relative to the project folder.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Markdown path relative to the project folder.
+                    example: ha
+                    minLength: 1
+                  example: ha
+                - name: change_id
+                  in: path
+                  description: Change Card whose saved design links to the reference.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card whose saved design links to the reference.
+                    example: l
+                    minLength: 1
+                  example: l
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetRepositoryDocumentResponseBody'
+                            example:
+                                markdown: Dolor et qui quisquam nisi ut.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The request, its committed repository baseline, or the regular Markdown file is unavailable.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision is unavailable or its document baseline changed. Reopen the saved design to read its references.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The committed file exceeds the document read limit or is not UTF-8 text.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/verifications:
         get:
             tags:
@@ -23408,6 +23520,7 @@ paths:
                                           type_key: p
                                       unbounded: true
                                 refresh_state: succeeded_with_diagnostics
+                                repository_document_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                 repository_documents:
                                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     paths:
@@ -63197,6 +63310,11 @@ components:
                         - succeeded
                         - succeeded_with_diagnostics
                         - failed
+                repository_document_commit:
+                    type: string
+                    description: The owned saved design's repository baseline to check when opening linked Markdown. Omitted for Current design and a saved design without a committed baseline.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 repository_documents:
                     $ref: '#/components/schemas/RepositoryDocumentCatalog'
                 request_revision:
@@ -66513,6 +66631,7 @@ components:
                           type_key: p
                       unbounded: true
                 refresh_state: succeeded_with_diagnostics
+                repository_document_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 repository_documents:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     paths:

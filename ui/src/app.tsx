@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, WorkspaceBar, resetWorkspaceScroll,
+  Button, ChangeHeader, WorkspaceBar, isReturningToDocument, resetWorkspaceScroll,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -45,7 +45,7 @@ import {
   type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
-import { createWorkspaceNavigation } from "./workspace-navigation";
+import { createWorkspaceNavigation, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -302,12 +302,12 @@ function openWorkspace(
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
           draftScope,
           editingProposal: () => editingProposal(current),
+          returningToDocument: isReturningToDocument,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
         if (read.kind === "aborted" || read.kind === "outdated") return false;
         if (read.kind === "retry") {
-          // Keep the previous workspace version so the follow loop reloads
-          // the card and design together even if no further changes arrive.
+          // Keep the last workspace version so follow retries the card and design together.
           reconnecting = true;
           readError = { message: read.message };
           render();
@@ -324,7 +324,7 @@ function openWorkspace(
         if (read.followAddress !== undefined) {
           address = read.followAddress;
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
-          window.history.replaceState(null, "", workspaceURL(address));
+          replaceFollowedProposalAddress(address);
         }
       }
     }

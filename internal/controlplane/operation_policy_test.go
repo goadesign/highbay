@@ -290,6 +290,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"record_dissent_response":        {CallerGuide},
 		"save_diagram_layout":            {CallerUser},
 		"write_baseline_layout":          {CallerUser},
+
+		"get_revision_repository_document": {CallerUser},
 	}
 	assert.Len(t, expected, len(genhighbay.MethodNames))
 	for _, name := range genhighbay.MethodNames {
