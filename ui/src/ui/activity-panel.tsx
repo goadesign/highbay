@@ -29,10 +29,6 @@ export interface ActivityPanelRole {
   title: string;
   subject?: React.ReactNode;
   summary?: string;
-  // delivery states what Highbay knows about the person's unread message to
-  // this agent. It takes the summary's place, and it shows beside a checklist,
-  // which otherwise hides the summary.
-  delivery?: string;
   status?: ActivityPanelRow["tone"];
   stateDetail?: string;
   checklistStatus?: string;
@@ -372,7 +368,6 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
   const first = Math.max(0, Math.min(current - 1, steps.length - 3));
   // A checklist that is live or labeled replaces the summary and its detail.
   const besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== undefined);
-  const state = role.delivery ?? role.summary;
   return (
     <section className="activity-panel-role" data-activity-subject={subjectID} data-activity-role={role.handle} data-status={role.status}
       data-activity-update={role.updateID} data-activity-working={role.working || undefined}
@@ -396,9 +391,9 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
         </div>
       )}
       <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
-        {state === undefined || besideChecklist && role.delivery === undefined ? null : (
+        {role.summary === undefined || besideChecklist ? null : (
           <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>
-            {state}
+            {role.summary}
             {role.stateDetail === undefined || besideChecklist ? null : <span>{role.stateDetail}</span>}
           </p>
         )}

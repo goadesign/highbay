@@ -6334,6 +6334,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
     address: { kind: "change", id: "chg-updating" },
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
+    delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
     agents: { state: {} },
     disabled: false,
@@ -6341,7 +6342,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.match(stopped, /data-tone="stopped"/);
   assert.match(stopped, />Start</);
-  assert.doesNotMatch(stopped, /Applying your design update/);
+  assert.match(stopped, /class="activity-panel-line"><strong>Architect<\/strong> <span class="activity-panel-separator">·<\/span> Stopped/);
+  assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
 
   const firstRequest = "chg-first";
   const followingRequest = "chg-next";
@@ -6405,14 +6407,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
-  const renderProjectActivity = (work, roles = roster, open = false) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const renderProjectActivity = (work, roles = roster, open = false, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     stageAgents: [],
     observed: [{ subject: { type: "project", value: {} }, work }],
     workspace: {
       designing: [], merged: [], waiting: [],
       team: { roles, recent_messages: [], channel: "#team" },
     },
-    address: { kind: "project" },
+    address: { kind: "project" }, delivery,
     changes: [], serviceTitles: new Map(), agents: { state: { open, tab: "activity", terminal: null }, mergedMessages: () => [] },
     disabled: false, disconnected: false,
   }));
@@ -6478,13 +6480,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const reportedFixture = (report) => [{ actor: { type: "agent", value: {
     handle: reportedRole.handle, state: { type: "reported", value: { last_report: report } },
   } } }];
-  const renderActivityDelivery = (work, delivery, open = true) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [], observed: [{ subject: { type: "project", value: {} }, work }],
-    workspace: { designing: [], merged: [], waiting: [], team: { roles: [reportedRole], recent_messages: [], channel: "#team" } },
-    address: { kind: "project" }, delivery,
-    changes: [], serviceTitles: new Map(), agents: { state: { open, tab: "activity", terminal: null }, mergedMessages: () => [] },
-    disabled: false, disconnected: false,
-  }));
   const reportedWork = reportedFixture(lastReport);
   const reportedActivity = renderProjectActivity(reportedWork, [reportedRole], true);
   assert.match(reportedActivity, /data-checklist-status="true">Last report [^<·]+</);
@@ -6493,25 +6488,30 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the checklist each say it once");
   assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
   assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
-  // A message the agent has not read is acknowledged beside the dated checklist.
-  const unreadToReported = conv.messageDeliveryStatus([{ ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }], recipient: { type: "one", value: reportedRole.handle } }],
-    [{ ...reportedRole, channel_read_seq: 4 }], "#team");
-  const acknowledged = renderActivityDelivery(reportedWork, unreadToReported);
-  assert.match(acknowledged, /class="activity-panel-state"[^>]*>Message sent · Waiting to be read</);
-  assert.match(acknowledged, /data-checklist-status="true">Last report [^<·]+</);
-  // A report without a checklist is one dated line, kept beside a delivery line.
+  // A report without a checklist is one dated line in the open card.
   const headlineWork = reportedFixture({ ...lastReport, steps: [] });
   assert.match(renderProjectActivity(headlineWork, [reportedRole], true),
     /class="activity-panel-state"[^>]*>Last report [^<·]+ · Updating the dependencies</);
-  assert.match(renderActivityDelivery(headlineWork, unreadToReported),
-    /class="activity-panel-state"[^>]*>Message sent · Waiting to be read<span>Last report [^<·]+ · Updating the dependencies<\/span>/);
-  const unreadSummary = renderActivityDelivery(reportedWork, unreadToReported, false);
-  assert.match(unreadSummary, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message unread/);
-  const starting = renderActivityDelivery([agentActivityFixture(reportedRole.handle, "starting")],
-    { ...unreadToReported, phase: "waking" }, false);
-  assert.match(starting, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message sent</);
-  const unknown = renderActivityDelivery(reportedWork, { ...unreadToReported, phase: "read_unknown" }, false);
-  assert.match(unknown, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?No read receipt</);
+
+  // The collapsed row receives the real tracker. The open card shows the role's report.
+  const sentToReported = { ...userMsg1, mentions: [{ handle: reportedRole.handle, role: "test_repair" }],
+    recipient: { type: "one", value: reportedRole.handle } };
+  for (const { role, work, phase, label } of [
+    { role: reportedRole, work: reportedWork, phase: "unread", label: "Message unread" },
+    { role: { ...reportedRole, state: "starting" }, work: [agentActivityFixture(reportedRole.handle, "starting")],
+      phase: "waking", label: "Message sent" },
+    { role: { ...reportedRole, channel_read_seq: undefined }, work: reportedWork,
+      phase: "read_unknown", label: "No read receipt" },
+    { role: { ...reportedRole, availability: "unknown" }, work: reportedWork,
+      phase: "offline", label: "No read receipt" },
+    { role: { ...reportedRole, state: "ended", availability: "stopped", has_terminal: false }, work: [],
+      phase: "offline", label: "Agent not running" },
+  ]) {
+    const delivery = conv.messageDeliveryStatus([sentToReported], [role], "#team");
+    assert.equal(delivery?.phase, phase);
+    const summary = renderProjectActivity(work, [role], false, delivery);
+    assert.match(summary, new RegExp('class="activity-panel-line"><strong>[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
+  }
 
   // The request overview dates the Architect's last report as Activity does,
   // on a laptop and in the phone summary.

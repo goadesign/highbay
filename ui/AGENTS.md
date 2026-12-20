@@ -178,6 +178,12 @@ happening, whether they need to do anything, and what they can do if they want t
     CSS keyframes, while capturing desktop/phone filmstrips in light and dark
     themes. Review blocks on any violation.
 
+To run one scenario with `TestUXScenariosInBrowser`, unset
+`HIGHBAY_UX_SCENARIO_GROUP` and set `HIGHBAY_UX_SCENARIOS` to its name. Use
+`.github/scripts/go-test.sh` or set `HIGHBAY_UX_BUILD_CACHE` to the absolute path
+from `go env GOCACHE`. The Go subtest filter applies after the browser driver
+has already run the configured scenarios.
+
 To review the real UI interactively without LLMs or Docker, run:
 `go run ./internal/uxplayer/cmd/uxpreview --scenario <name> --open`
 (`build-turn-pause`, `verify-repair-recovery`, `identity-wake-spoof`,

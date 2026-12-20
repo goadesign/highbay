@@ -327,7 +327,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     summaryRows[0].id === "project" && address.kind !== "project";
   const summaryOnly = first !== undefined && summaryRows.length === 1 && titleShown &&
     summaryRole !== undefined &&
-    summaryRole.title === first.row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === first.row.detail &&
+    summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail &&
     !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 
   return <>
@@ -447,8 +447,6 @@ function describeAgent(
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
-  // A saved report shown as history names its own time and step.
-  const history = agentReportHistoryLine(state, subject, props.changes, serviceTitles);
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" && role.state === "ended"
       ? "Stopped before opening your request"
@@ -476,17 +474,26 @@ function describeAgent(
     ? { ...recovery, compact: { verb: "Restart", subject: name } }
     : recovery ?? action;
 
-  // A browser send can report immediate delivery before the next workspace read.
-  const receipt = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
-    waking: { summary: "Message sent", detail: "Message sent · Starting…" },
-    unread: { summary: "Message unread", detail: "Message sent · Waiting to be read" },
-    read_unknown: { summary: "No read receipt", detail: "Message sent · Read status unknown" },
-    offline: { summary: "Project channel offline", detail: "Message sent · Project channel offline" },
-    blocked: { summary: "Message sent", detail: "Message sent" },
-    working: { summary: "Message sent", detail: "Message sent" },
-    read: undefined,
-  }[delivery.phase] : undefined;
-  const sent = receipt?.detail;
+  // Only the collapsed row carries the message receipt. A stopped role or
+  // a role that needs the person keeps its own reason and recovery action.
+  let receipt: string | undefined;
+  if ((tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent) {
+    switch (delivery.phase) {
+      case "waking":
+      case "blocked":
+        receipt = "Message sent";
+        break;
+      case "unread":
+        receipt = "Message unread";
+        break;
+      case "read_unknown":
+        receipt = "No read receipt";
+        break;
+      case "offline":
+        receipt = delivery.agent.availability === "stopped" ? "Agent not running" : "No read receipt";
+        break;
+    }
+  }
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
@@ -507,10 +514,9 @@ function describeAgent(
   };
   const draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
   const roleView: ActivityPanelRole = {
-    handle: role.handle, title: name, status: tone, delivery: sent,
+    handle: role.handle, title: name, status: tone,
     summary: state.type === "idle" && role.milestones?.length ? undefined : detail,
-    // History stays beside a delivery line, which takes the summary's place.
-    stateDetail: state.type === "stopped" || state.type === "reported" && sent !== undefined ? history : pendingStep,
+    stateDetail: state.type === "stopped" ? agentReportHistoryLine(state, subject, props.changes, serviceTitles) : pendingStep,
     checklistStatus, steps, milestones: role.milestones, message,
     working: tone === "working",
     error: startError ?? restartError,
@@ -523,7 +529,7 @@ function describeAgent(
   return {
     row: {
       title: name,
-      detail: firstTurnRecovery ? needsYouLabel : receipt?.summary ?? (tone === "working" ? step?.title ?? detail : detail),
+      detail: firstTurnRecovery ? needsYouLabel : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
       tone, count: step?.count, action: shelfAction,
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,

@@ -4772,7 +4772,7 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
   if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(action)}))`)).timed_out) {
     throw new Error("answer-receipt: the completed Skeptic card did not offer its channel post");
   }
-  const widths = captureDir ? viewports : [viewports[0], viewports.find(view => view.width <= 600)].filter(Boolean);
+  const widths = captureDir ? viewports : viewports.filter(({ name }) => ["wide", "laptop", "phone"].includes(name));
   for (const viewport of widths) {
     for (const theme of captureDir ? themes : [themes[0]]) {
       await setViewportAndTheme(tab, viewport, theme);
