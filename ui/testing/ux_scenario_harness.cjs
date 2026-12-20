@@ -602,13 +602,21 @@ async function collectMetrics(tab) {
 
       // Visible failure notices or verification-failed banners.
       const bodyText = clean(document.body ? document.body.innerText : "");
+      const failedAttemptSelector = ".build-attempt-card[data-tone='failed']";
+      const failedAttempts = Array.from(document.querySelectorAll(failedAttemptSelector)).filter(visible).map(card => {
+        const title = card.querySelector(".build-attempt-title");
+        const reasons = Array.from(card.querySelectorAll(".build-failure-list li > span:first-child"))
+          .filter(visible).map(item => clean(item.textContent)).filter(Boolean);
+        return { title: visible(title) ? clean(title.textContent) : "", reasons };
+      });
       const failureNotices = Array.from(
         document.querySelectorAll("[role='alert'], .ui-alert, .build-worker-card, .stage-banner, h1, h2, h3, p")
       )
-        .filter(visible)
-        .map((el) => clean(el.textContent))
-        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|scenarios? failed|unavailable|not running/i.test(t) && t.length <= 240);
-      const uniqueFailures = Array.from(new Set(failureNotices)).slice(0, 12);
+        .filter(el => visible(el) && !el.closest(failedAttemptSelector))
+        .map(el => clean(el.textContent))
+        .filter(text => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|scenarios? failed|unavailable|not running/i.test(text) &&
+          text.length <= 240);
+      const uniqueFailures = Array.from(new Set([...failedAttempts.flatMap(attempt => attempt.reasons), ...failureNotices])).slice(0, 12);
 
       // Ticking 1-second stopwatch patterns inside active status chrome.
       const statusEls = Array.from(
@@ -771,6 +779,7 @@ async function collectMetrics(tab) {
         recovery_button: Array.from(document.querySelectorAll("main button")).filter(visible)
           .map((button) => clean(button.textContent)).find((label) => /^(Start the agents|Restart Builder)$/i.test(label)) || "",
         checklists_by_worker: checklistsByWorker,
+        failed_attempts: failedAttempts,
         failure_notices: uniqueFailures,
         delivery_status: clean(Array.from(document.querySelectorAll(".delivery-status, .workspace-activity-panel .activity-panel-line"))
           .find(visible)?.textContent),
@@ -4055,6 +4064,13 @@ function sameAnchors(before, after, label) {
   });
 }
 
+// hasSavedRepairEvidence checks that the held repair's diagnostic is visible
+// in the failed attempt that produced it.
+function hasSavedRepairEvidence(metrics) {
+  return metrics.failed_attempts.some(attempt => attempt.title.includes("Run #1") &&
+    attempt.reasons.some(reason => reason.includes('"Available"') && reason.includes('"Awaiting confirmation"')));
+}
+
 // checkMobileBuildHeader checks each production heading with the largest action
 // group, an empty action row, and a Paused badge in the real page's styles.
 // The title always has space for two lines as the system font varies.
@@ -6417,6 +6433,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       sawFailureBeforePass &&
       !/pass|complete|merged|validate/i.test(String(currentState.step_name || "")) &&
       metrics.failure_notices.length === 0;
+    if (scenarioName === "verify-repair-recovery" &&
+        ["repair-assignment-read", "repair-in-progress", "repair-workers-idle"].includes(currentState.step_name)) {
+      if (!hasSavedRepairEvidence(metrics)) {
+        throw new Error(`verify-repair-recovery: the saved run and its diagnostic must stay visible during ${currentState.step_name}`);
+      }
+    }
 
     prevWorkers = metrics.checklists_by_worker || {};
 
@@ -7059,6 +7081,26 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const [repairAttemptAfter] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
       sameAnchors(repairAttemptBefore, repairAttemptAfter, "The saved Verify failure");
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
+      // Hide only the diagnostic, leaving both the card and failed Verify row
+      // in place. The same transition check must reject that visible loss.
+      const repairReasons = `document.querySelector(${JSON.stringify(repairAttempt + " .build-failure-list")})`;
+      const visibility = await evaluate(tab, `(() => {
+        const reasons = ${repairReasons};
+        const previous = reasons.style.visibility;
+        reasons.style.visibility = "hidden";
+        return previous;
+      })()`);
+      try {
+        const obscured = await collectMetrics(tab);
+        if (!obscured.build_stage_rows.some(row => row.stage === "verify" && row.status === "failed") ||
+            !obscured.failed_attempts.some(attempt => attempt.title.includes("Run #1")) ||
+            hasSavedRepairEvidence(obscured)) {
+          throw new Error("the repair visibility check must reject a hidden diagnostic even with the failed row and run title visible");
+        }
+      } finally {
+        await evaluate(tab, `(${repairReasons}).style.visibility = ${JSON.stringify(visibility)}`);
+        await waitForPaint(tab);
+      }
     }
 
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-workers-idle") {
