@@ -33,6 +33,29 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 	beside := func(checkout isolatedWorktree, name string) string {
 		return filepath.Join(filepath.Dir(checkout.Directory), name)
 	}
+	// stopsAt runs a Git command in dir that is expected to stop part way,
+	// as a rebase does at a failing --exec step.
+	stopsAt := func(t *testing.T, dir string, args ...string) {
+		t.Helper()
+		out, err := inPlaceTestGit(t.Context(), dir, args...).CombinedOutput()
+		require.Error(t, err, "%s", out)
+	}
+	// forcedCopy checks the private branch out a second time beside the
+	// copy, which Git allows only with --force.
+	forcedCopy := func(t *testing.T, checkout isolatedWorktree) string {
+		t.Helper()
+		other := beside(checkout, "other")
+		adoptionTestGit(t, checkout.Repo, "worktree", "add", "--quiet", "--force", "--", other, checkout.Branch)
+		return other
+	}
+	// detachedCopy adds a working copy beside the copy with a detached HEAD
+	// at commit.
+	detachedCopy := func(t *testing.T, checkout isolatedWorktree, name, commit string) string {
+		t.Helper()
+		dir := beside(checkout, name)
+		adoptionTestGit(t, checkout.Repo, "worktree", "add", "--quiet", "--detach", "--", dir, commit)
+		return dir
+	}
 	for _, tc := range []struct {
 		name string
 		// arrange changes the merged checkout before the cleanup runs.
@@ -45,9 +68,14 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 		notice string
 		// failed is the span's recorded error, "" when nothing failed.
 		failed string
+		// named is the folder beside the copy that the notice names on its
+		// last line, "" when the notice names no folder.
+		named string
 		// elsewhere names the folder beside the copy where arrange checks
-		// out the branch; the cleanup leaves that checkout on the branch.
+		// out the branch; after resume runs there, it has the branch
+		// checked out at the landed commit.
 		elsewhere string
+		resume    []string
 	}{
 		{name: "a clean copy is removed with its branch", outcome: "removed"},
 		{
@@ -97,8 +125,92 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
 				adoptionTestGit(t, checkout.Repo, "worktree", "add", "--quiet", "--force", "--", beside(checkout, "other"), checkout.Branch)
 			},
-			outcome: "kept_branch_in_use", keepsBranch: true, elsewhere: "other",
+			outcome: "kept_branch_in_use", keepsBranch: true, named: "other", elsewhere: "other",
 			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists has it checked out. " +
+				"Check that copy for work you want to keep.",
+		},
+		{
+			name: "a branch another working copy is rebasing is kept",
+			arrange: func(t *testing.T, checkout isolatedWorktree, base string) {
+				stopsAt(t, forcedCopy(t, checkout), "rebase", "--exec", "false", base)
+			},
+			outcome: "kept_branch_in_use", keepsBranch: true, named: "other",
+			elsewhere: "other", resume: []string{"rebase", "--continue"},
+			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists is in the middle of a " +
+				"rebase or bisect of it. Check that copy for work you want to keep.",
+		},
+		{
+			name: "a branch another working copy is bisecting is kept",
+			arrange: func(t *testing.T, checkout isolatedWorktree, base string) {
+				other := forcedCopy(t, checkout)
+				adoptionTestGit(t, other, "bisect", "start")
+				adoptionTestGit(t, other, "checkout", "--quiet", "--detach", base)
+			},
+			outcome: "kept_branch_in_use", keepsBranch: true, named: "other",
+			elsewhere: "other", resume: []string{"bisect", "reset"},
+			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists is in the middle of a " +
+				"rebase or bisect of it. Check that copy for work you want to keep.",
+		},
+		{
+			name: "ordinary detached working copies do not keep the branch",
+			arrange: func(t *testing.T, checkout isolatedWorktree, base string) {
+				// Sorting branches by signature would run this program.
+				signer := filepath.Join(filepath.Dir(checkout.Repo), "signer")
+				script := "#!/bin/sh\ntouch '" + signer + ".ran'\nexit 1\n"
+				require.NoError(t, os.WriteFile(signer, []byte(script), 0o700))
+				adoptionTestGit(t, checkout.Repo, "config", "gpg.program", signer)
+				adoptionTestGit(t, checkout.Repo, "config", "branch.sort", "signature")
+				t.Cleanup(func() { assert.NoFileExists(t, signer+".ran", "the check runs no configured program") })
+				// Git describes these as (no branch), (HEAD detached at
+				// highbay/fix-x) and (HEAD detached from main).
+				detachedCopy(t, checkout, "added", base)
+				adoptionTestGit(t, detachedCopy(t, checkout, "at", base), "checkout", "--quiet", "--detach", checkout.Branch)
+				from := detachedCopy(t, checkout, "from", base)
+				adoptionTestGit(t, from, "checkout", "--quiet", "--detach", "main")
+				// A signature header makes sorting by signature verify it.
+				signed := filepath.Join(filepath.Dir(checkout.Repo), "signed-commit")
+				require.NoError(t, os.WriteFile(signed, []byte("tree "+adoptionTestGit(t, from, "rev-parse", "HEAD^{tree}")+
+					"\nparent "+adoptionTestGit(t, from, "rev-parse", "HEAD")+
+					"\nauthor Highbay Test <author@example.com> 1700000000 +0000"+
+					"\ncommitter Highbay Test <author@example.com> 1700000000 +0000"+
+					"\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n Zm9v\n -----END PGP SIGNATURE-----\n\nTry something\n"), 0o600))
+				adoptionTestGit(t, from, "reset", "--quiet", "--hard", adoptionTestGit(t, from, "hash-object", "-t", "commit", "-w", signed))
+			},
+			outcome: "removed",
+		},
+		{
+			name: "a detached working copy rebasing its own commits keeps the branch unconfirmed",
+			arrange: func(t *testing.T, checkout isolatedWorktree, base string) {
+				stopsAt(t, detachedCopy(t, checkout, "other", "main"), "rebase", "--exec", "false", base)
+			},
+			outcome: "kept_branch_unconfirmed", keepsBranch: true, named: "other",
+			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists has no branch checked out, " +
+				"and Highbay could not confirm that a rebase or bisect there does not need the branch. " +
+				"Check that copy for work you want to keep.",
+		},
+		{
+			name: "a detached working copy whose folder is gone keeps the branch unconfirmed",
+			arrange: func(t *testing.T, checkout isolatedWorktree, base string) {
+				require.NoError(t, os.RemoveAll(detachedCopy(t, checkout, "other", base)))
+			},
+			outcome: "kept_branch_unconfirmed", keepsBranch: true, named: "other",
+			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists has no branch checked out, " +
+				"and Highbay could not confirm that a rebase or bisect there does not need the branch. " +
+				"Check that copy for work you want to keep.",
+		},
+		{
+			name: "a listed detached folder another repository now uses keeps the branch unconfirmed",
+			arrange: func(t *testing.T, checkout isolatedWorktree, base string) {
+				other := detachedCopy(t, checkout, "other", base)
+				require.NoError(t, os.RemoveAll(other))
+				require.NoError(t, os.Mkdir(other, 0o700))
+				adoptionTestGit(t, other, "init", "--quiet")
+				adoptionTestGit(t, other, "commit", "--quiet", "--allow-empty", "-m", "Unrelated")
+				adoptionTestGit(t, other, "checkout", "--quiet", "--detach")
+			},
+			outcome: "kept_branch_unconfirmed", keepsBranch: true, named: "other",
+			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists has no branch checked out, " +
+				"and Highbay could not confirm that a rebase or bisect there does not need the branch. " +
 				"Check that copy for work you want to keep.",
 		},
 		{
@@ -161,8 +273,8 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 				assert.True(t, strings.HasPrefix(notice, "Highbay kept this working copy and branch highbay/fix-x "), notice)
 				assert.Contains(t, notice, tc.notice)
 				assert.True(t, strings.HasSuffix(notice, "\n"+checkout.Directory), notice)
-			case tc.outcome == "kept_branch_in_use":
-				assert.Equal(t, tc.notice+"\n"+beside(checkout, tc.elsewhere), notice)
+			case tc.named != "":
+				assert.Equal(t, tc.notice+"\n"+beside(checkout, tc.named), notice)
 			default:
 				assert.Equal(t, tc.notice, notice)
 			}
@@ -194,6 +306,9 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 			}
 			if tc.elsewhere != "" {
 				other := beside(checkout, tc.elsewhere)
+				if len(tc.resume) > 0 {
+					adoptionTestGit(t, other, tc.resume...)
+				}
 				assert.Equal(t, "refs/heads/"+checkout.Branch, adoptionTestGit(t, other, "symbolic-ref", "HEAD"))
 				assert.Equal(t, string(commit), adoptionTestGit(t, other, "rev-parse", "HEAD"),
 					"the other checkout still has the landed commit")

@@ -40,10 +40,17 @@ type (
 		// may no longer exist.
 		path string
 		// branch is the full name of the branch checked out there, such as
-		// refs/heads/highbay/fix-3f2a, and "" for a detached HEAD.
+		// refs/heads/highbay/fix-3f2a, and "" for a detached HEAD or a bare
+		// repository.
 		branch string
+		// detached reports a working tree whose HEAD names a commit rather
+		// than a branch, as during a rebase or bisect.
+		detached bool
 		// locked reports a lock the repository holds on the working tree.
 		locked bool
+		// prunable reports a working tree Git would prune because its
+		// folder or Git link is gone.
+		prunable bool
 	}
 )
 
@@ -160,8 +167,13 @@ func listWorktrees(ctx context.Context, dir string) ([]listedWorktree, error) {
 			if branch, ok := strings.CutPrefix(field, "branch "); ok {
 				listed.branch = branch
 			}
-			if field == "locked" || strings.HasPrefix(field, "locked ") {
+			switch {
+			case field == "detached":
+				listed.detached = true
+			case field == "locked" || strings.HasPrefix(field, "locked "):
 				listed.locked = true
+			case field == "prunable" || strings.HasPrefix(field, "prunable "):
+				listed.prunable = true
 			}
 		}
 		worktrees = append(worktrees, listed)

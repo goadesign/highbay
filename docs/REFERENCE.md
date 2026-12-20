@@ -1570,12 +1570,19 @@ some tracked files (`assume-unchanged`, or `skip-worktree`, which a sparse
 checkout sets on every file outside it), or when the tracked file names fill
 more than 1 MiB, roughly 25,000 files with 40-character paths. It keeps only
 the branch, and `message` names it, when the worktree folder is already gone,
-such as after the worktree was moved or after an interruption, or when another
-worktree has the branch checked out. Highbay checks the worktree, and Git
-checks it again as it removes it, but neither check happens in the same step
-as the deletion: a file saved in the worktree after Git's check is deleted,
-and so is an ignored file saved after Highbay's. The merge succeeds either
-way.
+such as after the worktree was moved or after an interruption. After
+removing the worktree, it keeps the branch, and `message` names the other
+worktree, when another worktree may still use it: that worktree has the branch
+checked out, Git describes it as rebasing or bisecting the branch, or it has
+no branch checked out and Highbay cannot confirm an ordinary detached HEAD
+there, because Git describes a rebase or bisect of something else, which can
+be set to move the branch, or the worktree's folder is gone or belongs to
+another repository. Highbay reads the worktrees before it deletes the branch,
+so a checkout, rebase or bisect started in between is not covered. Highbay
+checks the worktree, and Git checks it again as it removes it, but neither
+check happens in the same step as the deletion: a file saved in the worktree
+after Git's check is deleted, and so is an ignored file saved after Highbay's.
+The merge succeeds either way.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 `unprocessable` (`422`), or `unavailable` (`503`).
 

@@ -219,10 +219,11 @@ func (w isolatedWorktree) inspect(ctx context.Context) error {
 // when the working copy holds files Git ignores, uncommitted or untracked
 // files, tracked files it could not check, or a lock, or when a check fails.
 // Without the copy's folder it keeps the branch, and after removing the copy
-// it keeps the branch when a working tree Git lists has it checked out. Its
-// result names what it kept and why. A kept working copy is an expected result: err reports only a failed
-// check or Git command, and its message holds no path or Git output. The
-// caller has already stopped the worker and applied the candidate.
+// it keeps the branch when a working tree Git lists has it checked out or may
+// still need it (see branchUser). Its result names what it kept and why. A
+// kept working copy is an expected result: err reports only a failed check or
+// Git command, and its message holds no path or Git output. The caller has
+// already stopped the worker and applied the candidate.
 func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (mergedCheckout, error) {
 	present, err := w.inspectLink(ctx)
 	if err != nil {
@@ -251,10 +252,10 @@ func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (me
 		if tip == "" {
 			return mergedCheckout{outcome: "removed"}, nil
 		}
-		// The copy may have moved to another folder, or Highbay removed it
-		// before an interruption. Git lists a working tree that is rebasing
-		// or bisecting the branch with a detached HEAD, so nothing Highbay
-		// can read proves that no working tree uses the branch.
+		// The copy may have moved to another folder, where it may still have
+		// the branch checked out, or Highbay removed it before an
+		// interruption. Highbay does not reconstruct which, so it keeps the
+		// branch.
 		return mergedCheckout{
 			outcome: "kept_branch_without_copy",
 			notice: fmt.Sprintf("Highbay kept branch %s because its working copy was already gone, so it could not "+
@@ -283,18 +284,16 @@ func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (me
 		return mergedCheckout{outcome: "removed"}, nil
 	}
 	// Deleting a branch that a working tree has checked out would leave that
-	// working tree on a branch with no commits. The listing is read before
-	// the deletion, so a checkout made in between is not covered.
-	holder, err := w.branchHolder(ctx)
+	// working tree on a branch with no commits, and deleting one a rebase or
+	// bisect started from leaves that operation unable to finish. The
+	// working trees are read before the deletion, so a checkout, rebase or
+	// bisect started in between is not covered.
+	kept, used, err := w.branchUser(ctx)
 	if err != nil {
 		return w.unconfirmed(false), &checkoutStepError{step: "check which working copies use the private branch", cause: err}
 	}
-	if holder != "" {
-		return mergedCheckout{
-			outcome: "kept_branch_in_use",
-			notice: fmt.Sprintf("Highbay kept branch %s because a working copy Git lists has it checked out. "+
-				"Check that copy for work you want to keep.\n%s", w.Branch, holder),
-		}, nil
+	if used {
+		return kept, nil
 	}
 	if err := w.deleteBranch(ctx, tip); err != nil {
 		return w.unconfirmed(false), &checkoutStepError{step: "delete the private branch", cause: err}
@@ -383,25 +382,138 @@ func (w isolatedWorktree) branchTip(ctx context.Context) (string, error) {
 	return old, nil
 }
 
-// branchHolder returns the folder of a working tree Git lists with the
-// private branch checked out, or "" when none has it. A folder Git still
-// lists after it was deleted counts, as it does for git branch -d. A working
-// tree in the middle of a rebase or bisect of the branch is listed with a
-// detached HEAD, so it does not count; Git refuses to start either on a
-// branch this copy has checked out, so only one started after the removal
-// is missed.
-func (w isolatedWorktree) branchHolder(ctx context.Context) (string, error) {
+// branchUser returns what the cleanup keeps when a working tree Git lists
+// uses the private branch or may still need it, and used false when every
+// listed working tree has another branch, is a bare repository, or has a
+// detached HEAD Git describes in an ordinary form (see ordinaryDetachedHead).
+//
+// Git lists a working tree in the middle of a rebase or bisect with a
+// detached HEAD, yet its git branch -d refuses the branch that operation
+// started from. A copy forced onto the branch with git worktree add --force
+// can start one without naming the branch, so the listing alone cannot clear
+// a detached working tree. For each one, branchUser asks git branch in that
+// working tree how Git describes its HEAD. It keeps the branch when Git
+// names a rebase or bisect of it, and also, as unconfirmed, when the working
+// tree's folder is gone, belongs to another repository, or Git describes
+// anything other than an ordinary detached HEAD: a rebase of another branch
+// can be set to move this one when it finishes. A read that fails is err.
+// A folder Git still lists after it was deleted counts, as it does for git
+// branch -d.
+func (w isolatedWorktree) branchUser(ctx context.Context) (mergedCheckout, bool, error) {
 	worktrees, err := listWorktrees(ctx, w.Repo)
 	if err != nil {
-		return "", err
+		return mergedCheckout{}, false, err
 	}
 	ref := "refs/heads/" + w.Branch
 	for _, listed := range worktrees {
 		if listed.branch == ref {
-			return listed.path, nil
+			return w.keptInUse("a working copy Git lists has it checked out", listed.path), true, nil
 		}
 	}
-	return "", nil
+	var commonDir string
+	for _, listed := range worktrees {
+		if !listed.detached {
+			continue
+		}
+		if listed.prunable {
+			return w.keptUnconfirmed(listed.path), true, nil
+		}
+		if commonDir == "" {
+			raw, err := runGitRead(ctx, w.Repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+			if err != nil {
+				return mergedCheckout{}, false, err
+			}
+			commonDir = strings.TrimSuffix(string(raw), "\n")
+		}
+		head, ours, err := detachedHead(ctx, commonDir, listed.path)
+		if err != nil {
+			return mergedCheckout{}, false, err
+		}
+		switch {
+		case ours && ordinaryDetachedHead(head):
+			continue
+		case ours && (head == "(no branch, rebasing "+w.Branch+")" ||
+			head == "(no branch, bisect started on "+w.Branch+")"):
+			use := "a working copy Git lists is in the middle of a rebase or bisect of it"
+			return w.keptInUse(use, listed.path), true, nil
+		default:
+			return w.keptUnconfirmed(listed.path), true, nil
+		}
+	}
+	return mergedCheckout{}, false, nil
+}
+
+// keptInUse reports the branch as kept because of use, a clause that
+// completes "because", and puts the folder of the working tree that uses it
+// on its own line.
+func (w isolatedWorktree) keptInUse(use, folder string) mergedCheckout {
+	return mergedCheckout{
+		outcome: "kept_branch_in_use",
+		notice: fmt.Sprintf("Highbay kept branch %s because %s. Check that copy for work you want to keep.\n%s",
+			w.Branch, use, folder),
+	}
+}
+
+// keptUnconfirmed reports the branch as kept because Highbay could not tell
+// whether the detached working tree Git lists at folder still needs it.
+func (w isolatedWorktree) keptUnconfirmed(folder string) mergedCheckout {
+	return mergedCheckout{
+		outcome: "kept_branch_unconfirmed",
+		notice: fmt.Sprintf("Highbay kept branch %s because a working copy Git lists has no branch checked out, "+
+			"and Highbay could not confirm that a rebase or bisect there does not need the branch. "+
+			"Check that copy for work you want to keep.\n%s", w.Branch, folder),
+	}
+}
+
+// detachedHead returns how git branch describes the HEAD of the working tree
+// whose top folder Git lists as dir, such as "(HEAD detached at 3f2a9c1)" or
+// "(no branch, rebasing highbay/fix-3f2a)", or "" when Git prints no single
+// current entry. ours is false when dir is not the top folder of a working
+// tree of the repository whose common Git folder is commonDir, as when
+// another repository now uses a folder Git still lists. Both reads use
+// runGitRead, so the description is Git's untranslated text.
+func detachedHead(ctx context.Context, commonDir, dir string) (head string, ours bool, err error) {
+	where, err := runGitRead(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel")
+	if err != nil {
+		return "", false, err
+	}
+	if string(where) != commonDir+"\n"+dir+"\n" {
+		return "", false, nil
+	}
+	// --points-at HEAD lists, besides the current entry, only the branches
+	// at the same commit. --no-sort drops a configured branch.sort, which
+	// could run a signature program to sort by signature.
+	entries, err := runGitRead(ctx, dir, "branch", "--list", "--points-at", "HEAD", "--no-color",
+		"--no-sort", "--sort=refname", "--format=%(HEAD)%(refname)")
+	if err != nil {
+		return "", true, err
+	}
+	var current []string
+	for entry := range strings.SplitSeq(string(entries), "\n") {
+		if described, ok := strings.CutPrefix(entry, "*"); ok {
+			current = append(current, described)
+		}
+	}
+	if len(current) != 1 {
+		return "", true, nil
+	}
+	return current[0], true, nil
+}
+
+// ordinaryDetachedHead reports whether head is one of the forms git branch
+// gives a detached HEAD while no rebase or bisect is in progress: "(no
+// branch)", "(HEAD detached at <name>)" or "(HEAD detached from <name>)".
+// Any other text, including a form a later Git introduces, is not ordinary.
+func ordinaryDetachedHead(head string) bool {
+	if head == "(no branch)" {
+		return true
+	}
+	for _, form := range []string{"(HEAD detached at ", "(HEAD detached from "} {
+		if name, ok := strings.CutPrefix(head, form); ok && len(name) > 1 && strings.HasSuffix(name, ")") {
+			return true
+		}
+	}
+	return false
 }
 
 // deleteBranch removes the private branch only if its tip still matches.
