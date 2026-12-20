@@ -11169,25 +11169,44 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     ...healthyBuilder, state: "idle", has_terminal: false,
     terminal_managed: false, availability: "stopped",
   };
+  const renderModelSettings = (roles) => renderToStaticMarkup(React.createElement(models.ModelsView, {
+    team: {
+      roles, saved_choices: { builder: preferredBuilder },
+      max_parallel_builders: 1,
+    },
+    options: {
+      agents: [{ client: "codex", program: "/bin/codex", title: "Codex",
+        models: [], launch_options_status: "reported", yolo_supported: false }],
+      build_roles: ["builder", "test_writer"], suggested_choices: {},
+    },
+    draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
+    actionFailure: ctrl.state.modelActionFailure, pendingAction: ctrl.state.pendingModelAction,
+    restartFailure: ctrl.state.restartFailure, refreshing: false, working: false,
+  }));
   const renderModels = (builder) => {
-    const html = renderToStaticMarkup(React.createElement(models.ModelsView, {
-      team: {
-        roles: [builder, crashedManagedBuilder], saved_choices: { builder: preferredBuilder },
-        max_parallel_builders: 1,
-      },
-      options: {
-        agents: [{ client: "codex", program: "/bin/codex", title: "Codex",
-          models: [], launch_options_status: "reported", yolo_supported: false }],
-        build_roles: ["builder", "test_writer"], suggested_choices: {},
-      },
-      draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
-      actionFailure: ctrl.state.modelActionFailure, pendingAction: ctrl.state.pendingModelAction,
-      restartFailure: ctrl.state.restartFailure, refreshing: false, working: false,
-    }));
+    const html = renderModelSettings([builder, crashedManagedBuilder]);
     // Associate each refusal with its visible retry row rather than matching
     // the order of strings anywhere in the dialog.
     return html.split('<div class="model-pending-line">').slice(1).map((line) => line.split("</div>")[0]);
   };
+  const modelStatuses = (html) => Array.from(html.matchAll(/<span class="model-status">([^<]+)<\/span>/g), (match) => match[1]);
+  const erroredModels = renderModelSettings([attachedErrorGuide, liveOscErrorBuilder]);
+  assert.ok(modelStatuses(erroredModels).includes("Reported an error · Your attached session"),
+    "Models shows the observed error alongside the attached Architect's session identity");
+  assert.ok(modelStatuses(erroredModels).includes("Reported an error"),
+    "the only live Builder reports its error instead of a running count");
+  assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
+    "an error on a completed assignment offers no recovery action in Models");
+  const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
+  const mixedModels = renderModelSettings([liveOscErrorBuilder, anotherRunningBuilder]);
+  assert.ok(modelStatuses(mixedModels).includes("1 running · 1 reported an error"),
+    "the count lists the other running Builder separately from the one reporting an error");
+  const attachedBuilder = {
+    ...anotherRunningBuilder, availability: "connected", terminal_managed: false, launched: undefined, attached_client: "codex",
+  };
+  assert.ok(modelStatuses(renderModelSettings([liveOscErrorBuilder, attachedBuilder]))
+    .includes("1 running · 1 reported an error · Includes your Codex session"),
+    "a good attached session retains its identity without obscuring the other Builder's error");
   ctrl.openModels({});
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([healthyBuilder], []);

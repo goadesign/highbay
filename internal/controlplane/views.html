@@ -124284,11 +124284,19 @@ fileError !== null || message !== null ? /* @__PURE__ */ (0, import_jsx_runtime7
 
 var import_jsx_runtime73 = __toESM(require_jsx_runtime());
 function roleStatusLabel(role, instances, roleAttention) {
-let attached = instances.find((instance) => instance.availability === "connected");
-if (attached !== void 0) {
-let client = formatRoleModelBadge(attached);
-return client === void 0 ? "Your attached session" : "Your ".concat(client, " session");
+let attached = instances.find((instance) => instance.availability === "connected"), attachedSession = attached === void 0 ? void 0 : "".concat(formatRoleModelBadge(attached) ?? "attached", " session"), observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) })), errors = observed.filter(({ chip }) => chip.tone === "error"), [firstError] = errors;
+if (firstError !== void 0) {
+if (role !== "builder" || instances.length === 1) {
+let label = firstError.chip.statusLabel;
+return attachedSession === void 0 ? label : "".concat(label, " \xB7 Your ").concat(attachedSession);
 }
+let running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length, labels = running === 0 ? [] : ["".concat(running, " running")], errorCounts = /* @__PURE__ */ new Map();
+for (let { chip } of errors)
+errorCounts.set(chip.statusLabel, (errorCounts.get(chip.statusLabel) ?? 0) + 1);
+for (let [label, count3] of errorCounts) labels.push("".concat(count3, " ").concat(label.toLowerCase()));
+return attachedSession !== void 0 && labels.push("Includes your ".concat(attachedSession)), labels.join(" \xB7 ");
+}
+if (attachedSession !== void 0) return "Your ".concat(attachedSession);
 if (instances.some((instance) => instance.availability === "unknown"))
 return "Status unavailable";
 if (role !== "builder")
@@ -124296,7 +124304,7 @@ return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
 let runningInstances = instances.filter((item) => agentIsRunning(item));
 if (runningInstances.length > 0)
 return runningInstances.length === 1 && runningInstances[0].state === "starting" ? "Starting\u2026" : "".concat(runningInstances.length, " running");
-let stopped = instances.find((item) => item.state === "error") ?? instances.find((item) => item.state === "ended");
+let stopped = instances.find((item) => item.state === "ended");
 return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 function ModelsView({

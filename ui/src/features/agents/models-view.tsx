@@ -44,15 +44,33 @@ interface ModelsViewProps {
   onLimit: (limit: number) => void;
 }
 
-// roleStatusLabel describes the role's observed terminal or activity.
+// roleStatusLabel keeps observed errors visible beside the attached-session
+// identity or the number of other Builders running.
 function roleStatusLabel(
   role: ConfigurableAgentRole, instances: readonly TeamRoleState[], roleAttention: RoleAttentionMap,
 ): string {
   const attached = instances.find((instance) => instance.availability === "connected");
-  if (attached !== undefined) {
-    const client = formatRoleModelBadge(attached);
-    return client === undefined ? "Your attached session" : `Your ${client} session`;
+  const attachedSession = attached === undefined ? undefined
+    : `${formatRoleModelBadge(attached) ?? "attached"} session`;
+  const observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) }));
+  const errors = observed.filter(({ chip }) => chip.tone === "error");
+  const [firstError] = errors;
+  if (firstError !== undefined) {
+    if (role !== "builder" || instances.length === 1) {
+      const label = firstError.chip.statusLabel;
+      return attachedSession === undefined ? label : `${label} · Your ${attachedSession}`;
+    }
+    const running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length;
+    const labels = running === 0 ? [] : [`${running} running`];
+    const errorCounts = new Map<string, number>();
+    for (const { chip } of errors) {
+      errorCounts.set(chip.statusLabel, (errorCounts.get(chip.statusLabel) ?? 0) + 1);
+    }
+    for (const [label, count] of errorCounts) labels.push(`${count} ${label.toLowerCase()}`);
+    if (attachedSession !== undefined) labels.push(`Includes your ${attachedSession}`);
+    return labels.join(" · ");
   }
+  if (attachedSession !== undefined) return `Your ${attachedSession}`;
   if (instances.some((instance) => instance.availability === "unknown")) {
     return "Status unavailable";
   }
@@ -66,7 +84,7 @@ function roleStatusLabel(
     }
     return `${runningInstances.length} running`;
   }
-  const stopped = instances.find((item) => item.state === "error") ?? instances.find((item) => item.state === "ended");
+  const stopped = instances.find((item) => item.state === "ended");
   return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 
