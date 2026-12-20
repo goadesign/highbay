@@ -946,7 +946,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         brief={selected.brief}
         draftScope={draftScope}
         request={request}
-        architectWork={guideWork === undefined ? undefined : <ArchitectWork work={guideWork} />}
+        guideWork={guideWork}
         designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
         workspaceAdoption={workspaceAdoption}
         testRepair={workspace.test_repair}

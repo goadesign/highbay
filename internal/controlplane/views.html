@@ -8828,6 +8828,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     box-shadow: var(--shadow-card);
     color: var(--muted);
   }
+  @media (max-width: 600px) {
+    .brief-delivery-status {
+      min-block-size: 2lh;
+    }
+  }
   .brief-original {
     padding: 14px 16px;
     border: 1px solid var(--border);
@@ -128205,11 +128210,56 @@ return { navigate, replaceAddress, onPopState };
 }
 
 var import_react57 = __toESM(require_react());
+
 var import_jsx_runtime84 = __toESM(require_jsx_runtime());
+function ArchitectWork({ work, showChecklist = !1, onMessage, onTerminal }) {
+let working = agentActivityIsWorking(work.state), steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
+return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("section", { className: "architect-work", "aria-label": "Architect activity", children: [
+/* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "architect-work-heading", children: [
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(RoleAvatar, { role: "guide" }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { children: "Architect" }),
+onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", disabled: onMessage.disabled, onClick: onMessage.open, children: "Message" })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { children: architectStep(work, showChecklist) }),
+showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(ProgressChecklist, { steps, milestones: work.role.milestones, label: "Architect checklist", animate: working }) : null,
+onTerminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "secondary", disabled: onTerminal.disabled, onClick: (event) => onTerminal.toggle(event.currentTarget), children: onTerminal.open ? "Close terminal" : "Open terminal" }) })
+] });
+}
+function ArchitectWorkSummary({ work }) {
+let { state, subject } = work;
+return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { className: "architect-work-summary", children: [
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("strong", { children: "Architect" }),
+state.type === "reported" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { children: agentReportLabel(state.value.last_report, subject) }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { children: agentReportStepLine(state.value.last_report) })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { children: currentStep(state.value) })
+] });
+}
+function architectStep({ state, subject }, checklist) {
+return state.type === "reported" ? agentReportHeading(state.value.last_report, subject, checklist) : currentStep(state.value);
+}
+function currentStep(report) {
+let step = agentReportStep(report);
+if (step.count !== void 0 && step.title !== void 0) return "".concat(step.title, " \xB7 ").concat(step.count);
+switch (report.status) {
+case "starting":
+return "Starting";
+case "reading":
+return "Reading your request";
+case "waiting_to_open":
+return "Your request is waiting to be opened";
+case "between_steps":
+return "Between steps";
+default:
+return step.title ?? "Working";
+}
+}
+
+var import_jsx_runtime85 = __toESM(require_jsx_runtime());
 function BriefView({
 brief,
 draftScope,
-architectWork,
+guideWork,
 designAddress,
 onNavigate,
 adoption,
@@ -128242,7 +128292,7 @@ onRefresh
 let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react57.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
 migration: check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"),
 commit: staleDelivery ? currentCommitShort : void 0
-}), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = brief.architect_read_at !== void 0 && !hasDesign && !waitingOnAdoption && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+}), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = brief.architect_read_at !== void 0 && !hasDesign && !waitingOnAdoption && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), showSend = showManualRetry || sending && !running && !architectStopped, underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 OriginalBrief,
 {
 brief,
@@ -128250,17 +128300,17 @@ stale: staleDelivery,
 repairView: underway !== void 0 || repairLeads,
 showHeading: blockedByTests || underway !== void 0 || repairLeads
 }
-), commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { className: "stage-subtitle", children: [
+), commitMoveNotice = staleDelivery && (!blockedByTests || underway !== void 0) && settledRepair === void 0 && check2 === void 0 && !migrationRestart && !migrationCheckoutChanged && !heldImportReview && delivery !== void 0 && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { className: "stage-subtitle", children: [
 "This request was saved for commit ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: shortCommit(delivery.commit) }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: shortCommit(delivery.commit) }),
 ", and the repository is now at",
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: currentCommitShort }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: currentCommitShort }),
 "."
-] }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || canStartSaved && (startingBaseline || notice !== void 0), requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "The Architect read this request. Start the Architect to continue." }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
-] }) : settledRepair !== void 0 ? null : architectWork ?? (commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !read) || landedMigrationReady && canStartSaved ? null : showSavedStatus ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "Your request is saved." }) : heldByMigration ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect." })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : "Your request");
+] }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || canStartSaved && (startingBaseline || notice !== void 0), commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !read), showDeliveryStatus = requestLeads && setupHeading === void 0 && !waitingOnAdoption && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open", architectReport = guideWork === void 0 || showDeliveryStatus && waitsToOpen ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ArchitectWork, { work: guideWork }), deliveryStatus = showSavedStatus ? "Your request is saved." : read ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved. Choose how to handle the existing service boundaries." : canStartSaved ? "Saved. Choose Start designing to send it to the Architect." : waitingOnAdoption ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", requestStatus = blockedByTests ? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "stage-subtitle", children: "The Architect read this request. Start the Architect to continue." }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
+] }) : settledRepair !== void 0 ? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || landedMigrationReady && canStartSaved || heldByMigration && !showSavedStatus ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "stage-subtitle", children: deliveryStatus })), heading = setupHeading ?? (repairLeads ? repairResult : canStartSaved ? importReview !== void 0 ? "Review existing service boundaries" : read && !staleDelivery ? "Your request" : staleDelivery ? "Repository moved to a newer commit" : needsServiceChoice(adoption) ? "Choose what Highbay should design" : "Ready to start design" : hasDesign ? direction !== void 0 ? "What the design covers" : "Your request" : direction !== void 0 ? "What the proposal will cover" : "Your request");
 function rowNoteFor(target) {
 return version2 === void 0 ? null : rowCorrection(activeNote, brief.change_id, version2, target);
 }
@@ -128270,7 +128320,7 @@ rowNoteFor(row.target) !== null ? onCancelNote() : revision !== void 0 && onCorr
 function renderCorrectionBox(target) {
 let current = rowNoteFor(target);
 if (current !== null)
-return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+return /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 RowRequest,
 {
 words: current.words,
@@ -128284,51 +128334,52 @@ onSend: onSendNote
 }
 );
 }
-return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(WorkspaceStage, { layout: requestLeads ? "solo" : "split", view: "brief", children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(StageLead, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h1", { children: heading }),
-repairLeads && settledRepair?.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { className: "stage-subtitle", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(WorkspaceStage, { layout: requestLeads ? "solo" : "split", view: "brief", children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(StageLead, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h1", { children: heading }),
+showDeliveryStatus ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "stage-subtitle brief-delivery-status", children: deliveryStatus }) : null,
+repairLeads && settledRepair?.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { className: "stage-subtitle", children: [
 "On branch ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: settledRepair.target_branch }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: settledRepair.target_branch }),
 "."
 ] }) : null,
-requestLeads && setupHeading === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
+requestLeads && setupHeading === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 original,
 requestStatus
 ] }) : null,
-requestLeads && adoption?.repository.class === "new" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "The Architect adds the starter files after opening your request." }) : null,
+requestLeads && adoption?.repository.class === "new" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "stage-subtitle", children: "The Architect adds the starter files after opening your request." }) : null,
 commitMoveNotice,
-check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { role: "alert", className: "workspace-error", children: check2.import_check_failure.message }),
-check2?.dependency_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { role: "alert", className: "workspace-error", children: check2.dependency_check_failure }),
-check2 !== void 0 && !canStartSaved ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
+check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { role: "alert", className: "workspace-error", children: check2.import_check_failure.message }),
+check2?.dependency_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { role: "alert", className: "workspace-error", children: check2.dependency_check_failure }),
+check2 !== void 0 && !canStartSaved ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
 waitingOnAdoption && !canStartSaved ? adoptionPanel : null,
-requestLeads && setupHeading !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
+requestLeads && setupHeading !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 original,
 requestStatus
 ] }) : null,
-blockedByTests && direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("div", { className: "brief-request-jump", children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", onClick: () => document.getElementById("highbay-saved-repair-request")?.focus(), children: "Read your submitted request" }) }) : null,
-canStartSaved && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "brief-delivery", children: [
-migrationRestart ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { children: [
+blockedByTests && direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "brief-request-jump", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(LinkButton, { variant: "text", onClick: () => document.getElementById("highbay-saved-repair-request")?.focus(), children: "Read your submitted request" }) }) : null,
+canStartSaved && currentCommitShort !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "brief-delivery", children: [
+migrationRestart ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { children: [
 "Baseline tests now pass on commit ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: currentCommitShort }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: currentCommitShort }),
 ". Your original words and files stay saved while Highbay migrates the existing behavior first."
-] }) : landedMigrationReady ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { children: [
+] }) : landedMigrationReady ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { children: [
 "Branch ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: migration.target_branch }),
-currentCommit === delivery?.commit ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: migration.target_branch }),
+currentCommit === delivery?.commit ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 " \xB7 Ready at ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: currentCommitShort })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: currentCommitShort })
 ] })
-] }) : postMigrationReady ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { children: [
+] }) : postMigrationReady ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { children: [
 "Tests passed on commit ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: currentCommitShort }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: currentCommitShort }),
 " with no service boundary exceptions left. Start designing your saved request now."
 ] }) : null,
 savedStrategySelector,
 savedServiceSelector,
-notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "brief-submit-note", id: noticeID, children: notice }),
-importReview ?? (check2?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "adoption-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+notice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "brief-submit-note", id: noticeID, children: notice }),
+importReview ?? (check2?.next_action === "retry_service_imports" && !heldByMigration && onRefresh !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "adoption-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 Button,
 {
 variant: "primary",
@@ -128338,8 +128389,8 @@ onClick: onStartSaved,
 children: startingSaved ? migrationRestart ? "Restarting\u2026" : "Starting\u2026" : startSavedLabel
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Button, { variant: "ghost", disabled: disabled || startingSaved, onClick: onRefresh, children: "Check again" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Button, { variant: "ghost", disabled: disabled || startingSaved, onClick: onRefresh, children: "Check again" })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 Button,
 {
 variant: "primary",
@@ -128349,11 +128400,11 @@ onClick: onStartSaved,
 children: startingSaved ? migrationRestart ? "Restarting\u2026" : "Starting\u2026" : startSavedLabel
 }
 )),
-landedMigrationReady && migration.migration_change_id !== void 0 && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(WorkspaceLink, { variant: "quiet", address: { kind: "change", id: migration.migration_change_id }, onNavigate, children: "Open migration" }) : null,
-startSavedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "workspace-error", role: "alert", children: startSavedMessage }) : null
+landedMigrationReady && migration.migration_change_id !== void 0 && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(WorkspaceLink, { variant: "quiet", address: { kind: "change", id: migration.migration_change_id }, onNavigate, children: "Open migration" }) : null,
+startSavedMessage !== null ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "workspace-error", role: "alert", children: startSavedMessage }) : null
 ] }) : null,
 waitingOnAdoption && canStartSaved ? adoptionPanel : null,
-showEarlierBaseline ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+showEarlierBaseline ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 LinkButton,
 {
 variant: "text",
@@ -128362,16 +128413,16 @@ onClick: (event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseli
 children: "View earlier test results"
 }
 ) : null,
-hasDesign && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress, onNavigate, children: [
+hasDesign && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress, onNavigate, children: [
 "Open design ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Icon, { name: "arrow" })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Icon, { name: "arrow" })
 ] }) }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID: brief.change_id, current: version2 }, brief.change_id),
-direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
-setupHeading === void 0 && !canStartSaved ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { children: "What the proposal will cover" }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "Correct anything that misses what you meant." }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(Ledger, { label: "System scope and outcomes", children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID: brief.change_id, current: version2 }, brief.change_id),
+direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
+setupHeading === void 0 && !canStartSaved ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "What the proposal will cover" }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "stage-subtitle", children: "Correct anything that misses what you meant." }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(Ledger, { label: "System scope and outcomes", children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 LedgerRow,
 {
 correction: {
@@ -128381,10 +128432,10 @@ disabled,
 onClick: () => toggleCorrection({ target: ["scope"], subject: direction.system_scope })
 },
 request: renderCorrectionBox(["scope"]),
-children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("strong", { children: direction.system_scope })
+children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("strong", { children: direction.system_scope })
 }
 ),
-direction.outcomes.map((outcome, index2) => /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+direction.outcomes.map((outcome, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 LedgerRow,
 {
 index: index2 + 1,
@@ -128401,19 +128452,19 @@ index2
 ))
 ] })
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(BriefSources, { sources: direction?.source_reads }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(BriefSources, { sources: direction?.source_reads }),
 !showEarlierRepair && repairLeads && settledRepair?.state === "merged" ? originalRepairEvidence : null,
-showEarlierRepair ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("section", { "aria-label": "Earlier repair", children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { children: "Earlier repair" }),
-showRepairHistory ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { className: "stage-subtitle", children: [
+showEarlierRepair ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("section", { "aria-label": "Earlier repair", children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "Earlier repair" }),
+showRepairHistory ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { className: "stage-subtitle", children: [
 repairResult,
-settledRepair.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
+settledRepair.state === "merged" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
 " on branch ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: settledRepair.target_branch })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: settledRepair.target_branch })
 ] }) : null,
 "."
 ] }) : null,
-earlierStartingCheck === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+earlierStartingCheck === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 LinkButton,
 {
 variant: "text",
@@ -128424,13 +128475,13 @@ children: "View starting test results"
 ),
 settledRepair?.state === "merged" ? originalRepairEvidence : null
 ] }) : null,
-showManualRetry || sending && !running && !architectStopped ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "brief-delivery", children: [
-offline ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("p", { children: [
+showSend ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "brief-delivery", children: [
+offline ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { children: [
 "Run ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: "highbay up" }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: "highbay up" }),
 " in your terminal, then send your request to the Architect."
-] }) : heldByMigration && migration.state === "retry_architect" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { children: "Highbay could not confirm that the Architect received the migration notice." }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+] }) : heldByMigration && migration.state === "retry_architect" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: "Highbay could not confirm that the Architect received the migration notice." }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 Button,
 {
 variant: "primary",
@@ -128439,10 +128490,10 @@ onClick: onSend,
 children: sending ? "Sending\u2026" : "Send to Architect"
 }
 ),
-message !== null ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "workspace-error", role: "alert", children: message }) : null
+message !== null ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { className: "workspace-error", role: "alert", children: message }) : null
 ] }) : null
 ] }),
-requestLeads ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(StageRail, { title: blockedByTests || underway !== void 0 ? void 0 : "Your request", label: "Submitted request", children: [
+requestLeads ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(StageRail, { title: blockedByTests || underway !== void 0 ? void 0 : "Your request", label: "Submitted request", children: [
 original,
 requestStatus
 ] })
@@ -128450,97 +128501,53 @@ requestStatus
 }
 function OriginalBrief({ brief, stale, repairView = !1, showHeading = repairView }) {
 let delivery = brief.delivery, kept = stale ? void 0 : delivery?.kept_service_imports;
-return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("section", { className: "brief-original", "aria-label": "Submitted request", children: [
-showHeading ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { id: "highbay-saved-repair-request", "data-change-id": brief.change_id, tabIndex: -1, children: "Your request" }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { children: brief.brief }),
-brief.attachments.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("ul", { className: "brief-files", "aria-label": "Submitted files", children: brief.attachments.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("span", { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("section", { className: "brief-original", "aria-label": "Submitted request", children: [
+showHeading ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { id: "highbay-saved-repair-request", "data-change-id": brief.change_id, tabIndex: -1, children: "Your request" }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: brief.brief }),
+brief.attachments.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("ul", { className: "brief-files", "aria-label": "Submitted files", children: brief.attachments.map((file2, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("span", { children: [
 file2.name,
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("small", { children: formatBytes(file2.size_bytes) })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("small", { children: formatBytes(file2.size_bytes) })
 ] }) }, "".concat(index2, "-").concat(file2.name))) }) : null,
-delivery !== void 0 && (!repairView || delivery.strategy === "migrate_first" || kept !== void 0 || delivery.service !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "brief-scope", children: [
-repairView ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("span", { children: [
+delivery !== void 0 && (!repairView || delivery.strategy === "migrate_first" || kept !== void 0 || delivery.service !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "brief-scope", children: [
+repairView ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("span", { children: [
 "Commit ",
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: shortCommit(delivery.commit) })
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: shortCommit(delivery.commit) })
 ] }),
-delivery.strategy === "migrate_first" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { children: "Separate migration first" }) : null,
-kept === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("span", { children: [
+delivery.strategy === "migrate_first" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("span", { children: "Separate migration first" }) : null,
+kept === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("span", { children: [
 kept,
 " boundary ",
 kept === 1 ? "exception" : "exceptions",
 " kept at last review"
 ] }),
-delivery.service?.type === "existing" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("span", { children: [
+delivery.service?.type === "existing" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("span", { children: [
 "Adopting ",
-delivery.service.value.package_dir === "." ? "the module root" : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: delivery.service.value.package_dir })
-] }) : delivery.service?.type === "new_service" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { children: "Adding a new service" }) : null
+delivery.service.value.package_dir === "." ? "the module root" : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: delivery.service.value.package_dir })
+] }) : delivery.service?.type === "new_service" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("span", { children: "Adding a new service" }) : null
 ] }) : null
 ] });
 }
 function BriefSources({ sources }) {
 let [open2, setOpen] = (0, import_react57.useState)(!1);
-return sources === void 0 || sources.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", onClick: () => setOpen(!0), children: "Where the Architect looked" }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+return sources === void 0 || sources.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(LinkButton, { variant: "text", onClick: () => setOpen(!0), children: "Where the Architect looked" }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 ModalDialog,
 {
 id: "workspace-private-source-reads",
 open: open2,
 title: "Sources the Architect read",
 onClose: () => setOpen(!1),
-children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Ledger, { label: "Sources read for this request", children: sources.map((source, index2) => /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(LedgerRow, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("strong", { children: source.label }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { children: source.observed }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("code", { children: source.locator }) }),
-source.read_at === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("time", { dateTime: source.read_at, children: formatShortDateTime(source.read_at) })
+children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Ledger, { label: "Sources read for this request", children: sources.map((source, index2) => /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(LedgerRow, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("strong", { children: source.label }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: source.observed }),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("code", { children: source.locator }) }),
+source.read_at === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("time", { dateTime: source.read_at, children: formatShortDateTime(source.read_at) })
 ] }, index2)) })
 }
 )
 ] });
-}
-
-var import_jsx_runtime85 = __toESM(require_jsx_runtime());
-function ArchitectWork({ work, showChecklist = !1, onMessage, onTerminal }) {
-let working = agentActivityIsWorking(work.state), steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
-return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("section", { className: "architect-work", "aria-label": "Architect activity", children: [
-/* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("div", { className: "architect-work-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(RoleAvatar, { role: "guide" }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("h2", { children: "Architect" }),
-onMessage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Button, { variant: "secondary", disabled: onMessage.disabled, onClick: onMessage.open, children: "Message" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { children: architectStep(work, showChecklist) }),
-showChecklist ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ProgressChecklist, { steps, milestones: work.role.milestones, label: "Architect checklist", animate: working }) : null,
-onTerminal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(Button, { variant: "secondary", disabled: onTerminal.disabled, onClick: (event) => onTerminal.toggle(event.currentTarget), children: onTerminal.open ? "Close terminal" : "Open terminal" }) })
-] });
-}
-function ArchitectWorkSummary({ work }) {
-let { state, subject } = work;
-return /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("p", { className: "architect-work-summary", children: [
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("strong", { children: "Architect" }),
-state.type === "reported" ? /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("span", { children: agentReportLabel(state.value.last_report, subject) }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)("span", { children: agentReportStepLine(state.value.last_report) })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("span", { children: currentStep(state.value) })
-] });
-}
-function architectStep({ state, subject }, checklist) {
-return state.type === "reported" ? agentReportHeading(state.value.last_report, subject, checklist) : currentStep(state.value);
-}
-function currentStep(report) {
-let step = agentReportStep(report);
-if (step.count !== void 0 && step.title !== void 0) return "".concat(step.title, " \xB7 ").concat(step.count);
-switch (report.status) {
-case "starting":
-return "Starting";
-case "reading":
-return "Reading your request";
-case "waiting_to_open":
-return "Your request is waiting to be opened";
-case "between_steps":
-return "Between steps";
-default:
-return step.title ?? "Working";
-}
 }
 
 var import_react58 = __toESM(require_react());
@@ -131520,7 +131527,7 @@ children: "View earlier test results"
 function WorkspaceBriefStage({
 brief,
 draftScope,
-architectWork,
+guideWork,
 designAddress,
 workspaceAdoption,
 testRepair,
@@ -131583,7 +131590,7 @@ BriefView,
 {
 draftScope,
 brief,
-architectWork,
+guideWork,
 designAddress,
 onNavigate,
 adoption: workspaceAdoption,
@@ -133711,7 +133718,7 @@ WorkspaceBriefStage,
 brief: selected.brief,
 draftScope,
 request,
-architectWork: guideWork === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(ArchitectWork, { work: guideWork }),
+guideWork,
 designAddress: designRevision === void 0 ? void 0 : { kind: "change", id: changeID, proposal: { revision: designRevision } },
 workspaceAdoption,
 testRepair: workspace.test_repair,

@@ -1400,7 +1400,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     brief: sentBrief,
   }));
   assert.match(sentHtml, /<h1>Your request<\/h1>/);
-  assert.match(sentHtml, /Sent to the Architect\. It hasn’t been opened yet\./);
+  assert.match(sentHtml, /class="stage-subtitle brief-delivery-status">Sent to the Architect\. It hasn’t been opened yet\.<\/p><section class="brief-original"/);
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
@@ -1412,9 +1412,13 @@ test("Discover views derive manual actions strictly from server brief.action and
       repository: { ...passingAdoption.repository, class: "goa_golden_path" },
       next_action: "prepare_service_imports",
     },
-    architectWork: React.createElement("p", { className: "architect-work" }, "Trace how reservations expire"),
+    guideWork: {
+      role: { role: "guide", handle: "guide-1" },
+      subject: { type: "change", value: sentBrief.change_id },
+      state: agentActivityFixture("guide-1", "working", [], "Trace how reservations expire").actor.value.state,
+    },
   }));
-  assert.match(attachedHtml, /class="architect-work">Trace how reservations expire/);
+  assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire</);
   assert.match(attachedHtml, /your file and network access[\s\S]*>Start designing</);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,

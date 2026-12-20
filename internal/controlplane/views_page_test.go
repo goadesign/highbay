@@ -1126,7 +1126,10 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	guide := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
 	const changeID = "receipts"
-	saveBriefFixture(t, cp, pageOwner, changeID, "Route delivery receipts.")
+	requestWords := "Route delivery receipts." + strings.Repeat(
+		"\n\nWarehouse staff can check each carrier, parcel number, arrival window, and any exception.", 30,
+	)
+	saveBriefFixture(t, cp, pageOwner, changeID, requestWords)
 
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions = []*genhighbay.StudioDecision{{
@@ -1166,9 +1169,11 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 	cp.storyRefreshMu.Unlock()
 
 	ps := startPageServer(t, cp)
-	ps.act("record-outcomes", func() {
+	ps.act("open-brief", func() {
 		_, readErr := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
 		assert.NoError(t, readErr)
+	})
+	ps.act("record-outcomes", func() {
 		_, outErr := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
 			ChangeID: changeID,
 			Direction: &genhighbay.BriefDesignDirection{
@@ -1205,6 +1210,20 @@ expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to A
 const discoverSearch = new URL(discover.href).search;
 const request = await openPage(origin, { storage: page.win.localStorage, search: discoverSearch });
 await until(() => request.text("main h1") === "Your request", "the explicit Discover link did not reopen the request");
+const canonicalWords = page.$(".brief-original");
+const discoverWords = request.$(".brief-original");
+expect(discoverWords.textContent === canonicalWords.textContent, "both addresses must show the same long request");
+for (const view of [page, request]) {
+  expect(view.text(".brief-delivery-status") === "Saved. Waiting to reach the Architect." &&
+    view.$(".brief-delivery-status").nextElementSibling === view.$(".brief-original"),
+    "the saved status must appear before the submitted words on both addresses");
+}
+await control(origin, "act", { key: "open-brief" });
+for (const [view, original] of [[page, canonicalWords], [request, discoverWords]]) {
+  await until(() => view.text(".brief-delivery-status") === "The Architect read this request.",
+    "the delivered status did not update where the person began reading");
+  expect(view.$(".brief-original") === original, "the first read replaced the submitted words");
+}
 
 await control(origin, "act", { key: "record-outcomes" });
 await until(() => page.text("main h1") === "What the proposal will cover", "the recorded outcomes did not appear");

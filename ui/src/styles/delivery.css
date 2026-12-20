@@ -94,6 +94,11 @@
   color: var(--muted);
 }
 
+/* The sent sentence wraps on phones. Keep the words in place when the Architect reads it. */
+@media (max-width: 600px) {
+  .brief-delivery-status { min-block-size: 2lh; }
+}
+
 .brief-original {
   padding: 14px 16px;
   border: 1px solid var(--border);
