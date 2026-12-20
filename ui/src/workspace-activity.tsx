@@ -477,15 +477,16 @@ function describeAgent(
     : recovery ?? action;
 
   // A browser send can report immediate delivery before the next workspace read.
-  const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
-    waking: "Sent · Starting…",
-    unread: "Sent · Waiting to be read",
-    read_unknown: "Sent · Read status unavailable",
-    offline: "Sent · Project channel is offline",
-    blocked: "Sent · Waiting to be read",
-    working: "Sent · Waiting to be read",
+  const deliveryStatus = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
+    waking: "Starting…",
+    unread: "Waiting to be read",
+    read_unknown: "Read status unknown",
+    offline: "Project channel offline",
+    blocked: "Waiting to be read",
+    working: "Waiting to be read",
     read: undefined,
   }[delivery.phase] : undefined;
+  const sent = deliveryStatus === undefined ? undefined : `Message sent · ${deliveryStatus}`;
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
