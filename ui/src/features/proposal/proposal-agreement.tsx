@@ -170,7 +170,7 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
           onClick={() => { closeEarlyAgreement(); onAgree(true); }}>Agree now</Button>
         <Button variant="primary" onClick={closeEarlyAgreement}>Wait for the review</Button>
       </>}>
-      <p>The independent review continues while {updating ? "the build takes the update" : "the build starts"}.</p>
+      <p>{updating ? "The build will use this update without waiting for the review." : "The build will start without waiting for the review."}</p>
       <p>Findings appear in Validate before you approve. You can pause the build at any time.</p>
       {earlyOpen ? coverageNote : null}
       {launchChoices}

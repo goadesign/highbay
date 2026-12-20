@@ -125780,11 +125780,7 @@ children: "Agree now"
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: closeEarlyAgreement, children: "Wait for the review" })
 ] }),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("p", { children: [
-"The independent review continues while ",
-updating ? "the build takes the update" : "the build starts",
-"."
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: updating ? "The build will use this update without waiting for the review." : "The build will start without waiting for the review." }),
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "Findings appear in Validate before you approve. You can pause the build at any time." }),
 earlyOpen ? coverageNote : null,
 launchChoices
