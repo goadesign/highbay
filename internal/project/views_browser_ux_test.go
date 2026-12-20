@@ -324,6 +324,8 @@ type (
 		VisiblePhone        bool                `json:"visible_phone"`
 		VisibleDesktopAfter bool                `json:"visible_desktop_after"`
 		ZoomPreserved       bool                `json:"zoom_preserved"`
+		DesktopReadingFont  float64             `json:"desktop_reading_font_px"`
+		PhoneReadingFont    float64             `json:"phone_reading_font_px"`
 		BoundaryContrast    *uxBoundaryContrast `json:"boundary_contrast,omitempty"`
 		DesktopZoomProbe    *uxScrollReachProbe `json:"desktop_zoom_probe,omitempty"`
 		PhoneScrollProbe    *uxScrollReachProbe `json:"phone_scroll_probe,omitempty"`
@@ -420,7 +422,7 @@ type (
 		VisibleOnCanvas      bool    `json:"visible_on_canvas"`
 		WholeDrawingOnCanvas bool    `json:"whole_drawing_on_canvas"`
 		FullDetails          bool    `json:"full_details"`
-		VisibleScaleHint     bool    `json:"visible_scale_hint"`
+		VisibleReadAction    bool    `json:"visible_read_action"`
 		BoldTextNodes        int     `json:"bold_text_nodes"`
 	}
 )
@@ -859,7 +861,7 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 				if tab.Tab == "architecture" {
 					assert.True(t, diag.FullDetails, "architecture (%s) opens with its details visible", vpName)
 					assert.True(t, diag.WholeDrawingOnCanvas, "architecture (%s) opens with the whole drawing in frame", vpName)
-					assert.True(t, diag.VisibleScaleHint, "the dense architecture fit (%s) offers a visible zoom hint", vpName)
+					assert.True(t, diag.VisibleReadAction, "the dense architecture fit (%s) offers a visible reading action", vpName)
 				} else if diag.TextNodes > 0 {
 					assert.GreaterOrEqual(t, diag.MinPrimaryFontPx, 12.0, "%s/%s (%s) diagram primary font %.1fpx below 12px readability floor", sc.Scenario, tab.Tab, vpName, diag.MinPrimaryFontPx)
 				}
@@ -889,6 +891,8 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 			assert.True(t, tab.ResizeZoomCheck.VisiblePhone, "architecture diagram must remain visible after desktop->phone resize")
 			assert.True(t, tab.ResizeZoomCheck.VisibleDesktopAfter, "architecture diagram must remain visible after phone->desktop resize")
 			assert.True(t, tab.ResizeZoomCheck.ZoomPreserved, "user zoom scale must survive desktop->phone->desktop resize (%+v)", tab.ResizeZoomCheck)
+			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.DesktopReadingFont, 12.0, "reading zoom makes desktop primary labels readable")
+			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.PhoneReadingFont, 12.0, "reading zoom makes phone primary labels readable")
 			require.NotNil(t, tab.ResizeZoomCheck.BoundaryContrast, "dark boundary label contrast probe must run")
 			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.BoundaryContrast.Ratio, 4.5, "dark boundary label contrast too low (%+v)", tab.ResizeZoomCheck.BoundaryContrast)
 			require.NotNil(t, tab.ResizeZoomCheck.DesktopZoomProbe, "desktop multi-step zoom probe must run")

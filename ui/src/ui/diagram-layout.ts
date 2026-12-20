@@ -1,5 +1,4 @@
-// Pure viewport fitting, readable typography scaling, horizontal scroll sizing,
-// and resize/zoom geometry helpers shared by DesignDiagram and unit tests.
+// Diagram viewport fitting, label measurement, and resize/zoom geometry.
 
 export const SEQUENCE_FIXED_SCALE = 0.75;
 export const C4_MIN_READABLE_SCALE = 0.62;
@@ -27,6 +26,42 @@ export interface DiagramViewportLayout {
 function clampScroll(value: number, max: number): number {
   if (max <= 0) return 0;
   return Math.min(max, Math.max(0, Math.round(value)));
+}
+
+// smallestDiagramLabel measures element names, relationship labels, and step
+// text in screen pixels after the viewer lays out the SVG.
+export function smallestDiagramLabel(stage: HTMLElement): number {
+  const labels = stage.querySelectorAll<SVGTextElement>('text[data-field="name"], text[data-field="label"]');
+  let smallest = Infinity;
+  for (const label of Array.from(labels)) {
+    if (!label.textContent?.trim()) continue;
+    const glyph = label.querySelector("tspan") ?? label;
+    const transform = glyph.getScreenCTM();
+    if (transform === null) continue;
+    const pixels = Number.parseFloat(getComputedStyle(glyph).fontSize) * Math.hypot(transform.c, transform.d);
+    if (pixels > 0) smallest = Math.min(smallest, pixels);
+  }
+  return smallest;
+}
+
+// readingZoomAnchor keeps a visible selection in place. An untouched sequence
+// starts at its topmost step so a narrow viewport does not hide the first call.
+export function readingZoomAnchor(stage: HTMLElement, insetRight: number, startsSequence: boolean) {
+  const selection = stage.querySelector("g.node.selected, g.edge.mdl-selected, g.sequence-note.mdl-selected");
+  const selectedLabel = selection?.querySelector('text[data-field="label"]') ?? selection;
+  let target = selectedLabel?.getBoundingClientRect();
+  if (target === undefined && startsSequence) {
+    const steps = stage.querySelectorAll('g.edge text[data-field="label"], g.sequence-note text[data-field="label"]');
+    for (const label of Array.from(steps)) {
+      const box = label.getBoundingClientRect();
+      if (box.height > 0 && (target === undefined || box.top < target.top)) target = box;
+    }
+  }
+  if (target === undefined) return undefined;
+  const frame = stage.getBoundingClientRect();
+  const x = target.left + target.width / 2 - frame.left;
+  const y = target.top + target.height / 2 - frame.top;
+  return x >= 0 && x <= frame.width - insetRight && y >= 0 && y <= frame.height ? { x, y } : undefined;
 }
 
 // computeDiagramFit frames an opened diagram inside the visible stage.

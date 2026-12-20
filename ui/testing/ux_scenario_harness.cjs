@@ -724,7 +724,7 @@ async function collectMetrics(tab) {
           wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
             overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
         }
-        const hint = stage?.closest("figure")?.querySelector(".model-scale-hint")?.getBoundingClientRect();
+        const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();
         diagrams.push({
           width: Math.round(r.width),
           height: Math.round(r.height),
@@ -734,7 +734,7 @@ async function collectMetrics(tab) {
           visible_on_canvas: visibleOnCanvas,
           whole_drawing_on_canvas: wholeDrawingOnCanvas,
           full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
-          visible_scale_hint: Boolean(hint && hint.height > 0 && hint.top >= 0 && hint.bottom <= innerHeight),
+          visible_read_action: Boolean(read && read.height > 0 && read.top >= 0 && read.bottom <= innerHeight),
           bold_text_nodes: boldCount,
         });
       }
@@ -3649,19 +3649,43 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           return { text: (label.textContent || "").trim(), fg, bg, ratio: Math.round(ratio * 100) / 100 };
         })()`
       );
+      const pressEnter = async () => {
+        const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+        await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+        await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+      };
+      const oneClickReading = async (viewport) => {
+        await setViewportAndTheme(tab, viewport, "dark");
+        const transform = 'document.querySelector(".ui-design-diagram-stage g.zoom").getAttribute("transform")';
+        const wholeScale = await evaluate(tab, transform);
+        const action = 'document.querySelector(".ui-diagram-head [data-diagram-read]")';
+        await evaluate(tab, `${action}.focus({ preventScroll: true })`);
+        await pressEnter();
+        if ((await until(tab, `document.activeElement?.matches(".mdl-zoom-whole") && ${action} === null`)).timed_out) {
+          throw new Error("Reading zoom did not focus the existing Show whole diagram button");
+        }
+        await waitForPaint(tab);
+        const { diagrams } = await collectMetrics(tab);
+        const readable = diagrams.find((diagram) => diagram.full_details);
+        if (captureDir) {
+          await capturePNG(tab, path.join(captureDir, scenarioName, `tab-architecture-${viewport.name}-dark-reading.png`));
+        }
+        await pressEnter();
+        if ((await until(tab, `${action} !== null && ${transform} === ${JSON.stringify(wholeScale)}`)).timed_out) {
+          throw new Error("Show whole diagram did not restore the original fit after reading zoom");
+        }
+        return readable?.min_primary_font_px ?? 0;
+      };
+      const desktopReadingFontPx = await oneClickReading(viewports[0]);
+      const phoneReadingFontPx = await oneClickReading(viewports[1]);
       await setViewportAndTheme(tab, viewports[0], themes[0]);
-      await waitForPaint(tab);
-      const zoomForReading = async (steps) => {
+      const zoomForOverflow = async (steps) => {
         for (let i = 0; i < steps; i++) {
           await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in").click(), true`);
         }
         await waitForPaint(tab);
-        const { diagrams } = await collectMetrics(tab);
-        if (!diagrams.some((diagram) => diagram.min_primary_font_px >= 12)) {
-          throw new Error("Manual zoom did not make the fitted diagram readable: " + JSON.stringify(diagrams));
-        }
       };
-      await zoomForReading(8);
+      await zoomForOverflow(8);
       const desktopZoomProbe = await evaluate(
         tab,
         `(() => {
@@ -3721,7 +3745,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await setViewportAndTheme(tab, viewports[1], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
-      await zoomForReading(10);
+      await zoomForOverflow(10);
       const phoneScrollProbe = await evaluate(
         tab,
         `(() => {
@@ -3785,6 +3809,8 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
           zoomedDesktop.scale > 0 &&
           Math.abs(zoomedPhone.scale - zoomedDesktop.scale) <= 0.02 &&
           Math.abs(zoomedBackDesktop.scale - zoomedDesktop.scale) <= 0.02,
+        desktop_reading_font_px: desktopReadingFontPx,
+        phone_reading_font_px: phoneReadingFontPx,
         boundary_contrast: boundaryContrast,
         desktop_zoom_probe: desktopZoomProbe,
         phone_scroll_probe: phoneScrollProbe,
