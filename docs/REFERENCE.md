@@ -3525,8 +3525,8 @@ or a change to generated contract files.
 one). **Output:** `CheckOutputPage` (`text`, `next_cursor`, `captured_bytes`,
 `dropped_bytes`).
 
-Returns one page, at most 16 KiB of valid UTF-8, of the output a check
-operation captured (`check_project`, `update_dependencies`, baseline checks,
+Returns one page of valid UTF-8 from the output a check operation captured
+(`check_project`, `update_dependencies`, baseline checks,
 test-repair checks, or legacy-cleanup checks; for baseline and candidate
 test-repair checks on commits with committed `gen/highbay_imports.json`
 findings, every `Service import "<file>": <message>` line appears at the start
@@ -3534,8 +3534,12 @@ of the output ahead of Go test logs). When Highbay generates a missing
 inventory after the tests pass, it appends the findings to the same check's
 output. Earlier cursors remain valid. Pass only `op_id` for the first
 page, and pass only `cursor` (using the previous page's `next_cursor`) for any
-later page; `next_cursor` is absent at the end. Each operation keeps at most
-64 MiB; `dropped_bytes` counts the rest.
+later page. The last page has no `next_cursor`. The project owner's direct
+browser reads receive up to 1 MiB per page. MCP tools and other callers
+receive up to 16 KiB per page. An operation retains up to 64 MiB of check
+output and may append a separate service import report. **Full check log**
+reads to the last page. `dropped_bytes` counts output omitted from the
+original capture.
 
 | Refusal | When |
 | --- | --- |
@@ -5259,8 +5263,9 @@ commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check
 **Rerun baseline tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View test results** on a failed baseline and **View starting test results**
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
-list reported tests by package. **Show check output** opens the saved log.
-Check output is paged via [`read_check_output`](#read_check_output).
+list reported tests by package. A test opens the log at its saved position.
+**Full check log** reads all retained output via [`read_check_output`](#read_check_output).
+When a check has no named failures, the log opens directly.
 **View source** uses
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
 line and test declaration from the checked commit. **Have Highbay fix tests**

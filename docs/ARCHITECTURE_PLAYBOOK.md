@@ -1282,7 +1282,7 @@ When a starting check fails, the control plane keeps the Git root and module
 path used for the export in the check's private operation directory. Discover
 and Repair use the same operation ID to reopen those committed files after
 the workspace changes. Without a saved location, the owner can still read the
-check log. See [Starting test source](REFERENCE.md#get_baseline_test_source).
+check log. See [Test source](REFERENCE.md#get_baseline_test_source).
 
 The helper uses the developer's Go module and build caches. Module
 preparation can read the account's configured proxy and authentication

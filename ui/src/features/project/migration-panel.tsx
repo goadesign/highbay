@@ -4,7 +4,7 @@ import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { GetLegacyCleanupFileSourceRequest, RepositoryMigration } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant, type serviceCheckStep } from "../../domain/adoption";
+import { shortCommit, type AdoptionBadgeVariant, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -48,7 +48,7 @@ export interface RepositoryMigrationPanelProps {
   onConfirmChange: (key: string, checked: boolean) => void;
   onOpenCleanupDiff: (cleanupID: string) => void;
   onOpenCleanupSource: (selected: GetLegacyCleanupFileSourceRequest, baseCommit: string) => void;
-  onOpenOutput: (opID: string, title: string) => void;
+  onOpenOutput: OpenCheckOutput;
   onOpenStoryReport: (runID: string) => void;
   onRetryArchitect?: (featureChangeID: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;

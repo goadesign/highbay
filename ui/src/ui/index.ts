@@ -20,6 +20,7 @@ export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
+export { CheckLogText } from "./check-log-text";
 export { patchLines } from "./patch-lines";
 export { tokenizeSource } from "./source-text";
 export {

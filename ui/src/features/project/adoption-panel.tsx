@@ -1,7 +1,7 @@
 // Discover summary, readiness findings, baseline test controls, per-request
 // service selector, and captured check-output pane for existing repositories.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Badge, Button, DetailPane, PillSwitch, Select, WorkspaceLink } from "../../ui";
+import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
   BaselineTestFailure, DependencyFloorBlock, RepositoryFinding,
@@ -11,10 +11,10 @@ import {
   adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
-  type BoundaryChoice, type BoundaryReview,
+  type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
 } from "../../domain/adoption";
 import type { Transport } from "../../transport";
-import { BaselineTestFailures } from "./baseline-test-failures";
+import { BaselineTestFailures, CodeIdentifier } from "./baseline-test-failures";
 import { BaselineTestSourceView } from "./baseline-test-source";
 import { CheckOutputLog } from "./check-output-log";
 import { ServiceImportFiles } from "./service-import-files";
@@ -52,8 +52,8 @@ interface AdoptionPanelProps {
   onRunBaseline: (commit: string) => void;
   onRerunBaseline: (opID: string) => void;
   onStartRepair?: (commit: string) => void;
-  onOpenOutput: (opID: string, title?: string) => void;
-  onOpenBaselineOutput?: (opID: string, title: string) => void;
+  onOpenOutput: OpenCheckOutput;
+  onOpenBaselineOutput?: OpenCheckOutput;
   // onRefresh reads the workspace again, which scans the repository again. It
   // resolves true once that read, or a later read of the same page that
   // replaced it, is shown.
@@ -222,7 +222,7 @@ export function AdoptionPanel({
       variant={recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
-      onClick={() => openCheckOutput(baseline.op_id, outputPaneTitle)}
+      onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget)}
     >
       {outputButtonLabel}
     </Button>
@@ -517,7 +517,7 @@ export function ServiceBoundaryReview({
   openFile: string | undefined;
   request: Transport;
   onChoose: (choice: BoundaryChoice) => void;
-  onOpenOutput: (opID: string, title: string) => void;
+  onOpenOutput: OpenCheckOutput;
   onOpenFile: (opID: string, path: string) => void;
   onCloseFile: () => void;
 }) {
@@ -539,7 +539,7 @@ export function ServiceBoundaryReview({
         onOpen={(path) => onOpenFile(baseline.op_id, path)} onClose={onCloseFile} />
       <div className="adoption-actions">
         <Button variant="secondary" aria-pressed={outputOpen || undefined}
-          onClick={() => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output")}>
+          onClick={(event) => onOpenOutput(baseline.op_id, "Service boundary exceptions and test output", event.currentTarget)}>
           View check output
         </Button>
         <a className="adoption-policies" href="https://github.com/goadesign/highbay/blob/main/docs/POLICIES.md#service-imports-and-clients"
@@ -723,15 +723,23 @@ export function StrategyChoiceSection({
 
 interface BaselineOutputPaneProps {
   output: BaselineOutputState;
+  opener: HTMLButtonElement;
   baselineEvidence?: BaselineEvidence;
   disabled: boolean;
   onClose: () => void;
   onLoadMore: () => void;
   onLoadFailures: () => void;
-  onReadFailure: (cursor: string) => void;
-  onReadFullOutput: () => void;
+  onReadFailure: (failure: BaselineTestFailure, cursor: string) => boolean;
+  onReadFullOutput: () => boolean;
+  onReturnToResults: () => void;
   onViewSource: (failure: Pick<BaselineTestFailure, "package" | "test">) => void;
   onReturnToOutput: () => void;
+}
+
+// EvidencePosition identifies the exact control and scroll position restored by Back.
+interface EvidencePosition {
+  scrollTop: number;
+  opener: HTMLButtonElement;
 }
 
 // BaselineOutputPane displays bounded pages of captured baseline check
@@ -739,103 +747,148 @@ interface BaselineOutputPaneProps {
 // transform, never resized; see detail-pane.css). Expand widens the pane to
 // the full sheet place for long logs; Collapse returns it to the side.
 export function BaselineOutputPane({
-  output, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
-  onViewSource, onReturnToOutput,
+  output, opener, baselineEvidence, disabled, onClose, onLoadMore, onLoadFailures, onReadFailure, onReadFullOutput,
+  onReturnToResults, onViewSource, onReturnToOutput,
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
-  const logID = useId();
+  const [returned, setReturned] = useState<BaselineTestFailure>();
   const log = useRef<HTMLDivElement>(null);
-  const focusLog = useRef(false);
   const body = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const outputPosition = useRef<{ scrollTop: number; opener: HTMLButtonElement }>(null);
+  const listPosition = useRef<EvidencePosition>(null);
+  const sourcePosition = useRef<EvidencePosition>(null);
+  const fullLogOpener = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<EvidencePosition | "log">(null);
   const showingSource = output.source !== undefined;
-  const showsResult = output.failures !== undefined;
-  const showingLog = !showsResult || logOpen;
+  const selection = output.selection;
+  const index = output.failures;
+  const hasList = index !== undefined &&
+    (index.page === null || index.page.failures.length > 0 || index.error !== null);
+  const showingLog = !hasList || selection !== undefined;
+  const selectedTest = selection?.kind === "test" ? selection : undefined;
   const checkedCommit = baselineEvidence === undefined ? undefined : (
     <>
       {baselineEvidence.earlier ? "Earlier check · commit" : "Checked commit"}{" "}
       <code title={baselineEvidence.commit}>{shortCommit(baselineEvidence.commit)}</code>
     </>
   );
+
+  // Each nested view preserves the opener behind it until navigation returns.
   useLayoutEffect(() => {
-    if (body.current === null) return;
+    const viewport = body.current;
+    if (viewport === null) return;
     if (showingSource) {
-      body.current.scrollTop = 0;
+      viewport.scrollTop = 0;
       back.current?.focus({ preventScroll: true });
-    } else if (outputPosition.current !== null) {
-      const { scrollTop, opener } = outputPosition.current;
-      body.current.scrollTop = scrollTop;
-      opener.focus({ preventScroll: true });
-      outputPosition.current = null;
+      return;
     }
-  }, [showingSource]);
-  useLayoutEffect(() => {
-    if (showingLog && focusLog.current) {
-      log.current?.focus();
-      focusLog.current = false;
+    const focus = sourcePosition.current ?? pendingFocus.current;
+    sourcePosition.current = null;
+    pendingFocus.current = null;
+    if (focus === "log") {
+      viewport.scrollTop = 0;
+      log.current?.focus({ preventScroll: true });
+    } else if (focus !== null) {
+      viewport.scrollTop = focus.scrollTop;
+      const target = focus.opener.isConnected ? focus.opener : fullLogOpener.current;
+      target?.focus({ preventScroll: true });
+      // A shorter pane or a reflowed list can clip the same row. Footer
+      // controls sit outside the reading area and need no scroll adjustment.
+      if (target !== null && viewport.contains(target)) {
+        const bounds = target.getBoundingClientRect();
+        const visible = viewport.getBoundingClientRect();
+        if (bounds.top < visible.top) viewport.scrollTop -= visible.top - bounds.top;
+        else if (bounds.bottom > visible.bottom) viewport.scrollTop += bounds.bottom - visible.bottom;
+      }
     }
-  }, [showingLog]);
+  }, [showingSource, showingLog, selection]);
+
+  const navigateBack = showingSource ? onReturnToOutput : selection === undefined ? undefined : () => {
+    pendingFocus.current = listPosition.current;
+    listPosition.current = null;
+    onReturnToResults();
+  };
+  const title = showingSource ? "Test source"
+    : selectedTest?.test ?? (selection?.kind === "full" ? "Full check log" : output.title);
+  const packageName = showingSource ? output.source?.package : selectedTest?.package;
+  const subtitle = packageName === undefined && checkedCommit === undefined ? undefined : (
+    <>
+      {packageName === undefined ? null : (
+        <span className="check-output-package"><CodeIdentifier value={packageName} /></span>
+      )}
+      {checkedCommit}
+    </>
+  );
+
+  function openFullLog() {
+    if (!onReadFullOutput()) return false;
+    pendingFocus.current = "log";
+    return true;
+  }
+
+  function evidencePosition(control: HTMLButtonElement): EvidencePosition {
+    return { scrollTop: body.current?.scrollTop ?? 0, opener: control };
+  }
+
+  function openSource(failure: Pick<BaselineTestFailure, "package" | "test">, opener: HTMLButtonElement) {
+    sourcePosition.current = evidencePosition(opener);
+    onViewSource(failure);
+  }
+
   return (
     <div data-baseline-output>
       <DetailPane
         place={expanded ? "sheet" : "side"}
-        title={showingSource ? "Starting test source" : output.title}
-        sub={checkedCommit}
-        returnTo={showingSource ? "output" : "your tests"}
+        title={title}
+        sub={subtitle}
+        returnTo={showingSource && showingLog ? "test log" : "results"}
         onExpand={expanded ? undefined : () => setExpanded(true)}
+        onCollapse={expanded ? () => setExpanded(false) : undefined}
         onClose={onClose}
-        back={showingSource ? { onClick: onReturnToOutput, ref: back } : undefined}
+        returnFocusTo={opener}
+        back={navigateBack === undefined ? undefined : { onClick: navigateBack, ref: back }}
         bodyRef={body}
+        readingFooter={{ leading: hasList ? (
+          <LinkButton hidden={showingLog || showingSource} ref={fullLogOpener} variant="text" disabled={disabled}
+            onClick={(event) => {
+              if (openFullLog()) listPosition.current = evidencePosition(event.currentTarget);
+            }}>
+            Full check log
+          </LinkButton>
+        ) : undefined }}
       >
-        {expanded ? (
-          <div className="adoption-actions">
-            <Button variant="ghost" onClick={() => setExpanded(false)}>Collapse</Button>
-          </div>
-        ) : null}
         {output.source === undefined ? null : (
           <BaselineTestSourceView source={output.source}
             onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
         )}
-        <div hidden={showingSource}>
-          {showsResult ? (
-            <div className="check-output-actions">
-              <Button variant={output.failures?.page?.failures.length === 0 ? "primary" : "secondary"}
-                aria-expanded={showingLog} aria-controls={logID}
-                onClick={() => setLogOpen(!logOpen)}>
-                {showingLog ? "Hide check output" : "Show check output"}
-              </Button>
-            </div>
+        <div ref={log} className="check-output-log" role="region" aria-label={title} tabIndex={-1}
+          hidden={!showingLog || showingSource}>
+          {showingLog ? (
+            <CheckOutputLog output={output} baseline={baselineEvidence} disabled={disabled}
+              onLoadMore={onLoadMore} onReadFullOutput={openFullLog}
+              viewSource={selectedTest === undefined ? undefined : (opener) => openSource(selectedTest, opener)} />
           ) : null}
-          <div id={logID} ref={log} className="check-output-log" role="region" aria-label="Check log"
-            tabIndex={-1} hidden={!showingLog}>
-            {showingLog ? (
-              <CheckOutputLog output={output} baseline={baselineEvidence} disabled={disabled}
-                onLoadMore={onLoadMore} onReadFullOutput={onReadFullOutput} />
-            ) : null}
-          </div>
-          {output.failures === undefined ? null : (
+        </div>
+        {index === undefined ? null : (
+          <div hidden={showingLog || showingSource}>
             <BaselineTestFailures
-              evidence={output.failures}
+              evidence={index}
               disabled={disabled}
+              returned={returned}
               onLoad={onLoadFailures}
-              onRead={(cursor) => {
-                if (showingLog) {
-                  log.current?.focus();
-                } else {
-                  focusLog.current = true;
-                  setLogOpen(true);
-                }
-                onReadFailure(cursor);
+              onRead={(failure, cursor, opener) => {
+                if (!onReadFailure(failure, cursor)) return;
+                setReturned(failure);
+                listPosition.current = evidencePosition(opener);
+                pendingFocus.current = "log";
               }}
               onSource={(failure, opener) => {
-                outputPosition.current = { scrollTop: body.current?.scrollTop ?? 0, opener };
-                onViewSource(failure);
+                setReturned(failure);
+                openSource(failure, opener);
               }}
             />
-          )}
-        </div>
+          </div>
+        )}
       </DetailPane>
     </div>
   );

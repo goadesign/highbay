@@ -155,12 +155,13 @@ observed repository class, module path, commit, and any readiness findings:
   where its source and command will go before you agree.
 - **Failing baseline, isolated repair, or newer commit:** If baseline tests fail,
   select **View test results** to see the reported tests grouped by package.
-  Select **Show check output** for the original log, including package errors
-  that may have no test name. Find and copy operate on the output you have
-  loaded. Choose a failed test with saved output to open the log at that test.
-  Choose **View source** to open the reported line or the test declaration in
-  the checked commit, when Highbay can locate them. **Back to output** returns
-  to where you were reading. In a repair, choose **View starting test results** to
+  Choose a failed test to open its saved output, then **View source** to
+  inspect the reported line or test declaration at the checked commit.
+  Use **Back to results** to return to the same test. Choose **Full check log**
+  for every retained line, including package errors. If the check has no
+  named failures, the log opens directly. The log options let you find or
+  copy saved output. Highbay shows how much the original capture omitted
+  when it was truncated. In a repair, choose **View starting test results** to
   reopen the check that prompted it. This action also appears under **Earlier
   repair** when a later repository check is current and the saved request is
   scoped to the repair's starting commit or merged fix. To fix the tests

@@ -300,8 +300,9 @@ type Service interface {
 	// use go mod tidy and write changed module manifests back. When the test
 	// writer owns eval/, the Builder’s operation skips it.
 	UpdateDependencies(context.Context) (res *UpdateDependenciesResult, err error)
-	// Return one page of at most 16 KiB of check output, with a cursor for the
-	// next page and the count of bytes not captured. A repair worker can read only
+	// Return one page of check output, with a cursor for the next page and the
+	// count of bytes not captured. A direct HTTP read by the browser owner returns
+	// up to 1 MiB. Other reads return up to 16 KiB. A repair worker can read only
 	// its baseline and repair checks.
 	ReadCheckOutput(context.Context, *ReadCheckOutputPayload) (res *CheckOutputPage, err error)
 	// Read the project owner's saved operation diagnostics from the control
