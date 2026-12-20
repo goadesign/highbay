@@ -342,7 +342,9 @@ func designContentPage(
 ) (*genhighbay.DesignEvidenceContent, error) {
 	id, position, err := decodeCursor(p.Reference)
 	if err != nil {
-		return nil, genhighbay.MakeUnprocessable(errors.New("invalid evidence reference; reopen the index"))
+		return nil, genhighbay.MakeUnprocessable(errors.New(
+			"Malformed evidence reference. Copy the item's reference exactly from the overview or catalog.",
+		))
 	}
 	index := int64(-1)
 	for entry := range section.entries {
@@ -372,7 +374,11 @@ func designContentPage(
 		}
 		return pageDesignContent(entry.format, record, p.Cursor, id, budget)
 	}
-	return nil, genhighbay.MakeConflict(errors.New("referenced evidence changed; reopen the index"))
+	return nil, genhighbay.MakeConflict(errors.New(
+		"The evidence reference does not match the selected design or kind. " +
+			"For the selected design, read the overview or catalog again " +
+			"and use kind and reference from the same current row.",
+	))
 }
 
 // pageDesignContent advances on UTF-8 rune boundaries without changing bytes.
@@ -412,10 +418,15 @@ func designContinuation(cursor *string, fingerprint string, size int) (int, erro
 	}
 	id, position, err := decodeCursor(*cursor)
 	if err != nil || position == 0 {
-		return 0, genhighbay.MakeUnprocessable(errors.New("invalid evidence cursor; reopen the index"))
+		return 0, genhighbay.MakeUnprocessable(errors.New(
+			"Invalid evidence cursor. Pass next_cursor from the previous page of this selection, " +
+				"or omit cursor to start again.",
+		))
 	}
 	if id != fingerprint || position >= int64(size) {
-		return 0, genhighbay.MakeConflict(errors.New("evidence changed since the last page; reopen the index"))
+		return 0, genhighbay.MakeConflict(errors.New(
+			"The cursor does not match this selection. Omit cursor to start this read again.",
+		))
 	}
 	return int(position), nil
 }

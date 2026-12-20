@@ -52,6 +52,47 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 	assert.Nil(t, third.NextCursor)
 
 	want := &genhighbay.DesignEvidenceItem{Kind: "findings", Reference: catalog.Items[0].Reference}
+	const refreshReference = "read the overview or catalog again and use kind and reference from the same current row"
+	t.Run("item reference recovery", func(t *testing.T) {
+		wrongCollection := section
+		wrongCollection.kind = "flows"
+		for _, tc := range []struct {
+			name      string
+			section   designEvidenceSection
+			reference string
+			errorName string
+			message   string
+		}{
+			{"malformed", section, "!", "unprocessable", "copy the item's reference exactly"},
+			{"wrong kind", wrongCollection, want.Reference, "conflict", refreshReference},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := designContentPage(tc.section, &genhighbay.DesignEvidenceItem{
+					Kind: tc.section.kind, Reference: tc.reference,
+				}, 26)
+				assertDesignEvidenceRefusal(t, err, tc.errorName, tc.message)
+			})
+		}
+	})
+	t.Run("item cursor recovery", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			cursor    *string
+			errorName string
+			message   string
+		}{
+			{"malformed", new("!"), "unprocessable", "pass next_cursor from the previous page"},
+			{"catalog cursor", catalog.NextCursor, "conflict", "omit cursor to start this read again"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				selection := *want
+				selection.Cursor = tc.cursor
+				_, err := designContentPage(section, &selection, 26)
+				assertDesignEvidenceRefusal(t, err, tc.errorName, tc.message)
+			})
+		}
+	})
+
 	page, err := designContentPage(section, want, 26)
 	require.NoError(t, err)
 	require.NotNil(t, page.NextCursor)
@@ -79,12 +120,23 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 
 	want.Cursor = nil
 	_, err = designContentPage(makeIndex("revision-2", first), want, 26)
-	assertDesignEvidenceConflict(t, err)
+	assertDesignEvidenceRefusal(t, err, "conflict", refreshReference)
 	reordered := []*genhighbay.SkepticFinding{first[1], first[0], first[2]}
-	_, err = designContentPage(makeIndex("revision-1", reordered), want, 26)
-	assertDesignEvidenceConflict(t, err)
-	_, err = designCatalogPage(makeIndex("revision-1", reordered), lookup, 235)
-	assertDesignEvidenceConflict(t, err)
+	reorderedSection := makeIndex("revision-1", reordered)
+	_, err = designContentPage(reorderedSection, want, 26)
+	assertDesignEvidenceRefusal(t, err, "conflict", refreshReference)
+	_, err = designCatalogPage(reorderedSection, lookup, 235)
+	assertDesignEvidenceRefusal(t, err, "conflict", "omit cursor to start this read again")
+
+	fresh, err := designCatalogPage(reorderedSection, &genhighbay.DesignEvidenceCatalog{Kind: "findings", Scope: &scope}, 1024)
+	require.NoError(t, err)
+	require.Len(t, fresh.Items, len(reordered))
+	current := fresh.Items[1]
+	page, err = designContentPage(reorderedSection, &genhighbay.DesignEvidenceItem{
+		Kind: current.Kind, Reference: current.Reference,
+	}, 1024)
+	require.NoError(t, err)
+	assert.JSONEq(t, body, page.Text)
 
 	page, err = designContentPage(section, want, 26)
 	require.NoError(t, err)
@@ -93,7 +145,7 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 	want.Cursor = page.NextCursor
 	updated := []*genhighbay.SkepticFinding{&update, first[1], first[2]}
 	_, err = designContentPage(makeIndex("revision-1", updated), want, 26)
-	assertDesignEvidenceConflict(t, err)
+	assertDesignEvidenceRefusal(t, err, "conflict", "omit cursor to start this read again")
 
 	// A normal relative path longer than the old cutoff fits the catalog.
 	// When a smaller page can hold only a reference, the complete path or
@@ -153,11 +205,11 @@ func TestDesignEvidenceContinuation(t *testing.T) {
 	}
 }
 
-// assertDesignEvidenceConflict checks the explicit recovery path for stale references.
-func assertDesignEvidenceConflict(t *testing.T, err error) {
+// assertDesignEvidenceRefusal checks the typed result and the caller's recovery action.
+func assertDesignEvidenceRefusal(t *testing.T, err error, name, recovery string) {
 	t.Helper()
 	var serviceErr *goa.ServiceError
 	require.ErrorAs(t, err, &serviceErr)
-	assert.Equal(t, "conflict", serviceErr.GoaErrorName())
-	assert.Contains(t, serviceErr.Message, "reopen the index")
+	assert.Equal(t, name, serviceErr.GoaErrorName())
+	assert.Contains(t, strings.ToLower(serviceErr.Message), recovery)
 }

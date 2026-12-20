@@ -2606,12 +2606,14 @@ identified by [`get_studio_snapshot`](#get_studio_snapshot) or
 The target can be a saved revision
 `{"type":"revision","value":{"change_id":"...","request_revision":"..."}}`
 or the committed design `{"type":"head_commit","value":"<commit>"}`.
-Choose a catalog or item selection.
+If the overview or a catalog already lists the item you need, open it directly
+with the `kind` and `reference` from that row.
 
 - A **catalog** selection is `{"type":"catalog","value":{"kind":"...","scope":"...","cursor":"..."}}`
   (`scope` and `cursor` optional). `scope` is the exact service, Flow, or
   container key the entries belong to. Omit it to list that kind across
-  the design. The reply carries `detail` as
+  the design. Without a cursor, the catalog starts at the first matching entry,
+  which may already appear in the overview. The reply carries `detail` as
   `{"type":"catalog","value":{...}}`, listing that kind's entries within
   the scope, with `next_cursor` when more remain.
 - An **item** selection is `{"type":"item","value":{"kind":"...","reference":"...","cursor":"..."}}`
@@ -2624,14 +2626,16 @@ Choose a catalog or item selection.
   `key` is the file path and `value` is the authored text. A long key or
   scope may be absent from the catalog row when the row has room for the reference only.
 
-Pass a returned `next_cursor` unchanged to read the next page. If
-repository HEAD moved, call [`get_studio_snapshot`](#get_studio_snapshot)
-again to open the new commit. If evidence changed within the same target,
-reopen that catalog and use its current references.
+Pass `next_cursor` unchanged with the same target and selection. If repository
+HEAD moved, call [`get_studio_snapshot`](#get_studio_snapshot)
+again to open the new commit. If a saved revision is no longer available,
+call it with `change_id` alone for the latest revision. If an item reference
+fails, reopen its catalog and take both values from the same row. Restart an
+item or catalog read without a cursor if its continuation no longer matches.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | The exact target or the referenced content changed. Use [`get_studio_snapshot`](#get_studio_snapshot) for a new repository commit. Reopen the catalog for changed evidence in the same target. |
+| `conflict` (`409`) | The target changed, or the reference or cursor does not match the selected evidence. |
 | `not_found` (`404`) | No card has the target's `change_id`. |
 | `unprocessable` (`422`) | The reference, selection, or cursor is invalid. |
 | `unavailable` (`503`) | Evaluation of the committed design times out. |

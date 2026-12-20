@@ -2306,8 +2306,8 @@ func (c *Client) GetArchitectureOverview(ctx context.Context, p *PreviewArchitec
 // service.
 // ReadDesignDetail may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The Change Card does not exist.
-//   - "conflict" (type *goa.ServiceError): The revision, repository HEAD or referenced evidence changed. Reopen the index.
-//   - "unprocessable" (type *goa.ServiceError): The selection or page position is invalid.
+//   - "conflict" (type *goa.ServiceError): The target changed, or the reference or cursor does not match the selected evidence.
+//   - "unprocessable" (type *goa.ServiceError): The selection, reference or cursor is invalid.
 //   - "unavailable" (type *goa.ServiceError): Committed design evaluation timed out. Retry the read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
