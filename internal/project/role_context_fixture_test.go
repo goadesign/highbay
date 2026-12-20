@@ -4,10 +4,13 @@ package project
 
 import (
 	"fmt"
+	"testing"
 
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/goldenpath"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/runtime/agent/model"
 )
 
@@ -16,6 +19,44 @@ const roleQuestionChangeID = "change-1"
 
 // roleQuestionRevision identifies the pending design read by the Skeptic.
 const roleQuestionRevision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+// TestRoleQuestionFollowupFixtures checks that the brief, review and prior
+// system evidence reach the model separately. It makes no model calls.
+func TestRoleQuestionFollowupFixtures(t *testing.T) {
+	for _, example := range roleQuestionFollowupCases() {
+		t.Run(example.id, func(t *testing.T) {
+			messages, err := roleQuestionTranscript(example)
+			require.NoError(t, err)
+			replies := make(map[string]string)
+			for index, message := range messages[:len(messages)-1] {
+				call, ok := message.Parts[0].(model.ToolUsePart)
+				if !ok {
+					continue
+				}
+				reply, ok := messages[index+1].Parts[0].(model.ToolResultPart)
+				require.True(t, ok)
+				require.Equal(t, call.ID, reply.ToolUseID)
+				content, ok := reply.Content.(string)
+				require.True(t, ok)
+				replies[call.Name] = content
+			}
+			brief, err := genhighbaytools.UnmarshalGetBriefResult(
+				[]byte(replies[string(genhighbaytools.GetBrief)]))
+			require.NoError(t, err)
+			assert.Equal(t, example.input, brief.Brief)
+			assert.NotContains(t, brief.Brief, example.review.existing)
+
+			change, err := genhighbaytools.UnmarshalGetChangeResult(
+				[]byte(replies[string(genhighbaytools.GetChange)]))
+			require.NoError(t, err)
+			assert.Equal(t, roleQuestionRevision, change.RequestRevision)
+			require.Len(t, change.SkepticFindings, 1)
+			assert.Equal(t, example.review.finding, *change.SkepticFindings[0])
+			assert.Equal(t, example.review.existing, replies["exec_command"])
+			assert.Equal(t, goldenpath.ResourceMarkdown(), replies["read_mcp_resource"])
+		})
+	}
+}
 
 // roleQuestionTranscript starts with the real role launch and assignment, then
 // replays the reads that precede a proposal or review. It evaluates the role's
@@ -58,6 +99,14 @@ func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) 
 	}
 	if example.role == "guide" {
 		messages = appendRoleQuestionReadingGuide(messages)
+		if example.review != nil {
+			messages, err = appendRoleQuestionFollowup(messages, example)
+			if err != nil {
+				return nil, err
+			}
+			instruction = "Explain how you would respond to the saved review in plain English. " +
+				"State your next action and any choice you would put to the person. This replay ends before you save."
+		}
 	} else {
 		messages, err = appendRoleQuestionSnapshot(messages, example.draft)
 		if err != nil {
@@ -65,6 +114,33 @@ func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) 
 		}
 	}
 	return append(messages, roleQuestionUserMessage(instruction)), nil
+}
+
+// appendRoleQuestionFollowup replays what the Architect reads after a saved
+// review, including a source read of the existing system outside the brief.
+func appendRoleQuestionFollowup(messages []*model.Message, example roleQuestionCase) ([]*model.Message, error) {
+	messages = append(messages, roleQuestionUserMessage(assignmentNotice(controlplane.AssignmentGeneration{
+		Role: "guide", NoticeKind: controlplane.NoticeSkepticFollowup, ChangeID: roleQuestionChangeID,
+	})))
+	reviewed := "reviewed"
+	messages, err := appendRoleQuestionTool(
+		messages, string(genhighbaytools.GetChange), &genhighbaytools.GetChangePayload{ChangeID: roleQuestionChangeID},
+		&genhighbaytools.GetChangeResult{
+			ChangeID: roleQuestionChangeID, RequestRevision: roleQuestionRevision, Status: "needs_confirmation",
+			Prompt: example.input, Summary: "Change report search", SkepticStatus: &reviewed,
+			SkepticFindings: []*genhighbaytools.SkepticFinding{&example.review.finding},
+		},
+		genhighbaytools.MarshalGetChangePayload, genhighbaytools.MarshalGetChangeResult,
+	)
+	if err != nil {
+		return nil, err
+	}
+	messages, err = appendRoleQuestionSnapshot(messages, example.draft)
+	if err != nil {
+		return nil, err
+	}
+	return appendRoleQuestionExchange(messages, "exec_command", []byte(`{"cmd":"cat docs/report-search.md"}`),
+		example.review.existing), nil
 }
 
 // appendRoleQuestionReviewReads supplies the pending change the Skeptic is assigned.
