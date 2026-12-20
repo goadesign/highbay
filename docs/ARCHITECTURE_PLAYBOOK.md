@@ -317,9 +317,10 @@ authenticates with its role's credential file.
 
 An inline correction draft belongs to the displayed version of a request and
 the row the person selected. The browser saves it under that version and the
-row's identity. When the person sends the correction, the Guide receives the
-readable subject and its exact reference. Drafts whose version or original row
-is unknown remain available to copy on the affected request.
+row's identity. When the person sends the correction, the Architect receives
+the readable subject and its exact reference. The affected request keeps
+earlier drafts available to copy, including drafts for paths in a previous Walk
+and drafts saved before the browser recorded a row.
 
 The control plane stores the person's brief and attachments before a Change
 Card exists. The Architect can save the intended outcomes and private source

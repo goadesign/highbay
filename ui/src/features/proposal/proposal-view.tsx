@@ -7,7 +7,7 @@ import {
   type DocumentEdits,
 } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
-import { correctionVersionPrefix, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -277,7 +277,6 @@ export function ProposalView({
   const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);
 
   const version: CorrectionVersion = { kind: "proposal", revision: revision.request_revision };
-  const correctionPrefix = correctionVersionPrefix(draftScope, changeID, version);
   const qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key);
   const flowName = (item: StudioFlow) => [item.title, qualifiers.get(item)].filter(Boolean).join(" · ");
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step, index) =>
@@ -618,7 +617,7 @@ export function ProposalView({
     {savedReceipt === null ? updateNotice : undefined}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-    <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={correctionPrefix} />
+    <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />
     {removedAnswers.map((draft) => <UnsentAnswer key={draft.key} draft={draft} disabled={disabled} onSend={onSendUnsentAnswer} />)}
     {openCurrent === undefined && readAgreed === undefined ? null : (
       <div className="workspace-actions">

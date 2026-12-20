@@ -21,7 +21,7 @@ import type {
   BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
-import { correctionVersionPrefix, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -93,7 +93,6 @@ export function BriefView({
   const direction = brief.outcomes?.direction;
   const revision = brief.outcomes?.revision;
   const version: CorrectionVersion | undefined = revision === undefined ? undefined : { kind: "discover", revision };
-  const correctionPrefix = version === undefined ? undefined : correctionVersionPrefix(draftScope, brief.change_id, version);
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
   const requestLeads = direction === undefined && !hasDesign;
@@ -328,7 +327,7 @@ export function BriefView({
             </WorkspaceLink>
           </div>
         ) : null}
-        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={correctionPrefix} />
+        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={version} />
         {direction !== undefined ? (
           <>
             {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}

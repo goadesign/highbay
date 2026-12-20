@@ -185,7 +185,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location :
         "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words + "\n\n" +
         correctionReference(note.changeID, context.version, context.target);
-    const story = context.kind === "walk" ? note.subject : context.kind === "correction" ? context.story : undefined;
+    const story = context.kind === "inspection" ? undefined : context.story;
     const flowKey = context.kind === "walk" ? context.flowKey :
       context.kind === "correction" && typeof context.target[1] === "string" ? context.target[1] : undefined;
     const result = await host.request("send_team_message", {

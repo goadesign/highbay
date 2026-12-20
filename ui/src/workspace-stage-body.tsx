@@ -827,10 +827,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             /></>
           )}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          onCorrect={address.proposal?.saved || walkLocation === undefined || walk.kind !== "flow" ? undefined : (subject) => companion.openDesignNote(
+          onCorrect={address.proposal?.saved || walkLocation === undefined || walk.kind !== "flow" ? undefined : (subject, story) => companion.openDesignNote(
             changeID,
             subject,
-            { kind: "walk", location: walkLocation, flowKey: walk.flowKey },
+            { kind: "walk", location: walkLocation, flowKey: walk.flowKey, story },
           )}
         />
       );

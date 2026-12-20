@@ -2,7 +2,7 @@
 // to change a specific outcome, flow step, or assumption directly inline.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { storedValue } from "../browser-storage";
-import { earlierCorrectionFilter, earlierCorrectionKeys } from "../domain/corrections";
+import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
 import type { DecisionSubmission } from "../types";
 import { ModalDialog } from "./dialog";
 import { Icon } from "./icon";
@@ -83,9 +83,9 @@ export interface RowRequestProps {
 }
 
 // EarlierCorrectionDrafts keeps words from an earlier or unknown target available to copy.
-export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: string; changeID: string; current?: string }) {
+export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: string; changeID: string; current?: CorrectionVersion }) {
   const id = useId();
-  const matches = useMemo(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current]);
+  const matches = useMemo(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current?.kind, current?.revision]);
   const [available, setAvailable] = useState(false);
   const [reading, setReading] = useState<{ options: SelectOption[]; key: string; words: string | null; copyStatus?: string }>();
 

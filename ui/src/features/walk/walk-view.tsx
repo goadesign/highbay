@@ -1,6 +1,7 @@
 // Walk the evaluated design one flow at a time, including parallel steps and joins.
 import React, { useEffect, useRef } from "react";
 import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
@@ -22,7 +23,7 @@ interface WalkViewProps {
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
   onNavigate: (address: WorkspaceAddress) => void;
-  onCorrect?: (subject: string) => void;
+  onCorrect?: (subject: string, story: string) => void;
 }
 
 // WalkView reads a saved proposal without recording a review or changing the design.
@@ -35,6 +36,12 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
   const walkAddress = (walk: WalkPosition): WorkspaceAddress => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } });
+  // Walk may list only changed flows. Match the names used by the full proposal.
+  const qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key);
+  const flowName = (item: StudioFlow) => {
+    const qualifier = qualifiers.get(item);
+    return qualifier === undefined ? item.title : `${item.title} · ${qualifier}`;
+  };
   const flowIndex = position.kind === "flow" ? flows.findIndex((flow) => flow.key === position.flowKey) : -1;
   const flow = flows[flowIndex];
   const previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1;
@@ -53,7 +60,7 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
         {flowIndex >= 0 ? <p className="walk-where">Flow {flowIndex + 1} of {flows.length}</p> : null}
         <div className="walk-step-pills">
           {flows.length > 1 ? flows.map((item, ordinal) => (
-            <WorkspaceLink key={item.key} address={walkAddress(startFlow(item))} label={item.title}
+            <WorkspaceLink key={item.key} address={walkAddress(startFlow(item))} label={flowName(item)}
               current={ordinal === flowIndex} onNavigate={onNavigate}>{ordinal + 1}</WorkspaceLink>
           )) : null}
           {hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope"}
@@ -86,8 +93,9 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
                   />
                 </div>
               )}
-              {previousIndex < 0 ? null : (
-                <WorkspaceLink variant="quiet" address={walkAddress(startFlow(flows[previousIndex]))} onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
+              {prevFlow === undefined ? null : (
+                <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} label={`Previous flow · ${flowName(prevFlow)}`}
+                  onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
               )}
             </section>
           }
@@ -105,22 +113,24 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
           )}
         />
       ) : flow !== undefined ? (
-        <WalkFlow flow={flow} position={position} snapshot={snapshot} disabled={disabled} note={note} exportAgreed={exportAgreed}
+        <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note} exportAgreed={exportAgreed}
           designAddress={designAddress} onNavigate={onNavigate}
           onPosition={(walk) => onNavigate(walkAddress(walk))} onCorrect={onCorrect}
           navigation={previousIndex < 0 && next === undefined ? undefined : <nav className="walk-flow-nav" aria-label="Neighboring flows">
             {prevFlow === undefined ? <span /> : (
               <div className="walk-nav-item">
-                <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
-                <small>{prevFlow.title}</small>
+                <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} label={`Previous flow · ${flowName(prevFlow)}`}
+                  onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
+                <small>{flowName(prevFlow)}</small>
               </div>
             )}
             {next === undefined ? null : (
               <div className="walk-nav-item" data-end="true">
-                <Button variant="primary" onClick={() => onNavigate(walkAddress(next))}>
+                <Button variant="primary" aria-label={nextFlow === undefined ? undefined : `Next flow · ${flowName(nextFlow)}`}
+                  onClick={() => onNavigate(walkAddress(next))}>
                   {next.kind === "scope" ? "Scope & doc" : "Next flow"} →
                 </Button>
-                {nextFlow === undefined ? null : <small>{nextFlow.title}</small>}
+                {nextFlow === undefined ? null : <small>{flowName(nextFlow)}</small>}
               </div>
             )}
           </nav>} />
@@ -130,8 +140,9 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
 }
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
-function WalkFlow({ flow, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }: {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }: {
   flow: StudioFlow;
+  name: string;
   position: Extract<WalkPosition, { kind: "flow" }>;
   snapshot: StudioSnapshot;
   disabled: boolean;
@@ -141,7 +152,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
-  onCorrect?: (subject: string) => void;
+  onCorrect?: (subject: string, story: string) => void;
 }) {
   const path = designPath(flow, snapshot.trace_ticks, position.path);
   const architecture = snapshot.services_views[0];
@@ -153,7 +164,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
   const highlighted = path === undefined ? undefined : highlightedPath(flow, activeTick === undefined ? path.ticks : [activeTick]);
   const standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label));
   const formattedBranch = path?.branch === undefined ? undefined : formatBranchLabel(path.branch);
-  const subject = [flow.title, path?.example?.title ?? formattedBranch].filter(Boolean).join(" · ");
+  const subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" · ");
   const caseOptions = [
     ...(path?.hasMainTrace || flow.examples.length === 0 ? [{
       key: "__main__",
@@ -177,7 +188,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
   const storyPane = (
     <section className="walk-story" id="walk-steps" tabIndex={-1}>
       <div className="walk-story-head">
-        <h1>{flow.title}</h1>
+        <h1>{name}</h1>
         {flow.description === undefined ? null : <p>{flow.description}</p>}
       </div>
       {viewKey === undefined ? null : <a className="walk-pane-link" href="#walk-diagram">View diagram ↓</a>}
@@ -221,7 +232,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
         </ol>
       )}
       {note ?? (path === undefined || onCorrect === undefined ? null :
-        <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject)}>Change what happens</Button>)}
+        <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject, flow.story)}>Change what happens</Button>)}
       {navigation}
     </section>
   );
@@ -236,7 +247,7 @@ function WalkFlow({ flow, position, snapshot, disabled, navigation, note, export
       secondary={
         <section className="walk-architecture" aria-label="Architecture" id="walk-diagram" tabIndex={-1}>
           <div className="walk-diagram-body">
-            <DesignDiagram scope={sequence ? flow.title : "Architecture · Services"} snapshot={snapshot} viewKey={viewKey}
+            <DesignDiagram scope={sequence ? name : "Architecture · Services"} snapshot={snapshot} viewKey={viewKey}
               address={designAddress} onNavigate={onNavigate} exportAgreed={exportAgreed}
               headerControls={<>
                 {architecture === undefined || !sequenceAvailable ? null : (

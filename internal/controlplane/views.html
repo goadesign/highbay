@@ -91804,9 +91804,15 @@ return "".concat(correctionPrefix(scope, changeID)).concat(versionKey(version2),
 function rowCorrection(note, changeID, version2, target) {
 return note?.changeID === changeID && note.context.kind === "correction" && versionKey(note.context.version) === versionKey(version2) && JSON.stringify(note.context.target) === JSON.stringify(target) ? note : null;
 }
-function earlierCorrectionFilter(scope, changeID, current) {
-let legacy = draftKey(scope, "design-note:".concat(changeID, ":")), prefix = correctionPrefix(scope, changeID);
-return (key) => key.startsWith(legacy) || key.startsWith(prefix) && (current === void 0 || !key.startsWith(current));
+function earlierCorrectionFilter(scope, changeID, version2) {
+let legacy = draftKey(scope, "design-note:".concat(changeID, ":")), prefix = correctionPrefix(scope, changeID), current = version2 === void 0 ? void 0 : correctionVersionPrefix(scope, changeID, version2), walk = draftKey(scope, "design-note:/views?");
+return (key) => {
+if (key.startsWith(legacy)) return !0;
+if (key.startsWith(prefix)) return current === void 0 || !key.startsWith(current);
+if (!key.startsWith(walk)) return !1;
+let address = addressFromURL(key.slice(walk.length));
+return address.kind === "change" && address.id === changeID && address.proposal?.walk?.kind === "flow" && (version2?.kind !== "proposal" || address.proposal.revision !== version2.revision);
+};
 }
 function* earlierCorrectionKeys(matches) {
 try {
@@ -91877,7 +91883,7 @@ request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div",
 );
 }
 function EarlierCorrectionDrafts({ scope, changeID, current }) {
-let id = (0, import_react20.useId)(), matches = (0, import_react20.useMemo)(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current]), [available, setAvailable] = (0, import_react20.useState)(!1), [reading, setReading] = (0, import_react20.useState)();
+let id = (0, import_react20.useId)(), matches = (0, import_react20.useMemo)(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current?.kind, current?.revision]), [available, setAvailable] = (0, import_react20.useState)(!1), [reading, setReading] = (0, import_react20.useState)();
 (0, import_react20.useEffect)(() => {
 let refresh = () => setAvailable(!earlierCorrectionKeys(matches).next().done), onStorage = (event) => {
 (event.key === null || matches(event.key)) && refresh();
@@ -120971,7 +120977,7 @@ async function sendDesignNote() {
 let note = state.designNote;
 if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
 state.sendingDesignNote = !0, note.error = null, host.render();
-let context = note.context, quote = "> " + note.subject.replaceAll("\n", "\n> "), text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location : context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location : "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words + "\n\n" + correctionReference(note.changeID, context.version, context.target), story = context.kind === "walk" ? note.subject : context.kind === "correction" ? context.story : void 0, flowKey = context.kind === "walk" ? context.flowKey : context.kind === "correction" && typeof context.target[1] == "string" ? context.target[1] : void 0, result = await host.request("send_team_message", {
+let context = note.context, quote = "> " + note.subject.replaceAll("\n", "\n> "), text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location : context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location : "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words + "\n\n" + correctionReference(note.changeID, context.version, context.target), story = context.kind === "inspection" ? void 0 : context.story, flowKey = context.kind === "walk" ? context.flowKey : context.kind === "correction" && typeof context.target[1] == "string" ? context.target[1] : void 0, result = await host.request("send_team_message", {
 to: "guide",
 text,
 context: story === void 0 ? void 0 : {
@@ -126115,7 +126121,7 @@ reviewOpen || setDetail(void 0), onToggleReview();
 }, [flowKey, setFlowKey] = (0, import_react55.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react55.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react55.useState)(), [preview, setPreview] = (0, import_react55.useState)(), previewTriggerRef = (0, import_react55.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
-}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey)), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, correctionPrefix2 = correctionVersionPrefix(draftScope, changeID, version2), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
+}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey)), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
@@ -126410,7 +126416,7 @@ return null;
 savedReceipt === null ? updateNotice : void 0,
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "overview-status", children: "Showing the last evaluated design." }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID, current: correctionPrefix2 }, changeID),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID, current: version2 }, changeID),
 removedAnswers.map((draft2) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(UnsentAnswer, { draft: draft2, disabled, onSend: onSendUnsentAnswer }, draft2.key)),
 openCurrent === void 0 && readAgreed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
 openCurrent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "secondary", onClick: openCurrent.open, children: openCurrent.label }),
@@ -127906,7 +127912,7 @@ onCancelNote,
 onSendNote,
 onRefresh
 }) {
-let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, correctionPrefix2 = version2 === void 0 ? void 0 : correctionVersionPrefix(draftScope, brief.change_id, version2), read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react58.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
+let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, read = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption?.next_action), activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react58.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
 migration: check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"),
 commit: staleDelivery ? currentCommitShort : void 0
 }), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !read && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), showManualRetry = !architectStopped && brief.action === "retry" && (waitingOnAdoption || !running), underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !read && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
@@ -128031,7 +128037,7 @@ hasDesign && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.js
 "Open design ",
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Icon, { name: "arrow" })
 ] }) }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID: brief.change_id, current: correctionPrefix2 }, brief.change_id),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID: brief.change_id, current: version2 }, brief.change_id),
 direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
 setupHeading === void 0 && !canStartSaved ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { children: "What the proposal will cover" }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "Correct anything that misses what you meant." }),
@@ -130004,7 +130010,10 @@ overviewViewKey,
 address,
 onNavigate
 }) {
-let [search, setSearch] = (0, import_react64.useState)(""), term = search.trim().toLowerCase(), areaByKey = (0, import_react64.useMemo)(
+let [search, setSearch] = (0, import_react64.useState)(""), term = search.trim().toLowerCase(), qualifiers = (0, import_react64.useMemo)(() => flowTitleQualifiers(snapshot.flows, (flow) => flow.key), [snapshot.flows]), flowName = (flow) => {
+let qualifier = qualifiers.get(flow);
+return qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier);
+}, areaByKey = (0, import_react64.useMemo)(
 () => new Map(snapshot.areas.map((area) => [area.key, area])),
 [snapshot.areas]
 ), serviceByContainer = (0, import_react64.useMemo)(() => {
@@ -130039,12 +130048,12 @@ svc === void 0 || seen.has(svc.service_key) || (seen.add(svc.service_key), list2
 }
 return list2;
 }, matchingFlows = (0, import_react64.useMemo)(() => term === "" ? snapshot.flows : snapshot.flows.filter((flow) => {
-if (flow.title.toLowerCase().includes(term) || flow.story.toLowerCase().includes(term) || flow.description?.toLowerCase().includes(term) || flow.steps.some((step) => step.summary.toLowerCase().includes(term)) || flow.branches.some((branch) => formatBranchLabel(branch.label).toLowerCase().includes(term)) || flow.examples.some((ex) => ex.title.toLowerCase().includes(term))) return !0;
+if (flow.title.toLowerCase().includes(term) || flow.story.toLowerCase().includes(term) || qualifiers.get(flow)?.toLowerCase().includes(term) || flow.description?.toLowerCase().includes(term) || flow.steps.some((step) => step.summary.toLowerCase().includes(term)) || flow.branches.some((branch) => formatBranchLabel(branch.label).toLowerCase().includes(term)) || flow.examples.some((ex) => ex.title.toLowerCase().includes(term))) return !0;
 let openQuestions = openQuestionsByFlow.get(flow.key) ?? [];
 return openQuestions.length > 0 && ("question".includes(term) || openQuestions.some((q3) => q3.prompt.toLowerCase().includes(term))) ? !0 : flowServices(flow).some(
 (svc) => svc.title.toLowerCase().includes(term) || svc.key.toLowerCase().includes(term)
 );
-}), [snapshot.flows, term, areaByKey, serviceByContainer, openQuestionsByFlow]), nothingMatched = term !== "" && matchingFlows.length === 0, activeFlow = selectedFlowKey === void 0 ? snapshot.flows[0] : snapshot.flows.find((flow) => flow.key === selectedFlowKey), activeServices = activeFlow === void 0 ? [] : flowServices(activeFlow), stepsByKey = (0, import_react64.useMemo)(
+}), [snapshot.flows, term, qualifiers, areaByKey, serviceByContainer, openQuestionsByFlow]), nothingMatched = term !== "" && matchingFlows.length === 0, activeFlow = selectedFlowKey === void 0 ? snapshot.flows[0] : snapshot.flows.find((flow) => flow.key === selectedFlowKey), activeServices = activeFlow === void 0 ? [] : flowServices(activeFlow), stepsByKey = (0, import_react64.useMemo)(
 () => new Map((activeFlow?.steps ?? []).map((step) => [step.key, step])),
 [activeFlow]
 ), matchingGroups = (0, import_react64.useMemo)(() => {
@@ -130056,10 +130065,10 @@ list2 === void 0 && (list2 = [], byStory.set(flow.story, list2), order.push(flow
 }
 return order.map((story) => ({ story, flows: byStory.get(story) ?? [] }));
 }, [hasMultipleStories, matchingFlows]), mobileFlowOptions = (hasMultipleStories ? matchingGroups.flatMap((group) => group.flows) : matchingFlows).map((flow) => {
-let openCount = openQuestionsByFlow.get(flow.key)?.length ?? 0, prefix = hasMultipleStories ? "".concat(flow.story, " \xB7 ") : "";
+let openCount = openQuestionsByFlow.get(flow.key)?.length ?? 0, name = hasMultipleStories && !qualifiers.has(flow) ? "".concat(flow.story, " \xB7 ").concat(flow.title) : flowName(flow);
 return {
 value: flow.key,
-label: openCount > 0 ? "".concat(prefix).concat(flow.title, " \xB7 ").concat(openCount, " ").concat(openCount === 1 ? "question" : "questions") : "".concat(prefix).concat(flow.title)
+label: openCount > 0 ? "".concat(name, " \xB7 ").concat(openCount, " ").concat(openCount === 1 ? "question" : "questions") : name
 };
 }), activeQuestions = activeFlow === void 0 ? [] : openQuestionsByFlow.get(activeFlow.key) ?? [], selectedPickerValue = activeFlow !== void 0 && matchingFlows.some((f2) => f2.key === activeFlow.key) ? activeFlow.key : "", showSequence = activeFlow?.diagram_view_key !== void 0 && multiViews.has(activeFlow.diagram_view_key), contractAddress = (serviceKey) => address({ kind: "contracts", serviceKey }), questionAddress = subject === void 0 || saved ? void 0 : (decisionKey) => ({
 kind: "change",
@@ -130078,7 +130087,7 @@ current: activeFlow?.key === flow.key,
 onNavigate,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("span", { className: "fl-item-row", children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { className: "fl-item-title", children: flow.title }),
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { className: "fl-item-title", children: flowName(flow) }),
 openCount === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(Badge, { variant: "accent", children: openCount === 1 ? "1 question" : "".concat(openCount, " questions") })
 ] }),
 metaParts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { className: "fl-item-meta", children: metaParts.join(" \xB7 ") })
@@ -130160,9 +130169,9 @@ nextKey !== "" && onNavigate(address({ kind: "overview", flowKey: nextKey }));
 ] })
 ] }) : null,
 activeFlow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { children: "This flow is unavailable in the selected design." }) : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "fl-detail", children: [
-hasMultipleStories ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "fl-story", children: activeFlow.story }) : null,
+hasMultipleStories && !qualifiers.has(activeFlow) ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "fl-story", children: activeFlow.story }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "fl-head", "data-jump-highlight": activeFlow.key === selectedFlowKey || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h2", { children: activeFlow.title }),
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)("h2", { children: flowName(activeFlow) }),
 /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "fl-actions", children: [
 subject === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(
 WorkspaceLink,
@@ -131808,9 +131817,9 @@ result.state.type === "not_completed" ? /* @__PURE__ */ (0, import_jsx_runtime98
 ] });
 }
 function VerificationGroups({ result, onNavigate, preview: layout }) {
-let preview = layout !== void 0, remaining = preview ? 6 : 1 / 0, failure2 = result.state.type === "completed" && !result.state.value.report.passed, groups = verificationFlows(result).flatMap((group) => {
+let preview = layout !== void 0, remaining = preview ? 6 : 1 / 0, failure2 = result.state.type === "completed" && !result.state.value.report.passed, recorded = verificationFlows(result), flows = recorded.filter((group) => group.flowKey !== void 0 && group.story !== void 0), qualifiers = flowTitleQualifiers(flows, (flow) => flow.flowKey), groups = recorded.flatMap((group) => {
 let selected = (preview ? group.scenarios.filter(({ scenario, explanation }) => failure2 ? scenario.outcome !== "passed" : explanation !== void 0) : group.scenarios).slice(0, remaining);
-return remaining -= selected.length, selected.length === 0 ? [] : [{ ...group, scenarios: selected }];
+return remaining -= selected.length, selected.length === 0 ? [] : [{ group, scenarios: selected }];
 });
 if (groups.length === 0) return null;
 let renderPreviewSection = (content) => layout?.kind === "section" ? /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-record", children: [
@@ -131823,22 +131832,27 @@ return renderPreviewSection(
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Ledger, { label: "Passing verification checks", children: previewChecks.map(({ scenario, explanation }) => /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(LedgerRow, { icon: "check", tone: "ok", children: /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "verdict-check-summary", children: explanation ?? scenarioOutcome(scenario) }) }, scenario.id)) })
 );
 }
-let titleCounts = /* @__PURE__ */ new Map();
-for (let group of groups)
-titleCounts.set(group.title, (titleCounts.get(group.title) ?? 0) + 1);
-let showStoryOnGroup = new Set(groups.map((group) => group.story).filter((story) => story !== void 0 && story !== "")).size > 1;
-return renderPreviewSection(/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("div", { className: "verification-groups", "data-preview": preview, "data-passed": preview && !failure2, children: groups.map((group) => {
-let single = group.scenarios.length === 1 ? group.scenarios[0] : void 0, showStory = group.story !== void 0 && group.story !== "" && (showStoryOnGroup || (titleCounts.get(group.title) ?? 0) > 1);
+let showStoryOnGroup = new Set(groups.map(({ group }) => group.story).filter((story) => story !== void 0 && story !== "")).size > 1;
+return renderPreviewSection(/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("div", { className: "verification-groups", "data-preview": preview, "data-passed": preview && !failure2, children: groups.map(({ group, scenarios }) => {
+let single = scenarios.length === 1 ? scenarios[0] : void 0, context = qualifiers.get(group) ?? (showStoryOnGroup ? group.story : void 0), heading = /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "evidence-group-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h3", { children: group.address === void 0 ? group.title : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
+WorkspaceLink,
+{
+address: group.address,
+onNavigate,
+label: context ? "".concat(group.title, " \xB7 ").concat(context) : void 0,
+children: group.title
+}
+) }),
+context ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "evidence-group-story", children: context }) : null
+] });
 if (single !== void 0) {
 let { scenario, explanation } = single, problems = scenario.checks?.filter((check2) => !check2.passed).map((check2) => check2.diagnostic ?? check2.name) ?? [], reason = scenario.error ?? problems[0], detail = reason !== void 0 ? reason : explanation;
 return /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("section", { className: "verification-group", "data-outcome": scenario.outcome, children: /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "evidence-case-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "evidence-case-icon", "data-outcome": scenario.outcome, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Icon, { name: scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "close" : "info" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "evidence-case-copy", children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "evidence-case-line", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "evidence-group-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h3", { children: group.address === void 0 ? group.title : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(WorkspaceLink, { address: group.address, onNavigate, children: group.title }) }),
-showStory ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "evidence-group-story", children: group.story }) : null
-] }),
+heading,
 preview ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "evidence-case-meta", children: /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Badge, { variant: verificationScenarioBadgeVariant(scenario.outcome), children: scenarioOutcome(scenario) }) })
 ] }),
 result.agreements.length < 2 || group.changes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { className: "evidence-case-detail", children: group.changes.map((agreement) => agreement.summary).join(" \xB7 ") }),
@@ -131851,7 +131865,7 @@ preview ? null : problems.filter((problem) => problem !== reason).map((problem, 
 ] })
 ] }) }, group.key);
 }
-let rows = group.scenarios.map(({ scenario, explanation }) => {
+let rows = scenarios.map(({ scenario, explanation }) => {
 let problems = scenario.checks?.filter((check2) => !check2.passed).map((check2) => check2.diagnostic ?? check2.name) ?? [], reason = scenario.error ?? problems[0];
 return { scenario, explanation, problems, reason, detail: reason !== void 0 ? reason : explanation };
 }), silentCounts = /* @__PURE__ */ new Map();
@@ -131867,10 +131881,7 @@ let count3 = silentCounts.get(outcome) ?? 0, more = rows.some((row) => row.detai
 return "".concat(count3, " ").concat(more).concat(count3 === 1 ? "check" : "checks", " ").concat(outcomePhrases[outcome]);
 }), narrated = rows.filter((row) => row.detail !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("section", { className: "verification-group", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "evidence-group-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime98.jsx)("h3", { children: group.address === void 0 ? group.title : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(WorkspaceLink, { address: group.address, onNavigate, children: group.title }) }),
-showStory ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("span", { className: "evidence-group-story", children: group.story }) : null
-] }),
+heading,
 result.agreements.length < 2 || group.changes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("p", { children: group.changes.map((agreement) => agreement.summary).join(" \xB7 ") }),
 narrated.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)("ul", { className: "evidence-cases", children: narrated.map(({ scenario, explanation, problems, reason, detail }) => /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("li", { "data-outcome": scenario.outcome, children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Icon, { name: scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "close" : "info" }),
@@ -132307,7 +132318,10 @@ let proposal = {
 kind: "change",
 id: changeID,
 proposal: earlier ? void 0 : saved ? { revision, saved, design: { kind: "overview" } } : { revision }
-}, designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], hasScope = boundary !== void 0 || index2 !== void 0, nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], next = flow === void 0 ? void 0 : nextFlow !== void 0 ? startFlow(nextFlow) : hasScope ? scope : void 0, prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0;
+}, designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
+let qualifier = qualifiers.get(item);
+return qualifier === void 0 ? item.title : "".concat(item.title, " \xB7 ").concat(qualifier);
+}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], hasScope = boundary !== void 0 || index2 !== void 0, nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], next = flow === void 0 ? void 0 : nextFlow !== void 0 ? startFlow(nextFlow) : hasScope ? scope : void 0, prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(WorkspaceStage, { layout: "walk", view: "walk", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-bar", "aria-label": "Walk the design", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: proposal, onNavigate, children: earlier ? "Earlier version \xB7 Go to latest" : "\u2039 Design" }),
@@ -132322,7 +132336,7 @@ flows.length > 1 ? flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_r
 WorkspaceLink,
 {
 address: walkAddress(startFlow(item)),
-label: item.title,
+label: flowName(item),
 current: ordinal === flowIndex,
 onNavigate,
 children: ordinal + 1
@@ -132372,7 +132386,16 @@ onNavigate,
 surface: "card"
 }
 ) }),
-previousIndex < 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: walkAddress(startFlow(flows[previousIndex])), onNavigate, children: "\u2039 Previous flow" })
+prevFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+WorkspaceLink,
+{
+variant: "quiet",
+address: walkAddress(startFlow(prevFlow)),
+label: "Previous flow \xB7 ".concat(flowName(prevFlow)),
+onNavigate,
+children: "\u2039 Previous flow"
+}
+)
 ] }),
 secondary: index2 === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("section", { className: "walk-architecture walk-doc-pane", "aria-label": "Design doc", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 DesignMarkdown,
@@ -132390,6 +132413,7 @@ onNavigate
 WalkFlow,
 {
 flow,
+name: flowName(flow),
 position,
 snapshot,
 disabled,
@@ -132401,23 +132425,40 @@ onPosition: (walk) => onNavigate(walkAddress(walk)),
 onCorrect,
 navigation: previousIndex < 0 && next === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-flow-nav", "aria-label": "Neighboring flows", children: [
 prevFlow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("span", {}) : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-nav-item", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: walkAddress(startFlow(prevFlow)), onNavigate, children: "\u2039 Previous flow" }),
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: prevFlow.title })
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+WorkspaceLink,
+{
+variant: "quiet",
+address: walkAddress(startFlow(prevFlow)),
+label: "Previous flow \xB7 ".concat(flowName(prevFlow)),
+onNavigate,
+children: "\u2039 Previous flow"
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: flowName(prevFlow) })
 ] }),
 next === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-nav-item", "data-end": "true", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(Button, { variant: "primary", onClick: () => onNavigate(walkAddress(next)), children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
+Button,
+{
+variant: "primary",
+"aria-label": nextFlow === void 0 ? void 0 : "Next flow \xB7 ".concat(flowName(nextFlow)),
+onClick: () => onNavigate(walkAddress(next)),
+children: [
 next.kind === "scope" ? "Scope & doc" : "Next flow",
 " \u2192"
-] }),
-nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: nextFlow.title })
+]
+}
+),
+nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: flowName(nextFlow) })
 ] })
 ] })
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "walk-status", children: "This flow is unavailable in the selected proposal." })
 ] });
 }
-function WalkFlow({ flow, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }) {
-let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.sequence === !0 || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0 }), activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick), highlighted = path === void 0 ? void 0 : highlightedPath(flow, activeTick === void 0 ? path.ticks : [activeTick]), standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label)), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [flow.title, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, designAddress, onNavigate, onPosition, onCorrect }) {
+let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.sequence === !0 || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0 }), activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick), highlighted = path === void 0 ? void 0 : highlightedPath(flow, activeTick === void 0 ? path.ticks : [activeTick]), standaloneBranches = flow.branches.filter((branch) => !flow.examples.some((example) => example.branch_label === branch.label)), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
 ...path?.hasMainTrace || flow.examples.length === 0 ? [{
 key: "__main__",
 label: "Main path",
@@ -132438,7 +132479,7 @@ onSelect: () => choose({ kind: "branch", key: branch.label })
 }))
 ], storyPane = /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "walk-story", id: "walk-steps", tabIndex: -1, children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-story-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("h1", { children: flow.title }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("h1", { children: name }),
 flow.description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: flow.description })
 ] }),
 viewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("a", { className: "walk-pane-link", href: "#walk-diagram", children: "View diagram \u2193" }),
@@ -132486,7 +132527,7 @@ assumption
 ] }, cue.step_key);
 }) })
 ] }, tick.tick_index)) }),
-note ?? (path === void 0 || onCorrect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "secondary", disabled, onClick: () => onCorrect(subject), children: "Change what happens" })),
+note ?? (path === void 0 || onCorrect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Button, { variant: "secondary", disabled, onClick: () => onCorrect(subject, flow.story), children: "Change what happens" })),
 navigation
 ] });
 return viewKey === void 0 ? storyPane : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
@@ -132498,7 +132539,7 @@ primary: storyPane,
 secondary: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("section", { className: "walk-architecture", "aria-label": "Architecture", id: "walk-diagram", tabIndex: -1, children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "walk-diagram-body", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 DesignDiagram,
 {
-scope: sequence ? flow.title : "Architecture \xB7 Services",
+scope: sequence ? name : "Architecture \xB7 Services",
 snapshot,
 viewKey,
 address: designAddress,
@@ -133179,10 +133220,10 @@ onSend: () => void companion.sendDesignNote()
 )
 ] }),
 onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
-onCorrect: address.proposal?.saved || walkLocation === void 0 || walk.kind !== "flow" ? void 0 : (subject) => companion.openDesignNote(
+onCorrect: address.proposal?.saved || walkLocation === void 0 || walk.kind !== "flow" ? void 0 : (subject, story) => companion.openDesignNote(
 changeID,
 subject,
-{ kind: "walk", location: walkLocation, flowKey: walk.flowKey }
+{ kind: "walk", location: walkLocation, flowKey: walk.flowKey, story }
 )
 },
 changeID

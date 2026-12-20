@@ -7104,9 +7104,9 @@ test("design corrections keep separate drafts for identical titles and preserve 
     ["highbay.other.design-note:orders:Notify customers", "Another project."],
   ]);
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage);
-  const { correctionVersionPrefix, earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
+  const { earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
   const earlierWords = (revision) => [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders",
-    correctionVersionPrefix("original", "orders", { kind: "proposal", revision })))].map((key) => storage.get(key));
+    { kind: "proposal", revision }))].map((key) => storage.get(key));
   const sent = [];
   const open = (flowKey, revision = "design-1") => {
     const controller = createCompanionController({
@@ -7154,14 +7154,31 @@ test("design corrections keep separate drafts for identical titles and preserve 
     const location = workspaceURL({ kind: "change", id: "orders", proposal: {
       revision: "design-1", walk: { kind: "flow", flowKey: "notify-sender", path },
     } });
-    first.openDesignNote("orders", "Notify customers", { kind: "walk", location, flowKey: "notify-sender" });
+    first.openDesignNote("orders", "Notify customers", { kind: "walk", location, flowKey: "notify-sender", story: "Order updates" });
     assert.equal(first.state.designNote.words, "", "each Walk position owns its draft, including the main path");
     first.draftDesignNote("Make this path explicit.");
     await first.sendDesignNote();
     assert.match(sent.at(-1).text, /Make this path explicit\./);
     assert.ok(sent.at(-1).text.includes(location), "the message points to the exact Walk position");
     assert.equal(sent.at(-1).context.value.flow_key, "notify-sender");
+    assert.equal(sent.at(-1).context.value.story, "Order updates", "Walk sends the actual Story name");
   }
+
+  const savedWalk = (changeID, revision, flowKey) => workspaceURL({ kind: "change", id: changeID, proposal: {
+    revision, walk: { kind: "flow", flowKey, path: { kind: "example", key: "new-recipient" } },
+  } });
+  const previousDraft = savedWalk("orders", "design-1", "notify-sender");
+  first.openDesignNote("orders", "Notify customers", {
+    kind: "walk", location: previousDraft, flowKey: "notify-sender", story: "Order updates",
+  });
+  first.draftDesignNote("Explain the earlier pickup step.");
+  storage.set("highbay.original.design-note:" + savedWalk("orders", "design-2", "notify-sender"), "An open Walk in this version.");
+  storage.set("highbay.original.design-note:" + savedWalk("other", "design-1", "notify-sender"), "A different request's Walk.");
+  storage.set("highbay.other.design-note:" + previousDraft, "A different project’s Walk.");
+  const recovered = earlierWords("design-2");
+  assert.ok(recovered.includes("Explain the earlier pickup step."), "earlier Walk words stay available after a new version");
+  assert.ok(!recovered.some((words) => /An open Walk|A different (request|project)/.test(words)),
+    "recovery leaves the current revision and other requests and projects alone");
 });
 
 test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {
@@ -9835,7 +9852,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WalkView: omits SplitPane when no diagram view exists.
   const { WalkView } = bundleModule("src/features/walk/walk-view.tsx");
   const simpleFlow = { ...branchFlow, branches: [], examples: [], steps: [{ ...branchFlow.steps[0], branch_label: undefined }] };
-  const walkHtml = renderToStaticMarkup(React.createElement(WalkView, {
+  const walkProps = {
     changeID: "chg-orders",
     revision: "rev-1",
     position: { kind: "flow", flowKey: "checkout" },
@@ -9853,8 +9870,23 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     disabled: false,
     exportAgreed: { available: false, busy: false, onExport: () => {} },
     onNavigate: () => {},
-  }));
+  };
+  const walkHtml = renderToStaticMarkup(React.createElement(WalkView, walkProps));
   assert.equal(walkHtml.includes("ui-split"), false, "WalkView does not mount an empty SplitPane when no diagram exists");
+  const duplicateWalkFlows = [{ ...simpleFlow, title: "Checkout", story: "Orders" },
+    { ...simpleFlow, key: "retry", title: "Checkout", story: "Orders" }];
+  const duplicateWalk = renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, flows: duplicateWalkFlows, snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
+  }));
+  assert.match(duplicateWalk, /<h1>Checkout · Orders · checkout<\/h1>/);
+  assert.match(duplicateWalk, /aria-label="Checkout · Orders · checkout"/);
+  assert.match(duplicateWalk, /aria-label="Checkout · Orders · retry"/);
+  assert.match(duplicateWalk, /<small>Checkout · Orders · retry<\/small>/);
+  const singleWalk = renderToStaticMarkup(React.createElement(WalkView, {
+    ...walkProps, flows: duplicateWalkFlows.slice(0, 1), snapshot: { ...walkProps.snapshot, flows: duplicateWalkFlows },
+  }));
+  assert.match(singleWalk, /<h1>Checkout · Orders · checkout<\/h1>/,
+    "Walk keeps the proposal's qualifier when the current walkthrough contains only the changed flow");
 
   // VerificationEvidencePanel: re-check button clearly says "Check current build" on older runs and "Check again" on current.
   const { VerificationEvidencePanel } = bundleModule("src/features/verdict/verification-evidence.tsx");
@@ -13327,6 +13359,19 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   assert.ok(pickerMarkup.includes("Catalog discovery · Search catalog"),
     "mobile picker prefixes Story names for multi-story designs");
 
+  const savedDuplicate = renderToStaticMarkup(React.createElement(flowsMod.FlowsView, {
+    snapshot: { ...baseSnapshot, flows: [flowsFixture[0], { ...flowsFixture[0], key: "f1-alternative" }] },
+    saved: true,
+    selectedFlowKey: "f1-alternative",
+    address: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", saved: true, design } }),
+    onNavigate: () => {},
+  }));
+  assert.match(savedDuplicate, /class="fl-item-title">Search catalog · Catalog discovery · f1<\/span>/);
+  assert.match(savedDuplicate, /class="fl-item-title">Search catalog · Catalog discovery · f1-alternative<\/span>/);
+  assert.match(savedDuplicate, /aria-label="Flow"><span class="ui-select-value"><span[^>]*>Search catalog · Catalog discovery · f1-alternative<\/span>/,
+    "the phone picker retains the qualifier of the saved flow it opened");
+  assert.match(savedDuplicate, /<h2>Search catalog · Catalog discovery · f1-alternative<\/h2>/);
+
   // 5. ContractsView keeps distinct Areas intact, disambiguates same-title Areas across Stories,
   //    leaves same-Story duplicate Area titles unqualified, and eliminates 3x target repetition under Clients it uses.
   const contractsMod = bundleModule("src/features/inspect/contracts-view.tsx");
@@ -15698,6 +15743,17 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.ok(!foldedHtml.includes("more checks passed"), "an all-silent group has nothing above its counts");
   assert.ok(!foldedHtml.includes("scenario-alpha"), "scenario IDs never render");
   assert.ok(!foldedHtml.includes(">Passed<"), "silent rows do not render as anonymous Passed rows");
+
+  const repeatedResult = structuredClone(foldedResult);
+  repeatedResult.review.story_context.stories[0].flows.push({ key: "flow-2", title: "Checkout flow" });
+  repeatedResult.review.story_context.mapping.required_tests[2].flow_key = "flow-2";
+  const repeatedHtml = renderToStaticMarkup(
+    React.createElement(VerificationGroups, { result: repeatedResult, onNavigate: () => {} }),
+  );
+  assert.match(repeatedHtml, /flow=flow-1[^>]+aria-label="Checkout flow · StoryOne · flow-1"/,
+    "a group with multiple checks keeps the first flow's exact name and destination");
+  assert.match(repeatedHtml, /flow=flow-2[^>]+aria-label="Checkout flow · StoryOne · flow-2"/,
+    "a group with one check keeps the second flow's exact name and destination");
 
   // Mixed group: one row carries a reason, so the silent counts say "more".
   const mixedResult = structuredClone(foldedResult);

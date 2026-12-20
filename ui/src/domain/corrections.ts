@@ -1,6 +1,6 @@
 import { draftKey } from "../browser-storage";
 import type { DesignNoteDraft } from "../workspace-route";
-import { workspaceURL } from "./journey";
+import { addressFromURL, workspaceURL } from "./journey";
 
 // CorrectionVersion is the saved design or direction the person is reading.
 export type CorrectionVersion = { kind: "proposal"; revision: string } | { kind: "discover"; revision: number };
@@ -33,7 +33,7 @@ export function correctionDraftKey(scope: string, changeID: string, version: Cor
 }
 
 // correctionVersionPrefix groups the saved rows of one version of the request.
-export function correctionVersionPrefix(scope: string, changeID: string, version: CorrectionVersion): string {
+function correctionVersionPrefix(scope: string, changeID: string, version: CorrectionVersion): string {
   return `${correctionPrefix(scope, changeID)}${versionKey(version)}:`;
 }
 
@@ -45,10 +45,19 @@ export function rowCorrection(note: DesignNoteDraft | null, changeID: string, ve
 }
 
 // earlierCorrectionFilter matches draft keys for this request whose row or version is no longer in view.
-export function earlierCorrectionFilter(scope: string, changeID: string, current?: string): (key: string) => boolean {
+export function earlierCorrectionFilter(scope: string, changeID: string, version?: CorrectionVersion): (key: string) => boolean {
   const legacy = draftKey(scope, `design-note:${changeID}:`);
   const prefix = correctionPrefix(scope, changeID);
-  return (key) => key.startsWith(legacy) || (key.startsWith(prefix) && (current === undefined || !key.startsWith(current)));
+  const current = version === undefined ? undefined : correctionVersionPrefix(scope, changeID, version);
+  const walk = draftKey(scope, "design-note:/views?");
+  return (key) => {
+    if (key.startsWith(legacy)) return true;
+    if (key.startsWith(prefix)) return current === undefined || !key.startsWith(current);
+    if (!key.startsWith(walk)) return false;
+    const address = addressFromURL(key.slice(walk.length));
+    return address.kind === "change" && address.id === changeID && address.proposal?.walk?.kind === "flow" &&
+      (version?.kind !== "proposal" || address.proposal.revision !== version.revision);
+  };
 }
 
 // earlierCorrectionKeys locates recoverable drafts without reading their contents.

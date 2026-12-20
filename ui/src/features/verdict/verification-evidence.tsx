@@ -1,6 +1,7 @@
 // Verification evidence renders inside the Validate "Evidence & runs" tab
 // without leaving the originating verdict context.
 import React, { useEffect, useState } from "react";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
@@ -120,11 +121,15 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
   const preview = layout !== undefined;
   let remaining = preview ? 6 : Infinity;
   const failure = result.state.type === "completed" && !result.state.value.report.passed;
-  const groups = verificationFlows(result).flatMap((group) => {
+  const recorded = verificationFlows(result);
+  const flows = recorded.filter((group): group is typeof group & { flowKey: string; story: string } =>
+    group.flowKey !== undefined && group.story !== undefined);
+  const qualifiers: ReadonlyMap<(typeof recorded)[number], string> = flowTitleQualifiers(flows, (flow) => flow.flowKey);
+  const groups = recorded.flatMap((group) => {
     const selected = (preview ? group.scenarios.filter(({ scenario, explanation }) =>
       failure ? scenario.outcome !== "passed" : explanation !== undefined) : group.scenarios).slice(0, remaining);
     remaining -= selected.length;
-    return selected.length === 0 ? [] : [{ ...group, scenarios: selected }];
+    return selected.length === 0 ? [] : [{ group, scenarios: selected }];
   });
   if (groups.length === 0) return null;
   const renderPreviewSection = (content: React.ReactNode) => layout?.kind === "section" ? (
@@ -145,17 +150,17 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
       </Ledger>
     );
   }
-  const titleCounts = new Map<string, number>();
-  for (const group of groups) {
-    titleCounts.set(group.title, (titleCounts.get(group.title) ?? 0) + 1);
-  }
-  const distinctStories = new Set(groups.map((group) => group.story).filter((story): story is string => story !== undefined && story !== ""));
+  const distinctStories = new Set(groups.map(({ group }) => group.story).filter((story): story is string => story !== undefined && story !== ""));
   const showStoryOnGroup = distinctStories.size > 1;
   return renderPreviewSection(<div className="verification-groups" data-preview={preview} data-passed={preview && !failure}>
-    {groups.map((group) => {
-      const single = group.scenarios.length === 1 ? group.scenarios[0] : undefined;
-      const showStory = group.story !== undefined && group.story !== "" &&
-        (showStoryOnGroup || (titleCounts.get(group.title) ?? 0) > 1);
+    {groups.map(({ group, scenarios }) => {
+      const single = scenarios.length === 1 ? scenarios[0] : undefined;
+      const context = qualifiers.get(group) ?? (showStoryOnGroup ? group.story : undefined);
+      const heading = <div className="evidence-group-head">
+        <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}
+          label={context ? `${group.title} · ${context}` : undefined}>{group.title}</WorkspaceLink>}</h3>
+        {context ? <span className="evidence-group-story">{context}</span> : null}
+      </div>;
       if (single !== undefined) {
         const { scenario, explanation } = single;
         const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
@@ -168,12 +173,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
             </span>
             <div className="evidence-case-copy">
               <div className="evidence-case-line">
-                <div className="evidence-group-head">
-                  <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
-                    {group.title}
-                  </WorkspaceLink>}</h3>
-                  {showStory ? <span className="evidence-group-story">{group.story}</span> : null}
-                </div>
+                {heading}
                 {preview ? null : (
                   <span className="evidence-case-meta">
                     <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
@@ -193,7 +193,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
           </div>
         </section>;
       }
-      const rows = group.scenarios.map(({ scenario, explanation }) => {
+      const rows = scenarios.map(({ scenario, explanation }) => {
         const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
         const reason = scenario.error ?? problems[0];
         return { scenario, explanation, problems, reason, detail: reason !== undefined ? reason : explanation };
@@ -220,12 +220,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
         });
       const narrated = rows.filter((row) => row.detail !== undefined);
       return <section key={group.key} className="verification-group">
-        <div className="evidence-group-head">
-          <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
-            {group.title}
-          </WorkspaceLink>}</h3>
-          {showStory ? <span className="evidence-group-story">{group.story}</span> : null}
-        </div>
+        {heading}
         {result.agreements.length < 2 || group.changes.length === 0 ? null :
           <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
         {narrated.length === 0 ? null : <ul className="evidence-cases">

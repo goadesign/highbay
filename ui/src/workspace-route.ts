@@ -22,7 +22,7 @@ export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this 
 
 export type DesignNoteContext =
   | { kind: "correction"; version: CorrectionVersion; target: CorrectionTarget; story?: string }
-  | { kind: "walk"; location: string; flowKey: string }
+  | { kind: "walk"; location: string; flowKey: string; story: string }
   | { kind: "inspection"; location: string; label: "Design document" | "Contract" };
 
 export interface DesignNoteDraft {
