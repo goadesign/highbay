@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,6 +57,12 @@ const (
 
 // designEvidenceReaders grants the same trust to full HTTP and focused MCP reads.
 var designEvidenceReaders = []CallerKind{CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}
+
+// designReadToolNames gives an aliased method's public spelling in a refusal.
+var designReadToolNames = map[string]string{
+	"get_design_overview":       "get_studio_snapshot",
+	"get_architecture_overview": "preview_architecture",
+}
 
 // operationRoles is the only role-to-operation table. Missing operations are refused.
 var operationRoles = map[string][]CallerKind{
@@ -210,7 +217,7 @@ func authorizeOperation(
 
 		principal, ok := PrincipalFromContext(ctx)
 		if !ok || !OperationAllowed(principal.Kind, name) {
-			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
+			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", cmp.Or(designReadToolNames[name], name)))
 		}
 		if admitted, ok := ctx.Value(mcpToolAdmissionKey{}).(func(Principal)); ok {
 			admitted(principal)

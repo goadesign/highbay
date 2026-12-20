@@ -19,12 +19,14 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	genprojectclient "github.com/goadesign/highbay/gen/http/project/client"
 	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goacodegen "goa.design/goa/v3/codegen"
 	goahttp "goa.design/goa/v3/http"
 )
 
@@ -208,6 +210,45 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, refused.Body.Close())
 	_, err = exchange.ExchangeBrowserLink(t.Context(), &genproject.ExchangeBrowserLinkPayload{Link: strings.TrimPrefix(unmarkedURL.Fragment, "link=")})
 	require.NoError(t, err)
+	// A service can expose an operation over HTTP, MCP, or both. Take the
+	// actual routes and tool names from the two generated transports.
+	endpoints := genhighbay.NewEndpoints(cp)
+	httpServer := genhighbayhttp.New(
+		endpoints, goahttp.NewMuxer(), goahttp.RequestDecoder, goahttp.ResponseEncoder,
+		nil, nil, nil, nil,
+	)
+	httpMethods := make(map[string]bool, len(httpServer.Mounts))
+	for _, mount := range httpServer.Mounts {
+		httpMethods[mount.Method] = true
+	}
+	adapter := genmcp.NewMCPAdapter(endpoints, nil)
+	mcpCatalog, err := adapter.ToolsList(t.Context(), &genmcp.ToolsListPayload{})
+	require.NoError(t, err)
+
+	revisionArgs, err := genhighbay.EncodePreviewArchitecturePayload(&genhighbay.PreviewArchitecturePayload{
+		ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision,
+	})
+	require.NoError(t, err)
+	detailArgs, err := genhighbay.EncodeDesignEvidenceQuery(&genhighbay.DesignEvidenceQuery{
+		Target: genhighbay.NewStudioSourceTargetRevision(&genhighbay.StudioSourceRevision{
+			ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision,
+		}),
+		Selection: genhighbay.NewDesignEvidenceSelectionCatalog(&genhighbay.DesignEvidenceCatalog{Kind: "flows"}),
+	})
+	require.NoError(t, err)
+	designTools := []struct {
+		name string
+		args json.RawMessage
+	}{
+		{"get_studio_snapshot", revisionArgs},
+		{"preview_architecture", revisionArgs},
+		{"read_design_detail", detailArgs},
+	}
+	nonTools := []string{
+		"get_design_overview", "get_architecture_overview",
+		"get_studio_source_index", "get_repository_document",
+	}
+
 	// Catalogs and direct MCP policy use the same table, including management denial.
 	for _, tc := range []struct {
 		role  controlplane.CallerKind
@@ -221,6 +262,8 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 		{controlplane.CallerManagement, management},
 	} {
 		t.Run(string(tc.role), func(t *testing.T) {
+			canReadDesign := tc.role == controlplane.CallerGuide ||
+				tc.role == controlplane.CallerSkeptic || tc.role == controlplane.CallerBuilder
 			if tc.role == controlplane.CallerUser {
 				// The MCP endpoint serves agents, not pages: it refuses a
 				// request that names an origin, as every POST from a page
@@ -249,28 +292,18 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				for _, tool := range body.Result.Tools {
 					listed[tool.Name] = true
 				}
-				// The views page's HTTP-only operations are not listed as tools.
-				httpOrResourceOnly := map[string]bool{
-					"golden_path": true, "model_diagram_writing": true, "get_workspace": true, "wait_for_changes": true, "drop_build": true, "get_model_connection": true, "get_test_findings": true,
-					"get_team": true, "start_team_agents": true, "hand_over_model_settings": true,
-					"get_team_conversation": true, "send_team_message": true, "restart_team_role": true,
-					"start_team_role": true, "set_team_agent_choice": true, "set_parallel_builder_limit": true,
-					"create_terminal_ticket": true, "attach_role_terminal": true,
-					"list_team_agent_options": true, "dismiss_team_notice": true, "merge_change": true, "approve_and_merge": true,
-					"add_to_build": true, "pause_build": true, "resume_build": true, "finish_build_setup": true,
-					"defer_proposal":      true,
-					"start_build_workers": true, "set_aside_change": true, "restore_set_aside_change": true,
-					"rebuild_from_scratch": true, "run_checks_again": true,
-					"approve_service_startup": true,
-					"answer_decisions":        true, "change_design_answer": true, "save_diagram_layout": true, "write_baseline_layout": true,
-					"export_agreed_design_view": true, "submit_design_update": true, "open_design_document": true,
-					"cancel_design_update": true, "resolve_design_update": true, "undo_design_update": true,
-					"restore_design_revision": true,
-				}
-				for _, name := range genhighbay.MethodNames {
-					if !httpOrResourceOnly[name] {
-						assert.Equal(t, controlplane.OperationAllowed(tc.role, name), listed[name], name)
+				expectedTools := map[string]bool{}
+				for _, tool := range mcpCatalog.Tools {
+					if controlplane.OperationAllowed(tc.role, tool.Name) {
+						expectedTools[tool.Name] = true
 					}
+				}
+				assert.Equal(t, expectedTools, listed, "MCP discovery exposes the tools permitted for this role")
+				for _, tool := range designTools {
+					assert.Equal(t, canReadDesign, listed[tool.name], tool.name)
+				}
+				for _, name := range nonTools {
+					assert.NotContains(t, listed, name)
 				}
 				resources := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp", `{"jsonrpc":"2.0","id":4,"method":"resources/list","params":{}}`, tc.token, false)
 				require.Equal(t, http.StatusOK, resources.StatusCode)
@@ -340,11 +373,11 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				assert.Len(t, state.Record.Agents, 4, "management refusals preserve roster")
 			}
 			requests := policyHTTPRequests(card, string(raw), string(confirmRaw))
-			covered := make([]string, len(requests))
-			for i, request := range requests {
-				covered[i] = request.operation
+			covered := make(map[string]bool, len(requests))
+			for _, request := range requests {
+				covered[goacodegen.Goify(request.operation, true)] = true
 			}
-			assert.ElementsMatch(t, genhighbay.MethodNames, covered, "every operation has a refusal request")
+			assert.Equal(t, httpMethods, covered, "every HTTP method has a refusal request")
 			for _, request := range requests {
 				if controlplane.OperationAllowed(tc.role, request.operation) {
 					continue
@@ -400,15 +433,36 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				assert.Equal(t, confirmed.RequestRevision, saved.RequestRevision)
 			}
 			if tc.role != controlplane.CallerUser {
-				call := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp", fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"confirm_intent","arguments":%s}}`, confirmRaw), tc.token, false)
-				var denied map[string]any
-				require.NoError(t, json.NewDecoder(call.Body).Decode(&denied))
-				assert.Nil(t, denied["error"])
-				result, ok := denied["result"].(map[string]any)
-				require.True(t, ok)
-				assert.Equal(t, true, result["isError"])
-				assert.Contains(t, fmt.Sprint(result["content"]), "may not call confirm_intent")
-				require.NoError(t, call.Body.Close())
+				call := func(name string, args json.RawMessage) map[string]any {
+					t.Helper()
+					raw := fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, args)
+					reply := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp", raw, tc.token, false)
+					var envelope map[string]any
+					require.NoError(t, json.NewDecoder(reply.Body).Decode(&envelope))
+					require.NoError(t, reply.Body.Close())
+					return envelope
+				}
+				denied := func(name string, args json.RawMessage) {
+					t.Helper()
+					envelope := call(name, args)
+					assert.Nil(t, envelope["error"])
+					result, ok := envelope["result"].(map[string]any)
+					require.True(t, ok)
+					assert.Equal(t, true, result["isError"])
+					assert.Contains(t, fmt.Sprint(result["content"]), "may not call "+name)
+					assert.Empty(t, result["structuredContent"])
+				}
+				denied("confirm_intent", confirmRaw)
+				if !canReadDesign {
+					for _, tool := range designTools {
+						denied(tool.name, tool.args)
+					}
+				}
+				for _, name := range nonTools {
+					envelope := call(name, json.RawMessage(`{}`))
+					assert.Contains(t, fmt.Sprint(envelope["error"]), "unknown tool: "+name)
+					assert.Nil(t, envelope["result"])
+				}
 			}
 		})
 	}

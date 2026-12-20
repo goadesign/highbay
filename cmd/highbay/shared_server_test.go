@@ -19,6 +19,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/verify"
@@ -166,7 +167,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		toolMeta, _ := toolMap["_meta"].(map[string]any)
 		assert.NotContains(t, toolMeta, "ui", "tool %s must not ask a client to embed a page", name)
 	}
-	for _, wantTool := range []string{"refresh_story", "get_story_refresh", "list_changes"} {
+	for _, wantTool := range []string{"refresh_story", "get_story_refresh", "list_changes", "get_studio_snapshot", "preview_architecture", "read_design_detail"} {
 		assert.True(t, toolNames[wantTool], "tool %s must be listed in tools/list", wantTool)
 	}
 
@@ -174,7 +175,22 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	rawResources, ok := resourcesRes["resources"].([]any)
 	require.True(t, ok)
 	assert.Len(t, rawResources, 2)
-	// The MCP tool catalog excludes the project's HTTP-only operations.
+	// The generated MCP catalog names tools independently of HTTP routes.
+	// The sessions above cover the catalog except isolated repository workers.
+	adapter := genmcp.NewMCPAdapter(genhighbay.NewEndpoints(s1.cp), nil)
+	catalog, err := adapter.ToolsList(t.Context(), &genmcp.ToolsListPayload{})
+	require.NoError(t, err)
+	expectedTools := make(map[string]bool, len(catalog.Tools))
+	for _, tool := range catalog.Tools {
+		expectedTools[tool.Name] = true
+	}
+	for _, operation := range []string{
+		"get_test_repair_assignment", "check_test_repair",
+		"get_legacy_cleanup_assignment", "check_legacy_cleanup",
+	} {
+		delete(expectedTools, operation)
+	}
+	assert.Equal(t, expectedTools, toolNames)
 	httpOnly := []string{"get_workspace", "wait_for_changes", "run_baseline_check", "rerun_baseline_check",
 		"get_baseline_test_failures", "get_baseline_test_source",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
@@ -196,13 +212,8 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"submit_design_update", "open_design_document", "cancel_design_update",
 		"resolve_design_update", "undo_design_update", "restore_design_revision",
 		"submit_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect"}
-	repositoryWorkerOnly := []string{"get_test_repair_assignment", "check_test_repair", "get_legacy_cleanup_assignment", "check_legacy_cleanup"}
-	assert.Len(t, toolNames, len(genhighbay.MethodNames)-len(rawResources)-len(httpOnly)-len(repositoryWorkerOnly))
 	for _, operation := range httpOnly {
-		assert.False(t, toolNames[operation], "%s stays HTTP-only", operation)
-	}
-	for _, operation := range repositoryWorkerOnly {
-		assert.False(t, toolNames[operation], "%s is reserved for an isolated repository worker", operation)
+		assert.NotContains(t, toolNames, operation, "%s stays HTTP-only", operation)
 	}
 
 	gpRead := s1.call("4", "resources/read", map[string]any{"uri": "highbay://golden-path"})
