@@ -6253,10 +6253,13 @@ async function readSavedProposalReferences(tab, inspection, viewports, themes, c
   const saved = inspectionParams.get("version");
   if (!revision) throw new Error("The proposal document did not address an exact revision");
   const reference = "document.querySelector('.doc-paper a[href*=\"file=docs%2Fpickup-reference.md\"]')";
+  const authored = "document.querySelector('.doc-paper a[href*=\"section=retries--recovery\"]')";
   const repeated = "document.querySelector('.doc-paper a[href*=\"section=hours--holidays-1\"]')";
   const desk = "document.querySelector('.doc-paper a[href*=\"section=pickup-steps\"]')";
   const missing = "document.querySelector('.doc-paper a[href*=\"section=old-schedule\"]')";
   const headingIsFocused = (id) => "document.activeElement?.id === " + JSON.stringify("design-section-" + id);
+  const headingIsHighlighted = (id) => "document.getElementById(" + JSON.stringify("design-section-" + id) +
+    ")?.hasAttribute('data-jump-highlight')";
   const scope = (commit) => "new URLSearchParams(location.search).get('revision') === " + JSON.stringify(revision) +
     " && new URLSearchParams(location.search).get('repository-document') === " + JSON.stringify(commit);
 
@@ -6307,6 +6310,15 @@ async function readSavedProposalReferences(tab, inspection, viewports, themes, c
     await ready("document.querySelector('.doc-paper')?.textContent.includes('Members collect a hold')",
       "The source proposal did not open before following its reference");
     await capture("proposal-repository-link");
+    await place(authored);
+    await evaluate(tab, "(" + authored + ").click()");
+    await ready(headingIsFocused("retries-recovery") + " && " + headingIsHighlighted("retries-recovery") +
+      " && !document.querySelector('.doc-paper [role=status]')?.textContent.includes('linked section is missing')",
+      "The authored link did not focus and highlight its compatible heading");
+    await capture("authored-compatible-section");
+    await evaluate(tab, "history.back()");
+    await ready("!new URLSearchParams(location.search).has('section') || new URLSearchParams(location.search).get('section') === " +
+      JSON.stringify(inspectionParams.get("section")), "Back did not reopen the source proposal section");
     await ready("Boolean(" + reference + ")", "The saved proposal did not link to its committed pickup reference");
     const originTop = await place(reference);
     const referenceURL = await evaluate(tab, "(" + reference + ").href");
@@ -6315,7 +6327,7 @@ async function readSavedProposalReferences(tab, inspection, viewports, themes, c
       throw new Error("The reference link did not preserve the saved design and document baseline");
     }
     await evaluate(tab, "(" + reference + ").click()");
-    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays"),
+    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays") + " && " + headingIsHighlighted("hours-holidays"),
       "The committed reference did not open at its exact repository heading");
     const versionLink = await evaluate(tab, `(() => {
       const eyebrow = document.querySelector(".design-studio-eyebrow");
@@ -6330,7 +6342,7 @@ async function readSavedProposalReferences(tab, inspection, viewports, themes, c
     await capture("saved-repository-reference");
     const repeatTop = await place(repeated);
     await evaluate(tab, "(" + repeated + ").click()");
-    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays-1"),
+    await ready(scope(commit) + " && " + headingIsFocused("hours-holidays-1") + " && " + headingIsHighlighted("hours-holidays-1"),
       "The repeated repository heading did not open its exact second section");
     await backTo(repeated, repeatTop, "repeated heading");
     const nestedTop = await place(desk);

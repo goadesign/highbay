@@ -209,12 +209,12 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
       parentLabel = currentH3 ?? currentH2;
     }
     headings.push({ id, label, level, parentLabel, partStart, offset });
-    const targeted = position.section === id || undefined;
-    if (level === 1) {
-      return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1} data-jump-highlight={targeted}>{content}</h2>;
-    }
-    return React.createElement(`h${Math.min(level, 6)}`, {
-      id: sectionID(id), key, tabIndex: -1, "data-jump-highlight": targeted,
+    return React.createElement(`h${level === 1 ? 2 : Math.min(level, 6)}`, {
+      id: sectionID(id), key, tabIndex: -1, className: level === 1 ? "doc-h1" : undefined,
+      // The ref runs after the full heading list has resolved the section.
+      ref: (element: HTMLElement | null) => {
+        element?.toggleAttribute("data-jump-highlight", id === section);
+      },
     }, content);
   };
 
@@ -334,9 +334,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     }))).flat(),
   ];
   const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
-  const section = repositoryPath !== undefined && position.section !== undefined
-    ? resolveDocumentSection(headings, position.section)
-    : position.section;
+  const section = position.section === undefined ? undefined : resolveDocumentSection(headings, position.section);
   const sourceHeading = headings.find(({ id }) => id === section);
   const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
     !renderedSystemContext && snapshot.system_context_views.length > 0

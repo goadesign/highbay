@@ -17541,6 +17541,39 @@ test("the typed dependency notice explains a failed check on source and contract
   } finally { await cleanup(); }
 });
 
+test("authored design links focus and highlight compatible headings", async () => {
+  const file = "docs/design/pickup.md";
+  const snapshot = {
+    change_id: "library", request_revision: "1".repeat(64), subject_kind: "proposal",
+    flows: [], service_contracts: [], system_context_views: [],
+    design_docs: { files: [file], source_files: {}, decision_docs: {}, service_docs: {},
+      markdown_files: { [file]: "# Pickup\n\n## Retries / recovery\n\nFirst procedure.\n\n## Retries / recovery\n\nSecond procedure." } },
+  };
+  const props = (section) => ({
+    snapshot, position: { kind: "document", file, section }, address: inspectAddress,
+    request: {}, onNavigate: noopNavigate, onRefresh: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/design-document.tsx", "DesignDocument", props(),
+  );
+  try {
+    const doc = rootElement.ownerDocument;
+    doc.defaultView.HTMLElement.prototype.scrollIntoView = () => {};
+    for (const [fragment, resolved] of [
+      ["retries--recovery", "retries-recovery"], ["retries--recovery-1", "retries-recovery-1"],
+    ]) {
+      await rerender(props(fragment));
+      const id = `design-section-${resolved}`;
+      assert.equal(doc.activeElement.id, id, doc.activeElement.textContent);
+      assert.deepEqual([...rootElement.querySelectorAll("[data-jump-highlight]")].map((element) => element.id), [id]);
+      assert.doesNotMatch(rootElement.textContent, /linked section is missing/);
+    }
+    await rerender(props("old-retries"));
+    assert.match(doc.activeElement.textContent, /linked section is missing/);
+    assert.equal(rootElement.querySelector("[data-jump-highlight]"), null);
+  } finally { await cleanup(); }
+});
+
 test("Back restores a repository link when its proposal becomes an earlier version", () => {
   const { JSDOM } = createRequire(import.meta.url)("jsdom");
   const { window } = new JSDOM(`<main data-document-reading-file="docs/design/pickup.md" style="overflow-y:auto">

@@ -130294,13 +130294,15 @@ active.finish(), setActiveParagraph(void 0);
 )
 ] }, key), currentH2, currentH3, nextHeadingID = headingIDs(), renderDocHeading = (label, level, key, content, partStart, offset4) => {
 let id = nextHeadingID(label), parentLabel;
-level <= 1 ? (currentH2 = void 0, currentH3 = void 0) : level === 2 ? (currentH2 = label, currentH3 = void 0) : level === 3 ? (parentLabel = currentH2, currentH3 = label) : parentLabel = currentH3 ?? currentH2, headings.push({ id, label, level, parentLabel, partStart, offset: offset4 });
-let targeted = position.section === id || void 0;
-return level === 1 ? /* @__PURE__ */ (0, import_jsx_runtime91.jsx)("h2", { className: "doc-h1", id: sectionID(id), tabIndex: -1, "data-jump-highlight": targeted, children: content }, key) : import_react62.default.createElement("h".concat(Math.min(level, 6)), {
+return level <= 1 ? (currentH2 = void 0, currentH3 = void 0) : level === 2 ? (currentH2 = label, currentH3 = void 0) : level === 3 ? (parentLabel = currentH2, currentH3 = label) : parentLabel = currentH3 ?? currentH2, headings.push({ id, label, level, parentLabel, partStart, offset: offset4 }), import_react62.default.createElement("h".concat(level === 1 ? 2 : Math.min(level, 6)), {
 id: sectionID(id),
 key,
 tabIndex: -1,
-"data-jump-highlight": targeted
+className: level === 1 ? "doc-h1" : void 0,
+// The ref runs after the full heading list has resolved the section.
+ref: (element) => {
+element?.toggleAttribute("data-jump-highlight", id === section2);
+}
 }, content);
 }, referenceLines = repositoryPath !== void 0 && display !== void 0 ? documentLines(display) : [], rendered = display === void 0 ? void 0 : repositoryPath !== void 0 ? renderMessageMarkdown(display, {
 stripHtmlComments: !0,
@@ -130389,7 +130391,7 @@ value: item.path,
 label: item.name,
 group: ["Repository docs", folder === "." ? "Project folder" : folder]
 }))).flat()
-], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), section2 = repositoryPath !== void 0 && position.section !== void 0 ? resolveDocumentSection(headings, position.section) : position.section, sourceHeading = headings.find(({ id }) => id === section2), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("System context", "diagrams/system-context.svg", "system-context") : null;
+], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), section2 = position.section === void 0 ? void 0 : resolveDocumentSection(headings, position.section), sourceHeading = headings.find(({ id }) => id === section2), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("System context", "diagrams/system-context.svg", "system-context") : null;
 (0, import_react62.useEffect)(() => {
 if (restoreDocumentReadingPlace(article.current) || position.section === void 0) return;
 let heading = section2 === void 0 ? null : document.getElementById(sectionID(section2));
