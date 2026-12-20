@@ -24,7 +24,15 @@ import (
 // records on its span only the outcome and a path-free failed step.
 func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 	t.Parallel()
-	const checkBeforeRemoving = " Check both for work you want to keep before you remove them."
+	const (
+		checkBeforeRemoving = " Check both for work you want to keep before you remove them."
+		// hiddenEdit is a change to the copy's tracked fix.go that Git is
+		// then set not to check.
+		hiddenEdit = "package fix\n\n// Work Git does not report.\n"
+	)
+	beside := func(checkout isolatedWorktree, name string) string {
+		return filepath.Join(filepath.Dir(checkout.Directory), name)
+	}
 	for _, tc := range []struct {
 		name string
 		// arrange changes the merged checkout before the cleanup runs.
@@ -37,6 +45,9 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 		notice string
 		// failed is the span's recorded error, "" when nothing failed.
 		failed string
+		// elsewhere names the folder beside the copy where arrange checks
+		// out the branch; the cleanup leaves that checkout on the branch.
+		elsewhere string
 	}{
 		{name: "a clean copy is removed with its branch", outcome: "removed"},
 		{
@@ -64,6 +75,33 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 			notice: "because Git has locked the copy." + checkBeforeRemoving,
 		},
 		{
+			name: "an edit Git assumes unchanged keeps the copy",
+			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
+				require.NoError(t, os.WriteFile(filepath.Join(checkout.Directory, "fix.go"), []byte(hiddenEdit), 0o600))
+				adoptionTestGit(t, checkout.Directory, "update-index", "--assume-unchanged", "fix.go")
+			},
+			outcome: "kept_unchecked_files", keepsFolder: true, keepsBranch: true,
+			notice: "because it could not check every tracked file in the copy for changes." + checkBeforeRemoving,
+		},
+		{
+			name: "an edit Git skips, as outside a sparse checkout, keeps the copy",
+			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
+				require.NoError(t, os.WriteFile(filepath.Join(checkout.Directory, "fix.go"), []byte(hiddenEdit), 0o600))
+				adoptionTestGit(t, checkout.Directory, "update-index", "--skip-worktree", "fix.go")
+			},
+			outcome: "kept_unchecked_files", keepsFolder: true, keepsBranch: true,
+			notice: "because it could not check every tracked file in the copy for changes." + checkBeforeRemoving,
+		},
+		{
+			name: "a branch another working copy has checked out is kept",
+			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
+				adoptionTestGit(t, checkout.Repo, "worktree", "add", "--quiet", "--force", "--", beside(checkout, "other"), checkout.Branch)
+			},
+			outcome: "kept_branch_in_use", keepsBranch: true, elsewhere: "other",
+			notice: "Highbay kept branch highbay/fix-x because a working copy Git lists has it checked out. " +
+				"Check that copy for work you want to keep.",
+		},
+		{
 			name: "a branch that moved keeps the copy and the branch",
 			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
 				require.NoError(t, os.WriteFile(filepath.Join(checkout.Directory, "later.go"), []byte("package fix\n"), 0o600))
@@ -74,11 +112,13 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 			notice: "because the branch changed after the approval. Check both for work you want to keep.\n",
 		},
 		{
-			name: "a copy already removed leaves only its branch to delete",
+			name: "a branch whose copy moved to another folder is kept",
 			arrange: func(t *testing.T, checkout isolatedWorktree, _ string) {
-				adoptionTestGit(t, checkout.Repo, "worktree", "remove", "--", checkout.Directory)
+				adoptionTestGit(t, checkout.Repo, "worktree", "move", checkout.Directory, beside(checkout, "moved"))
 			},
-			outcome: "removed",
+			outcome: "kept_branch_without_copy", keepsBranch: true, elsewhere: "moved",
+			notice: "Highbay kept branch highbay/fix-x because its working copy was already gone, so it could not " +
+				"confirm that no other working copy uses the branch. Check it for work you want to keep.",
 		},
 		{
 			name: "a moved branch without its copy is kept",
@@ -121,13 +161,15 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 				assert.True(t, strings.HasPrefix(notice, "Highbay kept this working copy and branch highbay/fix-x "), notice)
 				assert.Contains(t, notice, tc.notice)
 				assert.True(t, strings.HasSuffix(notice, "\n"+checkout.Directory), notice)
+			case tc.outcome == "kept_branch_in_use":
+				assert.Equal(t, tc.notice+"\n"+beside(checkout, tc.elsewhere), notice)
 			default:
 				assert.Equal(t, tc.notice, notice)
 			}
 			assert.NotContains(t, notice, "debug.log", "the notice never names an ignored file")
 			assert.NotContains(t, notice, "notes.txt")
-			if tc.outcome == "kept_branch_moved" {
-				assert.NotContains(t, notice, "delete", "a moved branch may hold new work")
+			if strings.HasPrefix(tc.outcome, "kept_branch_") {
+				assert.NotContains(t, notice, "delete", "a kept branch may hold new work or be in use")
 			}
 			if tc.keepsFolder {
 				assert.DirExists(t, checkout.Directory)
@@ -144,6 +186,17 @@ func TestCleanUpMergedCheckoutKeepsWhatRemovalWouldLose(t *testing.T) {
 				data, err := os.ReadFile(filepath.Join(checkout.Directory, "debug.log"))
 				require.NoError(t, err)
 				assert.Equal(t, "kept", string(data))
+			}
+			if tc.outcome == "kept_unchecked_files" {
+				data, err := os.ReadFile(filepath.Join(checkout.Directory, "fix.go"))
+				require.NoError(t, err)
+				assert.Equal(t, hiddenEdit, string(data), "the edit Git does not report survives")
+			}
+			if tc.elsewhere != "" {
+				other := beside(checkout, tc.elsewhere)
+				assert.Equal(t, "refs/heads/"+checkout.Branch, adoptionTestGit(t, other, "symbolic-ref", "HEAD"))
+				assert.Equal(t, string(commit), adoptionTestGit(t, other, "rev-parse", "HEAD"),
+					"the other checkout still has the landed commit")
 			}
 
 			spans := recorder.Ended()

@@ -568,8 +568,10 @@ Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
 a private working tree if Git cannot verify it as a linked working tree, if it
 is locked, if it has uncommitted, untracked or ignored files such as a local
-`.env`, or if it holds a detached commit that no Git ref keeps. Save your work
-before trying again. If Highbay detects a change to the previewed scope, run
+`.env`, if it has tracked files Highbay cannot check for changes, or if it
+holds a detached commit that no Git ref keeps. Highbay cannot check tracked
+files Git is set to skip, as in a sparse checkout, or more than 1 MiB of
+tracked file names. Save your work before trying again. If Highbay detects a change to the previewed scope, run
 the command again to review it.
 
 Highbay can refuse to remove saved state after it has stopped the server. If
@@ -1563,7 +1565,17 @@ when that loses nothing. It keeps both, and `message` names the worktree folder
 and branch and says why, when the worktree holds files Git ignores (such as
 build output or a local `.env`), uncommitted or untracked files, or a Git lock,
 when the repair branch changed after approval, or when Highbay cannot confirm
-that removal is safe. The merge succeeds either way.
+that removal is safe. Highbay cannot confirm it when Git is set not to check
+some tracked files (`assume-unchanged`, or `skip-worktree`, which a sparse
+checkout sets on every file outside it), or when the tracked file names fill
+more than 1 MiB, roughly 25,000 files with 40-character paths. It keeps only
+the branch, and `message` names it, when the worktree folder is already gone,
+such as after the worktree was moved or after an interruption, or when another
+worktree has the branch checked out. Highbay checks the worktree, and Git
+checks it again as it removes it, but neither check happens in the same step
+as the deletion: a file saved in the worktree after Git's check is deleted,
+and so is an ignored file saved after Highbay's. The merge succeeds either
+way.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 `unprocessable` (`422`), or `unavailable` (`503`).
 

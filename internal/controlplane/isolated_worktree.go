@@ -217,8 +217,10 @@ func (w isolatedWorktree) inspect(ctx context.Context) error {
 // expected landed on the project branch, when removing them loses nothing.
 // It keeps both when the branch no longer points at expected, and keeps them
 // when the working copy holds files Git ignores, uncommitted or untracked
-// files, or a lock, or when a check fails. Its result names what it kept and
-// why. A kept working copy is an expected result: err reports only a failed
+// files, tracked files it could not check, or a lock, or when a check fails.
+// Without the copy's folder it keeps the branch, and after removing the copy
+// it keeps the branch when a working tree Git lists has it checked out. Its
+// result names what it kept and why. A kept working copy is an expected result: err reports only a failed
 // check or Git command, and its message holds no path or Git output. The
 // caller has already stopped the worker and applied the candidate.
 func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (mergedCheckout, error) {
@@ -245,20 +247,54 @@ func (w isolatedWorktree) removeMerged(ctx context.Context, expected string) (me
 				"Check it for work you want to keep.", w.Branch),
 		}, nil
 	}
-	if present {
-		removal, err := InspectWorktreeRemoval(ctx, w.Directory)
-		if err != nil {
-			return w.unconfirmed(true), &checkoutStepError{step: "check the working copy before removing it", cause: err}
+	if !present {
+		if tip == "" {
+			return mergedCheckout{outcome: "removed"}, nil
 		}
-		if removal.Loss != WorktreeLosesNothing {
-			return w.keptFor(removal.Loss), nil
-		}
-		// Without --force, Git still refuses a file changed or added after
-		// that check; only an ignored file written in between is deleted.
-		if _, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "worktree", "remove", "--", w.Directory); err != nil {
-			_, statErr := os.Lstat(w.Directory)
-			return w.unconfirmed(statErr == nil), &checkoutStepError{step: "remove the working copy", cause: err}
-		}
+		// The copy may have moved to another folder, or Highbay removed it
+		// before an interruption. Git lists a working tree that is rebasing
+		// or bisecting the branch with a detached HEAD, so nothing Highbay
+		// can read proves that no working tree uses the branch.
+		return mergedCheckout{
+			outcome: "kept_branch_without_copy",
+			notice: fmt.Sprintf("Highbay kept branch %s because its working copy was already gone, so it could not "+
+				"confirm that no other working copy uses the branch. Check it for work you want to keep.", w.Branch),
+		}, nil
+	}
+	removal, err := InspectWorktreeRemoval(ctx, w.Directory)
+	if err != nil {
+		return w.unconfirmed(true), &checkoutStepError{step: "check the working copy before removing it", cause: err}
+	}
+	if removal.Loss != WorktreeLosesNothing {
+		return w.keptFor(removal.Loss), nil
+	}
+	// Without --force, Git checks the copy again just before it deletes
+	// it and refuses uncommitted or untracked files; the setting makes it
+	// see untracked files whatever the repository's own setting says.
+	// Neither check is one step with the deletion, so a file written
+	// after Git's check is deleted, and so is an ignored file or an edit
+	// to an unchecked file written after Highbay's.
+	if _, err := runMergeGit(ctx, w.Repo, os.DevNull, "", "-c", "status.showUntrackedFiles=all",
+		"worktree", "remove", "--", w.Directory); err != nil {
+		_, statErr := os.Lstat(w.Directory)
+		return w.unconfirmed(statErr == nil), &checkoutStepError{step: "remove the working copy", cause: err}
+	}
+	if tip == "" {
+		return mergedCheckout{outcome: "removed"}, nil
+	}
+	// Deleting a branch that a working tree has checked out would leave that
+	// working tree on a branch with no commits. The listing is read before
+	// the deletion, so a checkout made in between is not covered.
+	holder, err := w.branchHolder(ctx)
+	if err != nil {
+		return w.unconfirmed(false), &checkoutStepError{step: "check which working copies use the private branch", cause: err}
+	}
+	if holder != "" {
+		return mergedCheckout{
+			outcome: "kept_branch_in_use",
+			notice: fmt.Sprintf("Highbay kept branch %s because a working copy Git lists has it checked out. "+
+				"Check that copy for work you want to keep.\n%s", w.Branch, holder),
+		}, nil
 	}
 	if err := w.deleteBranch(ctx, tip); err != nil {
 		return w.unconfirmed(false), &checkoutStepError{step: "delete the private branch", cause: err}
@@ -278,6 +314,8 @@ func (w isolatedWorktree) keptFor(loss WorktreeLoss) mergedCheckout {
 		return w.kept("kept_changed_files", "the copy has uncommitted or untracked files")
 	case WorktreeLocked:
 		return w.kept("kept_locked", "Git has locked the copy")
+	case WorktreeUncheckedFiles:
+		return w.kept("kept_unchecked_files", "it could not check every tracked file in the copy for changes")
 	default:
 		// A detached commit cannot occur after inspect found the branch
 		// checked out, so another process changed the copy in between.
@@ -343,6 +381,27 @@ func (w isolatedWorktree) branchTip(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("Git returned an invalid tip for the isolated branch %s", ref)
 	}
 	return old, nil
+}
+
+// branchHolder returns the folder of a working tree Git lists with the
+// private branch checked out, or "" when none has it. A folder Git still
+// lists after it was deleted counts, as it does for git branch -d. A working
+// tree in the middle of a rebase or bisect of the branch is listed with a
+// detached HEAD, so it does not count; Git refuses to start either on a
+// branch this copy has checked out, so only one started after the removal
+// is missed.
+func (w isolatedWorktree) branchHolder(ctx context.Context) (string, error) {
+	worktrees, err := listWorktrees(ctx, w.Repo)
+	if err != nil {
+		return "", err
+	}
+	ref := "refs/heads/" + w.Branch
+	for _, listed := range worktrees {
+		if listed.branch == ref {
+			return listed.path, nil
+		}
+	}
+	return "", nil
 }
 
 // deleteBranch removes the private branch only if its tip still matches.

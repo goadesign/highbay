@@ -236,9 +236,10 @@ func (s *State) stateCheckouts(ctx context.Context) ([]stateCheckout, error) {
 
 // inspectStateCheckout confirms that the checkout folder dir is a linked
 // working tree its repository lists, unlocked, with no uncommitted, untracked
-// or ignored files and with its commit kept by a ref. The cleanup after an
-// approved repair or Legacy cleanup applies the same check. Each refusal names
-// what the person can do before running the reset again.
+// or ignored files, no tracked file Git is set not to check and with its
+// commit kept by a ref. The cleanup after an approved repair or Legacy cleanup
+// applies the same check. Each refusal names what the person can do before
+// running the reset again.
 func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error) {
 	refuse := func(reason, recovery string) (stateCheckout, error) {
 		return stateCheckout{}, &checkoutRefusal{dir: dir, reason: reason, recovery: recovery}
@@ -263,17 +264,27 @@ func inspectStateCheckout(ctx context.Context, dir string) (stateCheckout, error
 			"Move any you need out of the checkout and delete the others")
 	case controlplane.WorktreeUnkeptCommit:
 		return refuse("holds commit "+removal.Example+", which no branch or tag keeps", "Create a branch for it")
+	case controlplane.WorktreeUncheckedFiles:
+		// Git is set not to check some tracked files, as a sparse checkout
+		// does, or lists more of them than one read allows. Clearing those
+		// settings could change a sparse checkout, so the recovery starts
+		// from the person's own review.
+		return refuse("has tracked files Highbay could not check for changes",
+			"Copy out any changes in it you want to keep and remove it with git worktree remove")
 	default:
 		return stateCheckout{}, fmt.Errorf("unknown working tree loss %d for %s", removal.Loss, dir)
 	}
 }
 
 // removeStateCheckout removes one checkout through its repository. Without
-// --force, Git itself refuses a working tree that gained uncommitted or
-// untracked files since the check, but it deletes ignored files.
+// --force, Git checks it again just before it deletes it and refuses
+// uncommitted or untracked files, which the setting makes it see whatever the
+// repository's own setting says. Neither check is one step with the deletion:
+// a file written after Git's check is deleted, and so is an ignored file
+// written after the reset's own check.
 func removeStateCheckout(ctx context.Context, checkout stateCheckout) error {
 	cmd := exec.CommandContext(ctx, "git", "-C", checkout.main, "-c", "core.hooksPath=/dev/null",
-		"worktree", "remove", "--", checkout.path)
+		"-c", "status.showUntrackedFiles=all", "worktree", "remove", "--", checkout.path)
 	cmd.Env = gitread.Environment()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("remove the Git working tree %s: %w: %s", checkout.path, err, bytes.TrimSpace(out))

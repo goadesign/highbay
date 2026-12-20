@@ -16,7 +16,8 @@ type (
 	// WorktreeRemoval is what InspectWorktreeRemoval found in one linked
 	// working tree. git worktree remove without --force refuses uncommitted
 	// and untracked files, but it deletes the files Git ignores without
-	// asking, and it cannot know whether another ref keeps a detached commit.
+	// asking, it does not see edits to files Git is set not to check, and it
+	// cannot know whether another ref keeps a detached commit.
 	WorktreeRemoval struct {
 		// Main is the repository's main working tree, where git worktree
 		// remove runs.
@@ -32,6 +33,18 @@ type (
 
 	// WorktreeLoss is what removing a linked working tree would lose.
 	WorktreeLoss int
+
+	// listedWorktree is one working tree in git worktree list --porcelain.
+	listedWorktree struct {
+		// path is the working tree's top folder as Git records it, which
+		// may no longer exist.
+		path string
+		// branch is the full name of the branch checked out there, such as
+		// refs/heads/highbay/fix-3f2a, and "" for a detached HEAD.
+		branch string
+		// locked reports a lock the repository holds on the working tree.
+		locked bool
+	}
 )
 
 const (
@@ -49,6 +62,12 @@ const (
 	// WorktreeUnkeptCommit means the working tree's detached commit is kept
 	// by no branch or tag.
 	WorktreeUnkeptCommit
+	// WorktreeUncheckedFiles means Highbay could not check every tracked file
+	// for changes: Git is set not to check some of them (assume-unchanged, or
+	// skip-worktree, which a sparse checkout sets on the files outside it),
+	// or Git listed more tracked files than one read allows. Neither Git's
+	// status nor git worktree remove reports an edit to such a file.
+	WorktreeUncheckedFiles
 )
 
 // ErrWorktreeUnlisted reports a folder that is not a linked working tree its
@@ -60,36 +79,24 @@ var ErrWorktreeUnlisted = errors.New("the folder is not a linked working tree it
 // path. Project reset refuses a working tree that would lose anything, and the
 // cleanup after an approved merge keeps it; both remove it only after this
 // reports WorktreeLosesNothing. Each Git query runs with the read settings of
-// runGitRead, and the status query reports submodule changes even when the
-// project's Git settings hide them. It returns ErrWorktreeUnlisted for a
-// folder its repository does not list, and the error of a Git query that
-// failed, including a listing longer than a Git read allows.
+// runGitRead, and the status query reports submodule changes and untracked
+// files even when the project's Git settings hide them. The check is not one
+// step with the removal: a file written after it is not covered. It returns
+// ErrWorktreeUnlisted for a folder its repository does not list, and the error
+// of a Git query that failed, including a worktree, status or ignored-file
+// listing longer than a Git read allows.
 func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, error) {
-	listing, err := runGitRead(ctx, dir, "worktree", "list", "--porcelain", "-z")
+	worktrees, err := listWorktrees(ctx, dir)
 	if err != nil {
 		return WorktreeRemoval{}, err
 	}
-	var main string
-	registered, locked := false, false
-	for i, record := range strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00\x00") {
-		fields := strings.Split(record, "\x00")
-		path, ok := strings.CutPrefix(fields[0], "worktree ")
-		if !ok {
-			continue
-		}
-		if i == 0 {
-			main = path
-			continue
-		}
-		if filepath.Clean(path) == dir {
-			registered = true
-			locked = slices.ContainsFunc(fields, func(field string) bool { return strings.HasPrefix(field, "locked") })
-		}
-	}
-	if !registered || main == "" {
+	// Git lists the main working tree first.
+	at := slices.IndexFunc(worktrees, func(listed listedWorktree) bool { return listed.path == dir })
+	if at < 1 {
 		return WorktreeRemoval{}, ErrWorktreeUnlisted
 	}
-	if locked {
+	main := worktrees[0].path
+	if worktrees[at].locked {
 		return WorktreeRemoval{Main: main, Loss: WorktreeLocked}, nil
 	}
 	changes, err := readWorktreeStatus(ctx, dir)
@@ -105,6 +112,13 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 	}
 	if first, _, _ := strings.Cut(string(ignored), "\x00"); first != "" {
 		return WorktreeRemoval{Main: main, Loss: WorktreeIgnoredFiles, Example: first}, nil
+	}
+	unchecked, err := hasUncheckedFiles(ctx, dir)
+	if err != nil {
+		return WorktreeRemoval{}, err
+	}
+	if unchecked {
+		return WorktreeRemoval{Main: main, Loss: WorktreeUncheckedFiles}, nil
 	}
 	if _, err := runGitRead(ctx, dir, "symbolic-ref", "--quiet", "HEAD"); err != nil {
 		// A detached HEAD is kept only if some ref contains its commit.
@@ -122,4 +136,56 @@ func InspectWorktreeRemoval(ctx context.Context, dir string) (WorktreeRemoval, e
 		}
 	}
 	return WorktreeRemoval{Main: main, Loss: WorktreeLosesNothing}, nil
+}
+
+// listWorktrees reads the working trees of the repository that contains dir,
+// the main working tree first, as git worktree list --porcelain reports them.
+// A folder Git still lists after it was deleted is included. It returns the
+// error of the Git query, or of a listing that does not start each entry with
+// its folder.
+func listWorktrees(ctx context.Context, dir string) ([]listedWorktree, error) {
+	listing, err := runGitRead(ctx, dir, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return nil, err
+	}
+	var worktrees []listedWorktree
+	for record := range strings.SplitSeq(strings.TrimRight(string(listing), "\x00"), "\x00\x00") {
+		fields := strings.Split(record, "\x00")
+		path, ok := strings.CutPrefix(fields[0], "worktree ")
+		if !ok {
+			return nil, errors.New("git worktree list returned an entry without its folder")
+		}
+		listed := listedWorktree{path: filepath.Clean(path)}
+		for _, field := range fields[1:] {
+			if branch, ok := strings.CutPrefix(field, "branch "); ok {
+				listed.branch = branch
+			}
+			if field == "locked" || strings.HasPrefix(field, "locked ") {
+				listed.locked = true
+			}
+		}
+		worktrees = append(worktrees, listed)
+	}
+	return worktrees, nil
+}
+
+// hasUncheckedFiles reports whether the working tree at dir has a tracked
+// file Git is set not to check for changes, or more tracked files than one Git
+// read allows, so neither Git's status nor Highbay can confirm the file holds
+// no edit. git ls-files -v tags a file marked assume-unchanged with a
+// lowercase letter and one marked skip-worktree with S, or s for both.
+func hasUncheckedFiles(ctx context.Context, dir string) (bool, error) {
+	entries, err := runGitRead(ctx, dir, "ls-files", "-z", "-v")
+	if errors.Is(err, errGitReadOutputLimit) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for entry := range strings.SplitSeq(string(entries), "\x00") {
+		if entry != "" && (entry[0] == 'S' || 'a' <= entry[0] && entry[0] <= 'z') {
+			return true, nil
+		}
+	}
+	return false, nil
 }

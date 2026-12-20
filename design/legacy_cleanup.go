@@ -39,7 +39,7 @@ var LegacyCleanup = Type("LegacyCleanup", func() {
 	Attribute("state", LegacyCleanupState, "Current progress of the isolated cleanup.")
 	Attribute("base_commit", RepositoryCommit, "Verified migration commit from which this cleanup started.")
 	Attribute("worker_action", RepairWorkerAction, "Whether repeating Start can resume or retry this worker now.")
-	Attribute("message", String, "Actionable detail for the owner: why the current operation cannot continue, where a discard left files, or which working copy and branch Highbay kept after the merge and why.")
+	Attribute("message", String, "Actionable detail for the owner: why the current operation cannot continue, where a discard left files, or which working copy or branch Highbay kept after the merge and why.")
 	Attribute("candidate", LegacyCleanupCandidate, "Latest frozen candidate when the worker has requested checks.")
 	Attribute("diff_available", Boolean, "Whether the module check has saved the complete cleanup diff for the owner to read. The module and Story checks can still be running.")
 	OneOf("approval", "Whether the owner can apply the exact checked cleanup.", func() {
