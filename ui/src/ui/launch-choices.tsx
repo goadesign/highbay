@@ -39,10 +39,12 @@ interface AgentChoiceFieldsProps {
   agents: readonly InstalledAgentOption[];
   launch?: boolean;
   statusLabel?: string;
-  running?: boolean;
   disabled?: boolean;
+  modelError?: string;
+  permissionError?: string;
   parallelBuilders?: {
     value: number;
+    error?: string;
     onChange: (limit: number) => void;
   };
   pendingContent?: React.ReactNode;
@@ -57,8 +59,9 @@ export function AgentChoiceFields({
   agents,
   launch = false,
   statusLabel,
-  running = false,
   disabled = false,
+  modelError,
+  permissionError,
   parallelBuilders,
   pendingContent,
   onChange,
@@ -78,6 +81,7 @@ export function AgentChoiceFields({
 
   const title = role === "builder" ? "Builders" : ROLE_TITLES[role];
   const agent = installedClient(agents, choice);
+  const showPermissionDescription = choice?.yolo === false || agent?.yolo_effect !== undefined;
   const model = agent?.models.find((entry) => entry.id === choice?.model);
   const efforts = model?.efforts ?? agent?.default_efforts ?? [];
   const selectedModel = choice?.model;
@@ -213,7 +217,7 @@ export function AgentChoiceFields({
         <RoleAvatar role={role} />
         <h3>{title}</h3>
         {!launch && statusLabel !== undefined ? (
-          <span className="model-status" data-running={running || undefined}>{statusLabel}</span>
+          <span className="model-status">{statusLabel}</span>
         ) : null}
         {!launch ? <p className="model-duty">{ROLE_DUTIES[role]}</p> : null}
       </div>
@@ -363,26 +367,32 @@ export function AgentChoiceFields({
           </div>
         ) : null}
 
+        {modelError === undefined ? null : <p role="alert" className="model-error">Couldn't save the model. {modelError}</p>}
         {onPermissions !== undefined && choice !== undefined && agent !== undefined && (agent.yolo_supported || choice.yolo) ? (
           <div className="model-permissions">
             <label className="model-permission-label">
               <Checkbox
                 aria-label={`${title}: Skip permission prompts`}
-                aria-describedby={agent.yolo_effect === undefined ? undefined : permissionEffectID}
+                aria-describedby={showPermissionDescription ? permissionEffectID : undefined}
                 checked={choice.yolo}
                 disabled={disabled}
                 onChange={(event) => onPermissions(event.currentTarget.checked)}
               />
               <span>Skip permission prompts</span>
             </label>
-            {agent.yolo_effect === undefined ? null : (
-              <p id={permissionEffectID} className="model-permission-effect">{agent.yolo_effect}</p>
-            )}
-            {choice.yolo ? null : (
-              <p className="model-permission-effect">Uses {agent.title}’s permission settings.</p>
+            {!showPermissionDescription ? null : (
+              <div id={permissionEffectID} className="model-permission-description">
+                {choice.yolo ? null : <p>Uses {agent.title}’s permission settings.</p>}
+                {agent.yolo_effect === undefined ? null : (
+                  <p>{choice.yolo ? null : <><strong>When enabled</strong><br /></>}{agent.yolo_effect}</p>
+                )}
+              </div>
             )}
           </div>
         ) : null}
+        {permissionError === undefined ? null : (
+          <p role="alert" className="model-error">Couldn't save the permission setting. {permissionError}</p>
+        )}
 
         {editingCustomClient !== null ? (
           <label className="model-id-field">
@@ -460,10 +470,25 @@ export function AgentChoiceFields({
             <span>Builders in parallel</span>
           </div>
         )}
+        {parallelBuilders?.error === undefined ? null : (
+          <p role="alert" className="model-error">Couldn't save the Builder limit. {parallelBuilders.error}</p>
+        )}
       </div>
 
       {pendingContent}
     </section>
+  );
+}
+
+// CheckInstalledAgentsButton checks which local coding agents and options are available.
+export function CheckInstalledAgentsButton({ refreshing, onRefresh }: {
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <Button variant="secondary" disabled={refreshing} onClick={onRefresh}>
+      {refreshing ? "Checking for agents…" : "Check installed agents"}
+    </Button>
   );
 }
 
@@ -475,7 +500,7 @@ export function LaunchOptionsNotice({ agents }: { agents: readonly InstalledAgen
   const names = new Intl.ListFormat("en").format(unchecked.map((agent) => agent.title));
   return (
     <p className="model-login-notice" role="status">
-      Couldn’t check launch options for {names}. Refresh installed to retry.
+      Couldn’t check launch options for {names}. Select Check installed agents to retry.
     </p>
   );
 }
@@ -525,9 +550,7 @@ export function LaunchChoicesBox({
           {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
           <LaunchOptionsNotice agents={agents} />
           <div className="model-popover-foot">
-            <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
-              {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
-            </Button>
+            <CheckInstalledAgentsButton refreshing={refreshing} onRefresh={onRefresh} />
             <RadixPopover.Close asChild>
               <Button variant="ghost" onClick={() => {
                 if (trigger.current === null) return;

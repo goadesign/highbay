@@ -7,7 +7,7 @@ import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
-import { modelForSave, type AgentChoices } from "./domain/launch-choices";
+import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
 import { restoreAgentMessage, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
   isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
@@ -73,14 +73,22 @@ export function createAgentsController(host: AgentsControllerHost) {
   const channelReading: ChannelReadingPosition = {
     firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false,
   };
-  let restartErrorRole: ConfigurableAgentRole | null = null;
-  let restartErrorServiceKey: string | undefined;
   let quickMessageRestoreFrame: number | null = null;
   let quickMessageRestoreOpener: HTMLElement | null = null;
   let terminalOpener: HTMLElement | undefined;
   let hasInitializedWaiting = false;
   const knownMessageKeys = new Set<string>();
+  const initialAgentActions: {
+    pendingModelAction: ModelAction | null;
+    modelActionFailure: ModelActionFailure | null;
+    restartFailure: AgentRestartFailure | null;
+  } = {
+    pendingModelAction: null,
+    modelActionFailure: null,
+    restartFailure: null,
+  };
   const state = {
+    ...initialAgentActions,
     open: false,
     tab: "activity" as AgentsTab,
     opener: null as HTMLElement | null,
@@ -99,8 +107,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     refreshingOptions: false,
     optionsError: null as string | null,
     modelDraft: {} as AgentChoices,
-    teamActionPending: false,
-    teamActionError: null as string | null,
     conversation: null as TeamConversation | null,
     acceptedMessages: [] as TeamMessage[],
     channelReading,
@@ -126,8 +132,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusTerminalHandle: null as string | null,
     restartRole: false,
     restartingHandle: null as string | null,
-    restartErrorHandle: null as string | null,
-    restartErrorMessage: null as string | null,
     terminalRevisions: new Map<string, number>(),
   };
 
@@ -149,22 +153,18 @@ export function createAgentsController(host: AgentsControllerHost) {
     quickMessageRestoreOpener = null;
   }
 
-  function clearRestartError() {
-    state.restartErrorHandle = null;
-    state.restartErrorMessage = null;
-    restartErrorRole = null;
-    restartErrorServiceKey = undefined;
-  }
-
   function reconcileRoles(
     roles: readonly TeamRoleState[],
     waiting: readonly WorkspaceAttention[] = [],
   ) {
-    if (state.restartErrorHandle !== null) {
-      const roleAttention = serverRoleAttentionByHandle(waiting);
-      const matching = roles.find((item) => item.handle === state.restartErrorHandle);
-      if (matching === undefined || !roleOwesRestart(matching, roleAttention)) {
-        clearRestartError();
+    const failure = state.restartFailure;
+    if (failure !== null) {
+      const matching = roles.find((item) => item.handle === failure.handle);
+      // Models can restart a healthy terminal to apply a preference. Recovery
+      // from a stopped terminal follows the server's attention state instead.
+      if (matching === undefined || matching.availability === "connected" || matching.state === "starting" ||
+        (failure.source === "workspace" && !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting)))) {
+        state.restartFailure = null;
       }
     }
 
@@ -222,7 +222,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.personQuestionMessageKeys = new Set<string>();
     hasInitializedWaiting = false;
     knownMessageKeys.clear();
-    clearRestartError();
+    state.restartFailure = null;
+    state.modelActionFailure = null;
   }
 
   function rememberChannelReading(position: ChannelReadingPosition) {
@@ -841,28 +842,20 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
     if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
     const roleKind = role.role;
+    const source = state.modelsOpener === null ? "workspace" : "models";
     if (choice !== undefined && !await saveModelChoice(roleKind, choice)) return;
     state.restartRole = true;
     state.restartingHandle = role.handle;
-    if (state.restartErrorHandle === role.handle) {
-      clearRestartError();
-    }
+    if (state.restartFailure?.handle === role.handle) state.restartFailure = null;
     host.render();
     const out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
     state.restartRole = false;
     state.restartingHandle = null;
     if (out.ok) {
       state.terminalRevisions.set(role.handle, (state.terminalRevisions.get(role.handle) ?? 0) + 1);
-      if (state.restartErrorHandle === role.handle) {
-        clearRestartError();
-      }
       if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
     } else {
-      state.restartErrorHandle = role.handle;
-      state.restartErrorMessage = out.message;
-      restartErrorRole = roleKind;
-      restartErrorServiceKey = role.service_key;
-      if (state.modelsOpener !== null) state.teamActionError = out.message;
+      state.restartFailure = { handle: role.handle, role: roleKind, serviceKey: role.service_key, source, message: out.message };
     }
     host.render();
     void host.refresh();
@@ -871,26 +864,32 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
     operation: K,
     payload: Operations[K]["request"],
+    target: ModelAction,
   ) {
-    if (state.teamActionPending || !host.canAct()) return false;
-    state.teamActionPending = true;
-    state.teamActionError = null;
+    if (state.pendingModelAction !== null || !host.canAct()) return false;
+    state.pendingModelAction = target;
+    state.modelActionFailure = null;
+    if (target.kind === "start" && state.restartFailure?.role === target.role &&
+      state.restartFailure.serviceKey === target.serviceKey) {
+      state.restartFailure = null;
+    }
     host.render();
     const result = await host.request(operation, payload);
     if (result.ok || result.status === 409) await host.refresh();
-    if (!result.ok) state.teamActionError = result.message;
-    state.teamActionPending = false;
+    if (!result.ok) state.modelActionFailure = { target, message: result.message };
+    state.pendingModelAction = null;
     host.render();
     return result.ok;
   }
 
   function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
     state.modelDraft = { ...state.modelDraft, [role]: choice };
+    if (state.restartFailure?.source === "models" && state.restartFailure.role === role) state.restartFailure = null;
     host.render();
   }
 
   async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) });
+    const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
     if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
       await refreshOptions();
     }
@@ -903,28 +902,23 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) {
     const { client, program } = choice;
-    return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended });
+    return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
   }
 
-  async function startModelRole(role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice) {
+  async function startModelRole(
+    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice, deliveryMessageKey?: string,
+  ) {
     if (choice !== undefined && !await saveModelChoice(role, choice)) return;
-    if (await applyAgentChange("start_team_role", { role, service_key: serviceKey })) {
-      let changed = false;
-      if (state.modelDraft[role] === choice) {
-        delete state.modelDraft[role];
-        changed = true;
-      }
-      if (state.restartErrorHandle !== null &&
-        restartErrorRole === role && restartErrorServiceKey === serviceKey) {
-        clearRestartError();
-        changed = true;
-      }
-      if (changed) host.render();
+    const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },
+      { kind: "start", role, serviceKey, deliveryMessageKey });
+    if (started && choice !== undefined && state.modelDraft[role] === choice) {
+      delete state.modelDraft[role];
+      host.render();
     }
   }
 
   function setParallelBuilderLimit(limit: number) {
-    void applyAgentChange("set_parallel_builder_limit", { limit });
+    void applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
   }
 
   return {

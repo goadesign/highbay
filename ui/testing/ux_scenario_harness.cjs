@@ -3298,7 +3298,7 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
 }
 
 // Reopen the browser link after approval completes and exercise the saved
-// result, its verification evidence, and the Architect's idle state.
+// result, its evidence, and the Architect's error before any new work arrives.
 async function reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes) {
   const { url } = await uxRequest(origin, "POST", "/__ux/link");
   await navigate(tab, url);
@@ -3348,11 +3348,22 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
     document.querySelector(".ui-dock").getAnimations().map((animation) => animation.finished)
   )`);
   await openModels(tab);
-  await requireArchitectModelStatus(tab, "Idle");
+  await requireArchitectModelStatus(tab, "Reported an error");
+  if (await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle") !== null')) {
+    throw new Error("verify-repair-recovery: the Architect's error needs no action in a completed project");
+  }
   await waitForPaint(tab);
   const models = await measureAndCaptureViewports(
-    tab, captureDir, scenarioName, "reopened-architect-idle", viewports, themes
+    tab, captureDir, scenarioName, "reopened-architect-reported-error", viewports, themes
   );
+  await closeModels(tab);
+  await selectDockTab(tab, "Activity");
+  if (await evaluate(tab, `Array.from(document.querySelectorAll(".activity-panel-role"))
+    .some(row => row.querySelector(".activity-panel-role-title")?.textContent.trim().startsWith("Architect") &&
+      Array.from(row.querySelectorAll("button")).some(button => button.textContent.trim().startsWith("Restart")))`)) {
+    throw new Error("verify-repair-recovery: Activity offered recovery for a completed Architect assignment");
+  }
+  await openModels(tab);
   return [
     {
       tab: "reopened_merged_result",
@@ -3367,7 +3378,7 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
       captures: evidence.captures,
     },
     {
-      tab: "reopened_architect_idle",
+      tab: "reopened_architect_reported_error",
       metrics: models.viewportMetrics[viewports[0].name],
       viewport_metrics: models.viewportMetrics,
       captures: models.captures,
@@ -6051,11 +6062,24 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       throw new Error("The reopened project lost the saved brief");
     }
     await setQuestionActivity(tab, true);
-    const report = await until(tab, `Array.from(document.querySelectorAll(".activity-panel-role")).some(role =>
-      role.getClientRects().length > 0 && /Stopped · Last report.+Compare expiry options \\(2 of 2\\)/s.test(role.innerText) &&
-      !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
-      !Array.from(role.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal"))`);
-    if (report.timed_out) throw new Error("The stopped Architect must show the saved step and count as past work, without a terminal");
+    const report = await until(tab, `(() => {
+      const role = document.querySelector('.activity-panel-role[aria-label="Architect"]');
+      const status = role?.querySelector(".activity-panel-state");
+      const history = status?.querySelector("span")?.textContent.trim() ?? "";
+      return role?.getClientRects().length > 0 && status?.firstChild?.textContent.trim() === "Stopped" &&
+        /Last report.+Compare expiry options \\(2 of 2\\)/s.test(history) &&
+        !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
+        !Array.from(role.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal");
+    })()`);
+    if (report.timed_out) {
+      const cards = await evaluate(tab, `Array.from(document.querySelectorAll(".activity-panel-role"), role => ({
+        text: role.innerText,
+        visible: role.getClientRects().length > 0,
+        working: role.hasAttribute("data-activity-working"),
+        actions: Array.from(role.querySelectorAll("button"), button => button.textContent.trim()),
+      }))`);
+      throw new Error("The stopped Architect must show the saved step and count as past work, without a terminal: " + JSON.stringify(cards));
+    }
     await measureAndCaptureViewports(tab, captureDir, scenarioName, "stopped-report", viewports, themes);
     await setQuestionActivity(tab, false);
     await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
@@ -6789,7 +6813,19 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await verifyCustomModelLayout(tab, viewports, themes, captureDir);
     await verifyDockPreference(tab, viewports, primaryTheme);
   } else if (scenarioName === "verify-repair-recovery") {
-    await requireArchitectModelStatus(tab, "Stopped with error");
+    await requireArchitectModelStatus(tab, "Reported an error");
+    await closeModels(tab);
+    await selectDockTab(tab, "Activity");
+    const recovery = await until(tab, `(() => {
+      const architect = Array.from(document.querySelectorAll(".activity-panel-role"))
+        .find(row => row.querySelector(".activity-panel-role-title")?.textContent.trim().startsWith("Architect"));
+      const actions = Array.from(architect?.querySelectorAll("button:not([disabled])") ?? [], button => button.textContent.trim());
+      return architect?.querySelector(".activity-panel-state")?.textContent.includes("Reported an error") &&
+        actions.includes("Restart") && actions.includes("Open terminal");
+    })()`);
+    if (recovery.timed_out) {
+      throw new Error("verify-repair-recovery: Activity did not offer Restart and the live Architect terminal after new work arrived");
+    }
     await closeAgentsDock(tab);
     const actionable = await until(tab, `(() => {
       const needsYou = Array.from(document.querySelectorAll("button, a")).some((item) =>

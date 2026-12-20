@@ -207,7 +207,10 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 		fakes.core.runErr = nil
 		observeCore(t, server, fakes)
 
-		assert.Equal(t, "not_started", roleOf(t, server, "guide").State, "its activity before the removed terminal does not count")
+		stopped := roleOf(t, server, "guide")
+		assert.Equal(t, "ended", stopped.State, "removing a started terminal keeps the recorded stop")
+		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
+		assert.False(t, stopped.HasTerminal)
 		_, err = server.SendMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Are you there?"}, nil)
 		require.NoError(t, err)
 		_, restarted := fakes.core.record("t2")

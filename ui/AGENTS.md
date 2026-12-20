@@ -231,7 +231,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
-| `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Refresh installed. |
+| `CheckInstalledAgentsButton` | Check which coding agents and launch options are available from Models, Discover or Build. |
+| `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `headingIDs` | Give a design document's headings their section ids in document order, the ids every link into the document uses. |
 | `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |
@@ -251,6 +252,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |
 | `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners and one shared mobile-breakpoint hook (`max-width: 900px`). |
+| `resetWorkspaceScroll` | Return the page and stage to the top when navigation opens a new reading scope, and clear the position kept by Agents. |
 | `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
 | `ActivitySummary`, `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityPanelRow` | Show observed work in the collapsed Agents row and the Activity tab, with recovery actions and links to Project channel. |

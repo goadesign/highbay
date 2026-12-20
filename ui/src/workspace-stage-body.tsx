@@ -25,7 +25,7 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  Button, CheckInstalledAgentsButton, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
@@ -722,9 +722,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     ) : (
       <div className="model-install" role="status">
         <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
-          "No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed."}</p>
+          "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again."}</p>
         {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
-          <Button variant="ghost" onClick={() => void agents.refreshOptions()}>Refresh installed</Button>
+          <CheckInstalledAgentsButton refreshing={false} onRefresh={() => void agents.refreshOptions()} />
         ) : null}
       </div>
     );

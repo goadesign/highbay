@@ -5,7 +5,7 @@ export { useOpenListOrder } from "./open-list-order";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
 export { EditorSuggestions, Popover } from "./popover";
-export { AgentChoiceFields, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
+export { AgentChoiceFields, CheckInstalledAgentsButton, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { headingIDs } from "./document-sections";
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
@@ -24,7 +24,7 @@ export { CheckLogText } from "./check-log-text";
 export { patchLines } from "./patch-lines";
 export { tokenizeSource } from "./source-text";
 export {
-  StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
+  StageLead, StageRail, WorkspaceStage, resetWorkspaceScroll, useNarrowViewport, type StageLayout,
 } from "./stage";
 export {
   ArrivalToast, NeedsYouTray,

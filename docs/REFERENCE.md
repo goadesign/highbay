@@ -568,8 +568,10 @@ Use an existing project folder or an ordinary subfolder. Highbay refuses the
 command from a working folder it keeps for an agent. It also refuses to remove
 a private working tree if Git cannot verify it as a linked working tree, if it
 is locked, if it has uncommitted, untracked or ignored files such as a local
-`.env`, or if it holds a detached commit that no Git ref keeps. Save your work
-before trying again. If Highbay detects a change to the previewed scope, run
+`.env`, if it has tracked files Highbay cannot check for changes, or if it
+holds a detached commit that no Git ref keeps. Highbay cannot check tracked
+files Git is set to skip, as in a sparse checkout, or more than 1 MiB of
+tracked file names. Save your work before trying again. If Highbay detects a change to the previewed scope, run
 the command again to review it.
 
 Highbay can refuse to remove saved state after it has stopped the server. If
@@ -1557,8 +1559,30 @@ meet the current minimum. Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
-`adoption.next_action` to `review_service_imports` until reviewed). The server
-removes the isolated worktree and repair branch when the operation completes.
+`adoption.next_action` to `review_service_imports` until reviewed). Before it
+records the merge, the server removes the isolated worktree and repair branch
+when that loses nothing. It keeps both, and `message` names the worktree folder
+and branch and says why, when the worktree holds files Git ignores (such as
+build output or a local `.env`), uncommitted or untracked files, or a Git lock,
+when the repair branch changed after approval, or when Highbay cannot confirm
+that removal is safe. Highbay cannot confirm it when Git is set not to check
+some tracked files (`assume-unchanged`, or `skip-worktree`, which a sparse
+checkout sets on every file outside it), or when the tracked file names fill
+more than 1 MiB, roughly 25,000 files with 40-character paths. It keeps only
+the branch, and `message` names it, when the worktree folder is already gone,
+such as after the worktree was moved or after an interruption. After
+removing the worktree, it keeps the branch, and `message` names the other
+worktree, when another worktree may still use it: that worktree has the branch
+checked out, Git describes it as rebasing or bisecting the branch, or it has
+no branch checked out and Highbay cannot confirm an ordinary detached HEAD
+there, because Git describes a rebase or bisect of something else, which can
+be set to move the branch, or the worktree's folder is gone or belongs to
+another repository. Highbay reads the worktrees before it deletes the branch,
+so a checkout, rebase or bisect started in between is not covered. Highbay
+checks the worktree, and Git checks it again as it removes it, but neither
+check happens in the same step as the deletion: a file saved in the worktree
+after Git's check is deleted, and so is an ignored file saved after Highbay's.
+The merge succeeds either way.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 `unprocessable` (`422`), or `unavailable` (`503`).
 
@@ -1566,7 +1590,8 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
 the repair worker, cancels any in-flight check, and removes the verified
-isolated worktree and repair branch. If the workspace changed and Highbay
+isolated worktree, including any uncommitted files and files Git ignores in it,
+and the repair branch. If the workspace changed and Highbay
 cannot verify the worktree's Git link, it ends the repair and reports where it
 left the isolated files. The project branch and saved requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
@@ -1809,13 +1834,17 @@ only eligible pre-migration files were deleted, none in a separate module with
 its own `go.mod`, both Go module tests and a replay of the accepted migration
 Story passed on `candidate_commit`, and the target branch is still clean at
 `base_commit`, then fast-forwards the branch and unblocks the held feature
-request on `candidate_commit`. Returns `LegacyCleanup` (`200 OK`), or
+request on `candidate_commit`. Like
+[`approve_test_repair`](#approve_test_repair), it removes the cleanup's
+isolated worktree and branch only when that loses nothing, and otherwise keeps
+them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
 `not_found` (`404`), `conflict` (`409`), or `unprocessable` (`422`).
 
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its verified isolated worktree and branch.
+Stops the cleanup worker and removes its verified isolated worktree, including
+any uncommitted files and files Git ignores in it, and its branch.
 Like [`discard_test_repair`](#discard_test_repair), it reports where it left
 isolated files after a checkout replacement. The landed migration stays in
 place and the feature waits for a cleanup decision. After reopening the
@@ -4778,6 +4807,10 @@ its time, step and checklist.
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
 | `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, while the role is `working`, or `waiting` between turns of the build assignment the checklist belongs to. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. Activity shows any other report as the role's **Last report**. |
 
+A role stays `ended` after Highbay removes its stopped terminal. Highbay reports
+`not_started` when it confirms the role has no session and has no record of
+an earlier one.
+
 ### `get_team_conversation`
 
 `GET /team/conversation` reads the project's Chorus team, channel,
@@ -4949,7 +4982,7 @@ Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
 `yolo_effect`. `launch_options_status` is `reported` when Highbay checked
 the executable's switches. If the check fails, the client stays in the list
-with status `unavailable`. Use Refresh installed to retry the check.
+with status `unavailable`. Select **Check installed agents** to retry.
 Each model in `models` includes an `id`, `display_name`, and
 its own `efforts` list. A model can also report a `resolved_model` for an
 alias or a `default_effort`. The picker shows a listed model's efforts when
@@ -5440,18 +5473,18 @@ archives. Preparation and tests each have their own job budget. The archive
 version changes when this declared closure
 changes; an immutable archive cannot gain missing inputs after an exact hit.
 No arbitrary first-finishing shard can save an incomplete common
-closure. Archive keys include the exact Go toolchain, operating system and
-architecture, module inputs, starter templates and published fixture versions;
-compiler keys also include the hosted OS image family and race profile. Module
-archives remain separate from compiled-package archives. Producers populate
-archives that later PR and push checks can restore. When the exact
-compiled-package archive is missing, a producer starts from the newest one for
-the same archive version, Go toolchain, operating system, architecture and image
-family, so only packages whose inputs changed compile. Go keys each entry by its
-inputs. A Go command trims entries unused for five days, at most once a day,
-which bounds the archive's growth only on a best-effort basis. A producer never
-restores an earlier module archive, so none is carried forward into the one it
-saves. Private project state and credentials are never cached.
+closure. Archive keys include the exact Go toolchain, operating system,
+architecture, committed module files and fixture versions. Compiler keys also
+include the hosted OS image family and the list of race-instrumented packages.
+Module archives remain separate from compiled-package archives. Both producers restore
+exact archives when available. When the exact compiled-package archive is
+missing, Linux compiles the current package set from an empty build cache before
+publishing the new archive. macOS can start from the newest archive for the same
+archive version, Go toolchain, operating system, architecture and image family.
+Go reuses entries whose inputs match. Both producers restore module archives by
+exact key. Pull request, push and scheduled checks that read these archives keep
+their own restore policies, including compatible fallbacks where configured.
+Private project state and credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
 native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The
@@ -5462,9 +5495,9 @@ with the same system ABI to share it. Go does not detect arbitrary external
 C-library changes; adding such a dependency requires reviewing its native
 profile and archive key before sharing compiled inputs across image builds.
 
-Each job summary reports module and build archive hits separately. Missing
-inputs, dependency/toolchain/template/image changes, expiry or eviction can
-cause a cold or partial restore; those durations are reported separately.
+Each job summary reports module and build archive hits separately. Cache key
+changes, expiry or eviction can cause a cold or partial restore. Job timings
+report those durations separately.
 Every scheduled check runs even when an archive restores successfully. Both
 pull-request Linux checks and full suites use `-count=1` and keep a local Go
 compiler cache for the job. During warm runs, the Linux Goa contract checks

@@ -2109,27 +2109,64 @@ async function runFirstBriefScenario(dt, input, facts) {
   const architectChoice = `${modelsPanel}?.querySelector('.model-control-row[aria-label="Architect"] .model-picker')`;
   const startArchitect = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
     .find(button => button.textContent.trim() === "Start Architect")`;
-  const refreshInstalled = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
-    .find(button => button.textContent.trim() === "Refresh installed")`;
+  const checkInstalledAgents = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === "Check installed agents")`;
   const hasCodex = `${architectChoice}?.textContent.includes("Codex")`;
   const unchecked = `${modelsPanel}?.textContent.includes("Couldn’t check launch options for Codex.")`;
   const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
   if ((await until(tab, `(${hasCodex}) && (${unchecked}) && !(${startArchitect})?.disabled && !!(${startArchitect})`)).timed_out) {
     throw new Error("Models must keep Codex selected and explain the unavailable options");
   }
+  const architectStatus = `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent`;
+  if (!await evaluate(tab, `${architectStatus} === "Not started"`)) {
+    throw new Error("Models called an Architect without a prior launch idle");
+  }
   if (!(await evaluate(tab, `(${architectPermissions})?.checked === true`))) {
     throw new Error("Models hid the saved choice when its launch options could not be read");
   }
   await evaluate(tab, `(${startArchitect}).click(), true`);
-  const retryMessage = `${modelsPanel}?.querySelector('[role="alert"]')?.textContent
-    .includes("Codex did not respond when Highbay checked its launch options. Try again.")`;
+  const retryMessage = `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')?.textContent
+    .includes("Couldn't start Architect. Codex did not respond when Highbay checked its launch options. Try again.")`;
   if ((await until(tab, `(${retryMessage}) && (${hasCodex}) && (${startArchitect})?.disabled === false`)).timed_out) {
-    throw new Error("A failed Start must name Codex and keep the selected client and retry action");
+    throw new Error("A failed Start must give its cause beside Start Architect and leave the role ready to retry");
   }
+  if (await evaluate(tab, `${modelsPanel}?.querySelectorAll('[role="alert"]').length !== 1`)) {
+    throw new Error("Models repeated the failed Start outside its control");
+  }
+  if (!await evaluate(tab, `${modelsPanel}?.querySelector('.models-discovery')?.textContent.includes("Couldn’t check launch options for Codex.")`)) {
+    throw new Error("Models did not place the option check next to Check installed agents");
+  }
+  await setViewport(tab, 320, 844, true);
+  const discoveryGeometry = `(() => {
+    const button = ${checkInstalledAgents};
+    const buttonBounds = button?.getBoundingClientRect();
+    const panelBounds = (${modelsPanel})?.getBoundingClientRect();
+    return {
+      viewport: innerWidth,
+      variant: button?.dataset.variant,
+      scrollWidth: button?.scrollWidth,
+      clientWidth: button?.clientWidth,
+      left: buttonBounds?.left,
+      right: buttonBounds?.right,
+      panelLeft: panelBounds?.left,
+      panelRight: panelBounds?.right,
+    };
+  })()`;
+  const discoveryFits = await until(tab, `(() => {
+    const geometry = ${discoveryGeometry};
+    return geometry.viewport === 320 && geometry.variant === "secondary" &&
+      geometry.clientWidth > 0 && geometry.scrollWidth <= geometry.clientWidth &&
+      geometry.left >= 0 && geometry.right <= geometry.viewport;
+  })()`);
+  if (discoveryFits.timed_out) {
+    throw new Error("Check installed agents did not fit the 320px Models panel: " +
+      JSON.stringify(await evaluate(tab, discoveryGeometry)));
+  }
+  await setViewport(tab, 1440, 900);
   await captureBriefScreens(tab, input.capture_directory, "models-options-unavailable");
-  await evaluate(tab, `(${refreshInstalled}).click(), true`);
-  if ((await until(tab, `(${hasCodex}) && !(${unchecked}) && !!(${refreshInstalled})`)).timed_out) {
-    throw new Error("Refreshing Models must keep Codex and clear the recovered option check");
+  await evaluate(tab, `(${checkInstalledAgents}).click(), true`);
+  if ((await until(tab, `(${hasCodex}) && !(${unchecked}) && (${retryMessage}) && !(${startArchitect})?.disabled`)).timed_out) {
+    throw new Error("Refreshing Models must clear discovery feedback and leave the failed Start beside its retry");
   }
   await captureBriefScreens(tab, input.capture_directory, "models-options-recovered");
   const saveArchitectChoice = async (client) => {
@@ -2166,10 +2203,13 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (skip && !(await evaluate(tab, `(() => {
       const checkbox = (${architectPermissions});
       const effect = document.getElementById(checkbox?.getAttribute("aria-describedby"));
+      const paragraphs = effect?.querySelectorAll("p");
       return effect?.getBoundingClientRect().height > 0 &&
-        effect.textContent.includes("runs commands without Codex sandboxing");
+        paragraphs?.[0]?.textContent === "Uses Codex’s permission settings." &&
+        paragraphs?.[1]?.querySelector("strong")?.textContent === "When enabled" &&
+        paragraphs[1].textContent.includes("runs commands without Codex sandboxing");
     })()`))) {
-      throw new Error("Models did not disclose the effect of enabling Codex permissions before the edit");
+      throw new Error("Models did not distinguish current Codex settings from the effect of enabling the bypass");
     }
     await evaluate(tab, `(${architectPermissions}).click(), true`);
     if (!await settle(tab, savesPermissions, count + 1) || tab.requests.filter(savesPermissions).at(-1).status !== 204) {
@@ -2177,6 +2217,15 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     if ((await until(tab, `(${architectPermissions})?.checked === ${skip}`)).timed_out) {
       throw new Error("Models did not reflect the saved permission preference");
+    }
+    if (skip && !(await evaluate(tab, `(() => {
+      const checkbox = (${architectPermissions});
+      const effect = document.getElementById(checkbox?.getAttribute("aria-describedby"));
+      return effect?.textContent.includes("runs commands without Codex sandboxing") &&
+        !effect.textContent.includes("Uses Codex’s permission settings.") &&
+        effect.querySelector("strong") === null;
+    })()`))) {
+      throw new Error("Models did not show the active effect of the enabled choice");
     }
     await captureBriefScreens(tab, input.capture_directory, `models-permission-${skip ? "on" : "off"}`);
   }
@@ -2210,10 +2259,25 @@ async function runFirstBriefScenario(dt, input, facts) {
     throw new Error("Closing Models did not return to launch settings when Agents was already open");
   }
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1440, 520);
+  // Opening Activity can also come from the workspace while an editor holds focus.
+  await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(),
+    document.getElementById('highbay-agents-toggle').click(), true`);
+  const visibleEditor = await until(tab, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    const stage = field?.closest('main');
+    if (!stage || !(${activityOpen}) || document.activeElement !== field) return false;
+    return field.getBoundingClientRect().bottom <= stage.getBoundingClientRect().bottom + 1;
+  })()`);
+  if (visibleEditor.timed_out) throw new Error("Opening Activity covered the focused request editor");
+  await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1440, 900);
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
+    const details = Array.from({ length: 30 }, (_, index) =>
+      "Parcel row " + (index + 1) + ": carrier, tracking number, arrival window and scan exceptions for warehouse staff.").join(String.fromCharCode(10, 10));
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
-      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.");
+      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans." + String.fromCharCode(10, 10) + details);
     field.dispatchEvent(new Event("input", { bubbles: true }));
     const picker = document.querySelector('[data-brief-form] input[type=file]');
     const files = new DataTransfer();
@@ -2291,9 +2355,11 @@ async function runFirstBriefScenario(dt, input, facts) {
         document.querySelector('.workspace-channel textarea') !== null &&
         document.querySelector('.workspace-channel h2') === null`);
     if (channel.timed_out) throw new Error("Project channel did not show the transcript and composer");
-    if ((await until(tab, `document.querySelector(".channel-message-head .channel-from")?.textContent === "Skeptic" &&
-      document.querySelector(".channel-body")?.textContent.includes("without a scan")`)).timed_out) {
-      throw new Error("The channel did not show the Skeptic's message with its sender");
+    if ((await until(tab, `Array.from(document.querySelectorAll(".channel-line")).some((line) =>
+      line.querySelector(".channel-from")?.textContent === "Skeptic" &&
+      line.querySelector(".channel-body")?.textContent.includes("without a scan"))`)).timed_out) {
+      throw new Error("The channel did not show the Skeptic's message with its sender. " +
+        await evaluate(tab, 'document.querySelector(".workspace-messages")?.innerText'));
     }
     await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
     await setViewport(tab, 320, 844, true);
@@ -2421,6 +2487,90 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `document.querySelector('#highbay-terminal-back').click(), true`);
     if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
       throw new Error("All agents did not return to the original terminal action");
+    }
+    const stageForReading = 'document.querySelector("#highbay-workspace-view > main")';
+    const scrollPosition = `(() => ({
+      stage: (${stageForReading}).scrollTop,
+      stageRange: (${stageForReading}).scrollHeight - (${stageForReading}).clientHeight,
+      body: document.body.scrollTop,
+      document: document.scrollingElement.scrollTop,
+      bodyRange: document.body.scrollHeight - document.body.clientHeight,
+      documentRange: document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight,
+    }))()`;
+    await evaluate(tab, `(${stageForReading}).scrollTop = 400`);
+    if ((await until(tab, `${scrollPosition}.stage > 0`)).timed_out) {
+      throw new Error("Could not leave the request at a nonzero reading position before navigation");
+    }
+    await evaluate(tab, `window.__previousReadingStage = (${stageForReading}),
+      document.querySelector('.workspace-where a').click(), true`);
+    const projectWithDock = await until(tab, `(() => {
+      const stage = ${stageForReading};
+      return stage?.dataset.view === "project" && stage !== window.__previousReadingStage && stage.scrollTop === 0 &&
+        document.querySelector('#highbay-agents[data-state=open]') !== null;
+    })()`);
+    if (projectWithDock.timed_out) throw new Error("Going to the project did not keep Agents open across the new stage");
+    await evaluate(tab, "history.back(), true");
+    const reopenedRequest = await until(tab, `(() => {
+      const stage = ${stageForReading};
+      return stage?.dataset.view === "brief" && !window.__previousReadingStage.isConnected &&
+        stage.scrollTop === 0 && document.querySelector('#highbay-agents[data-state=open]') !== null;
+    })()`);
+    if (reopenedRequest.timed_out) throw new Error("Reopening the request with Agents open did not start its new stage at the top");
+    // Closing grows the reading viewport. Near the end the larger page
+    // clamps the offset, and opening must still return to the same passage.
+    for (const { label, deltaY, ready } of [
+      { label: "middle", deltaY: 1100, ready: `${scrollPosition}.stage > 700` },
+      { label: "end", deltaY: 10000, ready: `(() => {
+        const bounds = ${scrollPosition};
+        return bounds.stageRange > 1100 && Math.abs(bounds.stage - bounds.stageRange) <= 1;
+      })()` },
+    ]) {
+      const point = await evaluate(tab, `(() => {
+        const bounds = (${stageForReading}).getBoundingClientRect();
+        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      })()`);
+      await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...point, deltaX: 0, deltaY }, tab.sessionId);
+      if ((await until(tab, ready)).timed_out) throw new Error(`Could not scroll the request to the ${label}`);
+      const beforeCollapse = await evaluate(tab, scrollPosition);
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, `agents-reading-${label}-open.png`));
+      }
+      await evaluate(tab, `document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]').focus({ preventScroll: true })`);
+      const escapeDock = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escapeDock }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escapeDock }, tab.sessionId);
+      if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
+        throw new Error("Closing Agents from the keyboard did not restore its button");
+      }
+      const collapsed = await evaluate(tab, scrollPosition);
+      const collapsedTop = Math.max(collapsed.body, collapsed.document);
+      const expectedTop = Math.min(beforeCollapse.stage, Math.max(collapsed.bodyRange, collapsed.documentRange));
+      if (Math.abs(collapsedTop - expectedTop) > 1) {
+        throw new Error(`Closing Agents lost the request reading position at the ${label}: ` +
+          JSON.stringify({ beforeCollapse, collapsed }));
+      }
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, `agents-reading-${label}-collapsed.png`));
+      }
+      let reopenTop = beforeCollapse.stage;
+      if (label === "middle") {
+        await tab.dt.send("Input.dispatchMouseEvent", {
+          type: "mouseWheel", ...point, deltaX: 0, deltaY: -200,
+        }, tab.sessionId);
+        if ((await until(tab, `${scrollPosition}.body < ${collapsed.body}`)).timed_out) {
+          throw new Error("The request could not scroll while Agents was closed");
+        }
+        reopenTop = (await evaluate(tab, scrollPosition)).body;
+      }
+      await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+      const resumed = await until(tab, `(() => {
+        const bounds = ${scrollPosition};
+        return !!(${activity}) && Math.abs(bounds.stage - Math.min(${reopenTop}, bounds.stageRange)) <= 1;
+      })()`);
+      if (resumed.timed_out) {
+        throw new Error(`Reopening Agents lost the request reading position at the ${label}: ` +
+          JSON.stringify(await evaluate(tab, scrollPosition)));
+      }
     }
     await setViewport(tab, 390, 844, true);
     await openActivityTerminal();
@@ -2701,11 +2851,142 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     throw new Error("Restart Architect did not clear the recovery notice. " + details);
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-restarted");
+  await checkManagedLaunchRefusal(tab, input);
   await evaluate(tab, 'document.getElementById("highbay-dock-close")?.click(), true');
   if ((await until(tab, 'document.querySelector("#highbay-agents[data-state=open]") === null')).timed_out) {
     throw new Error("Closing Agents after restart did not return to the request");
   }
   await setViewport(tab, 1440, 900);
+}
+
+// checkManagedLaunchRefusal exercises the retry controls after a failed replacement.
+async function checkManagedLaunchRefusal(tab, input) {
+  await setViewport(tab, 1440, 900);
+  const modelsAction = `Array.from(document.querySelectorAll("#highbay-agents button"))
+    .find(button => button.textContent.trim() === "Models")`;
+  const modelsPanel = 'document.querySelector("#highbay-agents-models[open] .models-controls")';
+  const architectPermissions = `${modelsPanel}?.querySelector('[aria-label="Architect: Skip permission prompts"]')`;
+  const modelAction = (label) => `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const restartInModels = modelAction("Restart Architect");
+  const startArchitect = modelAction("Start Architect");
+  await evaluate(tab, `(${modelsAction}).click(), true`);
+  const changeArchitectPermissions = async (enabled) => {
+    if ((await until(tab, `(${architectPermissions})?.disabled === false &&
+      (${architectPermissions}).checked === ${!enabled}`)).timed_out) {
+      throw new Error("The Architect’s permission preference was unavailable during restart recovery");
+    }
+    await evaluate(tab, `(${architectPermissions}).click(), true`);
+    if ((await until(tab, `(${architectPermissions})?.disabled === false &&
+      (${architectPermissions}).checked === ${enabled}`)).timed_out) {
+      throw new Error("The Architect’s permission preference was not saved during restart recovery");
+    }
+  };
+  const configureLaunch = async (refuse) => {
+    const response = await fetch(input.origin + "/__test/architect-launch?refuse=" + refuse, { method: "POST" });
+    if (!response.ok) throw new Error("The fixture could not set the launch result: " + response.status);
+  };
+  await changeArchitectPermissions(true);
+  await configureLaunch(true);
+  if ((await until(tab, `(${restartInModels})?.disabled === false`)).timed_out) {
+    throw new Error("Models did not offer to restart the running Architect");
+  }
+  await evaluate(tab, `(${restartInModels}).click(), true`);
+  if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
+      ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
+    throw new Error("The restart refusal did not follow the stopped Architect to Start in Models");
+  }
+  if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Stopped"`)) {
+    throw new Error("Models did not report the same confirmed stop as Activity");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-restart-refused");
+  await setViewport(tab, 1440, 900);
+  await changeArchitectPermissions(false);
+  await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
+  const channelTab = 'document.querySelector("#highbay-agents [role=tab][aria-controls$=content-channel]")';
+  await evaluate(tab, `(${channelTab}).focus(), true`);
+  const channelReceipt = "document.querySelector('.workspace-channel .delivery-status')";
+  const quickReceipt = "document.querySelector('.quick-message-popover .delivery-status')";
+  const receiptButton = (receipt) => `(${receipt})?.querySelector(".delivery-actions button")`;
+  const refusedReceipt = (receipt) => `(() => {
+    const row = ${receipt};
+    const button = ${receiptButton(receipt)};
+    const error = document.getElementById(button?.getAttribute("aria-describedby"));
+    return row?.querySelector(".delivery-summary")?.textContent.includes("Architect isn’t running") &&
+      button?.textContent.trim() === "Start Architect" &&
+      error?.textContent.startsWith("Couldn't start Architect.") &&
+      error.scrollWidth <= error.clientWidth;
+  })()`;
+  if ((await until(tab, `(${receiptButton(channelReceipt)})?.textContent.trim() === "Start Architect"`)).timed_out) {
+    throw new Error("Project channel did not offer Start beside the unread message");
+  }
+  await evaluate(tab, `(${receiptButton(channelReceipt)}).click(), true`);
+  if ((await until(tab, refusedReceipt(channelReceipt))).timed_out) {
+    throw new Error("Project channel lost the Start refusal or changed the delivery status");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "channel-start-refused");
+  await setViewport(tab, 1440, 900);
+  const activityTab = 'document.querySelector("#highbay-agents [role=tab][aria-controls$=content-activity]")';
+  const activityRole = 'document.querySelector(\'#highbay-agents[data-tab="activity"] [data-activity-role][aria-label="Architect"]\')';
+  const activityStart = `(${activityRole})?.querySelector("[data-activity-recovery]")`;
+  const activityRefusal = `(${activityRole})?.querySelector('[role="alert"]')?.textContent.startsWith("Couldn't start Architect.")`;
+  await evaluate(tab, `(${activityTab}).focus(), true`);
+  if ((await until(tab, `(${activityStart})?.textContent.trim() === "Start"`)).timed_out) {
+    throw new Error("Activity did not have a Start control for the stopped Architect");
+  }
+  const activityStatus = await evaluate(tab, `(${activityRole}).querySelector(".activity-panel-state")?.textContent`);
+  if (!activityStatus?.includes("Last report") || (activityStatus.match(/Stopped/g) ?? []).length !== 1) {
+    throw new Error("Activity repeated the stop before the Architect’s last report: " + activityStatus);
+  }
+  const toggleQuickMessage = async () => {
+    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+  };
+  await toggleQuickMessage();
+  if ((await until(tab, refusedReceipt(quickReceipt))).timed_out) {
+    throw new Error("Quick message did not show the same unread message and Start refusal");
+  }
+  if (!await evaluate(tab, `(${activityStart})?.getClientRects().length > 0 && !(${activityRefusal})`)) {
+    throw new Error("Quick message and the visible Activity row both reported the delivery refusal");
+  }
+  if (!await evaluate(tab, `(() => {
+    const input = document.querySelector(".quick-message-popover textarea");
+    const hint = document.getElementById(input?.getAttribute("aria-describedby"));
+    return input?.placeholder === "Write a message" &&
+      hint?.textContent === "Enter to send · Shift+Enter for a new line · Esc to close";
+  })()`)) {
+    throw new Error("Quick message did not keep all shortcuts in one editor hint");
+  }
+  await setViewport(tab, 320, 844, true);
+  if (!await evaluate(tab, `(() => {
+    const foot = document.querySelector(".quick-message-foot");
+    const hint = foot.querySelector(".quick-message-hint");
+    const send = foot.querySelector('button[type="submit"]');
+    const text = hint.getBoundingClientRect();
+    const button = send.getBoundingClientRect();
+    return hint.scrollWidth <= hint.clientWidth && text.right <= button.left &&
+      Math.abs((text.top + text.bottom) / 2 - (button.top + button.bottom) / 2) <= 1;
+  })()`)) {
+    throw new Error("The Quick message shortcut hint pushed Send out of its row on a small phone");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "quick-message-start-refused");
+  await setViewport(tab, 1440, 900);
+  await toggleQuickMessage();
+  await evaluate(tab, `(${activityStart}).click(), true`);
+  if ((await until(tab, activityRefusal)).timed_out) throw new Error("Activity lost its own Start refusal");
+  await toggleQuickMessage();
+  if ((await until(tab, `(${receiptButton(quickReceipt)})?.textContent.trim() === "Start Architect" &&
+    !(${quickReceipt}).querySelector('[role="alert"]') && (${activityRefusal})`)).timed_out) {
+    throw new Error("Quick message repeated the refusal from Activity's Start control");
+  }
+  await configureLaunch(false);
+  await evaluate(tab, `(${receiptButton(quickReceipt)}).click(), true`);
+  if ((await until(tab, `(${quickReceipt}) !== null && !(${receiptButton(quickReceipt)}) &&
+    !(${quickReceipt}).querySelector('[role="alert"]')`)).timed_out) {
+    throw new Error("A successful Start did not clear its failure and remove the retry control");
+  }
+  await toggleQuickMessage();
 }
 
 // Open a named result at that test's cursor, or the full retained run.

@@ -2443,7 +2443,9 @@ type StartLegacyCleanupResponseBody struct {
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Whether repeating Start can resume or retry this worker now.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Actionable detail when the current operation cannot continue.
+	// Actionable detail for the owner: why the current operation cannot continue,
+	// where a discard left files, or which working copy or branch Highbay kept
+	// after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -2465,7 +2467,9 @@ type ApproveLegacyCleanupResponseBody struct {
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Whether repeating Start can resume or retry this worker now.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Actionable detail when the current operation cannot continue.
+	// Actionable detail for the owner: why the current operation cannot continue,
+	// where a discard left files, or which working copy or branch Highbay kept
+	// after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -2487,7 +2491,9 @@ type DiscardLegacyCleanupResponseBody struct {
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Whether repeating Start can resume or retry this worker now.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Actionable detail when the current operation cannot continue.
+	// Actionable detail for the owner: why the current operation cannot continue,
+	// where a discard left files, or which working copy or branch Highbay kept
+	// after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -2587,7 +2593,8 @@ type StartTestRepairResponseBody struct {
 	// Action available now for this repair using Start test repair with its
 	// starting commit.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Current detail or recovery instruction when Highbay cannot continue.
+	// Detail for the owner: why Highbay cannot continue, where a discard left
+	// files, or which working copy or branch Highbay kept after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -2614,7 +2621,8 @@ type ApproveTestRepairResponseBody struct {
 	// Action available now for this repair using Start test repair with its
 	// starting commit.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Current detail or recovery instruction when Highbay cannot continue.
+	// Detail for the owner: why Highbay cannot continue, where a discard left
+	// files, or which working copy or branch Highbay kept after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -2641,7 +2649,8 @@ type DiscardTestRepairResponseBody struct {
 	// Action available now for this repair using Start test repair with its
 	// starting commit.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Current detail or recovery instruction when Highbay cannot continue.
+	// Detail for the owner: why Highbay cannot continue, where a discard left
+	// files, or which working copy or branch Highbay kept after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -15952,7 +15961,8 @@ type TestRepairResponseBody struct {
 	// Action available now for this repair using Start test repair with its
 	// starting commit.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Current detail or recovery instruction when Highbay cannot continue.
+	// Detail for the owner: why Highbay cannot continue, where a discard left
+	// files, or which working copy or branch Highbay kept after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The latest candidate and its test evidence, once checked.
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
@@ -16094,7 +16104,9 @@ type LegacyCleanupResponseBody struct {
 	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
 	// Whether repeating Start can resume or retry this worker now.
 	WorkerAction *string `form:"worker_action,omitempty" json:"worker_action,omitempty" xml:"worker_action,omitempty"`
-	// Actionable detail when the current operation cannot continue.
+	// Actionable detail for the owner: why the current operation cannot continue,
+	// where a discard left files, or which working copy or branch Highbay kept
+	// after the merge and why.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Latest frozen candidate when the worker has requested checks.
 	Candidate *LegacyCleanupCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`

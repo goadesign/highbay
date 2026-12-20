@@ -26,7 +26,13 @@ type legacyCleanupRecord struct {
 	// Candidate is the exact commit most recently submitted for checks.
 	Candidate *genhighbay.LegacyCleanupCandidate `json:"candidate,omitempty"`
 	// Message explains a failure that needs an owner or worker action.
+	// A merge clears it, but a record an earlier build merged can still
+	// hold the failure of an attempt that later succeeded.
 	Message string `json:"message,omitempty"`
+	// KeptNotice tells the owner which working copy and branch the cleanup
+	// after the merge kept, and why. It is empty when that cleanup removed
+	// them, and on records an earlier build merged.
+	KeptNotice string `json:"kept_notice,omitempty"`
 }
 
 // SkipLegacyCleanup leaves the verified migration in place and preserves the

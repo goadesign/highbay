@@ -581,7 +581,9 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, ta
         ) : null}
       </div>
     )}
-    {lastReport === undefined ? null : <p className="build-detail-note">{lastReport}</p>}
+    {lastReport === undefined ? null : (
+      <p className="build-detail-note">{state.type === "stopped" ? "Stopped · " : null}{lastReport}</p>
+    )}
     {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={role?.milestones} animate={!offline && working} />}
     {steps !== undefined || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
     {state.type === "stopped" || !role?.has_terminal || actions === undefined ? null : (

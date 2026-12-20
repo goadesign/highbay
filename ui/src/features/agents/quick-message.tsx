@@ -4,14 +4,22 @@
 // status while the agent finishes its current task.
 import React, { useEffect, useId, useRef } from "react";
 import {
-  contextualQuickPrompts, decodeRecipient, encodeRecipient,
+  contextualQuickPrompts, decodeRecipient, encodeRecipient, teamMessageRefKey, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
-import { canStartRoleSession, formatSenderName } from "../../domain/roles";
+import { matchesStart, type ModelAction, type ModelActionFailure } from "../../domain/launch-choices";
+import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import {
   Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption,
 } from "../../ui";
+
+// DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
+export interface DeliveryStartAction {
+  onStart: (role: TeamRoleState, messageKey: string) => void;
+  pending: ModelAction | null;
+  failure: ModelActionFailure | null;
+}
 
 export interface DeliveryStatusLineProps {
   tracker: MessageDeliveryTracker;
@@ -19,7 +27,7 @@ export interface DeliveryStatusLineProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onOpenChannel?: () => void;
-  onStartRole?: (role: TeamRoleState) => void;
+  startRole?: DeliveryStartAction;
   compact?: boolean;
   inChannel?: boolean;
 }
@@ -32,12 +40,19 @@ export function DeliveryStatusLine({
   serviceTitles,
   singleServiceKey,
   onOpenChannel,
-  onStartRole,
+  startRole,
   compact = false,
   inChannel = false,
 }: DeliveryStatusLineProps) {
-  const { phase, agent, queuedCount } = tracker;
+  const { phase, agent, queuedCount, sent } = tracker;
   const name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey);
+  const errorID = useId();
+  const messageKey = teamMessageRefKey(teamMessageToRef(sent));
+  const start = phase === "offline" && canStartRoleSession(agent) ? startRole : undefined;
+  const starting = start !== undefined && matchesStart(start.pending, agent.role, agent.service_key, messageKey);
+  const failure = start?.failure;
+  const error = failure != null && matchesStart(failure.target, agent.role, agent.service_key, messageKey)
+    ? failure.message : undefined;
   const animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking");
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
 
@@ -57,9 +72,10 @@ export function DeliveryStatusLine({
       break;
     case "blocked":
       if (tracker.blockedReason === "error") {
+        const status = describeRoleError(agent.availability);
         summary = tracker.readByAgent
-          ? `Read by ${name} · Stopped with an error`
-          : `${countPrefix} · ${name} stopped with an error`;
+          ? `Read by ${name} · ${status}`
+          : `${countPrefix} · ${name} ${status.toLowerCase()}`;
       } else if (tracker.blockedReason !== undefined) {
         summary = tracker.readByAgent
           ? `Read by ${name} · Waiting for you in terminal`
@@ -87,23 +103,31 @@ export function DeliveryStatusLine({
       data-in-channel={inChannel || undefined}
       data-phase={phase}
       data-animated={animate || undefined}
-      role="status"
-      aria-live="polite"
     >
       <span className="delivery-indicator" aria-hidden="true">
         {phase === "read" ? <Icon name="check" /> : null}
       </span>
-      <span className="delivery-copy">
+      <span className="delivery-copy" role="status">
         <strong className="delivery-summary">{summary}</strong>
       </span>
       <span className="delivery-actions">
-        {phase === "offline" && canStartRoleSession(agent) && onStartRole !== undefined ? (
-          <Button variant="secondary" onClick={() => onStartRole(agent)}>{`Start ${name}`}</Button>
+        {start !== undefined ? (
+          <Button
+            variant="secondary"
+            disabled={offline || start.pending !== null}
+            aria-describedby={error === undefined ? undefined : errorID}
+            onClick={() => start.onStart(agent, messageKey)}
+          >
+            {starting ? `Starting ${name}…` : `Start ${name}`}
+          </Button>
         ) : null}
         {compact && onOpenChannel !== undefined ? (
           <LinkButton variant="text" onClick={onOpenChannel}>Channel</LinkButton>
         ) : null}
       </span>
+      {error === undefined ? null : (
+        <p id={errorID} className="delivery-error" role="alert">Couldn't start {name}. {error}</p>
+      )}
     </div>
   );
 }
@@ -128,7 +152,7 @@ export interface QuickMessagePopoverProps {
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onSend: () => void;
   onOpenChannel: () => void;
-  onStartRole?: (role: TeamRoleState) => void;
+  startRole?: DeliveryStartAction;
 }
 
 // ChannelReplyDraft shows the draft's parent wherever the person edits it.
@@ -168,9 +192,10 @@ export function QuickMessagePopover({
   onRecipient,
   onSend,
   onOpenChannel,
-  onStartRole,
+  startRole,
 }: QuickMessagePopoverProps) {
   const titleID = useId();
+  const shortcutID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -303,11 +328,12 @@ export function QuickMessagePopover({
         <Textarea
           ref={inputRef}
           aria-label="Quick message to agent"
+          aria-describedby={shortcutID}
           rows={3}
           value={words}
           readOnly={busy}
           disabled={disabled}
-          placeholder="Message the agents… (Enter to send, Shift+Enter for new line)"
+          placeholder="Write a message"
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -319,7 +345,7 @@ export function QuickMessagePopover({
         />
         {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
         <div className="quick-message-foot">
-          <span className="quick-message-hint">Enter to send · Esc to close</span>
+          <span id={shortcutID} className="quick-message-hint">Enter to send · Shift+Enter for a new line · Esc to close</span>
           <Button variant="primary" type="submit" disabled={!canSend}>
             {busy ? "Sending…" : "Send"}
           </Button>
@@ -332,7 +358,7 @@ export function QuickMessagePopover({
           offline={offline}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onStartRole={onStartRole}
+          startRole={startRole}
         />
       )}
     </aside>
