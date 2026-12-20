@@ -6307,6 +6307,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // 4. A role with unavailable status can still receive and read a message.
   const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{
+    ...baseRole, availability: "unknown", state: "starting", has_terminal: false, channel_read_seq: 4,
+  }], "#team")?.phase, "waking", "a confirmed launch can precede the terminal observation");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "unread");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "unread");
@@ -11872,6 +11875,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     return html.split('<div class="model-pending-line">').slice(1).map((line) => line.split("</div>")[0]);
   };
   const modelStatuses = (html) => Array.from(html.matchAll(/<span class="model-status">([^<]+)<\/span>/g), (match) => match[1]);
+  const launchingGuide = {
+    ...attachedErrorGuide, availability: "unknown", state: "starting", attention: "none", has_terminal: false,
+  };
+  const launchingBuilder = { ...stoppedBuilder, availability: "unknown", state: "starting" };
+  const startingModels = renderModelSettings([launchingGuide, launchingBuilder]);
+  assert.equal(modelStatuses(startingModels).filter((label) => label === "Starting…").length, 2,
+    "Models shows both confirmed launches before their terminals appear");
+  assert.doesNotMatch(startingModels, />Start(?: Architect| Builder)/,
+    "an in-flight launch cannot be started again in Models");
   const erroredModels = renderModelSettings([attachedErrorGuide, liveOscErrorBuilder]);
   assert.ok(modelStatuses(erroredModels).includes("Reported an error · Your attached session"),
     "Models shows the observed error alongside the attached Architect's session identity");
@@ -11880,6 +11892,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
     "an error on a completed assignment offers no recovery action in Models");
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
+  assert.ok(modelStatuses(renderModelSettings([launchingBuilder, anotherRunningBuilder]))
+    .includes("1 running · 1 starting"), "a pending launch leaves the running count truthful");
   const mixedModels = renderModelSettings([liveOscErrorBuilder, anotherRunningBuilder]);
   assert.ok(modelStatuses(mixedModels).includes("1 running · 1 reported an error"),
     "the count lists the other running Builder separately from the one reporting an error");
