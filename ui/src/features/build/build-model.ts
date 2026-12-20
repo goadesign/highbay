@@ -131,17 +131,15 @@ export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): st
   }
 }
 
-// describeWorkerBlocker explains why a worker is stopped or unavailable, or,
-// away from its Open terminal action, why it waits for the person.
+// describeWorkerBlocker explains why a worker is stopped or unavailable. A
+// worker waiting for the person says why with describeWorkerWait instead.
 export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string | undefined {
-  const name = buildWorkerName(item.worker, serviceTitles);
   switch (item.blocker.kind) {
     case "ended_managed":
-      return `${name} stopped before finishing.`;
+      return `${buildWorkerName(item.worker, serviceTitles)} stopped before finishing.`;
     case "unavailable":
-      return `${name} is unavailable.`;
+      return `${buildWorkerName(item.worker, serviceTitles)} is unavailable.`;
     case "needs_attention":
-      return describeWorkerWait({ worker: item.worker, blocker: item.blocker }, false, serviceTitles);
     case "working_copy_review":
       return undefined;
   }
@@ -155,7 +153,8 @@ export function workerWait(item: BuildWorkerBlocker | undefined): WorkerWait | u
 // describeWorkerWait explains why a worker waits for the person. A reported
 // reason reads as reported. Without one, the worker waits for input in its
 // terminal: beside its Open terminal action no more needs saying, and
-// elsewhere the sentence names the terminal.
+// elsewhere the sentence names the terminal, for example for a Tester whose
+// submitted tests the detail shows in place of its checklist.
 export function describeWorkerWait(
   { worker, blocker }: WorkerWait,
   besideTerminal: boolean,

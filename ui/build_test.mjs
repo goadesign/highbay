@@ -11518,7 +11518,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true, availability: "running",
-    activity: "Process exited with code 1",
   };
   const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
@@ -11596,15 +11595,18 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     { request: { type: "agent", value: { role: "builder", handle: "builder-billing-unknown", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
     { request: { type: "agent", value: { role: "test_writer", handle: "tester-accepted-unknown", kind: "error", summary: "Agent session failed" } } },
   ];
-  // Multi-service List-Detail Build preserves actual error detail on a needs_attention error blocker.
+  // A Builder whose running session reported an error says so beside the
+  // Open terminal action that leads to that session.
   const errorDetailHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
     heading: "0 of 2 services checked",
     phase: "implementing",
+    workerActions: { restarting: false, message: () => {}, terminal: () => {}, restart: () => {} },
     services: [
       {
         id: "orders", title: "Orders", detail: "Reported an error", checked: false, attention: true,
         conflicts: [],
         builder: { ...liveOscErrorBuilder, active_change_id: "chg-orders" },
+        activity: agentActivityFixture("builder-orders", "error").actor.value,
         blocker: {
           worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
           blocker: { kind: "needs_attention", reason: "error" },
@@ -11623,8 +11625,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onNavigate: () => {},
     busy: false,
   }));
-  assert.ok(errorDetailHtml.includes("Process exited with code 1"),
-    "BuildDetailPane preserves an actual worker error reason when available");
+  const ordersTerminalRow = errorDetailHtml.split('<div class="workspace-actions">').slice(1)
+    .map((row) => row.split("</div>")[0]).find((row) => row.includes(">Open terminal<"));
+  assert.ok(ordersTerminalRow?.includes("Agent error."),
+    "the reported error reason sits with the Builder's Open terminal action");
 
   // 3. AgentsController tracks per-role restarting state, preserves another role's error,
   // and clears restart errors on recovery or matching startModelRole.
@@ -14204,10 +14208,22 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     renderLoans(permission);
     assert.ok(terminalRow().textContent.includes("Needs permission."), "a reported reason reads as reported");
     assert.deepEqual(aboveTerminal(), settled, "a reported reason also stays in the terminal row");
-    renderLoans(waitingLoans.blocker, { ...loansRole, has_terminal: false, terminal_managed: false, availability: "connected" });
+    // A managed program that failed while its terminal stays open reports
+    // the error from a stopped session, which offers no Open terminal: the
+    // reason is still the last line of the detail.
+    const stoppedActivity = agentActivityFixture("builder-loans", "stopped").actor.value;
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting-terminal", phase: "implementing", workerActions: terminalActions,
+        services: [baseProps.services[0], {
+          ...waitingLoans, builder: { ...loansRole, state: "error", availability: "stopped" }, activity: stoppedActivity,
+          blocker: { ...waitingLoans.blocker, blocker: { kind: "needs_attention", reason: "error" } },
+        }],
+      }));
+    });
     assert.equal(terminalRow(), undefined);
-    assert.equal(detail().lastElementChild.textContent, "Waiting for your input in its terminal.",
-      "without a terminal button, the last line names the terminal");
+    assert.equal(detail().lastElementChild.textContent, "Agent error.",
+      "without a terminal action, the reason is the last line of the detail");
 
     // 7. Retrying verification has one action within the detail pane.
     React.act(() => {

@@ -232,15 +232,14 @@ export function BuildDetailPane({
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
-    // A worker waiting for the person says why in its terminal row, the last
-    // row of its detail, so the reason appearing or clearing moves nothing
-    // above it. The recovery banner names stopped and unavailable workers.
+    // A worker waiting for the person says why in the last row of its detail,
+    // beside Open terminal when it has one, so the reason appearing or
+    // clearing moves nothing above it. The recovery banner names stopped and
+    // unavailable workers.
     const wait = service.checked ? undefined : workerWait(service.blocker);
-    const blockerText = service.blocker !== undefined && wait === undefined &&
-      !(hasRecovery && isStartableBlocker(service.blocker))
+    const blockerText = service.blocker !== undefined && !(hasRecovery && isStartableBlocker(service.blocker))
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
-    const errorDetail = wait?.blocker.reason === "error" ? role?.activity?.trim() || undefined : undefined;
     const checkedStatusNote = phase === "review_ready"
       ? "Verification passed."
       : phase === "verifying"
@@ -308,9 +307,9 @@ export function BuildDetailPane({
         )}
       </>}
       {service.activity === undefined ? (
-        wait === undefined ? null : <p className="build-detail-note">{waitSentence(wait, errorDetail, false, serviceTitles)}</p>
+        wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
       ) : (
-        <BuildWorkerProgress role={role} activity={service.activity} actions={workerActions} wait={wait} waitDetail={errorDetail}
+        <BuildWorkerProgress role={role} activity={service.activity} actions={workerActions} wait={wait}
           label="Builder checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
       )}
     </>;
@@ -320,8 +319,7 @@ export function BuildDetailPane({
     const role = testerRole;
     // As for a Builder, a waiting Tester says why in its terminal row.
     const wait = testerStatus.ready ? undefined : workerWait(testerBlocker);
-    const blockerText = testerBlocker !== undefined && wait === undefined &&
-      !(hasRecovery && isStartableBlocker(testerBlocker))
+    const blockerText = testerBlocker !== undefined && !(hasRecovery && isStartableBlocker(testerBlocker))
       ? describeWorkerBlocker(testerBlocker, serviceTitles)
       : undefined;
     return <>
@@ -361,7 +359,7 @@ export function BuildDetailPane({
         {testFeedback}
       </>}
       {testerActivity === undefined ? (
-        wait === undefined ? null : <p className="build-detail-note">{waitSentence(wait, undefined, false, serviceTitles)}</p>
+        wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
       ) : (
         <BuildWorkerProgress role={role} activity={testerActivity} actions={workerActions} wait={wait}
           label="Tester checklist" offline={offline} busy={busy} targetID={targetID} serviceTitles={serviceTitles} />
@@ -574,14 +572,13 @@ function startupFailureText(
 }
 
 // BuildWorkerProgress keeps the selected report and terminal with its own agent.
-function BuildWorkerProgress({ role, activity, actions, wait, waitDetail, label, offline, busy, targetID, serviceTitles }: {
+function BuildWorkerProgress({ role, activity, actions, wait, label, offline, busy, targetID, serviceTitles }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
   // wait is set while the agent waits for the person; its reason sits in the
-  // last row, beside Open terminal, with waitDetail when the session reported an error.
+  // last row, beside Open terminal when the agent has one.
   wait?: WorkerWait;
-  waitDetail?: string;
   label: string;
   offline: boolean;
   busy: boolean;
@@ -617,27 +614,15 @@ function BuildWorkerProgress({ role, activity, actions, wait, waitDetail, label,
     {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={role?.milestones} animate={!offline && working} />}
     {steps !== undefined || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
     {state.type === "stopped" || !role?.has_terminal || actions === undefined ? (
-      wait === undefined ? null : <p className="build-detail-note">{waitSentence(wait, waitDetail, false, serviceTitles)}</p>
+      wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>
     ) : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} data-activity-recovery={needsTerminal ? "" : undefined}
           onClick={(event) => actions.terminal(role, event.currentTarget)}>
           {actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
         </Button>
-        {wait === undefined ? null : <span className="build-detail-note">{waitSentence(wait, waitDetail, true, serviceTitles)}</span>}
+        {wait === undefined ? null : <span className="build-detail-note">{describeWorkerWait(wait, true, serviceTitles)}</span>}
       </div>
     )}
   </>;
-}
-
-// waitSentence says why a worker waits for the person, followed by the error
-// its session reported, if any.
-function waitSentence(
-  wait: WorkerWait,
-  detail: string | undefined,
-  besideTerminal: boolean,
-  serviceTitles?: ReadonlyMap<string, string>,
-): string {
-  const reason = describeWorkerWait(wait, besideTerminal, serviceTitles);
-  return detail === undefined ? reason : `${reason} ${detail}`;
 }

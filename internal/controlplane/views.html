@@ -37772,7 +37772,7 @@ return {
 role,
 title,
 statusLabel: describeRoleError(roleState.availability),
-detail: roleState.activity ?? null,
+detail: null,
 tone: "error",
 isActive: !1,
 needsAttention: attention === "error",
@@ -38066,14 +38066,12 @@ return "Unavailable";
 }
 }
 function describeWorkerBlocker(item, serviceTitles) {
-let name = buildWorkerName(item.worker, serviceTitles);
 switch (item.blocker.kind) {
 case "ended_managed":
-return "".concat(name, " stopped before finishing.");
+return "".concat(buildWorkerName(item.worker, serviceTitles), " stopped before finishing.");
 case "unavailable":
-return "".concat(name, " is unavailable.");
+return "".concat(buildWorkerName(item.worker, serviceTitles), " is unavailable.");
 case "needs_attention":
-return describeWorkerWait({ worker: item.worker, blocker: item.blocker }, !1, serviceTitles);
 case "working_copy_review":
 return;
 }
@@ -93171,15 +93169,13 @@ children: dismissing ? "Dismissing\u2026" : "Dismiss"
 }
 if (request.type === "agent") {
 let req = request.value, role = roles.find((item2) => item2.handle === req.handle), name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-if (req.kind === "error" || req.kind === "first_turn_without_tools") {
-let detail = req.kind === "error" && role?.activity !== void 0 && role.activity !== "" ? role.activity : req.summary;
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("li", { className: "needs-you-tray-item", "data-kind": "error", children: [
+return req.kind === "error" || req.kind === "first_turn_without_tools" ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("li", { className: "needs-you-tray-item", "data-kind": "error", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "needs-you-tray-meta", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(RoleAvatar, { role: req.role }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("strong", { children: name }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Badge, { variant: "warning", children: agentRequestLabels[req.kind] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "needs-you-tray-detail", children: detail }),
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "needs-you-tray-detail", children: req.summary }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "needs-you-tray-actions", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(
 Button,
 {
@@ -93191,9 +93187,7 @@ closeForAction(), onOpenRecovery(req.handle);
 children: "Open activity"
 }
 ) })
-] }, itemKey);
-}
-return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(LinkButton, { onClick: () => {
+] }, itemKey) : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(LinkButton, { onClick: () => {
 closeForAction(), role !== void 0 && role.has_terminal ? onOpenAgent(role) : role !== void 0 ? onFocusAgent(role) : onOpenChannel();
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "needs-you-tray-copy", children: [
@@ -121603,7 +121597,7 @@ animate: !offline && !paused && !setupStopped
 if (selectedRow.kind === "service") {
 let service = services.find((item) => "service:".concat(item.id) === selectedRow.key);
 if (service === void 0) return null;
-let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && wait === void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, errorDetail = wait?.blocker.reason === "error" && role?.activity?.trim() || void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
+let role = service.builder, serviceBadgeLabel = service.checked ? "Checked" : service.detail, workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey), wait = service.checked ? void 0 : workerWait(service.blocker), blockerText = service.blocker !== void 0 && !(hasRecovery && isStartableBlocker(service.blocker)) ? describeWorkerBlocker(service.blocker, serviceTitles) : void 0, checkedStatusNote = phase === "review_ready" ? "Verification passed." : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.", serviceFailureAttempt = phase === "repairing" && activeFailureAttempt !== void 0 ? {
 ...activeFailureAttempt,
 failure_reasons: filterServiceFailureReasons(activeFailureAttempt.failure_reasons, service.id, flowServices)
 } : void 0;
@@ -121644,14 +121638,13 @@ service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("ul", { className: "build-conflicts", "aria-label": "Conflicting files", children: service.conflicts.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: displayFilePath(file2) }) }, file2)) })
 ] })
 ] }),
-service.activity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: waitSentence(wait, errorDetail, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+service.activity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 BuildWorkerProgress,
 {
 role,
 activity: service.activity,
 actions: workerActions,
 wait,
-waitDetail: errorDetail,
 label: "Builder checklist",
 offline,
 busy,
@@ -121662,7 +121655,7 @@ serviceTitles
 ] });
 }
 if (selectedRow.kind === "tests" && testerStatus !== void 0) {
-let role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && wait === void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
+let role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-title", children: [
@@ -121684,7 +121677,7 @@ testerStatus.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: blockerText }),
 testFeedback
 ] }),
-testerActivity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: waitSentence(wait, void 0, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+testerActivity === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 BuildWorkerProgress,
 {
 role,
@@ -121863,7 +121856,7 @@ case "process_failed":
 return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup or retry startup.");
 }
 }
-function BuildWorkerProgress({ role, activity, actions, wait, waitDetail, label, offline, busy, targetID, serviceTitles }) {
+function BuildWorkerProgress({ role, activity, actions, wait, label, offline, busy, targetID, serviceTitles }) {
 let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRestartLabel(
 role,
 state,
@@ -121889,7 +121882,7 @@ lastReport
 ] }),
 steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
 steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working }),
-state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: waitSentence(wait, waitDetail, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
+state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
@@ -121900,13 +121893,9 @@ onClick: (event) => actions.terminal(role, event.currentTarget),
 children: actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"
 }
 ),
-wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-note", children: waitSentence(wait, waitDetail, !0, serviceTitles) })
+wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-note", children: describeWorkerWait(wait, !0, serviceTitles) })
 ] })
 ] });
-}
-function waitSentence(wait, detail, besideTerminal, serviceTitles) {
-let reason = describeWorkerWait(wait, besideTerminal, serviceTitles);
-return detail === void 0 ? reason : "".concat(reason, " ").concat(detail);
 }
 
 var import_jsx_runtime61 = __toESM(require_jsx_runtime());
