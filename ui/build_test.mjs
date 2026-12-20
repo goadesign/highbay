@@ -9479,7 +9479,7 @@ test("Verify and Needs you offer the same current service startup action", () =>
       build: { target_progress: { phase, paused, service_startup: serviceStartup, verification } },
     }));
     const detail = renderToStaticMarkup(createElement(BuildDetailPane, {
-      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification,
+      selectedRow: { kind: "verify", ...summary }, phase, paused, serviceStartup, verification, services: [],
       onApproveStartup() {}, onVerifyNow() {}, onMessageTester() {},
     }));
     assert.equal(tray.includes('id="highbay-needs-you-toggle"'), action !== undefined, progress.state);
@@ -14123,6 +14123,55 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.ok(detail().textContent.includes("Stock check failed.") &&
       detail().textContent.includes("Highbay sends these failures to the Builders for repair"),
       "unblocked verification_failed explains automatic repair handoff immediately");
+
+    // 6b. A Builder whose terminal waits on the person holds the repair: the handoff note names it
+    //     and opens its row, which says why, beside a stopped worker the recovery banner names.
+    const waitingAttempt = {
+      number: 1, run_id: "run-w", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+      inputs_current: true, failure_reasons: [{ reason: "Loans returned 500.", service_key: "loans" }],
+    };
+    const waitingLoans = {
+      id: "loans", title: "Loans", detail: "Needs you", checked: false, attention: true, conflicts: [], builder: loansRole,
+      blocker: { worker: { role: "builder", handle: "builder-loans", service_key: "loans" }, blocker: { kind: "needs_attention", reason: "unknown" } },
+    };
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting", phase: "verification_failed",
+        services: [baseProps.services[0], waitingLoans], verification: { latest_attempt: waitingAttempt },
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "verify");
+    assert.ok(detail().textContent.includes(
+      "Highbay sends these failures to the Builders for repair. Builder · Loans is waiting for you."),
+      "the repair handoff names the Builder that waits on the person");
+    const openLoans = [...detail().querySelectorAll("button")].find((button) => button.textContent === "Open Loans");
+    assert.ok(openLoans, "the note opens the waiting row");
+    React.act(() => { openLoans.click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:loans");
+    assert.ok(detail().textContent.includes("Waiting for input in its terminal."),
+      "a terminal that reports no reason still says it waits for input");
+    assert.ok(dom.window.document.activeElement === detail().querySelector("h2"), "focus moves to the opened row");
+
+    const stoppedCatalog = {
+      ...baseProps.services[0],
+      blocker: { worker: { role: "builder", handle: "builder-catalog", service_key: "catalog" }, blocker: { kind: "ended_managed" } },
+    };
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-waiting-repair", phase: "repairing",
+        recovery: { reason: "Builder · Catalog stopped before finishing.", action: "Start the agents", recover: () => {} },
+        services: [stoppedCatalog, waitingLoans],
+        verification: { latest_attempt: waitingAttempt, repair_attempt: waitingAttempt },
+      }));
+    });
+    React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
+    assert.ok(detail().textContent.includes(
+      "Builder · Loans is waiting for you. Highbay will run verification again once the updated services are checked."),
+      "repair copy never claims a Builder that waits on the person is repairing");
+    assert.equal(detail().textContent.includes("Builders are repairing"), false);
+    React.act(() => { host.querySelector('[id="build-tab-service:loans"]').click(); });
+    assert.ok(detail().textContent.includes("Waiting for input in its terminal."),
+      "the recovery banner for a stopped worker leaves a waiting worker's reason in place");
 
     // 7. Retrying verification has one action within the detail pane.
     React.act(() => {

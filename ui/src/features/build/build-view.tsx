@@ -518,7 +518,11 @@ export function BuildView({
       : recoveryKey === undefined ? null : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
     const destination = action ?? detail?.querySelector<HTMLElement>("h2");
     detailRequested.current = false;
-    destination?.scrollIntoView?.({ block: recoveryKey === undefined && requestedReview === undefined ? "start" : "center" });
+    // A row opened beside the list keeps the page where the person is reading;
+    // a detail stacked below the list scrolls into view.
+    if (recoveryKey !== undefined || requestedReview !== undefined || detailStacked()) {
+      destination?.scrollIntoView?.({ block: recoveryKey === undefined && requestedReview === undefined ? "start" : "center" });
+    }
     destination?.focus({ preventScroll: true });
     if (recoveryKey !== undefined) {
       if (stickyKey !== recoveryKey) setManualSelection({ targetID, key: recoveryKey });
@@ -607,7 +611,7 @@ export function BuildView({
                     data-build-stage={row.kind}
                     data-checked={row.settled || undefined}
                     onClick={() => {
-                      detailRequested.current = window.matchMedia("(max-width: 860px)").matches;
+                      detailRequested.current = detailStacked();
                       onSelectRow(row.key);
                     }}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
@@ -738,6 +742,10 @@ export function BuildView({
             onVerifyNow={onVerifyNow}
             onApproveStartup={onApproveStartup}
             onMessageTester={onMessageTester}
+            onOpenRow={(key) => {
+              detailRequested.current = true;
+              onSelectRow(key);
+            }}
           />
           {copyReviews?.requests.map(({ review, title, role }) => (
             <Alert key={review.id} variant="warning" data-copy-review={review.id}>
@@ -883,6 +891,13 @@ export function SetAsideDialog({ selection, busy, onClose }: {
     </>}
   </ModalDialog>;
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
+}
+
+// detailStacked reports whether the Build detail sits below the list, as
+// build.css arranges at 860px and narrower, so opening a row must bring the
+// detail into view.
+function detailStacked(): boolean {
+  return window.matchMedia("(max-width: 860px)").matches;
 }
 
 // useCalmNow refreshes verification attempt ages while the page is visible.

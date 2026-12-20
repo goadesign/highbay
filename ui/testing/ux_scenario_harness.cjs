@@ -6323,6 +6323,66 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .some(button => /Builder.*loans/.test(button.textContent))`);
       if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      // The repair waits on the person: Verify names the Builder whose terminal
+      // waits for them and opens its row, which says why beside its terminal.
+      const waiting = await until(tab, `(() => {
+        const title = document.getElementById("build-tab-service:loans")?.getAttribute("aria-label");
+        const note = Array.from(document.querySelectorAll("#build-stage-detail .build-detail-note"))
+          .find(item => item.textContent.includes(" is waiting for you."));
+        const open = Array.from(note?.querySelectorAll("button") ?? [])
+          .filter(button => button.textContent.trim().startsWith("Open "));
+        return typeof title === "string" && note !== undefined &&
+          note.textContent.includes("Builder · " + title + " is waiting for you.") &&
+          !note.textContent.includes("Builders are repairing") &&
+          open.length === 1 && open[0].textContent.trim() === "Open " + title;
+      })()`);
+      if (waiting.timed_out) throw new Error("Verify must name the Loans Builder that waits for the person and open its row");
+      const phone = viewports.find(viewport => viewport.mobile);
+      if (captureDir && phone !== undefined) {
+        // On a phone the note sits below the list: keep a frame of it in view,
+        // then put back every pane it scrolled so later anchors stay comparable.
+        const note = `Array.from(document.querySelectorAll("#build-stage-detail .build-detail-note"))
+          .find(item => item.textContent.includes(" is waiting for you."))`;
+        await evaluate(tab, `(() => {
+          const panes = [];
+          for (let pane = (${note}).parentElement; pane !== null; pane = pane.parentElement) panes.push([pane, pane.scrollTop]);
+          window.__noteScrollPanes = panes;
+        })()`);
+        for (const theme of themes) {
+          await setViewportAndTheme(tab, phone, theme);
+          await evaluate(tab, `(${note}).scrollIntoView({ block: "center", behavior: "instant" })`);
+          await waitForPaint(tab);
+          await capturePNG(tab, path.join(captureDir, scenarioName, `repair-awaiting-worker-note-${phone.name}-${theme}.png`));
+        }
+        await setViewportAndTheme(tab, primaryVP, primaryTheme);
+        await evaluate(tab, `window.__noteScrollPanes.forEach(([pane, top]) => { pane.scrollTop = top; });
+          delete window.__noteScrollPanes`);
+        await waitForPaint(tab);
+      }
+      // The page scrolls in body, not the document element: compare where the
+      // list sits on screen, which moves whichever element scrolls.
+      const listTop = 'document.querySelector(".build-list").getBoundingClientRect().top';
+      const listBefore = await evaluate(tab, listTop);
+      await evaluate(tab, `Array.from(document.querySelectorAll("#build-stage-detail .build-detail-note button"))
+        .find(button => button.textContent.trim().startsWith("Open ")).click()`);
+      const reason = await until(tab, `(() => {
+        const pane = document.querySelector("#build-stage-detail");
+        return pane?.getAttribute("data-build-row") === "service:loans" &&
+          pane.textContent.includes("Waiting for input in its terminal.");
+      })()`);
+      if (reason.timed_out) {
+        throw new Error("the Loans row opened from Verify must say it waits for input in its terminal");
+      }
+      await waitForPaint(tab);
+      const listAfter = await evaluate(tab, listTop);
+      if (Math.abs(listAfter - listBefore) > 1) {
+        const bodyScroll = await evaluate(tab, "document.body.scrollTop");
+        throw new Error(`opening the Loans row from Verify moved the page from ${listBefore} to ${listAfter} ` +
+          `(body scrolled to ${bodyScroll}) while the detail sits beside the list`);
+      }
+      await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
+      const verifyAgain = await until(tab, `document.querySelector("#build-stage-detail")?.getAttribute("data-build-row") === "verify"`);
+      if (verifyAgain.timed_out) throw new Error("Verify did not reopen after the Loans row");
       [repairAttemptBefore] = await elementAnchors(tab, repairViewports, themes, repairAttempt);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {

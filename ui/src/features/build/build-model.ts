@@ -125,7 +125,9 @@ export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): st
   }
 }
 
-// describeWorkerBlocker explains why a worker is stopped or unavailable.
+// describeWorkerBlocker explains why a worker is stopped, unavailable, or
+// waiting for the person. A terminal that reports no reason is still waiting
+// for input there; the detail's Open terminal action leads to it.
 export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string | undefined {
   const name = buildWorkerName(item.worker, serviceTitles);
   switch (item.blocker.kind) {
@@ -135,10 +137,28 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
       return `${name} is unavailable.`;
     case "needs_attention":
       if (item.blocker.reason === "first_turn_without_tools") return firstTurnWithoutTools(name);
-      return item.blocker.reason === "unknown" ? undefined : describeRoleAttention(item.blocker.reason) + ".";
+      if (item.blocker.reason === "unknown") return "Waiting for input in its terminal.";
+      return describeRoleAttention(item.blocker.reason) + ".";
     case "working_copy_review":
       return undefined;
   }
+}
+
+// isStartableBlocker reports a stopped or unavailable worker, which the Build
+// recovery banner names with its Start the agents action.
+export function isStartableBlocker({ blocker }: BuildWorkerBlocker): boolean {
+  return blocker.kind === "ended_managed" || blocker.kind === "unavailable";
+}
+
+// describeWorkersWaiting names the workers whose terminal or session holds
+// their part of the build on the person. It says nothing about the others.
+export function describeWorkersWaiting(
+  workers: readonly BuildWorker[],
+  serviceTitles?: ReadonlyMap<string, string>,
+): string | undefined {
+  if (workers.length === 0) return undefined;
+  const names = new Intl.ListFormat("en").format(workers.map((worker) => buildWorkerName(worker, serviceTitles)));
+  return `${names} ${workers.length === 1 ? "is" : "are"} waiting for you.`;
 }
 
 // workerBlockerForService returns the server-reported blocker for one service slice, if any.

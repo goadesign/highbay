@@ -15,7 +15,7 @@ import type {
   BuildWorkerBlocker, TeamRoleState, VerificationAttempt, WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  describeWorkerBlocker,
+  describeWorkerBlocker, describeWorkersWaiting, isStartableBlocker,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import { ServiceStartupReviewCard } from "./service-startup-review";
@@ -81,6 +81,8 @@ export interface BuildDetailPaneProps {
   onVerifyNow?: () => void;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
+  // onOpenRow opens another Build row's detail, as selecting it in the list does.
+  onOpenRow?: (key: string) => void;
 }
 
 // BuildStatusMark renders an accessible non-color-only status icon for each Build stage row.
@@ -185,7 +187,7 @@ export function BuildDetailPane({
   allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, serviceStartup, startupChanges,
+  onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup, startupChanges,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -230,7 +232,9 @@ export function BuildDetailPane({
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
-    const blockerText = service.blocker !== undefined
+    // The recovery banner names stopped and unavailable workers; a worker
+    // waiting for the person keeps its reason here beside its terminal.
+    const blockerText = service.blocker !== undefined && !(hasRecovery && isStartableBlocker(service.blocker))
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
     const errorDetail = service.blocker?.blocker.kind === "needs_attention" &&
@@ -280,7 +284,7 @@ export function BuildDetailPane({
           Checked by {workerLabel}. {checkedStatusNote}
         </p>
       ) : <>
-        {blockerText !== undefined && !hasRecovery ? (
+        {blockerText !== undefined ? (
           <p className="build-detail-note">
             {errorDetail === undefined ? blockerText : `${blockerText} ${errorDetail}`}
           </p>
@@ -318,7 +322,7 @@ export function BuildDetailPane({
 
   if (selectedRow.kind === "tests" && testerStatus !== undefined) {
     const role = testerRole;
-    const blockerText = testerBlocker !== undefined
+    const blockerText = testerBlocker !== undefined && !(hasRecovery && isStartableBlocker(testerBlocker))
       ? describeWorkerBlocker(testerBlocker, serviceTitles)
       : undefined;
     return <>
@@ -354,7 +358,7 @@ export function BuildDetailPane({
         </p>
       ) : <>
         {testerStatus.detail === undefined ? null : <p className="build-detail-note">{testerStatus.detail}</p>}
-        {blockerText === undefined || hasRecovery ? null : <p className="build-detail-note">{blockerText}</p>}
+        {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
       </>}
       {testerActivity === undefined ? null : (
@@ -372,6 +376,21 @@ export function BuildDetailPane({
   const startupReview = attention?.kind === "review" ? attention.review : undefined;
   const blocked = attention?.kind === "blocked" ? attention : undefined;
   const startupNeedsYou = startupReview !== undefined || blocked?.canRetry === true;
+  // A repair can wait on the person: name only the workers whose terminal or
+  // session waits for them, and open each row that says why and holds the action.
+  const waits = [
+    ...services.flatMap(({ id, title, blocker }) =>
+      blocker?.blocker.kind === "needs_attention" ? [{ worker: blocker.worker, key: `service:${id}`, title }] : []),
+    ...(testerBlocker?.blocker.kind === "needs_attention"
+      ? [{ worker: testerBlocker.worker, key: "tests", title: "Acceptance tests" }]
+      : []),
+  ];
+  const waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles);
+  const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
+    <React.Fragment key={key}>
+      {" "}<LinkButton variant="text" onClick={() => onOpenRow(key)}>Open {title}</LinkButton>
+    </React.Fragment>
+  ));
   return <>
     <div className="build-detail-head section-heading">
       <div className="build-detail-title">
@@ -463,10 +482,16 @@ export function BuildDetailPane({
       />
     ) : null}
     {!paused && phase === "verification_failed" ? (
-      <p className="build-detail-note">Highbay sends these failures to the Builders for repair.</p>
+      <p className="build-detail-note">
+        Highbay sends these failures to the Builders for repair.{waitingNote === undefined ? null : ` ${waitingNote}`}
+        {waitingActions}
+      </p>
     ) : null}
     {!paused && phase === "repairing" ? (
-      <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once the updated services are checked.</p>
+      <p className="build-detail-note">
+        {waitingNote ?? "Builders are repairing the failure above."} Highbay will run verification again once the updated services are checked.
+        {waitingActions}
+      </p>
     ) : null}
     {autoVerifyFailure !== undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">

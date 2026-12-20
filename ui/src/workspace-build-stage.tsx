@@ -6,7 +6,7 @@ import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from ".
 import { copyReviewTitle } from "./domain/roles";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
-  buildWorkerName, type buildStageWork,
+  buildWorkerName, isStartableBlocker, type buildStageWork,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
@@ -91,8 +91,7 @@ export function WorkspaceBuildStage({
   }
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
-  const startableBlockers = worker_blockers.filter(({ blocker }) =>
-    blocker.kind === "ended_managed" || blocker.kind === "unavailable");
+  const startableBlockers = worker_blockers.filter(isStartableBlocker);
   const copyReviews = worker_blockers.flatMap(({ blocker, worker }) =>
     blocker.kind === "working_copy_review" ? [{
       review: blocker,
