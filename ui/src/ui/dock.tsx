@@ -4,10 +4,14 @@ import { Tabs } from "radix-ui";
 import { saveStoredValue, storedValue } from "../browser-storage";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
+import { workspaceScrollReset } from "./stage";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const dockHeightKey = "highbay.agents.dock-height";
 const openingHeight = "--dock-opening-height";
+
+// workspaceStage identifies the reading surface above an open Agents panel.
+const workspaceStage = "#highbay-workspace-view > main";
 
 interface DockSize {
   height: number;
@@ -116,34 +120,65 @@ export function Dock<T extends string>(props: DockProps<T>) {
   ) : null;
 }
 
-// The document scrolls when Agents is collapsed. The stage scrolls while it
-// has a separate panel below it. Carry the same vertical offset between them.
+// The page body scrolls when Agents is collapsed. The stage scrolls above an
+// open panel. Carry the reader's offset between those two scroll containers.
 function useStageScroll(docked: boolean) {
-  const reading = useRef({ docked: false, top: 0 });
+  const reading = useRef<{ docked: boolean; top: number; stage: HTMLElement | null }>({
+    docked: false, top: 0, stage: null,
+  });
   useIsomorphicLayoutEffect(() => {
-    const stage = document.querySelector<HTMLElement>("#highbay-workspace-view > main");
-    const page = document.scrollingElement;
-    if (stage === null || !page) return;
+    const view = document.getElementById("highbay-workspace-view");
+    const stage = view?.querySelector<HTMLElement>(":scope > main");
+    const body = document.body;
+    if (!view || !stage || !body) return;
     const current = reading.current;
-    const scroller = docked ? stage : page;
-    if (current.docked !== docked) {
+    const scroller = docked ? stage : body;
+    const switching = current.docked !== docked;
+    if (switching && current.stage === stage) {
       scroller.scrollTop = current.top;
-      current.docked = docked;
+    } else {
+      current.top = scroller.scrollTop;
+    }
+    current.docked = docked;
+    current.stage = stage;
+    if (switching && docked) {
       const editor = document.activeElement;
-      if (docked && editor instanceof HTMLElement && stage.contains(editor) &&
+      if (editor instanceof HTMLElement && stage.contains(editor) &&
           (editor.isContentEditable || editor.matches("textarea, input:not([type=button])"))) {
         const covered = editor.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom;
-        if (covered > 0) scroller.scrollTop += covered + 12;
+        if (covered > 0) {
+          scroller.scrollTop += covered + 12;
+          current.top = scroller.scrollTop;
+        }
       }
     }
-    const remember = (event?: Event) => {
-      if (event === undefined || event.target === (docked ? stage : document)) {
-        current.top = scroller.scrollTop;
-      }
+    // A taller viewport can clamp the restored position near the end. The
+    // resulting scroll event should not replace the offset before reopening.
+    let observedTop = scroller.scrollTop;
+    // A route can replace main while Agents stays open. Listen on the
+    // document and accept events only from the current reading surface.
+    const remember = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (docked ? !target.matches(workspaceStage) : target !== body) return;
+      const activeStage = docked ? target : view.querySelector<HTMLElement>(":scope > main");
+      if (activeStage === null) return;
+      const top = target.scrollTop;
+      if (activeStage === current.stage && top === observedTop) return;
+      observedTop = top;
+      current.top = top;
+      current.stage = activeStage;
     };
-    remember();
+    const resetReading = () => {
+      current.top = 0;
+      observedTop = 0;
+    };
     document.addEventListener("scroll", remember, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", remember, true);
+    view.addEventListener(workspaceScrollReset, resetReading);
+    return () => {
+      document.removeEventListener("scroll", remember, true);
+      view.removeEventListener(workspaceScrollReset, resetReading);
+    };
   }, [docked]);
 }
 

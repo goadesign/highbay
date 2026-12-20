@@ -57,6 +57,12 @@
   border-bottom: 1px solid var(--border);
 }
 
+.models-launch-note {
+  margin: var(--s3) 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .model-stale-choice {
   width: 100%;
   padding: 5px 9px;
@@ -117,19 +123,8 @@
 }
 
 .model-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.model-status[data-running="true"]::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: var(--success);
-  border-radius: 50%;
 }
 
 .model-action-fields {
@@ -213,12 +208,17 @@
   cursor: pointer;
 }
 
-.model-permission-effect {
-  margin: 0;
+.model-permission-description {
+  display: grid;
+  gap: 4px;
   padding-inline-start: 24px;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.4;
+}
+
+.model-permission-description p {
+  margin: 0;
 }
 
 .model-popover-foot {
@@ -408,6 +408,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px var(--s3);
+}
+
+.model-pending-line > .model-error {
+  flex-basis: 100%;
 }
 
 .model-pending-note {

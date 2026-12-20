@@ -437,6 +437,10 @@ func (o *teamObservation) observeRole(
 			state.State = "waiting"
 		}
 	case state.Availability == "unknown":
+	case state.Availability == "stopped" && (role.ManagedStopped || role.LastReport != nil):
+		// The project confirmed there is no live session. A saved terminal
+		// end or report distinguishes this role from one that never started.
+		state.State = "ended"
 	default:
 		state.State = "not_started"
 	}

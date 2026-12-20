@@ -792,7 +792,10 @@ func TestSuperviseStopsWorkersOfAFinishedBuild(t *testing.T) {
 		time.Sleep(teamAssignmentInterval)
 		synctest.Wait()
 		assert.Len(t, fakes.core.kills, 2)
-		assert.Equal(t, "not_started", roleOf(t, server, "builder").State, "the removed terminal leaves nothing behind")
+		stopped := roleOf(t, server, "builder")
+		assert.Equal(t, "ended", stopped.State, "the removed terminal keeps the confirmed stop")
+		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
+		assert.False(t, stopped.HasTerminal)
 	})
 }
 

@@ -17,7 +17,7 @@ import { migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
 import { LinkButton } from "./ui";
 import {
-  describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
+  describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
 import {
   baselineRepairUnderway, canStartTestRepair, discardedRepairNotice, isActiveTestRepair, originalProofDiverged,
@@ -79,7 +79,7 @@ function workerAttentionTerminal(
   if (kind === undefined) return undefined;
   return {
     detail: kind === "error"
-      ? `The ${label} worker stopped with an error. Open its terminal to inspect.`
+      ? `The ${label} worker ${describeRoleError(role.availability).toLowerCase()}. Open its terminal to inspect.`
       : `${label} worker: ${describeRoleAttention(kind)}.`,
     onOpen: () => onOpenTerminal(role),
   };

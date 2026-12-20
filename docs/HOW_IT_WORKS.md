@@ -237,7 +237,7 @@ the Architect and Skeptic. The Architect starts when needed after the request
 is saved. The Skeptic uses its choice when there is a proposal to review.
 Open **Models** to read what **Skip permission prompts** allows for that client
 and change the permission setting for its next managed start. If Highbay finds
-no installed client, install one and select **Refresh installed**.
+no installed client, install one and select **Check installed agents**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow

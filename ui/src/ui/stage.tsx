@@ -5,6 +5,21 @@ import { motionDuration } from "./motion";
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
 
+// workspaceScrollReset tells docked reading surfaces when navigation has
+// reset the workspace's scroll position.
+export const workspaceScrollReset = "highbay:workspace-scroll-reset";
+
+// resetWorkspaceScroll returns the page and stage to the top after navigation.
+export function resetWorkspaceScroll(view: HTMLElement) {
+  const scroller = document.scrollingElement ?? document.documentElement;
+  if (scroller !== null) scroller.scrollTop = 0;
+  if (document.body !== null) document.body.scrollTop = 0;
+  view.scrollTop = 0;
+  const stage = view.querySelector("main");
+  if (stage !== null) stage.scrollTop = 0;
+  view.dispatchEvent(new Event(workspaceScrollReset));
+}
+
 // isNarrowViewport checks whether the browser currently matches the workspace's
 // single-column mobile breakpoint (max-width: 900px).
 export function isNarrowViewport(): boolean {

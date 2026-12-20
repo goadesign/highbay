@@ -87,7 +87,7 @@ export function agentReportHistoryLine(
 ): string | undefined {
   if (state.type === "reported") return agentReportLine(state.value.last_report, scope, changes, services);
   if (state.type !== "stopped" || state.value.last_report.type === "none") return undefined;
-  return `Stopped · ${agentReportLine(state.value.last_report.value, scope, changes, services)}`;
+  return agentReportLine(state.value.last_report.value, scope, changes, services);
 }
 
 // agentReportLine dates one saved report and names its step, where no

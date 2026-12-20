@@ -8,8 +8,9 @@ import {
   channelMessageContent, rewriteTeamMentions, teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import { matchesStart } from "./domain/launch-choices";
 import {
-  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName,
+  canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
@@ -394,18 +395,28 @@ function describeAgent(
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
-  const stopped = state.type === "stopped";
   const roleKind = role.role;
-  const canOpen = roleKind === "test_repair" ? role.has_terminal
-    : canInspectTerminal(role) && (!stopped || role.has_terminal);
-  const terminal: ActivityPanelAction & { id: string } | undefined = canOpen ? {
+  const terminal: ActivityPanelAction & { id: string } | undefined = role.has_terminal ? {
     id: "terminal", label: "Open terminal", disabled,
     onClick: (event) => agents.openTerminal(role, event.currentTarget),
   } : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
-    id: "recovery", label: "Start", disabled: disabled || agents.state.teamActionPending,
+    id: "recovery", label: "Start", disabled: disabled || agents.state.pendingModelAction !== null,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
+  const startFailure = agents.state.modelActionFailure;
+  const showStart = start !== undefined && agents.state.modelsOpener === null;
+  const startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key)
+    ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
+  const restartFailure = agents.state.restartFailure;
+  let restartError: string | undefined;
+  if (restartFailure?.handle === role.handle) {
+    if (restartFailure.source === "workspace") {
+      restartError = restartFailure.message;
+    } else if (showStart) {
+      restartError = `Couldn't restart ${name}. ${restartFailure.message}`;
+    }
+  }
   const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
   const restartLabel = agentActivityRestartLabel(role, state, name);
   const restart = restartLabel !== undefined ? {
@@ -415,7 +426,9 @@ function describeAgent(
   // A saved report shown as history names its own time and step.
   const history = agentReportHistoryLine(state, subject, props.changes, serviceTitles);
   const detail = state.type === "stopped"
-    ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
+    ? state.value.reason === "before_open" && role.state === "ended"
+      ? "Stopped before opening your request"
+      : describeRoleChip(role, roleKind, props.changes).statusLabel
     : state.type === "idle" ? "Finished"
     : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, false, props.changes, serviceTitles)
     : {
@@ -427,7 +440,7 @@ function describeAgent(
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
-    error: "Stopped with an error",
+    error: describeRoleError(role.availability),
     first_turn_without_tools: firstTurnWithoutTools(name),
     input: needsYouLabel,
   }[state.value.status];
@@ -473,7 +486,7 @@ function describeAgent(
     stateDetail: state.type === "stopped" || state.type === "reported" && sent !== undefined ? history : pendingStep,
     checklistStatus, steps, milestones: role.milestones, message,
     working: tone === "working",
-    error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
+    error: startError ?? restartError,
     actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]
       .filter((item) => item !== undefined),
     primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),

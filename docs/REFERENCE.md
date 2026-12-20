@@ -4807,6 +4807,10 @@ its time, step and checklist.
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
 | `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, while the role is `working`, or `waiting` between turns of the build assignment the checklist belongs to. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. Activity shows any other report as the role's **Last report**. |
 
+A role stays `ended` after Highbay removes its stopped terminal. Highbay reports
+`not_started` when it confirms the role has no session and has no record of
+an earlier one.
+
 ### `get_team_conversation`
 
 `GET /team/conversation` reads the project's Chorus team, channel,
@@ -4978,7 +4982,7 @@ Each entry in `agents` includes `client`, `program`, `title`,
 `model_supported`, `thinking_supported`, `yolo_supported`, and optional
 `yolo_effect`. `launch_options_status` is `reported` when Highbay checked
 the executable's switches. If the check fails, the client stays in the list
-with status `unavailable`. Use Refresh installed to retry the check.
+with status `unavailable`. Select **Check installed agents** to retry.
 Each model in `models` includes an `id`, `display_name`, and
 its own `efforts` list. A model can also report a `resolved_model` for an
 alias or a `default_effort`. The picker shows a listed model's efforts when

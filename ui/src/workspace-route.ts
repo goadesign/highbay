@@ -964,16 +964,6 @@ export function buildWorkspaceAgreementLists(
   };
 }
 
-// resetWorkspaceScroll returns the document and stage container to the top on a stage change.
-export function resetWorkspaceScroll(view: HTMLElement) {
-  const scroller = document.scrollingElement ?? document.documentElement;
-  if (scroller !== null) scroller.scrollTop = 0;
-  if (document.body !== null) document.body.scrollTop = 0;
-  view.scrollTop = 0;
-  const mainStage = view.querySelector("main");
-  if (mainStage !== null) mainStage.scrollTop = 0;
-}
-
 // browserPause lets a hidden tab or an ended session interrupt a wait.
 export function browserPause(ms: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();

@@ -561,6 +561,8 @@ export function TerminalPane({
         roleState?.state === "error" ||
         roleState?.assignment === "unread" ||
         roleState?.assignment === "nothing_owed");
+    const architectTerminalMessage = roleState?.state === "ended"
+      ? "The Architect’s terminal stopped." : "Architect has no terminal yet.";
     return (
       <div
         {...panelSemantics}
@@ -580,7 +582,7 @@ export function TerminalPane({
             : role === "legacy_cleanup"
             ? "Legacy cleanup starts from Discover after a migration lands."
             : role === "guide"
-            ? "Architect has no terminal yet."
+            ? architectTerminalMessage
             : shouldOfferManualStart && roleState?.state === "not_started"
             ? `${ROLE_TITLES[role]} is assigned and ready to start.`
             : shouldOfferManualStart

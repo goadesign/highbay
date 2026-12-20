@@ -16,7 +16,7 @@ import {
 } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
-import { ChannelReplyDraft, DeliveryStatusLine } from "./quick-message";
+import { ChannelReplyDraft, DeliveryStatusLine, type DeliveryStartAction } from "./quick-message";
 
 interface MentionCandidate {
   key: string;
@@ -59,7 +59,7 @@ interface ProjectChannelProps {
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState) => void;
-  onStartRole?: (role: TeamRoleState) => void;
+  startRole?: DeliveryStartAction;
   onWords: (words: string, recipient?: ChannelRecipientTarget) => void;
   onFiles: (files: File[]) => void;
   onSend: () => void;
@@ -82,7 +82,7 @@ export function ProjectChannel({
   dismissingQuestionIDs, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
-  message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, onStartRole,
+  message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const mentionListID = useId();
@@ -613,7 +613,7 @@ export function ProjectChannel({
           offline={offline}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onStartRole={onStartRole}
+          startRole={startRole}
           inChannel
         />
       )}

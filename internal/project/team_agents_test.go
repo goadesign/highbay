@@ -1109,7 +1109,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 
 		stopped := roleOf(t, server, "skeptic")
 		assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
-		assert.Equal(t, "not_started", stopped.State)
+		assert.Equal(t, "ended", stopped.State, "the removed terminal keeps the confirmed stop")
+		assert.False(t, stopped.HasTerminal)
 		require.NoError(t, server.EnsureSkeptic(t.Context()))
 		terminal, restarted := fakes.core.record("t2")
 		require.True(t, restarted, "stale Chorus presence must not prevent a new Skeptic")

@@ -1,20 +1,24 @@
 // ModelsView renders DDD's two-column role preferences with immediate auto-save,
 // per-pair independence guidance, inline restart notices for running terminals,
 // and segmented Parallel Builders pills.
-import React, { useState } from "react";
+import React from "react";
 import {
   agentIsRunning,
   choicesEqual,
   describeChoice,
   displayedAgentChoice,
   installedClient,
+  matchesStart,
   type AgentChoices,
+  type AgentRestartFailure,
+  type ModelAction,
+  type ModelActionFailure,
 } from "../../domain/launch-choices";
 import {
   ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
-import { AgentChoiceFields, Button, LaunchOptionsNotice } from "../../ui";
+import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
@@ -23,7 +27,10 @@ interface ModelsViewProps {
   options: ListTeamAgentOptionsResponseBody | null;
   draft: AgentChoices;
   discoveryError: string | null;
-  actionError: string | null;
+  actionFailure: ModelActionFailure | null;
+  pendingAction: ModelAction | null;
+  restartingHandle: string | null;
+  restartFailure: AgentRestartFailure | null;
   refreshing: boolean;
   working: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -37,41 +44,48 @@ interface ModelsViewProps {
   onLimit: (limit: number) => void;
 }
 
-// roleStatusSummary describes the selected launch and the server's role status.
-function roleStatusSummary(
+// roleStatusLabel keeps observed errors visible beside the attached-session
+// identity or the number of other Builders running.
+function roleStatusLabel(
   role: ConfigurableAgentRole, instances: readonly TeamRoleState[], roleAttention: RoleAttentionMap,
-): {
-  label: string;
-  running: boolean;
-} {
-  const runningInstances = instances.filter((item) => agentIsRunning(item));
+): string {
   const attached = instances.find((instance) => instance.availability === "connected");
-  if (attached !== undefined) {
-    const client = formatRoleModelBadge(attached);
-    return { label: client === undefined ? "Your attached session" : `Your ${client} session`, running: true };
+  const attachedSession = attached === undefined ? undefined
+    : `${formatRoleModelBadge(attached) ?? "attached"} session`;
+  const observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) }));
+  const errors = observed.filter(({ chip }) => chip.tone === "error");
+  const [firstError] = errors;
+  if (firstError !== undefined) {
+    if (role !== "builder" || instances.length === 1) {
+      const label = firstError.chip.statusLabel;
+      return attachedSession === undefined ? label : `${label} · Your ${attachedSession}`;
+    }
+    const running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length;
+    const labels = running === 0 ? [] : [`${running} running`];
+    const errorCounts = new Map<string, number>();
+    for (const { chip } of errors) {
+      errorCounts.set(chip.statusLabel, (errorCounts.get(chip.statusLabel) ?? 0) + 1);
+    }
+    for (const [label, count] of errorCounts) labels.push(`${count} ${label.toLowerCase()}`);
+    if (attachedSession !== undefined) labels.push(`Includes your ${attachedSession}`);
+    return labels.join(" · ");
   }
+  if (attachedSession !== undefined) return `Your ${attachedSession}`;
   if (instances.some((instance) => instance.availability === "unknown")) {
-    return { label: "Status unavailable", running: false };
+    return "Status unavailable";
   }
-  if (role === "guide") {
-    return {
-      label: describeRoleChip(instances[0], role, [], roleAttention).statusLabel,
-      running: runningInstances.length > 0,
-    };
+  if (role !== "builder") {
+    return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
   }
+  const runningInstances = instances.filter((item) => agentIsRunning(item));
   if (runningInstances.length > 0) {
-    if (role === "builder" && runningInstances.length > 1) {
-      return { label: `${runningInstances.length} running`, running: true };
+    if (runningInstances.length === 1 && runningInstances[0].state === "starting") {
+      return "Starting…";
     }
-    if (runningInstances.some((item) => item.state === "starting")) {
-      return { label: "Starting…", running: true };
-    }
-    return { label: role === "builder" ? "1 running" : "Running", running: true };
+    return `${runningInstances.length} running`;
   }
-  if (instances.some((item) => item.state === "error")) {
-    return { label: "Stopped with error", running: false };
-  }
-  return { label: "Idle", running: false };
+  const stopped = instances.find((item) => item.state === "ended");
+  return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 
 // ModelsView edits role preferences immediately and offers explicit restart
@@ -82,7 +96,10 @@ export function ModelsView({
   options,
   draft,
   discoveryError,
-  actionError,
+  actionFailure,
+  pendingAction,
+  restartingHandle,
+  restartFailure,
   refreshing,
   working,
   serviceTitles,
@@ -95,7 +112,6 @@ export function ModelsView({
   onRestart,
   onLimit,
 }: ModelsViewProps) {
-  const [activeKey, setActiveKey] = useState<string | null>(null);
   const agents = options?.agents ?? [];
   const groups: { title: string; roles: readonly ConfigurableAgentRole[] }[] = [
     { title: "Design and independent review", roles: ["guide", "skeptic"] },
@@ -109,20 +125,17 @@ export function ModelsView({
   return (
     <section className="models-controls" aria-label="Coding agents and models">
       <div className="models-discovery">
-        <Button variant="ghost" onClick={onRefresh} disabled={refreshing}>
-          {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
-        </Button>
+        <CheckInstalledAgentsButton refreshing={refreshing} onRefresh={onRefresh} />
         {discoveryError === null ? null : <p role="alert" className="model-error">{discoveryError}</p>}
+        <LaunchOptionsNotice agents={agents} />
       </div>
-      <LaunchOptionsNotice agents={agents} />
-      {actionError === null ? null : <p role="alert" className="model-error">{actionError}</p>}
       {options === null ? null : (
         <>
           {agents.length === 0 ? (
             <p className="model-install" role="status">
-              No supported coding agent was found on this computer. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then click Refresh installed.
+              Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again.
             </p>
-          ) : null}
+          ) : <p className="models-launch-note">These settings apply the next time Highbay starts an agent.</p>}
           {groups.map((group) => {
             const firstRole = group.roles[0];
             const secondRole = group.roles[1];
@@ -144,20 +157,21 @@ export function ModelsView({
                   const selected = resolveChoice(role);
                   const available = installedClient(agents, selected) !== undefined;
                   const instances = team.roles.filter((item) => item.role === role);
-                  const status = roleStatusSummary(role, instances, roleAttention);
-                  const guideCanStart = role === "guide" && instances.length === 0;
                   const startableInstances = instances.filter((item) => {
                     // Needs you owns recovery for an existing Architect terminal.
                     const guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
                     return canStartRoleSession(item) && !guideNeedsRestart;
                   });
+                  const startTargets = role === "guide" && instances.length === 0
+                    ? [{ handle: undefined, service_key: undefined }]
+                    : startableInstances;
                   const mismatchedRunning = instances.filter((item) =>
                     item.availability === "running" &&
                     item.launched !== undefined &&
                     (!choicesEqual(item.launched, selected) ||
                       (selected !== undefined && item.launched.skip_permissions !== selected.yolo)));
 
-                  const hasPending = guideCanStart || startableInstances.length > 0 || mismatchedRunning.length > 0;
+                  const hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
 
                   return (
                     <AgentChoiceFields
@@ -165,13 +179,17 @@ export function ModelsView({
                       role={role}
                       choice={selected}
                       agents={agents}
-                      statusLabel={status.label}
-                      running={status.running}
+                      statusLabel={roleStatusLabel(role, instances, roleAttention)}
                       disabled={working}
+                      modelError={actionFailure?.target.kind === "model" && actionFailure.target.role === role
+                        ? actionFailure.message : undefined}
+                      permissionError={actionFailure?.target.kind === "permissions" && actionFailure.target.role === role
+                        ? actionFailure.message : undefined}
                       onPermissions={selected === undefined || draft[role] !== undefined ? undefined :
                         (unattended) => onPermissions(role, selected, unattended)}
                       parallelBuilders={role === "builder" ? {
                         value: team.max_parallel_builders,
+                        error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : undefined,
                         onChange: onLimit,
                       } : undefined}
                       onChange={(nextChoice) => {
@@ -182,29 +200,26 @@ export function ModelsView({
                       }}
                       pendingContent={!hasPending ? undefined : (
                         <div className="model-pending">
-                          {guideCanStart ? (
-                            <div className="model-pending-line">
-                              <Button
-                                variant="secondary"
-                                disabled={working || !available}
-                                onClick={() => { setActiveKey("guide"); onStart("guide", undefined, draft[role]); }}
-                              >
-                                {working && activeKey === "guide" ? "Starting Architect…" : "Start Architect"}
-                              </Button>
-                            </div>
-                          ) : null}
-                          {startableInstances.map((item) => {
-                            const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
+                          {startTargets.map(({ handle, service_key }) => {
+                            const label = formatSenderName(role, service_key, serviceTitles, singleServiceKey);
+                            const startError = actionFailure !== null && matchesStart(actionFailure.target, role, service_key)
+                              ? `Couldn't start ${label}. ${actionFailure.message}` : undefined;
+                            const restartError = handle !== undefined && restartFailure?.handle === handle
+                              ? `Couldn't restart ${label}. ${restartFailure.message}` : undefined;
+                            const error = startError ?? restartError;
                             return (
-                              <div key={item.handle} className="model-pending-line">
+                              <div key={handle ?? role} className="model-pending-line">
                                 {role === "guide" ? null : <span>{label} stopped before finishing its assignment.</span>}
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => { setActiveKey("start:" + item.handle); onStart(role, item.service_key, draft[role]); }}
+                                  onClick={() => onStart(role, service_key, draft[role])}
                                 >
-                                  {working && activeKey === "start:" + item.handle ? `Starting ${label}…` : `Start ${label}`}
+                                  {matchesStart(pendingAction, role, service_key) ? `Starting ${label}…` : `Start ${label}`}
                                 </Button>
+                                {error !== undefined ? (
+                                  <p role="alert" className="model-error">{error}</p>
+                                ) : null}
                               </div>
                             );
                           })}
@@ -219,12 +234,15 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => { setActiveKey("restart:" + item.handle); onRestart(item, draft[role]); }}
+                                  onClick={() => onRestart(item, draft[role])}
                                 >
-                                  {working && activeKey === "restart:" + item.handle
+                                  {restartingHandle === item.handle
                                     ? `Restarting ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}…`
                                     : `Restart ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}`}
                                 </Button>
+                                {restartFailure?.handle === item.handle ? (
+                                  <p role="alert" className="model-error">Couldn't restart {label}. {restartFailure.message}</p>
+                                ) : null}
                               </div>
                             );
                           })}
@@ -251,3 +269,5 @@ export function ModelsView({
     </section>
   );
 }
+
+// A Start belongs to a role and service even before the terminal exists.
