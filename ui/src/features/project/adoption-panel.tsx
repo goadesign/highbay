@@ -739,7 +739,6 @@ interface BaselineOutputPaneProps {
 // EvidencePosition identifies the exact control and scroll position restored by Back.
 interface EvidencePosition {
   scrollTop: number;
-  width: number;
   opener: HTMLButtonElement;
 }
 
@@ -793,9 +792,9 @@ export function BaselineOutputPane({
       viewport.scrollTop = focus.scrollTop;
       const target = focus.opener.isConnected ? focus.opener : fullLogOpener.current;
       target?.focus({ preventScroll: true });
-      // Wrapping can move the same row after resizing. Scroll only the
-      // reading pane and only as far as needed to reveal the opener.
-      if (target !== null && viewport.clientWidth !== focus.width) {
+      // A shorter pane or a reflowed list can clip the same row. Footer
+      // controls sit outside the reading area and need no scroll adjustment.
+      if (target !== null && viewport.contains(target)) {
         const bounds = target.getBoundingClientRect();
         const visible = viewport.getBoundingClientRect();
         if (bounds.top < visible.top) viewport.scrollTop -= visible.top - bounds.top;
@@ -828,7 +827,7 @@ export function BaselineOutputPane({
   }
 
   function evidencePosition(control: HTMLButtonElement): EvidencePosition {
-    return { scrollTop: body.current?.scrollTop ?? 0, width: body.current?.clientWidth ?? 0, opener: control };
+    return { scrollTop: body.current?.scrollTop ?? 0, opener: control };
   }
 
   function openSource(failure: Pick<BaselineTestFailure, "package" | "test">, opener: HTMLButtonElement) {

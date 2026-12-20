@@ -2727,6 +2727,14 @@ async function activateLogControl(tab, control) {
   }
 }
 
+// Ask the browser to activate whichever control actually has keyboard focus.
+async function pressEnter(tab) {
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+}
+
 // Opening the log menu through pointer input exercises Radix's focus transfer.
 async function chooseLogOption(tab, label) {
   const option = `Array.from(document.querySelectorAll('[role=menuitem]'))
@@ -2876,6 +2884,7 @@ async function checkLoadedBaselineLog(tab, input) {
 // Verify the source drill-down uses the same pane and restores the exact log
 // and opener instead of reopening the check from the beginning.
 async function checkStartingTestSource(tab, input, { test, pkg, path, expected, line, mark, capture }) {
+  await setViewport(tab, 1440, 900);
   const button = `Array.from(document.querySelectorAll("[data-baseline-output] button"))
     .find((b) => b.textContent.trim() === "View source")`;
   if (!await evaluate(tab, `document.querySelector('[data-baseline-output] h2').textContent === ${JSON.stringify(test)}
@@ -2891,15 +2900,20 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   const fullCommit = `(${checkedCommit})?.title`;
   const before = await evaluate(tab, `(() => {
     const opener = ${button};
+    const viewport = ${body};
+    viewport.scrollTop = 0;
+    const top = viewport.getBoundingClientRect().top;
+    viewport.scrollTop = Math.max(0, Math.floor(opener.getBoundingClientRect().top - top - 2));
     opener.focus({ preventScroll: true });
-    ${body}.scrollTop = 60;
-    const before = {
+    const bounds = opener.getBoundingClientRect();
+    return {
       commit: ${fullCommit}, output: ${output}.textContent.slice(0, 200),
-      outer: ${body}.scrollTop,
+      outer: viewport.scrollTop,
+      visible: opener === document.activeElement && bounds.top >= top && bounds.bottom <= viewport.getBoundingClientRect().bottom,
     };
-    opener.click();
-    return before;
   })()`);
+  if (!before.visible) throw new Error("The source link was outside the reading area before opening it with Enter");
+  await pressEnter(tab);
   const shown = await until(tab, `(() => {
     const pane = document.querySelector('[data-baseline-output] .dp');
     const source = pane?.querySelector('.baseline-source .source-code');
@@ -2946,10 +2960,7 @@ async function checkStartingTestSource(tab, input, { test, pkg, path, expected, 
   if (!await evaluate(tab, `document.activeElement?.getAttribute("aria-label") === "Back to test log"`)) {
     throw new Error("Back lost keyboard focus while the source stayed open across viewport changes");
   }
-  await tab.dt.send("Input.dispatchKeyEvent", {
-    type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",
-  }, tab.sessionId);
-  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, tab.sessionId);
+  await pressEnter(tab);
   const returned = await until(tab, `Boolean(document.activeElement === (${button}) &&
     ${output}.textContent.startsWith(${JSON.stringify(before.output)}) &&
     ${body}.scrollTop === ${before.outer})`);
@@ -3199,13 +3210,44 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   await setViewport(tab, 320, 844, true);
   await activateLogControl(tab, `document.querySelector('[data-baseline-output] button[aria-label="Back to results"]')`);
-  if ((await until(tab, `(() => {
+  const deepFailureVisible = `(() => {
     const row = ${deepFailure};
     if (document.activeElement !== row) return false;
     const visible = document.querySelector('[data-baseline-output] .dp-body').getBoundingClientRect();
     const bounds = row.getBoundingClientRect();
     return bounds.top >= visible.top - 1 && bounds.bottom <= visible.bottom + 1;
-  })()`)).timed_out) throw new Error("Back focused a deep result without keeping it visible after narrower wrapping");
+  })()`;
+  if ((await until(tab, deepFailureVisible)).timed_out) {
+    throw new Error("Back focused a deep result without keeping it visible after narrower wrapping");
+  }
+  await setViewport(tab, 1440, 900);
+  const desktopList = await evaluate(tab, `(() => {
+    const body = document.querySelector('[data-baseline-output] .dp-body');
+    const row = ${deepFailure};
+    const visible = body.getBoundingClientRect();
+    body.scrollTop += row.getBoundingClientRect().bottom - visible.bottom + 20;
+    const bounds = row.getBoundingClientRect();
+    const width = body.clientWidth;
+    const height = body.clientHeight;
+    row.focus({ preventScroll: true });
+    return { width, height, bottom: bounds.bottom, visible: row === document.activeElement && bounds.bottom <= visible.bottom };
+  })()`);
+  if (!desktopList.visible || desktopList.bottom < 740) {
+    throw new Error("The height-only fixture did not focus a visible result near the bottom of the desktop list");
+  }
+  await pressEnter(tab);
+  if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent.startsWith('TestReport')`)).timed_out) {
+    throw new Error("The height-only fixture did not open a result near the bottom of the desktop list");
+  }
+  await setViewport(tab, 1440, 630);
+  if ((await until(tab, `(() => {
+    const body = document.querySelector('[data-baseline-output] .dp-body');
+    return body.clientWidth === ${desktopList.width} && body.clientHeight < ${desktopList.height};
+  })()`)).timed_out) throw new Error("The height-only fixture changed the pane width or failed to shorten it");
+  await activateLogControl(tab, `document.querySelector('[data-baseline-output] button[aria-label="Back to results"]')`);
+  if ((await until(tab, deepFailureVisible)).timed_out) {
+    throw new Error("Back focused a deep result below the shorter pane even though its width stayed the same");
+  }
   await setViewport(tab, 1440, 900);
   await interruptBaselineLogRead(tab);
   if ((await until(tab, `${log}?.startsWith('Running Go tests')`)).timed_out) {

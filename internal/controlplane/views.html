@@ -120476,7 +120476,7 @@ viewport.scrollTop = 0, log.current?.focus({ preventScroll: !0 });
 else if (focus2 !== null) {
 viewport.scrollTop = focus2.scrollTop;
 let target = focus2.opener.isConnected ? focus2.opener : fullLogOpener.current;
-if (target?.focus({ preventScroll: !0 }), target !== null && viewport.clientWidth !== focus2.width) {
+if (target?.focus({ preventScroll: !0 }), target !== null && viewport.contains(target)) {
 let bounds = target.getBoundingClientRect(), visible = viewport.getBoundingClientRect();
 bounds.top < visible.top ? viewport.scrollTop -= visible.top - bounds.top : bounds.bottom > visible.bottom && (viewport.scrollTop += bounds.bottom - visible.bottom);
 }
@@ -120492,7 +120492,7 @@ function openFullLog() {
 return onReadFullOutput() ? (pendingFocus.current = "log", !0) : !1;
 }
 function evidencePosition(control) {
-return { scrollTop: body.current?.scrollTop ?? 0, width: body.current?.clientWidth ?? 0, opener: control };
+return { scrollTop: body.current?.scrollTop ?? 0, opener: control };
 }
 function openSource(failure2, opener2) {
 sourcePosition.current = evidencePosition(opener2), onViewSource(failure2);
