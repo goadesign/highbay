@@ -913,7 +913,7 @@ second.win.fetch = async (path, init) => {
 };
 await until(() => release, "the browser did not check the interrupted request");
 second.win.location.hash = "link=" + input.link + "-replacement";
-await until(() => second.text("main h1") === "Your request is saved", "the browser did not reopen the accepted brief");
+await until(() => second.text("main h1") === "Your request", "the browser did not reopen the accepted brief");
 expect(second.text("#highbay-workspace-status") === "Request saved.", "recovering the saved request claimed Architect delivery");
 expect(second.sent("POST", "/changes/briefs").length === 0, "reloading submitted another brief");
 expect(second.sent("GET", recovery).length === 2, "both recoveries must use the interrupted submission key");
@@ -923,7 +923,8 @@ expect(!second.beforeUnload(), "a saved brief still triggers the unsaved warning
 const id = new second.win.URLSearchParams(second.win.location.search).get("change");
 const opened = await api(origin, "POST", "/changes/briefs/" + id + "/open", undefined, input.guide);
 expect(opened.status === 200, "the Architect could not open the saved brief");
-await until(() => second.text("main h1") === "Designing your request", "the opened request did not return to the Discover stage");
+await until(() => second.text("main .stage-subtitle") === "The Architect read this request.", "the brief did not show that the Architect opened it");
+expect(second.text("main h1") === "Your request", "the brief heading changed when the Architect opened it");
 expect(second.text(".brief-original").includes("Track parcels") && !second.$(".brief-original details"),
   "the Architect read changed the submitted words");
 
@@ -961,11 +962,11 @@ sibling.win.location.hash = "link=" + input.link + "-upload";
 await until(() => sibling.sent("GET", "/workspace/overview").slice(reads).some((read) => read.status === 200) &&
   sibling.sent("GET", pending).every((read) => read.status === 200), "the replacement session did not refresh");
 await control(origin, "release", { key: upload });
-await until(() => sibling.text("main h1") === "Your request is saved" || sibling.$("[data-brief-form] button[type=submit]")?.disabled === false,
+await until(() => sibling.text("main h1") === "Your request" || sibling.$("[data-brief-form] button[type=submit]")?.disabled === false,
   "the upload never settled");
 expect(sibling.sent("POST", "/changes/briefs").length === 1 && sibling.sent("POST", "/changes/briefs")[0].status === 201,
   "the server did not accept exactly one upload");
-expect(sibling.text("main h1") === "Your request is saved" && sibling.text(".brief-original").includes("arrival.txt") && !sibling.beforeUnload(),
+expect(sibling.text("main h1") === "Your request" && sibling.text(".brief-original").includes("arrival.txt") && !sibling.beforeUnload(),
   "signing in during upload left the accepted request editable or lost its file");
 const siblingID = sibling.win.location.search;
 sibling.close();
@@ -983,7 +984,7 @@ const check = await until(() => second.$$("button").find((button) => button.text
   "the original tab could not check an interrupted save");
 check.click();
 expect(second.sent("POST", "/changes/briefs")[0].status !== 409, "different files reused a sibling's submission key");
-await until(() => second.win.location.search !== siblingID && second.win.location.search !== "?change=" + id && second.text("main h1") === "Your request is saved", "the later request did not open a different brief");
+await until(() => second.win.location.search !== siblingID && second.win.location.search !== "?change=" + id && second.text("main h1") === "Your request", "the later request did not open a different brief");
 expect(second.sent("POST", "/changes/briefs").length === 1, "checking the saved request submitted it again");
 second.close();
 `)
@@ -1106,7 +1107,7 @@ page.close();
 
 // TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus verifies that a
 // newly submitted brief with a running Architect withholds Send to Architect
-// again during healthy startup, shows drafting status after outcomes arrive,
+// again during healthy startup, shows saved outcomes in Discover,
 // marks only the implemented Studio option In this draft, and explains
 // pending_architect blockers on ProposalView.
 func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
@@ -1125,7 +1126,10 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	guide := WithPrincipal(t.Context(), Principal{ID: pageOwner, CallerID: "guide", Kind: CallerGuide})
 	const changeID = "receipts"
-	saveBriefFixture(t, cp, pageOwner, changeID, "Route delivery receipts.")
+	requestWords := "Route delivery receipts." + strings.Repeat(
+		"\n\nWarehouse staff can check each carrier, parcel number, arrival window, and any exception.", 30,
+	)
+	saveBriefFixture(t, cp, pageOwner, changeID, requestWords)
 
 	evaluation := baseStudioSystemEval()
 	evaluation.Decisions = []*genhighbay.StudioDecision{{
@@ -1165,9 +1169,11 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 	cp.storyRefreshMu.Unlock()
 
 	ps := startPageServer(t, cp)
-	ps.act("record-outcomes", func() {
+	ps.act("open-brief", func() {
 		_, readErr := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
 		assert.NoError(t, readErr)
+	})
+	ps.act("record-outcomes", func() {
 		_, outErr := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
 			ChangeID: changeID,
 			Direction: &genhighbay.BriefDesignDirection{
@@ -1191,19 +1197,50 @@ const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the saved brief was not listed");
 row.click();
 const waitingLabel = "Waiting to open your request";
-await until(() => page.text("main h1") === "Designing your request", "the submitted request did not show its stable heading");
+await until(() => page.text(".brief-original").includes("Route delivery receipts."), "the submitted request did not open");
+const discover = await until(() => page.$('.workspace-journey a[aria-current="step"]'), "the submitted request did not open in Discover");
+expect(!page.$('main [aria-label="Design stages"]'), "the brief showed a second stage selector with no destinations");
+expect(page.text("main h1") === "Your request", "the submitted request did not show its stable heading");
+expect(discover.textContent.trim() === "Discover" && page.$$(".workspace-journey a").length === 1,
+  "Discover must link to the submitted request while unready stages are plain text");
 expect(!page.text("main").includes(waitingLabel), "startup status belongs to the activity panel");
 expect(!page.text("main").includes("inspecting the workspace"), "the brief claimed work that had not been observed");
-expect(page.$(".ui-design-stages [aria-current=step]")?.textContent === "Outcomes", "design stages were not visible on first contact");
 expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to Architect")),
   "healthy brief startup exposed a premature resend button");
+const discoverSearch = new URL(discover.href).search;
+const request = await openPage(origin, { storage: page.win.localStorage, search: discoverSearch });
+await until(() => request.text("main h1") === "Your request", "the explicit Discover link did not reopen the request");
+const canonicalWords = page.$(".brief-original");
+const discoverWords = request.$(".brief-original");
+expect(discoverWords.textContent === canonicalWords.textContent, "both addresses must show the same long request");
+for (const view of [page, request]) {
+  expect(view.text(".brief-delivery-status") === "Saved. Waiting to reach the Architect." &&
+    view.$(".brief-delivery-status").nextElementSibling === view.$(".brief-original"),
+    "the saved status must appear before the submitted words on both addresses");
+}
+await control(origin, "act", { key: "open-brief" });
+for (const [view, original] of [[page, canonicalWords], [request, discoverWords]]) {
+  await until(() => view.text(".brief-delivery-status") === "The Architect read this request.",
+    "the delivered status did not update where the person began reading");
+  expect(view.$(".brief-original") === original, "the first read replaced the submitted words");
+}
 
 await control(origin, "act", { key: "record-outcomes" });
 await until(() => page.text("main h1") === "What the proposal will cover", "the recorded outcomes did not appear");
 expect(!page.$(".brief-activity"), "Discover must not copy live activity into the stage");
+const correct = await until(() => request.$('button[aria-label="Correct system scope"]'), "the saved direction could not be corrected in Discover");
+correct.click();
+const field = await until(() => request.$(".row-request textarea"), "the saved direction did not open an inline correction");
+const words = "Include receipts sent to warehouse operators.";
+request.type(field, words);
 
 await control(origin, "act", { key: "propose" });
 await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?", "the Studio decision did not open inline on the proposal");
+await until(() => request.text("main h1") === "What the design covers", "the explicit Discover view did not offer the published design");
+expect(request.win.location.search === discoverSearch && request.text(".brief-original").includes("Route delivery receipts.") &&
+  request.$(".row-request textarea")?.value === words, "publishing moved Discover away or cleared its unsent correction");
+expect(request.$$("main a").some((link) => link.textContent.trim() === "Open design"), "the saved request did not link to its first proposal");
+request.close();
 const options = page.$$(".ui-question-option");
 expect(options[0].textContent.includes("Dashboard inbox") && options[0].textContent.includes("In this draft"),
   "the implemented NoStructuralChange option was missing In this draft");

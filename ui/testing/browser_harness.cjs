@@ -2291,30 +2291,24 @@ async function runFirstBriefScenario(dt, input, facts) {
   const canLaunch = await until(tab, "!document.querySelector('[data-brief-form] button[type=submit]').disabled");
   if (canLaunch.timed_out) throw new Error("Installed agent discovery did not enable Start designing");
   await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
-  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Designing your request' && location.search.startsWith('?change=')");
+  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Your request' && location.search.startsWith('?change=')");
   const savedHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
   await checkFirstManagedTurnRecovery(tab, input);
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
-  let opened = false;
-  if (id) {
-    const response = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/open",
-      { method: "POST", headers: { Authorization: "Bearer " + input.brief_guide } });
-    opened = response.ok;
-  }
+  if (!id) throw new Error("The submitted request has no address");
+  await checkBriefReadingAcrossFirstRead(dt, tab, input, id);
   const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Reading your request')`);
   const readHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
-  if (opened) {
-    await reportBriefActivity(input.origin, input.brief_guide, id);
-    const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
-    if (step.timed_out) throw new Error("The Architect's current step did not appear with the saved request");
-    const progressHeading = await briefHeadingPositions(tab);
-    if (JSON.stringify(savedHeading) !== JSON.stringify(readHeading) ||
-        JSON.stringify(savedHeading) !== JSON.stringify(progressHeading)) {
-      throw new Error("Starting, reading, or reporting progress moved the Discover heading: " +
-        JSON.stringify({ savedHeading, readHeading, progressHeading }));
-    }
+  await reportBriefActivity(input.origin, input.brief_guide, id);
+  const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
+  if (step.timed_out) throw new Error("The Architect's current step did not appear with the saved request");
+  const progressHeading = await briefHeadingPositions(tab);
+  if (JSON.stringify(savedHeading) !== JSON.stringify(readHeading) ||
+      JSON.stringify(savedHeading) !== JSON.stringify(progressHeading)) {
+    throw new Error("Starting, reading, or reporting progress moved the Discover heading: " +
+      JSON.stringify({ savedHeading, readHeading, progressHeading }));
   }
   if (!read.timed_out) {
     if (await evaluate(tab, `document.querySelector("#highbay-arrival-toast") !== null`)) {
@@ -2778,7 +2772,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       document.querySelector('.brief-original')?.textContent.includes('parcel-notes.txt')`);
     if (reopened.timed_out) throw new Error("The outcomes and original brief did not reopen together");
   }
-  facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: opened && !read.timed_out };
+  facts.brief = { empty: !empty.timed_out, files: !files.timed_out, saved: !saved.timed_out, read: !read.timed_out };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
@@ -3766,7 +3760,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
   const autoSent = await until(tab,
-    `document.querySelector('main h1')?.textContent === 'Designing your request' &&
+    `document.querySelector('main h1')?.textContent === 'Your request' &&
       (document.querySelector('main .architect-work')?.innerText.includes('Your request is waiting to be opened') ||
         document.querySelector('main .stage-subtitle')?.innerText.includes('Sent to the Architect'))`);
   if (autoSent.timed_out) {
@@ -4522,7 +4516,7 @@ async function runTestRepairScenario(dt, input, facts) {
   await evaluate(tab, `Array.from(document.querySelectorAll('main .brief-delivery button'))
     .find((button) => button.textContent.trim() === 'Start designing')?.click()`);
   const started = `location.href === ${JSON.stringify(savedAddress)} && (${savedWords}) &&
-    document.querySelector('main h1')?.textContent === 'Designing your request' &&
+    document.querySelector('main h1')?.textContent === 'Your request' &&
     document.querySelector('[aria-label="Submitted request"] .brief-scope code')?.textContent === ${JSON.stringify(candidateCommit.slice(0, 7))}`;
   if ((await until(tab, started)).timed_out) {
     throw new Error("Start designing did not resume the saved request on the repaired commit: " +
@@ -4990,6 +4984,117 @@ async function briefHeadingPositions(tab) {
   }
   await setViewport(tab, 1440, 900);
   return positions;
+}
+
+// A long request stays readable at the same point when the Architect opens it.
+// Exercise the ordinary route on desktop and the explicit Discover link on a phone.
+async function checkBriefReadingAcrossFirstRead(dt, tab, input, id) {
+  const deliveryStatus = 'document.querySelector(".brief-delivery-status")';
+  const readStatus = `(${deliveryStatus})?.textContent === "The Architect read this request."`;
+  // The phone shelf can add temporary scrollable space while sliding in.
+  const pendingStatus = `(() => {
+    const activity = document.querySelector(".workspace-activity-panel");
+    return (${deliveryStatus})?.nextElementSibling?.matches(".brief-original") && !(${readStatus}) &&
+      (activity === null || getComputedStyle(activity).transform === "none");
+  })()`;
+  const discoverURL = await evaluate(tab, 'document.querySelector(".workspace-journey a[aria-current=step]").href');
+  await setViewport(tab, 1440, 900);
+  if ((await until(tab, pendingStatus)).timed_out) throw new Error("The request did not put delivery status above the submitted words");
+  const canonicalMark = await briefReadingMarks(tab, true);
+  const discover = await openTab(dt);
+  await setViewport(discover, 390, 844, true);
+  await navigate(discover, discoverURL);
+  await checkPhoneActivityEntrance(discover);
+  if ((await until(discover, pendingStatus)).timed_out) throw new Error("Discover did not put delivery status above the submitted words");
+  const statusFits = await evaluate(discover, `(() => {
+    const status = ${deliveryStatus};
+    status.style.fontSize = parseFloat(getComputedStyle(status).fontSize) * 2 + "px";
+    const range = document.createRange();
+    range.selectNodeContents(status);
+    const text = range.getBoundingClientRect();
+    const box = status.getBoundingClientRect();
+    status.style.fontSize = "";
+    return text.bottom <= box.bottom + 1 && text.right <= box.right + 1;
+  })()`);
+  if (!statusFits) throw new Error("The delivery status did not fit at 200% text size on a phone");
+  const discoverMark = await briefReadingMarks(discover, true);
+  const response = await fetch(input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/open",
+    { method: "POST", headers: { Authorization: "Bearer " + input.brief_guide } });
+  if (!response.ok) throw new Error("The Architect could not open the saved request: " + response.status);
+  await checkReadingMark(discover, discoverMark, "Explicit Discover");
+  await closeTab(dt, tab, discover);
+  await checkReadingMark(tab, canonicalMark, "The ordinary request");
+  await evaluate(tab, `(() => {
+    for (const scroller of [document.scrollingElement, document.body, document.getElementById("highbay-workspace-view"), document.querySelector("main")]) {
+      scroller.scrollTop = 0;
+    }
+  })()`);
+
+  async function checkReadingMark(view, before, label) {
+    if ((await until(view, readStatus)).timed_out) throw new Error(`${label} did not show that the Architect read the request`);
+    const after = await briefReadingMarks(view, false);
+    if (before.positions.some((top, index) => Math.abs(top - after.positions[index]) > 2)) {
+      throw new Error(`${label} moved the reader's words or attachment: ${JSON.stringify({ before, after })}`);
+    }
+  }
+}
+
+// Jump to the end of a long request while the phone Activity shelf enters.
+// Finishing its actual transitions must keep the attachment and scroll limit in place.
+async function checkPhoneActivityEntrance(tab) {
+  const observed = await until(tab, `(() => {
+    const activity = document.querySelector(".workspace-activity-panel");
+    const attachment = document.querySelector(".brief-original .brief-files li");
+    const transitions = activity?.getAnimations() ?? [];
+    if (!attachment || !transitions.some(animation => animation.transitionProperty === "opacity")) return null;
+    const body = document.body;
+    const originalScroll = body.scrollTop;
+    for (const transition of transitions) {
+      transition.pause();
+      transition.currentTime = 0;
+    }
+    const range = () => body.scrollHeight - body.clientHeight;
+    body.scrollTop = range();
+    const entering = { range: range(), attachmentTop: attachment.getBoundingClientRect().top };
+    for (const transition of transitions) transition.finish();
+    const settled = { range: range(), attachmentTop: attachment.getBoundingClientRect().top };
+    body.scrollTop = originalScroll;
+    return { entering, settled };
+  })()`);
+  if (observed.timed_out) throw new Error("The phone Activity shelf did not start its entry fade");
+  const { entering, settled } = observed.value;
+  if (entering.range !== settled.range || Math.abs(entering.attachmentTop - settled.attachmentTop) > 2) {
+    throw new Error("The phone Activity shelf moved the end of the request during entry: " + JSON.stringify(observed.value));
+  }
+}
+
+// Measure text near the attachment while both are in view, so the check
+// catches a move even when the scroll offset changes to keep the same words visible.
+async function briefReadingMarks(tab, scrollToAttachment) {
+  return evaluate(tab, `(() => {
+    const attachment = document.querySelector(".brief-original .brief-files li");
+    const words = document.querySelector(".brief-original > p").firstChild;
+    const offset = words.textContent.indexOf("Parcel row 28:");
+    if (!attachment?.textContent.includes("parcel-notes.txt") || offset < 0) throw new Error("The long request lost its text or attachment");
+    if (${scrollToAttachment}) attachment.scrollIntoView({ block: "center", behavior: "instant" });
+    const anchor = document.createRange();
+    anchor.setStart(words, offset);
+    anchor.setEnd(words, offset + "Parcel row 28:".length);
+    const positions = [anchor.getBoundingClientRect().top, attachment.getBoundingClientRect().top];
+    if (positions.some(top => top <= 100 || top >= window.innerHeight - 54)) {
+      throw new Error("Reading marks are out of view: " + positions);
+    }
+    const status = document.querySelector(".brief-delivery-status");
+    const activity = document.querySelector(".workspace-activity-panel");
+    const main = document.querySelector("main");
+    const scrollers = [document.scrollingElement, document.body, document.getElementById("highbay-workspace-view"), main];
+    return {
+      positions,
+      scroll: scrollers.map(el => [el.scrollTop, el.scrollHeight - el.clientHeight]),
+      statusHeight: status.offsetHeight, activityHeight: activity?.offsetHeight,
+      blocks: Array.from(main.querySelector(".stage-lead").children, el => [el.className, el.offsetHeight]),
+    };
+  })()`);
 }
 
 // Publish progress as the managed Architect, using the terminal and program

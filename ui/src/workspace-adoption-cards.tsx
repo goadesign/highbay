@@ -29,6 +29,7 @@ import type {
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { DesignNoteDraft } from "./workspace-route";
+import type { GuideStageWork } from "./workspace-stage-activity";
 import type { CorrectionRow } from "./domain/corrections";
 
 export interface AdoptionCardsOptions {
@@ -279,7 +280,7 @@ export function WorkspaceAdoptionCards({
 export interface WorkspaceBriefStageProps {
   draftScope: string;
   brief: SubmittedBrief;
-  architectWork?: React.ReactNode;
+  guideWork?: GuideStageWork;
   designAddress?: WorkspaceAddress;
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
@@ -321,7 +322,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, draftScope, architectWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
+  brief, draftScope, guideWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -399,7 +400,7 @@ export function WorkspaceBriefStage({
       draftScope={draftScope}
       key={changeID}
       brief={brief}
-      architectWork={architectWork}
+      guideWork={guideWork}
       designAddress={designAddress}
       onNavigate={onNavigate}
       adoption={workspaceAdoption}

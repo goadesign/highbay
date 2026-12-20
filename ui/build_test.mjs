@@ -1399,7 +1399,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     brief: sentBrief,
   }));
-  assert.ok(sentHtml.includes("<h1>Designing your request</h1>"));
+  assert.match(sentHtml, /<h1>Your request<\/h1>/);
+  assert.match(sentHtml, /class="stage-subtitle brief-delivery-status">Sent to the Architect\. It hasn’t been opened yet\.<\/p><section class="brief-original"/);
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
@@ -1411,9 +1412,13 @@ test("Discover views derive manual actions strictly from server brief.action and
       repository: { ...passingAdoption.repository, class: "goa_golden_path" },
       next_action: "prepare_service_imports",
     },
-    architectWork: React.createElement("p", { className: "architect-work" }, "Trace how reservations expire"),
+    guideWork: {
+      role: { role: "guide", handle: "guide-1" },
+      subject: { type: "change", value: sentBrief.change_id },
+      state: agentActivityFixture("guide-1", "working", [], "Trace how reservations expire").actor.value.state,
+    },
   }));
-  assert.match(attachedHtml, /class="architect-work">Trace how reservations expire/);
+  assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire</);
   assert.match(attachedHtml, /your file and network access[\s\S]*>Start designing</);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
@@ -1423,7 +1428,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
     }] },
   }));
-  assert.ok(startingHtml.includes("<h1>Designing your request</h1>"));
+  assert.match(startingHtml, /<h1>Your request<\/h1>/);
   const stoppedHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: sentBrief,
@@ -1432,7 +1437,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attention: "none", assignment: "nothing_owed", has_terminal: false, terminal_managed: true,
     }] },
   }));
-  assert.ok(stoppedHtml.includes("<h1>Your request is saved</h1>"));
+  assert.match(stoppedHtml, /<h1>Your request<\/h1>/);
   assert.equal(stoppedHtml.includes("Start the Architect"), false, "recovery belongs to the activity panel");
   assert.equal(stoppedHtml.includes("Send to Architect"), false, "Start is the only recovery action");
   const waitingHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -1444,7 +1449,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
     }] },
   }));
-  assert.ok(waitingHtml.includes("<h1>Designing your request</h1>"));
+  assert.match(waitingHtml, /<h1>Your request<\/h1>/);
   assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
   assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
 
@@ -3911,7 +3916,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(renewedReopened, /Your request[\s\S]*The Architect read this request\. Start the Architect to continue\./);
   assert.match(renewedReopened, /2 boundary exceptions kept at last review/);
   assert.match(renewedReopened, />Open Models<\/button>/);
-  assert.doesNotMatch(renewedReopened, /Keep existing exceptions|Designing your request/);
+  assert.doesNotMatch(renewedReopened, /Keep existing exceptions/);
   // The first proposal replaces repository setup. The saved request still shows the original decision.
   const reopened = renderToStaticMarkup(WorkspaceBriefStage({
     ...kept, workspaceAdoption: undefined,
@@ -8074,7 +8079,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     onSendNote: () => {},
     onToggleChannel: () => {},
   }));
-  assert.ok(readingHtml.includes("<h1>Designing your request</h1>"));
+  assert.match(readingHtml, /<h1>Your request<\/h1>/);
   assert.equal(readingHtml.includes("Reading the brief"), false, "the shell announces the first read");
   assert.equal(readingHtml.includes("Mapping outcomes…"), false);
 

@@ -1,7 +1,7 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
 import React, { useId, useState } from "react";
 import {
-  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, Stage, StageLead, StageRail,
+  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -21,12 +21,14 @@ import type {
   BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
+import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { ArchitectWork } from "./architect-work";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
   draftScope: string;
-  architectWork?: React.ReactNode;
+  guideWork?: GuideStageWork;
   designAddress?: WorkspaceAddress;
   onNavigate?: (address: WorkspaceAddress) => void;
   adoption?: WorkspaceAdoption;
@@ -62,7 +64,7 @@ interface BriefViewProps {
 export function BriefView({
   brief,
   draftScope,
-  architectWork,
+  guideWork,
   designAddress,
   onNavigate,
   adoption,
@@ -149,6 +151,7 @@ export function BriefView({
     architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
+  const showSend = showManualRetry || (sending && !running && !architectStopped);
   const underway = !hasDesign && waitingOnAdoption
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
   const settledRepair = !hasDesign && waitingOnAdoption
@@ -191,6 +194,20 @@ export function BriefView({
     (canStartSaved && (startingBaseline || notice !== undefined));
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
     (showSavedStatus || (canStartSaved && !read));
+  const showDeliveryStatus = requestLeads && setupHeading === undefined && !waitingOnAdoption &&
+    !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend;
+  const waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open";
+  const architectReport = guideWork === undefined || (showDeliveryStatus && waitsToOpen)
+    ? undefined : <ArchitectWork work={guideWork} />;
+  const deliveryStatus = showSavedStatus ? "Your request is saved."
+    : read ? "The Architect read this request."
+      : sent ? "Sent to the Architect. It hasn’t been opened yet."
+        : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
+        : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
+          : waitingOnAdoption ? "Saved. Waiting for the repository checks."
+            : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
+              ? "Saved. The Architect hasn’t opened this request."
+              : "Saved. Waiting to reach the Architect.";
   const requestStatus = blockedByTests ? null : architectNeedsStart ? (
     <>
       <p className="stage-subtitle">The Architect read this request. Start the Architect to continue.</p>
@@ -201,18 +218,8 @@ export function BriefView({
       </div>
     </>
   ) : settledRepair !== undefined ? null
-    : architectWork ?? (commitMoveAcknowledgesSave || (landedMigrationReady && canStartSaved) ? null : showSavedStatus ? (
-    <p className="stage-subtitle">Your request is saved.</p>
-  ) : heldByMigration ? null :
-    <p className="stage-subtitle">{read ? "The Architect read this request."
-      : sent ? "Sent to the Architect. It hasn’t been opened yet."
-        : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
-        : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
-          : waitingOnAdoption ? "Saved. Waiting for the repository checks."
-            : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
-              ? "Saved. The Architect hasn’t opened this request."
-              : "Saved. Waiting to reach the Architect."}</p>
-  );
+    : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || (landedMigrationReady && canStartSaved) ||
+      (heldByMigration && !showSavedStatus) ? null : <p className="stage-subtitle">{deliveryStatus}</p>);
 
   const heading = setupHeading ?? (repairLeads ? repairResult
     : canStartSaved
@@ -225,12 +232,7 @@ export function BriefView({
           : "Ready to start design"
       : hasDesign
         ? direction !== undefined ? "What the design covers" : "Your request"
-        : direction !== undefined
-          ? "What the proposal will cover"
-          : architectNeedsStart ? "Your request"
-          : architectStopped || showManualRetry
-            ? "Your request is saved"
-            : "Designing your request");
+        : direction !== undefined ? "What the proposal will cover" : "Your request");
 
   function rowNoteFor(target: CorrectionTarget): DesignNoteDraft | null {
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
@@ -262,6 +264,7 @@ export function BriefView({
     <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
+        {showDeliveryStatus ? <p className="stage-subtitle brief-delivery-status">{deliveryStatus}</p> : null}
         {repairLeads && settledRepair?.state === "merged" ? (
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
@@ -332,8 +335,6 @@ export function BriefView({
             View earlier test results
           </LinkButton>
         ) : null}
-        {offline || (waitingOnAdoption && direction === undefined) || hasDesign
-          ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
         {hasDesign && onNavigate !== undefined ? (
           <div className="workspace-actions">
             <WorkspaceLink variant="accent" address={designAddress} onNavigate={onNavigate}>
@@ -397,7 +398,7 @@ export function BriefView({
             {settledRepair?.state === "merged" ? originalRepairEvidence : null}
           </section>
         ) : null}
-        {showManualRetry || (sending && !running && !architectStopped) ? (
+        {showSend ? (
           <div className="brief-delivery">
             {offline ? (
               <p>Run <code>highbay up</code> in your terminal, then send your request to the Architect.</p>

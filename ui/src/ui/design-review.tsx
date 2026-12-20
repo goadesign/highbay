@@ -1,5 +1,5 @@
-// These components describe design progress and let the person ask the Architect
-// to change a specific outcome, flow step, or assumption directly inline.
+// These components show design items and let the person ask the Architect to
+// change a specific outcome, flow step, or assumption directly inline.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { storedValue } from "../browser-storage";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
@@ -9,23 +9,6 @@ import { Icon } from "./icon";
 import { Badge, Button, Textarea } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
 import { Select, type SelectOption } from "./select";
-
-const designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"] as const;
-
-// Stage lists design stages in order and identifies the one the Architect is working on.
-export function Stage({ current }: { current: typeof designStages[number] }) {
-  const currentIndex = designStages.indexOf(current);
-  return (
-    <ol className="ui-design-stages" aria-label="Design stages">
-      {designStages.map((stage, index) => (
-        <li key={stage} data-done={index < currentIndex || undefined} aria-current={stage === current ? "step" : undefined}>
-          {index < currentIndex ? <Icon name="check" /> : null}
-          {stage}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 // Ledger groups separate items inside an elevated card surface that the person can read and correct individually.
 export function Ledger({ label, children }: { label: string; children: React.ReactNode }) {
