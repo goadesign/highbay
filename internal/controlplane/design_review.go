@@ -376,7 +376,8 @@ func designContentPage(
 	}
 	return nil, genhighbay.MakeConflict(errors.New(
 		"The evidence reference does not match the selected design or kind. " +
-			"Use kind and reference from the same row of that design's overview or catalog.",
+			"For the selected design, read the overview or catalog again " +
+			"and use kind and reference from the same current row.",
 	))
 }
 
