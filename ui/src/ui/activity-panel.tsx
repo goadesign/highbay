@@ -241,13 +241,17 @@ export function ActivityDetails({
     const opener = messageOpener.current;
     messageOpener.current = null;
     if (focusHandle !== null || opener === null || !viewport.contains(opener)) return;
-    const focus = document.activeElement;
-    // A pointer can return directly to the card. Keep keyboard navigation
-    // between the tabs on the tab the person just selected.
-    if (focus === null || focus === document.body || focus.closest("[hidden], [inert]") !== null ||
-        focus.matches('[role="tab"]:not(:focus-visible)') && focus.closest(".ui-dock")?.contains(viewport)) {
-      opener.focus({ preventScroll: true });
-    }
+    // Radix selects the tab during mousedown. Wait for the browser to finish
+    // placing pointer focus, while keeping keyboard focus on the selected tab.
+    const frame = window.requestAnimationFrame(() => {
+      if (!viewport.contains(opener)) return;
+      const focus = document.activeElement;
+      if (focus === null || focus === document.body || focus.closest("[hidden], [inert]") !== null ||
+          focus.matches('[role="tab"]:not(:focus-visible)') && focus.closest(".ui-dock")?.contains(viewport)) {
+        opener.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [active, focusHandle]);
 
   useIsomorphicLayoutEffect(() => {

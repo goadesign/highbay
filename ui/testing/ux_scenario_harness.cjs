@@ -4803,7 +4803,15 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       if (post.timed_out) throw new Error("answer-receipt: Activity did not focus the displayed channel post");
       await click(activityTab);
       const returned = await until(tab, `document.activeElement === document.querySelector(${JSON.stringify(action)})`);
-      if (returned.timed_out) throw new Error("answer-receipt: Activity did not restore focus to the post action");
+      if (returned.timed_out) {
+        const focus = await evaluate(tab, `(() => {
+          const current = document.activeElement;
+          return { tag: current?.tagName, role: current?.getAttribute("role"),
+            name: current?.getAttribute("role") === "tab" ? current.textContent.trim() : undefined,
+            visible: current?.matches(":focus-visible"), tab: document.querySelector("#highbay-agents")?.dataset.tab };
+        })()`);
+        throw new Error(`answer-receipt: Activity did not restore focus to the post action: ${JSON.stringify(focus)}`);
+      }
       const after = await evaluate(tab, geometry);
       if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
           Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {

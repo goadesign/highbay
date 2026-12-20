@@ -116557,8 +116557,12 @@ let viewport = list2.current;
 if (!active || viewport === null) return;
 let opener = messageOpener.current;
 if (messageOpener.current = null, focusHandle !== null || opener === null || !viewport.contains(opener)) return;
+let frame = window.requestAnimationFrame(() => {
+if (!viewport.contains(opener)) return;
 let focus2 = document.activeElement;
 (focus2 === null || focus2 === document.body || focus2.closest("[hidden], [inert]") !== null || focus2.matches('[role="tab"]:not(:focus-visible)') && focus2.closest(".ui-dock")?.contains(viewport)) && opener.focus({ preventScroll: !0 });
+});
+return () => window.cancelAnimationFrame(frame);
 }, [active, focusHandle]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current, focus2 = document.activeElement;
 if (!active || aboveLabel === void 0 || viewport === null || focus2 === null || !viewport.contains(focus2)) return;
