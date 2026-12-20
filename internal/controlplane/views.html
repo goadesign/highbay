@@ -45498,7 +45498,7 @@ if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle))
 return;
 }
 let blockedReason = roleAttentionKind(agent, roleAttention);
-return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 } : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
+return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 } : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
 }
 function contextualQuickPrompts(stage, hasWorkingAgent) {
 switch (stage) {
@@ -124670,24 +124670,28 @@ fileError !== null || message !== null ? /* @__PURE__ */ (0, import_jsx_runtime7
 
 var import_jsx_runtime73 = __toESM(require_jsx_runtime());
 function roleStatusLabel(role, instances, roleAttention) {
-let attached = instances.find((instance) => instance.availability === "connected"), attachedSession = attached === void 0 ? void 0 : "".concat(formatRoleModelBadge(attached) ?? "attached", " session"), observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) })), errors = observed.filter(({ chip }) => chip.tone === "error"), [firstError] = errors;
+let attached = instances.find((instance) => instance.availability === "connected"), attachedSession = attached === void 0 ? void 0 : "".concat(formatRoleModelBadge(attached) ?? "attached", " session"), starting = instances.filter((item) => item.availability === "unknown" && item.state === "starting").length, observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) })), errors = observed.filter(({ chip }) => chip.tone === "error"), [firstError] = errors;
 if (firstError !== void 0) {
 if (role !== "builder" || instances.length === 1) {
 let label = firstError.chip.statusLabel;
 return attachedSession === void 0 ? label : "".concat(label, " \xB7 Your ").concat(attachedSession);
 }
-let running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length, labels = running === 0 ? [] : ["".concat(running, " running")], errorCounts = /* @__PURE__ */ new Map();
+let running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length, labels = running === 0 ? [] : ["".concat(running, " running")];
+starting > 0 && labels.push("".concat(starting, " starting"));
+let errorCounts = /* @__PURE__ */ new Map();
 for (let { chip } of errors)
 errorCounts.set(chip.statusLabel, (errorCounts.get(chip.statusLabel) ?? 0) + 1);
 for (let [label, count3] of errorCounts) labels.push("".concat(count3, " ").concat(label.toLowerCase()));
 return attachedSession !== void 0 && labels.push("Includes your ".concat(attachedSession)), labels.join(" \xB7 ");
 }
 if (attachedSession !== void 0) return "Your ".concat(attachedSession);
-if (instances.some((instance) => instance.availability === "unknown"))
+if (instances.some((instance) => instance.availability === "unknown" && instance.state !== "starting"))
 return "Status unavailable";
 if (role !== "builder")
 return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
 let runningInstances = instances.filter((item) => agentIsRunning(item));
+if (starting > 0)
+return runningInstances.length === 0 ? "Starting\u2026" : "".concat(runningInstances.length, " running \xB7 ").concat(starting, " starting");
 if (runningInstances.length > 0)
 return runningInstances.length === 1 && runningInstances[0].state === "starting" ? "Starting\u2026" : "".concat(runningInstances.length, " running");
 let stopped = instances.find((item) => item.state === "ended");

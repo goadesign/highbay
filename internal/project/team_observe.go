@@ -384,7 +384,14 @@ func (o *teamObservation) observeRole(
 	// unreported is a live terminal whose program has never reported a
 	// status, so Highbay cannot see whether it is working or waiting.
 	var unreported bool
+	managedLaunch := o.launches[role.Handle]
 	switch {
+	case state.Availability != "running" && state.Availability != "connected" &&
+		managedLaunch != nil && managedLaunch.address == "":
+		// Highbay has begun a launch. The terminal service has yet to
+		// confirm a new address, and no running session has been observed.
+		state.Availability = "unknown"
+		state.State = "starting"
 	case len(live) > 1:
 		// Two live terminals claim the role: neither can be called its state.
 		state.HasTerminal = true

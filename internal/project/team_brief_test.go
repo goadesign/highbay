@@ -113,6 +113,66 @@ func TestManagedToolCallBeforeRunReturns(t *testing.T) {
 	}
 }
 
+// TestObserveArchitectDuringManagedLaunch follows the launch before the
+// terminal is known, including a replacement whose prior terminal remains.
+func TestObserveArchitectDuringManagedLaunch(t *testing.T) {
+	role := teamRole{Role: "guide", Handle: "architect"}
+	now := time.Now()
+	for _, test := range []struct {
+		name      string
+		terminals map[string]observedTerminal
+		idleState string
+	}{
+		{name: "first start", idleState: "not_started"},
+		{
+			name: "replacement", idleState: "ended",
+			terminals: map[string]observedTerminal{
+				"t1": {Terminal: hc.Terminal{
+					Address: "t1", State: hc.StateFinished,
+					Labels: map[string]string{labelRole: role.Role, labelManaged: "true"},
+				}},
+			},
+		},
+		{
+			name: "replacement while the previous terminal is at a shell", idleState: "ended",
+			terminals: map[string]observedTerminal{
+				"t1": {Terminal: hc.Terminal{
+					Address: "t1", State: hc.StateLive, Foreground: &hc.Foreground{Argv: []string{"sh"}},
+					Labels: map[string]string{labelRole: role.Role, labelManaged: "true"},
+				}},
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			observed := teamObservation{terminalsKnown: true, terminals: test.terminals}
+			assert.Equal(t, test.idleState, observed.roleState(now, role, "").State)
+
+			refused := observed.beginManagedLaunch(role, true)
+			starting := observed.roleState(now, role, "")
+			assert.Equal(t, "starting", starting.State)
+			assert.EqualValues(t, "unknown", starting.Availability)
+			assert.False(t, starting.HasTerminal)
+			refused("")
+			stopped := observed.roleState(now, role, "")
+			assert.Equal(t, test.idleState, stopped.State)
+			assert.EqualValues(t, "stopped", stopped.Availability)
+
+			accepted := observed.beginManagedLaunch(role, true)
+			observed.terminals = map[string]observedTerminal{
+				"t2": {Terminal: hc.Terminal{
+					Address: "t2", State: hc.StateLive, Reason: "spawn_pending",
+					Labels: map[string]string{labelRole: role.Role, labelManaged: "true"},
+				}},
+			}
+			live := observed.roleState(now, role, "")
+			assert.Equal(t, "starting", live.State)
+			assert.EqualValues(t, "running", live.Availability)
+			assert.True(t, live.HasTerminal)
+			accepted("t2")
+		})
+	}
+}
+
 // TestWakeArchitect delivers a saved brief through the first task of a new
 // Architect or one channel notice to an attached Architect.
 func TestWakeArchitect(t *testing.T) {
