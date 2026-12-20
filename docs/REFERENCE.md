@@ -5440,18 +5440,18 @@ archives. Preparation and tests each have their own job budget. The archive
 version changes when this declared closure
 changes; an immutable archive cannot gain missing inputs after an exact hit.
 No arbitrary first-finishing shard can save an incomplete common
-closure. Archive keys include the exact Go toolchain, operating system and
-architecture, module inputs, starter templates and published fixture versions;
-compiler keys also include the hosted OS image family and race profile. Module
-archives remain separate from compiled-package archives. Producers populate
-archives that later PR and push checks can restore. When the exact
-compiled-package archive is missing, a producer starts from the newest one for
-the same archive version, Go toolchain, operating system, architecture and image
-family, so only packages whose inputs changed compile. Go keys each entry by its
-inputs. A Go command trims entries unused for five days, at most once a day,
-which bounds the archive's growth only on a best-effort basis. A producer never
-restores an earlier module archive, so none is carried forward into the one it
-saves. Private project state and credentials are never cached.
+closure. Archive keys include the exact Go toolchain, operating system,
+architecture, committed module files and fixture versions. Compiler keys also
+include the hosted OS image family and the list of race-instrumented packages.
+Module archives remain separate from compiled-package archives. Both producers restore
+exact archives when available. When the exact compiled-package archive is
+missing, Linux compiles the current package set from an empty build cache before
+publishing the new archive. macOS can start from the newest archive for the same
+archive version, Go toolchain, operating system, architecture and image family.
+Go reuses entries whose inputs match. Both producers restore module archives by
+exact key. Pull request, push and scheduled checks that read these archives keep
+their own restore policies, including compatible fallbacks where configured.
+Private project state and credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
 native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The
@@ -5462,9 +5462,9 @@ with the same system ABI to share it. Go does not detect arbitrary external
 C-library changes; adding such a dependency requires reviewing its native
 profile and archive key before sharing compiled inputs across image builds.
 
-Each job summary reports module and build archive hits separately. Missing
-inputs, dependency/toolchain/template/image changes, expiry or eviction can
-cause a cold or partial restore; those durations are reported separately.
+Each job summary reports module and build archive hits separately. Cache key
+changes, expiry or eviction can cause a cold or partial restore. Job timings
+report those durations separately.
 Every scheduled check runs even when an archive restores successfully. Both
 pull-request Linux checks and full suites use `-count=1` and keep a local Go
 compiler cache for the job. During warm runs, the Linux Goa contract checks
