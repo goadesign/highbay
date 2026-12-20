@@ -634,7 +634,7 @@ func (record storedChangeCard) designAnswerState(
 	default:
 		return nil, nil, errors.New("the saved decision selection is invalid")
 	}
-	return prepareDecisionAnswer(revision, decision, answer)
+	return prepareDecisionAnswer(revision, *workflow.Structural, decision, answer)
 }
 
 // answersForUpdate returns the accepted choices and any later answer to the

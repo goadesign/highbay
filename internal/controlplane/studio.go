@@ -272,7 +272,7 @@ func prepareDecisionSubmission(
 			"unknown decision_key %q on change_id %q", submission.DecisionKey, revision.card.ChangeID,
 		))
 	}
-	item, pendingCheck, err := prepareDecisionAnswer(revision, decision, submission.Answer)
+	item, pendingCheck, err := prepareDecisionAnswer(revision, revision.systemEval.Structural, decision, submission.Answer)
 	if err != nil {
 		return preparedDecisionSubmission{}, err
 	}
@@ -697,6 +697,7 @@ func studioCardVersionDigest(record storedChangeCard) (string, error) {
 // own words. It freezes the current structure when there is a delta to verify.
 func prepareDecisionAnswer(
 	latest storedRevision,
+	before designeval.StructuralSnapshot,
 	decision *genhighbay.StudioDecision,
 	answer genhighbay.DecisionChoice,
 ) (*genhighbay.DecisionAnswerState, *pendingDecisionOptionCheck, error) {
@@ -744,7 +745,7 @@ func prepareDecisionAnswer(
 	}
 	return item, &pendingDecisionOptionCheck{
 		Expectation: optionExpectationFromItem(decision.FlowKey, opt),
-		Before:      latest.systemEval.Structural,
+		Before:      before,
 	}, nil
 }
 

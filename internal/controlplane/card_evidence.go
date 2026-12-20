@@ -46,6 +46,8 @@ type evaluationWorkflow struct {
 	Flows       []*genhighbay.StudioFlow             `json:"flows,omitempty"`
 	Decisions   []*genhighbay.StudioDecision         `json:"decisions,omitempty"`
 	Diagnostics []*genhighbay.StudioDesignDiagnostic `json:"diagnostics,omitempty"`
+	// Structural supplies the exact baseline for verifying a chosen Decision option.
+	Structural *designeval.StructuralSnapshot `json:"structural"`
 	// Services records the inputs compared across revisions to establish affected services.
 	Services *designeval.ServiceInputs `json:"services"`
 	// ServiceFlows describes how each service participates in Story Flows.
@@ -92,6 +94,7 @@ func (s *cardStore) saveEvaluation(eval *designeval.SystemEvaluation) (evaluatio
 	detail := *eval
 	detail.Outcome, detail.Flows, detail.Decisions, detail.Diagnostics = "", nil, nil, nil
 	detail.NewServiceCode, detail.ServiceLocations = nil, nil
+	detail.Structural = designeval.StructuralSnapshot{}
 	body, err := s.saveEvidence(&detail)
 	if err != nil {
 		return evaluationReference{}, fmt.Errorf("save evaluation detail: %w", err)
@@ -118,6 +121,7 @@ func workflowOf(eval *designeval.SystemEvaluation) *evaluationWorkflow {
 	}
 	return &evaluationWorkflow{
 		Outcome: eval.Outcome, Flows: eval.Flows, Decisions: eval.Decisions, Diagnostics: eval.Diagnostics,
+		Structural: &eval.Structural,
 	}
 }
 
@@ -205,11 +209,13 @@ func (s *cardStore) readEvaluation(
 		return nil, fmt.Errorf("read evaluation detail: %w", err)
 	}
 	if eval.Outcome != "" || len(eval.Flows) != 0 || len(eval.Decisions) != 0 || len(eval.Diagnostics) != 0 ||
-		len(eval.NewServiceCode) != 0 || len(eval.ServiceLocations) != 0 {
+		len(eval.NewServiceCode) != 0 || len(eval.ServiceLocations) != 0 ||
+		!reflect.DeepEqual(eval.Structural, designeval.StructuralSnapshot{}) {
 		return nil, errors.New("the evaluation detail contains workflow facts")
 	}
 	eval.Outcome, eval.Flows, eval.Decisions, eval.Diagnostics = workflow.Outcome, workflow.Flows, workflow.Decisions, workflow.Diagnostics
 	eval.NewServiceCode, eval.ServiceLocations = workflow.Services.NewServiceCode, workflow.Services.Locations
+	eval.Structural = *workflow.Structural
 	if isCompleteStudioDraft(eval) != ref.Reviewable || (len(eval.ServiceContracts) > 0) != ref.HasServiceContracts {
 		return nil, errors.New("saved design evaluation does not match its workflow reference")
 	}
@@ -219,8 +225,8 @@ func (s *cardStore) readEvaluation(
 // readWorkflow opens the exact saved Agreement facts independently of design detail.
 func (s *cardStore) readWorkflow(ref evidenceReference) (*evaluationWorkflow, error) {
 	workflow, err := readEvidence[evaluationWorkflow](s, ref)
-	if err == nil && workflow.Services == nil {
-		return nil, errors.New("saved evaluation workflow lacks its service inputs")
+	if err == nil && (workflow.Services == nil || workflow.Structural == nil) {
+		return nil, errors.New("saved evaluation workflow lacks its service inputs or structural baseline")
 	}
 	return workflow, err
 }
