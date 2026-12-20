@@ -4786,7 +4786,7 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
         const card = document.querySelector(${JSON.stringify(card)});
         const action = document.querySelector(${JSON.stringify(action)});
         const label = document.getElementById(action.getAttribute("aria-describedby"));
-        return label?.textContent === ${JSON.stringify(excerpt)} &&
+        return action.textContent.trim() === "Message in Project channel" && label?.textContent === ${JSON.stringify(excerpt)} &&
           card.querySelector(".activity-panel-state") === null &&
           action.getBoundingClientRect().bottom <= card.querySelector(".activity-panel-work").getBoundingClientRect().top;
       })()`);
@@ -4816,6 +4816,36 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
           Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {
         throw new Error(`answer-receipt: visiting the post moved Activity or the stage: ${JSON.stringify({ before, after })}`);
+      }
+    }
+  }
+  if (captureDir) {
+    for (const viewport of [{ width: 390, height: 844, mobile: true }, { width: 320, height: 568, mobile: true }]) {
+      await setViewportAndTheme(tab, viewport, themes[0]);
+      const actionSelector = JSON.stringify(action);
+      await evaluate(tab, `(() => {
+        const nodes = Array.from(document.querySelectorAll(".workspace-bar a, .workspace-bar button, .workspace-journey a, .ui-dock-tab, .activity-panel-role-title strong, .activity-panel-messages button, .activity-panel-messages span"));
+        const fonts = nodes.map(node => ({ node, prior: node.style.fontSize, size: parseFloat(getComputedStyle(node).fontSize) }));
+        window.__restoreActivityText = () => {
+          for (const { node, prior } of fonts) node.style.fontSize = prior;
+          delete window.__restoreActivityText;
+        };
+        for (const { node, size } of fonts) node.style.fontSize = size * 2 + "px";
+        document.querySelector(${actionSelector}).scrollIntoView({ block: "nearest", inline: "nearest" });
+      })()`);
+      try {
+        await waitForPaint(tab);
+        const fits = await evaluate(tab, `(() => {
+          const link = document.querySelector(${actionSelector});
+          const bounds = link.getBoundingClientRect();
+          const pane = link.closest(".activity-panel-details").getBoundingClientRect();
+          return bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1 &&
+            bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && link.scrollWidth <= link.clientWidth + 1;
+        })()`);
+        if (!fits) throw new Error(`answer-receipt: the channel message action is clipped at ${viewport.width}px and 200% text`);
+        await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-shell-${viewport.width}-200.png`));
+      } finally {
+        await evaluate(tab, "window.__restoreActivityText()");
       }
     }
   }

@@ -391,7 +391,7 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
             onClick={(event) => {
               rememberMessageOpener(event.currentTarget);
               message.onOpen();
-            }}>Open in Project channel</LinkButton>
+            }}>Message in Project channel</LinkButton>
           {message.text === "" ? null : <span id={excerptID}>{message.text}</span>}
         </div>
       )}

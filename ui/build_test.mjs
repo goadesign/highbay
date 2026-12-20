@@ -6312,7 +6312,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     focusHandle: null,
     onFocusHandled: () => {},
   }));
-  assertAppearsBefore(panel, "Open in Project channel", "Write service contracts",
+  assertAppearsBefore(panel, "Message in Project channel", "Write service contracts",
     "Activity offers the channel action before the checklist");
   assertAppearsBefore(panel, "Please also check partial refunds", "Write service contracts",
     "The action's message excerpt appears beside it before the checklist");
@@ -6424,7 +6424,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
   } } }], [finishedSkeptic], true);
   assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
-  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished|Open in Project channel/,
+  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished|Message in Project channel/,
     "A saved review supplies the completed card's outcome without implying a channel post");
   for (const { states, first, order } of [
     {
@@ -6511,7 +6511,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...unreadToReported, phase: "waking" }, false);
   assert.match(starting, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?Message sent</);
   const unknown = renderActivityDelivery(reportedWork, { ...unreadToReported, phase: "read_unknown" }, false);
-  assert.match(unknown, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?No message read receipt</);
+  assert.match(unknown, /class="activity-panel-line"><strong>[^<]+<\/strong>[\s\S]*?No read receipt</);
 
   // The request overview dates the Architect's last report as Activity does,
   // on a laptop and in the phone summary.

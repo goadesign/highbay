@@ -480,7 +480,7 @@ function describeAgent(
   const receipt = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
     waking: { summary: "Message sent", detail: "Message sent · Starting…" },
     unread: { summary: "Message unread", detail: "Message sent · Waiting to be read" },
-    read_unknown: { summary: "No message read receipt", detail: "Message sent · Read status unknown" },
+    read_unknown: { summary: "No read receipt", detail: "Message sent · Read status unknown" },
     offline: { summary: "Project channel offline", detail: "Message sent · Project channel offline" },
     blocked: { summary: "Message sent", detail: "Message sent" },
     working: { summary: "Message sent", detail: "Message sent" },

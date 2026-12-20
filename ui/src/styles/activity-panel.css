@@ -372,8 +372,9 @@
 
 .activity-panel-messages {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
+  gap: 0 var(--s2);
   margin-block-end: 6px;
   padding-inline: 8px;
   border-inline-start: 2px solid var(--border-strong);
@@ -383,11 +384,12 @@
 
 .activity-panel-messages .ui-link-button {
   flex: none;
+  max-inline-size: 100%;
   font: 500 12.5px/1.3 var(--font);
-  white-space: nowrap;
 }
 
 .activity-panel-messages span {
+  flex: 1 1 5ch;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;

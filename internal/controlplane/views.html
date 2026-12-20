@@ -3853,8 +3853,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .activity-panel-messages {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s2);
+    gap: 0 var(--s2);
     margin-block-end: 6px;
     padding-inline: 8px;
     border-inline-start: 2px solid var(--border-strong);
@@ -3863,10 +3864,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .activity-panel-messages .ui-link-button {
     flex: none;
+    max-inline-size: 100%;
     font: 500 12.5px/1.3 var(--font);
-    white-space: nowrap;
   }
   .activity-panel-messages span {
+    flex: 1 1 5ch;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -116687,7 +116689,7 @@ variant: "text",
 onClick: (event) => {
 rememberMessageOpener(event.currentTarget), message.onOpen();
 },
-children: "Open in Project channel"
+children: "Message in Project channel"
 },
 message.id
 ),
@@ -127288,7 +127290,7 @@ input: needsYouLabel
 }[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
 waking: { summary: "Message sent", detail: "Message sent \xB7 Starting\u2026" },
 unread: { summary: "Message unread", detail: "Message sent \xB7 Waiting to be read" },
-read_unknown: { summary: "No message read receipt", detail: "Message sent \xB7 Read status unknown" },
+read_unknown: { summary: "No read receipt", detail: "Message sent \xB7 Read status unknown" },
 offline: { summary: "Project channel offline", detail: "Message sent \xB7 Project channel offline" },
 blocked: { summary: "Message sent", detail: "Message sent" },
 working: { summary: "Message sent", detail: "Message sent" },
