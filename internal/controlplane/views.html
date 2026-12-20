@@ -3852,28 +3852,29 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-weight: 400;
   }
   .activity-panel-messages {
-    margin-block: 8px 0;
-    padding: 6px 10px 5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--s2);
+    margin-block-end: 6px;
+    padding-inline: 8px;
     border-inline-start: 2px solid var(--border-strong);
     border-radius: 0 7px 7px 0;
     background: var(--surface-2);
-    font-size: 12.5px;
   }
   .activity-panel-messages .ui-link-button {
-    margin-block-start: 2px;
+    flex: none;
+    max-inline-size: 100%;
     font: 500 12.5px/1.3 var(--font);
-    white-space: normal;
-    text-align: start;
   }
-  .activity-panel-messages p {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  .activity-panel-messages span {
+    flex: 1 1 5ch;
+    min-inline-size: 0;
     overflow: hidden;
-    overflow-wrap: anywhere;
-    margin: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--text);
-    font: 400 13px/1.45 var(--font);
+    font: 400 12.5px/1.4 var(--font);
   }
   .activity-panel-composer {
     margin-block-start: 8px;
@@ -116527,7 +116528,7 @@ focusHandle,
 onFocusHandled,
 terminalEntry
 }) {
-let details = (0, import_react27.useId)(), list2 = (0, import_react27.useRef)(null), overflowFooter = (0, import_react27.useRef)(null), moreWorkingButton = (0, import_react27.useRef)(null), arrivalAboveButton = (0, import_react27.useRef)(null), arrivalAbove = (0, import_react27.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react27.useState)(), [moreWorking, setMoreWorking] = (0, import_react27.useState)(null), rowPositions = (0, import_react27.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react27.useRef)({ top: 0, left: 0 }), measureWorkingRows = (0, import_react27.useCallback)((viewport) => {
+let details = (0, import_react27.useId)(), list2 = (0, import_react27.useRef)(null), overflowFooter = (0, import_react27.useRef)(null), moreWorkingButton = (0, import_react27.useRef)(null), arrivalAboveButton = (0, import_react27.useRef)(null), arrivalAbove = (0, import_react27.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react27.useState)(), [moreWorking, setMoreWorking] = (0, import_react27.useState)(null), rowPositions = (0, import_react27.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react27.useRef)({ top: 0, left: 0 }), messageOpener = (0, import_react27.useRef)(null), measureWorkingRows = (0, import_react27.useCallback)((viewport) => {
 if (!window.matchMedia("(max-width: 600px)").matches) return;
 let rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0), name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
 label === null && document.activeElement === moreWorkingButton.current && viewport.focus({ preventScroll: !0 }), setMoreWorking(label);
@@ -116538,6 +116539,17 @@ useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 !active || viewport === null || (viewport.scrollTop = scroll.current.top, viewport.scrollLeft = scroll.current.left);
 }, [active]), useIsomorphicLayoutEffect4(() => {
+let viewport = list2.current;
+if (!active || viewport === null) return;
+let opener = messageOpener.current;
+if (messageOpener.current = null, focusHandle !== null || opener === null || !viewport.contains(opener)) return;
+let frame = window.requestAnimationFrame(() => {
+if (!viewport.contains(opener)) return;
+let focus2 = document.activeElement;
+(focus2 === null || focus2 === document.body || focus2.closest("[hidden], [inert]") !== null || focus2.matches('[role="tab"]:not(:focus-visible)') && focus2.closest(".ui-dock")?.contains(viewport)) && opener.focus({ preventScroll: !0 });
+});
+return () => window.cancelAnimationFrame(frame);
+}, [active, focusHandle]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current, focus2 = document.activeElement;
 if (!active || aboveLabel === void 0 || viewport === null || focus2 === null || !viewport.contains(focus2)) return;
 let clipped = focus2.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom;
@@ -116592,7 +116604,16 @@ scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft }, measure
 },
 children: [
 cards.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { className: "activity-panel-empty", children: stageWorkMessage ?? "No activity to show." }) : null,
-cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(ActivityCard, { ...card }, card.role.handle)),
+cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
+ActivityCard,
+{
+...card,
+rememberMessageOpener: (opener) => {
+messageOpener.current = opener;
+}
+},
+card.role.handle
+)),
 terminalEntry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-terminal-entry", children: terminalEntry })
 ]
 }
@@ -116631,8 +116652,8 @@ moreWorking,
 ) })
 ] });
 }
-function ActivityCard({ subjectID, title, role }) {
-let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0), state = role.delivery ?? role.summary;
+function ActivityCard({ subjectID, title, role, rememberMessageOpener }) {
+let excerptID = (0, import_react27.useId)(), message = role.message, steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(
 "section",
 {
@@ -116658,9 +116679,24 @@ children: role.checklistStatus ?? "".concat(inProgress >= 0 ? inProgress + 1 : d
 }
 ) : null
 ] }),
+message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-messages", children: [
+/* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-describedby": message.text === "" ? void 0 : excerptID,
+onClick: (event) => {
+rememberMessageOpener(event.currentTarget), message.onOpen();
+},
+children: "Message in Project channel"
+},
+message.id
+),
+message.text === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { id: excerptID, children: message.text })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-work", "data-composing": role.composer !== void 0 || void 0, children: [
-state === void 0 || besideChecklist && role.delivery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
-state,
+role.summary === void 0 || besideChecklist ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
+role.summary,
 role.stateDetail === void 0 || besideChecklist ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { children: role.stateDetail })
 ] }),
 role.error ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { className: "workspace-error", role: "alert", children: role.error }) : null,
@@ -116689,10 +116725,6 @@ milestone.title,
 milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("small", { children: milestone.detail })
 ] })
 ] }, index2)) })
-] }),
-role.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-messages", children: [
-role.message.text === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { children: role.message.text }),
-/* @__PURE__ */ (0, import_jsx_runtime49.jsx)(LinkButton, { variant: "text", onClick: role.message.onOpen, children: "Open in Project channel" })
 ] }),
 role.actions === void 0 || role.actions.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-actions", hidden: role.composer !== void 0, children: role.actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 Button,
@@ -127190,7 +127222,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -127307,7 +127339,7 @@ id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || agents.state.restartRole,
 onClick: () => void agents.restartTerminal(role)
-} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" && role.state === "ended" ? "Stopped before opening your request" : describeRoleChip(role, roleKind, props.changes).statusLabel : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
+} : void 0, detail = state.type === "stopped" ? state.value.reason === "before_open" && role.state === "ended" ? "Stopped before opening your request" : describeRoleChip(role, roleKind, props.changes).statusLabel : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
 starting: "Starting\u2026",
 waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
@@ -127319,15 +127351,25 @@ question: "Waiting for you in terminal",
 error: describeRoleError(role.availability),
 first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel
-}[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
-waking: "Sent \xB7 Starting\u2026",
-unread: "Sent \xB7 Waiting to be read",
-read_unknown: "Sent \xB7 Read status unavailable",
-offline: "Sent \xB7 Project channel is offline",
-blocked: "Sent \xB7 Waiting to be read",
-working: "Sent \xB7 Waiting to be read",
-read: void 0
-}[delivery.phase] : void 0, step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
+}[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt;
+if ((tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent)
+switch (delivery.phase) {
+case "waking":
+case "blocked":
+receipt = "Message sent";
+break;
+case "unread":
+receipt = "Message unread";
+break;
+case "read_unknown":
+receipt = "No read receipt";
+break;
+case "offline":
+receipt = delivery.agent.availability === "stopped" ? "Agent not running" : "No read receipt";
+break;
+}
+let step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
+id: latest.id,
 text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
 onOpen: () => agents.focusChannelMessage(latest.id)
 }, compose = {
@@ -127339,10 +127381,8 @@ onClick: () => agents.openAgentMessage(workspace.team, role, latest)
 handle: role.handle,
 title: name,
 status: tone,
-summary: detail,
-delivery: sent,
-// History stays beside a delivery line, which takes the summary's place.
-stateDetail: state.type === "stopped" || state.type === "reported" && sent !== void 0 ? history : pendingStep,
+summary: state.type === "idle" && role.milestones?.length ? void 0 : detail,
+stateDetail: state.type === "stopped" ? agentReportHistoryLine(state, subject, props.changes, serviceTitles) : pendingStep,
 checklistStatus,
 steps,
 milestones: role.milestones,
@@ -127366,7 +127406,7 @@ disabled: disabled || workspace.team.chorus_status === "unavailable"
 return {
 row: {
 title: name,
-detail: firstTurnRecovery ? needsYouLabel : sent ?? (tone === "working" ? step?.title ?? detail : detail),
+detail: firstTurnRecovery ? needsYouLabel : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
 tone,
 count: step?.count,
 action: shelfAction,

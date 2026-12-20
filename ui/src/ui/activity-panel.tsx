@@ -29,10 +29,6 @@ export interface ActivityPanelRole {
   title: string;
   subject?: React.ReactNode;
   summary?: string;
-  // delivery states what Highbay knows about the person's unread message to
-  // this agent. It takes the summary's place, and it shows beside a checklist,
-  // which otherwise hides the summary.
-  delivery?: string;
   status?: ActivityPanelRow["tone"];
   stateDetail?: string;
   checklistStatus?: string;
@@ -43,7 +39,7 @@ export interface ActivityPanelRole {
   error?: string | null;
   steps?: readonly ProgressStep[];
   milestones?: readonly ProgressMilestone[];
-  message?: { text: string; onOpen: () => void };
+  message?: { id: string; text: string; onOpen: () => void };
   composer?: React.ReactNode;
   primaryAction?: string;
   actions?: readonly (ActivityPanelAction & { id: string })[];
@@ -181,7 +177,7 @@ export function ActivitySummary({
 }
 
 // ActivityDetails remains mounted across tab switches, preserving the reading
-// position and the exact role action a person used to open its terminal.
+// position and the exact role action a person used to open a message.
 export function ActivityDetails({
   active, hidden, cards, stageWorkMessage, focusHandle, onFocusHandled, terminalEntry,
 }: {
@@ -203,6 +199,7 @@ export function ActivityDetails({
   const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
   const scroll = useRef({ top: 0, left: 0 });
+  const messageOpener = useRef<HTMLButtonElement>(null);
 
   const measureWorkingRows = useCallback((viewport: HTMLDivElement) => {
     if (!window.matchMedia("(max-width: 600px)").matches) return;
@@ -233,6 +230,25 @@ export function ActivityDetails({
     viewport.scrollTop = scroll.current.top;
     viewport.scrollLeft = scroll.current.left;
   }, [active]);
+
+  useIsomorphicLayoutEffect(() => {
+    const viewport = list.current;
+    if (!active || viewport === null) return;
+    const opener = messageOpener.current;
+    messageOpener.current = null;
+    if (focusHandle !== null || opener === null || !viewport.contains(opener)) return;
+    // Radix selects the tab during mousedown. Wait for the browser to finish
+    // placing pointer focus, while keeping keyboard focus on the selected tab.
+    const frame = window.requestAnimationFrame(() => {
+      if (!viewport.contains(opener)) return;
+      const focus = document.activeElement;
+      if (focus === null || focus === document.body || focus.closest("[hidden], [inert]") !== null ||
+          focus.matches('[role="tab"]:not(:focus-visible)') && focus.closest(".ui-dock")?.contains(viewport)) {
+        opener.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, focusHandle]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -311,7 +327,8 @@ export function ActivityDetails({
           measureWorkingRows(viewport);
         }}>
         {cards.length === 0 ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
-        {cards.map(card => <ActivityCard key={card.role.handle} {...card} />)}
+        {cards.map(card => <ActivityCard key={card.role.handle} {...card}
+          rememberMessageOpener={(opener) => { messageOpener.current = opener; }} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>
       {aboveLabel === undefined ? null : (
@@ -338,7 +355,11 @@ export function ActivityDetails({
 }
 
 // ActivityCard keeps the role and its recovery actions together when its subject changes.
-function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
+function ActivityCard({ subjectID, title, role, rememberMessageOpener }: ActivityPanelCard & {
+  rememberMessageOpener: (opener: HTMLButtonElement) => void;
+}) {
+  const excerptID = useId();
+  const message = role.message;
   const steps = role.steps ?? [];
   const milestones = role.milestones ?? [];
   const inProgress = steps.findIndex(step => step.status === "in_progress");
@@ -347,7 +368,6 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
   const first = Math.max(0, Math.min(current - 1, steps.length - 3));
   // A checklist that is live or labeled replaces the summary and its detail.
   const besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== undefined);
-  const state = role.delivery ?? role.summary;
   return (
     <section className="activity-panel-role" data-activity-subject={subjectID} data-activity-role={role.handle} data-status={role.status}
       data-activity-update={role.updateID} data-activity-working={role.working || undefined}
@@ -360,10 +380,20 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
           {role.checklistStatus ?? `${inProgress >= 0 ? inProgress + 1 : done} of ${steps.length} steps`}
         </span>}
       </p>
+      {message === undefined ? null : (
+        <div className="activity-panel-messages">
+          <LinkButton key={message.id} variant="text" aria-describedby={message.text === "" ? undefined : excerptID}
+            onClick={(event) => {
+              rememberMessageOpener(event.currentTarget);
+              message.onOpen();
+            }}>Message in Project channel</LinkButton>
+          {message.text === "" ? null : <span id={excerptID}>{message.text}</span>}
+        </div>
+      )}
       <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
-        {state === undefined || besideChecklist && role.delivery === undefined ? null : (
+        {role.summary === undefined || besideChecklist ? null : (
           <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>
-            {state}
+            {role.summary}
             {role.stateDetail === undefined || besideChecklist ? null : <span>{role.stateDetail}</span>}
           </p>
         )}
@@ -401,12 +431,6 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
           </ol>
         )}
       </div>
-      {role.message === undefined ? null : (
-        <div className="activity-panel-messages">
-          {role.message.text === "" ? null : <p>{role.message.text}</p>}
-          <LinkButton variant="text" onClick={role.message.onOpen}>Open in Project channel</LinkButton>
-        </div>
-      )}
       {role.actions === undefined || role.actions.length === 0 ? null : (
         <div className="activity-panel-actions" hidden={role.composer !== undefined}>
           {role.actions.map((action) => (
