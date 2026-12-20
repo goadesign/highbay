@@ -102,7 +102,26 @@ var EmptyAgentReport = Type("EmptyAgentReport", func() {
 // WorkspaceOperationActivity identifies a project operation the server owns.
 var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func() {
 	Description("An observed Highbay operation, including a passing verification result that does not require action.")
-	Enum("initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed")
+	Enum("initializing", "baseline", "build_setup", "verification_running", "verification_passed")
+})
+
+// DesignCheckProgress reports the step Highbay's running check of the
+// Architect's draft has reached.
+var DesignCheckProgress = Type("DesignCheckProgress", func() {
+	Description("Highbay's check of the project's design draft, from the moment refresh_story starts reading " +
+		"the draft until the check ends. It belongs to the project because the draft names no change. " +
+		"It disappears when the check ends, or when refresh_story fails before starting it.")
+	Attribute("step", DesignCheckStep, "The step the check has reached.")
+	Required("step")
+})
+
+// DesignCheckStep names the stage the design check is in.
+var DesignCheckStep = Type("DesignCheckStep", String, func() {
+	Description("The stage the design check is in: reading the draft and its project commit, compiling " +
+		"the design, generating its code in memory, finding each service's code, then the remaining checks. " +
+		"A check skips the stages its draft does not need, such as finding service code for a design without " +
+		"services.")
+	Enum("reading_draft", "compiling", "generating", "finding_service_code", "finishing")
 })
 
 // WorkspaceDesignUpdateActivity identifies a saved update still in the queue.
@@ -134,7 +153,7 @@ var WorkspaceActivity = Type("WorkspaceActivity", func() {
 		Attribute("build", BuildTargetID)
 		Attribute("verification", VerificationActivitySubject)
 	})
-	Attribute("work", ArrayOf(WorkspaceActivityWork), "Current agents in team order, followed by saved Design updates in queue order and Highbay operations.", func() {
+	Attribute("work", ArrayOf(WorkspaceActivityWork), "Current agents in team order, followed by saved Design updates in queue order, Highbay operations and the running design check.", func() {
 		MinLength(1)
 	})
 	Required("subject", "work")
@@ -143,10 +162,11 @@ var WorkspaceActivity = Type("WorkspaceActivity", func() {
 // WorkspaceActivityWork identifies role work or work recorded by Highbay.
 var WorkspaceActivityWork = Type("WorkspaceActivityWork", func() {
 	Description("Work observed by the server, including saved Design updates still in the queue.")
-	OneOf("actor", "A role, project operation, or saved Design update.", func() {
+	OneOf("actor", "A role, project operation, running design check, or saved Design update.", func() {
 		TypeName("WorkspaceActivityActor")
 		Attribute("agent", WorkspaceAgentActivity)
 		Attribute("highbay", WorkspaceOperationActivity)
+		Attribute("design_check", DesignCheckProgress)
 		Attribute("design_update", WorkspaceDesignUpdateActivity)
 	})
 	Required("actor")

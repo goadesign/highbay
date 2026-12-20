@@ -4122,18 +4122,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-question-option p {
     margin: 0;
   }
-  .ui-question-case {
-    padding: var(--s4) var(--s5);
-    background: var(--surface-2);
-    border-block-end: 1px solid var(--border);
-    font-size: 14.5px;
-    line-height: 1.5;
-    color: var(--muted);
-  }
-  .ui-question-case strong {
-    color: var(--text);
-    font-weight: 600;
-  }
   .ui-question-option {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -37933,7 +37921,7 @@ if (row.type === "agent") {
 let tone = agentActivityTone(row.value.state);
 return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
 }
-return row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
+return row.type === "design_check" || row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }
 
 function startupAttention(phase, paused, startup, latest) {
@@ -92108,7 +92096,6 @@ error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { r
 function QuestionCard({
 question,
 explanation,
-exampleCase,
 progress,
 headerAction,
 options,
@@ -92140,10 +92127,6 @@ answerNotice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { c
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("strong", { children: answer })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "ui-question-box", children: [
-exampleCase === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "ui-question-case", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("span", { children: [
-"Example case: ",
-/* @__PURE__ */ (0, import_jsx_runtime38.jsx)("strong", { children: exampleCase })
-] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { role: "group", "aria-labelledby": id, onKeyDown: (event) => {
 if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
 let buttons = Array.from(event.currentTarget.querySelectorAll(".ui-question-pick")), index2 = buttons.findIndex((button) => button === event.target);
@@ -105179,6 +105162,25 @@ enum: [
 },
 additionalProperties: !1
 },
+DesignCheckProgress: {
+type: "object",
+required: [
+"step"
+],
+properties: {
+step: {
+type: "string",
+enum: [
+"reading_draft",
+"compiling",
+"generating",
+"finding_service_code",
+"finishing"
+]
+}
+},
+additionalProperties: !1
+},
 DesignNoteReference: {
 type: "object",
 required: [
@@ -114994,11 +114996,29 @@ type: "string",
 enum: [
 "initializing",
 "baseline",
-"evaluating_design",
 "build_setup",
 "verification_running",
 "verification_passed"
 ]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"design_check"
+]
+},
+value: {
+$ref: "#/$defs/DesignCheckProgress"
 }
 },
 additionalProperties: !1
@@ -125464,7 +125484,7 @@ earlierAnswer.change === "new_options" ? " This proposal offers new options." : 
 "Your earlier choice (",
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("strong", { children: active.answer }),
 ") changed in this revision. Choose an option below to continue."
-] }) : void 0, flow = snapshot.flows.find((item) => item.key === decision?.flow_key), localQuestions = questions.filter((item) => item.earlier === void 0), options = decision?.options.map((option) => ({
+] }) : void 0, localQuestions = questions.filter((item) => item.earlier === void 0), options = decision?.options.map((option) => ({
 label: option.label,
 detail: formatOptionDetail(option.summary, option.commitment),
 inDraft: option.in_draft,
@@ -125490,7 +125510,6 @@ QuestionCard,
 {
 question: active.text,
 explanation: decision?.architect_view ?? active.ambiguity?.explanation,
-exampleCase: flow?.examples[0]?.input,
 options,
 progress: localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : void 0,
 headerAction: changedChoice ? void 0 : reviewLater,
@@ -126364,7 +126383,7 @@ reviewOpen || setDetail(void 0), onToggleReview();
 }, [flowKey, setFlowKey] = (0, import_react54.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react54.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react54.useState)(), [preview, setPreview] = (0, import_react54.useState)(), previewTriggerRef = (0, import_react54.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", firstWalk = snapshot.compared_with === "none", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), fixes = findings.filter((item) => !repairIDs.has(item.id) && item.addressed_by_decision_key === void 0 && item.rechecks.at(-1)?.outcome === "passed").length, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision).filter((draft2) => !questions.some((item) => item.key === draft2.decisionKey)), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
-}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey)), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
+}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = decisionKey === void 0 || !removingQuestion ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), flow = snapshot.flows.find((item) => item.key === flowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
@@ -126678,7 +126697,7 @@ change.key
 ] })
 ] });
 if (decisionKey !== void 0) {
-let questionFlow2 = removingQuestion ? void 0 : activeQuestion?.decision?.flow_key !== void 0 ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key) : snapshot.flows[0];
+let focusedFlow = removingQuestion ? void 0 : questionFlow;
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "split", view: "proposal", question: !0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h1", { className: "highbay-visually-hidden", children: revision.summary }),
@@ -126687,19 +126706,19 @@ savedReceipt,
 questionCard,
 receiptNotice
 ] }),
-detail !== void 0 || reviewOpen ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "dp-slot", children: detailPane(previewOpen ? "the architecture impact" : questionFlow2?.title ?? "your request") }) : removingQuestion ? null : previewOpen || questionFlow2 !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+detail !== void 0 || reviewOpen ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "dp-slot", children: detailPane(previewOpen ? "the architecture impact" : focusedFlow?.title ?? "your request") }) : removingQuestion ? null : previewOpen || focusedFlow !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 StageRail,
 {
 title: previewOpen ? void 0 : "This is about",
 label: previewOpen ? "Architecture impact" : "This is about",
-action: previewOpen || questionFlow2 === void 0 ? void 0 : wholeFlowLink(questionFlow2.key),
+action: previewOpen || focusedFlow === void 0 ? void 0 : wholeFlowLink(focusedFlow.key),
 children: /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 DecisionImpactRail,
 {
 snapshot,
 decision: activeQuestion?.decision,
 option: previewOption,
-questionFlow: questionFlow2,
+questionFlow: focusedFlow,
 previewOpen,
 onClosePreview: closePreview,
 designAddress,
@@ -126776,7 +126795,7 @@ detailPane: detail === void 0 && !reviewOpen ? void 0 : detailPane("the diagram"
 ),
 declineDialog
 ] });
-let questionFlow = activeQuestion === void 0 ? void 0 : activeQuestion.decision?.flow_key !== void 0 ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key) : snapshot.flows[0], questionRail = showInlineStepper || savedReceipt !== null;
+let questionRail = showInlineStepper || savedReceipt !== null;
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !1, children: [
 studioHeader,
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-split-body", children: [
@@ -126923,7 +126942,13 @@ return (unanswered[index2 + 1] ?? unanswered.find((item) => item.key !== current
 }
 
 var import_react55 = __toESM(require_react());
-var import_jsx_runtime82 = __toESM(require_jsx_runtime()), openedResultKey = "highbay.activity-panel.opened-result", phoneQuery = "(max-width: 600px)";
+var import_jsx_runtime82 = __toESM(require_jsx_runtime()), openedResultKey = "highbay.activity-panel.opened-result", phoneQuery = "(max-width: 600px)", designCheckHandle = "design_check", designCheckSteps = {
+reading_draft: "Reading the draft",
+compiling: "Compiling the design",
+generating: "Generating code from the design",
+finding_service_code: "Finding each service\u2019s code",
+finishing: "Finishing the check"
+};
 function WorkspaceActivity(props) {
 let restoreActivity = (0, import_react55.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react55.useRef)(void 0), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react55.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react55.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react55.useState)({ address: "" });
 (0, import_react55.useEffect)(() => {
@@ -127005,6 +127030,7 @@ actions: review === void 0 ? void 0 : [{ ...review, id: "open" }]
 }
 }];
 }
+if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
 if (actor.type !== "highbay") return [];
 let run = subject.type === "verification" ? subject.value : void 0, finished = actor.value === "verification_passed";
 if (finished && (run === void 0 || openedResult === run.run_id)) return [];
@@ -127014,14 +127040,14 @@ onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_i
 } : void 0;
 return [describeOperation(actor.value, open2, run?.run_id)];
 });
-return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, presented }];
+return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
 }), visibleIndex = groups.findIndex((group) => group.id === visible);
 visibleIndex > 0 && groups.unshift(...groups.splice(visibleIndex, 1));
 let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
 handle: delivery.agent.handle,
 state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
 }, latestChat.get(delivery.agent.handle)) : void 0;
-deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, presented: [deliveryOnly] });
+deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, onPage: !1, presented: [deliveryOnly] });
 let requestedFocus = props.agents.state.activityFocusHandle, focusHandle = observed.some(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
 (0, import_react55.useEffect)(() => {
 if (!expanded || tab !== "activity" || terminalSelected || focusHandle !== null || !window.matchMedia(phoneQuery).matches) return;
@@ -127039,11 +127065,15 @@ for (let row2 of orderedRows) {
 let group = groupedRows.get(row2.id);
 group === void 0 ? groupedRows.set(row2.id, [row2]) : group.push(row2);
 }
-let activityRows = Array.from(groupedRows.values()).flat(), summaryRows = expanded ? activityRows : groups.flatMap(({ id, title, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, item }))), first = summaryRows[0]?.item, workingAgents = summaryRows.filter(({ item }) => item.role.working).length, waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length, row = first === void 0 ? void 0 : {
+let activityRows = Array.from(groupedRows.values()).flat(), unfinished = groups.flatMap(({ id, title, onPage, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, here: onPage || id === "project", item }))), summaryRows = expanded ? activityRows : [
+...unfinished.filter(({ here }) => here).sort((a2, b3) => summaryRank(a2.item) - summaryRank(b3.item)),
+...unfinished.filter(({ here }) => !here)
+], first = summaryRows[0]?.item, workingAgents = summaryRows.filter(({ item }) => item.role.working).length, waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length, row = first === void 0 ? void 0 : {
 ...first.row,
 detail: [
 address.kind === "project" && workingAgents > 1 && first.role.working ? "".concat(workingAgents, " agents working") : first.row.detail,
-address.kind === "project" ? void 0 : summaryRows[0]?.title
+// The design check always belongs to the project: naming it adds nothing.
+address.kind === "project" || first.role.handle === designCheckHandle ? void 0 : summaryRows[0]?.title
 ].filter(Boolean).join(" \xB7 ")
 }, details = activityRows.map(({ id, title, item }) => ({
 subjectID: id,
@@ -127066,7 +127096,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, summaryOnly = row !== void 0 && summaryRows.length === 1 && summaryRows[0].title === void 0 && summaryRole !== void 0 && summaryRole.title === row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -127301,11 +127331,25 @@ agents.closeAgentMessage(), restoreFocus();
 draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "workspace-error", role: "alert", children: draft.error })
 ] });
 }
+function summaryRank({ row, role }) {
+return row.tone === "you" ? 0 : role.handle === designCheckHandle ? 1 : row.tone === "working" ? 2 : 3;
+}
+function describeDesignCheck({ step }) {
+let detail = designCheckSteps[step];
+return {
+row: { title: "Highbay", detail, tone: "working", announcement: "Highbay is checking the design. ".concat(detail, ".") },
+role: {
+handle: designCheckHandle,
+title: "Highbay",
+summary: detail,
+actions: []
+}
+};
+}
 function describeOperation(kind, open2, runID) {
 let detail = {
 initializing: "Preparing the project",
 baseline: "Checking the repository",
-evaluating_design: "Evaluating the draft",
 build_setup: "Preparing the build",
 verification_running: "Checking the build",
 verification_passed: "Verification passed"

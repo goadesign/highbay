@@ -69,6 +69,8 @@ type (
 		resolveProtobuf func(context.Context) (string, error)
 		// suiteBase is the frozen contract staged beside a separate eval module.
 		suiteBase *ContractFilesClosure
+		// progress, when set, receives each SystemStep the program enters.
+		progress func(SystemStep)
 	}
 
 	// Result holds the canonical declarations, C4 topology, agent policies,
@@ -489,14 +491,16 @@ func readSources(stateDir string) (_ map[string][]byte, err error) {
 func evaluate(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
 ) (Result, error) {
-	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, false)
+	res, _, err := evaluateWithMatrix(ctx, snapshot, workDir, buildCacheDir, false, nil)
 	return res.Result, err
 }
 
 // evaluateWithMatrix runs evaluate and optionally enforces the 4-layer System
 // Studio minimum module matrix and generator API probe before compilation.
+// progress, when set, receives each SystemStep the program enters.
 func evaluateWithMatrix(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string, requireSystemMatrix bool,
+	progress func(SystemStep),
 ) (evaluatedDesign, map[string]string, error) {
 	var res evaluatedDesign
 	deps, err := runProgram(ctx, snapshot, workDir, buildCacheDir,
@@ -508,6 +512,7 @@ func evaluateWithMatrix(
 			args: func(stateDir string) []string {
 				return []string{"-out", filepath.Join(stateDir, "evaluated.json")}
 			},
+			progress: progress,
 		},
 		func(output programOutput) error {
 			rawJSON, err := os.ReadFile(filepath.Join(output.stateDir, "evaluated.json"))
@@ -639,6 +644,7 @@ func runProgram(
 	input.packageStage = packageStage
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
 	phase = phaseLoadModules
+	execution.enter(SystemStepCompiling)
 	prepared, err := prepareHarnessModule(
 		ctx, gocmd, buildDir, logDir, input, evalMod, program, execution.requireSystemMatrix,
 	)
@@ -690,6 +696,7 @@ func runProgram(
 	}
 
 	phase = "starting the design generator"
+	execution.enter(SystemStepGenerating)
 	art, err := candidate.Pin(storeDir, rawBin)
 	if err != nil {
 		return nil, fmt.Errorf("pin design evaluator binary: %w", err)
@@ -925,5 +932,13 @@ func (e *Evaluator) close() error {
 		return nil
 	default:
 		return os.RemoveAll(e.workDir)
+	}
+}
+
+// enter tells the caller's progress observer, when there is one, that the
+// program reached step.
+func (x programExecution) enter(step SystemStep) {
+	if x.progress != nil {
+		x.progress(step)
 	}
 }

@@ -460,6 +460,10 @@ export interface DesignAnswer {
   selection: "selected_option" | "custom_answer";
 }
 
+export interface DesignCheckProgress {
+  step: "reading_draft" | "compiling" | "generating" | "finding_service_code" | "finishing";
+}
+
 export interface DesignNoteReference {
   quotation: string;
   reference: string;
@@ -2140,7 +2144,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "evaluating_design" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_check"; "value": DesignCheckProgress } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
 }
 
 export interface WorkspaceAdoption {
@@ -6435,6 +6439,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "selected_option",
           "custom_answer"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "DesignCheckProgress": {
+    "type": "object",
+    "required": [
+      "step"
+    ],
+    "properties": {
+      "step": {
+        "type": "string",
+        "enum": [
+          "reading_draft",
+          "compiling",
+          "generating",
+          "finding_service_code",
+          "finishing"
         ]
       }
     },
@@ -16255,11 +16278,29 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "initializing",
                   "baseline",
-                  "evaluating_design",
                   "build_setup",
                   "verification_running",
                   "verification_passed"
                 ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "design_check"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DesignCheckProgress"
               }
             },
             "additionalProperties": false

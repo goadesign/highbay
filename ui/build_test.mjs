@@ -7766,6 +7766,45 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     reviewHtml.includes(">Open review record<") && !reviewHtml.includes(">Show details<"),
     "ProposalView renders calm Independent review summary with labeled Open review record action (no in-place expander, Rule 13)");
 
+  const [linkedDecision] = snap.decisions;
+  const questionFlows = [{ ...snap.flows[0], key: "unrelated", title: "Review refunds" }, ...snap.flows];
+  const earlierAgreement = {
+    previous: { source: { change_id: "chg-1", request_revision: "earlier" }, summary: "Keep catalog access", text: "Members can search the catalog." },
+    current: [],
+  };
+  const questionRails = [false, true].map((focused) => {
+    const html = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
+      ...reviewProps,
+      revision: { ...reviewProps.revision, earlier_preserved_reviews: [earlierAgreement] },
+      snapshot: { ...snap, flows: questionFlows, decisions: [] },
+      questionsToAnswer: new Set(["earlier-agreements"]),
+      decisionKey: focused ? "earlier-agreements" : undefined,
+    }));
+    return {
+      route: focused ? "focused" : "inline",
+      request: html.includes('aria-label="Your request"'),
+      flowLink: html.includes("Read the whole flow"),
+    };
+  });
+  assert.deepEqual(questionRails, [
+    { route: "inline", request: true, flowLink: false },
+    { route: "focused", request: true, flowLink: false },
+  ], "both routes keep an unlinked question with the request even when other flows exist");
+  for (const focused of [false, true]) {
+    const html = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
+      ...reviewProps,
+      snapshot: { ...snap, flows: questionFlows, decisions: [linkedDecision] },
+      questionsToAnswer: new Set([linkedDecision.key]),
+      decisionKey: focused ? linkedDecision.key : undefined,
+    }));
+    const wholeFlow = html.match(/<a\b[^>]*>Read the whole flow /)?.[0];
+    assert.ok(wholeFlow?.includes(`flow=${linkedDecision.flow_key}`), "a linked question opens its own flow on either route");
+    if (!focused) {
+      assert.ok(html.includes('class="ui-ledger" aria-label="Flows"') && !html.includes(">All flows<"),
+        "the flow list opens only the flow the person picks, never repeating the question's flow");
+    }
+  }
+
   const existing = snap.flows[0];
   const duplicate = [existing, { ...existing, key: "flow-retry" },
     { ...existing, story: "Returns", key: "flow-returns" },

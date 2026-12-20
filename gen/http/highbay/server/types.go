@@ -15079,7 +15079,7 @@ type WorkspaceActivityResponseBody struct {
 	// The work's project, change, build target, or verification run.
 	Subject WorkspaceActivitySubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
 	// Current agents in team order, followed by saved Design updates in queue
-	// order and Highbay operations.
+	// order, Highbay operations and the running design check.
 	Work []*WorkspaceActivityWorkResponseBody `form:"work" json:"work" xml:"work"`
 }
 
@@ -15100,7 +15100,7 @@ type VerificationActivitySubjectResponseBody struct {
 // WorkspaceActivityWorkResponseBody is used to define fields on response body
 // types.
 type WorkspaceActivityWorkResponseBody struct {
-	// A role, project operation, or saved Design update.
+	// A role, project operation, running design check, or saved Design update.
 	Actor WorkspaceActivityActorResponseBody `form:"actor" json:"actor" xml:"actor"`
 }
 
@@ -15173,6 +15173,13 @@ type StoppedAgentActivityResponseBody struct {
 
 // EmptyAgentReportResponseBody is used to define fields on response body types.
 type EmptyAgentReportResponseBody struct {
+}
+
+// DesignCheckProgressResponseBody is used to define fields on response body
+// types.
+type DesignCheckProgressResponseBody struct {
+	// The step the check has reached.
+	Step string `form:"step" json:"step" xml:"step"`
 }
 
 // WorkspaceDesignUpdateActivityResponseBody is used to define fields on
@@ -33638,6 +33645,7 @@ type WorkspaceActivityActorResponseBody struct {
 	kind         WorkspaceActivityActorResponseBodyKind
 	agent        *WorkspaceAgentActivityResponseBody
 	highbay      string
+	designCheck  *DesignCheckProgressResponseBody
 	designUpdate *WorkspaceDesignUpdateActivityResponseBody
 }
 
@@ -33649,6 +33657,8 @@ const (
 	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
 	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
+	// WorkspaceActivityActorResponseBodyKindDesignCheck identifies the design_check branch.
+	WorkspaceActivityActorResponseBodyKindDesignCheck WorkspaceActivityActorResponseBodyKind = "design_check"
 	// WorkspaceActivityActorResponseBodyKindDesignUpdate identifies the design_update branch.
 	WorkspaceActivityActorResponseBodyKindDesignUpdate WorkspaceActivityActorResponseBodyKind = "design_update"
 )
@@ -33706,6 +33716,30 @@ func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
 	}
 }
 
+// NewWorkspaceActivityActorResponseBodyDesignCheck constructs WorkspaceActivityActorResponseBody with the design_check branch set.
+func NewWorkspaceActivityActorResponseBodyDesignCheck(v *DesignCheckProgressResponseBody) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:        WorkspaceActivityActorResponseBodyKindDesignCheck,
+		designCheck: v,
+	}
+}
+
+// AsDesignCheck returns the value when the design_check branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsDesignCheck() (_ *DesignCheckProgressResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindDesignCheck {
+		return
+	}
+	return u.designCheck, true
+}
+
+// SetDesignCheck selects the design_check branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetDesignCheck(v *DesignCheckProgressResponseBody) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:        WorkspaceActivityActorResponseBodyKindDesignCheck,
+		designCheck: v,
+	}
+}
+
 // NewWorkspaceActivityActorResponseBodyDesignUpdate constructs WorkspaceActivityActorResponseBody with the design_update branch set.
 func NewWorkspaceActivityActorResponseBodyDesignUpdate(v *WorkspaceDesignUpdateActivityResponseBody) WorkspaceActivityActorResponseBody {
 	return WorkspaceActivityActorResponseBody{
@@ -33744,6 +33778,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindDesignCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	case WorkspaceActivityActorResponseBodyKindAgent:
@@ -33753,6 +33788,11 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorResponseBodyKindHighbay:
 		return u.highbay, nil
+	case WorkspaceActivityActorResponseBodyKindDesignCheck:
+		if u.designCheck == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+		}
+		return u.designCheck, nil
 	case WorkspaceActivityActorResponseBodyKindDesignUpdate:
 		if u.designUpdate == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
@@ -33762,6 +33802,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindDesignCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	}
@@ -33810,6 +33851,12 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
+	case string(WorkspaceActivityActorResponseBodyKindDesignCheck):
+		var v *DesignCheckProgressResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDesignCheck(v)
 	case string(WorkspaceActivityActorResponseBodyKindDesignUpdate):
 		var v *WorkspaceDesignUpdateActivityResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -33823,6 +33870,7 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindDesignCheck),
 			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	}

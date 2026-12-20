@@ -14,7 +14,7 @@ import {
   isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
-  TeamMessage, TeamRoleState,
+  DesignCheckProgress, TeamMessage, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
@@ -28,6 +28,16 @@ import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceSt
 
 const openedResultKey = "highbay.activity-panel.opened-result";
 const phoneQuery = "(max-width: 600px)";
+// designCheckHandle identifies Highbay's design check among the Activity roles.
+const designCheckHandle = "design_check";
+// designCheckSteps names the stage Highbay's design check is in.
+const designCheckSteps = {
+  reading_draft: "Reading the draft",
+  compiling: "Compiling the design",
+  generating: "Generating code from the design",
+  finding_service_code: "Finding each service’s code",
+  finishing: "Finishing the check",
+} satisfies Record<DesignCheckProgress["step"], string>;
 
 interface WorkspaceActivityProps {
   workspace: WorkspaceOverview;
@@ -184,6 +194,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
           },
         } satisfies ActivityPresentation];
       }
+      if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
       if (actor.type !== "highbay") return [];
       const run = subject.type === "verification" ? subject.value : undefined;
       const finished = actor.value === "verification_passed";
@@ -194,7 +205,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       } : undefined;
       return [describeOperation(actor.value, open, run?.run_id)];
     });
-    return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, presented }];
+    return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
   const visibleIndex = groups.findIndex((group) => group.id === visible);
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
@@ -204,7 +215,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       handle: delivery.agent.handle, state: { type: "current", value: { status: "waiting_to_open", steps: [] } },
     }, latestChat.get(delivery.agent.handle))
     : undefined;
-  if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, presented: [deliveryOnly] });
+  if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, onPage: false, presented: [deliveryOnly] });
 
   const requestedFocus = props.agents.state.activityFocusHandle;
   const focusHandle = observed.some(({ work }) => work.some(({ actor }) =>
@@ -236,8 +247,15 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     else group.push(row);
   }
   const activityRows = Array.from(groupedRows.values()).flat();
-  const summaryRows = expanded ? activityRows : groups.flatMap(({ id, title, presented }) =>
-    presented.filter(({ role }) => !role.settled).map(item => ({ id, title, item })));
+  // The collapsed row shows the most urgent unfinished item on this page or in
+  // the project, which has no page of its own (see summaryRank). Other
+  // subjects follow in their order.
+  const unfinished = groups.flatMap(({ id, title, onPage, presented }) =>
+    presented.filter(({ role }) => !role.settled).map(item => ({ id, title, here: onPage || id === "project", item })));
+  const summaryRows = expanded ? activityRows : [
+    ...unfinished.filter(({ here }) => here).sort((a, b) => summaryRank(a.item) - summaryRank(b.item)),
+    ...unfinished.filter(({ here }) => !here),
+  ];
   const first = summaryRows[0]?.item;
   const workingAgents = summaryRows.filter(({ item }) => item.role.working).length;
   const waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length;
@@ -246,7 +264,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     detail: [
       address.kind === "project" && workingAgents > 1 && first.role.working
         ? `${workingAgents} agents working` : first.row.detail,
-      address.kind === "project" ? undefined : summaryRows[0]?.title,
+      // The design check always belongs to the project: naming it adds nothing.
+      address.kind === "project" || first.role.handle === designCheckHandle ? undefined : summaryRows[0]?.title,
     ].filter(Boolean).join(" · "),
   };
   const details: ActivityPanelCard[] = activityRows.map(({ id, title, item }) => ({
@@ -301,9 +320,14 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     saveStoredValue(openedResultKey, runID);
   }
   const summaryRole = first?.role;
-  const summaryOnly = row !== undefined && summaryRows.length === 1 && summaryRows[0].title === undefined &&
+  // The row names its subject except on the project page, and a project
+  // subject's card has no link to open it: a card that repeats the row adds
+  // nothing to open.
+  const titleShown = summaryRows[0]?.title === undefined ||
+    summaryRows[0].id === "project" && address.kind !== "project";
+  const summaryOnly = first !== undefined && summaryRows.length === 1 && titleShown &&
     summaryRole !== undefined &&
-    summaryRole.title === row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === row.detail &&
+    summaryRole.title === first.row.title && (summaryRole.delivery ?? summaryRole.summary ?? "") === first.row.detail &&
     !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
 
   return <>
@@ -569,6 +593,28 @@ function AgentMessageComposer({ name, role, agents, latest, draft, disabled }: {
   );
 }
 
+// summaryRank orders the collapsed row's candidates: what needs the person,
+// then Highbay's design check, then agents' live work, then the rest. The check
+// comes before agents because the design waits on it and no agent's row
+// shows it.
+function summaryRank({ row, role }: ActivityPresentation): number {
+  if (row.tone === "you") return 0;
+  if (role.handle === designCheckHandle) return 1;
+  return row.tone === "working" ? 2 : 3;
+}
+
+// describeDesignCheck shows Highbay's check of the Architect's draft and only
+// the stage it is in: a check skips stages its draft does not need.
+function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentation {
+  const detail = designCheckSteps[step];
+  return {
+    row: { title: "Highbay", detail, tone: "working", announcement: `Highbay is checking the design. ${detail}.` },
+    role: {
+      handle: designCheckHandle, title: "Highbay", summary: detail, actions: [],
+    },
+  };
+}
+
 // describeOperation formats work the server already selected.
 function describeOperation(
   kind: Extract<WorkspaceActivityWork["actor"], { type: "highbay" }>["value"],
@@ -578,7 +624,6 @@ function describeOperation(
   const detail = {
     initializing: "Preparing the project",
     baseline: "Checking the repository",
-    evaluating_design: "Evaluating the draft",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",

@@ -80,6 +80,13 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	default:
 		return fmt.Errorf("answer scenario cannot start design while %s", view.Adoption.NextAction)
 	}
+	// Like a real Architect, open the started request before asking Highbay
+	// to check the draft, so while the check runs the reader sees the
+	// Architect's card with its current step, not a request still waiting to
+	// be opened.
+	if _, err := ws.guide.GetBrief()(ctx, &genhighbay.GetBriefPayload{ChangeID: ws.run.changeID}); err != nil {
+		return err
+	}
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
@@ -121,23 +128,27 @@ func reviewAnswerFlow(ctx context.Context, ws *workspace) error {
 
 // prepareReservationQuestions evaluates library Story with two open Decisions.
 func (ws *workspace) prepareReservationQuestions(ctx context.Context) (*genhighbay.StoryRefresh, error) {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := ws.editLibraryDraft(draft); err != nil {
+	if err := ws.editLibraryDraft(folder); err != nil {
 		return nil, err
 	}
-	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
-	words, err := os.ReadFile(story)
-	if err != nil {
+	service := libraryServices(ws.run.name)[0]
+	if err := replaceAvailabilityFlow(folder, service, reservationExpiryFlow(service)); err != nil {
 		return nil, err
 	}
-	prefix, flow, found := strings.Cut(string(words), "\n\tTrigger(")
-	if !found {
-		return nil, errors.New("the library flow has no trigger")
-	}
-	const choices = `Decision("hold_window", "How long does the library hold an unclaimed reservation?", func() {
+	return ws.refresh(ctx)
+}
+
+// reservationExpiryFlow is service's availability flow as a member checks an
+// unclaimed reservation after its pickup deadline. It keeps the flow and step
+// keys and the status call of the flow it replaces, and carries the two open
+// Decisions, so each question belongs to the flow it governs.
+func reservationExpiryFlow(service string) string {
+	return fmt.Sprintf(`Flow("%[1]s_flow_2", "Check a reservation after the pickup deadline", func() {
+	Decision("hold_window", "How long does the library hold an unclaimed reservation?", func() {
 		DraftOption("One full day")
 		DraftOption("Three full days")
 	})
@@ -145,11 +156,15 @@ func (ws *workspace) prepareReservationQuestions(ctx context.Context) (*genhighb
 		DraftOption("The library member")
 		DraftOption("The pickup desk")
 	})
-	`
-	if err := os.WriteFile(story, []byte(prefix+"\n\t"+choices+"Trigger("+flow), 0o600); err != nil {
-		return nil, err
-	}
-	return ws.refresh(ctx)
+	Trigger("%[1]s_flow_2_request", "%[1]s_member", "The member looks up a reservation nobody picked up", func() { InArea("%[1]s_area"); Calls("%[1]s", "status") })
+	Happens("%[1]s_flow_2_shown", "The member sees the hold expired and the book is available again", func() { After("%[1]s_flow_2_request"); InArea("%[1]s_area"); AsOutcome() })
+	Example("member_request", "A reservation nobody picked up", func(){
+		Input("The member looks up a reservation that was not picked up before its pickup deadline.")
+		Expect("The member sees that the hold expired and the book is available to reserve again.")
+		Kind("deterministic")
+	})
+})
+`, service)
 }
 
 // takeAnswerFlow claims the saved answer so the browser can offer a later change.
@@ -230,11 +245,11 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 // options the person picked, with the same labels and concrete commitments,
 // so the saved answers meet the finalized design.
 func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return err
 	}
-	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	story := filepath.Join(folder, "design", "stories", "story.go")
 	words, err := os.ReadFile(story)
 	if err != nil {
 		return err
@@ -273,11 +288,11 @@ func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
 func prepareReservationDraft(
 	ctx context.Context, ws *workspace, path, words string,
 ) (*genhighbay.StoryRefresh, error) {
-	draft, err := ws.refresh(ctx)
+	folder, err := ws.draftFolder(ctx)
 	if err != nil {
 		return nil, err
 	}
-	path = filepath.Join(draft.DraftFolder, path)
+	path = filepath.Join(folder, path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}

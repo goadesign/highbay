@@ -480,11 +480,17 @@ type (
 		repositoryWork *repositoryWorkTask
 		// observeWorkspace is the source of current repository evidence.
 		observeWorkspace ObserveWorkspace
-		// storyRefreshMu guards storyRefreshes and each storyRefreshOp's state.
+		// storyRefreshMu guards storyRefreshes, storyRefreshAdmissions and each
+		// storyRefreshOp's state.
 		storyRefreshMu sync.Mutex
 		// storyRefreshes holds the current in-memory Story refresh operation per
 		// authenticated principal and bound workspace identity.
 		storyRefreshes map[storyRefreshKey]*storyRefreshOp
+		// storyRefreshAdmissions counts, per key, the refresh_story calls still
+		// reading the draft before they start or reuse an operation. Each call
+		// removes its own count before it waits or returns, so a key with no
+		// such call has no entry.
+		storyRefreshAdmissions map[storyRefreshKey]int
 		// storyRefreshWithTimeout injects the refresh deadline in deterministic tests.
 		storyRefreshWithTimeout func(context.Context, time.Duration) (context.Context, context.CancelFunc)
 		// storyRefreshWait overrides defaultStoryRefreshWait in tests; negative skips waiting.

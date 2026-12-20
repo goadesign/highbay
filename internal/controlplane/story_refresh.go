@@ -78,6 +78,12 @@ type (
 		EvalOutcome string `json:"eval_outcome,omitempty"`
 		// SnapshotDigest identifies the evaluated workspace snapshot.
 		SnapshotDigest string `json:"snapshot_digest"`
+		// Step is the stage of the design check in progress, so a page sees
+		// each stage it reaches. A running operation reports its own stage;
+		// otherwise a refresh_story call still reading the draft reports
+		// reading_draft without making an operation active. It is empty when
+		// neither is in progress.
+		Step genhighbay.DesignCheckStep `json:"step,omitempty"`
 	}
 
 	// storyRefreshOp holds the in-memory state of one Story refresh operation.
@@ -88,6 +94,9 @@ type (
 		// state is storyRefreshStateRunning, storyRefreshStateSucceeded, or
 		// storyRefreshStateFailed.
 		state string
+		// step is the stage the operation has reached. The person sees it only
+		// while state is running; it changes under storyRefreshMu.
+		step genhighbay.DesignCheckStep
 		// evalOutcome records SystemEvaluation.Outcome when 4-layer evaluation ran.
 		evalOutcome string
 		// snapshotDigest is designeval.SnapshotDigest(files) for the evaluated snapshot.
@@ -143,6 +152,7 @@ const (
 	// storyRefreshEvaluating marks the action whose compiler may report a
 	// more specific failed phase.
 	storyRefreshEvaluating = "evaluating the design"
+
 	// defaultStoryRefreshTimeout bounds one Story refresh operation in the
 	// control plane, sized for a cold module download and compilation.
 	defaultStoryRefreshTimeout = 5 * time.Minute
@@ -162,6 +172,27 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		return nil, err
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	key := storyRefreshKey{
+		owner:        principal.ID,
+		workspaceDir: wsDir,
+		workspaceDev: wsDev,
+		workspaceIno: wsIno,
+	}
+
+	// The project shows the check reading the draft while this call prepares
+	// it. The count ends when the call starts or reuses an operation, before
+	// it waits, or when it returns an error.
+	c.storyRefreshMu.Lock()
+	c.beginStoryRefreshAdmissionLocked(key)
+	c.storyRefreshMu.Unlock()
+	admitted := true
+	defer func() {
+		if admitted {
+			c.storyRefreshMu.Lock()
+			c.endStoryRefreshAdmissionLocked(key)
+			c.storyRefreshMu.Unlock()
+		}
+	}()
 	files, madeFrom, prepared, err := c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
@@ -185,13 +216,6 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		))
 	}
 
-	key := storyRefreshKey{
-		owner:        principal.ID,
-		workspaceDir: wsDir,
-		workspaceDev: wsDev,
-		workspaceIno: wsIno,
-	}
-
 	// Keep the saved-revision check and operation installation in the same
 	// card-read interval. A concurrent save clears an already-installed note.
 	c.mu.RLock()
@@ -213,6 +237,8 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		slices.Equal(current.revisions, order) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
+		c.endStoryRefreshAdmissionLocked(key)
+		admitted = false
 		c.storyRefreshMu.Unlock()
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
@@ -234,6 +260,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	op := &storyRefreshOp{
 		id:             opID,
 		state:          storyRefreshStateRunning,
+		step:           designCheckReadingDraft,
 		snapshotDigest: digest,
 		cancel:         cancel,
 		done:           make(chan struct{}),
@@ -248,6 +275,8 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		c.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
 	}
 	c.storyRefreshes[key] = op
+	c.endStoryRefreshAdmissionLocked(key)
+	admitted = false
 	var prevCancel context.CancelFunc
 	if current != nil {
 		prevCancel = current.cancel
@@ -314,16 +343,28 @@ func (c *ControlPlane) storyEvaluation(
 	key := storyRefreshKey{owner: owner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()
+	reading := c.storyRefreshAdmissions[key] > 0
 	op := c.storyRefreshes[key]
 	if op == nil {
-		return storyEvaluationVersion{State: storyRefreshStateNone}, false
+		version := storyEvaluationVersion{State: storyRefreshStateNone}
+		if reading {
+			version.Step = designCheckReadingDraft
+		}
+		return version, false
 	}
-	return storyEvaluationVersion{
+	version := storyEvaluationVersion{
 		OpID:           op.id,
 		State:          op.state,
 		EvalOutcome:    op.evalOutcome,
 		SnapshotDigest: op.snapshotDigest,
-	}, op.matchesProvenance(provenance, madeFromFound)
+	}
+	switch {
+	case op.state == storyRefreshStateRunning:
+		version.Step = op.step
+	case reading:
+		version.Step = designCheckReadingDraft
+	}
+	return version, op.matchesProvenance(provenance, madeFromFound)
 }
 
 // runStoryRefresh executes one design evaluation for op on a
@@ -356,17 +397,28 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	if err == nil {
 		action = storyRefreshEvaluating
-		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests)
+		progress := func(step designeval.SystemStep) {
+			switch step {
+			case designeval.SystemStepCompiling:
+				c.enterDesignCheckStep(key, op, designCheckCompiling)
+			case designeval.SystemStepGenerating:
+				c.enterDesignCheckStep(key, op, designCheckGenerating)
+			}
+		}
+		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, authored, manifests,
+			progress)
 	}
 	var importDiagnostic, importDetails string
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
 		action = "resolving service locations"
+		c.enterDesignCheckStep(key, op, designCheckFindingServiceCode)
 		err = c.resolveProposalServices(spanCtx, repo, prefix, commit, sysEval)
 		// A missing placement already blocks Agreement. Wait until all service
 		// roots are known before deciding whether a package is outside them.
 		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
 			action = "checking service design imports"
+			c.enterDesignCheckStep(key, op, designCheckFinishing)
 			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit,
 				authored, manifests["go.mod"], sysEval.ServiceLocations)
 		}
@@ -374,6 +426,7 @@ func (c *ControlPlane) runStoryRefresh(
 	prepared := op.prepared
 	if err == nil && importDiagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
 		action = "resolving the test module"
+		c.enterDesignCheckStep(key, op, designCheckFinishing)
 		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests)
 	}
 	durationMS := time.Since(started).Milliseconds()
