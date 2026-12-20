@@ -13,7 +13,6 @@ import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
 export interface WorkspaceNavigationHost {
   getAddress(): WorkspaceAddress;
   setAddress(next: WorkspaceAddress): void;
-  getSelected(): SelectedChangeContent | null;
   setSelected(content: SelectedChangeContent | null): void;
   getMergedDesign(): StudioSnapshot | null;
   clearAnswerHandoff(): void;
@@ -28,6 +27,13 @@ export interface WorkspaceNavigationHost {
   refresh(): void;
 }
 
+// WorkspaceNavigationOptions describes focus on arrival or on return to an
+// agreement comparison. A return names the proposal the reader actually saw.
+export interface WorkspaceNavigationOptions {
+  arrival?: ProposalArrival;
+  comparisonRevision?: string;
+}
+
 // createWorkspaceNavigation builds the address-change functions for one
 // views page instance from its host bridge.
 export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
@@ -35,28 +41,36 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // the answer handoff and read errors, swaps the selected change content,
   // focuses the stage, and refreshes server state unless the move stays
   // within the already-loaded design or proposal read.
-  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival) {
+  function navigate(
+    next: WorkspaceAddress, content: SelectedChangeContent | null = null,
+    { arrival, comparisonRevision }: WorkspaceNavigationOptions = {},
+  ) {
     host.clearAnswerHandoff();
     host.setProposalArrival(arrival);
     const address = host.getAddress();
-    const selected = host.getSelected();
     const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
     const nextWalk = next.kind === "change" ? next.proposal?.walk : undefined;
     const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
       (next.kind === "change" && next.proposal?.design !== undefined);
-    const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && next.kind === "change" &&
-      content?.brief.change_id === next.id && next.proposal !== undefined &&
+    const sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== undefined &&
       (next.proposal.revision === content.design?.revision.request_revision ||
         (next.proposal.design !== undefined && next.proposal.revision === content.earlierDesign?.request_revision));
+    const sameDesignRead = (currentWalk !== undefined || nextWalk !== undefined || inspect) && sameRevision;
     const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null;
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address)) {
+      // The live proposal address may omit its revision. Record the exact
+      // comparison on that entry without changing which address Back reopens.
+      if (comparisonRevision !== undefined || window.history.state !== null) {
+        window.history.replaceState(comparisonRevision === undefined ? null : { comparisonRevision }, "");
+      }
       window.history.pushState(null, "", workspaceURL(next));
     }
     host.setAddress(next);
     if (next.kind !== "project") host.clearMergeNotice();
-    host.setSelected(content);
+    // A saved-version link must wait for its own snapshot before displaying a design.
+    host.setSelected(next.kind === "change" && next.proposal?.saved === true && !sameRevision ? null : content);
     host.clearNavigationErrors();
     host.clearWakeMessage();
     host.render();
@@ -83,8 +97,18 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // onPopState reopens the address the reader went Back or Forward to,
   // clearing the selected content and read errors before refreshing.
   function onPopState() {
-    host.setAddress(addressFromURL(window.location.search));
-    host.setProposalArrival(undefined);
+    const previous = host.getAddress();
+    const next = addressFromURL(window.location.search);
+    const state: unknown = window.history.state;
+    const revision = typeof state === "object" && state !== null && "comparisonRevision" in state
+      ? state.comparisonRevision : undefined;
+    host.setAddress(next);
+    host.setProposalArrival(typeof revision === "string" && previous.kind === "change" &&
+      previous.proposal?.saved === true && previous.proposal.design?.kind === "overview" &&
+      next.kind === "change" && next.id === previous.id
+      ? { kind: "agreement-comparison", changeID: next.id, revision,
+        agreedRevision: previous.proposal.revision }
+      : undefined);
     host.setSelected(null);
     host.clearReadErrors();
     host.resetCompanionSession();

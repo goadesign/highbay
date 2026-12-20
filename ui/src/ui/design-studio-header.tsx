@@ -1,6 +1,6 @@
 // Unified non-morphing header and tab bar shared across a change's Design
 // Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views.
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
 import { WorkspaceLink } from "./workspace-bar";
 
@@ -33,24 +33,6 @@ export function DesignStudioHeader({
   actions,
   notices,
 }: DesignStudioHeaderProps) {
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const nav = navRef.current;
-    const active = nav?.querySelector('[aria-current="page"]');
-    if (nav === null || active === undefined || active === null) return;
-    // Move only the tab strip when its selected tab is outside the viewport.
-    const reveal = () => {
-      const bounds = nav.getBoundingClientRect();
-      const tab = active.getBoundingClientRect();
-      if (tab.right > bounds.right) nav.scrollLeft += tab.right - bounds.right;
-      if (tab.left < bounds.left) nav.scrollLeft += tab.left - bounds.left;
-    };
-    reveal();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(reveal);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [activeTab, showChanges]);
   const tabs: { id: DesignStudioTab; label: string; address: WorkspaceAddress }[] = [
     { id: "overview", label: "Overview", address: overviewAddress },
     { id: "architecture", label: "Architecture", address: designAddress({ kind: "architecture" }) },
@@ -72,7 +54,7 @@ export function DesignStudioHeader({
         </div>
         {actions === undefined ? null : <div className="design-studio-actions">{actions}</div>}
       </div>
-      <nav ref={navRef} className="overview-tabs" aria-label="Design studio">
+      <nav className="overview-tabs" aria-label="Design studio">
         {tabs.map((tab) => (
           <WorkspaceLink
             key={tab.id}

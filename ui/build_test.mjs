@@ -7788,24 +7788,32 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       snapshot: { ...snap, flows: questionFlows, decisions: [] },
       questionsToAnswer: new Set(["earlier-agreements"]),
       decisionKey: focused ? "earlier-agreements" : undefined,
+      onOpenAgreed: () => {},
     }));
+    const agreedLink = html.match(/<p class="ui-question-current" data-agreement-comparison="true">[^<]*<a\b[^>]*href="([^"]+)"[^>]*>Read agreed design<\/a>/)?.[1];
     return {
       route: focused ? "focused" : "inline",
       request: html.includes('aria-label="Your request"'),
       flowLink: html.includes("Read the whole flow"),
+      agreedLink: agreedLink?.replaceAll("&amp;", "&"),
+      agreedLinkCount: [...html.matchAll(/>Read agreed design</g)].length,
+      proposalDocument: html.includes('href="/views?change=chg-1&amp;revision=rev-1&amp;view=document">Design doc<'),
     };
   });
+  const savedAgreement = "/views?change=chg-1&revision=earlier&version=saved&view=overview";
   assert.deepEqual(questionRails, [
-    { route: "inline", request: true, flowLink: false },
-    { route: "focused", request: true, flowLink: false },
-  ], "both routes keep an unlinked question with the request even when other flows exist");
+    { route: "inline", request: true, flowLink: false, agreedLink: savedAgreement, agreedLinkCount: 1, proposalDocument: true },
+    { route: "focused", request: true, flowLink: false, agreedLink: savedAgreement, agreedLinkCount: 1, proposalDocument: false },
+  ], "both routes link from the comparison to the exact agreement and keep the proposal document in the studio tabs");
   for (const focused of [false, true]) {
     const html = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
       ...reviewProps,
       snapshot: { ...snap, flows: questionFlows, decisions: [linkedDecision] },
       questionsToAnswer: new Set([linkedDecision.key]),
       decisionKey: focused ? linkedDecision.key : undefined,
+      onOpenAgreed: () => {},
     }));
+    assert.match(html, />Read agreed design</, "other question states keep the existing agreed design action");
     const wholeFlow = html.match(/<a\b[^>]*>Read the whole flow /)?.[0];
     assert.ok(wholeFlow?.includes(`flow=${linkedDecision.flow_key}`), "a linked question opens its own flow on either route");
     if (!focused) {
