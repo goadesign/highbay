@@ -58,7 +58,7 @@ interface ProjectChannelProps {
   onReplyMessage?: (message: TeamMessage) => void;
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
-  onTerminal: (role: TeamRoleState) => void;
+  onTerminal: (role: TeamRoleState, opener?: HTMLElement) => void;
   startRole?: DeliveryStartAction;
   onWords: (words: string, recipient?: ChannelRecipientTarget) => void;
   onFiles: (files: File[]) => void;
@@ -614,6 +614,7 @@ export function ProjectChannel({
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           startRole={startRole}
+          recovery={active && team?.chorus_status === "connected" ? { composer, openTerminal: onTerminal } : undefined}
           inChannel
         />
       )}

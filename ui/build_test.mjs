@@ -9848,6 +9848,93 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   }
 });
 
+test("unread delivery offers recovery on demand for the current idle recipient", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div><textarea></textarea>", { pretendToBeVisual: true });
+  const { document } = window;
+  const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const key of ["HTMLElement", "HTMLInputElement", "Element", "Node", "NodeFilter", "CustomEvent", "Event",
+    "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
+    runtime[key] = window[key];
+  }
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+
+  const { DeliveryStatusLine } = bundleChannelModule("src/features/agents/quick-message.tsx", new Map(), runtime);
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const composer = { current: document.querySelector("textarea") };
+  const agent = {
+    handle: "guide-1", role: "guide", availability: "running", state: "waiting", attention: "none",
+    has_terminal: true, terminal_managed: true, channel_read_seq: 13,
+  };
+  const sent = { target: "#project", seq: 14, sent_at_ms: 11000 };
+  const unread = { phase: "unread", agent, sent, queuedCount: 1, readByAgent: false };
+  const opened = [];
+  const recovery = { composer, openTerminal: (role) => opened.push(role.handle) };
+  const render = (tracker, activeRecovery = true) => React.act(() => root.render(React.createElement(DeliveryStatusLine, {
+    tracker, inChannel: true, recovery: activeRecovery ? recovery : undefined,
+  })));
+  const detail = () => document.querySelector('[role="dialog"]');
+  const trigger = () => host.querySelector('button[aria-haspopup="dialog"]');
+  const openHelp = () => {
+    assert.ok(trigger(), "a known unread delivery to an idle agent offers help");
+    trigger().focus();
+    React.act(() => trigger().click());
+    assert.ok(detail());
+  };
+
+  try {
+    render(unread);
+    assert.equal(trigger()?.getAttribute("aria-expanded"), "false");
+    assert.match(host.textContent, /Sent · Waiting to be read/);
+    assert.doesNotMatch(host.textContent, /stays idle|hasn't read/);
+    assert.equal(detail(), null, "a normal handoff keeps recovery collapsed");
+
+    openHelp();
+    assert.match(detail().textContent, /If the Architect stays idle, ask it to read Project channel in its terminal/);
+    React.act(() => detail().querySelector("button").click());
+    assert.deepEqual(opened, ["guide-1"]);
+
+    const skeptic = { ...agent, handle: "skeptic-1", role: "skeptic", terminal_managed: false };
+    render({ ...unread, agent: skeptic, sent: { ...sent, seq: 15 } });
+    assert.equal(detail(), null, "a later message to a different agent has its own closed help");
+    openHelp();
+    assert.match(detail().textContent, /ask it to read Project channel in the terminal where you started it/);
+    assert.match(detail().textContent, /Skeptic/);
+    assert.equal(detail().querySelector("button"), null, "an attached session offers guidance without a terminal action");
+
+    const stillUnread = { ...unread, agent: { ...skeptic, state_since: "2026-12-20T09:00:00Z" } };
+    render(stillUnread);
+    assert.equal(detail(), null, "a new observed wait closes help for the previous session state");
+    openHelp();
+    render({ ...stillUnread, phase: "read", agent: { ...stillUnread.agent, channel_read_seq: 15 }, readByAgent: true });
+    assert.equal(detail(), null);
+    assert.equal(trigger(), null);
+    assert.match(host.textContent, /Read by Skeptic/);
+    await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    assert.equal(document.activeElement, composer.current, "closing for a read returns focus to the channel composer");
+
+    render({ ...unread, agent: { ...agent, state: "working" } });
+    assert.equal(trigger(), null, "a working agent needs no recovery help");
+    render({ ...unread, phase: "read_unknown" });
+    assert.equal(trigger(), null, "an unknown read position cannot justify recovery help");
+    render(unread, false);
+    assert.equal(trigger(), null, "only the connected Project channel supplies recovery help");
+  } finally {
+    React.act(() => root.unmount());
+    await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    window.close();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test("early agreement closes when the review finishes or the proposal changes", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
