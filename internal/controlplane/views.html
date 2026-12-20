@@ -8165,15 +8165,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: end;
+    min-inline-size: 0;
     gap: 6px 14px;
   }
   .walk-bar-end {
     margin-inline-start: auto;
-    justify-content: end;
-  }
-  .walk-bar-end .proposal-agreement-coverage {
-    flex-basis: 100%;
-    margin-block-end: var(--s1);
   }
   .walk-status {
     margin: var(--s4) var(--s6);
@@ -125625,15 +125622,15 @@ onHold,
 walkAction,
 moreActions,
 reassurance
-} = props, [earlyAgreement, setEarlyAgreement] = (0, import_react50.useState)(!1), [showUnfinishedFlows, setShowUnfinishedFlows] = (0, import_react50.useState)(!1), blockerID = (0, import_react50.useId)(), coverageID = (0, import_react50.useId)(), flowListID = (0, import_react50.useId)(), earlier = /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
+} = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react50.useState)({ revision, reviewing, early: !1, expanded: !1 });
+(controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
+let earlyOpen = reviewing && controls.early, blockerID = (0, import_react50.useId)(), coverageID = (0, import_react50.useId)(), flowListID = (0, import_react50.useId)(), earlier = /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
 includes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { children: "Includes" }),
 includes.map(({ id, title, address }) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(WorkspaceLink, { address, onNavigate, children: title }, id))
 ] }),
 waitingForProposals ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "proposal-agreement-note", children: "You can agree after the earlier requests are ready." }) : null
-] }), ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, { flows, changeID, revision, saved, walk } = coverage, unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => {
-setShowUnfinishedFlows(!1), setEarlyAgreement(!1);
-}, openUnfinishedFlow = (address) => {
+] }), unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => setControls({ ...controls, early: !1, expanded: !1 }), openUnfinishedFlow = (address) => {
 closeEarlyAgreement(), onNavigate(address);
 }, flowLink = (flow) => {
 let qualifier = qualifiers.get(flow), title = qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier);
@@ -125658,14 +125655,14 @@ LinkButton,
 {
 variant: "text",
 "aria-controls": flowListID,
-"aria-expanded": showUnfinishedFlows,
-onClick: () => setShowUnfinishedFlows(!showUnfinishedFlows),
+"aria-expanded": controls.expanded,
+onClick: () => setControls({ ...controls, expanded: !controls.expanded }),
 children: listLabel
 }
 ),
 "."
 ] }) }),
-unfinishedFlows.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { id: flowListID, className: "proposal-agreement-flow-list", hidden: !showUnfinishedFlows, children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Ledger, { label: "Unfinished flows", children: otherFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(LedgerRow, { children: flowLink(flow) }, flow.key)) }) })
+unfinishedFlows.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { id: flowListID, className: "proposal-agreement-flow-list", hidden: !controls.expanded, children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Ledger, { label: "Unfinished flows", children: otherFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(LedgerRow, { children: flowLink(flow) }, flow.key)) }) })
 ] }), hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
@@ -125690,14 +125687,12 @@ Button,
 variant: "secondary",
 disabled,
 "aria-describedby": describesCoverage,
-onClick: () => {
-setShowUnfinishedFlows(!1), setEarlyAgreement(!0);
-},
+onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
 children: "Agree before the review finishes"
 }
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 return agree === null && walkAction === void 0 && moreActions === void 0 && newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement", children: [
-reviewing && earlyAgreement ? null : coverageNote,
+earlyOpen ? null : coverageNote,
 agreementAction === null && walkAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 walkFirst ? walkAction : agreementAction,
 walkFirst ? agreementAction : walkAction,
@@ -125729,7 +125724,7 @@ placement.title,
 ModalDialog,
 {
 id: "workspace-agree-early",
-open: reviewing && earlyAgreement,
+open: earlyOpen,
 title: "Agree before the review finishes?",
 onClose: closeEarlyAgreement,
 footer: /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(import_jsx_runtime76.Fragment, { children: [
@@ -125754,7 +125749,7 @@ updating ? "the build takes the update" : "the build starts",
 "."
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "Findings appear in Validate before you approve. You can pause the build at any time." }),
-earlyAgreement ? coverageNote : null,
+earlyOpen ? coverageNote : null,
 launchChoices
 ]
 }

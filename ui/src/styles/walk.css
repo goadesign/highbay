@@ -55,17 +55,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: end;
+  min-inline-size: 0;
   gap: 6px 14px;
 }
 
 .walk-bar-end {
   margin-inline-start: auto;
-  justify-content: end;
-}
-
-.walk-bar-end .proposal-agreement-coverage {
-  flex-basis: 100%;
-  margin-block-end: var(--s1);
 }
 
 .walk-status {
