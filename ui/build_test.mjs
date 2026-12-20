@@ -11011,7 +11011,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const noTerminalQuestionTester = { ...terminalQuestionTester, handle: "tester-2", has_terminal: false };
   const serviceTitles = new Map([["billing", "Billing"], ["orders", "Orders"]]);
 
-  const { serverRoleAttentionByHandle } = bundleModule("src/domain/roles.ts");
+  const { canInspectTerminal, serverRoleAttentionByHandle } = bundleModule("src/domain/roles.ts");
+  assert.equal(canInspectTerminal({ ...crashedManagedBuilder, state: "ended" }), false,
+    "a finished Builder with no terminal offers Start in Activity instead of appearing in the switcher");
+  assert.equal(canInspectTerminal({ ...crashedManagedBuilder, state: "not_started" }), true,
+    "the switcher still offers the first launch for an assigned Builder");
+  assert.equal(canInspectTerminal(crashedManagedBuilder), true, "the switcher still offers error recovery");
   const twoSliceTarget = {
     ...failedAutoVerifyTarget,
     auto_verify_failure: undefined,

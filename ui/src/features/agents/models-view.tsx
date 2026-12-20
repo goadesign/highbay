@@ -56,23 +56,18 @@ function roleStatusLabel(
   if (instances.some((instance) => instance.availability === "unknown")) {
     return "Status unavailable";
   }
-  if (role === "guide") {
+  if (role !== "builder") {
     return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
   }
   const runningInstances = instances.filter((item) => agentIsRunning(item));
   if (runningInstances.length > 0) {
-    if (role === "builder" && runningInstances.length > 1) {
-      return `${runningInstances.length} running`;
-    }
-    if (runningInstances.some((item) => item.state === "starting")) {
+    if (runningInstances.length === 1 && runningInstances[0].state === "starting") {
       return "Starting…";
     }
-    return role === "builder" ? "1 running" : "Running";
+    return `${runningInstances.length} running`;
   }
-  if (instances.some((item) => item.state === "error")) {
-    return "Stopped with error";
-  }
-  return "Idle";
+  const stopped = instances.find((item) => item.state === "error") ?? instances.find((item) => item.state === "ended");
+  return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 
 // ModelsView edits role preferences immediately and offers explicit restart

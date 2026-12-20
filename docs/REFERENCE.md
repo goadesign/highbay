@@ -4778,6 +4778,10 @@ its time, step and checklist.
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
 | `progress` | Latest checklist reported via [`report_progress`](#report_progress) by the program now running for this role, while the role is `working`, or `waiting` between turns of the build assignment the checklist belongs to. A new program, including one started in the same terminal, starts without it. A report accepted while Highbay could not tell which program made it never appears here. Activity shows any other report as the role's **Last report**. |
 
+A role stays `ended` after Highbay removes its stopped terminal. Highbay reports
+`not_started` when it confirms the role has no session and has no record of
+an earlier one.
+
 ### `get_team_conversation`
 
 `GET /team/conversation` reads the project's Chorus team, channel,

@@ -40,11 +40,11 @@ export function canRestartErroredRole(
     (role.availability === "running" || role.availability === "stopped");
 }
 
-// canInspectTerminal keeps a role's live terminal or its recovery view reachable.
+// canInspectTerminal keeps a live terminal and existing first-start or error
+// recovery views reachable in the terminal switcher.
 export function canInspectTerminal(role: TeamRoleState): boolean {
-  return role.has_terminal || role.state === "ended" || role.state === "error" ||
-    role.state === "not_started" &&
-      (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
+  return role.has_terminal || canRestartErroredRole(role) ||
+    (role.state === "not_started" && canStartRoleSession(role));
 }
 
 // ServerRoleAttentionKind names every non-message role attention decision
@@ -491,7 +491,7 @@ export function describeRoleChip(
     return {
       role,
       title,
-      statusLabel: "Idle",
+      statusLabel: "Not started",
       detail: null,
       tone: "idle",
       isActive: false,
@@ -500,13 +500,11 @@ export function describeRoleChip(
     };
   }
   const attention = roleAttentionKind(roleState, roleAttention);
-  const idleArchitect = role === "guide" && attention === undefined &&
-    (roleState.state === "ended" || roleState.state === "error");
-  if (idleArchitect || roleState.state === "ended") {
+  if (roleState.state === "ended") {
     return {
       role,
       title,
-      statusLabel: idleArchitect ? "Idle" : "Stopped",
+      statusLabel: "Stopped",
       detail: null,
       tone: "idle",
       isActive: false,

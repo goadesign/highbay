@@ -194,6 +194,7 @@ export function QuickMessagePopover({
   startRole,
 }: QuickMessagePopoverProps) {
   const titleID = useId();
+  const shortcutID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -326,11 +327,12 @@ export function QuickMessagePopover({
         <Textarea
           ref={inputRef}
           aria-label="Quick message to agent"
+          aria-describedby={shortcutID}
           rows={3}
           value={words}
           readOnly={busy}
           disabled={disabled}
-          placeholder="Message the agents… (Enter to send, Shift+Enter for new line)"
+          placeholder="Write a message"
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -342,7 +344,7 @@ export function QuickMessagePopover({
         />
         {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
         <div className="quick-message-foot">
-          <span className="quick-message-hint">Enter to send · Esc to close</span>
+          <span id={shortcutID} className="quick-message-hint">Enter to send · Shift+Enter for a new line · Esc to close</span>
           <Button variant="primary" type="submit" disabled={!canSend}>
             {busy ? "Sending…" : "Send"}
           </Button>

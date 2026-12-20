@@ -2117,6 +2117,10 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `(${hasCodex}) && (${unchecked}) && !(${startArchitect})?.disabled && !!(${startArchitect})`)).timed_out) {
     throw new Error("Models must keep Codex selected and explain the unavailable options");
   }
+  const architectStatus = `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent`;
+  if (!await evaluate(tab, `${architectStatus} === "Not started"`)) {
+    throw new Error("Models called an Architect without a prior launch idle");
+  }
   if (!(await evaluate(tab, `(${architectPermissions})?.checked === true`))) {
     throw new Error("Models hid the saved choice when its launch options could not be read");
   }
@@ -2867,6 +2871,9 @@ async function checkManagedLaunchRefusal(tab, input) {
       ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
     throw new Error("The restart refusal did not follow the stopped Architect to Start in Models");
   }
+  if (!await evaluate(tab, `${modelsPanel}?.querySelector('[aria-label="Architect"] .model-status')?.textContent === "Stopped"`)) {
+    throw new Error("Models did not report the same confirmed stop as Activity");
+  }
   await captureBriefScreens(tab, input.capture_directory, "models-restart-refused");
   await setViewport(tab, 1440, 900);
   await changeArchitectPermissions(false);
@@ -2902,6 +2909,10 @@ async function checkManagedLaunchRefusal(tab, input) {
   if ((await until(tab, `(${activityStart})?.textContent.trim() === "Start"`)).timed_out) {
     throw new Error("Activity did not have a Start control for the stopped Architect");
   }
+  const activityStatus = await evaluate(tab, `(${activityRole}).querySelector(".activity-panel-state")?.textContent`);
+  if (!activityStatus?.includes("Last report") || (activityStatus.match(/Stopped/g) ?? []).length !== 1) {
+    throw new Error("Activity repeated the stop before the Architect’s last report: " + activityStatus);
+  }
   const toggleQuickMessage = async () => {
     const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
     await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
@@ -2913,6 +2924,26 @@ async function checkManagedLaunchRefusal(tab, input) {
   }
   if (!await evaluate(tab, `(${activityStart})?.getClientRects().length > 0 && !(${activityRefusal})`)) {
     throw new Error("Quick message and the visible Activity row both reported the delivery refusal");
+  }
+  if (!await evaluate(tab, `(() => {
+    const input = document.querySelector(".quick-message-popover textarea");
+    const hint = document.getElementById(input?.getAttribute("aria-describedby"));
+    return input?.placeholder === "Write a message" &&
+      hint?.textContent === "Enter to send · Shift+Enter for a new line · Esc to close";
+  })()`)) {
+    throw new Error("Quick message did not keep all shortcuts in one editor hint");
+  }
+  await setViewport(tab, 320, 844, true);
+  if (!await evaluate(tab, `(() => {
+    const foot = document.querySelector(".quick-message-foot");
+    const hint = foot.querySelector(".quick-message-hint");
+    const send = foot.querySelector('button[type="submit"]');
+    const text = hint.getBoundingClientRect();
+    const button = send.getBoundingClientRect();
+    return hint.scrollWidth <= hint.clientWidth && text.right <= button.left &&
+      Math.abs((text.top + text.bottom) / 2 - (button.top + button.bottom) / 2) <= 1;
+  })()`)) {
+    throw new Error("The Quick message shortcut hint pushed Send out of its row on a small phone");
   }
   await captureBriefScreens(tab, input.capture_directory, "quick-message-start-refused");
   await setViewport(tab, 1440, 900);

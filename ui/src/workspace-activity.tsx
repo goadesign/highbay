@@ -10,7 +10,7 @@ import {
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
 import {
-  canInspectTerminal, canStartRoleSession, firstTurnWithoutTools, formatSenderName,
+  canStartRoleSession, describeRoleChip, firstTurnWithoutTools, formatSenderName,
   isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
@@ -395,11 +395,8 @@ function describeAgent(
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
-  const stopped = state.type === "stopped";
   const roleKind = role.role;
-  const canOpen = roleKind === "test_repair" ? role.has_terminal
-    : canInspectTerminal(role) && (!stopped || role.has_terminal);
-  const terminal: ActivityPanelAction & { id: string } | undefined = canOpen ? {
+  const terminal: ActivityPanelAction & { id: string } | undefined = role.has_terminal ? {
     id: "terminal", label: "Open terminal", disabled,
     onClick: (event) => agents.openTerminal(role, event.currentTarget),
   } : undefined;
@@ -429,7 +426,9 @@ function describeAgent(
   // A saved report shown as history names its own time and step.
   const history = agentReportHistoryLine(state, subject, props.changes, serviceTitles);
   const detail = state.type === "stopped"
-    ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
+    ? state.value.reason === "before_open" && role.state === "ended"
+      ? "Stopped before opening your request"
+      : describeRoleChip(role, roleKind, props.changes).statusLabel
     : state.type === "idle" ? "Finished"
     : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, false, props.changes, serviceTitles)
     : {

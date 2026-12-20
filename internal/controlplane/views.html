@@ -10862,6 +10862,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .quick-message-busy,
   .quick-message-hint {
+    flex: 1 1 140px;
     margin: 0;
     color: var(--muted);
     font-size: 12px;
@@ -37492,7 +37493,7 @@ function canRestartErroredRole(role) {
 return role.state === "error" && isConfigurableAgentRole(role.role) && (role.availability === "running" || role.availability === "stopped");
 }
 function canInspectTerminal(role) {
-return role.has_terminal || role.state === "ended" || role.state === "error" || role.state === "not_started" && (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
+return role.has_terminal || canRestartErroredRole(role) || role.state === "not_started" && canStartRoleSession(role);
 }
 function serverRoleAttentionByHandle(waiting, settledWorkerHandles) {
 let map2 = /* @__PURE__ */ new Map();
@@ -37710,19 +37711,19 @@ if (roleState === void 0 || roleState.state === "not_started")
 return {
 role,
 title,
-statusLabel: "Idle",
+statusLabel: "Not started",
 detail: null,
 tone: "idle",
 isActive: !1,
 needsAttention: !1,
 hasTerminal: !1
 };
-let attention = roleAttentionKind(roleState, roleAttention), idleArchitect = role === "guide" && attention === void 0 && (roleState.state === "ended" || roleState.state === "error");
-if (idleArchitect || roleState.state === "ended")
+let attention = roleAttentionKind(roleState, roleAttention);
+if (roleState.state === "ended")
 return {
 role,
 title,
-statusLabel: idleArchitect ? "Idle" : "Stopped",
+statusLabel: "Stopped",
 detail: null,
 tone: "idle",
 isActive: !1,
@@ -37846,7 +37847,7 @@ count: position === 0 ? void 0 : "".concat(position, " of ").concat(steps.length
 function agentReportHistoryLine(state, scope, changes = [], services) {
 if (state.type === "reported") return agentReportLine(state.value.last_report, scope, changes, services);
 if (!(state.type !== "stopped" || state.value.last_report.type === "none"))
-return "Stopped \xB7 ".concat(agentReportLine(state.value.last_report.value, scope, changes, services));
+return agentReportLine(state.value.last_report.value, scope, changes, services);
 }
 function agentReportLine(report, scope, changes = [], services) {
 return "".concat(agentReportLabel(report, scope, changes, services), " \xB7 ").concat(agentReportStepLine(report));
@@ -116043,7 +116044,7 @@ hasTerminal && showEscapeHint ? /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("
 dockControls?.resize
 ] }) : null;
 if (!hasTerminal) {
-let isUnknown = roleState?.state === "unknown", canStart = roleState === void 0 || roleState.state === "not_started" || roleState.state === "ended" || roleState.state === "error", shouldOfferManualStart = canStart && onRestart !== void 0 && (role === "guide" || roleState?.state === "error" || roleState?.assignment === "unread" || roleState?.assignment === "nothing_owed");
+let isUnknown = roleState?.state === "unknown", canStart = roleState === void 0 || roleState.state === "not_started" || roleState.state === "ended" || roleState.state === "error", shouldOfferManualStart = canStart && onRestart !== void 0 && (role === "guide" || roleState?.state === "error" || roleState?.assignment === "unread" || roleState?.assignment === "nothing_owed"), architectTerminalMessage = roleState?.state === "ended" ? "The Architect\u2019s terminal stopped." : "Architect has no terminal yet.";
 return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(
 "div",
 {
@@ -116054,7 +116055,7 @@ className: "highbay-terminal-empty",
 children: [
 header,
 !showPaneLabel && toolbarError !== void 0 && toolbarError !== null ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { role: "alert", children: toolbarError }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "highbay-muted", children: isUnknown ? "Status is currently unavailable for ".concat(ROLE_TITLES[role], ".") : canStart ? role === "test_repair" ? "Test repair starts from Discover when baseline tests fail." : role === "legacy_cleanup" ? "Legacy cleanup starts from Discover after a migration lands." : role === "guide" ? "Architect has no terminal yet." : shouldOfferManualStart && roleState?.state === "not_started" ? "".concat(ROLE_TITLES[role], " is assigned and ready to start.") : shouldOfferManualStart ? "".concat(ROLE_TITLES[role], " stopped before finishing its current assignment.") : "".concat(ROLE_TITLES[role], " starts automatically when a build needs it.") : "".concat(ROLE_TITLES[role], " is connected from your editor session.") }),
+/* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "highbay-muted", children: isUnknown ? "Status is currently unavailable for ".concat(ROLE_TITLES[role], ".") : canStart ? role === "test_repair" ? "Test repair starts from Discover when baseline tests fail." : role === "legacy_cleanup" ? "Legacy cleanup starts from Discover after a migration lands." : role === "guide" ? architectTerminalMessage : shouldOfferManualStart && roleState?.state === "not_started" ? "".concat(ROLE_TITLES[role], " is assigned and ready to start.") : shouldOfferManualStart ? "".concat(ROLE_TITLES[role], " stopped before finishing its current assignment.") : "".concat(ROLE_TITLES[role], " starts automatically when a build needs it.") : "".concat(ROLE_TITLES[role], " is connected from your editor session.") }),
 shouldOfferManualStart && onRestart !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
@@ -121604,7 +121605,10 @@ children: restart
 }
 ) : null
 ] }),
-lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { className: "build-detail-note", children: lastReport }),
+lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
+state.type === "stopped" ? "Stopped \xB7 " : null,
+lastReport
+] }),
 steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
 steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working }),
 state.type === "stopped" || !role?.has_terminal || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
@@ -123665,7 +123669,7 @@ onSend,
 onOpenChannel,
 startRole
 }) {
-let titleID = (0, import_react46.useId)(), inputRef = (0, import_react46.useRef)(null), onCloseRef = (0, import_react46.useRef)(onClose);
+let titleID = (0, import_react46.useId)(), shortcutID = (0, import_react46.useId)(), inputRef = (0, import_react46.useRef)(null), onCloseRef = (0, import_react46.useRef)(onClose);
 onCloseRef.current = onClose;
 let wasBusyRef = (0, import_react46.useRef)(busy), builders = roles.filter((role) => role.role === "builder"), tester = roles.find((role) => role.role === "test_writer"), suggestions = contextualQuickPrompts(stage, working.size > 0), canSend = !busy && !disabled && words.trim() !== "";
 if ((0, import_react46.useEffect)(() => {
@@ -123754,11 +123758,12 @@ Textarea,
 {
 ref: inputRef,
 "aria-label": "Quick message to agent",
+"aria-describedby": shortcutID,
 rows: 3,
 value: words,
 readOnly: busy,
 disabled,
-placeholder: "Message the agents\u2026 (Enter to send, Shift+Enter for new line)",
+placeholder: "Write a message",
 onChange: (event) => onWords(event.currentTarget.value),
 onKeyDown: (event) => {
 event.nativeEvent.isComposing || event.key === "Enter" && !event.shiftKey && canSend && (event.preventDefault(), onSend());
@@ -123767,7 +123772,7 @@ event.nativeEvent.isComposing || event.key === "Enter" && !event.shiftKey && can
 ),
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)("div", { className: "quick-message-foot", children: [
-/* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { className: "quick-message-hint", children: "Enter to send \xB7 Esc to close" }),
+/* @__PURE__ */ (0, import_jsx_runtime71.jsx)("span", { id: shortcutID, className: "quick-message-hint", children: "Enter to send \xB7 Shift+Enter for a new line \xB7 Esc to close" }),
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(Button, { variant: "primary", type: "submit", disabled: !canSend, children: busy ? "Sending\u2026" : "Send" })
 ] })
 ]
@@ -124280,10 +124285,13 @@ return client === void 0 ? "Your attached session" : "Your ".concat(client, " se
 }
 if (instances.some((instance) => instance.availability === "unknown"))
 return "Status unavailable";
-if (role === "guide")
+if (role !== "builder")
 return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
 let runningInstances = instances.filter((item) => agentIsRunning(item));
-return runningInstances.length > 0 ? role === "builder" && runningInstances.length > 1 ? "".concat(runningInstances.length, " running") : runningInstances.some((item) => item.state === "starting") ? "Starting\u2026" : role === "builder" ? "1 running" : "Running" : instances.some((item) => item.state === "error") ? "Stopped with error" : "Idle";
+if (runningInstances.length > 0)
+return runningInstances.length === 1 && runningInstances[0].state === "starting" ? "Starting\u2026" : "".concat(runningInstances.length, " running");
+let stopped = instances.find((item) => item.state === "error") ?? instances.find((item) => item.state === "ended");
+return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
 }
 function ModelsView({
 team,
@@ -126823,7 +126831,7 @@ return { id: "verification:" + subject.value.run_id, title: "Verification" };
 }
 }
 function describeAgent(props, subject, role, work, latest) {
-let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, stopped = state.type === "stopped", roleKind = role.role, terminal = (roleKind === "test_repair" ? role.has_terminal : canInspectTerminal(role) && (!stopped || role.has_terminal)) ? {
+let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? {
 id: "terminal",
 label: "Open terminal",
 disabled,
@@ -126840,7 +126848,7 @@ id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || agents.state.restartRole,
 onClick: () => void agents.restartTerminal(role)
-} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped" : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
+} : void 0, history = agentReportHistoryLine(state, subject, props.changes, serviceTitles), detail = state.type === "stopped" ? state.value.reason === "before_open" && role.state === "ended" ? "Stopped before opening your request" : describeRoleChip(role, roleKind, props.changes).statusLabel : state.type === "idle" ? "Finished" : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !1, props.changes, serviceTitles) : {
 starting: "Starting\u2026",
 waiting_to_open: "Waiting to open your request",
 reading: "Reading your request",
