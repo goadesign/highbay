@@ -3874,12 +3874,44 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     workspaceAdoption: { ...reviewAdoption, next_action: "send_request" },
   };
   assert.match(renderToStaticMarkup(WorkspaceBriefStage(kept)), /2 boundary exceptions kept/);
+  const needsRenewedReview = WorkspaceBriefStage({
+    ...kept,
+    workspaceAdoption: reviewAdoption,
+    brief: {
+      ...kept.brief, action: "start", architect_read_at: "2026-01-01T00:00:00Z",
+      delivery: { ...kept.brief.delivery, service: briefStageProps.brief.delivery.service, kept_service_imports: 1 },
+    },
+    team: { ...kept.team, roles: [{ role: "guide", availability: "stopped" }] },
+  });
+  const renewedReviewHtml = renderToStaticMarkup(needsRenewedReview);
+  assert.match(renewedReviewHtml, />Keep existing exceptions</);
+  assert.match(renewedReviewHtml, /Review the exceptions found this time before continuing the saved request\./);
+  assert.doesNotMatch(renewedReviewHtml, /Keep and start design|Design your request now|Fix imports first|Open Models/);
+  needsRenewedReview.props.importReview.props.onChoose("leave_as_is");
+  assert.deepEqual(startedPayloads.pop(), [
+    "chg-feature", migrationCommit, briefStageProps.brief.delivery.service, "leave_as_is", reviewAdoption.baseline.op_id,
+  ]);
+  const openModels = () => {};
+  const reopenedStage = WorkspaceBriefStage({
+    ...kept, brief: {
+      ...kept.brief, architect_read_at: "2026-01-01T00:00:00Z",
+      delivery: { ...needsRenewedReview.props.brief.delivery, kept_service_imports: reviewAdoption.service_imports.total },
+    },
+    team: needsRenewedReview.props.team,
+    onOpenModels: openModels,
+  });
+  assert.equal(reopenedStage.props.onOpenModels, openModels);
+  const renewedReopened = renderToStaticMarkup(reopenedStage);
+  assert.match(renewedReopened, /Your request[\s\S]*The Architect read this request\. Start the Architect to continue\./);
+  assert.match(renewedReopened, /2 boundary exceptions kept at last review/);
+  assert.match(renewedReopened, />Open Models<\/button>/);
+  assert.doesNotMatch(renewedReopened, /Keep existing exceptions|Designing your request/);
   // The first proposal replaces repository setup. The saved request still shows the original decision.
   const reopened = renderToStaticMarkup(WorkspaceBriefStage({
     ...kept, workspaceAdoption: undefined,
     designAddress: { kind: "change", id: kept.brief.change_id, proposal: { revision: 1 } },
   }));
-  assert.match(reopened, /2 boundary exceptions kept at start/);
+  assert.match(reopened, /2 boundary exceptions kept at last review/);
   const held = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
     brief: { ...briefStageProps.brief, action: "none", delivery: { ...briefStageProps.brief.delivery, commit: migrationCommit } },

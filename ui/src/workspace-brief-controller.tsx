@@ -246,6 +246,8 @@ export function createBriefController(host: BriefControllerHost) {
       ? `Request saved for commit ${short}.`
       : strategy === "migrate_first"
       ? `Started migration for commit ${short}. Your request stays queued.`
+      : importCheckOpID !== undefined && result.result.delivery?.state === "sent"
+      ? "Service boundary exceptions confirmed."
       : `Started design for commit ${short}.`);
     host.onBriefUpdated(result.result);
     void host.refresh();
@@ -304,7 +306,8 @@ export function createBriefController(host: BriefControllerHost) {
         startNotice={startNotice}
         submitHint={submitHint}
         reviewActions={review === undefined ? undefined : (inactive) => (
-          <ServiceBoundaryReview review={review} disabled={inactive} outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
+          <ServiceBoundaryReview review={review} continuingRequest={false} disabled={inactive}
+            outputOpen={host.adoption.isOutputOpen(review.baseline.op_id)}
             request={host.request} onOpenOutput={host.adoption.openOutput}
             openFile={host.adoption.openImportPath(review.baseline.op_id)}
             onOpenFile={host.adoption.openImportFile} onCloseFile={host.adoption.closeEvidence}

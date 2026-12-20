@@ -419,11 +419,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
     const trialMatchesRun = companionState.trialCommit === run.candidate_commit;
-    const trialChecking = Boolean(
-      target?.id === run.target_id &&
+    const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
-      latestRun?.state === "running",
-    );
+      latestRun?.state === "running";
     const liveTrial: VerdictLiveTrial | undefined = completed === undefined || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
@@ -975,6 +973,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
+        onOpenModels={agents.openModels}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
