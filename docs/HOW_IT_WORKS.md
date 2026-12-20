@@ -394,9 +394,11 @@ If the question changed, you can read and copy your original words.
 
 The Skeptic independently checks the evaluated design for missed outcomes,
 failure modes, trust boundaries, and choices that need an answer. The
-**Independent review** summary card reports the review status and opens the
-full findings in **Open review record**. If the Skeptic finds a defect, the
-Architect repairs it and the Skeptic checks the repair on the current proposal.
+**Independent review** summary card reports the review status. Once findings
+are recorded, select the count in the proposal header or focused question,
+such as **1 review finding**, to read them beside the proposal. If the Skeptic
+finds a defect, the Architect repairs it and the Skeptic checks the repair on
+the current proposal.
 You can agree early while the review runs if all other checks pass. A filed
 defect still prevents you from agreeing. When the Skeptic identifies a choice
 only you can make, the Architect links a question for you to answer. After Highbay
