@@ -4639,7 +4639,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-design-diagram-stage g[class~=group]:not([class~=sequence-band]) > rect {
     stroke: var(--border-strong);
   }
-  .ui-design-diagram-stage [class~=mdl-viewer]:focus-visible {
+  .ui-design-diagram-stage [class~=mdl-viewer]:focus-visible,
+  .ui-diagram-scroll:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
@@ -4933,8 +4934,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 600px) {
     .ui-design-diagram[data-maximized=true] {
-      inset: 8px;
-      padding: var(--s3);
+      inset: 8px 0;
+      padding: var(--s3) var(--s2);
     }
     .ui-diagram-head {
       gap: var(--s1) var(--s2);
@@ -91211,6 +91212,9 @@ onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime34.jsx)
 );
 }
 
+function sameDiagramViewport(left, right) {
+return left.prevWidth === right.prevWidth && left.prevHeight === right.prevHeight && left.curScale === right.curScale && left.curTx === right.curTx && left.curTy === right.curTy && left.curScrollLeft === right.curScrollLeft && left.curScrollTop === right.curScrollTop;
+}
 function clampScroll(value, max2) {
 return max2 <= 0 ? 0 : Math.min(max2, Math.max(0, Math.round(value)));
 }
@@ -91228,6 +91232,21 @@ pixels > 0 && (smallest = Math.min(smallest, pixels));
 }
 return smallest;
 }
+function sequenceStart(drawing) {
+let row = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
+if (!(row instanceof SVGGraphicsElement)) return;
+let { x: x2, width } = row.getBBox(), exchange = { x: x2, width }, drawingToScreen = drawing.getScreenCTM(), prefix = row.id.match(/^g\d+-/)?.[0];
+if (prefix === void 0 || drawingToScreen === null || drawingToScreen.a <= 0) return exchange;
+let left = x2, right = x2 + width;
+for (let key of [row.getAttribute("data-from"), row.getAttribute("data-to")]) {
+if (key === null) continue;
+let name = drawing.querySelector("#".concat(CSS.escape(prefix + key), ' text[data-field="name"]'));
+if (name === null) continue;
+let bounds = name.getBoundingClientRect();
+left = Math.min(left, (bounds.left - drawingToScreen.e) / drawingToScreen.a), right = Math.max(right, (bounds.right - drawingToScreen.e) / drawingToScreen.a);
+}
+return { ...exchange, participants: { x: left, width: right - left } };
+}
 function readingZoomAnchor(stage, insetRight, startsSequence) {
 let selection = stage.querySelector("g.node.selected, g.edge.mdl-selected, g.sequence-note.mdl-selected"), target = (selection?.querySelector('text[data-field="label"]') ?? selection)?.getBoundingClientRect();
 if (target === void 0 && startsSequence) {
@@ -91242,7 +91261,7 @@ let frame = stage.getBoundingClientRect(), x2 = target.left + target.width / 2 -
 return x2 >= 0 && x2 <= stage.clientWidth - insetRight && y2 >= 0 && y2 <= stage.clientHeight ? { x: x2, y: y2, source: "reading" } : void 0;
 }
 function computeDiagramFit(params) {
-let { box, width, height, sequence, fitWhole = !1, insetRight = 0 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2 + insetRight / 2, canvasWidth - width);
+let { box, width, height, sequence, fitWhole = !1, insetRight = 0, sequenceStart: sequenceStart2 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, participants = sequenceStart2?.participants, start = participants !== void 0 && participants.width * scale + 8 <= fitWidth ? participants : sequenceStart2, startX = sequence ? start === void 0 ? 0 : tx + (start.x + start.width / 2) * scale - fitWidth / 2 : width < 640 ? 0 : (canvasWidth - width) / 2 + insetRight / 2, scrollLeft = scrollX ? clampScroll(startX, canvasWidth - width) : 0;
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop: 0 };
 }
 function computeResizedDiagramState(params) {
@@ -91261,10 +91280,22 @@ sequence,
 fitWhole,
 userZoomed,
 hasPanned,
-insetRight = 0
+insetRight = 0,
+sequenceStart: sequenceStart2
 } = params;
-if (!userZoomed && !hasPanned)
-return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight });
+if (!userZoomed && !hasPanned) {
+let original = sequence ? computeDiagramFit({
+box,
+width: prevWidth,
+height: prevHeight,
+sequence,
+fitWhole,
+insetRight,
+sequenceStart: sequenceStart2
+}) : void 0;
+if (original === void 0 || Math.abs(curScrollLeft - original.scrollLeft) <= 1 && Math.abs(curScrollTop - original.scrollTop) <= 1)
+return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight, sequenceStart: sequenceStart2 });
+}
 let padding = Math.min(36, width / 4, height / 4), scale = curScale, scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, visTx = curTx - curScrollLeft, visTy = curTy - curScrollTop, nextVisTx = width / 2 - (prevWidth / 2 - visTx), nextVisTy = height / 2 - (prevHeight / 2 - visTy), tx = scrollX ? padding - box.x * scale : width / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, scrollLeft = scrollX ? clampScroll(tx - nextVisTx, canvasWidth - width) : 0, scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
@@ -91287,6 +91318,101 @@ insetRight = 0
 if (Math.abs(scale - curScale) < 1e-6) return;
 let scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, visTx = curTx - curScrollLeft, visTy = curTy - curScrollTop, centeredVisTx = (width - insetRight) / 2 - (box.x + box.width / 2) * scale, centeredVisTy = height / 2 - (box.y + box.height / 2) * scale, preserveView = hasPanned || anchor2 !== void 0 || curScrollLeft > 0 || curScrollTop > 0, pivotX = anchor2?.x ?? (width - insetRight) / 2, pivotY = anchor2?.y ?? height / 2, nextVisTx = preserveView ? pivotX - (pivotX - visTx) / curScale * scale : centeredVisTx, nextVisTy = preserveView ? pivotY - (pivotY - visTy) / curScale * scale : sequence ? padding - box.y * scale : centeredVisTy, left = padding - box.x * scale, top = padding - box.y * scale, reading = anchor2?.source === "reading", tx = scrollX ? left : reading ? clampFittedOffset(nextVisTx, left, width - insetRight - padding - (box.x + box.width) * scale) : centeredVisTx, ty = scrollY ? top : reading ? clampFittedOffset(nextVisTy, top, height - padding - (box.y + box.height) * scale) : centeredVisTy, scrollLeft = scrollX ? clampScroll(tx - nextVisTx, canvasWidth - width) : 0, scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
+}
+function readDiagramCanvas(stage) {
+let svg = stage.querySelector("svg"), drawing = svg?.querySelector("g.zoom");
+if (!(svg instanceof SVGSVGElement) || !(drawing instanceof SVGGraphicsElement)) return;
+let box;
+try {
+box = drawing.getBBox();
+} catch {
+return;
+}
+let width = stage.clientWidth, height = stage.clientHeight;
+if (!(box.width <= 0 || box.height <= 0 || width <= 0 || height <= 0))
+return { svg, drawing, box, width, height };
+}
+function applyDiagramLayout(stage, scroller, svg, drawing, layout) {
+drawing.setAttribute("transform", "translate(".concat(layout.tx, ", ").concat(layout.ty, ") scale(").concat(layout.scale, ")")), svg.setAttribute("width", String(layout.canvasWidth)), svg.setAttribute("height", String(layout.canvasHeight)), layout.scrollX ? (stage.dataset.scrollX = "true", stage.style.setProperty("--diagram-scroll-width", "".concat(layout.canvasWidth, "px"))) : (delete stage.dataset.scrollX, stage.style.removeProperty("--diagram-scroll-width")), layout.scrollY ? (stage.dataset.scrollY = "true", stage.style.setProperty("--diagram-scroll-height", "".concat(layout.canvasHeight, "px"))) : (delete stage.dataset.scrollY, stage.style.removeProperty("--diagram-scroll-height")), scroller !== null && (stage.dataset.diagramPresentation === "sequence" && (layout.scrollX || layout.scrollY ? scroller.tabIndex = 0 : scroller.removeAttribute("tabindex")), scroller.scrollLeft = layout.scrollLeft, scroller.scrollTop = layout.scrollTop);
+}
+function readCurrentTransform(drawing) {
+let raw = drawing.getAttribute("transform") ?? "", scaleMatch = raw.match(/scale\(([^)]+)\)/), transMatch = raw.match(/translate\(([^,]+),\s*([^)]+)\)/);
+return {
+curScale: scaleMatch !== null && Number.parseFloat(scaleMatch[1]) || 1,
+curTx: transMatch !== null && Number.parseFloat(transMatch[1]) || 0,
+curTy: transMatch !== null && Number.parseFloat(transMatch[2]) || 0
+};
+}
+function readDiagramViewport(stage, scroller) {
+let canvas = readDiagramCanvas(stage);
+if (canvas !== void 0)
+return {
+...readCurrentTransform(canvas.drawing),
+prevWidth: canvas.width,
+prevHeight: canvas.height,
+curScrollLeft: scroller?.scrollLeft ?? 0,
+curScrollTop: scroller?.scrollTop ?? 0
+};
+}
+function fitDiagramCentered(stage, scroller, diagram, options) {
+let canvas = readDiagramCanvas(stage);
+if (canvas === void 0) {
+diagram.fit();
+return;
+}
+let layout = computeDiagramFit({
+box: canvas.box,
+width: canvas.width,
+height: canvas.height,
+sequence: options.sequence,
+fitWhole: options.fitWhole,
+insetRight: options.insetRight,
+sequenceStart: options.sequence && !options.fitWhole ? sequenceStart(canvas.drawing) : void 0
+});
+applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
+}
+function refitDiagramOnResize(stage, scroller, options) {
+let canvas = readDiagramCanvas(stage);
+if (canvas === void 0) return;
+let before = options.before ?? {
+...readCurrentTransform(canvas.drawing),
+prevWidth: options.prevWidth,
+prevHeight: options.prevHeight,
+curScrollLeft: scroller?.scrollLeft ?? 0,
+curScrollTop: scroller?.scrollTop ?? 0
+}, layout = computeResizedDiagramState({
+...before,
+box: canvas.box,
+width: canvas.width,
+height: canvas.height,
+sequence: options.sequence,
+fitWhole: options.fitWhole,
+userZoomed: options.userZoomed,
+hasPanned: options.hasPanned,
+insetRight: options.insetRight,
+sequenceStart: options.sequence && !options.fitWhole ? sequenceStart(canvas.drawing) : void 0
+});
+applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
+}
+function zoomDiagramCentered(stage, scroller, factor, hasPanned, sequence, anchor2, insetRight = 0) {
+let canvas = readDiagramCanvas(stage);
+if (canvas === void 0) return !1;
+let { svg, drawing, box, width, height } = canvas, { curScale, curTx, curTy } = readCurrentTransform(drawing), layout = computeCenteredZoomLayout({
+box,
+width,
+height,
+curScale,
+curTx,
+curTy,
+curScrollLeft: scroller?.scrollLeft ?? 0,
+curScrollTop: scroller?.scrollTop ?? 0,
+factor,
+hasPanned,
+sequence,
+anchor: anchor2,
+insetRight
+});
+return layout === void 0 ? !1 : (applyDiagramLayout(stage, scroller, svg, drawing, layout), !0);
 }
 
 var import_jsx_runtime35 = __toESM(require_jsx_runtime()), import_react17 = __toESM(require_react());
@@ -91331,7 +91457,7 @@ exportAgreed,
 overlayOpen = !1,
 ...props
 }) {
-let figure = (0, import_react16.useRef)(null), host = (0, import_react16.useRef)(null), scroller = (0, import_react16.useRef)(null), viewer = (0, import_react16.useRef)(null), cardSlot = (0, import_react16.useRef)(null), backdrop = (0, import_react16.useRef)(null), maximizeButton = (0, import_react16.useRef)(null), panned = (0, import_react16.useRef)(!1), userZoomed = (0, import_react16.useRef)(!1), [fullDetails, setFullDetails] = (0, import_react16.useState)(!0), [maximized, setMaximized] = (0, import_react16.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react16.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react16.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react16.useState)(!1), [exporting, setExporting] = (0, import_react16.useState)(!1), [resetting, setResetting] = (0, import_react16.useState)(!1), [exportError, setExportError] = (0, import_react16.useState)(null), [previewKey, setPreviewKey] = (0, import_react16.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react16.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0;
+let figure = (0, import_react16.useRef)(null), host = (0, import_react16.useRef)(null), scroller = (0, import_react16.useRef)(null), viewer = (0, import_react16.useRef)(null), cardSlot = (0, import_react16.useRef)(null), backdrop = (0, import_react16.useRef)(null), maximizeButton = (0, import_react16.useRef)(null), panned = (0, import_react16.useRef)(!1), userZoomed = (0, import_react16.useRef)(!1), sequenceFitWhole = (0, import_react16.useRef)(!1), sequenceView = (0, import_react16.useRef)({}), resizeViewport = (0, import_react16.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react16.useState)(!0), [maximized, setMaximized] = (0, import_react16.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react16.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react16.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react16.useState)(!1), [exporting, setExporting] = (0, import_react16.useState)(!1), [resetting, setResetting] = (0, import_react16.useState)(!1), [exportError, setExportError] = (0, import_react16.useState)(null), [previewKey, setPreviewKey] = (0, import_react16.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react16.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0;
 useClientLayoutEffect(() => {
 if (!overlayOpen) {
 setPaneInsetRight(0);
@@ -91347,13 +91473,24 @@ setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRe
 };
 return measure(), window.addEventListener("resize", measure), () => window.removeEventListener("resize", measure);
 }, [overlayOpen]);
-let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, compact = !arrangement?.editing && (effectiveEmbedded || !fullDetails), fitWhole = !effectiveEmbedded, readableLabelSize = effectiveEmbedded ? READABLE_TEXT_FLOOR : READABLE_LABEL_SIZE, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react16.useMemo)(
+let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, embeddedSpatial = !sequence && effectiveEmbedded, compact = !sequence && !arrangement?.editing && (embeddedSpatial || !fullDetails), fitWhole = !sequence && !embeddedSpatial, readableLabelSize = embeddedSpatial ? READABLE_TEXT_FLOOR : READABLE_LABEL_SIZE, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react16.useMemo)(
 () => sequence ? void 0 : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
 [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
 ), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react16.useRef)(cardDetails);
 useClientLayoutEffect(() => {
 cardDetails !== void 0 && (lastCardDetails.current = cardDetails);
-}, [cardDetails]), (0, import_react16.useEffect)(() => {
+}, [cardDetails]);
+let changeMaximized = (0, import_react16.useCallback)((next) => {
+let stage = host.current;
+if (sequence && stage !== null) {
+let position = readDiagramViewport(stage, scroller.current), { inline: inline3, expanded } = sequenceView.current;
+sequenceView.current = next ? { inline: position, pending: position } : {
+pending: position !== void 0 && expanded !== void 0 && sameDiagramViewport(position, expanded) ? inline3 : position
+};
+}
+setMaximized(next), embedded && !sequence && setReady(!1), next || window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 }));
+}, [embedded, sequence]);
+(0, import_react16.useEffect)(() => {
 if (!maximized) return;
 let focusFrame = window.requestAnimationFrame(() => {
 figure.current !== null && !figure.current.contains(document.activeElement) && maximizeButton.current?.focus({ preventScroll: !0 });
@@ -91369,17 +91506,21 @@ let first = focusables[0], last = focusables[focusables.length - 1], active = do
 event.shiftKey ? (active === first || !root.contains(active)) && (event.preventDefault(), last.focus({ preventScroll: !0 })) : (active === last || !root.contains(active)) && (event.preventDefault(), first.focus({ preventScroll: !0 }));
 return;
 }
-event.defaultPrevented || event.key !== "Escape" || hasSelection || (event.preventDefault(), setMaximized(!1), embedded && !sequence && setReady(!1), window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 })));
+event.defaultPrevented || event.key !== "Escape" || hasSelection || (event.preventDefault(), changeMaximized(!1));
 };
 return document.addEventListener("keydown", onKeyDown), () => {
 window.cancelAnimationFrame(focusFrame), document.removeEventListener("keydown", onKeyDown);
 };
-}, [maximized, hasSelection, embedded, sequence]), useClientLayoutEffect(() => {
+}, [maximized, hasSelection, changeMaximized]), useClientLayoutEffect(() => {
 if (!ready) return;
+if (sequence) {
+resizeViewport.current?.();
+return;
+}
 let stage = host.current, diagram = viewer.current;
 stage === null || diagram === null || (panned.current = !1, userZoomed.current = !1, fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, [maximized, ready, sequence, compact, effectiveEmbedded]), useClientLayoutEffect(() => {
-if (!ready || panned.current || userZoomed.current) return;
+if (!ready || sequence || panned.current || userZoomed.current) return;
 let stage = host.current, diagram = viewer.current;
 stage === null || diagram === null || (fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, [viewportInsetRight, ready, sequence, compact, effectiveEmbedded]);
@@ -91393,7 +91534,7 @@ panned.current,
 sequence,
 anchor2,
 viewportInsetRight
-) ? !1 : (userZoomed.current = !0, setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight), !0);
+) ? !1 : (userZoomed.current = !0, sequenceFitWhole.current = !1, setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight), !0);
 }, [sequence, readableLabelSize, effectiveEmbedded, viewportInsetRight]), zoomToReadLabels = () => {
 let stage = host.current;
 if (stage === null) return;
@@ -91413,7 +91554,7 @@ dragOrigin !== null && Math.hypot(event.clientX - dragOrigin.x, event.clientY - 
 dragOrigin = null;
 }, applyWhole = () => {
 let diagram = viewer.current;
-diagram !== null && (panned.current = !1, userZoomed.current = !1, fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !0, insetRight: viewportInsetRight }), setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
+diagram !== null && (panned.current = !1, userZoomed.current = !1, sequenceFitWhole.current = sequence, fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !0, insetRight: viewportInsetRight }), setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, onClickCapture = (event) => {
 if (!(event.target instanceof Element)) return;
 let button = event.target.closest(".mdl-zoom-in, .mdl-zoom-out, .mdl-zoom-whole");
@@ -91445,38 +91586,45 @@ let box = drawing.getBBox();
 box.height > 0 && box.width > 0 && (stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence && stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 0.75), "px")));
 } catch {
 }
-fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole, insetRight: viewportInsetRight }), setReady(!0);
+fitDiagramCentered(stage, scroller.current, diagram, {
+sequence,
+fitWhole: sequence ? sequenceFitWhole.current : fitWhole,
+insetRight: viewportInsetRight
+}), setReady(!0);
 }
-setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }
 }, observer = new MutationObserver(measure);
 return observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] }), measure(), () => observer.disconnect();
-}, [fitWhole, sequence, snapshot.model_json, effectiveEmbedded, compact, readableLabelSize]), (0, import_react16.useEffect)(() => {
+}, [fitWhole, sequence, snapshot.model_json, compact, readableLabelSize]), (0, import_react16.useEffect)(() => {
 if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
 let lastWidth = stage.clientWidth, lastHeight = stage.clientHeight, frame = 0, handleResize = () => {
-let width = stage.clientWidth, height = stage.clientHeight;
-if (width <= 0 || height <= 0 || Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
+let width = stage.clientWidth, height = stage.clientHeight, view = sequenceView.current;
+if (width <= 0 || height <= 0 || view.pending === void 0 && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
 let prevWidth = lastWidth, prevHeight = lastHeight;
 lastWidth = width, lastHeight = height, refitDiagramOnResize(stage, scroller.current, {
 prevWidth,
 prevHeight,
 sequence,
-fitWhole,
+fitWhole: sequence ? sequenceFitWhole.current : fitWhole,
 userZoomed: userZoomed.current,
 hasPanned: panned.current,
-insetRight: viewportInsetRight
-}), setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+insetRight: viewportInsetRight,
+before: view.pending
+}), view.pending !== void 0 && view.inline !== void 0 && (view.expanded = readDiagramViewport(stage, scroller.current)), view.pending = void 0, setSmallLabels(smallestDiagramLabel(stage) < readableLabelSize), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }, scheduleResize = () => {
 frame !== 0 && window.cancelAnimationFrame(frame), frame = window.requestAnimationFrame(() => {
 frame = 0, handleResize();
 });
-}, resizeObserver;
-return typeof ResizeObserver < "u" && (resizeObserver = new ResizeObserver(scheduleResize), resizeObserver.observe(stage)), window.addEventListener("resize", scheduleResize), () => {
-frame !== 0 && window.cancelAnimationFrame(frame), resizeObserver?.disconnect(), window.removeEventListener("resize", scheduleResize);
 };
-}, [ready, maximized, sequence, fitWhole, compact, effectiveEmbedded, viewportInsetRight, readableLabelSize]), (0, import_react16.useEffect)(() => {
+resizeViewport.current = handleResize;
+let resizeObserver;
+return typeof ResizeObserver < "u" && (resizeObserver = new ResizeObserver(scheduleResize), resizeObserver.observe(stage)), window.addEventListener("resize", scheduleResize), () => {
+resizeViewport.current = void 0, frame !== 0 && window.cancelAnimationFrame(frame), resizeObserver?.disconnect(), window.removeEventListener("resize", scheduleResize);
+};
+}, [ready, sequence, fitWhole, compact, viewportInsetRight, readableLabelSize]), (0, import_react16.useEffect)(() => {
 if (effectiveEmbedded || !hasSelection) return;
 let stage = host.current, slot = cardSlot.current;
 if (stage === null || slot === null) return;
@@ -91533,10 +91681,7 @@ setExportError("The diagram could not be downloaded. Try again.");
 setExporting(!1);
 }
 }
-let toggleMaximize = () => {
-let next = !maximized;
-setMaximized(next), embedded && !sequence && setReady(!1), next || window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 }));
-}, displayedCard = cardDetails ?? lastCardDetails.current, selectionCard = selectionPresence.mounted && displayedCard !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+let toggleMaximize = () => changeMaximized(!maximized), displayedCard = cardDetails ?? lastCardDetails.current, selectionCard = selectionPresence.mounted && displayedCard !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
 DiagramSelectionCard,
 {
 ...displayedCard,
@@ -91617,7 +91762,14 @@ ref: host,
 "data-diagram-full": fullDiagram ? "true" : void 0,
 "data-diagram-presentation": props.presentation,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "ui-diagram-scroll", ref: scroller, children: /* @__PURE__ */ (0, import_react17.createElement)(
+/* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+"div",
+{
+className: "ui-diagram-scroll",
+ref: scroller,
+role: sequence ? "region" : void 0,
+"aria-label": sequence ? "Scroll sequence" : void 0,
+children: /* @__PURE__ */ (0, import_react17.createElement)(
 Ae,
 {
 ...props,
@@ -91628,14 +91780,16 @@ icons: !1,
 nameOnly: compact,
 selectedKey: selectedKey ?? null,
 onSelect: (key) => select(key ?? void 0),
-minimumTextSize: effectiveEmbedded ? READABLE_TEXT_FLOOR : void 0,
+minimumTextSize: embeddedSpatial ? READABLE_TEXT_FLOOR : void 0,
 minimumMarkedStrokeWidth: 1.5,
 layoutJson: useArrangement ? arrangement.saved : void 0,
 onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
 captureArrangement(view, JSON.stringify(layout));
 }
 }
-) }),
+)
+}
+),
 effectiveEmbedded ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "ui-diagram-expand", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
 Button,
 {
@@ -91690,88 +91844,6 @@ label
 ] });
 }
 var ZOOM_STEP_FACTOR = 1.2;
-function readDiagramCanvas(stage) {
-let svg = stage.querySelector("svg"), drawing = svg?.querySelector("g.zoom");
-if (!(svg instanceof SVGSVGElement) || !(drawing instanceof SVGGraphicsElement)) return;
-let box;
-try {
-box = drawing.getBBox();
-} catch {
-return;
-}
-let width = stage.clientWidth, height = stage.clientHeight;
-if (!(box.width <= 0 || box.height <= 0 || width <= 0 || height <= 0))
-return { svg, drawing, box, width, height };
-}
-function applyDiagramLayout(stage, scroller, svg, drawing, layout) {
-drawing.setAttribute("transform", "translate(".concat(layout.tx, ", ").concat(layout.ty, ") scale(").concat(layout.scale, ")")), svg.setAttribute("width", String(layout.canvasWidth)), svg.setAttribute("height", String(layout.canvasHeight)), layout.scrollX ? (stage.dataset.scrollX = "true", stage.style.setProperty("--diagram-scroll-width", "".concat(layout.canvasWidth, "px"))) : (delete stage.dataset.scrollX, stage.style.removeProperty("--diagram-scroll-width")), layout.scrollY ? (stage.dataset.scrollY = "true", stage.style.setProperty("--diagram-scroll-height", "".concat(layout.canvasHeight, "px"))) : (delete stage.dataset.scrollY, stage.style.removeProperty("--diagram-scroll-height")), scroller !== null && (scroller.scrollLeft = layout.scrollLeft, scroller.scrollTop = layout.scrollTop);
-}
-function readCurrentTransform(drawing) {
-let raw = drawing.getAttribute("transform") ?? "", scaleMatch = raw.match(/scale\(([^)]+)\)/), transMatch = raw.match(/translate\(([^,]+),\s*([^)]+)\)/);
-return {
-curScale: scaleMatch !== null && Number.parseFloat(scaleMatch[1]) || 1,
-curTx: transMatch !== null && Number.parseFloat(transMatch[1]) || 0,
-curTy: transMatch !== null && Number.parseFloat(transMatch[2]) || 0
-};
-}
-function fitDiagramCentered(stage, scroller, diagram, options) {
-let canvas = readDiagramCanvas(stage);
-if (canvas === void 0) {
-diagram.fit();
-return;
-}
-let layout = computeDiagramFit({
-box: canvas.box,
-width: canvas.width,
-height: canvas.height,
-sequence: options.sequence,
-fitWhole: options.fitWhole,
-insetRight: options.insetRight
-});
-applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
-}
-function refitDiagramOnResize(stage, scroller, options) {
-let canvas = readDiagramCanvas(stage);
-if (canvas === void 0) return;
-let { curScale, curTx, curTy } = readCurrentTransform(canvas.drawing), layout = computeResizedDiagramState({
-box: canvas.box,
-width: canvas.width,
-height: canvas.height,
-prevWidth: options.prevWidth,
-prevHeight: options.prevHeight,
-curScale,
-curTx,
-curTy,
-curScrollLeft: scroller?.scrollLeft ?? 0,
-curScrollTop: scroller?.scrollTop ?? 0,
-sequence: options.sequence,
-fitWhole: options.fitWhole,
-userZoomed: options.userZoomed,
-hasPanned: options.hasPanned,
-insetRight: options.insetRight
-});
-applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
-}
-function zoomDiagramCentered(stage, scroller, factor, hasPanned, sequence, anchor2, insetRight = 0) {
-let canvas = readDiagramCanvas(stage);
-if (canvas === void 0) return !1;
-let { svg, drawing, box, width, height } = canvas, { curScale, curTx, curTy } = readCurrentTransform(drawing), layout = computeCenteredZoomLayout({
-box,
-width,
-height,
-curScale,
-curTx,
-curTy,
-curScrollLeft: scroller?.scrollLeft ?? 0,
-curScrollTop: scroller?.scrollTop ?? 0,
-factor,
-hasPanned,
-sequence,
-anchor: anchor2,
-insetRight
-});
-return layout === void 0 ? !1 : (applyDiagramLayout(stage, scroller, svg, drawing, layout), !0);
-}
 function diagramLegendData(json2, viewKey, diffMarks, proposed) {
 let design;
 try {

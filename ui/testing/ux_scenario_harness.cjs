@@ -3921,6 +3921,49 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         viewports,
         themes
       );
+      const phone = viewports.find(viewport => viewport.mobile);
+      if (phone !== undefined) {
+        await setViewportAndTheme(tab, phone, themes[0]);
+        const opener = '.fl-detail .ui-diagram-expand button[aria-label="Maximize diagram"]';
+        const beforeMaximize = await evaluate(tab, `(() => {
+          const button = document.querySelector(${JSON.stringify(opener)});
+          button.scrollIntoView({ block: "center" });
+          button.focus({ preventScroll: true });
+          const top = document.scrollingElement.scrollTop;
+          const width = button.closest(".ui-design-diagram-stage").clientWidth;
+          button.click();
+          return { top, width };
+        })()`);
+        const restore = '.ui-design-diagram[data-maximized="true"] button[aria-label="Restore diagram size"]';
+        if ((await until(tab, `document.activeElement?.matches(${JSON.stringify(restore)})`)).timed_out) {
+          throw new Error(`${scenarioName}: the expanded sequence did not focus Restore`);
+        }
+        const expandedWidth = await evaluate(tab, 'document.querySelector(".ui-design-diagram[data-maximized=true] .ui-design-diagram-stage").clientWidth');
+        if (expandedWidth < beforeMaximize.width) {
+          throw new Error(`${scenarioName}: Maximize narrowed the sequence from ${beforeMaximize.width} to ${expandedWidth}px`);
+        }
+        const sequenceScroll = 'document.querySelector(".ui-design-diagram[data-maximized=true] .ui-diagram-scroll")';
+        let initialScroll = 0;
+        for (const [key, windowsVirtualKeyCode] of [["Tab", 9], ["ArrowRight", 39]]) {
+          await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+          await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode }, tab.sessionId);
+          if (key === "Tab") {
+            if (!await evaluate(tab, `document.activeElement === ${sequenceScroll}`)) {
+              throw new Error(`${scenarioName}: Tab did not reach the scrollable sequence`);
+            }
+            initialScroll = await evaluate(tab, `${sequenceScroll}.scrollLeft`);
+          }
+        }
+        if ((await until(tab, `${sequenceScroll}.scrollLeft > ${initialScroll}`)).timed_out) {
+          throw new Error(`${scenarioName}: ArrowRight did not reveal the later sequence steps`);
+        }
+        const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+        await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+        await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+        const returned = await until(tab, `document.activeElement?.matches(${JSON.stringify(opener)}) &&
+          Math.abs(document.scrollingElement.scrollTop - ${beforeMaximize.top}) < 2`);
+        if (returned.timed_out) throw new Error(`${scenarioName}: Escape lost the sequence opener or page position`);
+      }
       tabReports.push({
         tab: "overview_multi",
         metrics: multiMeasured.viewportMetrics[viewports[0].name],
