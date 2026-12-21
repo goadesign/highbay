@@ -147,7 +147,7 @@ export function RowRequest({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = !disabled && !saving && words.trim() !== "";
   const guidance = intent === "request"
-    ? `${help === undefined ? "" : help + " "}If you send this request, it will pause Agreement until the Architect updates the design or you withdraw it in History.`
+    ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
 
   useEffect(() => {

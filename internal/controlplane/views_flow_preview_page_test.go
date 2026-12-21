@@ -268,7 +268,8 @@ const originalRequest = (view, flow) => view.$$('.he-subject a').find((link) => 
 await until(() => originalRequest(other, input.finishedFlow) && originalRequest(other, "notify_on_call"),
   "History did not keep both exact example addresses");
 const corrections = [];
-if (!requestHelp.startsWith("If you send this request,") || !requestHelp.includes("withdraw it in History") ||
+if (!requestHelp.startsWith("If you send this request, you can agree and build") ||
+    !requestHelp.includes("withdraw it in History") ||
     requestHelp.includes("About “")) {
   corrections.push("the unsent editor must make the consequence conditional without repeating the example");
 }
