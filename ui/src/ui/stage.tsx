@@ -1,6 +1,7 @@
 // Shared page stage frames keep solo forms, lead-and-rail decisions, wide
 // design overviews, and split rehearsals on one centralized layout system.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { restoreDocumentReadingPlace } from "./document-reading-place";
 import { motionDuration } from "./motion";
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
@@ -52,15 +53,20 @@ interface WorkspaceStageProps {
   motionKey?: string;
   question?: boolean;
   readyWalk?: boolean;
+  // proposalReadingKey ties a restored reading position to the proposal version it came from.
+  proposalReadingKey?: string;
   children: React.ReactNode;
 }
 
 // WorkspaceStage is the single <main> frame owner across all workspace views.
 export function WorkspaceStage({
-  layout = "solo", view, section, motionKey, question, readyWalk, children,
+  layout = "solo", view, section, motionKey, question, readyWalk, proposalReadingKey, children,
 }: WorkspaceStageProps) {
   const frame = useRef<HTMLElement>(null);
   const previousMotionKey = useRef(motionKey);
+  useLayoutEffect(() => {
+    if (proposalReadingKey !== undefined) restoreDocumentReadingPlace(frame.current);
+  });
   useLayoutEffect(() => {
     const previous = previousMotionKey.current;
     previousMotionKey.current = motionKey;
@@ -92,7 +98,8 @@ export function WorkspaceStage({
   }
   return (
     <main ref={frame} className="workspace-main" data-layout={layout} data-view={view}
-      data-section={section} data-question={question || undefined} data-ready-walk={readyWalk}>
+      data-section={section} data-question={question || undefined} data-ready-walk={readyWalk}
+      data-proposal-reading={proposalReadingKey}>
       {children}
     </main>
   );

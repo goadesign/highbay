@@ -133,6 +133,9 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
 
   return <div className="proposal-agreement">
     {earlyOpen ? null : coverageNote}
+    {reassurance === undefined || (!ready && !reviewing) ? null : (
+      <p className="proposal-agreement-note">{reassurance}</p>
+    )}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -145,9 +148,6 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
         </div>
       ) : null}
     </div>}
-    {reassurance === undefined || (!ready && !reviewing) ? null : (
-      <p className="proposal-agreement-note">{reassurance}</p>
-    )}
     {ready ? launchChoices : null}
     {ready || reviewing ? earlier : null}
     {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">

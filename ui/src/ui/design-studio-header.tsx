@@ -8,13 +8,14 @@ export type DesignStudioTab = "overview" | "architecture" | "contracts" | "sourc
 
 export interface DesignStudioHeaderProps {
   title: string;
+  // proposalArrival identifies the exact proposal that the reader explicitly opened.
+  proposalArrival?: string;
   activeTab: DesignStudioTab;
   showChanges: boolean;
   overviewAddress: WorkspaceAddress;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   eyebrow?: React.ReactNode;
-  titleAction?: React.ReactNode;
   actions?: React.ReactNode;
   notices?: React.ReactNode;
 }
@@ -23,13 +24,13 @@ export interface DesignStudioHeaderProps {
 // across every Design view so switching tabs never morphs the page chrome.
 export function DesignStudioHeader({
   title,
+  proposalArrival,
   activeTab,
   showChanges,
   overviewAddress,
   designAddress,
   onNavigate,
   eyebrow,
-  titleAction,
   actions,
   notices,
 }: DesignStudioHeaderProps) {
@@ -49,8 +50,7 @@ export function DesignStudioHeader({
       {eyebrow === undefined ? null : <div className="design-studio-eyebrow">{eyebrow}</div>}
       <div className="design-studio-title-row">
         <div className="design-studio-lead section-heading">
-          <h1>{title}</h1>
-          {titleAction}
+          <h1 tabIndex={proposalArrival === undefined ? undefined : -1} data-proposal-arrival={proposalArrival}>{title}</h1>
         </div>
         {actions === undefined ? null : <div className="design-studio-actions">{actions}</div>}
       </div>
@@ -61,6 +61,7 @@ export function DesignStudioHeader({
             address={tab.address}
             onNavigate={onNavigate}
             current={tab.id === activeTab}
+            proposalLink={proposalArrival !== undefined}
           >
             {tab.label}
           </WorkspaceLink>

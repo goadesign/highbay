@@ -422,11 +422,14 @@ Links in a proposal's **Design doc** can open Markdown from the repository
 version that proposal used. Follow related links in the same reader and use
 your browser's Back button to return to your place.
 
-Open **Walk the design** on a ready proposal to rehearse its flows. Choose a
-case to see the expected outcome, the steps that run together, and the steps
-that wait for them. A named branch is readable even when the Architect has
-written no example for it. You can send a correction from the case and
-continue reading. Use **Agree and build** when you want to start.
+Choose **Review proposal** in **Needs you** to open its Design overview.
+It shows the proposal and what agreement means for the build above the
+cases. Use **Walk the design** or open a specific case to see its expected
+outcome, the steps that run together, and the steps that wait for them.
+A named branch is readable even when the Architect has written no example
+for it. Use your browser's Back button to return to the case link or Design
+doc link you opened from the overview. Select **Agree and build** when you
+want to start.
 
 Use **Download SVG** to export the selected diagram from an agreed design.
 Architecture exports use the arrangement saved with that version.

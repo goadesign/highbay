@@ -80,7 +80,8 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	}, `
 const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
 const button = (text) => page.$$("main button").find((entry) => entry.textContent.trim().startsWith(text));
-const walk = await until(() => button("Walk the design"), "the proposal did not offer the walk");
+const walk = await until(() => page.$$("main a").find((entry) => entry.textContent.trim().startsWith("Walk the design")),
+  "the proposal did not offer the walk");
 walk.click();
 await until(() => page.text(".walk-case").includes("The team sees the rollback complete."), "the walk omitted the selected case outcome");
 const parallel = await until(() => page.$('ul[aria-label="Steps that run in parallel"]'), "the walk serialized simultaneous steps");

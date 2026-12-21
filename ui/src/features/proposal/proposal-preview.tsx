@@ -3,25 +3,26 @@
 // secondary pane.
 import React, { useState } from "react";
 import {
-  Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, PillSwitch, SplitPane, WorkspaceLink,
+  Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, PillSwitch, returningProposalLink, SplitPane, WorkspaceLink,
 } from "../../ui";
 import { designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
-import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import { addressFromURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
 // ProposalPreview distinguishes which examples can become generated tests.
 export function ProposalPreview({
-  snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
+  snapshot, flows, questionsToAnswer, disabled, walkAddress, readingKey, designAddress, onNavigate,
   qualifiers, isCorrectionOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, boundary, actions, architectWork, detailPane,
+  metadata, boundary, architectWork, detailPane,
 }: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
   questionsToAnswer: ReadonlySet<string>;
   disabled: boolean;
-  onWalk: (position: WalkPosition) => void;
+  walkAddress: (position: WalkPosition) => WorkspaceAddress;
+  readingKey: string;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   qualifiers: ReadonlyMap<StudioFlow, string>;
@@ -30,11 +31,17 @@ export function ProposalPreview({
   renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
   metadata: readonly React.ReactNode[];
   boundary?: React.ReactNode;
-  actions: React.ReactNode;
   architectWork?: React.ReactNode;
   detailPane?: React.ReactNode;
 }) {
-  const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string }>();
+  const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string } | undefined>(() => {
+    const href = returningProposalLink(readingKey);
+    if (href === undefined) return undefined;
+    const destination = addressFromURL(new URL(href).search);
+    const walk = destination.kind === "change" ? destination.proposal?.walk : undefined;
+    if (walk?.kind !== "flow") return undefined;
+    return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : undefined };
+  });
   const [showUnchanged, setShowUnchanged] = useState(false);
   const changed = new Set(flows.map(({ key }) => key));
   const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
@@ -111,10 +118,11 @@ export function ProposalPreview({
                       >
                         Change what happens
                       </LinkButton>
-                      <LinkButton variant="text" aria-label={`Walk this flow: ${row.subject}`}
-                        onClick={() => onWalk({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}>
+                      <WorkspaceLink label={`Walk this flow: ${row.subject}`} proposalLink
+                        address={walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}
+                        onNavigate={onNavigate}>
                         Walk this flow <Icon name="arrow" />
-                      </LinkButton>
+                      </WorkspaceLink>
                     </div>
                     {caseBox === undefined ? null : <div className="row-request-slot">{caseBox}</div>}
                   </article>
@@ -136,7 +144,7 @@ export function ProposalPreview({
                   flow={item}
                   snapshot={snapshot}
                   openDecisionKeys={questionsToAnswer}
-                  heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{row.subject}</LinkButton>}
+                  heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} proposalLink>{row.subject}</WorkspaceLink>}
                   contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
                   correction={{
                     label: "Correct " + row.subject,
@@ -176,7 +184,6 @@ export function ProposalPreview({
             <div className="surface-card">{boundary}</div>
           </section>
         )}
-        {actions}
           </div>
         }
         secondary={detailPane !== undefined ? <div className="dp-slot">{detailPane}</div> :

@@ -10,7 +10,7 @@ import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles } from "../domain/roles";
 import type {
-  PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
+  PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview, WorkspaceProposal,
 } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { Icon } from "./icon";
@@ -47,7 +47,7 @@ export interface NeedsYouTrayProps {
   singleServiceKey?: string;
   dismissingQuestionIDs?: ReadonlySet<string>;
   dismissQuestionError?: string | null;
-  onNavigate: (address: WorkspaceAddress) => void;
+  onNavigate: (address: WorkspaceAddress, proposal?: WorkspaceProposal) => void;
   onOpenAgent: (role: TeamRoleState) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
   onOpenRecovery: (handle: string) => void;
@@ -346,7 +346,7 @@ export function NeedsYouTray({
                     ? "warning"
                     : request.type === "question"
                       ? "accent"
-                      : "success";
+                      : request.type === "verdict" ? "success" : "default";
                   const badgeLabel = request.type === "design_update"
                     ? "Design update"
                     : request.type === "question"
@@ -360,14 +360,14 @@ export function NeedsYouTray({
                       ? request.value.prompt
                       : request.type === "verdict"
                         ? "Verification passed. Review result"
-                        : "Ready to agree.";
+                        : "Review proposal";
                   return (
                     <li key={itemKey} className="needs-you-tray-row">
                       <WorkspaceLink
                         address={targetAddress}
                         onNavigate={(next) => {
                           closeForAction();
-                          onNavigate(next);
+                          onNavigate(next, request.type === "proposal" ? request.value : undefined);
                         }}
                       >
                         <div className="needs-you-tray-copy">

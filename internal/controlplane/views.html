@@ -4919,6 +4919,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.45;
     max-inline-size: 46ch;
   }
+  .proposal-decision {
+    display: grid;
+    gap: var(--s3);
+    padding: 20px var(--design-tab-inset) 0;
+  }
+  .proposal-revision-note {
+    max-inline-size: 68ch;
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
   .proposal-agreement-coverage > p {
     margin: 0;
     font-size: 14.5px;
@@ -5805,6 +5817,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-wrap: balance;
     overflow-wrap: break-word;
     max-inline-size: 34em;
+  }
+  .design-studio-lead [data-proposal-arrival] {
+    scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
   }
   .design-studio-actions {
     display: grid;
@@ -44912,6 +44927,66 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 }
 
 var import_react6 = __toESM(require_react());
+
+var returning;
+function documentReadingPlace(destination) {
+let link = document.activeElement;
+if (!(link instanceof HTMLAnchorElement)) return;
+let proposalLink = link.hasAttribute("data-proposal-link");
+if (!proposalLink && !link.hasAttribute("data-document-link") || link.href !== new URL(destination, window.location.href).href) return;
+let region = link.closest(proposalLink ? "[data-proposal-reading]" : "[data-document-reading-file]");
+if (region === null) return;
+let key = proposalLink ? region.dataset.proposalReading : region.dataset.documentReadingFile;
+if (key === void 0) return;
+let href = readingDestination(link.href), links = linksTo(region, href, proposalLink);
+return {
+...proposalLink ? { proposal: key } : { file: key },
+href,
+occurrence: links.indexOf(link),
+scroll: scrollingParents(link).map((element) => element.scrollTop),
+pageTop: (document.scrollingElement ?? document.documentElement).scrollTop
+};
+}
+function setDocumentReadingReturn(state) {
+if (returning = void 0, typeof state != "object" || state === null || !("documentReadingPlace" in state)) return;
+let place = state.documentReadingPlace;
+if (typeof place != "object" || place === null || !("href" in place) || typeof place.href != "string" || !("occurrence" in place) || typeof place.occurrence != "number" || !("pageTop" in place) || typeof place.pageTop != "number" || !("scroll" in place) || !Array.isArray(place.scroll)) return;
+let scroll = place.scroll;
+if (!scroll.every((value) => typeof value == "number")) return;
+let position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
+"file" in place && typeof place.file == "string" ? returning = { ...position, file: place.file } : "proposal" in place && typeof place.proposal == "string" && (returning = { ...position, proposal: place.proposal });
+}
+function isReturningToDocument() {
+return returning?.file !== void 0;
+}
+function returningProposalLink(proposal) {
+return returning?.proposal === proposal ? returning.href : void 0;
+}
+function restoreDocumentReadingPlace(region) {
+let place = returning;
+if (place === void 0 || region === null || region.dataset.documentReadingFile !== place.file || region.dataset.proposalReading !== place.proposal) return !1;
+let link = linksTo(region, place.href, place.proposal !== void 0)[place.occurrence];
+if (link === void 0) return !1;
+returning = void 0, link.focus({ preventScroll: !0 });
+let parents = scrollingParents(link);
+return parents.length === place.scroll.length ? (parents.forEach((element, index2) => {
+element.scrollTop = place.scroll[index2];
+}), (document.scrollingElement ?? document.documentElement).scrollTop = place.pageTop) : link.scrollIntoView?.({ block: "nearest" }), !0;
+}
+function linksTo(region, href, proposal) {
+return Array.from(region.querySelectorAll(proposal ? "a[data-proposal-link]" : "a[data-document-link]")).filter((anchor2) => readingDestination(anchor2.href) === href);
+}
+function readingDestination(href) {
+let url2 = new URL(href);
+return url2.searchParams.delete("version"), url2.searchParams.delete("repository-document"), url2.href;
+}
+function scrollingParents(link) {
+let parents = [], page = document.scrollingElement ?? document.documentElement;
+for (let parent = link.parentElement; parent !== null && parent !== page; parent = parent.parentElement)
+/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) && parents.push(parent);
+return parents;
+}
+
 var import_jsx_runtime23 = __toESM(require_jsx_runtime()), NARROW_VIEWPORT_QUERY = "(max-width: 900px)", workspaceScrollReset = "highbay:workspace-scroll-reset";
 function resetWorkspaceScroll(view) {
 let scroller = document.scrollingElement ?? document.documentElement;
@@ -44937,10 +45012,13 @@ section: section2,
 motionKey,
 question,
 readyWalk,
+proposalReadingKey,
 children
 }) {
 let frame = (0, import_react6.useRef)(null), previousMotionKey = (0, import_react6.useRef)(motionKey);
 return (0, import_react6.useLayoutEffect)(() => {
+proposalReadingKey !== void 0 && restoreDocumentReadingPlace(frame.current);
+}), (0, import_react6.useLayoutEffect)(() => {
 let previous = previousMotionKey.current;
 previousMotionKey.current = motionKey;
 let element = frame.current;
@@ -44962,6 +45040,7 @@ className: "workspace-main",
 "data-section": section2,
 "data-question": question || void 0,
 "data-ready-walk": readyWalk,
+"data-proposal-reading": proposalReadingKey,
 children
 }
 );
@@ -46704,56 +46783,6 @@ for (let suffix = 1; used.has(id); suffix++) id = "".concat(base, "-").concat(su
 return used.add(id), id;
 }
 
-var returning;
-function documentReadingPlace(destination) {
-let link = document.activeElement;
-if (!(link instanceof HTMLAnchorElement) || !link.hasAttribute("data-document-link") || link.href !== new URL(destination, window.location.href).href) return;
-let region = link.closest("[data-document-reading-file]"), file2 = region?.dataset.documentReadingFile;
-if (region === null || file2 === void 0) return;
-let href = readingDestination(link.href), links = linksTo(region, href);
-return {
-file: file2,
-href,
-occurrence: links.indexOf(link),
-scroll: scrollingParents(link).map((element) => element.scrollTop),
-pageTop: document.scrollingElement?.scrollTop ?? 0
-};
-}
-function setDocumentReadingReturn(state) {
-if (returning = void 0, typeof state != "object" || state === null || !("documentReadingPlace" in state)) return;
-let place = state.documentReadingPlace;
-if (typeof place != "object" || place === null || !("file" in place) || typeof place.file != "string" || !("href" in place) || typeof place.href != "string" || !("occurrence" in place) || typeof place.occurrence != "number" || !("pageTop" in place) || typeof place.pageTop != "number" || !("scroll" in place) || !Array.isArray(place.scroll)) return;
-let scroll = place.scroll;
-scroll.every((value) => typeof value == "number") && (returning = { file: place.file, href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll });
-}
-function isReturningToDocument() {
-return returning !== void 0;
-}
-function restoreDocumentReadingPlace(region) {
-let place = returning;
-if (place === void 0 || region === null || region.dataset.documentReadingFile !== place.file) return !1;
-let link = linksTo(region, place.href)[place.occurrence];
-if (link === void 0) return !1;
-returning = void 0, link.focus({ preventScroll: !0 });
-let parents = scrollingParents(link);
-return parents.length === place.scroll.length ? (parents.forEach((element, index2) => {
-element.scrollTop = place.scroll[index2];
-}), document.scrollingElement !== null && (document.scrollingElement.scrollTop = place.pageTop)) : link.scrollIntoView({ block: "nearest" }), !0;
-}
-function linksTo(region, href) {
-return Array.from(region.querySelectorAll("a[data-document-link]")).filter((anchor2) => readingDestination(anchor2.href) === href);
-}
-function readingDestination(href) {
-let url2 = new URL(href);
-return url2.searchParams.delete("version"), url2.searchParams.delete("repository-document"), url2.href;
-}
-function scrollingParents(link) {
-let parents = [];
-for (let parent = link.parentElement; parent !== null && parent !== document.scrollingElement; parent = parent.parentElement)
-/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) && parents.push(parent);
-return parents;
-}
-
 var import_react13 = __toESM(require_react());
 
 function changeRevisionKey(revision) {
@@ -47073,7 +47102,7 @@ step
 );
 }) }) });
 }
-function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink: documentLink2 }) {
+function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink: documentLink2, proposalLink }) {
 return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
 "a",
 {
@@ -47081,13 +47110,14 @@ className: "workspace-link",
 href: workspaceURL(address),
 "data-variant": variant,
 "data-document-link": documentLink2 || void 0,
+"data-proposal-link": proposalLink || void 0,
 "data-muted": muted || void 0,
 "data-attention": attention || void 0,
 title,
 "aria-current": current === !0 ? "page" : current || void 0,
 "aria-label": label,
 onClick: (event) => {
-event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.preventDefault(), documentLink2 && event.currentTarget.focus({ preventScroll: !0 }), onNavigate(address));
+event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.preventDefault(), (documentLink2 || proposalLink) && event.currentTarget.focus({ preventScroll: !0 }), onNavigate(address));
 },
 children
 }
@@ -92361,13 +92391,13 @@ onSkip === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button,
 var import_jsx_runtime39 = __toESM(require_jsx_runtime());
 function DesignStudioHeader({
 title,
+proposalArrival,
 activeTab,
 showChanges,
 overviewAddress,
 designAddress,
 onNavigate,
 eyebrow,
-titleAction,
 actions,
 notices
 }) {
@@ -92381,10 +92411,7 @@ let tabs = [
 return showChanges && tabs.push({ id: "changes", label: "Before and after", address: designAddress({ kind: "changes" }) }), /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("header", { className: "design-studio-head", children: [
 eyebrow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "design-studio-eyebrow", children: eyebrow }),
 /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "design-studio-title-row", children: [
-/* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "design-studio-lead section-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime39.jsx)("h1", { children: title }),
-titleAction
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "design-studio-lead section-heading", children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("h1", { tabIndex: proposalArrival === void 0 ? void 0 : -1, "data-proposal-arrival": proposalArrival, children: title }) }),
 actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "design-studio-actions", children: actions })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("nav", { className: "overview-tabs", "aria-label": "Design studio", children: tabs.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(
@@ -92393,6 +92420,7 @@ WorkspaceLink,
 address: tab.address,
 onNavigate,
 current: tab.id === activeTab,
+proposalLink: proposalArrival !== void 0,
 children: tab.label
 },
 tab.id
@@ -93371,13 +93399,13 @@ proposal: {
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : "Ready to agree.";
+}, badgeVariant = request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : "Review proposal";
 return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)(
 WorkspaceLink,
 {
 address: targetAddress,
 onNavigate: (next) => {
-closeForAction(), onNavigate(next);
+closeForAction(), onNavigate(next, request.type === "proposal" ? request.value : void 0);
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "needs-you-tray-copy", children: [
@@ -126029,6 +126057,7 @@ children: "Agree before the review finishes"
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 return agree === null && walkAction === void 0 && moreActions === void 0 && newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement", children: [
 earlyOpen ? null : coverageNote,
+reassurance === void 0 || !ready && !reviewing ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "proposal-agreement-note", children: reassurance }),
 agreementAction === null && walkAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 walkFirst ? walkAction : agreementAction,
 walkFirst ? agreementAction : walkAction,
@@ -126037,7 +126066,6 @@ blocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { id:
 blocker.onOpenChecks === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(LinkButton, { variant: "text", "aria-haspopup": "dialog", onClick: blocker.onOpenChecks, children: "View design checks" })
 ] }) : null
 ] }),
-reassurance === void 0 || !ready && !reviewing ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "proposal-agreement-note", children: reassurance }),
 ready ? launchChoices : null,
 ready || reviewing ? earlier : null,
 alternateAgreement === null && moreActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
@@ -126118,7 +126146,8 @@ snapshot,
 flows,
 questionsToAnswer,
 disabled,
-onWalk,
+walkAddress,
+readingKey,
 designAddress,
 onNavigate,
 qualifiers,
@@ -126127,11 +126156,16 @@ onToggleCorrection,
 renderCorrectionBox,
 metadata,
 boundary,
-actions,
 architectWork,
 detailPane
 }) {
-let [picked, setPicked] = (0, import_react51.useState)(), [showUnchanged, setShowUnchanged] = (0, import_react51.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
+let [picked, setPicked] = (0, import_react51.useState)(() => {
+let href = returningProposalLink(readingKey);
+if (href === void 0) return;
+let destination = addressFromURL(new URL(href).search), walk = destination.kind === "change" ? destination.proposal?.walk : void 0;
+if (walk?.kind === "flow")
+return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : void 0 };
+}), [showUnchanged, setShowUnchanged] = (0, import_react51.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
 { title: "Cases to check", flows: caseFlows.filter((flow) => flow.complete) },
 {
 title: "Excluded from generated tests",
@@ -126198,11 +126232,12 @@ children: "Change what happens"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(
-LinkButton,
+WorkspaceLink,
 {
-variant: "text",
-"aria-label": "Walk this flow: ".concat(row.subject),
-onClick: () => onWalk({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } }),
+label: "Walk this flow: ".concat(row.subject),
+proposalLink: !0,
+address: walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } }),
+onNavigate,
 children: [
 "Walk this flow ",
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Icon, { name: "arrow" })
@@ -126228,7 +126263,7 @@ FlowStepLane,
 flow: item,
 snapshot,
 openDecisionKeys: questionsToAnswer,
-heading: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(LinkButton, { variant: "text", onClick: () => onWalk(startFlow(item)), children: row.subject }),
+heading: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(WorkspaceLink, { address: walkAddress(startFlow(item)), onNavigate, proposalLink: !0, children: row.subject }),
 contractAddress: (serviceKey) => designAddress({ kind: "contracts", serviceKey }),
 correction: {
 label: "Correct " + row.subject,
@@ -126267,8 +126302,7 @@ metadata.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("na
 boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h2", { children: "System boundary" }),
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "surface-card", children: boundary })
-] }),
-actions
+] })
 ] }),
 secondary: detailPane !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "dp-slot", children: detailPane }) : previewViewKey === void 0 && architectWork === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 previewViewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("aside", { className: "overview-pane", "aria-label": "Architecture", children: [
@@ -126676,7 +126710,7 @@ openCurrent,
 onOpenAgreed,
 agreement,
 walkFlows,
-onWalk,
+walkAddress,
 designAddress,
 overviewAddress,
 onNavigate,
@@ -127058,13 +127092,14 @@ original
 declineDialog
 ] });
 }
-let walkLeads = canAgree && readyToWalk && !agreement.prominent, agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+let agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalAgreement,
 {
 ...agreement,
+prominent: !0,
 blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
 reassurance: agreementReassurance,
-walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(Button, { variant: walkLeads ? "primary" : "secondary", onClick: () => onWalk(startFlow(walkFlows[0])), children: [
+walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceLink, { address: walkAddress(startFlow(walkFlows[0])), onNavigate, proposalLink: !0, children: [
 firstWalk ? "Walk the design" : "Walk what changed",
 " \xB7 ",
 walkFlows.length,
@@ -127076,20 +127111,24 @@ questionCard === null ? reviewLater : null,
 canDecline ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, onClick: () => setDeclining(!0), children: declineLabel }) : null
 ] })
 }
-) }), walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === void 0, studioHeader = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+) }), decision = /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
+revision.revision_note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "proposal-revision-note", children: revision.revision_note }),
+agreementBlock
+] }), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === void 0, studioHeader = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 DesignStudioHeader,
 {
 title: revision.summary,
+proposalArrival: "review:".concat(readingKey),
 activeTab: "overview",
 showChanges: hasDesignComparison(snapshot),
 overviewAddress,
 designAddress,
 onNavigate,
 notices: statusNotices,
-titleAction: walkHeader ? submittedRequest : void 0,
-actions: architectSummary === void 0 && designUpdatesAction === void 0 && reviewAction === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-header-tools", children: [
+actions: !walkHeader && architectSummary === void 0 && designUpdatesAction === void 0 && reviewAction === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-header-tools", children: [
 architectSummary,
-reviewAction === void 0 && designUpdatesAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
+!walkHeader && reviewAction === void 0 && designUpdatesAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
+walkHeader ? submittedRequest : null,
 reviewAction,
 designUpdatesAction
 ] })
@@ -127097,8 +127136,9 @@ designUpdatesAction
 }
 );
 if (readyToWalk && savedReceipt === null && stagedQuestion === void 0)
-return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !0, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !0, proposalReadingKey: readingKey, children: [
 studioHeader,
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "proposal-decision", children: decision }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalPreview,
 {
@@ -127106,7 +127146,8 @@ snapshot,
 flows: walkFlows,
 questionsToAnswer,
 disabled,
-onWalk,
+walkAddress,
+readingKey,
 designAddress,
 onNavigate,
 qualifiers,
@@ -127115,7 +127156,6 @@ onToggleCorrection: toggleCorrection,
 renderCorrectionBox,
 metadata: metadataItems,
 boundary,
-actions: agreementBlock,
 architectWork,
 detailPane: detail === void 0 && !reviewOpen ? void 0 : detailPane("the diagram")
 }
@@ -127123,7 +127163,7 @@ detailPane: detail === void 0 && !reviewOpen ? void 0 : detailPane("the diagram"
 declineDialog
 ] });
 let questionRail = showInlineStepper || savedReceipt !== null;
-return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !1, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !1, proposalReadingKey: readingKey, children: [
 studioHeader,
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-split-body", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(StageLead, { children: [
@@ -127146,6 +127186,7 @@ repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
 " the Architect is refining before agreement opens."
 ] })
 ] }) : null,
+receiptNotice === void 0 ? decision : questionCard === null ? receiptNotice : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
 snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "section-heading", children: [
@@ -127188,7 +127229,6 @@ boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("sec
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: "System boundary" }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "surface-card", children: boundary })
 ] }),
-receiptNotice === void 0 ? agreementBlock : questionCard === null ? receiptNotice : null,
 questionRail ? null : architectWork
 ] }),
 detail !== void 0 || reviewOpen ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "dp-slot", children: detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== void 0 ? questionFlow.title : "your request") }) : questionRail ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(
@@ -128361,7 +128401,9 @@ serviceTitles,
 singleServiceKey,
 dismissingQuestionIDs: agents.state.dismissingQuestionIDs,
 dismissQuestionError: agents.state.dismissQuestionError,
-onNavigate,
+onNavigate: (next, proposal) => onNavigate(next, null, proposal === void 0 ? void 0 : {
+arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision }
+}),
 onOpenAgent: agents.openTerminal,
 onFocusAgent: (role, id) => agents.focusAgentInChannel(role, id, team.recent_messages),
 onOpenRecovery: agents.focusActivityRole,
@@ -134098,7 +134140,7 @@ surface: "card"
 privateSources: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(BriefSources, { sources: brief.outcomes?.direction.source_reads }),
 agreement,
 walkFlows,
-onWalk: (walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }, selected),
+walkAddress: (walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }),
 designAddress: (designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } }),
 overviewAddress: next,
 onNavigate: (nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision }),
