@@ -501,9 +501,12 @@ type ReplaceBuildReplacementRefusedResponseBody struct {
 	// it during the request), in_progress (another update or replacement is under
 	// way), project_start (another highbay command is opening or stopping the
 	// project), work_state_unknown (the server cannot confirm what work it runs),
-	// or the work the replacement would interrupt: team_active, check,
-	// build_preparation, story_refresh, test_report, initialization, live_target
-	// or verification.
+	// execute_denied (this system did not allow the server to run the build at its
+	// installed path), execute_check_unavailable (the server could not check that
+	// this system allows it to run that build), handoff_failed (the server could
+	// not prepare its open pages' sign-ins and model settings for the next
+	// server), or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization or live_target.
 	Cause string `form:"cause" json:"cause" xml:"cause"`
 }
 

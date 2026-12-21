@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -44,7 +46,9 @@ func (c upgradeTestCore) Get(ctx context.Context, address string) (hc.Terminal, 
 }
 
 // TestInteractiveUpgradeSilentAgents drives consent and changed conditions
-// through the ordinary launcher against an project server's management API.
+// through the ordinary launcher against a project server's management API.
+// An idle agent that reports its status keeps its terminal and its saved
+// binding in every case: the launcher never reads, stops or removes it.
 func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 	for _, test := range []struct {
 		name             string
@@ -88,8 +92,18 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			t.Chdir(t.TempDir())
 			isolateProviderFamilies(t)
 			var runtime projectRuntime
+			// handoff holds the saved terminals of the Architect and the
+			// Builder when the launcher starts the new server, before that
+			// server checks them against its own view of Herdr Core.
+			var handoff []string
 			if test.wantError == "" {
 				runtime = projectDispatchRuntime(t)
+				start := runtime.startTerminal
+				runtime.startTerminal = func(ctx context.Context, state *project.State) (string, error) {
+					guide, builder := upgradeBindings(t, state)
+					handoff = []string{guide, builder}
+					return start(ctx, state)
+				}
 			} else {
 				runtime = testProjectRuntimeAt(t.TempDir())
 				runtime.preflight = func(bool) error { return nil }
@@ -110,6 +124,7 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			_, initErr := state.Initialize("uid:test")
 			require.NoError(t, lock.Close())
 			require.NoError(t, initErr)
+			saveUpgradeBindings(t, state)
 			causes := append([]string{"agent_state_unknown"}, test.nextRefusals...)
 			var refusals []*genproject.UpgradeStopRefusal
 			for _, cause := range causes {
@@ -131,8 +146,14 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID,
 					"highbay.role": "guide", "highbay.launch.client": "cursor", "chorus.handle": "guide-example"},
 			}
+			idle := hc.Terminal{
+				Address: "t4", State: hc.StateLive, PID: 104, CreatedMS: uint64(created.UnixMilli()),
+				Foreground: &hc.Foreground{Argv: []string{"codex"}}, Reported: true, Status: &hc.Status{State: "idle"},
+				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID,
+					"highbay.role": "builder", "highbay.launch.client": "codex", "chorus.handle": "builder-idle"},
+			}
 			var events []string
-			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{silent}}
+			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{silent, idle}}
 			if test.active {
 				active := silent
 				active.Address, active.Reported, active.Status = "t2", true, &hc.Status{State: "working"}
@@ -156,7 +177,8 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 						if test.replaceBeforeEnd && slices.Contains(events, "hc.list:live") {
 							core.terminals[0].PID++
 						}
-						if test.startDuringRetry && slices.Contains(events, "hc.rm:t1") && len(core.terminals) == 0 {
+						if test.startDuringRetry && slices.Contains(events, "hc.rm:t1") &&
+							!slices.ContainsFunc(core.terminals, func(terminal hc.Terminal) bool { return terminal.Address == "t3" }) {
 							starting := silent
 							starting.Address, starting.CreatedMS = "t3", uint64(time.Now().UnixMilli())
 							core.terminals = append(core.terminals, starting)
@@ -189,8 +211,15 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			if test.tty {
 				assert.Contains(t, events, "hc.list:live", "the launcher checks real local terminal state")
 			}
+			for _, call := range []string{"hc.get:t4", "hc.kill:t4", "hc.rm:t4"} {
+				assert.NotContains(t, events, call, "an idle agent that reports keeps its terminal")
+			}
 			if test.wantError != "" {
 				require.ErrorContains(t, err, test.wantError)
+				// While the earlier server holds the project, it records each
+				// end it observes; the launcher writes nothing.
+				guide, builder := upgradeBindings(t, state)
+				assert.Equal(t, []string{"t1", "t4"}, []string{guide, builder})
 				whenStopped := false
 				select {
 				case <-oldStopped:
@@ -202,7 +231,9 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Contains(t, output.String(),
-				"Restarted Highbay with the current build. Ended the Architect (Cursor) as you asked.")
+				"Restarted Highbay with the current build. Ended the Architect (Cursor) as you asked.\n")
+			assert.Equal(t, []string{"", "t4"}, handoff,
+				"the end the person agreed to is recorded once the earlier server stopped, and the idle agent keeps its terminal")
 			select {
 			case <-oldStopped:
 			default:
@@ -212,8 +243,9 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 	}
 }
 
-// TestInteractiveUpgradeStartsNewBuild verifies ordered shutdown, targeted
-// terminal cleanup, model handoff, and a new browser link on the same project.
+// TestInteractiveUpgradeStartsNewBuild verifies ordered shutdown, model
+// handoff, and a new browser link on the same project, with every agent
+// terminal left running and never read.
 func TestInteractiveUpgradeStartsNewBuild(t *testing.T) {
 	t.Chdir(t.TempDir())
 	isolateProviderFamilies(t)
@@ -237,34 +269,25 @@ func TestInteractiveUpgradeStartsNewBuild(t *testing.T) {
 		{Address: "t2", State: hc.StateLive, Labels: map[string]string{"highbay.project": state.Record.ID}},
 		{Address: "t3", State: hc.StateLive, Labels: map[string]string{"highbay.managed": "true", "highbay.project": "other"}},
 	}
-	var events []string
-	core := &fakeHerdrDownClient{events: &events, terminals: terminals}
-	var dials int
 	runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
-		// The question and the check after it list the terminals; only
-		// the cleanup closes them.
-		dials++
-		select {
-		case <-oldStopped:
-		default:
-			assert.LessOrEqual(t, dials, 2, "terminal cleanup must follow ordered server shutdown")
-		}
-		return core, nil
+		t.Error("a restart that the earlier server accepted reads no agent terminal")
+		return &fakeHerdrDownClient{events: new([]string), terminals: terminals}, nil
 	}
 	runtime.consoleInput = func() (io.Reader, bool) { return strings.NewReader("y\n"), true }
 
 	var output bytes.Buffer
 	require.NoError(t, runWithRuntime(nil, &output, runtime))
 	assert.Contains(t, output.String(), "The running project server can't switch to this build while it runs. "+
-		"Restarting it on this build signs out open Highbay pages, forgets a model chosen on the page and "+
-		"model settings from other shells, and closes the terminals of the Architect. Your saved project is kept. Restart now? [y/N] ")
-	assert.Contains(t, output.String(), "Restarted Highbay with the current build. Closed idle agent terminals (Architect).\n")
+		"Restarting it on this build signs out open Highbay pages and forgets a model chosen on the page and "+
+		"model settings from other shells. Your saved project is kept, and Highbay ends no agent without asking. Restart now? [y/N] ")
+	assert.Contains(t, output.String(), "Restarted Highbay with the current build.\n")
 	assert.Contains(t, output.String(), "ANTHROPIC_API_KEY (from this shell)")
 	assert.NotContains(t, output.String(), "test-model-setting")
-	assert.Equal(t, []string{
-		"hc.list:all", "hc.close", "hc.list:all", "hc.close",
-		"hc.list:all", "hc.get:t1", "hc.kill:t1", "hc.rm:t1", "hc.close",
-	}, events)
+	select {
+	case <-oldStopped:
+	default:
+		t.Error("the earlier server did not stop")
+	}
 	running, err := state.ReadRunning()
 	require.NoError(t, err)
 	assert.NotEqual(t, oldCredential, running.ManagementCredential)
@@ -319,20 +342,49 @@ func TestInteractiveUpgradeNamesBusyWork(t *testing.T) {
 	assert.True(t, held)
 }
 
-// TestUpgradeCleanupLeavesWokenAgentRunning proves a stale idle list entry
-// cannot authorize killing a terminal that started working again.
-func TestUpgradeCleanupLeavesWokenAgentRunning(t *testing.T) {
-	listed := hc.Terminal{Address: "t1", State: hc.StateLive, Foreground: &hc.Foreground{Argv: []string{"agent"}},
-		Reported: true, Status: &hc.Status{State: "idle"},
-		Labels: map[string]string{"highbay.project": "project", "highbay.managed": "true"}}
-	current := listed
-	current.Status = &hc.Status{State: "working"}
-	var events []string
-	core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{current}}
-	ended, err := removeIdleProjectAgent(t.Context(), core, listed)
-	require.ErrorContains(t, err, "a managed agent is active")
-	assert.False(t, ended)
-	assert.Equal(t, []string{"hc.get:t1"}, events)
+// saveUpgradeBindings saves, as a running project server does, a managed
+// Architect bound to terminal t1 and a managed Builder bound to terminal t4.
+func saveUpgradeBindings(t *testing.T, state *project.State) {
+	t.Helper()
+	path := filepath.Join(state.Dir, "project.json")
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	record := map[string]any{}
+	require.NoError(t, json.Unmarshal(raw, &record))
+	record["agents"] = map[string]any{
+		"guide-example": map[string]any{"role": "guide", "folder": state.Record.Directory, "terminal": "t1"},
+		"builder-idle":  map[string]any{"role": "builder", "folder": state.Record.Directory, "service_key": "api"},
+	}
+	encoded, err := json.Marshal(record)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, encoded, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(state.Dir, "managed-agent-sessions.json"),
+		[]byte(`{"builder-idle":{"terminal":"t4"}}`), 0o600))
+}
+
+// upgradeBindings reads the saved terminals of the Architect and the Builder
+// that saveUpgradeBindings saved; an empty address means the end was recorded.
+func upgradeBindings(t *testing.T, state *project.State) (guide, builder string) {
+	t.Helper()
+	var record struct {
+		Agents map[string]struct {
+			Terminal string `json:"terminal"`
+		} `json:"agents"`
+	}
+	raw, err := os.ReadFile(filepath.Join(state.Dir, "project.json"))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &record))
+	var sessions map[string]struct {
+		Terminal string `json:"terminal"`
+		Retired  bool   `json:"retired"`
+	}
+	raw, err = os.ReadFile(filepath.Join(state.Dir, "managed-agent-sessions.json"))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &sessions))
+	if session := sessions["builder-idle"]; !session.Retired {
+		builder = session.Terminal
+	}
+	return record.Agents["guide-example"].Terminal, builder
 }
 
 // serveUpgradeFixture holds the old project's writer lock until its generated

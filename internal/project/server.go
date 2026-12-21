@@ -51,6 +51,11 @@ type (
 		// its own origin can read and sends it as a bearer header, so it is
 		// never sent to another address on this machine, as a cookie would be.
 		sessions map[string]string
+		// sessionsHandedOver is set, under mu, when a replacement committed
+		// with a copy of sessions, which the next server starts with:
+		// ExchangeBrowserLink then issues no session that server would not
+		// know. Pages already signed in keep working until this server stops.
+		sessionsHandedOver bool
 		// team owns serialized, bounded team effects.
 		team teamOperation
 		// status reads the control plane's current project stage for local management.
@@ -79,9 +84,10 @@ type (
 		StopWhileIdle(ctx context.Context, stop func() bool) (bool, controlplane.ProjectWork, error)
 		// InterruptedWork names the work that replacing this process now would interrupt.
 		InterruptedWork() controlplane.ProjectWork
-		// ReplaceWhileIdle calls replace while a replacement interrupts no
-		// work, then ends admission of new work.
-		ReplaceWhileIdle(replace func() bool) (bool, controlplane.ProjectWork)
+		// ReplaceWhileIdle calls replace, with the model state the next
+		// server starts with, while a replacement interrupts no work, then
+		// ends admission of new work and of model changes.
+		ReplaceWhileIdle(replace func(model controlplane.ModelState) bool) (bool, controlplane.ProjectWork)
 	}
 )
 
@@ -131,16 +137,6 @@ func NewServer(state *State, stop func(), team TeamDependencies) (*Server, error
 		sessions:   map[string]string{},
 		now:        time.Now,
 	}, nil
-}
-
-// BrowserSessions returns a copy of the open browser sessions, each session
-// credential with its session id. Only the composition root calls it, to
-// pass them to the process that replaces this server, so that pages already
-// open stay signed in. The credentials are secrets: never save or log them.
-func (s *Server) BrowserSessions() map[string]string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return maps.Clone(s.sessions)
 }
 
 // RestoreBrowserSessions makes the sessions of the server this one replaces
@@ -426,6 +422,9 @@ func (s *Server) ExchangeBrowserLink(ctx context.Context, p *genproject.Exchange
 	}
 	if !s.admitRequestLocked(ctx) {
 		return nil, genproject.MakeUnprocessable(errors.New("the project server is stopping; open a fresh link with highbay"))
+	}
+	if s.sessionsHandedOver {
+		return nil, genproject.MakeUnprocessable(errors.New("the project server is being replaced by another build; open a fresh link with highbay once it answers"))
 	}
 	token, err := randomCredential()
 	if err != nil {

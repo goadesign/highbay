@@ -62,7 +62,7 @@ func (runtime projectRuntime) stopProject(ctx context.Context, state *project.St
 			return err
 		}
 	}
-	ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, admitEveryAgent, removeHighbayTerminal)
+	ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, admitEveryAgent)
 	if err != nil {
 		return fmt.Errorf("finish stopping the project's managed agents: %w", err)
 	}
@@ -117,7 +117,7 @@ func projectAgentTerminals(terminals []hc.Terminal, projectID string) []hc.Termi
 }
 
 // admitEveryAgent lets stopProjectAgents end every agent it lists for the
-// project, as highbay stop and an upgrade do.
+// project, as highbay stop does.
 func admitEveryAgent([]hc.Terminal) error {
 	return nil
 }
@@ -180,19 +180,18 @@ func dialHerdrForProjectStop(ctx context.Context) (herdrDownClient, error) {
 	return client, nil
 }
 
-// stopProjectAgents applies its removal rule only to the project's
-// Highbay-launched local terminals and records confirmed ends after the
-// project server releases the card store. The caller holds the start lock.
-// admit sees the project's terminals in the listing that drives the stops,
-// finished ones included, and an error from it stops before any is removed.
+// stopProjectAgents ends only the project's Highbay-launched local
+// terminals and records confirmed ends after the project server releases the
+// card store. The caller holds the start lock. admit sees the project's
+// terminals in the listing that drives the stops, finished ones included, and
+// an error from it stops before any is removed.
 func stopProjectAgents(
-	ctx context.Context, state *project.State, alreadyEnded []hc.Terminal,
+	ctx context.Context, state *project.State,
 	dial func(context.Context) (herdrDownClient, error),
 	admit func(agents []hc.Terminal) error,
-	remove func(context.Context, herdrDownClient, hc.Terminal) (bool, error),
 ) (ended []hc.Terminal, err error) {
 	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
-		confirmed := alreadyEnded
+		var confirmed []hc.Terminal
 		defer func() { err = errors.Join(err, state.RecordStoppedManagedTerminals(confirmed)) }()
 		client, err := dial(ctx)
 		if err != nil {
@@ -213,7 +212,7 @@ func stopProjectAgents(
 			return err
 		}
 		for _, term := range agents {
-			stopped, err := remove(ctx, client, term)
+			stopped, err := removeHighbayTerminal(ctx, client, term)
 			if stopped {
 				ended = append(ended, term)
 			}

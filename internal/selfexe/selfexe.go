@@ -35,17 +35,6 @@ import (
 	"strings"
 )
 
-// ExecuteAccessError reports why the Linux server could not bind a build
-// while it was still serving. Callers can distinguish denial from a check
-// that could not run with errors.Is.
-type ExecuteAccessError struct {
-	// SourceAllowed records whether the opened installed executable passed
-	// the kernel execute check before the server tried to prepare a copy.
-	SourceAllowed bool
-	// cause identifies the refusal and includes any underlying kernel error.
-	cause error
-}
-
 const (
 	// copyVariable names, in a process's environment, the inherited
 	// descriptor that holds the lock of the private copy it runs. Only Pin
@@ -65,6 +54,10 @@ var (
 	// ErrExecuteDenied means execution access was denied or the source has
 	// special file permissions that would be lost when copying it.
 	ErrExecuteDenied = errors.New("execute access denied")
+	// ErrCopyRefused marks an ErrExecuteDenied or ErrExecuteCheckUnavailable
+	// refusal of the private copy Bind made on Linux: the opened installed
+	// executable passed the same check, so starting it afresh can run it.
+	ErrCopyRefused = errors.New("the private highbay copy cannot run")
 )
 
 // Command returns the argument list that starts this process's own build in
@@ -100,12 +93,6 @@ func Digest() (string, error) {
 func (i *Image) Digest() (string, error) {
 	return digestFile(i.program())
 }
-
-// Error describes the execute check and the file it refused to bind.
-func (err *ExecuteAccessError) Error() string { return err.cause.Error() }
-
-// Unwrap exposes the refusal and the kernel error for errors.Is.
-func (err *ExecuteAccessError) Unwrap() error { return err.cause }
 
 // digestFile returns the hex SHA-256 of the executable at path.
 func digestFile(path string) (digest string, err error) {

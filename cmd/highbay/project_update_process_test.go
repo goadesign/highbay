@@ -393,10 +393,9 @@ func runOldServer(t *testing.T) {
 
 	// An update passes no start lock on: the highbay command that asked
 	// holds it.
-	release.Replace(nil)
+	require.NoError(t, release.Replace(nil, fixtureMemory(t)))
 	require.NotNil(t, replacement, "the release did not hand itself to the server")
 	replacement.env = os.Environ()
-	replacement.handoff, _ = fixtureHandoff(t)
 	replacement.cards = lockCardStore(t, state)
 	err = replacement.become(state.Dir, syscall.Exec)
 	require.NoError(t, err, "the old server did not become the release")
@@ -428,7 +427,8 @@ func runRefusedServer(t *testing.T) {
 	replacement := &serverReplacement{
 		next: next, release: func() error { return nil }, start: start, cards: lockCardStore(t, state), env: os.Environ(),
 	}
-	replacement.handoff, _ = fixtureHandoff(t)
+	replacement.handoff, err = newServerHandoff(fixtureMemory(t)).offer()
+	require.NoError(t, err)
 	refused := false
 	err = replacement.become(state.Dir, func(program string, argv, env []string) error {
 		if !refused {

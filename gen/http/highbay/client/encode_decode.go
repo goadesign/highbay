@@ -2588,6 +2588,7 @@ func EncodeConfigureModelRequest(encoder func(*http.Request) goahttp.Encoder) fu
 // body should be restored after having been read.
 // DecodeConfigureModelResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeConfigureModelResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -2640,6 +2641,20 @@ func DecodeConfigureModelResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrValidationError("highbay", "configure_model", err)
 			}
 			return nil, NewConfigureModelUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ConfigureModelUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "configure_model", err)
+			}
+			err = ValidateConfigureModelUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "configure_model", err)
+			}
+			return nil, NewConfigureModelUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body ConfigureModelForbiddenResponseBody
@@ -2789,6 +2804,7 @@ func EncodeHandOverModelSettingsRequest(encoder func(*http.Request) goahttp.Enco
 // whether the response body should be restored after having been read.
 // DecodeHandOverModelSettingsResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeHandOverModelSettingsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -2841,6 +2857,20 @@ func DecodeHandOverModelSettingsResponse(decoder func(*http.Response) goahttp.De
 				return nil, goahttp.ErrValidationError("highbay", "hand_over_model_settings", err)
 			}
 			return nil, NewHandOverModelSettingsUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body HandOverModelSettingsUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "hand_over_model_settings", err)
+			}
+			err = ValidateHandOverModelSettingsUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "hand_over_model_settings", err)
+			}
+			return nil, NewHandOverModelSettingsUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body HandOverModelSettingsForbiddenResponseBody

@@ -209,6 +209,6 @@ func (stopDecision) InterruptedWork() controlplane.ProjectWork {
 }
 
 // ReplaceWhileIdle lets the host decide.
-func (stopDecision) ReplaceWhileIdle(replace func() bool) (bool, controlplane.ProjectWork) {
-	return replace(), controlplane.NoProjectWork
+func (stopDecision) ReplaceWhileIdle(replace func(controlplane.ModelState) bool) (bool, controlplane.ProjectWork) {
+	return replace(controlplane.ModelState{}), controlplane.NoProjectWork
 }

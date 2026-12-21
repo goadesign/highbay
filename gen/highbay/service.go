@@ -9229,14 +9229,14 @@ func MakeDesignChangedOutside(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "design_changed_outside", false, false, false)
 }
 
-// MakeWorkingCopyBusy builds a goa.ServiceError from an error.
-func MakeWorkingCopyBusy(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "working_copy_busy", false, false, false)
-}
-
 // MakeUnavailable builds a goa.ServiceError from an error.
 func MakeUnavailable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "unavailable", false, false, false)
+}
+
+// MakeWorkingCopyBusy builds a goa.ServiceError from an error.
+func MakeWorkingCopyBusy(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "working_copy_busy", false, false, false)
 }
 
 // MakeTeamUnavailable builds a goa.ServiceError from an error.

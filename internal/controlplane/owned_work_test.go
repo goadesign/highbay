@@ -81,7 +81,7 @@ func TestStopWhileIdle(t *testing.T) {
 			}
 			assert.Equal(t, interrupted, cp.InterruptedWork(), "an update reads the same work before installing")
 			called = false
-			replaced, work := cp.ReplaceWhileIdle(func() bool {
+			replaced, work := cp.ReplaceWhileIdle(func(ModelState) bool {
 				called = true
 				return true
 			})
@@ -107,7 +107,7 @@ func TestReplaceWhileIdleOrdersWorkAdmission(t *testing.T) {
 		var replacing atomic.Bool
 		done := make(chan bool)
 		go func() {
-			replaced, _ := cp.ReplaceWhileIdle(func() bool {
+			replaced, _ := cp.ReplaceWhileIdle(func(ModelState) bool {
 				replacing.Store(true)
 				return true
 			})
@@ -138,7 +138,7 @@ func TestReplaceWhileIdleOrdersWorkAdmission(t *testing.T) {
 
 	t.Run("a host that declines leaves work admission open", func(t *testing.T) {
 		cp := idleTestControlPlane(t)
-		replaced, work := cp.ReplaceWhileIdle(func() bool { return false })
+		replaced, work := cp.ReplaceWhileIdle(func(ModelState) bool { return false })
 		assert.False(t, replaced)
 		assert.Equal(t, NoProjectWork, work)
 		_, finish, err := cp.admitBuildStart(t.Context())

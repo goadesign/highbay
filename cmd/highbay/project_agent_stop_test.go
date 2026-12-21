@@ -64,11 +64,10 @@ func TestCLIStopsRememberManagedArchitect(t *testing.T) {
 				require.NoError(t, err)
 				startLock, err := state.StartLock(ctx)
 				require.NoError(t, err)
-				result, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, []hc.Terminal{terminal}, io.Discard)
+				ended, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, io.Discard)
 				require.NoError(t, startLock.Close())
 				require.NoError(t, err)
-				require.Len(t, result.approved, 1)
-				require.Empty(t, result.idle)
+				require.Len(t, ended, 1)
 				require.Contains(t, events, "hc.kill:"+terminal.Address)
 				select {
 				case <-stopped:

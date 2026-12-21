@@ -191,20 +191,14 @@ func snapshotExecutable(dir string, file *os.File) (*os.File, error) {
 		return nil, fmt.Errorf("the installed highbay must be a regular file")
 	}
 	if info.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 {
-		return nil, &ExecuteAccessError{
-			cause: fmt.Errorf("%w: the installed highbay has set-user-ID or set-group-ID permissions", ErrExecuteDenied),
-		}
+		return nil, fmt.Errorf("%w: the installed highbay has set-user-ID or set-group-ID permissions", ErrExecuteDenied)
 	}
 	_, err = unix.Fgetxattr(int(file.Fd()), "security.capability", nil)
 	switch {
 	case err == nil:
-		return nil, &ExecuteAccessError{
-			cause: fmt.Errorf("%w: the installed highbay has file capabilities", ErrExecuteDenied),
-		}
+		return nil, fmt.Errorf("%w: the installed highbay has file capabilities", ErrExecuteDenied)
 	case !errors.Is(err, unix.ENODATA) && !errors.Is(err, unix.ENOTSUP):
-		return nil, &ExecuteAccessError{
-			cause: fmt.Errorf("%w: check file capabilities on the installed highbay: %w", ErrExecuteCheckUnavailable, err),
-		}
+		return nil, fmt.Errorf("%w: check file capabilities on the installed highbay: %w", ErrExecuteCheckUnavailable, err)
 	}
 	if err := checkLinuxExecute(file, false); err != nil {
 		return nil, err
@@ -277,15 +271,14 @@ func checkLinuxExecute(file *os.File, sourceAllowed bool) error {
 	if err == nil {
 		return nil
 	}
-	fileRole := "the installed highbay"
-	if sourceAllowed {
-		fileRole = "the highbay copy"
-	}
 	refusal := ErrExecuteCheckUnavailable
 	if errors.Is(err, unix.EACCES) {
 		refusal = ErrExecuteDenied
 	}
-	return &ExecuteAccessError{SourceAllowed: sourceAllowed, cause: fmt.Errorf("%w for %s: %w", refusal, fileRole, err)}
+	if sourceAllowed {
+		return fmt.Errorf("%w: %w: %w", ErrCopyRefused, refusal, err)
+	}
+	return fmt.Errorf("%w for the installed highbay: %w", refusal, err)
 }
 
 // descriptorPath names a file without returning to the path it was opened at.

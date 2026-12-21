@@ -21,7 +21,6 @@ import (
 
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
-	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,6 +61,15 @@ func TestReplaceRunningBuild(t *testing.T) {
 				"The project is still running. " + switchBuildStep},
 		{name: "work is running", refusal: "check",
 			wantErr: "Highbay cannot restart while a check or repair is running. Run this same command again when it finishes"},
+		{name: "the server cannot prepare its handoff", refusal: "handoff_failed",
+			wantErr: "This build wasn't started: the project server could not pass its open pages' sign-ins and model settings to it. " +
+				"The project is still running. To switch, run highbay stop, then run this same command again"},
+		{name: "this system does not allow the server to run the build", refusal: "execute_denied",
+			wantErr: "This build wasn't started: this system did not allow the project server to run it. " +
+				"The project is still running. To switch, run highbay stop, then run this same command again"},
+		{name: "the server cannot check that the build may run", refusal: "execute_check_unavailable",
+			wantErr: "This build wasn't started: the project server could not check that this system allows it to run it. " +
+				"The project is still running. To switch, run highbay stop, then run this same command again"},
 		{name: "another replacement is under way", refusal: "in_progress",
 			wantErr: "Highbay is already updating the project server or switching its build. Run this same command again when it finishes"},
 		{name: "the same process answers on its previous build", end: revertedInPlace, wantErr: errReplacementReverted.Error()},
@@ -100,72 +108,46 @@ func TestReplaceRunningBuild(t *testing.T) {
 	}
 }
 
-// TestEarlierServerRestartAsksFirst keeps a server whose build cannot switch
-// builds, and every agent terminal, running unless the person agrees and the
-// same server and terminals are there after the answer; a terminal that
-// starts while the server stops keeps every terminal open.
+// TestEarlierServerRestartAsksFirst checks that the restart of a server whose
+// build cannot switch asks before anything stops, and that a decline or a
+// server that restarted while the person answered stops nothing. The question
+// reads no agent terminal: agents keep theirs.
 func TestEarlierServerRestartAsksFirst(t *testing.T) {
-	startBuilder := func(_ *testing.T, state *project.State, core *fakeHerdrDownClient) {
-		started := core.terminals[0]
-		started.Address, started.Labels = "t2", map[string]string{
-			"highbay.managed": "true", "highbay.project": state.Record.ID, "highbay.role": "builder",
-		}
-		core.terminals = append(core.terminals, started)
-	}
 	for _, tc := range []struct {
-		name        string
-		answer      string
-		changeAt    int
-		change      func(*testing.T, *project.State, *fakeHerdrDownClient)
-		wantErr     string
-		wantStopped bool
+		name    string
+		answer  string
+		restart bool
+		wantErr string
 	}{
 		{name: "declined", answer: "n\n", wantErr: errEarlierServerKept.Error()},
-		{name: "the server restarts while the person decides", answer: "y\n", changeAt: 1,
-			change: func(t *testing.T, state *project.State, _ *fakeHerdrDownClient) {
-				require.NoError(t, state.SaveRunning(project.Running{PID: 99, ManagementCredential: strings.Repeat("a", 64)}))
-			},
+		{name: "the server restarts while the person answers", answer: "y\n", restart: true,
 			wantErr: errServerChanged.Error()},
-		{name: "an agent starts while the person decides", answer: "y\n", changeAt: 2, change: startBuilder,
-			wantErr: "An agent changed while you were deciding. Highbay stopped nothing. Run this same command again"},
-		{name: "an agent starts while the server stops", answer: "y\n", changeAt: 3, change: startBuilder,
-			wantErr: "the old server stopped but managed agent cleanup did not finish. Check the project terminals, " +
-				"then run this same command again: the Builder terminal started while Highbay was restarting, " +
-				"so Highbay left the project's terminals running",
-			wantStopped: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateServeWorkspace(t)
 			state, err := fixtureProjectState("")
 			require.NoError(t, err)
 			stopped, attempts := serveUpgradeFixture(t, state, strings.Repeat("0", 64), strings.Repeat("a", 64))
-			idle := hc.Terminal{Address: "t1", State: hc.StateLive, Foreground: &hc.Foreground{Argv: []string{"agent"}},
-				Reported: true, Status: &hc.Status{State: "idle"},
-				Labels: map[string]string{"highbay.managed": "true", "highbay.project": state.Record.ID, "highbay.role": "guide"}}
-			var events []string
-			core := &fakeHerdrDownClient{events: &events, terminals: []hc.Terminal{idle}}
-			var lists int
 			runtime := testProjectRuntime()
 			runtime.preflight = func(bool) error { return nil }
-			runtime.consoleInput = func() (io.Reader, bool) { return strings.NewReader(tc.answer), true }
-			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
-				return upgradeTestCore{fakeHerdrDownClient: core, beforeList: func() {
-					lists++
-					if lists == tc.changeAt {
-						tc.change(t, state, core)
+			runtime.consoleInput = func() (io.Reader, bool) {
+				answer := &changeOnRead{answer: strings.NewReader(tc.answer)}
+				if tc.restart {
+					answer.change = func() {
+						require.NoError(t, state.SaveRunning(project.Running{PID: 99, ManagementCredential: strings.Repeat("a", 64)}))
 					}
-				}, beforeGet: func() {}}, nil
+				}
+				return answer, true
+			}
+			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
+				t.Error("the question reads no agent terminal")
+				return nil, nil
 			}
 
 			var output bytes.Buffer
 			err = runWithRuntime(nil, &output, runtime)
 			require.EqualError(t, err, tc.wantErr)
-			assert.Contains(t, output.String(), "closes the terminals of the Architect. Your saved project is kept. Restart now? [y/N] ")
-			assert.NotContains(t, events, "hc.kill:t1")
-			if tc.wantStopped {
-				assert.EqualValues(t, 1, attempts.Load())
-				return
-			}
+			assert.Contains(t, output.String(), "Your saved project is kept, and Highbay ends no agent without asking. Restart now? [y/N] ")
 			assert.Zero(t, attempts.Load(), "the launcher asked the server to stop")
 			select {
 			case <-stopped:
@@ -174,6 +156,22 @@ func TestEarlierServerRestartAsksFirst(t *testing.T) {
 			}
 		})
 	}
+}
+
+// changeOnRead runs change when the person starts answering: after the
+// launcher has checked the server and printed its question.
+type changeOnRead struct {
+	change func()
+	answer io.Reader
+}
+
+// Read runs change once, then reads the answer.
+func (r *changeOnRead) Read(p []byte) (int, error) {
+	if r.change != nil {
+		r.change()
+		r.change = nil
+	}
+	return r.answer.Read(p)
 }
 
 // serveReplacementFixture serves the project as a server of another build

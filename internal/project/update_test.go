@@ -16,6 +16,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/selfupdate"
 )
 
@@ -28,8 +29,9 @@ type fakeUpdates struct {
 	// manual is the command CanAutoUpdate reports; empty means the
 	// installation can be updated in place.
 	manual string
-	// installErr, prepareErr and bindErr fail those steps.
-	installErr, prepareErr, bindErr error
+	// installErr, prepareErr, bindErr and replaceErr fail those steps;
+	// replaceErr is a handoff the build could not prepare.
+	installErr, prepareErr, bindErr, replaceErr error
 	// installed is the digest of the build the installed path holds.
 	installed string
 	// busy is the control plane work running before the release is
@@ -47,6 +49,10 @@ type fakeUpdates struct {
 	// start is the start lock the server handed to the replacement, which
 	// only a build replacement takes.
 	start *Lock
+	// model is the model state the control plane passes to the
+	// replacement, and handoff what the server handed the replacement.
+	model   controlplane.ModelState
+	handoff Handoff
 	// calls records the steps in order.
 	calls []string
 }
@@ -101,14 +107,19 @@ func (r fakeRelease) Prepare(context.Context) error {
 	return r.updates.prepareErr
 }
 
-// Replace records the replacement and the start lock it holds, and runs
-// the case's step inside it.
-func (r fakeRelease) Replace(start *Lock) {
+// Replace records the replacement, the start lock and the handoff it
+// receives, and runs the case's step inside it. With replaceErr it keeps
+// neither, as a build that could not prepare the handoff changes nothing.
+func (r fakeRelease) Replace(start *Lock, handoff Handoff) error {
 	r.updates.calls = append(r.updates.calls, "replace")
-	r.updates.start = start
+	if r.updates.replaceErr != nil {
+		return r.updates.replaceErr
+	}
+	r.updates.start, r.updates.handoff = start, handoff
 	if r.updates.duringReplace != nil {
 		r.updates.duringReplace()
 	}
+	return nil
 }
 
 // Close records that the server gave the release up.
@@ -130,7 +141,7 @@ func (w updateWork) InterruptedWork() controlplane.ProjectWork {
 // ReplaceWhileIdle refuses for the work running once the release is set up,
 // and otherwise lets the server decide, holding the team lock when a team
 // operation runs.
-func (w updateWork) ReplaceWhileIdle(replace func() bool) (bool, controlplane.ProjectWork) {
+func (w updateWork) ReplaceWhileIdle(replace func(controlplane.ModelState) bool) (bool, controlplane.ProjectWork) {
 	if w.updates.busyAtReplace != controlplane.NoProjectWork {
 		return false, w.updates.busyAtReplace
 	}
@@ -138,7 +149,7 @@ func (w updateWork) ReplaceWhileIdle(replace func() bool) (bool, controlplane.Pr
 		w.server.team.Lock()
 		defer w.server.team.Unlock()
 	}
-	return replace(), controlplane.NoProjectWork
+	return replace(w.updates.model), controlplane.NoProjectWork
 }
 
 // callerOf returns a context for one kind of caller of the project's owner.
@@ -300,6 +311,44 @@ func TestApplyUpdate(t *testing.T) {
 		assert.NoError(t, err, "a request during the replacement is not refused as a sign-out")
 	})
 
+	t.Run("hands the open pages' sessions and the model state over, then issues no session", func(t *testing.T) {
+		server, _ := teamServer(t)
+		open := browserSession(t, server)
+		link, err := server.newBrowserLink()
+		require.NoError(t, err)
+		gateway := genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9000"})
+		updates := &fakeUpdates{model: controlplane.ModelState{Connection: gateway}}
+		updates.bind(server, "v0.5.0")
+		_, err = server.ApplyUpdate(userContext(server.state), &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		require.NoError(t, err)
+		assert.Len(t, updates.handoff.Sessions, 1)
+		assert.Contains(t, updates.handoff.Sessions, open.Session)
+		assert.Equal(t, updates.model, updates.handoff.Model)
+		_, err = server.ExchangeBrowserLink(t.Context(), &genproject.ExchangeBrowserLinkPayload{
+			Link: link.URL[len(server.state.Origin()+"/views#link="):],
+		})
+		assert.ErrorContains(t, err, "being replaced", "a session issued now would be unknown to the next server")
+	})
+
+	t.Run("refused: the handoff cannot be prepared, and the server keeps serving", func(t *testing.T) {
+		server, _ := teamServer(t)
+		updates := &fakeUpdates{replaceErr: errors.New("no room for 1048577 bytes")}
+		updates.bind(server, "v0.5.0")
+		user := userContext(server.state)
+		_, err := server.ApplyUpdate(user, &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		assert.Equal(t, "conflict", errorName(err))
+		assert.ErrorContains(t, err, "v0.5.1 is installed, but this server still runs v0.5.0 because it could not pass its open pages' sign-ins and model settings")
+		assert.ErrorContains(t, err, "run highbay stop, then highbay")
+		assert.Equal(t, []string{"install 0.5.1", "prepare", "replace", "close"}, updates.calls)
+		browserSession(t, server)
+		selected := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
+		assert.NoError(t, server.SetAgentPermissions(user, "builder", selected, false), "the team still takes work")
+		updates.replaceErr = nil
+		result, err := server.ApplyUpdate(user, &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		require.NoError(t, err, "the update can be asked for again")
+		assert.Equal(t, "restarting", result.Status)
+	})
+
 	t.Run("refuses team work that waited for the replacement", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		user := userContext(server.state)
@@ -381,6 +430,20 @@ func TestApplyUpdate(t *testing.T) {
 			name:    "the installation fails",
 			updates: fakeUpdates{installErr: errors.New("rename /private-path: permission denied")},
 			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1"}, says: "highbay update",
+		},
+		{
+			name: "this system does not let the server run its copy of the release",
+			updates: fakeUpdates{installErr: fmt.Errorf("%w: %w: /private-path: permission denied",
+				selfexe.ErrCopyRefused, selfexe.ErrExecuteDenied)},
+			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1"},
+			says: "Highbay v0.5.1 is installed, but this server still runs v0.5.0 because this system did not allow it to run the new version from the project's state folder; to start v0.5.1, run highbay stop, then highbay",
+		},
+		{
+			name: "this system cannot check that the server may run the installed release",
+			updates: fakeUpdates{installErr: fmt.Errorf("%w for the installed highbay: /private-path: function not implemented",
+				selfexe.ErrExecuteCheckUnavailable)},
+			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1"},
+			says: "because this system could not check that it may run the installed highbay; once highbay version reports v0.5.1 in a terminal, run highbay stop, then highbay",
 		},
 		{
 			name:    "the new build's setup fails",

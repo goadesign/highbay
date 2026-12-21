@@ -186,9 +186,12 @@ type BuildReplacementRefusal struct {
 	// it during the request), in_progress (another update or replacement is under
 	// way), project_start (another highbay command is opening or stopping the
 	// project), work_state_unknown (the server cannot confirm what work it runs),
-	// or the work the replacement would interrupt: team_active, check,
-	// build_preparation, story_refresh, test_report, initialization, live_target
-	// or verification.
+	// execute_denied (this system did not allow the server to run the build at its
+	// installed path), execute_check_unavailable (the server could not check that
+	// this system allows it to run that build), handoff_failed (the server could
+	// not prepare its open pages' sign-ins and model settings for the next
+	// server), or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization or live_target.
 	Cause string
 }
 
@@ -651,9 +654,12 @@ type jsonBuildReplacementRefusalTransport struct {
 	// it during the request), in_progress (another update or replacement is under
 	// way), project_start (another highbay command is opening or stopping the
 	// project), work_state_unknown (the server cannot confirm what work it runs),
-	// or the work the replacement would interrupt: team_active, check,
-	// build_preparation, story_refresh, test_report, initialization, live_target
-	// or verification.
+	// execute_denied (this system did not allow the server to run the build at its
+	// installed path), execute_check_unavailable (the server could not check that
+	// this system allows it to run that build), handoff_failed (the server could
+	// not prepare its open pages' sign-ins and model settings for the next
+	// server), or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization or live_target.
 	Cause *string `json:"cause"`
 }
 
@@ -669,8 +675,8 @@ func validatejsonBuildReplacementRefusalTransport(value *jsonBuildReplacementRef
 		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
 	}
 	if value.Cause != nil {
-		if !(*value.Cause == "build_changed" || *value.Cause == "installed_differs" || *value.Cause == "in_progress" || *value.Cause == "project_start" || *value.Cause == "work_state_unknown" || *value.Cause == "team_active" || *value.Cause == "check" || *value.Cause == "build_preparation" || *value.Cause == "story_refresh" || *value.Cause == "test_report" || *value.Cause == "initialization" || *value.Cause == "live_target" || *value.Cause == "verification") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification"}))
+		if !(*value.Cause == "build_changed" || *value.Cause == "installed_differs" || *value.Cause == "in_progress" || *value.Cause == "project_start" || *value.Cause == "work_state_unknown" || *value.Cause == "execute_denied" || *value.Cause == "execute_check_unavailable" || *value.Cause == "handoff_failed" || *value.Cause == "team_active" || *value.Cause == "check" || *value.Cause == "build_preparation" || *value.Cause == "story_refresh" || *value.Cause == "test_report" || *value.Cause == "initialization" || *value.Cause == "live_target") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "execute_denied", "execute_check_unavailable", "handoff_failed", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target"}))
 		}
 	}
 	return err
@@ -1482,8 +1488,8 @@ func validateBrowserSessionOriginal(value *BrowserSession) (err error) {
 
 // validateBuildReplacementRefusalOriginal checks the original typed value before JSON conversion.
 func validateBuildReplacementRefusalOriginal(value *BuildReplacementRefusal) (err error) {
-	if !(value.Cause == "build_changed" || value.Cause == "installed_differs" || value.Cause == "in_progress" || value.Cause == "project_start" || value.Cause == "work_state_unknown" || value.Cause == "team_active" || value.Cause == "check" || value.Cause == "build_preparation" || value.Cause == "story_refresh" || value.Cause == "test_report" || value.Cause == "initialization" || value.Cause == "live_target" || value.Cause == "verification") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.cause", value.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification"}))
+	if !(value.Cause == "build_changed" || value.Cause == "installed_differs" || value.Cause == "in_progress" || value.Cause == "project_start" || value.Cause == "work_state_unknown" || value.Cause == "execute_denied" || value.Cause == "execute_check_unavailable" || value.Cause == "handoff_failed" || value.Cause == "team_active" || value.Cause == "check" || value.Cause == "build_preparation" || value.Cause == "story_refresh" || value.Cause == "test_report" || value.Cause == "initialization" || value.Cause == "live_target") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.cause", value.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "execute_denied", "execute_check_unavailable", "handoff_failed", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target"}))
 	}
 	return err
 }
@@ -3867,7 +3873,7 @@ func validateBuildReplacementRefusalJSONValue(path string, value any, descriptio
 		case "cause":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server's installed path does not hold the caller's build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization, live_target or verification.",
+				typed[key], "What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server's installed path does not hold the caller's build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), execute_denied (this system did not allow the server to run the build at its installed path), execute_check_unavailable (the server could not check that this system allows it to run that build), handoff_failed (the server could not prepare its open pages' sign-ins and model settings for the next server), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization or live_target.",
 			); err != nil {
 				return err
 			}

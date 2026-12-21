@@ -283,14 +283,19 @@ When the Architect first calls through `highbay stdio`, or an operator runs `hig
 3. After binding its port, the server publishes a fresh management credential in a private record. `highbay` reads that credential for each request, confirms that the answering server names the same project, folder and owner, and that the same build of `highbay` started it (the server reports the SHA-256 of its executable, read when it started), and only then continues. `highbay status` reads compatible servers and `highbay stop` accepts a server of any build. Before the listener closes, the server revokes the credential and withdraws the record, even when accepting connections failed.
 4. If the server exits before answering, `highbay` reads the last lines from the startup log and includes them in the error.
 
-When the answering build differs from the installed executable, the launcher
-asks the existing server to stop only while its requests, owned work and
-managed terminals are idle. If a local managed terminal has run for at least
-a minute without reporting status, the launcher can ask the person to end
-that exact terminal. After consent it checks the server again, confirms the
-terminal's identity and status from Herdr Core, and ends the approved terminal.
-It then asks the same server to stop through its idle check. The existing
-server owns the decision about ongoing project work throughout the upgrade.
+When the answering server's build cannot switch in place, because it has no
+`replace_build`, the launcher asks the person first, then asks that server to
+stop only while its requests, owned work and managed terminals are idle.
+Agent terminals stay open across the restart, as when a server stops after
+an idle period: each agent's relay presents the agent's saved credential to
+the next server. If a local managed terminal has run for at least a minute
+without reporting status, the launcher can ask the person to end that exact
+terminal. After consent it checks the server again, confirms the terminal's
+identity and status from Herdr Core, and ends only the approved terminal.
+Herdr Core ends a terminal by its address, so that last check and the end
+are two steps. It then asks the same server to stop through its idle check.
+The existing server owns the decision about ongoing project work throughout
+the upgrade.
 
 The project state store keeps managed agent lifetimes in a private file.
 The guide's live address stays with its credential registration so stdio
@@ -333,9 +338,17 @@ source locators and recorded read times.
 
 For an accepted in-place release update, the project server verifies the
 selected release through `internal/selfupdate`. It refreshes setup and
-passes the browser session and runtime settings to the replacement process
-through a private pipe. Herdr Core owns the continuing agent terminals. The
-browser waits for the selected server version before it offers a reload.
+passes the browser sessions and model settings to the replacement process in
+anonymous memory that process inherits: a sealed memory file on Linux, and on
+macOS a socket pair whose buffers hold all of it. It writes them while it
+decides the replacement, under the locks that issue sessions and accept model
+changes, and refuses both afterwards, so the replacement starts with exactly
+what the old server held. When the system cannot hold them, the replacement is
+refused and the server keeps serving. The next server reads only a handoff it
+can prove its writer finished: a sealed memory file, a socket whose writer
+closed it, or, for one release, the pipe v0.4.0 hands over. Herdr Core owns
+the continuing agent terminals. The browser waits for the selected server
+version before it offers a reload.
 
 An install never changes the build a running server runs. The server starts
 its helpers (verification supervisors and executors, test checks and live
@@ -353,17 +366,21 @@ checks and live targets never start the build again, so they hold no lock:
 removing a copy does not stop a program already running from it.
 
 An update replaces the installed path, never a copy. The server then binds
-the file the installer checked (`selfexe.Bind`): on Linux it keeps that file
-open and starts it through `/proc/self/fd`, and on macOS it makes a new
-private copy from it. That bound file must report the release's version, runs
+the file the installer checked (`selfexe.Bind`): on Linux it copies that
+open file into a private, already removed file in the state folder and starts
+the copy through `/proc/self/fd`, and on macOS it makes a new private copy
+from it. Before shutting down, the Linux server asks the kernel whether it may
+run the installed file and the copy; a file it may not run, one it cannot
+check, or one with set-user-ID, set-group-ID or file capabilities, which a
+copy would drop, is refused while the server keeps serving. That bound file must report the release's version, runs
 the release's setup and becomes the new server, so another install that
 moves or replaces the installed path meanwhile changes none of them. Every
 process the bound file starts learns the installed path from Highbay (on
 macOS from the copy's lock, on Linux from the `HIGHBAY_INSTALLED_PATH`
 variable), so setup registers, and the next update replaces, the installed
 path rather than a copy or a moved file. When the bound file reports another
-version or its setup fails, the update is refused and the old server keeps
-serving. The server that becomes the new build drops its hold on its old copy
+version, the system will not let the server run it, or its setup fails, the
+update is refused and the old server keeps serving. The server that becomes the new build drops its hold on its old copy
 at that exec, and the new build's start removes the old copy unless a
 verification run still holds it. The server's build identity is the digest
 of the build it runs.
@@ -373,12 +390,16 @@ its installed path, the file it was started from, instead (`replace_build`). The
 the same way, but only when its digest is the command's own build, and it
 installs nothing and runs no setup: the type it binds has no setup step. An
 update and a switch share the commit step. While no work runs, the server
-takes the project's start lock, stops admitting team work, and passes the
-lock, its browser sessions and its model settings to the bound build at the
-exec. The new build releases the lock once it has published its record. If
-the exec is refused, the server runs its own image again with the same
-handoff and lock. The command gives up the start lock to ask, then waits for
-it. Once it holds the lock, the published record's process ID and fresh
+prepares its browser sessions and model settings for the bound build, stops
+admitting team work and shuts down. Its Change Card folder lock, the lock
+that proves a server runs, stays held across the exec, so no `highbay`
+command can start a second server in between; the new build checks that it
+is the lock of its own Change Card folder before it opens the store. A switch
+also takes the project's start lock before it binds the file and passes it
+on; the new build releases it once it has published its record. An update
+takes no start lock, because `highbay update` holds it while it waits. If the
+exec is refused, the server runs its own image again with the same handoff
+and locks. The command gives up the start lock to ask, then waits for it. Once it holds the lock, the published record's process ID and fresh
 management credential, and the identity's build, tell it whether its build
 answers in the same process, the same process came back on the previous
 build, another process took over, or nothing answers. It never starts a

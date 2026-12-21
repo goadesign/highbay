@@ -98,7 +98,7 @@ func (runtime projectRuntime) replaceRunningBuild(
 	if err := awaitReplacement(ctx, state, client, before, own); err != nil {
 		return nil, err
 	}
-	return client, writeUpgradeRestartNotice(out, upgradeEndings{})
+	return client, writeUpgradeRestartNotice(out, nil)
 }
 
 // observeServer reads the published record, the identity and the record
@@ -179,6 +179,15 @@ func buildReplacementRefused(cause string) error {
 			"The project is still running. " + switchBuildStep)
 	case "in_progress":
 		return errors.New("Highbay is already updating the project server or switching its build. Run this same command again when it finishes")
+	case "execute_denied":
+		return errors.New("This build wasn't started: this system did not allow the project server to run it. " +
+			"The project is still running. To switch, run highbay stop, then run this same command again")
+	case "execute_check_unavailable":
+		return errors.New("This build wasn't started: the project server could not check that this system allows it to run it. " +
+			"The project is still running. To switch, run highbay stop, then run this same command again")
+	case "handoff_failed":
+		return errors.New("This build wasn't started: the project server could not pass its open pages' sign-ins and model settings to it. " +
+			"The project is still running. To switch, run highbay stop, then run this same command again")
 	}
 	return upgradeBlockedError(cause)
 }

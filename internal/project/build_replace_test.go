@@ -5,6 +5,7 @@ package project
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/selfexe"
 )
 
 // TestReplaceBuild checks that the server becomes the installed build only
@@ -96,6 +98,10 @@ func TestReplaceBuild(t *testing.T) {
 			name: "another highbay command is opening the project", updates: fakeUpdates{installed: next, startHeld: true},
 			cause: "project_start",
 		},
+		{
+			name: "the handoff cannot be prepared", updates: fakeUpdates{installed: next, replaceErr: errors.New("no room")},
+			cause: "handoff_failed", calls: []string{"bind", "replace", "close"},
+		},
 	} {
 		t.Run("refused: "+refused.name, func(t *testing.T) {
 			running := refused.running
@@ -135,6 +141,28 @@ func TestReplaceBuild(t *testing.T) {
 		require.NotNil(t, free, "a failed binding releases the start lock")
 		assert.NoError(t, free.Close())
 	})
+
+	for _, test := range []struct {
+		name  string
+		err   error
+		cause string
+	}{
+		{name: "this system does not allow running the installed build", cause: "execute_denied",
+			err: fmt.Errorf("%w for the installed highbay: /private-path: permission denied", selfexe.ErrExecuteDenied)},
+		{name: "this system cannot check that the installed build may run", cause: "execute_check_unavailable",
+			err: fmt.Errorf("%w: %w: /private-path: function not implemented", selfexe.ErrCopyRefused, selfexe.ErrExecuteCheckUnavailable)},
+	} {
+		t.Run("refused: "+test.name, func(t *testing.T) {
+			updates := &fakeUpdates{bindErr: test.err}
+			server, err := replace(t, updates, observed)
+			assertReplacementRefused(t, err, test.cause)
+			assert.Equal(t, []string{"bind"}, updates.calls)
+			free, err := server.state.TryStartLock()
+			require.NoError(t, err)
+			require.NotNil(t, free, "a refused binding releases the start lock")
+			assert.NoError(t, free.Close())
+		})
+	}
 
 	for _, kind := range []controlplane.CallerKind{controlplane.CallerUser, controlplane.CallerGuide} {
 		t.Run("refused for "+string(kind), func(t *testing.T) {

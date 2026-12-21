@@ -95,22 +95,13 @@ func confirmSilentAgentUpgrade(
 }
 
 // confirmEarlierServerRestart asks once to restart a server whose build
-// cannot switch builds while it runs, naming what the restart loses and the
-// agent terminals it closes. A decline or EOF leaves everything running.
-func confirmEarlierServerRestart(in io.Reader, out io.Writer, agents []hc.Terminal) error {
-	loses := "signs out open Highbay pages and forgets a model chosen on the page and model settings from other shells"
-	if len(agents) > 0 {
-		names := make([]string, len(agents))
-		for i, agent := range agents {
-			names[i] = project.ManagedTerminalRoleTitle(agent)
-		}
-		slices.Sort(names)
-		loses = "signs out open Highbay pages, forgets a model chosen on the page and model settings from other shells, " +
-			"and closes the terminals of the " +
-			joinAgentNames(slices.Compact(names))
-	}
-	if _, err := fmt.Fprintf(out, "The running project server can't switch to this build while it runs. "+
-		"Restarting it on this build %s. Your saved project is kept. Restart now? [y/N] ", loses); err != nil {
+// cannot switch builds while it runs, naming what the restart loses. A
+// decline or EOF leaves everything running.
+func confirmEarlierServerRestart(in io.Reader, out io.Writer) error {
+	if _, err := fmt.Fprint(out, "The running project server can't switch to this build while it runs. "+
+		"Restarting it on this build signs out open Highbay pages and forgets a model chosen on the page "+
+		"and model settings from other shells. Your saved project is kept, "+
+		"and Highbay ends no agent without asking. Restart now? [y/N] "); err != nil {
 		return err
 	}
 	line, err := bufio.NewReader(in).ReadString('\n')

@@ -93,20 +93,25 @@ func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (boo
 
 // ReplaceWhileIdle calls replace while no work this process owns would be
 // interrupted by replacing it with another build, then ends admission of new
-// work, so the replacement interrupts nothing. Verification runs do not block
-// it: each runs in its own process and finishes on its original build, and
-// the next server reads its run directory. The host's callback rechecks its
-// own state and either starts the replacement and returns true, or returns
-// false and nothing changes. It returns the first owned operation that blocked
-// the replacement, when there is one.
+// work and of model changes, so the replacement interrupts nothing and the
+// next server starts with the model state replace received. Verification
+// runs do not block it: each runs in its own process and finishes on its
+// original build, and the next server reads its run directory. The host's
+// callback rechecks its own state and either passes model on and starts the
+// replacement and returns true, or returns false and nothing changes. It
+// returns the first owned operation that blocked the replacement, when there
+// is one.
 //
 // Every request that admits work checks the server lifetime while it holds
-// workspaceMu for reading, the protocol Close relies on. Holding workspaceMu
-// exclusively while the work is checked and the lifetime ends makes the
-// decision atomic with those admissions: a request already admitted is
-// counted, and every later one is refused as the server shutting down. A
-// request that holds workspaceMu, such as a draft edit, finishes first.
-func (c *ControlPlane) ReplaceWhileIdle(replace func() bool) (bool, ProjectWork) {
+// workspaceMu for reading, the protocol Close relies on, and every model
+// change checks it while it holds modelMu. Holding workspaceMu exclusively
+// and modelMu while the work is checked, replace runs and the lifetime ends
+// makes the decision atomic with those admissions: a request already
+// admitted is counted, a model change already made is in model, and every
+// later one, including one that was waiting for modelMu, is refused as the
+// server shutting down. A request that holds workspaceMu, such as a draft
+// edit, finishes first.
+func (c *ControlPlane) ReplaceWhileIdle(replace func(model ModelState) bool) (bool, ProjectWork) {
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.work.mu.Lock()
@@ -116,7 +121,9 @@ func (c *ControlPlane) ReplaceWhileIdle(replace func() bool) (bool, ProjectWork)
 		return false, work
 	}
 	defer release()
-	if !replace() {
+	c.modelMu.Lock()
+	defer c.modelMu.Unlock()
+	if !replace(c.modelStateLocked()) {
 		return false, NoProjectWork
 	}
 	c.cancelServer()

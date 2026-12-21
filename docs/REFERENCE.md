@@ -359,8 +359,16 @@ reloading keeps its unsent text.
   To switch, wait for its work to finish, run `highbay stop`, then run the
   same command again.
 - A check, build preparation, Story refresh, test report, initialization,
-  live prompt target, verification, or team operation keeps the server on its
-  build, and the command names the work.
+  live prompt target, or team operation keeps the server on its build, and the
+  command names the work. A verification run does not: it finishes on the
+  build that started it.
+- If the server cannot pass its open pages' sign-ins and model settings to
+  your build, for example because the system has too little memory for them,
+  or the system does not let the server run your build, for example because
+  its state folder is on a volume that does not allow running programs, it
+  keeps running on its build. The command says which, for example
+  `This build wasn't started: the project server could not pass its open pages' sign-ins and model settings to it. The project is still running.`
+  Run `highbay stop`, then the same command again.
 - If the switch starts but the server stops before your build answers, the
   command says so and starts nothing. Your saved project is kept; sign-ins in
   open pages, a model chosen on the page and model settings from other shells
@@ -371,16 +379,27 @@ reloading keeps its unsent text.
 
 A server whose build cannot switch in place can only stop. In a terminal,
 `highbay` first asks whether to restart it, naming what a restart loses:
-sign-ins in open pages, a model chosen on the page, model settings from other
-shells, and the managed agent terminals it closes. Any other answer, or a run
-without a terminal, leaves everything running. After a yes, Highbay checks
-that the same server and the same terminals are still there, then asks the
-server to stop when the project is idle. A check, build preparation, test
-run, live prompt target, or active managed agent keeps it running. If the
-server accepts, Highbay closes the terminals it named, starts your build, and
-opens a fresh browser session. Terminals you attached stay open. If the
-running build cannot answer whether it is safe to restart, finish its work,
-run `highbay stop`, then run the same command again.
+sign-ins in open pages, a model chosen on the page, and model settings from
+other shells. Any other answer, or a run without a terminal, leaves
+everything running. After a yes, Highbay checks that the same server is still
+there, then asks it to stop when the project is idle. A check, build
+preparation, test run, live prompt target, or active managed agent keeps it
+running. If the server accepts, Highbay starts your build and opens a fresh
+browser session. Agent terminals stay open, as when the server stops after
+an idle period, and the agents' next calls reach your build. If the running
+build cannot answer whether it is safe to restart, finish its work, run
+`highbay stop`, then run the same command again.
+
+An agent that has never reported whether it is busy also keeps that server
+running, because the server cannot tell whether it is working. Highbay names
+the agent and asks whether to end it, for example
+`The Builder (api) runs in Cursor, which doesn't report whether it's busy. End it and restart Highbay on the new build? [y/N]`.
+After a yes, Highbay checks once more that the same agent is still silent in
+the same terminal, then ends only that terminal. Herdr ends a terminal by its
+address, so an agent that starts working after that last check, in the moment
+before Herdr ends it, is ended too. Answer anything else to leave everything
+running: when the agent is waiting for you, run the same command again and
+answer `y`, or run `highbay stop`, then the same command again.
 
 The `--print-link` command never switches builds, and Architect `stdio`
 attachment requires a server from its own build. A coding session that is
@@ -1363,7 +1382,7 @@ Restart** and [`highbay update`](#highbay-update) use them.
 | Refusal | When |
 | --- | --- |
 | `release_unavailable` (`502`) | The release metadata, archive, checksums or Homebrew formula could not be fetched or verified, or this Highbay build does not check for releases. |
-| `conflict` (`409`) | `apply_update` only: an update is already running; this installation cannot update itself (the message names the manual command); the version would downgrade the installed binary; the release could not be installed here, or another install replaced it before the server checked its version (`… could not be installed here; update it from a terminal with highbay update`); it was installed but its setup did not finish (`… is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again`); or work the restart would interrupt is running, either before anything is installed (`Highbay cannot update while a check or repair is running; update when it finishes`) or once the release is installed and set up (`Highbay v0.5.1 is installed, but this server still runs v0.5.0 because a build is being prepared; update again when it finishes`). |
+| `conflict` (`409`) | `apply_update` only: an update is already running; this installation cannot update itself (the message names the manual command); the version would downgrade the installed binary; the release could not be installed here, or another install replaced it before the server checked its version (`… could not be installed here; update it from a terminal with highbay update`); it was installed but its setup did not finish (`… is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again`); it was installed but this system did not allow the server to run it, or the server could not check that it may (`Highbay v0.5.1 is installed, but this server still runs v0.5.0 because this system did not allow it to run the new version from the project's state folder; to start v0.5.1, run highbay stop, then highbay`; when the installed file itself is refused, the restart step waits until `highbay version` reports v0.5.1 in a terminal); it was installed but the server could not pass its open pages' sign-ins and model settings to it (`Highbay v0.5.1 is installed, but this server still runs v0.5.0 because it could not pass its open pages' sign-ins and model settings to the new version; to start v0.5.1, run highbay stop, then highbay`); or work the restart would interrupt is running, either before anything is installed (`Highbay cannot update while a check or repair is running; update when it finishes`) or once the release is installed and set up (`Highbay v0.5.1 is installed, but this server still runs v0.5.0 because a build is being prepared; update again when it finishes`). |
 | `unprocessable` (`422`) | `apply_update` only: `version` is not three numbers (`the version to install must be three numbers, such as 0.5.1`). |
 
 <a id="replace_build"></a>
@@ -1376,15 +1395,17 @@ anything or running setup. `running` is the build digest the command read
 from the server's identity, and `next` is the command's own build digest. The
 server reads the file it was started from, and switches only when that file's
 digest is `next`, whatever the file's name or how it was replaced. It then takes the project's start lock,
-stops accepting new work, and returns `202`. It hands its browser sessions,
-model settings and the start lock to that build in the same process, and the
-new build releases the lock once it has published its record. If the operating
-system refuses to run the new build, the server starts again on its own build
-with the same handoff. A refusal changes nothing.
+prepares its browser sessions and model settings for that build, stops
+accepting new work, new sign-ins and model changes, and returns `202`. It
+hands the sessions, the model settings, the start lock and its Change Card
+folder lock to that build in the same process, and the new build releases the
+start lock once it has published its record. If the operating system refuses
+to run the new build, the server starts again on its own build with the same
+handoff. A refusal changes nothing.
 
 | Refusal | When |
 | --- | --- |
-| `replacement_refused` (`409`) | `cause` names what prevents the switch: `build_changed` (the server no longer runs `running`), `installed_differs` (the file the server was started from does not hold `next`), `in_progress` (an update or another switch is under way), `project_start` (another `highbay` command is opening or stopping the project), `work_state_unknown` (the server cannot confirm what work it runs), or the work a switch would interrupt: `team_active`, `check`, `build_preparation`, `story_refresh`, `test_report`, `initialization`, `live_target` or `verification`. |
+| `replacement_refused` (`409`) | `cause` names what prevents the switch: `build_changed` (the server no longer runs `running`), `installed_differs` (the file the server was started from does not hold `next`), `in_progress` (an update or another switch is under way), `project_start` (another `highbay` command is opening or stopping the project), `work_state_unknown` (the server cannot confirm what work it runs), `execute_denied` (this system did not allow the server to run that build), `execute_check_unavailable` (the server could not check that this system allows it to run that build), `handoff_failed` (the server could not prepare its open pages' sign-ins and model settings for that build), or the work a switch would interrupt: `team_active`, `check`, `build_preparation`, `story_refresh`, `test_report`, `initialization` or `live_target`. |
 
 ### How a call is refused
 
@@ -3948,6 +3969,7 @@ Verification does not use the choice.
 | --- | --- |
 | `400` | An unknown provider or another schema violation. |
 | `unprocessable` (`422`) | An invalid combination or gateway address, or the server holds no request settings for the chosen provider: `provider anthropic needs ANTHROPIC_API_KEY: export it, with any ANTHROPIC_ request settings it needs, in the shell your coding agent starts from and restart the agent, whose first Highbay tool call hands the settings over, or in a shell where you run highbay; the project server keeps running. Or choose a model gateway.` The previous choice stays in force. |
+| `unavailable` (`503`) | The server is stopping, or an update or a build switch already passed its model choice to the next build: `the project server is shutting down; call again on a running server`. The choice did not change. |
 
 #### `get_model_connection`
 
@@ -4015,6 +4037,7 @@ started with.
 | --- | --- |
 | `400` | An unknown provider or field, a variable that does not cross, or a value longer than 4,096 characters. |
 | `unprocessable` (`422`) | Settings without their key, or a value containing a NUL character. The message names the provider and the variable, never a value; nothing held changed. |
+| `unavailable` (`503`) | The server is stopping, or an update or a build switch already passed its settings to the next build: `the project server is shutting down; call again on a running server`. Nothing held changed. |
 | `forbidden` (`403`) | Any caller but the management credential. |
 
 ### Verification and approval

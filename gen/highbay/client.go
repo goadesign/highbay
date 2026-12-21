@@ -576,6 +576,7 @@ func (c *Client) Diff(ctx context.Context, p *DiffPayload) (res *DiffResult, err
 // ConfigureModel calls the "configure_model" endpoint of the "highbay" service.
 // ConfigureModel may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The field combination is invalid, or the project server holds no request settings for the chosen provider; the message names the provider's key variable and how to hand it over.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down, to stop or to be replaced by another build, and the choice did not change. Call again on a running server.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ConfigureModel(ctx context.Context, p *ConfigureModelPayload) (res *ModelConfig, err error) {
@@ -605,6 +606,7 @@ func (c *Client) GetModelConnection(ctx context.Context) (res *ModelConnection, 
 // "highbay" service.
 // HandOverModelSettings may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): A provider's settings do not include its key variable, or a value contains a NUL character. The message names the provider and the variable, never a value; nothing held changed.
+//   - "unavailable" (type *goa.ServiceError): The project server is shutting down, to stop or to be replaced by another build, and nothing held changed. Hand the settings over again to the running server.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSettingsPayload) (res *ModelSettings, err error) {

@@ -35,9 +35,7 @@ func TestBindRefusesSourceWithoutOrdinaryExecuteAccess(t *testing.T) {
 				require.NoError(t, image.Close())
 			}
 			assert.ErrorIs(t, err, ErrExecuteDenied)
-			var access *ExecuteAccessError
-			require.ErrorAs(t, err, &access)
-			assert.False(t, access.SourceAllowed)
+			assert.NotErrorIs(t, err, ErrCopyRefused, "the installed file itself is refused")
 			assert.Nil(t, image)
 			_, err = file.Stat()
 			assert.ErrorIs(t, err, os.ErrClosed)

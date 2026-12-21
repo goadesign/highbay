@@ -1,6 +1,7 @@
-// These tests follow coding sessions that attach as the Architect through
-// `highbay stdio`, across lost answers, project server restarts and a project
-// replaced in their folder.
+// These tests follow coding sessions through `highbay stdio` across project
+// server restarts: sessions that attach as the Architect, also across lost
+// answers and a project replaced in their folder, and a Builder whose terminal
+// stays open.
 package main
 
 import (
@@ -221,6 +222,70 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	assert.Contains(t, report(f, "F drafting"), replaced)
 	assert.NotContains(t, report(e, "E after F's lost attach"), replaced)
 	assert.Len(t, attached(), 7, "neither D nor F attaches again")
+}
+
+// TestStdioWorkerKeepsItsSessionAcrossARestart checks that a Builder whose
+// terminal stays open while its project server restarts on another build, as
+// when an earlier server restarts on this build, keeps its stdio session: the
+// session's next calls reach the new server with the Builder's saved
+// credential, and the tool list it asks for next comes from the new server.
+func TestStdioWorkerKeepsItsSessionAcrossARestart(t *testing.T) {
+	isolateServeWorkspace(t)
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	// mark prefixes each tool description a server returns with its build.
+	mark := func(build string) func(http.Handler) http.Handler {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/mcp" {
+					next.ServeHTTP(w, r)
+					return
+				}
+				recorder := httptest.NewRecorder()
+				next.ServeHTTP(recorder, r)
+				body := bytes.ReplaceAll(recorder.Body.Bytes(), []byte(`"description":"`), []byte(`"description":"`+build+`: `))
+				for key, values := range recorder.Header() {
+					w.Header()[key] = values
+				}
+				w.Header().Del("Content-Length")
+				w.WriteHeader(recorder.Code)
+				_, err := w.Write(body)
+				assert.NoError(t, err)
+			})
+		}
+	}
+	earlier, stop := serveRestartableProject(t, state, workspace, mark("Earlier build"))
+	builder := filepath.Join(workspace, ".highbay-build", "app")
+	tester := filepath.Join(workspace, ".highbay-tests", "eval")
+	for _, folder := range []string{builder, tester} {
+		require.NoError(t, os.MkdirAll(folder, 0o755))
+	}
+	require.NoError(t, earlier.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+		Builders:         []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		TestWriterFolder: tester,
+	}))
+	session, err := newStdioSession(testProjectRuntime(), builder, stdioProcess{}, io.Discard)
+	require.NoError(t, err)
+	id := 0
+	send := func(method, params string) string {
+		t.Helper()
+		id++
+		reply := runStdioFrames(t, session, stdioRequest(id, method, params, mcpruntime.ProtocolVersion))[strconv.Itoa(id)]
+		require.Nil(t, reply.Error, "%s: %s", method, reply.Result)
+		return string(reply.Result)
+	}
+	send("server/discover", "")
+	assert.Contains(t, send("tools/list", ""), "Earlier build: ")
+
+	stop()
+	serveRestartableProject(t, state, workspace, mark("New build"))
+	listed := send("tools/list", "")
+	assert.Contains(t, listed, "New build: ")
+	assert.NotContains(t, listed, "Earlier build: ")
+	assert.Contains(t, send("resources/read", `"uri":"highbay://golden-path"`), "# Golden Path",
+		"the new server accepts the Builder's saved credential")
 }
 
 // TestStdioGuideReconnectsOnlyToItsOwnProject checks that a guide session

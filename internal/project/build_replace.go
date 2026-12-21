@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 )
 
 // ReplaceBuild accepts the replacement only while this server runs the
@@ -20,10 +21,11 @@ import (
 // and no work the replacement would interrupt runs. It takes the project's
 // start lock for the replacing server, which releases it once it answers:
 // the highbay command that asked waits for that lock. It then shares the
-// update's commit: the server refuses new work and shuts down in order,
-// after which the composition root execs the bound build with the open
-// pages' sign-ins and the model settings. A refusal leaves the server
-// serving its own build.
+// update's commit: the bound build prepares the open pages' sign-ins and
+// the model settings for the next server, the server refuses new work and
+// shuts down in order, and the composition root then execs the bound build
+// with them. A refusal, handoff_failed included when the handoff cannot be
+// prepared, leaves the server serving its own build.
 func (s *Server) ReplaceBuild(ctx context.Context, p *genproject.ReplaceBuildPayload) error {
 	if err := managementOnly(ctx, "replace_build"); err != nil {
 		return err
@@ -76,6 +78,12 @@ func (s *Server) ReplaceBuild(ctx context.Context, p *genproject.ReplaceBuildPay
 		if closeErr := start.Close(); closeErr != nil {
 			span.RecordError(errors.New("release the project start lock"))
 		}
+		switch {
+		case errors.Is(err, selfexe.ErrExecuteCheckUnavailable):
+			return refuse("execute_check_unavailable")
+		case errors.Is(err, selfexe.ErrExecuteDenied):
+			return refuse("execute_denied")
+		}
 		return errors.New("this Highbay server could not read the build at its installed path")
 	}
 	// The bound bytes are the ones the replacing server runs, so an
@@ -86,7 +94,11 @@ func (s *Server) ReplaceBuild(ctx context.Context, p *genproject.ReplaceBuildPay
 		}
 		return refuse("installed_differs")
 	}
-	if blocker := s.replaceWhenIdle(span, build, start); blocker != "" {
+	blocker, err := s.replaceWhenIdle(span, build, start)
+	if err != nil {
+		return refuse("handoff_failed")
+	}
+	if blocker != "" {
 		return refuse(blocker)
 	}
 	replacing = true

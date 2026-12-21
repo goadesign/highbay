@@ -601,13 +601,11 @@ func (runtime projectRuntime) serveUntilStopped(
 				return
 			}
 			// The build this process becomes opens the card store with its
-			// lock, which stays held in between.
+			// lock, which stays held in between. Its handoff was prepared
+			// when the replacement committed.
 			cards, closeErr := cp.HandOverCardsLock()
 			err = errors.Join(err, closeErr)
 			replacement.cards = cards
-			// The HTTP server and the control plane have both stopped, so no
-			// request can change a session or a setting any more.
-			replacement.handoff = newServerHandoff(management.BrowserSessions(), cp.ModelState())
 			return
 		}
 		err = errors.Join(err, management.Close())

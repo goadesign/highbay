@@ -135,11 +135,11 @@ var UpgradeStopRefusal = Type("UpgradeStopRefusal", func() {
 var BuildReplacementRefusal = Type("BuildReplacementRefusal", func() {
 	Description("The running project server's reason for declining to replace itself with the build at its installed path. The server keeps serving its own build and changed nothing.")
 	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
-	Attribute("cause", String, "What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server's installed path does not hold the caller's build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization, live_target or verification.", func() {
+	Attribute("cause", String, "What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server's installed path does not hold the caller's build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), execute_denied (this system did not allow the server to run the build at its installed path), execute_check_unavailable (the server could not check that this system allows it to run that build), handoff_failed (the server could not prepare its open pages' sign-ins and model settings for the next server), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization or live_target.", func() {
 		Enum(
 			"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown",
-			"team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization",
-			"live_target", "verification",
+			"execute_denied", "execute_check_unavailable", "handoff_failed", "team_active", "check", "build_preparation", "story_refresh", "test_report",
+			"initialization", "live_target",
 		)
 	})
 	Required("name", "cause")

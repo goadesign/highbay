@@ -120,11 +120,16 @@ func (r fixtureRelease) Prepare(context.Context) error {
 	return nil
 }
 
-// Replace records the replacement and hands the release, and any start
-// lock, to the server.
-func (r fixtureRelease) Replace(start *project.Lock) {
+// Replace holds the handoff as a release does, records the replacement and
+// hands the release, the handoff and any start lock to the server.
+func (r fixtureRelease) Replace(start *project.Lock, handoff project.Handoff) error {
 	*r.steps = append(*r.steps, "replace")
-	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }, start: start})
+	held, err := newServerHandoff(handoff).offer()
+	if err != nil {
+		return err
+	}
+	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }, start: start, handoff: held})
+	return nil
 }
 
 // Close records that the server gave the release up, and closes it.
@@ -356,7 +361,7 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 
 	// The next process: the same state folder, the start environment and
 	// the handoff.
-	read, _, err := replaced.handoff.offer()
+	read, err := replaced.handoff.offer()
 	require.NoError(t, err)
 	// The next server owns the descriptor it is given, so it gets one that
 	// no file of this test also owns.
