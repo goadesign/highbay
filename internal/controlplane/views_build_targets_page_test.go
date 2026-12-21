@@ -490,7 +490,7 @@ func TestViewsPageRetriesARefusedStartWithoutAgreeingAgain(t *testing.T) {
 	latest := fixture.latest
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{"change": latest.ChangeID, "revision": latest.RequestRevision}, `
-const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&revision=" + input.revision});
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&revision=" + input.revision + "&walk=scope"});
 const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
   "the first build could not be started");
 agree.click();
@@ -498,7 +498,8 @@ const retry = await until(() => page.sent("POST", "/changes/confirm").find(item 
     page.$$("main button").find(button => button.textContent === "Retry build now" && !button.disabled),
   "the refused admission did not offer a retry");
 expect(retry.textContent, "confirmation was refused: " + retry.answer);
-expect(page.text("main").includes("Your agreement is saved.") && page.text("main").includes("Commit the project work before starting the build."),
+expect(page.$('main[data-view="walk"]') && page.win.location.search.includes("walk=scope") &&
+  page.text("main").includes("Your agreement is saved.") && page.text("main").includes("Start the build again when that has ended."),
   "the refusal did not leave the saved agreement visible with the next step");
 const first = page.sent("POST", "/build/target")[0];
 const [confirmation] = page.sent("POST", "/changes/confirm");
@@ -799,7 +800,7 @@ func (fixture *buildProposalPageFixture) AddToBuild(
 	defer fixture.mu.Unlock()
 	if fixture.refuseStart {
 		fixture.refuseStart = false
-		return nil, genhighbay.MakeUnprocessable(errors.New("Commit the project work before starting the build."))
+		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Another build is starting. Start the build again when that has ended."))
 	}
 	latest := payload.Agreements[len(payload.Agreements)-1]
 	progress, _ := viewsBuildTargetFixture(latest.ChangeID, latest.RequestRevision, fixture.latest.Summary, "main")

@@ -1,6 +1,6 @@
 // Agreement always refers to the proposal the person is reading.
-import React, { useId, useState } from "react";
-import { Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import { Alert, Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
@@ -10,7 +10,8 @@ export interface ProposalAgreementProps {
   state: StudioAgreementReadiness["state"] | undefined;
   prominent: boolean;
   disabled: boolean;
-  pending?: boolean;
+  pending?: "saving" | "adding";
+  admission?: { message: string; busy: boolean; onRetry?: () => void; onAskArchitect: () => void };
   blocker?: { message: string; onOpenChecks?: () => void };
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
@@ -44,7 +45,7 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps) {
   const {
-    state, prominent, disabled, pending = false, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingForProposals,
+    state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingForProposals,
     holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
@@ -59,6 +60,11 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
   const blockerID = useId();
   const coverageID = useId();
   const flowListID = useId();
+  const feedback = useRef<HTMLDivElement>(null);
+  const message = admission?.message;
+  useLayoutEffect(() => {
+    if (message !== undefined && document.activeElement === document.body) feedback.current?.focus({ preventScroll: true });
+  }, [message]);
   const earlier = <>
     {includes.length === 0 ? null : <div className="workspace-actions">
       <span>Includes</span>
@@ -120,8 +126,10 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
       {updating ? "Agree and update build" : "Agree and build"}
     </Button>
   ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
-    disabled={disabled || launchUnavailable} aria-describedby={describesCoverage} onClick={() => onAgree(false)}>
-    {pending ? (updating ? "Updating build…" : "Starting build…") : (updating ? "Agree and update build" : "Agree and build")}
+    disabled={pending === undefined && (disabled || launchUnavailable)} aria-disabled={pending !== undefined || undefined}
+    aria-describedby={describesCoverage} onClick={() => { if (pending === undefined) onAgree(false); }}>
+    {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…"
+      : updating ? "Agree and update build" : "Agree and build"}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesCoverage}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
     Agree before the review finishes
@@ -129,10 +137,20 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;
   const walkFirst = !prominent && !preferHold;
+  if (admission !== undefined) return <div className="proposal-agreement" ref={feedback} tabIndex={-1}>
+    <Alert role="status"><p>Your agreement is saved.</p><p>{admission.message}</p></Alert>
+    <div className="workspace-actions">
+      {admission.onRetry === undefined ? null : <Button variant="primary" aria-disabled={admission.busy}
+        onClick={() => { if (!admission.busy) admission.onRetry?.(); }}>Retry build now</Button>}
+      <Button variant="ghost" onClick={admission.onAskArchitect}>Ask Architect</Button>
+    </div>
+    {walkAction}
+  </div>;
   if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
 
   return <div className="proposal-agreement">
     {earlyOpen ? null : coverageNote}
+    {pending === undefined || ready ? null : <p role="status">{pending === "saving" ? "Saving agreement…" : "Adding to build…"}</p>}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}

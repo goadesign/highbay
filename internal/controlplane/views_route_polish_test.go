@@ -68,6 +68,7 @@ const firstRead = workspaceReads().length;
 await control(origin, "hold", overview);
 const seenViews = [page.$("main")?.dataset.view ?? "loading"];
 const host = page.$("#highbay-workspace-view");
+agree.focus();
 const observer = new page.win.MutationObserver(() => {
   const active = page.$("main")?.dataset.view ?? "loading";
   if (seenViews.at(-1) !== active) seenViews.push(active);
@@ -75,6 +76,8 @@ const observer = new page.win.MutationObserver(() => {
 observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-view"] });
 agree.click();
 await control(origin, "wait-held", overview);
+expect(page.win.location.search === search && page.$('main[data-view="walk"]') && page.win.document.activeElement === agree,
+  "the saved agreement replaced the Walk or moved focus before the build could be shown");
 const afterWrite = workspaceReads()[firstRead];
 await control(origin, "release", wait);
 const afterChange = await until(() => afterWrite.aborted && workspaceReads()[firstRead + 1],
@@ -85,7 +88,7 @@ await until(() => afterChange.aborted && workspaceReads()[firstRead + 2],
 await control(origin, "release", overview);
 await until(() => page.$('main[data-view="build"]') &&
   page.text("main h1") === "Preparing the build" &&
-  page.win.location.search === "?change=" + input.change,
+  page.win.location.search === "?change=" + input.change && page.win.document.activeElement === page.$("main h1"),
   "Agree and build did not open Preparing the build on its canonical ?change=<id> URL");
 observer.disconnect();
 expect(seenViews.every((view) => view === "walk" || view === "build"),
@@ -96,6 +99,36 @@ const direct = await openPage(origin, { link: input.link + "-direct", search: "?
 await until(() => direct.$('main[data-view="build"]') && direct.text("main h1") === "Preparing the build",
   "direct ?change=<id> open while TargetProgress is nil fell through instead of rendering BuildView");
 direct.close();
+`)
+}
+
+// TestViewsPageKeepsManualNavigationWhenAddCompletes keeps the project view
+// the reader chose after the server saved a target and before its reply arrives.
+func TestViewsPageKeepsManualNavigationWhenAddCompletes(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, false)
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.latest.ChangeID, "revision": fixture.latest.RequestRevision,
+	}, `
+const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
+const add = { key: "POST /build/target" };
+const page = await openPage(origin, { link: input.link, search });
+const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the design did not offer agreement");
+await control(origin, "answer-later", add);
+agree.click();
+await control(origin, "wait-held", add);
+page.$('.workspace-where a[href="/views"]').click();
+const activeBuild = await until(() => page.$('a[title="Open active build"]'), "Project did not show the saved Build link");
+activeBuild.focus();
+const before = page.sent("GET", "/workspace/overview").length;
+await control(origin, "release", add);
+await until(() => page.sent("GET", "/workspace/overview").slice(before).some(item => item.status === 200),
+  "the successful Add did not refresh the chosen view");
+expect(page.win.location.search === "" && !page.$('main[data-view="build"]') && page.win.document.activeElement === activeBuild,
+  "the successful Add replaced the reader's chosen Project view or focus");
+page.close();
 `)
 }
 

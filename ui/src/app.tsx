@@ -28,20 +28,21 @@ import type {
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
+import { admissionNotice, confirmBuildAgreements, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
-  collectPendingConfirmations, completedProposalArrival,
+  completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
   selectedDesignRevisionFor,
   sessionKey, showsOpenBuild, stageScrollKey,
   unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
-  type AddAgreements, type BuildOperation, type BuildStartFailure,
+  type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
@@ -96,6 +97,7 @@ function openWorkspace(
   status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
 ): SessionControllerHost {
   let address = addressFromURL(window.location.search);
+  let visit = 0;
   const review = createReviewOpenState(render);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
@@ -105,7 +107,7 @@ function openWorkspace(
   let testFindingsError: string | undefined;
   let buildPending = false;
   let buildError: string | undefined;
-  let buildStartFailure: BuildStartFailure | undefined;
+  let buildAdmission: BuildAdmissionNotice | undefined;
   let buildOutcome: string | undefined;
   let buildToPause: PausableBuild | undefined;
   let verdictRead: VerdictRead | null = null;
@@ -119,6 +121,7 @@ function openWorkspace(
   let subjectError: string | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
+  let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
   let answerHandoff: AnswerHandoff | undefined;
   let proposalArrival: ProposalArrival | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
@@ -196,6 +199,8 @@ function openWorkspace(
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
     setAddress: (next) => {
+      visit++;
+      buildAdmission = undefined;
       currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design");
       adoption.followAddress(workspaceURL(address), workspaceURL(next));
       address = next;
@@ -298,7 +303,7 @@ function openWorkspace(
       if (!await companion.refreshLiveTrial(trialCommit, controller.signal)) return false;
     } else {
       if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
-      if (current.kind === "change" && !showsBuild) {
+      if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit) {
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
           draftScope,
           editingProposal: () => editingProposal(current),
@@ -318,7 +323,13 @@ function openWorkspace(
           navigate({ kind: "verdict", id: read.changeID, runID: read.runID });
           return false;
         }
-        if (read.selected !== undefined) selected = read.selected;
+        if (read.selected !== undefined) {
+          selected = read.selected;
+          const saved = buildAdmission?.request.agreements.at(-1);
+          if (saved !== undefined && selected.design !== undefined &&
+              (selected.brief.change_id !== saved.change_id ||
+                selected.design.revision.request_revision !== saved.request_revision)) buildAdmission = undefined;
+        }
         if (answerDraft !== null && read.carriedDrafts?.has(answerDraft.key)) answerDraft = null;
         subjectError = read.subjectError;
         if (read.followAddress !== undefined) {
@@ -385,9 +396,9 @@ function openWorkspace(
     render();
   }
 
-  // updateBuild refreshes workspace state before navigating to the active build target.
-  async function updateBuild(action: BuildOperation, before = address) {
-    if (buildPending || !canAct()) return;
+  // updateBuild follows the result only for the visit that submitted the action.
+  async function updateBuild(action: BuildOperation, startedAt = visit) {
+    if (buildPending || !sessionCtrl.isActive() || (reconnecting && agreementAction === undefined)) return;
     buildPending = true;
     buildError = undefined;
     buildOutcome = undefined;
@@ -397,41 +408,34 @@ function openWorkspace(
     render();
     const updated = await request(operation, payload);
     const add = action.operation === "add_to_build" ? action.payload : undefined;
-    const acceptedTarget = updated.ok && "target" in updated.result ? updated.result.target : undefined;
-    if (owner === sessionCtrl.state.session && acceptedTarget !== undefined) {
-      buildStartFailure = undefined;
-    }
     const refreshed = updated.ok || updated.status === 409 || (add !== undefined && updated.kind !== "session")
-      ? await refresh() : false;
-    if (owner !== sessionCtrl.state.session || !sessionCtrl.isActive()) {
-      buildPending = false;
-      render();
-      return;
-    }
-    const liveTarget = refreshed ? workspace?.open_build?.target_progress?.target : acceptedTarget;
-    const additionAccepted = add !== undefined && liveTarget !== undefined &&
-      add.agreements.every((agreement) => liveTarget.agreements.some((member) => changeRevisionKey(member) === changeRevisionKey(agreement)));
-    const rejectedBeforeAdmission = !updated.ok &&
-      (updated.body?.name === "not_found" || updated.body?.name === "conflict" || updated.body?.name === "unprocessable");
-    const startRefused = add?.base.kind === "no_open_build" && (refreshed || rejectedBeforeAdmission) &&
-      workspace?.open_build === undefined && !updated.ok && updated.body !== undefined;
-    if (startRefused) {
-      buildStartFailure = { request: add, reason: updated.message };
-      const saved = add.agreements[add.agreements.length - 1];
-      if (address === before) navigate({ kind: "change", id: saved.change_id, proposal: { revision: saved.request_revision } });
-    } else if (add !== undefined && (updated.ok || liveTarget !== undefined)) {
-      buildStartFailure = undefined;
-    }
-    if (refreshed && updated.ok && operation === "set_aside_change" && hadBuild && workspace?.open_build === undefined) {
-      buildOutcome = "The build ended.";
-      if (address === before) navigate({ kind: "project" });
-    } else if (liveTarget !== undefined && address === before &&
-      (additionAccepted || (updated.ok && operation === "run_checks_again"))) {
-      const next = addressForBuildTarget(liveTarget.agreements);
-      if (workspaceURL(next) !== workspaceURL(address) || selected !== null) navigate(next);
-    }
-    if (!updated.ok && !additionAccepted && !startRefused) {
-      buildError = updated.message;
+      ? await refresh(add !== undefined) : false;
+    if (owner === sessionCtrl.state.session && sessionCtrl.isActive() && visit === startedAt) {
+      const open = workspace?.open_build;
+      const accepted = updated.ok && "target" in updated.result ? updated.result.target : undefined;
+      if (add !== undefined) {
+        const live = refreshed && (updated.ok || updated.body === undefined)
+          ? visibleAddition(add, open, accepted) : undefined;
+        if (live !== undefined) {
+          buildAdmission = undefined;
+          const next = addressForBuildTarget(live.agreements);
+          if (workspaceURL(next) !== workspaceURL(address)) {
+            const last = add.agreements[add.agreements.length - 1];
+            navigate(next, null, { arrival: { kind: "build-admitted", changeID: last.change_id, revision: last.request_revision } });
+          }
+        } else if (agreementAction?.visit === visit || buildAdmission !== undefined) {
+          buildAdmission = admissionNotice(add, updated.ok ? undefined : updated);
+        } else if (!updated.ok) buildError = updated.message;
+      } else if (refreshed && updated.ok && operation === "set_aside_change" && hadBuild && open === undefined) {
+        navigate({ kind: "project" });
+        buildOutcome = "The build ended.";
+      } else if (updated.ok && operation === "run_checks_again") {
+        const target = refreshed ? open?.target_progress?.target : accepted;
+        if (target !== undefined) {
+          const next = addressForBuildTarget(target.agreements);
+          if (workspaceURL(next) !== workspaceURL(address) || selected !== null) navigate(next);
+        }
+      } else if (!updated.ok) buildError = updated.message;
     }
     buildPending = false;
     render();
@@ -444,54 +448,50 @@ function openWorkspace(
     pending: readonly ChangeRevision[],
   ) {
     if (proposalPending || buildPending || !canAct()) return;
-    const before = address;
+    if (addTo !== undefined && address.kind === "change" && !address.discover && address.proposal === undefined) {
+      // The bare change link can also open Build. Pin the proposal currently
+      // on screen so a workspace refresh cannot reinterpret this visit.
+      address = { ...address, proposal: { revision: payload.request_revision } };
+      replaceFollowedProposalAddress(address);
+    }
+    const startedAt = visit;
     const owner = sessionCtrl.state.session;
     const source = addTo === undefined ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
     proposalPending = true;
+    agreementAction = { visit, phase: "saving" };
     proposalError = null;
-    render();
+    render(true);
     try {
-      const collected = await collectPendingConfirmations(pending, request);
-      if (!collected.ok) {
-        if (address === before) proposalError = collected.message;
-        if (collected.stale) await refresh();
+      const active = () => sessionCtrl.state.session === owner && sessionCtrl.isActive();
+      const saved = await confirmBuildAgreements(request, payload, approved, pending, active);
+      if (saved === undefined || !active()) return;
+      if ("message" in saved) {
+        if (visit === startedAt) proposalError = saved.message;
         return;
       }
-      const agreements = [...approved];
-      for (const confirmation of [...collected.confirmations, payload]) {
-        if (sessionCtrl.state.session !== owner || !sessionCtrl.isActive()) return;
-        const agreed = await request("confirm_intent", confirmation);
-        if (!agreed.ok) {
-          if (address === before) proposalError = agreed.message;
-          await refresh();
-          return;
-        }
-        agreements.push({ change_id: agreed.result.change_id, request_revision: agreed.result.request_revision });
-      }
-      if (sessionCtrl.state.session !== owner || !sessionCtrl.isActive()) return;
-      const agreement = agreements[agreements.length - 1];
+      const { agreements } = saved;
       if (addTo !== undefined) {
-        await updateBuild({ operation: "add_to_build", payload: { agreements, base: addTo } }, before);
-        if (sessionCtrl.state.session !== owner || !sessionCtrl.isActive()) return;
+        agreementAction = { visit: startedAt, phase: "adding" };
+        await updateBuild({ operation: "add_to_build", payload: { agreements, base: addTo } }, startedAt);
+        return;
       }
-      if (address === before && !showsOpenBuild(address, workspace?.open_build)) {
+      if (visit === startedAt && !showsOpenBuild(address, workspace?.open_build)) {
+        const agreement = agreements[agreements.length - 1];
         const openBuild = workspace?.open_build;
-        const members = openBuild?.target_progress?.target.agreements ??
-          (openBuild === undefined ? undefined : [openBuild]);
-        if (members !== undefined && (addTo === undefined || buildError === undefined)) {
-          const arrival: ProposalArrival | undefined = addTo === undefined ? {
+        const members = openBuild?.target_progress?.target.agreements ?? (openBuild === undefined ? undefined : [openBuild]);
+        if (members !== undefined) {
+          navigate(addressForBuildTarget(members), null, { arrival: {
             kind: "agreed", changeID: agreement.change_id, revision: agreement.request_revision, from: source,
-          } : undefined;
-          navigate(addressForBuildTarget(members), null, { arrival });
+          } });
         } else {
-          const startError = buildError;
           navigate({ kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } });
-          buildError = startError;
         }
       }
     } finally {
       proposalPending = false;
+      agreementAction = undefined;
       render();
+      if (visit === startedAt) void refresh(true);
     }
   }
 
@@ -653,15 +653,8 @@ function openWorkspace(
       : address.kind === "build" && singleBuildAgreement !== undefined ? singleBuildAgreement.change_id : null;
     const showBuild = showsOpenBuild(address, openBuild);
     const viewedRevision = address.kind === "change" ? address.proposal?.revision : undefined;
-    const refusedAgreement = buildStartFailure?.request.agreements.at(-1);
-    const refusedStart = openBuild === undefined &&
-      address.kind === "change" && address.proposal?.walk === undefined &&
-      address.proposal?.design === undefined && address.proposal?.decision === undefined &&
-      refusedAgreement !== undefined && refusedAgreement.change_id === current &&
-      refusedAgreement.request_revision === viewedRevision ? buildStartFailure : undefined;
     const stage = workspaceStageFor(address, {
       showBuild,
-      hasRefusedStart: refusedStart !== undefined,
       hasSelectedDesign: selected?.design !== undefined,
       projectHasChanges,
     });
@@ -723,7 +716,7 @@ function openWorkspace(
     const disconnected = sessionStatus === "ended" || reconnecting;
     const { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
-      buildDetails, showBuild && !(refusedStart && refusedAgreement), disconnected, verdictError === null ? verdict : null);
+      buildDetails, showBuild, disconnected, verdictError === null ? verdict : null);
     const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
     const agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting, settledWorkers);
@@ -856,8 +849,8 @@ function openWorkspace(
           testFindingsError={testFindingsError}
           buildError={buildError}
           buildOutcome={buildOutcome}
-          refusedStart={refusedStart}
-          refusedAgreement={refusedAgreement}
+          buildAdmission={buildAdmission}
+          agreementPhase={agreementAction?.visit === visit ? agreementAction.phase : undefined}
           mergedDesign={mergedDesign}
           verdict={verdict}
           verdictError={verdictError}
@@ -913,7 +906,7 @@ function openWorkspace(
             return refresh();
           }}
           onRender={render}
-          onUpdateBuild={(action, before) => void updateBuild(action, before)}
+          onUpdateBuild={(action, at) => void updateBuild(action, at === undefined || at === address ? visit : -1)}
         />
         <WorkspaceOverlays
           address={address}
@@ -984,7 +977,8 @@ function openWorkspace(
       refreshRequest?.controller.abort();
       refreshRequest = null;
       currentDesign.reset();
-      buildStartFailure = undefined;
+      buildAdmission = undefined;
+      agreementAction = undefined;
       verdictRead = null;
       mergeNotice = undefined;
       proposalArrival = undefined;

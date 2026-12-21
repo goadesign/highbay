@@ -472,7 +472,11 @@ agents read or act on each revision.
 
 ## Building
 
-**Agree and build** saves your agreement and starts work on the exact design.
+**Agree and build** saves your agreement and opens Build when Highbay can show
+the exact design you agreed to there. If the build cannot start, the Design
+view shows what happened. When it offers a retry, it uses the agreement you
+already saved. You can keep reading or open another view while Highbay starts
+the build.
 While a build is open, choose **Agree and update build** to build that design or
 **Agree for after this build** to keep the current work in force. An update can
 include several requests in design order. Open **Build** to see which

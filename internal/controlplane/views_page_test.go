@@ -562,7 +562,8 @@ expect(choices.builder.yolo === undefined && choices.test_writer === undefined,
   "the build sent a permission or a role the person never changed");
 await until(() => build.status === 409, "the fixture did not refuse the build");
 try {
-  await until(() => page.text("main h1") === "The build could not start" && page.text("main").includes("Your agreement is saved."),
+  await until(() => page.$('main[data-view="proposal"]') && page.text("main").includes("Your agreement is saved.") &&
+    page.text("main").includes("Commit the project work before starting the build."),
     "a build refusal did not leave the saved early agreement available");
 } catch (error) {
   throw new Error(error.message + ". The page shows: " + page.text("main") + " Response: " + build.answer);

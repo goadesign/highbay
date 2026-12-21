@@ -1,0 +1,59 @@
+// Coordinates exact Design agreements and the Build target the workspace can show.
+import { changeRevisionKey } from "./domain/journey";
+import type { BuildAgreement, BuildTarget, ChangeRevision, Operations, WorkspaceOverview } from "./types";
+import { collectPendingConfirmations, type AddAgreements, type WorkspaceRequest } from "./workspace-route";
+import type { Failure } from "./transport";
+
+// BuildAdmissionNotice is the result of adding already-saved agreements on this visit.
+export interface BuildAdmissionNotice {
+  request: AddAgreements;
+  message: string;
+  retry: boolean;
+}
+
+// confirmBuildAgreements confirms earlier proposals in order and uses the exact saved revisions.
+export async function confirmBuildAgreements(
+  request: WorkspaceRequest, current: Operations["confirm_intent"]["request"],
+  approved: readonly BuildAgreement[], pending: readonly ChangeRevision[], sessionIsActive: () => boolean,
+): Promise<{ agreements: BuildAgreement[] } | { message: string } | undefined> {
+  const collected = await collectPendingConfirmations(pending, request);
+  if (!collected.ok) return { message: collected.message };
+  const agreements = [...approved];
+  for (const confirmation of [...collected.confirmations, current]) {
+    if (!sessionIsActive()) return;
+    const saved = await request("confirm_intent", confirmation);
+    if (!saved.ok) {
+      const earlier = agreements.length > approved.length ? "Highbay saved your agreement on earlier requests. " : "";
+      return { message: earlier + (saved.body === undefined
+        ? "Highbay could not confirm whether it saved this agreement. Check the latest design before continuing."
+        : saved.message) };
+    }
+    agreements.push({ change_id: saved.result.change_id, request_revision: saved.result.request_revision });
+  }
+  if (sessionIsActive()) return { agreements };
+}
+
+// visibleAddition returns the exact target a Build route can show after an Add.
+export function visibleAddition(
+  add: AddAgreements, open: WorkspaceOverview["open_build"], accepted: BuildTarget | undefined,
+): BuildTarget | undefined {
+  const live = open?.target_progress?.target;
+  if (live !== undefined && (accepted === undefined || live.id === accepted.id) &&
+      add.agreements.every((item) => live.agreements.some((member) => changeRevisionKey(member) === changeRevisionKey(item)))) return live;
+  // Before target progress is available, the single-change Build route can
+  // already show preparation for the exact agreement returned by a successful Add.
+  if (live === undefined && open !== undefined && accepted?.agreements.length === 1 &&
+      add.agreements.length === 1 && changeRevisionKey(accepted.agreements[0]) === changeRevisionKey(open) &&
+      changeRevisionKey(open) === changeRevisionKey(add.agreements[0])) return accepted;
+}
+
+// admissionNotice describes a refusal or a result the current workspace cannot yet show.
+export function admissionNotice(request: AddAgreements, failure: Failure | undefined): BuildAdmissionNotice {
+  if (failure === undefined) return { request, message: "Highbay accepted the build update. Open Build to see its current state.", retry: false };
+  if (failure.body === undefined || failure.body.name === "unavailable") {
+    return { request, message: "Highbay could not confirm whether the build accepted your agreement. Check Build before trying again.", retry: true };
+  }
+  const retry = failure.body.name !== "target_changed" && failure.body.name !== "drafted_before_drop" &&
+    failure.body.name !== "design_changed_outside" && failure.body.name !== "not_found";
+  return { request, message: failure.message, retry };
+}

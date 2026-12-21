@@ -4,7 +4,7 @@ import { saveStoredValue, storedValue } from "./browser-storage";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { ArchitectWork, ArchitectWorkSummary } from "./features/brief/architect-work";
 import {
-  AgreedBuildDesign, BuildRequestsView, BuildStartRefused,
+  BuildRequestsView,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
@@ -45,12 +45,13 @@ import type {
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
+import type { BuildAdmissionNotice } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
-  type AddAgreements, type BuildOperation, type BuildStartFailure,
+  type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 
@@ -85,8 +86,8 @@ export interface WorkspaceStageBodyProps {
   testFindingsError: string | undefined;
   buildError: string | undefined;
   buildOutcome: string | undefined;
-  refusedStart: BuildStartFailure | undefined;
-  refusedAgreement: BuildAgreement | undefined;
+  buildAdmission: BuildAdmissionNotice | undefined;
+  agreementPhase: "saving" | "adding" | undefined;
   mergedDesign: StudioSnapshot | null;
   verdict: VerdictRead | null;
   verdictError: string | null;
@@ -157,7 +158,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
-    testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
+    testFindings, testFindingsError, buildError, buildOutcome, buildAdmission, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
@@ -276,28 +277,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         setAside={setAside}
         mergeChecks={mergeChecks}
         onRetry={onRefresh}
-      />
-    );
-  }
-
-  if (refusedStart !== undefined && refusedAgreement !== undefined) {
-    const agreedPosition = { kind: "change", id: refusedAgreement.change_id } satisfies WorkspaceAddress;
-    const revision = refusedAgreement.request_revision;
-    return (
-      <BuildStartRefused
-        reason={refusedStart.reason}
-        busy={buildBusy}
-        onRetry={() => onUpdateBuild({ operation: "add_to_build", payload: refusedStart.request })}
-        onAskArchitect={() => agents.askArchitect()}
-        agreedDesign={
-          <AgreedBuildDesign
-            flows={[]}
-            allFlows={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "overview" } } }}
-            onNavigate={onNavigate}
-            walk={{ ...agreedPosition, proposal: { revision, saved: true, walk: { kind: "scope" } } }}
-            document={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "document" } } }}
-          />
-        }
       />
     );
   }
@@ -753,7 +732,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       prominent: target !== undefined || walk?.kind === "scope" ||
         (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
       disabled: proposalDisabled || waitingForProposals,
-      pending: proposalPending,
+      pending: agreementPhase,
+      admission: buildAdmission === undefined ? undefined : {
+        message: buildAdmission.message,
+        onRetry: !buildAdmission.retry ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: buildAdmission.request }),
+        busy: buildBusy,
+        onAskArchitect: agents.askArchitect,
+      },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: "Available when the Architect finishes your design update." } : undefined,
       launchUnavailable: target === undefined && launchUnavailable,
@@ -810,7 +795,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           agreement={(closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           disabled={proposalDisabled}
-          note={inlineNote === null ? sentNote === null ? revisionNotice : (
+          note={proposalError !== null ? <p role="alert">{proposalError}</p> : inlineNote === null ? sentNote === null ? revisionNotice : (
             <SentWalkCorrection words={sentNote.words} onOpenChannel={agents.openChannel} />
           ) : (
             <>{revisionNotice}<WalkCorrection
