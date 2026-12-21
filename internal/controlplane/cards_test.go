@@ -134,6 +134,96 @@ func TestCardsDirectoryIsHeldByOneControlPlane(t *testing.T) {
 	assert.ErrorContains(t, err, "cards directory is required")
 }
 
+// TestCardsLockPassesToTheNextControlPlane checks the card store's lock as a
+// project server that replaces itself through exec passes it on: the control
+// plane that hands it over leaves the directory locked, the next one opens
+// its store with it, and an ordinary shutdown releases it. A lock that is not
+// the directory's current lock is released and refused.
+func TestCardsLockPassesToTheNextControlPlane(t *testing.T) {
+	t.Parallel()
+	workspace := realTempDir(t)
+	open := func(t *testing.T, dir string, lock *CardsLock) (*ControlPlane, error) {
+		t.Helper()
+		cp, err := newControlPlaneFixture(Options{CardsDir: dir, CardsLock: lock, WorkspaceDir: workspace, Team: testTeamBinding()})
+		if err == nil {
+			t.Cleanup(func() { assert.NoError(t, cp.Close()) })
+		}
+		return cp, err
+	}
+	// handOver opens a control plane on dir and hands its lock over.
+	handOver := func(t *testing.T, dir string) *CardsLock {
+		t.Helper()
+		first, err := open(t, dir, nil)
+		require.NoError(t, err)
+		lock, err := first.HandOverCardsLock()
+		require.NoError(t, err)
+		require.NotNil(t, lock)
+		return lock
+	}
+	held := func(t *testing.T, dir string) bool {
+		t.Helper()
+		inUse, err := CardStoreInUse(dir)
+		require.NoError(t, err)
+		return inUse
+	}
+
+	t.Run("the next control plane opens the store with it", func(t *testing.T) {
+		dir := t.TempDir()
+		lock := handOver(t, dir)
+		assert.True(t, held(t, dir), "no other process can open the store between the two servers")
+		next, err := open(t, dir, lock)
+		require.NoError(t, err)
+		assert.True(t, held(t, dir))
+		require.NoError(t, next.Close())
+		assert.False(t, held(t, dir), "an ordinary shutdown releases the lock")
+	})
+
+	for _, refused := range []struct {
+		name string
+		// opts opens the next control plane from the directory the lock
+		// was handed over in, and returns the directory it opens.
+		opts func(t *testing.T, handedOver string) Options
+		says string
+	}{
+		{
+			name: "the directory was replaced",
+			opts: func(t *testing.T, handedOver string) Options {
+				require.NoError(t, os.Rename(handedOver, handedOver+".moved"))
+				require.NoError(t, os.Mkdir(handedOver, 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(handedOver, "lock"), nil, 0o600))
+				return Options{CardsDir: handedOver, WorkspaceDir: workspace, Team: testTeamBinding()}
+			},
+			says: "the inherited lock is not the lock of cards directory",
+		},
+		{
+			name: "another project's directory",
+			opts: func(t *testing.T, _ string) Options {
+				return Options{CardsDir: t.TempDir(), WorkspaceDir: workspace, Team: testTeamBinding()}
+			},
+			says: "the inherited lock is not the lock of cards directory",
+		},
+		{
+			name: "an invalid binding",
+			opts: func(t *testing.T, handedOver string) Options {
+				return Options{CardsDir: handedOver, WorkspaceDir: workspace}
+			},
+			says: "Team is required",
+		},
+	} {
+		t.Run("refused: "+refused.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "cards")
+			lock := handOver(t, dir)
+			opts := refused.opts(t, dir)
+			opts.CardsLock = lock
+			_, err := newControlPlaneFixture(opts)
+			assert.ErrorContains(t, err, refused.says)
+			for _, released := range []string{dir, dir + ".moved", opts.CardsDir} {
+				assert.False(t, held(t, released), "%s stays locked after the refusal", released)
+			}
+		})
+	}
+}
+
 // TestCardStoreInUseOnlyProbesExistingLock covers the read-only CLI probe
 // before the writer opens the store, while it holds the lock, and after close.
 func TestCardStoreInUseOnlyProbesExistingLock(t *testing.T) {

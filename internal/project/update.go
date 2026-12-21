@@ -53,10 +53,14 @@ type (
 	ReplacementBuild interface {
 		// Replace starts the server's ordered shutdown, after which the
 		// composition root replaces this process with the build and gives
-		// up what binds it. start is the project's start lock, which the
-		// replacing process inherits and closes once it answers, so no
-		// highbay command starts a second server in between. It returns at
-		// once.
+		// up what binds it. The card store's lock stays held from this
+		// server to the replacing one (controlplane.CardsLock), so no
+		// highbay command starts a second server in between. start is the
+		// project's start lock when ReplaceBuild accepted: the replacing
+		// process inherits it and closes it once it answers, which is what
+		// the highbay command that asked waits for. It is nil for an
+		// update, whose start lock the highbay command that asked holds,
+		// or nobody when a page asked. It returns at once.
 		Replace(start *Lock)
 		// Close gives the build up when the server keeps serving.
 		Close() error
@@ -199,11 +203,9 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 		}
 		return refuse(genproject.MakeConflict(errors.New("Highbay v"+target+" is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again")), "prepare_failed")
 	}
-	blocker, err := s.replaceWhenIdle(span, installed)
-	if err != nil {
-		return refuse(genproject.MakeConflict(fmt.Errorf("Highbay v%s is installed, but this server still runs %s because it could not lock the project's state folder; run highbay in a terminal to see what blocks it", target, s.version())), "start_lock_failed")
-	}
-	if blocker != "" {
+	// Every highbay update holds the start lock from before it asks until
+	// this server answers on the release, so the update takes none.
+	if blocker := s.replaceWhenIdle(span, installed, nil); blocker != "" {
 		span.SetAttributes(attribute.String("highbay.update.blocked_by", blocker))
 		return refuse(genproject.MakeConflict(fmt.Errorf("Highbay v%s is installed, but this server still runs %s because %s; update again when it finishes", target, s.version(), BlockedWorkPhrase(blocker))), "busy")
 	}
@@ -212,55 +214,42 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 	return &genproject.ApplyUpdateResult{Status: "restarting", Version: "v" + target}, nil
 }
 
-// replaceWhenIdle hands build the project's start lock and starts this
-// server's ordered shutdown, unless work the replacement would interrupt
-// runs or a highbay command holds the start lock. ApplyUpdate and
-// ReplaceBuild both commit through it, after their own checks and while the
-// caller holds s.updating. Otherwise it closes build and returns the
-// blocker: "project_start", "team_active" or a control plane work. err
-// reports a start lock that could not be read, and is recorded on span
-// without the private paths it names.
-func (s *Server) replaceWhenIdle(span trace.Span, build ReplacementBuild) (blocker string, err error) {
+// replaceWhenIdle hands build start (see ReplacementBuild.Replace) and starts
+// this server's ordered shutdown, unless work the replacement would
+// interrupt runs. ApplyUpdate and ReplaceBuild both commit through it, after
+// their own checks and while the caller holds s.updating. Otherwise it closes
+// build and start and returns the blocker: "team_active" or a control plane
+// work.
+func (s *Server) replaceWhenIdle(span trace.Span, build ReplacementBuild, start *Lock) (blocker string) {
 	// Work may have started while the build was bound or set up: the
 	// control plane decides again while it holds the locks that admit work.
 	// Team operations are admitted under the team lock, so closing the team
 	// in the same step refuses one that was waiting for this decision.
-	var startBusy bool
-	var startErr error
 	replaced, work := s.shutdownWork.ReplaceWhileIdle(func() bool {
 		if !s.team.TryLock() {
 			return false
 		}
 		defer s.team.Unlock()
-		// From here until the replacing server answers, the start lock keeps
-		// a highbay command from starting a second server on this project.
-		start, err := s.state.TryStartLock()
-		if err != nil || start == nil {
-			startBusy, startErr = true, err
-			return false
-		}
 		s.team.closed = true
 		build.Replace(start)
 		return true
 	})
 	if replaced {
-		return "", nil
+		return ""
 	}
 	if err := build.Close(); err != nil {
 		span.RecordError(errors.New("give up the bound build"))
 	}
-	switch {
-	case startErr != nil:
-		span.RecordError(errors.New("lock the project state folder"))
-		span.SetStatus(codes.Error, "hold the project start lock")
-		return "", startErr
-	case startBusy:
-		return "project_start", nil
-	case work == controlplane.NoProjectWork:
-		// The callback refuses only for a running team operation.
-		return "team_active", nil
+	if start != nil {
+		if err := start.Close(); err != nil {
+			span.RecordError(errors.New("release the project start lock"))
+		}
 	}
-	return string(work), nil
+	if work == controlplane.NoProjectWork {
+		// The callback refuses only for a running team operation.
+		return "team_active"
+	}
+	return string(work)
 }
 
 // updateBlocker names the team operation or control plane work that

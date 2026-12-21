@@ -37,13 +37,15 @@ type fakeUpdates struct {
 	busy, busyAtReplace controlplane.ProjectWork
 	// teamBusy and teamBusyAtReplace hold the team lock at those two points.
 	teamBusy, teamBusyAtReplace bool
-	// startBusyAtReplace has another highbay command hold the project's
-	// start lock once the release is set up.
-	startBusyAtReplace bool
+	// startHeld has a highbay command hold the project's start lock while
+	// the server decides, as highbay update does from before it asks until
+	// the new server answers.
+	startHeld bool
 	// duringReplace runs inside the replacement, while the server holds the
 	// team lock to decide it.
 	duringReplace func()
-	// start is the start lock the server handed to the replacement.
+	// start is the start lock the server handed to the replacement, which
+	// only a build replacement takes.
 	start *Lock
 	// calls records the steps in order.
 	calls []string
@@ -253,9 +255,7 @@ func TestApplyUpdate(t *testing.T) {
 			server.team.Lock()
 			defer server.team.Unlock()
 		}
-		if updates.startBusyAtReplace {
-			// A highbay command takes the start lock while the release is
-			// installed and set up.
+		if updates.startHeld {
 			opening, err := server.state.TryStartLock()
 			require.NoError(t, err)
 			require.NotNil(t, opening)
@@ -280,21 +280,13 @@ func TestApplyUpdate(t *testing.T) {
 		})
 	}
 
-	t.Run("holds the start lock for the replacing server", func(t *testing.T) {
-		server, _ := teamServer(t)
-		updates := &fakeUpdates{}
-		updates.bind(server, "v0.5.0")
-		_, err := server.ApplyUpdate(userContext(server.state), &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+	t.Run("replaces while the highbay update command holds the start lock", func(t *testing.T) {
+		updates := &fakeUpdates{startHeld: true}
+		result, err := apply(t, updates, "v0.5.0", "v0.5.1", controlplane.CallerManagement)
 		require.NoError(t, err)
-		require.NotNil(t, updates.start, "the replacement receives the start lock")
-		opening, err := server.state.TryStartLock()
-		require.NoError(t, err)
-		assert.Nil(t, opening, "no highbay command can start a second server while the server is replaced")
-		require.NoError(t, updates.start.Close())
-		opening, err = server.state.TryStartLock()
-		require.NoError(t, err)
-		require.NotNil(t, opening, "the lock is free once the replacing server releases it")
-		assert.NoError(t, opening.Close())
+		assert.Equal(t, &genproject.ApplyUpdateResult{Status: "restarting", Version: "v0.5.1"}, result)
+		assert.Equal(t, []string{"install 0.5.1", "prepare", "replace"}, updates.calls)
+		assert.Nil(t, updates.start, "an update passes no start lock on: the command that asked holds it")
 	})
 
 	t.Run("keeps open pages signed in while it is replaced", func(t *testing.T) {
@@ -412,11 +404,6 @@ func TestApplyUpdate(t *testing.T) {
 			name: "a team operation starts while the release is set up", updates: fakeUpdates{teamBusyAtReplace: true},
 			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"},
 			says: "still runs v0.5.0 because a team operation is running",
-		},
-		{
-			name: "a highbay command opens the project while the release is set up", updates: fakeUpdates{startBusyAtReplace: true},
-			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"},
-			says: "still runs v0.5.0 because another highbay command is opening or stopping this project",
 		},
 	} {
 		t.Run("refused: "+refused.name, func(t *testing.T) {

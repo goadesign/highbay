@@ -17,11 +17,13 @@ import (
 
 // ReplaceBuild accepts the replacement only while this server runs the
 // build the caller observed, its installed path holds the caller's build,
-// and no work the replacement would interrupt runs. It then shares the
-// update's commit: the server refuses new work, takes the project's start
-// lock for the replacing server and shuts down in order, after which the
-// composition root execs the bound build with the open pages' sign-ins and
-// the model settings. A refusal leaves the server serving its own build.
+// and no work the replacement would interrupt runs. It takes the project's
+// start lock for the replacing server, which releases it once it answers:
+// the highbay command that asked waits for that lock. It then shares the
+// update's commit: the server refuses new work and shuts down in order,
+// after which the composition root execs the bound build with the open
+// pages' sign-ins and the model settings. A refusal leaves the server
+// serving its own build.
 func (s *Server) ReplaceBuild(ctx context.Context, p *genproject.ReplaceBuildPayload) error {
 	if err := managementOnly(ctx, "replace_build"); err != nil {
 		return err
@@ -55,26 +57,36 @@ func (s *Server) ReplaceBuild(ctx context.Context, p *genproject.ReplaceBuildPay
 	if work := s.updateBlocker(); work != "" {
 		return refuse(work)
 	}
-	build, digest, err := s.updates.BindInstalled()
+	// The caller holds no start lock while it asks: a held one means another
+	// highbay command is opening or stopping the project.
+	start, err := s.state.TryStartLock()
 	if err != nil {
 		// The error names private paths.
+		span.RecordError(errors.New("lock the project state folder"))
+		span.SetStatus(codes.Error, "hold the project start lock")
+		return errors.New("this Highbay server could not lock its project's state folder")
+	}
+	if start == nil {
+		return refuse("project_start")
+	}
+	build, digest, err := s.updates.BindInstalled()
+	if err != nil {
 		span.RecordError(errors.New("bind the installed build"))
 		span.SetStatus(codes.Error, "bind the installed build")
+		if closeErr := start.Close(); closeErr != nil {
+			span.RecordError(errors.New("release the project start lock"))
+		}
 		return errors.New("this Highbay server could not read the build at its installed path")
 	}
 	// The bound bytes are the ones the replacing server runs, so an
 	// installer that changed the path since the caller started is refused.
 	if digest != p.Next {
-		if err := build.Close(); err != nil {
+		if err := errors.Join(build.Close(), start.Close()); err != nil {
 			span.RecordError(errors.New("give up the bound build"))
 		}
 		return refuse("installed_differs")
 	}
-	blocker, err := s.replaceWhenIdle(span, build)
-	if err != nil {
-		return errors.New("this Highbay server could not lock its project's state folder")
-	}
-	if blocker != "" {
+	if blocker := s.replaceWhenIdle(span, build, start); blocker != "" {
 		return refuse(blocker)
 	}
 	replacing = true

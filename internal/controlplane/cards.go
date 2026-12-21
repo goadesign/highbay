@@ -21,6 +21,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -28,6 +30,18 @@ import (
 )
 
 type (
+	// CardsLock is the writer lock of a project's card store, the lock that
+	// lets one process at a time use a cards directory, held through an open
+	// file. A project server that replaces itself through exec keeps it from
+	// its control plane's close (ControlPlane.HandOverCardsLock) until the
+	// build that replaces it opens the store with it (Options.CardsLock), so
+	// the lock is never free in between: a highbay command that starts a
+	// server only on a free card store starts none meanwhile.
+	CardsLock struct {
+		// file is the lock file whose open file description holds the lock.
+		file *os.File
+	}
+
 	// savedEarlyAgreementReview links the agreed revision to the review that
 	// was still pending when the person accepted the proposal.
 	savedEarlyAgreementReview struct {
@@ -288,23 +302,70 @@ var (
 	cardFileDigestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
+// InheritCardsLock takes over the card store's writer lock that the process
+// this one replaced through exec held at descriptor fd (CardsLock.Inherit),
+// and keeps programs this process starts from inheriting it. New confirms
+// that it is the current lock of its cards directory before using it.
+func InheritCardsLock(fd uintptr) (*CardsLock, error) {
+	file := os.NewFile(fd, "cards lock")
+	if file == nil {
+		return nil, errors.New("the inherited cards directory lock is not an open descriptor")
+	}
+	syscall.CloseOnExec(int(fd))
+	return &CardsLock{file: file}, nil
+}
+
+// Inherit lets the process that replaces this one through exec hold the
+// lock: it clears close-on-exec on the lock's descriptor and returns the
+// descriptor's number, which the caller names to the next process
+// (InheritCardsLock). Call it only just before the exec, since every program
+// this process starts afterwards inherits the descriptor too.
+func (l *CardsLock) Inherit() (uintptr, error) {
+	fd := l.file.Fd()
+	if _, err := unix.FcntlInt(fd, unix.F_SETFD, 0); err != nil {
+		return 0, fmt.Errorf("pass the cards directory lock on: %w", err)
+	}
+	return fd, nil
+}
+
+// Release gives the lock up, so another process may open the card store. A
+// server that hands the lock over calls it when it does not become the
+// build that replaces it.
+func (l *CardsLock) Release() error {
+	return releaseCardStoreWriterLock(l.file)
+}
+
+// confirm reports an error unless the lock is the writer lock of the cards
+// directory dir as dir is now, held through this lock's descriptor: the
+// directory may have been moved, or its lock file replaced, since the lock
+// was passed on.
+func (l *CardsLock) confirm(dir string) error {
+	held, err := l.file.Stat()
+	if err != nil {
+		return fmt.Errorf("check the inherited cards directory lock: %w", err)
+	}
+	current, err := os.Lstat(filepath.Join(dir, "lock"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("check the inherited cards directory lock: %w", err)
+	}
+	if err != nil || !held.Mode().IsRegular() || !os.SameFile(held, current) {
+		return fmt.Errorf("the inherited lock is not the lock of cards directory %s", dir)
+	}
+	// The inherited open file description already holds the lock: taking it
+	// again through the same description succeeds at once and confirms it.
+	if err := syscall.Flock(int(l.file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return fmt.Errorf("hold the inherited cards directory lock: %w", err)
+	}
+	return nil
+}
+
 // openCardStore resolves dir to its physical path, creates dir (0700) when
 // missing, and takes its lock. It fails when another process already holds the
 // lock.
 func openCardStore(dir string) (*cardStore, error) {
-	if dir == "" {
-		return nil, errors.New("cards directory is required")
-	}
-	physDir, err := abspath.EvalMissing(dir)
+	physDir, err := cardStoreDir(dir)
 	if err != nil {
-		return nil, fmt.Errorf("resolve cards directory: %w", err)
-	}
-	if err := os.MkdirAll(physDir, 0o700); err != nil {
-		return nil, fmt.Errorf("create cards directory: %w", err)
-	}
-	physDir, err = abspath.Eval(physDir)
-	if err != nil {
-		return nil, fmt.Errorf("resolve created cards directory: %w", err)
+		return nil, err
 	}
 	lock, busy, err := tryCardStoreWriterLock(physDir, os.O_CREATE)
 	if err != nil {
@@ -313,6 +374,47 @@ func openCardStore(dir string) (*cardStore, error) {
 	if busy {
 		return nil, fmt.Errorf("cards directory %s is in use by another process", physDir)
 	}
+	return startCardStore(physDir, lock)
+}
+
+// takeOverCardStore opens the card store in dir with held, the writer lock
+// the server this process replaced through exec held, once held proves to be
+// the current lock of dir. Every failure releases held, which is then of no
+// use to this process.
+func takeOverCardStore(dir string, held *CardsLock) (*cardStore, error) {
+	physDir, err := cardStoreDir(dir)
+	if err == nil {
+		err = held.confirm(physDir)
+	}
+	if err != nil {
+		return nil, errors.Join(err, held.Release())
+	}
+	return startCardStore(physDir, held.file)
+}
+
+// cardStoreDir resolves dir to its physical path and creates it (0700) when
+// missing.
+func cardStoreDir(dir string) (string, error) {
+	if dir == "" {
+		return "", errors.New("cards directory is required")
+	}
+	physDir, err := abspath.EvalMissing(dir)
+	if err != nil {
+		return "", fmt.Errorf("resolve cards directory: %w", err)
+	}
+	if err := os.MkdirAll(physDir, 0o700); err != nil {
+		return "", fmt.Errorf("create cards directory: %w", err)
+	}
+	physDir, err = abspath.Eval(physDir)
+	if err != nil {
+		return "", fmt.Errorf("resolve created cards directory: %w", err)
+	}
+	return physDir, nil
+}
+
+// startCardStore serves the cards in physDir under lock, its held writer
+// lock, which the store owns from here on.
+func startCardStore(physDir string, lock *os.File) (*cardStore, error) {
 	store := &cardStore{dir: physDir, lock: lock, assignmentsChanged: make(chan struct{}, 1)}
 	if err := store.convertInlineEvaluations(); err != nil {
 		return nil, errors.Join(err, store.close())
@@ -340,6 +442,18 @@ func (s *cardStore) close() error {
 	err := releaseCardStoreWriterLock(s.lock)
 	s.lock = nil
 	return err
+}
+
+// handOver closes the store as close does but keeps its writer lock held,
+// and returns it for the server that replaces this process through exec.
+// It returns nil when the store is already closed.
+func (s *cardStore) handOver() *CardsLock {
+	if s.lock == nil {
+		return nil
+	}
+	lock := &CardsLock{file: s.lock}
+	s.lock = nil
+	return lock
 }
 
 // load returns the saved card and its current evidence for a design reader.

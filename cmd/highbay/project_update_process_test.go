@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/selfexe"
 )
@@ -47,12 +48,16 @@ type (
 		Handoff serverHandoff `json:"handoff"`
 		// HandedOver reports whether it found a handoff at all.
 		HandedOver bool `json:"handed_over"`
-		// Leaked reports whether the handoff's or the start lock's name
-		// stayed in its environment.
+		// Leaked reports whether the handoff's or a lock's name stayed in
+		// its environment.
 		Leaked bool `json:"leaked"`
 		// StartLocked reports whether it held the project's start lock it
 		// inherited, so that a highbay command could not take it.
 		StartLocked bool `json:"start_locked"`
+		// CardsLocked reports whether it held the card store's lock it
+		// inherited, so that a highbay command found the project in use,
+		// and whether the store was free once it released that lock.
+		CardsLocked bool `json:"cards_locked"`
 		// Error is why the process failed, when it did.
 		Error string `json:"error,omitempty"`
 	}
@@ -149,7 +154,8 @@ func TestUpdateRunsTheReleaseItChecked(t *testing.T) {
 	require.NoError(t, err)
 	assertModelState(t, model, state)
 	assert.False(t, became.Leaked, "the server the update became kept the handoff's name in its environment")
-	assert.True(t, became.StartLocked, "a highbay command could start a second server while the update ran")
+	assert.True(t, became.CardsLocked, "a highbay command could start a second server while the update ran")
+	assert.False(t, became.StartLocked, "an update passes no start lock on: the command that asked holds it")
 	current, err := os.ReadFile(installed)
 	require.NoError(t, err)
 	assert.Equal(t, "another install", string(current), "the test did not replace the installed path")
@@ -157,8 +163,9 @@ func TestUpdateRunsTheReleaseItChecked(t *testing.T) {
 
 // TestRefusedReplacementServesTheOldBuildAgain proves that when the
 // operating system refuses to run the build that was to replace a server, the
-// server runs its own build again with the same handoff and the start lock
-// still held, and gives the refused build up. A helper process plays the old
+// server runs its own build again with the same handoff, the card store's
+// lock and the build replacement's start lock still held, and gives the
+// refused build up. A helper process plays the old
 // server; the server it becomes again reports the build it runs.
 //
 // It starts this test executable three times on macOS (the old server, its
@@ -196,7 +203,8 @@ func TestRefusedReplacementServesTheOldBuildAgain(t *testing.T) {
 	require.NoError(t, err)
 	assertModelState(t, model, state)
 	assert.False(t, again.Leaked)
-	assert.True(t, again.StartLocked, "a highbay command could start a second server while the server started again")
+	assert.True(t, again.CardsLocked, "a highbay command could start a second server while the server started again")
+	assert.True(t, again.StartLocked, "the highbay command that asked for the replacement stopped waiting before the server answered")
 	if runtimepkg.GOOS == "darwin" {
 		assert.Equal(t, []string{filepath.Base(filepath.Dir(old.Executable))}, again.Copies,
 			"the refused build's copy was kept, or the server lost its own")
@@ -297,9 +305,31 @@ func describeBecameServer(stateDir string) (releaseReport, error) {
 	if err != nil {
 		return releaseReport{}, err
 	}
-	_, handoffLeaked := os.LookupEnv(handoffVariable)
-	_, startLeaked := os.LookupEnv(startLockVariable)
-	report.Leaked = handoffLeaked || startLeaked
+	cards, err := takeCardsLock()
+	if err != nil {
+		return releaseReport{}, err
+	}
+	for _, variable := range []string{handoffVariable, startLockVariable, cardsLockVariable} {
+		_, leaked := os.LookupEnv(variable)
+		report.Leaked = report.Leaked || leaked
+	}
+	if cards != nil {
+		// A highbay command opening the project probes the card store this
+		// way. The store is free once this process releases the lock, so no
+		// other process held it.
+		held, err := controlplane.CardStoreInUse(state.CardsDir())
+		if err != nil {
+			return releaseReport{}, errors.Join(err, cards.Release())
+		}
+		if err := cards.Release(); err != nil {
+			return releaseReport{}, err
+		}
+		free, err := controlplane.CardStoreInUse(state.CardsDir())
+		if err != nil {
+			return releaseReport{}, err
+		}
+		report.CardsLocked = held && !free
+	}
 	if start != nil {
 		// A highbay command opening the project tries the lock this way.
 		other, err := state.TryStartLock()
@@ -361,23 +391,23 @@ func runOldServer(t *testing.T) {
 	require.NoError(t, os.WriteFile(installed+".next", []byte("another install"), 0o755))
 	require.NoError(t, os.Rename(installed+".next", installed))
 
-	start, err := state.TryStartLock()
-	require.NoError(t, err)
-	require.NotNil(t, start)
-	release.Replace(start)
+	// An update passes no start lock on: the highbay command that asked
+	// holds it.
+	release.Replace(nil)
 	require.NotNil(t, replacement, "the release did not hand itself to the server")
 	replacement.env = os.Environ()
 	replacement.handoff, _ = fixtureHandoff(t)
+	replacement.cards = lockCardStore(t, state)
 	err = replacement.become(state.Dir, syscall.Exec)
 	require.NoError(t, err, "the old server did not become the release")
 }
 
 // runRefusedServer plays, in a helper process, an old server whose
 // replacement the operating system refuses to run: it pins its build as
-// serve does, binds its installed file as the release, holds the start lock
-// as an accepted update does, and becomes the release through an exec that
-// fails once. On success it never returns: the process runs its own build
-// again.
+// serve does, binds its installed file as the release, holds the card
+// store's lock and the start lock as an accepted build replacement does, and
+// becomes the release through an exec that fails once. On success it never
+// returns: the process runs its own build again.
 func runRefusedServer(t *testing.T) {
 	_, err := selfexe.Adopt()
 	require.NoError(t, err)
@@ -395,7 +425,9 @@ func runRefusedServer(t *testing.T) {
 	start, err := state.TryStartLock()
 	require.NoError(t, err)
 	require.NotNil(t, start)
-	replacement := &serverReplacement{next: next, release: func() error { return nil }, start: start, env: os.Environ()}
+	replacement := &serverReplacement{
+		next: next, release: func() error { return nil }, start: start, cards: lockCardStore(t, state), env: os.Environ(),
+	}
 	replacement.handoff, _ = fixtureHandoff(t)
 	refused := false
 	err = replacement.become(state.Dir, func(program string, argv, env []string) error {
@@ -406,6 +438,20 @@ func runRefusedServer(t *testing.T) {
 		return syscall.Exec(program, argv, env)
 	})
 	require.NoError(t, err, "the old server did not start its own build again")
+}
+
+// lockCardStore takes the lock of state's card store through a descriptor of
+// its own, as the old server's control plane holds it once it shut down, and
+// returns it as the lock the server passes on.
+func lockCardStore(t *testing.T, state *project.State) *controlplane.CardsLock {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+	fd, err := syscall.Open(filepath.Join(state.CardsDir(), "lock"), syscall.O_RDWR|syscall.O_CREAT|syscall.O_CLOEXEC, 0o600)
+	require.NoError(t, err)
+	require.NoError(t, syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB))
+	lock, err := controlplane.InheritCardsLock(uintptr(fd))
+	require.NoError(t, err)
+	return lock
 }
 
 // writeReleaseReport saves report as the report of command in dir's reports

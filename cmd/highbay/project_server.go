@@ -498,12 +498,16 @@ func (runtime projectRuntime) serve(stateDir string) (err error) {
 	if err != nil {
 		return err
 	}
-	// A failed start ends the process, which releases the lock.
+	// A failed start ends the process, which releases the locks.
 	start, err := takeStartLock(state)
 	if err != nil {
 		return err
 	}
-	replacement, err := runtime.serveUntilStopped(state, installed, handoff, start)
+	cards, err := takeCardsLock()
+	if err != nil {
+		return err
+	}
+	replacement, err := runtime.serveUntilStopped(state, installed, handoff, start, cards)
 	if replacement == nil {
 		return err
 	}
@@ -518,11 +522,15 @@ func (runtime projectRuntime) serve(stateDir string) (err error) {
 // down in order. installed is the path the server's build was installed at,
 // which an update replaces. handoff is what the server this one replaced held
 // in memory; it is empty on an ordinary start. The result names the
-// executable to become when the stop was an accepted update, and nil
-// otherwise. start is the start lock the replaced server passed on, released
-// once this server answers; nil on an ordinary start.
+// executable to become when the stop was an accepted update or build
+// replacement, and nil otherwise. start is the start lock the replaced server
+// passed on for a build replacement, released once this server answers.
+// cards is the card store's lock the replaced server passed on, which the
+// control plane opens the card store with. Both are nil on an ordinary
+// start.
 func (runtime projectRuntime) serveUntilStopped(
 	state *project.State, installed string, handoff serverHandoff, start *project.Lock,
+	cards *controlplane.CardsLock,
 ) (replacement *serverReplacement, err error) {
 	// Provider settings reach the server only through hand_over_model_settings: none that
 	// Herdr's core environment holds may supply a live target, a verification or a check.
@@ -550,6 +558,7 @@ func (runtime projectRuntime) serveUntilStopped(
 		opts.BuildCacheDir = runtime.evalBuildCacheDir
 	}
 	opts.TracerProvider = provider
+	opts.CardsLock = cards
 	if opts.Model, err = handoff.modelState(); err != nil {
 		return nil, err
 	}
@@ -587,12 +596,18 @@ func (runtime projectRuntime) serveUntilStopped(
 		if cp != nil {
 			// The control plane now owns the team and drains it before
 			// releasing the writer lock.
-			err = errors.Join(err, cp.Close())
-			if replacement != nil {
-				// The HTTP server and the control plane have both stopped,
-				// so no request can change a session or a setting any more.
-				replacement.handoff = newServerHandoff(management.BrowserSessions(), cp.ModelState())
+			if replacement == nil {
+				err = errors.Join(err, cp.Close())
+				return
 			}
+			// The build this process becomes opens the card store with its
+			// lock, which stays held in between.
+			cards, closeErr := cp.HandOverCardsLock()
+			err = errors.Join(err, closeErr)
+			replacement.cards = cards
+			// The HTTP server and the control plane have both stopped, so no
+			// request can change a session or a setting any more.
+			replacement.handoff = newServerHandoff(management.BrowserSessions(), cp.ModelState())
 			return
 		}
 		err = errors.Join(err, management.Close())

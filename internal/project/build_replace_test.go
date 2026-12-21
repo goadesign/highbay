@@ -17,11 +17,12 @@ import (
 
 // TestReplaceBuild checks that the server becomes the installed build only
 // for the build the caller observed and the build the caller runs, with the
-// update's work checks and start lock, and never sets anything up.
+// update's work checks and the start lock the caller waits for, and never
+// sets anything up.
 func TestReplaceBuild(t *testing.T) {
 	next := strings.Repeat("1", 64)
 	// replace asks server, as the highbay command, to become next.
-	replace := func(t *testing.T, updates *fakeUpdates, running func(*Server) string) error {
+	replace := func(t *testing.T, updates *fakeUpdates, running func(*Server) string) (*Server, error) {
 		t.Helper()
 		server, _ := teamServer(t)
 		updates.bind(server, "v0.5.0")
@@ -29,8 +30,8 @@ func TestReplaceBuild(t *testing.T) {
 			server.team.Lock()
 			defer server.team.Unlock()
 		}
-		if updates.startBusyAtReplace {
-			// A highbay command takes the start lock while the build is bound.
+		if updates.startHeld {
+			// Another highbay command is opening the project.
 			opening, err := server.state.TryStartLock()
 			require.NoError(t, err)
 			require.NotNil(t, opening)
@@ -41,7 +42,7 @@ func TestReplaceBuild(t *testing.T) {
 				assert.NoError(t, updates.start.Close())
 			}
 		})
-		return server.ReplaceBuild(callerOf(server.state, controlplane.CallerManagement),
+		return server, server.ReplaceBuild(callerOf(server.state, controlplane.CallerManagement),
 			&genproject.ReplaceBuildPayload{Running: running(server), Next: next})
 	}
 	observed := func(server *Server) string { return server.build }
@@ -92,8 +93,8 @@ func TestReplaceBuild(t *testing.T) {
 			cause: "team_active", calls: []string{"bind", "close"},
 		},
 		{
-			name: "a highbay command opens the project while the build is bound", updates: fakeUpdates{installed: next, startBusyAtReplace: true},
-			cause: "project_start", calls: []string{"bind", "close"},
+			name: "another highbay command is opening the project", updates: fakeUpdates{installed: next, startHeld: true},
+			cause: "project_start",
 		},
 	} {
 		t.Run("refused: "+refused.name, func(t *testing.T) {
@@ -101,8 +102,13 @@ func TestReplaceBuild(t *testing.T) {
 			if running == nil {
 				running = observed
 			}
-			assertReplacementRefused(t, replace(t, &refused.updates, running), refused.cause)
+			server, err := replace(t, &refused.updates, running)
+			assertReplacementRefused(t, err, refused.cause)
 			assert.Equal(t, refused.calls, refused.updates.calls, "a refusal gives the build up and does not replace the server")
+			free, err := server.state.TryStartLock()
+			require.NoError(t, err)
+			require.NotNil(t, free, "a refusal releases the start lock")
+			assert.NoError(t, free.Close())
 		})
 	}
 
@@ -119,11 +125,15 @@ func TestReplaceBuild(t *testing.T) {
 
 	t.Run("the installed path cannot be read", func(t *testing.T) {
 		updates := &fakeUpdates{bindErr: errors.New("open /private-path: permission denied")}
-		err := replace(t, updates, observed)
+		server, err := replace(t, updates, observed)
 		require.Error(t, err)
 		assert.Empty(t, errorName(err), "a read failure is no refusal the caller can act on")
 		assert.NotContains(t, err.Error(), "private-path", "the binding's own text stays out of the answer")
 		assert.Equal(t, []string{"bind"}, updates.calls)
+		free, err := server.state.TryStartLock()
+		require.NoError(t, err)
+		require.NotNil(t, free, "a failed binding releases the start lock")
+		assert.NoError(t, free.Close())
 	})
 
 	for _, kind := range []controlplane.CallerKind{controlplane.CallerUser, controlplane.CallerGuide} {

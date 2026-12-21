@@ -1,8 +1,8 @@
 // This file passes a project server's memory-only state, and its hold on the
-// project's start lock, to the process that replaces it after an update. The
-// state travels through an anonymous pipe the next process inherits, so no
-// session credential or provider setting is ever written to a file, an
-// argument or the environment.
+// card store's lock and, for a build replacement, the project's start lock,
+// to the process that replaces it. The state travels through an anonymous
+// pipe the next process inherits, so no session credential or provider
+// setting is ever written to a file, an argument or the environment.
 package main
 
 import (
@@ -72,10 +72,17 @@ type (
 		// folder. Replacing the process releases it too, so it is called
 		// only when that fails.
 		release func() error
-		// start is the project's start lock, taken when the update committed.
-		// The next server inherits it and closes it once it answers, so no
-		// highbay command starts a second server while this one is replaced.
+		// start is the project's start lock when a build replacement
+		// committed, and nil for an update. The next server inherits it and
+		// closes it once it answers, which the highbay command that asked
+		// for the replacement waits for.
 		start *project.Lock
+		// cards is the card store's lock, kept held when the control plane
+		// shut down (ControlPlane.HandOverCardsLock). The next server opens
+		// its card store with it, so no highbay command starts a second
+		// server while this one is replaced. It is nil until the shutdown
+		// finished, and stays nil when the shutdown failed.
+		cards *controlplane.CardsLock
 		// env is the environment the next server starts with.
 		env []string
 		// handoff is the old server's memory-only state, collected after
@@ -91,6 +98,11 @@ const (
 	// startLockVariable names, in the next server's environment, the number
 	// of the inherited descriptor that holds the project's start lock.
 	startLockVariable = "HIGHBAY_START_LOCK_FD"
+	// cardsLockVariable names, in the next server's environment, the number
+	// of the inherited descriptor that holds the card store's lock. A later
+	// build that stops passing the lock on still takes it over for one
+	// release, since only the build it replaces knows whether it did.
+	cardsLockVariable = "HIGHBAY_CARDS_LOCK_FD"
 	// handoffLimit bounds what the next server reads. A handoff is a few
 	// kilobytes; anything near this size is not one.
 	handoffLimit = 1 << 20
@@ -130,18 +142,11 @@ func newServerHandoff(sessions map[string]string, model controlplane.ModelState)
 // the process was started in the ordinary way. The descriptor is read to its
 // end and closed exactly once.
 func takeServerHandoff() (handoff serverHandoff, found bool, err error) {
-	value, declared := os.LookupEnv(handoffVariable)
-	if !declared {
-		return serverHandoff{}, false, nil
+	fd, declared, err := takeInheritedDescriptor(handoffVariable)
+	if err != nil || !declared {
+		return serverHandoff{}, false, err
 	}
-	if err := os.Unsetenv(handoffVariable); err != nil {
-		return serverHandoff{}, false, fmt.Errorf("remove %s from the environment: %w", handoffVariable, err)
-	}
-	fd, err := strconv.ParseUint(value, 10, 31)
-	if err != nil || fd < 3 {
-		return serverHandoff{}, false, fmt.Errorf("%s does not name an inherited descriptor", handoffVariable)
-	}
-	file := os.NewFile(uintptr(fd), "server handoff")
+	file := os.NewFile(fd, "server handoff")
 	if file == nil {
 		return serverHandoff{}, false, fmt.Errorf("%s does not name an open descriptor", handoffVariable)
 	}
@@ -165,24 +170,49 @@ func takeServerHandoff() (handoff serverHandoff, found bool, err error) {
 }
 
 // takeStartLock takes over the project start lock the server this one
-// replaced held across exec, and removes its name from the environment so
-// that no program this server starts sees it. It returns nil on an ordinary
-// start, where the highbay command that started this server holds the lock
-// until the server answers, and after an update from a build that did not
-// pass the lock on.
+// replaced held across exec for a build replacement, and removes its name
+// from the environment so that no program this server starts sees it. It
+// returns nil on an ordinary start, where the highbay command that started
+// this server holds the lock until the server answers, and after an update,
+// which passes no start lock on.
 func takeStartLock(state *project.State) (*project.Lock, error) {
-	value, declared := os.LookupEnv(startLockVariable)
+	fd, declared, err := takeInheritedDescriptor(startLockVariable)
+	if err != nil || !declared {
+		return nil, err
+	}
+	return state.InheritStartLock(fd)
+}
+
+// takeCardsLock takes over the card store's lock the server this one
+// replaced held across exec, and removes its name from the environment so
+// that no program this server starts sees it. The control plane confirms
+// that it is the project's current lock when it opens the card store. It
+// returns nil on an ordinary start, and after an update from a build that
+// did not pass the lock on.
+func takeCardsLock() (*controlplane.CardsLock, error) {
+	fd, declared, err := takeInheritedDescriptor(cardsLockVariable)
+	if err != nil || !declared {
+		return nil, err
+	}
+	return controlplane.InheritCardsLock(fd)
+}
+
+// takeInheritedDescriptor reads and removes variable, which the server this
+// process replaced through exec set to the number of a descriptor it passed
+// on. It reports false when the process was started without it.
+func takeInheritedDescriptor(variable string) (fd uintptr, declared bool, err error) {
+	value, declared := os.LookupEnv(variable)
 	if !declared {
-		return nil, nil
+		return 0, false, nil
 	}
-	if err := os.Unsetenv(startLockVariable); err != nil {
-		return nil, fmt.Errorf("remove %s from the environment: %w", startLockVariable, err)
+	if err := os.Unsetenv(variable); err != nil {
+		return 0, false, fmt.Errorf("remove %s from the environment: %w", variable, err)
 	}
-	fd, err := strconv.ParseUint(value, 10, 31)
-	if err != nil || fd < 3 {
-		return nil, fmt.Errorf("%s does not name an inherited descriptor", startLockVariable)
+	number, err := strconv.ParseUint(value, 10, 31)
+	if err != nil || number < 3 {
+		return 0, false, fmt.Errorf("%s does not name an inherited descriptor", variable)
 	}
-	return state.InheritStartLock(uintptr(fd))
+	return uintptr(number), true, nil
 }
 
 // releaseUpdates binds the server's version and the published releases of
@@ -270,8 +300,9 @@ func (r *installedRelease) Prepare(ctx context.Context) error {
 	return setupUpdatedHighbay(ctx, r.next.Command, nextSetupWait, nil)
 }
 
-// Replace hands the release and the project's start lock to the serving
-// server, which becomes the release once it has shut down.
+// Replace hands the release, and for a build replacement the project's
+// start lock, to the serving server, which becomes the release once it has
+// shut down.
 func (r *installedRelease) Replace(start *project.Lock) {
 	r.replace(&serverReplacement{next: r.next, release: r.release, start: start})
 }
@@ -342,48 +373,84 @@ func (h serverHandoff) offer() (*os.File, string, error) {
 }
 
 // become replaces this process with the bound executable serving stateDir,
-// through replace, and passes the handoff and the start lock on. The
-// executable runs as bound, with no second exec and no open of the installed
-// path.
+// through replace, and passes the handoff, the card store's lock and any
+// start lock on. The executable runs as bound, with no second exec and no
+// open of the installed path. It is called only after the control plane shut
+// down and handed its card store's lock over.
 //
 // When the operating system refuses to run it, no code of the new build ran
 // and nothing in the project changed since this server shut down: the
 // executable and the installer's lock are given up, and this server's own
-// build is started again with the same handoff and lock (selfexe.Restart), so
-// it serves the project as before. become returns only when that failed too;
-// the process then ends as a stopped server would, and the next highbay
-// starts the installed build.
+// build is started again with the same handoff and locks (selfexe.Restart),
+// so it serves the project as before. become returns only when that failed
+// too; it then releases the locks, the process ends as a stopped server
+// would, and the next highbay starts the installed build.
 func (r *serverReplacement) become(stateDir string, replace func(program string, argv, env []string) error) error {
 	read, entry, err := r.handoff.offer()
 	if err != nil {
 		return errors.Join(err, r.giveUp())
 	}
-	fd, err := r.start.Inherit()
+	env, err := r.passLocks(entry)
 	if err != nil {
 		return errors.Join(err, read.Close(), r.giveUp())
-	}
-	env := []string{entry, startLockVariable + "=" + strconv.FormatUint(uint64(fd), 10)}
-	for _, kv := range r.env {
-		if !strings.HasPrefix(kv, handoffVariable+"=") && !strings.HasPrefix(kv, startLockVariable+"=") {
-			env = append(env, kv)
-		}
 	}
 	args := []string{"serve", "-state", stateDir}
 	err = r.next.Become(args, env, replace)
 	// Reached only when the process was not replaced. Until then the pipe,
-	// the start lock and the installer's lock must stay open.
+	// the locks and the installer's lock must stay open.
 	runtime.KeepAlive(r.release)
 	refused := fmt.Errorf("replace the project server: %w", err)
 	if err := errors.Join(r.next.Close(), r.release()); err != nil {
-		return errors.Join(refused, err, read.Close(), r.start.Close())
+		return errors.Join(refused, err, read.Close(), r.releaseLocks())
 	}
 	err = selfexe.Restart(args, env, replace)
 	runtime.KeepAlive(read)
-	return errors.Join(refused, err, read.Close(), r.start.Close())
+	return errors.Join(refused, err, read.Close(), r.releaseLocks())
 }
 
-// giveUp gives the bound executable, the installer's lock and the start lock
-// up, when the server does not become the release.
+// passLocks lets the next process inherit the card store's lock and any
+// start lock, and returns the environment it starts with: entry, which
+// names the handoff, the variables that name the locks, and r.env without
+// any earlier value of those variables.
+func (r *serverReplacement) passLocks(entry string) ([]string, error) {
+	cards, err := r.cards.Inherit()
+	if err != nil {
+		return nil, err
+	}
+	env := []string{entry, cardsLockVariable + "=" + strconv.FormatUint(uint64(cards), 10)}
+	if r.start != nil {
+		start, err := r.start.Inherit()
+		if err != nil {
+			return nil, err
+		}
+		env = append(env, startLockVariable+"="+strconv.FormatUint(uint64(start), 10))
+	}
+	for _, kv := range r.env {
+		switch name, _, _ := strings.Cut(kv, "="); name {
+		case handoffVariable, cardsLockVariable, startLockVariable:
+		default:
+			env = append(env, kv)
+		}
+	}
+	return env, nil
+}
+
+// giveUp gives the bound executable, the installer's lock and the locks up,
+// when the server does not become the release.
 func (r *serverReplacement) giveUp() error {
-	return errors.Join(r.next.Close(), r.release(), r.start.Close())
+	return errors.Join(r.next.Close(), r.release(), r.releaseLocks())
+}
+
+// releaseLocks releases the card store's lock, when the shutdown handed it
+// over, and any start lock, so the next highbay command may open the
+// project.
+func (r *serverReplacement) releaseLocks() error {
+	var cardsErr, startErr error
+	if r.cards != nil {
+		cardsErr = r.cards.Release()
+	}
+	if r.start != nil {
+		startErr = r.start.Close()
+	}
+	return errors.Join(cardsErr, startErr)
 }
