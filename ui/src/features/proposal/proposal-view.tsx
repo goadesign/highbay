@@ -1,6 +1,6 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
@@ -459,9 +459,14 @@ export function ProposalView({
   const activeDraftKey = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
     ? undefined : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate);
   const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
+  const deferNoteID = useId();
+  const showQuestion = showInlineStepper && activeQuestionKey !== undefined;
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
-    : onDefer === undefined ? undefined : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>;
-  const questionCard = showInlineStepper && activeQuestionKey !== undefined ? (
+    : onDefer === undefined ? undefined : (
+      <Button variant="ghost" disabled={disabled} aria-describedby={showQuestion ? undefined : deferNoteID}
+        onClick={onDefer}>Not now</Button>
+    );
+  const questionCard = showQuestion ? (
     <DecisionStepper
       questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
@@ -706,7 +711,14 @@ export function ProposalView({
         </WorkspaceLink>
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
-        {questionCard === null ? reviewLater : null}
+        {questionCard !== null || reviewLater === undefined ? null : (
+          deferred ? reviewLater : <div className="proposal-defer">
+            {reviewLater}
+            <p id={deferNoteID} className="proposal-agreement-note">
+              {replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you."}
+            </p>
+          </div>
+        )}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
       </>} />}
   </ProposalCarriedAnswers>;

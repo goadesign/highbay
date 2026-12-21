@@ -4924,6 +4924,18 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s3);
     padding: 20px var(--design-tab-inset) 0;
   }
+  .proposal-decision .proposal-agreement-note {
+    max-inline-size: 68ch;
+  }
+  .proposal-defer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) var(--s2);
+  }
+  .proposal-defer .proposal-agreement-note {
+    flex: 1 1 23ch;
+  }
   .proposal-revision-note {
     max-inline-size: 68ch;
     margin: 0;
@@ -126058,6 +126070,7 @@ children: "Agree before the review finishes"
 return agree === null && walkAction === void 0 && moreActions === void 0 && newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement", children: [
 earlyOpen ? null : coverageNote,
 reassurance === void 0 || !ready && !reviewing ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { className: "proposal-agreement-note", children: reassurance }),
+ready || reviewing ? earlier : null,
 agreementAction === null && walkAction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 walkFirst ? walkAction : agreementAction,
 walkFirst ? agreementAction : walkAction,
@@ -126066,12 +126079,11 @@ blocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { id:
 blocker.onOpenChecks === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(LinkButton, { variant: "text", "aria-haspopup": "dialog", onClick: blocker.onOpenChecks, children: "View design checks" })
 ] }) : null
 ] }),
-ready ? launchChoices : null,
-ready || reviewing ? earlier : null,
 alternateAgreement === null && moreActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
 alternateAgreement,
 moreActions
 ] }),
+ready ? launchChoices : null,
 newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Ledger, { label: "New service code", children: newServiceCode.map((placement) => /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(LedgerRow, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("p", { children: [
 placement.title,
@@ -126864,7 +126876,16 @@ submittedDraft(question)
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, onClick: finishEdit, children: "Keep my answer" })
 ] })
 ] })
-] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate), activeDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, onClick: onDefer, children: "Not now" }), questionCard = showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate), activeDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), deferNoteID = (0, import_react54.useId)(), showQuestion = showInlineStepper && activeQuestionKey !== void 0, reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+Button,
+{
+variant: "ghost",
+disabled,
+"aria-describedby": showQuestion ? void 0 : deferNoteID,
+onClick: onDefer,
+children: "Not now"
+}
+), questionCard = showQuestion ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 DecisionStepper,
 {
 questionIdentity: JSON.stringify([changeID, revision.request_revision, activeQuestionKey]),
@@ -127109,7 +127130,10 @@ walkFlows.length === 1 ? "flow" : "flows",
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Icon, { name: "arrow" })
 ] }) : void 0,
 moreActions: (reviewLater === void 0 || questionCard !== null) && !canDecline ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
-questionCard === null ? reviewLater : null,
+questionCard !== null || reviewLater === void 0 ? null : deferred ? reviewLater : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-defer", children: [
+reviewLater,
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { id: deferNoteID, className: "proposal-agreement-note", children: replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you." })
+] }),
 canDecline ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, onClick: () => setDeclining(!0), children: declineLabel }) : null
 ] })
 }

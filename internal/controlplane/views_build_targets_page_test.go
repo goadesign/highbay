@@ -310,6 +310,9 @@ const proposalURL = "?change=" + input.change + "&revision=" + input.revision;
 let page = await openPage(origin, {link: input.link, search: proposalURL});
 const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now"),
   "the ready proposal offered no way to postpone review");
+const consequence = page.win.document.getElementById(notNow.getAttribute("aria-describedby"));
+expect(consequence?.textContent === "This proposal stays in Work and leaves Needs you.",
+  "the person could not tell where to find the proposal after choosing Not now");
 await until(() => page.text(".workspace-count") !== "", "the proposal did not appear in Needs you before deferral");
 notNow.click();
 const request = await until(() => page.sent("POST", "/changes/" + input.change + "/defer")[0], "Not now did not defer the proposal");
@@ -402,6 +405,9 @@ const proposal = "?change=" + input.change + "&revision=" + input.revision;
 let page = await openPage(origin, {link: input.link, search: proposal});
 const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now" && !button.disabled),
   "the update offered no way to keep it for later");
+const consequence = page.win.document.getElementById(notNow.getAttribute("aria-describedby"));
+expect(consequence?.textContent === "This update stays in Build and leaves Needs you.",
+  "the person could not tell where to find their build update after choosing Not now");
 notNow.click();
 const card = await until(() => {
   const active = page.win.document.activeElement;

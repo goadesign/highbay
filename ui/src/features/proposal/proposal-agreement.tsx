@@ -136,6 +136,7 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
     {reassurance === undefined || (!ready && !reviewing) ? null : (
       <p className="proposal-agreement-note">{reassurance}</p>
     )}
+    {ready || reviewing ? earlier : null}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -148,12 +149,11 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
         </div>
       ) : null}
     </div>}
-    {ready ? launchChoices : null}
-    {ready || reviewing ? earlier : null}
     {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">
       {alternateAgreement}
       {moreActions}
     </div>}
+    {ready ? launchChoices : null}
     {newServiceCode.length === 0 ? null : (
       <Ledger label="New service code">
         {newServiceCode.map((placement) => (
