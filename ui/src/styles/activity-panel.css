@@ -210,6 +210,8 @@
 
 .activity-panel-question-text { font-weight: 650; }
 
+.activity-panel-question-text:not(:last-child) { margin-block-end: var(--s2); }
+
 .activity-panel-question-actions {
   display: flex;
   flex-wrap: wrap;

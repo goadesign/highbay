@@ -527,8 +527,8 @@ function AgentQuestion({ name, question, subjectTitle, primary, props }: {
     data-current-question={draft !== undefined || undefined}>
     {subjectTitle === undefined ? null : <h3>{subjectTitle}</h3>}
     <div className="channel-body">
-      {question.context === "" ? null : renderMessageMarkdown(question.context)}
       <div className="activity-panel-question-text" id={titleID}>{renderMessageMarkdown(question.question)}</div>
+      {question.context === "" ? null : renderMessageMarkdown(question.context)}
     </div>
     {draft === undefined ? <div className="activity-panel-question-actions">
       <Button variant={primary ? "primary" : "secondary"} data-activity-compose="" disabled={unavailable}

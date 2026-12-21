@@ -3716,6 +3716,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-question-text {
     font-weight: 650;
   }
+  .activity-panel-question-text:not(:last-child) {
+    margin-block-end: var(--s2);
+  }
   .activity-panel-question-actions {
     display: flex;
     flex-wrap: wrap;
@@ -127805,8 +127808,8 @@ tabIndex: -1,
 children: [
 subjectTitle === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("h3", { children: subjectTitle }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "channel-body", children: [
-question.context === "" ? null : renderMessageMarkdown(question.context),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "activity-panel-question-text", id: titleID, children: renderMessageMarkdown(question.question) })
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "activity-panel-question-text", id: titleID, children: renderMessageMarkdown(question.question) }),
+question.context === "" ? null : renderMessageMarkdown(question.context)
 ] }),
 draft === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
