@@ -26,6 +26,10 @@ export function createSessionController(
 ) {
   let host: SessionControllerHost | undefined;
   let pageBuild: string | undefined;
+  // A server switching builds or updating stops listening before the new
+  // build answers. After a request it never answered, the next answered
+  // request checks once whether this page's code is still current.
+  let serverLost = false;
   let linkRead = 0;
   let exchanging = false;
   const state = {
@@ -60,6 +64,11 @@ export function createSessionController(
   ) {
     const sentSession = state.session;
     const outcome = await send(sentSession?.session ?? null, op, payload, signal);
+    if (!outcome.ok && outcome.kind === "network") serverLost = true;
+    if (outcome.ok && serverLost) {
+      serverLost = false;
+      void probe();
+    }
     if (!outcome.ok && outcome.kind === "session" && state.session === sentSession) {
       if (storedValue(sessionKey) === sentSession?.session) saveStoredValue(sessionKey, null);
       host?.abortFollow();

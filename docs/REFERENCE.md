@@ -348,6 +348,9 @@ ran it by that path or a copy with another name. The server keeps its
 process, open pages stay signed in, the model settings it holds carry over,
 and no agent terminal is closed. Highbay prints
 `Restarted Highbay with the current build.` and opens a fresh browser session.
+A page that stays open reconnects by itself. When the new build changed the
+page, it shows `The workspace has updated. Reload when you are ready.`, and
+reloading keeps its unsent text.
 
 - If that file holds other bytes, the command leaves the server alone. For
   example, you run `./highbay` built in a checkout while the server was
@@ -381,7 +384,10 @@ run `highbay stop`, then run the same command again.
 
 The `--print-link` command never switches builds, and Architect `stdio`
 attachment requires a server from its own build. A coding session that is
-already attached reconnects to the server after it switches.
+already attached keeps working, and its calls reach the new build. Highbay
+does not announce tool list changes, so the session sees tools that the new
+build adds or removes only when its coding agent asks for the tool list
+again, for example in a new session.
 
 When a project goes 30 minutes without an authenticated request, Highbay stops
 its server if it can confirm the project is idle. Requests from a visible

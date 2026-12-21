@@ -129351,7 +129351,7 @@ change === void 0 || loaded === void 0 || (opened = opened === void 0 ? { change
 
 var updateDeadlineMS = 3e4;
 function createSessionController(renderSignedOut, openWorkspace2) {
-let host, pageBuild, linkRead = 0, exchanging = !1, state = {
+let host, pageBuild, serverLost = !1, linkRead = 0, exchanging = !1, state = {
 session: null,
 status: "starting",
 signedOut: { reason: "no-link", message: "" },
@@ -129374,7 +129374,7 @@ return state.updateProgress?.kind === "restarting";
 }
 async function request(op, payload, signal) {
 let sentSession = state.session, outcome = await send(sentSession?.session ?? null, op, payload, signal);
-return !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host?.abortFollow(), state.status = "ended", host?.pauseDocumentSaves(), host?.render(), resumeFromStorage()), outcome;
+return !outcome.ok && outcome.kind === "network" && (serverLost = !0), outcome.ok && serverLost && (serverLost = !1, probe()), !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host?.abortFollow(), state.status = "ended", host?.pauseDocumentSaves(), host?.render(), resumeFromStorage()), outcome;
 }
 function observePageBuild(session) {
 pageBuild ?? (pageBuild = session.ui_build), state.buildChanged = session.ui_build !== pageBuild;

@@ -66,6 +66,10 @@ type (
 		// unreadable makes the workspace answer what an older page cannot
 		// accept, and its change wait fail, as after an update.
 		unreadable bool
+		// waitLost closes the change wait's connection without an answer,
+		// as a server that stops listening to switch builds, while every
+		// other read still succeeds.
+		waitLost bool
 	}
 )
 
@@ -397,7 +401,9 @@ func TestViewsProjectRestartReportsStartupFailure(t *testing.T) {
 // wait_for_changes rounds, (3) restarting guide leaves an open builder
 // TerminalDrawer untouched without requesting a second builder ticket, and
 // (4) a tab whose change wait and workspace reads fail after an update still
-// finds the new build and asks for a reload.
+// finds the new build and asks for a reload, and (5) a visible tab that only
+// loses its change wait while the server switches builds checks the build on
+// recovering: the same build asks for nothing, another build offers a reload.
 func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	node := requireViewsPageTools(t)
 	vp := startViewsProject(t, controlplane.Options{})
@@ -422,6 +428,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 				Version    string `json:"version"`
 				UIBuild    string `json:"ui_build"`
 				Unreadable bool   `json:"unreadable"`
+				WaitLost   bool   `json:"wait_lost"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
@@ -431,8 +438,14 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 			fixture.version = req.Version
 			fixture.uiBuild = req.UIBuild
 			fixture.unreadable = req.Unreadable
+			fixture.waitLost = req.WaitLost
 			fixture.mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
+		case fixture.losesWait() && r.URL.Path == genhighbayserver.WaitForChangesHighbayPath():
+			conn, _, err := http.NewResponseController(w).Hijack()
+			if assert.NoError(t, err) {
+				assert.NoError(t, conn.Close())
+			}
 		case fixture.isUnreadable() && r.URL.Path == genhighbayserver.WaitForChangesHighbayPath():
 			http.Error(w, "the server is restarting", http.StatusServiceUnavailable)
 		case fixture.isUnreadable() && r.URL.Path == genhighbayserver.GetWorkspaceHighbayPath():
@@ -514,6 +527,8 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	require.NoError(t, err)
 	thirdLink, err := vp.link()
 	require.NoError(t, err)
+	fourthLink, err := vp.link()
+	require.NoError(t, err)
 
 	runViewsPageScript(t, node, map[string]any{
 		"origin": vp.state.Origin(),
@@ -521,6 +536,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 		"second": secondLink,
 		"fresh":  replacement,
 		"third":  thirdLink,
+		"fourth": fourthLink,
 		"guide":  guide,
 	}, `
   // (1) Hidden-tab external update: tab hides, server updates to v0.5.0 with a
@@ -609,6 +625,29 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   expect(!outdatedTab.$(".recovery-banner"), "the outdated tab still promised to reconnect");
   outdatedTab.close();
 
+  // (5) A visible tab while the server switches builds: its change wait gets
+  // no answer, and its next workspace read succeeds. That answer checks the
+  // build once: the same build asks for nothing, another build offers a reload.
+  expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build" })).status === 204,
+    "the server could not answer readably again");
+  const switchedTab = await openPage(origin, { link: input.fourth });
+  await until(() => switchedTab.$(".workspace-bar"), "the fourth tab did not finish initial load");
+  const buildChecks = () => switchedTab.sent("GET", "/project/browser-session").length;
+  expect((await updateFixture({ version: "v0.7.0", ui_build: "external-unreadable-ui-build", wait_lost: true })).status === 204,
+    "the server could not drop the change wait");
+  await until(() => switchedTab.text(".recovery-banner").includes("Reconnecting"), "the tab never lost its change wait");
+  const checksWhileLost = buildChecks();
+  await until(() => buildChecks() > checksWhileLost, "recovering on the same build did not check the build");
+  expect(!switchedTab.$("#highbay-update-reload"), "recovering on the same build offered a reload");
+  expect((await updateFixture({ version: "v0.7.0", ui_build: "switched-ui-build", wait_lost: true })).status === 204,
+    "the server could not switch builds");
+  await until(() => switchedTab.$("#highbay-update-reload"), "a visible tab that reached another build never offered a reload");
+  expect((await updateFixture({ version: "v0.7.0", ui_build: "switched-ui-build" })).status === 204,
+    "the server could not keep the change wait open again");
+  await until(() => switchedTab.text("#highbay-update-message") === "The workspace has updated. Reload when you are ready.",
+    "the switched tab did not settle on a reload offer: " + switchedTab.text("#highbay-update-message"));
+  switchedTab.close();
+
 `)
 
 	fixture.mu.Lock()
@@ -627,6 +666,13 @@ func (f *viewsWorkspacePageFixture) isUnreadable() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.unreadable
+}
+
+// losesWait reports whether the fixture drops the page's change wait unanswered.
+func (f *viewsWorkspacePageFixture) losesWait() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.waitLost
 }
 
 // GetWorkspace supplies two managed terminals in an otherwise real project overview.
