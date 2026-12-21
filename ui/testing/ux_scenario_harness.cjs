@@ -3925,17 +3925,22 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       if (phone !== undefined) {
         await setViewportAndTheme(tab, phone, themes[0]);
         const opener = '.fl-detail .ui-diagram-expand button[aria-label="Maximize diagram"]';
-        const pageScroll = await evaluate(tab, `(() => {
+        const beforeMaximize = await evaluate(tab, `(() => {
           const button = document.querySelector(${JSON.stringify(opener)});
           button.scrollIntoView({ block: "center" });
           button.focus({ preventScroll: true });
           const top = document.scrollingElement.scrollTop;
+          const width = button.closest(".ui-design-diagram-stage").clientWidth;
           button.click();
-          return top;
+          return { top, width };
         })()`);
         const restore = '.ui-design-diagram[data-maximized="true"] button[aria-label="Restore diagram size"]';
         if ((await until(tab, `document.activeElement?.matches(${JSON.stringify(restore)})`)).timed_out) {
           throw new Error(`${scenarioName}: the expanded sequence did not focus Restore`);
+        }
+        const expandedWidth = await evaluate(tab, 'document.querySelector(".ui-design-diagram[data-maximized=true] .ui-design-diagram-stage").clientWidth');
+        if (expandedWidth < beforeMaximize.width) {
+          throw new Error(`${scenarioName}: Maximize narrowed the sequence from ${beforeMaximize.width} to ${expandedWidth}px`);
         }
         const sequenceScroll = 'document.querySelector(".ui-design-diagram[data-maximized=true] .ui-diagram-scroll")';
         let initialScroll = 0;
@@ -3956,7 +3961,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
         await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
         const returned = await until(tab, `document.activeElement?.matches(${JSON.stringify(opener)}) &&
-          Math.abs(document.scrollingElement.scrollTop - ${pageScroll}) < 2`);
+          Math.abs(document.scrollingElement.scrollTop - ${beforeMaximize.top}) < 2`);
         if (returned.timed_out) throw new Error(`${scenarioName}: Escape lost the sequence opener or page position`);
       }
       tabReports.push({
