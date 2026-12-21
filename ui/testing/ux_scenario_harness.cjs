@@ -4965,6 +4965,33 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
     }
   }
 
+  // Opening the exact post must leave the details and their opener intact.
+  async function visitPost() {
+    const before = await evaluate(tab, geometry);
+    await click(action);
+    const post = await until(tab, `(() => {
+      const selected = document.activeElement;
+      return selected?.matches(".channel-line[data-highlighted]") && selected.textContent.includes(${JSON.stringify(excerpt)});
+    })()`);
+    if (post.timed_out) throw new Error("answer-receipt: Activity did not focus the displayed channel post");
+    await click(activityTab);
+    const returned = await until(tab, `document.activeElement === document.querySelector(${JSON.stringify(action)})`);
+    if (returned.timed_out) {
+      const focus = await evaluate(tab, `(() => {
+        const current = document.activeElement;
+        return { tag: current?.tagName, role: current?.getAttribute("role"),
+          name: current?.getAttribute("role") === "tab" ? current.textContent.trim() : undefined,
+          visible: current?.matches(":focus-visible"), tab: document.querySelector("#highbay-agents")?.dataset.tab };
+      })()`);
+      throw new Error(`answer-receipt: Activity did not restore focus to the post action: ${JSON.stringify(focus)}`);
+    }
+    const after = await evaluate(tab, geometry);
+    if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
+        Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {
+      throw new Error(`answer-receipt: visiting the post moved Activity or the stage: ${JSON.stringify({ before, after })}`);
+    }
+  }
+
   await setQuestionActivity(tab, true);
   const openReview = `${review} .activity-panel-role-title button`;
   if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(openReview)}))`)).timed_out) {
@@ -4995,34 +5022,12 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-channel-post-${viewport.name}-${theme}.png`));
       }
-      const before = await evaluate(tab, geometry);
-      await click(action);
-      const post = await until(tab, `(() => {
-        const selected = document.activeElement;
-        return selected?.matches(".channel-line[data-highlighted]") && selected.textContent.includes(${JSON.stringify(excerpt)});
-      })()`);
-      if (post.timed_out) throw new Error("answer-receipt: Activity did not focus the displayed channel post");
-      await click(activityTab);
-      const returned = await until(tab, `document.activeElement === document.querySelector(${JSON.stringify(action)})`);
-      if (returned.timed_out) {
-        const focus = await evaluate(tab, `(() => {
-          const current = document.activeElement;
-          return { tag: current?.tagName, role: current?.getAttribute("role"),
-            name: current?.getAttribute("role") === "tab" ? current.textContent.trim() : undefined,
-            visible: current?.matches(":focus-visible"), tab: document.querySelector("#highbay-agents")?.dataset.tab };
-        })()`);
-        throw new Error(`answer-receipt: Activity did not restore focus to the post action: ${JSON.stringify(focus)}`);
-      }
-      const after = await evaluate(tab, geometry);
-      if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
-          Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {
-        throw new Error(`answer-receipt: visiting the post moved Activity or the stage: ${JSON.stringify({ before, after })}`);
-      }
+      await visitPost();
     }
   }
-  if (captureDir) {
-    for (const viewport of [{ width: 390, height: 844, mobile: true }, { width: 320, height: 568, mobile: true }]) {
-      await setViewportAndTheme(tab, viewport, themes[0]);
+  for (const viewport of [{ width: 320, height: 568, mobile: true }, { width: 390, height: 844, mobile: true }]) {
+    for (const theme of captureDir ? themes : [themes[0]]) {
+      await setViewportAndTheme(tab, viewport, theme);
       const actionSelector = JSON.stringify(action);
       await evaluate(tab, `(() => {
         const nodes = Array.from(document.querySelectorAll(".workspace-bar a, .workspace-bar button, .workspace-journey a, .ui-dock-tab, .activity-panel-role-title strong, .activity-panel-selected .activity-panel-actions button"));
@@ -5036,15 +5041,34 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       })()`);
       try {
         await waitForPaint(tab);
-        const fits = await evaluate(tab, `(() => {
-          const link = document.querySelector(${actionSelector});
-          const bounds = link.getBoundingClientRect();
-          const pane = link.closest(".activity-panel-details").getBoundingClientRect();
-          return bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1 &&
-            bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1 && link.scrollWidth <= link.clientWidth + 1;
+        const layout = await evaluate(tab, `(() => {
+          const action = document.querySelector(${actionSelector});
+          const row = action.closest(".activity-panel-actions");
+          const pane = row.closest(".activity-panel-details");
+          const frame = pane.getBoundingClientRect();
+          const rowBounds = row.getBoundingClientRect();
+          const button = action.getBoundingClientRect();
+          const clipped = [...row.querySelectorAll("button")].flatMap(control => {
+            const bounds = control.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(control);
+            const labels = [...range.getClientRects()];
+            const fits = bounds.left >= rowBounds.left - 1 && bounds.right <= rowBounds.right + 1 &&
+              labels.every(label => label.left >= bounds.left - 1 && label.right <= bounds.right + 1 &&
+                label.top >= bounds.top - 1 && label.bottom <= bounds.bottom + 1);
+            return fits ? [] : [control.textContent.trim()];
+          });
+          return { clipped, rowWidth: rowBounds.width, buttonWidth: button.width,
+            actionVisible: button.top >= frame.top - 1 && button.bottom <= frame.bottom + 1,
+            horizontalOverflow: pane.scrollWidth - pane.clientWidth, scrollLeft: pane.scrollLeft };
         })()`);
-        if (!fits) throw new Error(`answer-receipt: the channel message action is clipped at ${viewport.width}px and 200% text`);
-        await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-shell-${viewport.width}-200.png`));
+        if (captureDir) {
+          await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-shell-${viewport.width}-${theme}-200.png`));
+        }
+        if (layout.clipped.length > 0 || !layout.actionVisible || layout.horizontalOverflow > 1 || layout.scrollLeft > 1) {
+          throw new Error(`answer-receipt: Activity actions need to fit at ${viewport.width}px and 200% text: ${JSON.stringify(layout)}`);
+        }
+        await visitPost();
       } finally {
         await evaluate(tab, "window.__restoreActivityText()");
       }
