@@ -12,8 +12,9 @@ import {
 } from "./diagram-card";
 import {
   SEQUENCE_READING_SCALE, computeCenteredZoomLayout,
-  computeDiagramFit, computeResizedDiagramState, fitDiagramCentered, readDiagramViewport, readingZoomAnchor,
-  refitDiagramOnResize, revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, spatialDiagramMarks, zoomDiagramCentered,
+  computeDiagramFit, computeResizedDiagramState, diagramInteractionMarks, fitDiagramCentered,
+  newDiagramInteractionMark, readDiagramViewport, readingZoomAnchor, refitDiagramOnResize,
+  revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, zoomDiagramCentered,
   type DiagramViewportPosition, type DiagramZoomAnchor,
 } from "./diagram-layout";
 import { Icon } from "./icon";
@@ -140,6 +141,7 @@ function FittedDiagram({
   // measured from the pane element so its CSS owns the number.
   const [paneInsetRight, setPaneInsetRight] = useState(0);
   const viewportInsetRight = overlayOpen ? paneInsetRight : 0;
+  const observedInsetRight = useRef(viewportInsetRight);
   useClientLayoutEffect(() => {
     if (!overlayOpen) {
       setPaneInsetRight(0);
@@ -253,6 +255,7 @@ function FittedDiagram({
   // shrinks the visible width: re-centre the fit in what remains, unless the
   // person has panned or zoomed — their view wins.
   useClientLayoutEffect(() => {
+    observedInsetRight.current = viewportInsetRight;
     if (!ready || panned.current || userZoomed.current) return;
     const stage = host.current;
     const diagram = viewer.current;
@@ -378,12 +381,14 @@ function FittedDiagram({
     panned.current = false;
     userZoomed.current = false;
     let opening = true;
-    let spatialMarks: Element[] = [];
+    let priorMarks = diagramInteractionMarks(stage);
     const measure = () => {
       const diagram = viewer.current;
       if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
       const readingSpatially = !sequence && !fitWhole.current;
-      const marks = readingSpatially ? spatialDiagramMarks(stage) : [];
+      const marks = diagramInteractionMarks(stage);
+      const addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : undefined;
+      const insetRight = observedInsetRight.current;
       if (opening) {
         opening = false;
         const drawing = stage.querySelector("svg g.zoom");
@@ -402,22 +407,20 @@ function FittedDiagram({
         }
         // Read the updated stage size and fit before the reader can zoom.
         fitDiagramCentered(stage, scroller.current, diagram, {
-          sequence, fitWhole: fitWhole.current, insetRight: viewportInsetRight,
+          sequence, fitWhole: fitWhole.current, insetRight,
         });
         setReady(true);
-      } else if (readingSpatially &&
-        (marks.length !== spatialMarks.length || marks.some((mark, index) => mark !== spatialMarks[index]))) {
+      } else if (addedMark !== undefined) {
         if (panned.current || userZoomed.current) {
-          const mark = marks.find(part => !spatialMarks.includes(part));
-          if (mark !== undefined) revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+          revealDiagramMark(stage, scroller.current, addedMark, insetRight);
         } else {
-          fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: false, insetRight: viewportInsetRight });
+          fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: false, insetRight });
         }
       }
-      spatialMarks = marks;
+      priorMarks = marks;
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
-        placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+        placeDiagramCard(cardSlot.current, stage, insetRight);
       }
     };
     const observer = new MutationObserver(measure);

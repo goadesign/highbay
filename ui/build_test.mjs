@@ -13886,6 +13886,11 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     }
   };
   expectOpening(["member", "entry", "intake"], "an unmarked diagram starts at its entry, even when that edge is listed second");
+  node("entry").setAttribute("data-to", "catalog");
+  node("pickup-call").setAttribute("data-from", "loans");
+  expectOpening(["member", "entry"], "an entry with one intact endpoint outranks a middle call with two", ["member"]);
+  node("entry").setAttribute("data-to", "intake");
+  node("pickup-call").setAttribute("data-from", "pickup");
   for (const [key, mark] of [["pickup", "mdl-diff-added"], ["pickup", "mdl-proposed"],
     ["pickup-call", "mdl-diff-changed"], ["pickup-call", "mdl-diff-removed"]]) {
     node(key).classList.add(mark);
@@ -13902,6 +13907,18 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   expectOpening(["member", "entry", "intake"], "an explicitly traced path takes precedence over a diff");
   node("loans").classList.add("selected");
   expectOpening(["loans", "internal"], "an explicit selection takes precedence over the traced path");
+  const selectedMarks = layoutMod.diagramInteractionMarks(stage);
+  node("loans").classList.remove("selected");
+  const tracedMarks = layoutMod.diagramInteractionMarks(stage);
+  assert.equal(layoutMod.newDiagramInteractionMark(tracedMarks, selectedMarks), undefined,
+    "closing a selection does not reopen an existing highlighted path");
+  node("entry").classList.remove("mdl-highlighted");
+  const diffOnly = layoutMod.diagramInteractionMarks(stage);
+  assert.equal(layoutMod.newDiagramInteractionMark(diffOnly, tracedMarks), undefined,
+    "clearing a path does not reopen a proposed change underneath it");
+  node("pickup").classList.add("selected");
+  assert.equal(layoutMod.newDiagramInteractionMark(layoutMod.diagramInteractionMarks(stage), diffOnly), node("pickup"),
+    "selecting an already marked change still reveals that service");
   window.close();
   const firstSequenceExchange = {
     focus: { x: 310, y: 75, width: 230, height: 38 },

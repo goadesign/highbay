@@ -21,8 +21,15 @@ interface DiagramReadingArea {
 // SpatialConnection ranks a call by the intact endpoints and names it can show.
 interface SpatialConnection {
   area: DiagramReadingArea;
+  wholeEntry: boolean;
   wholeEndpoints: number;
   endpoints: number;
+}
+
+// DiagramInteractionMarks separates explicit navigation from diagram diffs.
+interface DiagramInteractionMarks {
+  selected: Element[];
+  highlighted: Element[];
 }
 
 export interface DiagramZoomAnchor {
@@ -90,13 +97,30 @@ export function smallestDiagramLabel(stage: HTMLElement): number {
 
 // spatialDiagramMarks reads the most specific marks Model has rendered.
 export function spatialDiagramMarks(root: Element): Element[] {
-  const selected = [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")];
+  const { selected, highlighted } = diagramInteractionMarks(root);
   if (selected.length > 0) return selected;
-  const highlighted = [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")];
   if (highlighted.length > 0) return highlighted;
   return [...root.querySelectorAll(
     ":is(g.node, g.edge):is(.mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed, .mdl-proposed)",
   )];
+}
+
+// diagramInteractionMarks observes both classes even when a selection is
+// temporarily more important than an existing highlighted path.
+export function diagramInteractionMarks(root: Element): DiagramInteractionMarks {
+  return {
+    selected: [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")],
+    highlighted: [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")],
+  };
+}
+
+// newDiagramInteractionMark moves the view only for a new selection or path.
+// Clearing a selection cannot make the path it covered count as new.
+export function newDiagramInteractionMark(current: DiagramInteractionMarks, prior: DiagramInteractionMarks) {
+  if (current.selected.length > 0) {
+    return current.selected.find(part => !prior.selected.includes(part));
+  }
+  return current.highlighted.find(part => !prior.highlighted.includes(part));
 }
 
 // readingArea starts on the selected service, affected path, or a complete
@@ -124,18 +148,18 @@ function readingArea(
   // that happens to touch one of its marked endpoints.
   const markedCalls = connections.filter(({ edge }) => marks.has(edge));
   const frame = { width, height };
-  let best: (SpatialConnection & { entry: boolean }) | undefined;
+  let best: SpatialConnection | undefined;
   for (const { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
     const mark = [edge, from, to].find(part => part !== null && marks.has(part));
     if (mark == null && marks.size > 0) continue;
     const endpoints = [from, to].filter(node => node !== null);
-    const entry = marks.size === 0 && from !== null && !destinations.has(from);
-    const candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints);
+    const entry = marks.size === 0 && from !== null && !destinations.has(from) ? from : null;
+    const candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints, entry);
     const context = candidate.area.context;
-    const advantage = best === undefined ? 1 : candidate.wholeEndpoints - best.wholeEndpoints ||
-      candidate.endpoints - best.endpoints || Number(entry) - Number(best.entry) ||
+    const advantage = best === undefined ? 1 : Number(candidate.wholeEntry) - Number(best.wholeEntry) ||
+      candidate.wholeEndpoints - best.wholeEndpoints || candidate.endpoints - best.endpoints ||
       best.area.context.y - context.y || best.area.context.x - context.x;
-    if (advantage > 0) best = { ...candidate, entry };
+    if (advantage > 0) best = candidate;
   }
   if (best !== undefined) return best.area;
   // A marked service can be isolated. Fit its shape and badge if possible.
@@ -152,7 +176,7 @@ function readingArea(
 // first. When only one shape fits, keep the other endpoint's name if possible.
 function spatialConnectionArea(
   drawing: SVGGraphicsElement, world: DOMMatrix, frame: { width: number; height: number },
-  edge: Element, focus: Element, endpoints: Element[],
+  edge: Element, focus: Element, endpoints: Element[], entry: Element | null,
 ): SpatialConnection {
   const call = diagramLabel(edge);
   const members = endpoints.map(node => {
@@ -182,12 +206,19 @@ function spatialConnectionArea(
     { parts: bothLabels, wholeEndpoints: 0, endpoints: members.length },
     ...members.map(member => ({ parts: [call, ...member.labels], wholeEndpoints: 0, endpoints: 1 })),
   ];
+  // Keep the whole source of an entry in view even when a different framing
+  // could show both names at the expense of that first shape.
+  if (entry !== null) {
+    frames.sort((left, right) => Number(right.parts.includes(entry)) - Number(left.parts.includes(entry)));
+  }
   for (const { parts, wholeEndpoints, endpoints } of frames) {
     const subject = wholeEndpoints > 0 ? focusWhole : focusLabels;
     const context = diagramBounds(world, [...parts, ...subject]);
-    if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, wholeEndpoints, endpoints };
+    if (fitsC4ReadingArea(context, frame)) {
+      return { area: { focus: focusBounds, context }, wholeEntry: entry !== null && parts.includes(entry), wholeEndpoints, endpoints };
+    }
   }
-  return { area: { focus: focusBounds, context: focusBounds }, wholeEndpoints: 0, endpoints: 0 };
+  return { area: { focus: focusBounds, context: focusBounds }, wholeEntry: false, wholeEndpoints: 0, endpoints: 0 };
 }
 
 // fitsC4ReadingArea allows one pixel on each side for scroll rounding.

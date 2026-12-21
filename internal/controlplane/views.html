@@ -91217,12 +91217,19 @@ pixels > 0 && (smallest = Math.min(smallest, pixels));
 return smallest;
 }
 function spatialDiagramMarks(root) {
-let selected = [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")];
-if (selected.length > 0) return selected;
-let highlighted = [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")];
-return highlighted.length > 0 ? highlighted : [...root.querySelectorAll(
+let { selected, highlighted } = diagramInteractionMarks(root);
+return selected.length > 0 ? selected : highlighted.length > 0 ? highlighted : [...root.querySelectorAll(
 ":is(g.node, g.edge):is(.mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed, .mdl-proposed)"
 )];
+}
+function diagramInteractionMarks(root) {
+return {
+selected: [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")],
+highlighted: [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")]
+};
+}
+function newDiagramInteractionMark(current, prior) {
+return current.selected.length > 0 ? current.selected.find((part) => !prior.selected.includes(part)) : current.highlighted.find((part) => !prior.highlighted.includes(part));
 }
 function readingArea(drawing, sequence, width, height) {
 let world = drawing.getScreenCTM();
@@ -91244,8 +91251,8 @@ to: diagramParticipant(drawing, edge, "data-to")
 for (let { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
 let mark = [edge, from, to].find((part) => part !== null && marks.has(part));
 if (mark == null && marks.size > 0) continue;
-let endpoints = [from, to].filter((node2) => node2 !== null), entry = marks.size === 0 && from !== null && !destinations.has(from), candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints), context = candidate.area.context;
-(best === void 0 ? 1 : candidate.wholeEndpoints - best.wholeEndpoints || candidate.endpoints - best.endpoints || Number(entry) - Number(best.entry) || best.area.context.y - context.y || best.area.context.x - context.x) > 0 && (best = { ...candidate, entry });
+let endpoints = [from, to].filter((node2) => node2 !== null), entry = marks.size === 0 && from !== null && !destinations.has(from) ? from : null, candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints, entry), context = candidate.area.context;
+(best === void 0 ? 1 : Number(candidate.wholeEntry) - Number(best.wholeEntry) || candidate.wholeEndpoints - best.wholeEndpoints || candidate.endpoints - best.endpoints || best.area.context.y - context.y || best.area.context.x - context.x) > 0 && (best = candidate);
 }
 if (best !== void 0) return best.area;
 let first = (marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")]).map((part) => {
@@ -91254,7 +91261,7 @@ return fitsC4ReadingArea(whole, frame) ? whole : diagramBounds(world, [diagramLa
 }).sort((left, right) => left.y - right.y || left.x - right.x)[0];
 return first === void 0 ? void 0 : { focus: first, context: first };
 }
-function spatialConnectionArea(drawing, world, frame, edge, focus2, endpoints) {
+function spatialConnectionArea(drawing, world, frame, edge, focus2, endpoints, entry) {
 let call = diagramLabel(edge), members2 = endpoints.map((node2) => {
 let name = diagramLabel(node2), type = name.nextElementSibling, badges = diagramBadges(drawing, node2), words = type?.matches("text:not([data-field])") ? [name, type] : [name];
 return { node: node2, whole: [node2, ...badges], labels: [...words, ...badges] };
@@ -91273,11 +91280,13 @@ endpoints: 2
 { parts: bothLabels, wholeEndpoints: 0, endpoints: members2.length },
 ...members2.map((member) => ({ parts: [call, ...member.labels], wholeEndpoints: 0, endpoints: 1 }))
 ];
+entry !== null && frames.sort((left, right) => Number(right.parts.includes(entry)) - Number(left.parts.includes(entry)));
 for (let { parts, wholeEndpoints, endpoints: endpoints2 } of frames) {
 let subject = wholeEndpoints > 0 ? focusWhole : focusLabels, context = diagramBounds(world, [...parts, ...subject]);
-if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, wholeEndpoints, endpoints: endpoints2 };
+if (fitsC4ReadingArea(context, frame))
+return { area: { focus: focusBounds, context }, wholeEntry: entry !== null && parts.includes(entry), wholeEndpoints, endpoints: endpoints2 };
 }
-return { area: { focus: focusBounds, context: focusBounds }, wholeEndpoints: 0, endpoints: 0 };
+return { area: { focus: focusBounds, context: focusBounds }, wholeEntry: !1, wholeEndpoints: 0, endpoints: 0 };
 }
 function fitsC4ReadingArea(box, frame) {
 return box.width * 0.78 + 2 <= frame.width && box.height * 0.78 + 2 <= frame.height;
@@ -91529,7 +91538,7 @@ exportAgreed,
 overlayOpen = !1,
 ...props
 }) {
-let figure = (0, import_react16.useRef)(null), host = (0, import_react16.useRef)(null), scroller = (0, import_react16.useRef)(null), viewer = (0, import_react16.useRef)(null), cardSlot = (0, import_react16.useRef)(null), backdrop = (0, import_react16.useRef)(null), maximizeButton = (0, import_react16.useRef)(null), panned = (0, import_react16.useRef)(!1), userZoomed = (0, import_react16.useRef)(!1), fitWhole = (0, import_react16.useRef)(!1), viewTransition = (0, import_react16.useRef)({}), resizeViewport = (0, import_react16.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react16.useState)(!0), [maximized, setMaximized] = (0, import_react16.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react16.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react16.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react16.useState)(!1), [exporting, setExporting] = (0, import_react16.useState)(!1), [resetting, setResetting] = (0, import_react16.useState)(!1), [exportError, setExportError] = (0, import_react16.useState)(null), [previewKey, setPreviewKey] = (0, import_react16.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react16.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0;
+let figure = (0, import_react16.useRef)(null), host = (0, import_react16.useRef)(null), scroller = (0, import_react16.useRef)(null), viewer = (0, import_react16.useRef)(null), cardSlot = (0, import_react16.useRef)(null), backdrop = (0, import_react16.useRef)(null), maximizeButton = (0, import_react16.useRef)(null), panned = (0, import_react16.useRef)(!1), userZoomed = (0, import_react16.useRef)(!1), fitWhole = (0, import_react16.useRef)(!1), viewTransition = (0, import_react16.useRef)({}), resizeViewport = (0, import_react16.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react16.useState)(!0), [maximized, setMaximized] = (0, import_react16.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react16.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react16.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react16.useState)(!1), [exporting, setExporting] = (0, import_react16.useState)(!1), [resetting, setResetting] = (0, import_react16.useState)(!1), [exportError, setExportError] = (0, import_react16.useState)(null), [previewKey, setPreviewKey] = (0, import_react16.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react16.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0, observedInsetRight = (0, import_react16.useRef)(viewportInsetRight);
 useClientLayoutEffect(() => {
 if (!overlayOpen) {
 setPaneInsetRight(0);
@@ -91586,7 +91595,7 @@ window.cancelAnimationFrame(focusFrame), document.removeEventListener("keydown",
 }, [maximized, hasSelection, changeMaximized]), useClientLayoutEffect(() => {
 ready && resizeViewport.current?.();
 }, [maximized, ready]), useClientLayoutEffect(() => {
-if (!ready || panned.current || userZoomed.current) return;
+if (observedInsetRight.current = viewportInsetRight, !ready || panned.current || userZoomed.current) return;
 let stage = host.current, diagram = viewer.current;
 stage === null || diagram === null || (fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, insetRight: viewportInsetRight }), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight));
 }, [viewportInsetRight, ready, sequence, compact]);
@@ -91640,10 +91649,10 @@ stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventL
 let stage = host.current;
 if (stage === null) return;
 panned.current = !1, userZoomed.current = !1;
-let opening = !0, spatialMarks = [], measure = () => {
+let opening = !0, priorMarks = diagramInteractionMarks(stage), measure = () => {
 let diagram = viewer.current;
 if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
-let readingSpatially = !sequence && !fitWhole.current, marks = readingSpatially ? spatialDiagramMarks(stage) : [];
+let readingSpatially = !sequence && !fitWhole.current, marks = diagramInteractionMarks(stage), addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : void 0, insetRight = observedInsetRight.current;
 if (opening) {
 opening = !1;
 let drawing = stage.querySelector("svg g.zoom");
@@ -91656,15 +91665,10 @@ box.height > 0 && box.width > 0 && (stage.style.setProperty("--diagram-aspect", 
 fitDiagramCentered(stage, scroller.current, diagram, {
 sequence,
 fitWhole: fitWhole.current,
-insetRight: viewportInsetRight
+insetRight
 }), setReady(!0);
-} else if (readingSpatially && (marks.length !== spatialMarks.length || marks.some((mark, index2) => mark !== spatialMarks[index2])))
-if (panned.current || userZoomed.current) {
-let mark = marks.find((part) => !spatialMarks.includes(part));
-mark !== void 0 && revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
-} else
-fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !1, insetRight: viewportInsetRight });
-spatialMarks = marks, setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+} else addedMark !== void 0 && (panned.current || userZoomed.current ? revealDiagramMark(stage, scroller.current, addedMark, insetRight) : fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !1, insetRight }));
+priorMarks = marks, setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, insetRight);
 }, observer = new MutationObserver(measure);
 return observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] }), measure(), () => observer.disconnect();
 }, [sequence, snapshot.model_json, compact]), (0, import_react16.useEffect)(() => {

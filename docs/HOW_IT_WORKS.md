@@ -427,8 +427,9 @@ your place. For example, a method exposed over HTTP and gRPC has a separate
 contract for each transport, and **Architecture** lets you zoom, search for a
 service, inspect details, or jump directly to **Source**. A large diagram opens
 at reading size around the selected service or connection, the highlighted Flow,
-or a proposed change. With no marks, it starts at an entry connection when one
-fits. Scroll to follow the design through the system, or use **Show the whole
+or a proposed change. With no marks, it starts at an entry call when the call
+label and its source fit. Closing a selection keeps your place. Scroll to follow
+the design through the system, or use **Show the whole
 diagram** to fit the entire view. When a system spans multiple Stories, **All flows** and the
 **Flows** page in **Design doc**
 (synthesized in the browser from the evaluated Stories when the repository has
