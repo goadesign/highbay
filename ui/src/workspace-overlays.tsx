@@ -161,6 +161,13 @@ function ProposalArrivalFocus({ proposalArrival, workspace, selected }: {
   const focusedArrival = useRef<ProposalArrival | undefined>(undefined);
   useLayoutEffect(() => {
     if (focusedArrival.current === proposalArrival) return;
+    if (proposalArrival.kind === "build-admitted") {
+      const heading = document.querySelector<HTMLElement>('main[data-view="build"] h1');
+      if (heading === null) return;
+      focusedArrival.current = proposalArrival;
+      heading.focus({ preventScroll: true });
+      return;
+    }
     if (proposalArrival.kind === "agreement-comparison") {
       if (selected?.brief.change_id !== proposalArrival.changeID ||
           selected.design?.revision.request_revision !== proposalArrival.revision) return;
