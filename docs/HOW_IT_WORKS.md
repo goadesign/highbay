@@ -426,6 +426,9 @@ Choose **Review proposal** in **Needs you** to open its Design overview.
 It shows the proposal and what agreement means for the build above the
 cases. Use **Walk the design** or open a specific case to see its expected
 outcome, the steps that run together, and the steps that wait for them.
+A sequence diagram opens at reading size. **Maximize** keeps that scale or
+the zoom you chose. **Show the whole diagram** fits every step to the space
+available, including when you maximize or restore the diagram.
 A named branch is readable even when the Architect has written no example
 for it. From a flow, open **System boundary** to see what the project owns,
 or **Design doc** to read more about the design. Back returns to the link you
