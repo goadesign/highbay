@@ -470,6 +470,12 @@
   padding-block: 8px 4px;
 }
 
+.activity-panel-actions > .ui-button {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .activity-panel-actions[hidden] { display: none; }
 
 @starting-style {
