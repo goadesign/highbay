@@ -129708,8 +129708,10 @@ let saved = address.kind === "change" && address.proposal?.saved === !0;
 window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 function addressFromReadingEntry() {
-setDocumentReadingReturn(window.history.state);
-let address = addressFromURL(window.location.search);
+let address = addressFromURL(window.location.search), overview = address.kind === "change" && !address.discover && (address.proposal === void 0 || isProposalOverview(address.proposal));
+return setDocumentReadingReturn(overview ? window.history.state : void 0), readingOverviewAddress(address);
+}
+function readingOverviewAddress(address) {
 if (address.kind !== "change" || address.discover || address.proposal !== void 0) return address;
 let revision = returningOverviewRevision(address.id);
 return revision === void 0 ? address : { ...address, proposal: { revision } };
@@ -129733,7 +129735,9 @@ function replaceAddress(next) {
 workspaceURL(next) !== workspaceURL(host.getAddress()) && window.history.replaceState(null, "", workspaceURL(next)), host.setAddress(next), host.render();
 }
 function onPopState() {
-let previous = host.getAddress(), next = addressFromReadingEntry(), state = window.history.state, revision = typeof state == "object" && state !== null && "comparisonRevision" in state ? state.comparisonRevision : void 0;
+let previous = host.getAddress(), state = window.history.state;
+setDocumentReadingReturn(state);
+let next = readingOverviewAddress(addressFromURL(window.location.search)), revision = typeof state == "object" && state !== null && "comparisonRevision" in state ? state.comparisonRevision : void 0;
 host.setAddress(next), host.setProposalArrival(typeof revision == "string" && previous.kind === "change" && previous.proposal?.saved === !0 && previous.proposal.design?.kind === "overview" && next.kind === "change" && next.id === previous.id ? {
 kind: "agreement-comparison",
 changeID: next.id,

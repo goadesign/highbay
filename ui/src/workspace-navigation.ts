@@ -47,11 +47,19 @@ export function replaceFollowedProposalAddress(address: WorkspaceAddress) {
   window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 
-// addressFromReadingEntry recovers the revision behind a bare Overview entry
-// before the workspace can select a later Build or Verdict for that change.
+// addressFromReadingEntry restores an Overview on startup. A directly opened
+// document instead focuses the section in its URL.
 export function addressFromReadingEntry(): WorkspaceAddress {
-  setDocumentReadingReturn(window.history.state);
   const address = addressFromURL(window.location.search);
+  const overview = address.kind === "change" && !address.discover &&
+    (address.proposal === undefined || isProposalOverview(address.proposal));
+  setDocumentReadingReturn(overview ? window.history.state : undefined);
+  return readingOverviewAddress(address);
+}
+
+// readingOverviewAddress recovers the revision behind a bare Overview entry
+// before the workspace can select a later Build or Verdict for that change.
+function readingOverviewAddress(address: WorkspaceAddress): WorkspaceAddress {
   if (address.kind !== "change" || address.discover || address.proposal !== undefined) return address;
   const revision = returningOverviewRevision(address.id);
   return revision === undefined ? address : { ...address, proposal: { revision } };
@@ -138,8 +146,9 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // clearing the selected content and read errors before refreshing.
   function onPopState() {
     const previous = host.getAddress();
-    const next = addressFromReadingEntry();
     const state: unknown = window.history.state;
+    setDocumentReadingReturn(state);
+    const next = readingOverviewAddress(addressFromURL(window.location.search));
     const revision = typeof state === "object" && state !== null && "comparisonRevision" in state
       ? state.comparisonRevision : undefined;
     host.setAddress(next);
