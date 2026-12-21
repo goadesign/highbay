@@ -25,13 +25,15 @@ export function storedKeys(prefix: string): string[] {
   }
 }
 
-/** saveStoredValue writes a string or removes the key for a null value. */
-export function saveStoredValue(key: string, value: string | null): void {
+/** saveStoredValue reports whether it wrote the string or removed the key. */
+export function saveStoredValue(key: string, value: string | null): boolean {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
+    return true;
   } catch {
     // The tab can continue using its current value if persistence fails.
+    return false;
   }
 }
 

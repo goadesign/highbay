@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel } from "../../workspace-route";
+import { decisionRemovalLabel, type StoredProposalAnswer } from "../../workspace-route";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { sentenceEnd } from "../../domain/roles";
 import type {
@@ -150,7 +150,8 @@ interface DecisionStepperProps {
   questions: readonly ProposalQuestionItem[];
   questionIdentity: string;
   activeKey: string;
-  draft: QuestionDraft;
+  draft: StoredProposalAnswer;
+  draftSource?: { changeId: string; revision: string };
   disabled: boolean;
   previewOption: RevisionOption | undefined;
   reviewLater?: React.ReactNode;
@@ -165,7 +166,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, questionIdentity, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
+  snapshot, questions, questionIdentity, activeKey, draft, draftSource, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -342,7 +343,12 @@ export function DecisionStepper({
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
         headerAction={changedChoice ? undefined : reviewLater}
-        answer={active.answer} answerNotice={answerNotice} draft={draft} disabled={disabled}
+        answer={active.answer} answerNotice={draftSource === undefined ? answerNotice : (
+          <WorkspaceLink variant="quiet" onNavigate={onNavigate}
+            address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>
+            Draft from an earlier proposal
+          </WorkspaceLink>
+        )} draft={draft} draftSaveFailed={draft.words !== "" && draft.stored === undefined} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}
       />

@@ -182,7 +182,7 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
           win.history.pushState(historyEntries[i], "", "/views");
         }
       } else if (historyState !== undefined) {
-        win.history.replaceState(historyState, "", "/views");
+        win.history.replaceState(historyState, "");
       }
       // jsdom has no layout. Default checks use a desktop media observation;
       // callers exercising narrow-sheet focus behavior pass narrow: true.

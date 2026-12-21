@@ -72,8 +72,11 @@ happening, whether they need to do anything, and what they can do if they want t
      explicitly, not inferred from a revision parameter alone) and offer
      `"Earlier version · Go to latest"`.
    - **Active answer or correction:** keep the exact version being edited and
-     all unsent text; show `"New proposal available"` with a real review action
-     beside the edit, and never silently attach a draft to a different version.
+     all unsent text. When a newer proposal arrives, offer **Review updated
+     proposal** beside the edit and announce the update once without moving
+     focus. Keep each draft associated with its saved version until the person
+     acts on it. If a save fails, tell the person to copy their answer before
+     leaving. Clear the warning when the answer is saved, sent, or cleared.
 4. **The system resolves what it can.** Handle stale reads, conflicts, retries,
    and reconnects without the person, truthfully. Only a decision requiring
    human judgment reaches the screen.
@@ -245,7 +248,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `headingIDs`, `resolveDocumentSection` | Give a design document's headings their section IDs in document order and resolve exact links from repository Markdown to those IDs. |
-| `documentReadingPlace`, `setDocumentReadingReturn`, `isReturningToDesignReading`, `restoreDocumentReadingPlace` | Save the activated link and its reading position. Back or Forward reopens that document or the exact Walk it came from and restores focus and scroll. |
+| `documentReadingPlace`, `addressFromReadingEntry`, `setDocumentReadingReturn`, `isReturningToDesignReading`, `returningOverviewRevision`, `restoreDocumentReadingPlace` | Save the activated design link and its reading position in the browser entry. Back and Forward restore the source link and scroll position. Reload restores a proposal Overview before routing to a newer design or Build. Opening a document directly focuses the section in its URL. |
+| `proposalAnswerDrafts`, `saveProposalAnswer`, `clearProposalAnswer` | Keep unsent answers under the revision the reader edited. The latest proposal can show an earlier draft for an unchanged question or offer it separately for recovery. Moving an earlier draft requires a successful save in the current revision before it clears the earlier value. An answer or discard clears only the stored value the reader acted on. |
 | `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |
 | `DocumentEdits` | Read the person's unsent or sent edit of a design document, which the document view shows in place of the checked text. |
 | `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, links to design files and saved repository references, generated provenance bands, and evaluated diagrams. Use the same resolvers in `DesignDocument`. |

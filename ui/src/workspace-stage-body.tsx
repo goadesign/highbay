@@ -17,7 +17,10 @@ import {
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
+import type { UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
+import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
+import { ProposalView } from "./features/proposal/proposal-view";
+import { SavedProposalOverview } from "./features/proposal/proposal-preview";
 import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
@@ -37,9 +40,9 @@ import {
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
-import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
+import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
-import { designChangePosition } from "./domain/design-path";
+import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -49,12 +52,12 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
-import type { WorkspaceNavigationOptions } from "./workspace-navigation";
+import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation,
-  type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
@@ -103,13 +106,14 @@ export interface WorkspaceStageBodyProps {
   ) => void;
   onCheckTargetAgain: (targetID: string, before: VerdictAddress) => void;
   selected: SelectedChangeContent | null;
+  changeTitle?: string;
   subjectError: string | null;
   proposalError: string | null;
   proposalPending: boolean;
   currentChangeID: string | null;
-  questionDraft: QuestionDraft;
-  unsentAnswer: string;
-  onDraftAnswer: (draft: QuestionDraft, question: string) => void;
+  questionDraft: StoredProposalAnswer;
+  unsentAnswers: readonly UnsentProposalAnswer[];
+  onDraftAnswer: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
   historyButton: React.ReactNode;
   exportAgreed: AgreedDiagramExport;
   request: Transport;
@@ -162,8 +166,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
-    onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
-    currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
+    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
+    currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
@@ -549,23 +553,34 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (revisionNotice === undefined && address.kind === "change" &&
     address.proposal !== undefined && selected?.earlierDesign !== undefined) {
     const position = address.proposal.design ?? { kind: "overview" };
-    if (address.proposal.walk !== undefined) {
+    const earlierProposal = latestFromEarlierProposal(address, selected) !== undefined;
+    const title = (earlierProposal ? changeTitle : undefined) ?? "Earlier design";
+    const walk = address.proposal.walk;
+    if (walk !== undefined) {
       const earlierDesign = selected.earlierDesign;
       const revision = address.proposal.revision;
-      return <WalkView changeID={address.id} revision={revision} saved earlier
-        position={address.proposal.walk} flows={earlierDesign.flows} snapshot={earlierDesign}
+      return <WalkView changeID={address.id} revision={revision} saved earlier={!earlierProposal}
+        overviewAddress={{ kind: "change", id: address.id, proposal: earlierProposal ? { revision, saved: true } : undefined }}
+        position={walk} flows={earlierProposal ? proposalWalkFlows(earlierDesign, walk) : earlierDesign.flows} snapshot={earlierDesign}
         disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
         feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
+    if (earlierProposal && isProposalOverview(address.proposal)) {
+      return (
+        <SavedProposalOverview changeID={address.id} revision={address.proposal.revision} title={title}
+          snapshot={selected.earlierDesign} historyAction={historyButton}
+          onNavigate={(next) => onNavigate(next, selected)} />
+      );
+    }
     return (
       <InspectView
         request={request} onRefresh={onRefresh}
         snapshot={selected.earlierDesign}
         position={position}
-        historical
+        historical={!earlierProposal}
         exportAgreed={exportAgreed}
-        subject={{ title: "Earlier design", changeID: address.id, revision: address.proposal.revision, latestRevision: newerRevision }}
+        subject={{ title, changeID: address.id, revision: address.proposal.revision, saved: true, latestRevision: newerRevision }}
         onNavigate={(next) => onNavigate(next, selected)}
         documentHistory={historyButton}
       />
@@ -790,16 +805,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       );
     }
     if (walk !== undefined) {
+      const earlier = shownVersion.saved === true && !currentDesign;
+      const overviewAddress: WorkspaceAddress = earlier ? { kind: "change", id: changeID }
+        : shownVersion.saved ? { ...next, proposal: { ...shownVersion, design: { kind: "overview" } } } : next;
       return (
         <WalkView
           key={changeID}
           changeID={changeID}
           revision={requestRevision}
           saved={address.proposal?.saved}
-          earlier={address.proposal?.saved === true && !currentDesign}
+          earlier={earlier}
+          overviewAddress={overviewAddress}
           position={walk}
           exportAgreed={exportAgreed}
-          flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
+          flows={proposalWalkFlows(design.snapshot, walk)}
           snapshot={design.snapshot}
           agreement={!currentDesign || shownVersion.saved ? undefined :
             (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
@@ -814,6 +833,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <ProposalView
         draftScope={draftScope}
+        showEarlierDrafts={currentDesign && !shownVersion.saved && selected.newerProposal === undefined}
         key={changeID}
         changeID={changeID}
         revision={design.revision}
@@ -963,7 +983,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   return (
-    <ProposalReadFallback error={subjectError} answer={receiptUpdate === undefined ? unsentAnswer : ""} notice={revisionNotice}
+    <ProposalReadFallback error={subjectError} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
         <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}

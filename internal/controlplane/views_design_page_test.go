@@ -205,14 +205,16 @@ returnedAddress.sort();
 savedAddress.sort();
 expect(returnedAddress.toString() === savedAddress.toString(), "Back did not pin the earlier branch address");
 expect(scrollRoot.scrollTop === 238, "Back did not restore the earlier branch scroll");
-expect(page.text("main").includes("Ask for another approval") && page.text("main").includes("Go to latest") &&
+expect(page.text("main").includes("Ask for another approval") &&
+  page.text(".workspace-earlier-action") === "Earlier version Go to latest" &&
   !page.$("main [data-primary-action]"), "Back did not reopen the read-only earlier Walk");
 page.close();
 const questionStorage = reopened.win.localStorage;
 reopened.close();
 const earlier = await openPage(origin, { search: "?" + reference.toString(), storage: questionStorage });
 await until(() => earlier.text("main").includes("Ask for another approval"), "the earlier link did not keep its branch");
-expect(earlier.text("main").includes("Go to latest") && !earlier.$("main [data-primary-action]"),
+expect(earlier.text(".workspace-earlier-action") === "Earlier version Go to latest" &&
+  !earlier.$("main [data-primary-action]"),
   "an earlier Walk must remain read-only");
 const savedBoundary = earlier.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
 expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === input.revision,

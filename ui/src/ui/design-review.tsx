@@ -226,6 +226,7 @@ interface QuestionCardProps {
   answer?: string;
   answerNotice?: React.ReactNode;
   draft: QuestionDraft;
+  draftSaveFailed: boolean;
   disabled: boolean;
   impactSummary?: React.ReactNode;
   onDraft: (draft: QuestionDraft) => void;
@@ -242,7 +243,7 @@ export interface QuestionDraft {
 
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 export function QuestionCard({
-  question, explanation, progress, headerAction, options, answer, answerNotice, draft, disabled,
+  question, explanation, progress, headerAction, options, answer, answerNotice, draft, draftSaveFailed, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -308,6 +309,7 @@ export function QuestionCard({
         {impactSummary}
         <div className="ui-question-foot">
           <Textarea aria-label="Your answer" placeholder="Answer in your own words" rows={1}
+            aria-describedby={draftSaveFailed ? `${id}-save-warning` : undefined}
             value={draft.words} readOnly={disabled}
             onChange={(event) => onDraft({ choice: "custom", words: event.currentTarget.value })}
             onKeyDown={(event) => {
@@ -318,6 +320,9 @@ export function QuestionCard({
             }} />
           <Button type="submit" variant="primary" disabled={disabled || words === ""}>Send</Button>
         </div>
+        {draftSaveFailed ? <p id={`${id}-save-warning`} className="workspace-error" role="alert">
+          Your changes couldn’t be saved. Copy your answer before leaving this page.
+        </p> : null}
       </div>
       {onSkip === undefined && onBack === undefined ? null : (
         <div className="ui-question-skip">

@@ -16,6 +16,7 @@ interface WalkViewProps {
   revision: string;
   saved?: true;
   earlier?: boolean;
+  overviewAddress: WorkspaceAddress;
   position: WalkPosition;
   flows: StudioFlow[];
   snapshot: StudioSnapshot;
@@ -31,11 +32,7 @@ interface WalkViewProps {
 type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
-  const proposal: WorkspaceAddress = {
-    kind: "change", id: changeID,
-    proposal: earlier ? undefined : saved ? { revision, saved, design: { kind: "overview" } } : { revision },
-  };
+export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
   const designAddress = (design: DesignPosition): WorkspaceAddress =>
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
@@ -64,7 +61,7 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
     <WorkspaceStage layout="walk" view="walk"
       proposalReadingKey={workspaceURL({ kind: "change", id: changeID, proposal: { revision, walk: position } })}>
       <nav className="walk-bar" aria-label="Walk the design">
-        <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>
+        <WorkspaceLink variant="quiet" address={overviewAddress} onNavigate={onNavigate}>
           {earlier ? "Earlier version · Go to latest" : "‹ Design"}
         </WorkspaceLink>
         {flows.length > 1 ? (
