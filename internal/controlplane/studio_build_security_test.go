@@ -40,38 +40,64 @@ import (
 func TestCommitStagedModuleTreePreservesGitDirectory(t *testing.T) {
 	const selected = "svc\\v2"
 	const sibling = "svc/v2"
+	const rawName = "\"raw, name\twith\ncontrols\r.bin"
+	const rawBody = "raw\r\n\x00bytes\n"
+	const linkTarget = "missing target\n"
 	repo := t.TempDir()
 	writeWorkspaceFiles(t, repo, map[string]string{
-		selected + "/go.mod":    "module example.com/selected\n",
-		selected + "/stale.txt": "remove from selected module\n",
-		sibling + "/go.mod":     "module example.com/sibling\n",
-		sibling + "/keep.txt":   "keep in sibling module\n",
+		".gitattributes":              "*.bin filter=fixture\n",
+		selected + "/go.mod":          "module example.com/selected\n",
+		selected + "/stale.txt":       "remove from selected module\n",
+		selected + "/as-dir":          "replaced by a directory\n",
+		selected + "/as-file/old.txt": "replaced by a file\n",
+		sibling + "/go.mod":           "module example.com/sibling\n",
+		sibling + "/keep.txt":         "keep in sibling module\n",
 	})
 	require.NoError(t, initCommittedFixtureGit(repo))
 	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	productionBuildGit(t, repo, "config", "filter.fixture.clean", "false")
+	productionBuildGit(t, repo, "config", "filter.fixture.required", "true")
 	root, prefix, err := resolveStarterRepo(t.Context(), filepath.Join(repo, selected))
 	require.NoError(t, err)
 	require.Equal(t, selected+"/", prefix)
+	realIndex := filepath.Join(root, ".git", "index")
+	indexBefore, err := os.ReadFile(realIndex)
+	require.NoError(t, err)
 
 	scratch := t.TempDir()
-	stage := filepath.Join(scratch, "module")
+	stage := filepath.Join(scratch, "staged module")
 	writeWorkspaceFiles(t, stage, map[string]string{
-		"go.mod":  "module example.com/selected\n",
-		"new.txt": "generated in selected module\n",
+		"go.mod":         "module example.com/selected\n",
+		"as-dir/new.txt": "new directory contents\n",
+		"as-file":        "new file contents\n",
+		rawName:          rawBody,
 	})
+	require.NoError(t, os.Chmod(filepath.Join(stage, rawName), 0o641))
+	require.NoError(t, os.Symlink(linkTarget, filepath.Join(stage, "dangling link")))
 	generated, err := commitStagedModuleTree(t.Context(), root, prefix, base, stage,
 		filepath.Join(scratch, "index"), "Generate the selected module")
 	require.NoError(t, err)
+	indexAfter, err := os.ReadFile(realIndex)
+	require.NoError(t, err)
+	assert.Equal(t, indexBefore, indexAfter)
 
-	changed := productionBuildGit(t, repo, "diff-tree", "-r", "--no-renames", "--name-only", "-z", base, generated)
-	assert.ElementsMatch(t, []string{selected + "/new.txt", selected + "/stale.txt"},
-		strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00"))
+	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", generated+"^"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	assert.Empty(t, productionBuildGit(t, repo, "status", "--porcelain"))
 
 	entries, err := lsCommittedTreeEntries(t.Context(), root, generated, prefix)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"go.mod", "new.txt"}, slices.Collect(maps.Keys(entries)))
+	assert.ElementsMatch(t, []string{"go.mod", "as-dir/new.txt", "as-file", rawName, "dangling link"},
+		slices.Collect(maps.Keys(entries)))
+	assert.Equal(t, "100755", entries[rawName].mode)
+	assert.Equal(t, "120000", entries["dangling link"].mode)
+	for name, content := range map[string]string{rawName: rawBody, "dangling link": linkTarget} {
+		blob, err := runGitRead(t.Context(), root, "cat-file", "blob", generated+":"+prefix+name)
+		require.NoError(t, err)
+		assert.Equal(t, content, string(blob))
+	}
+	assert.Equal(t, productionBuildGit(t, repo, "rev-parse", base+":"+sibling),
+		productionBuildGit(t, repo, "rev-parse", generated+":"+sibling))
 }
 
 // TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
