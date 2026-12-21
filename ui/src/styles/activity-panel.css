@@ -241,11 +241,11 @@
 }
 
 @media (max-width: 600px) {
-  .activity-panel-working [data-background-count] { display: none; }
+  .activity-panel-working :is([data-background-count], [data-activity-count="2"]) { display: none; }
 }
 
 @media (max-width: 360px) {
-  .activity-panel-working [data-activity-agent-count] { display: none; }
+  .activity-panel-working [data-activity-count="1"] { display: none; }
 }
 
 .activity-panel-details {

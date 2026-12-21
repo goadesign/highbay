@@ -299,9 +299,21 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   ];
   const first = summaryRows[0]?.item;
   const workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
-  const agentRequests = workspace.waiting.flatMap(({ request }) => request.type === "agent" ? [request.value] : []);
-  const hasRecovery = agentRequests.some(({ kind }) => kind === "error" || kind === "first_turn_without_tools");
-  const hasAttention = questions.length > 0 || agentRequests.length > 0;
+  const blockedAgents = new Set<string>();
+  let terminalRequests = 0;
+  for (const { request } of workspace.waiting) {
+    if (request.type !== "agent") continue;
+    const { handle, kind } = request.value;
+    if (kind === "error" || kind === "first_turn_without_tools") blockedAgents.add(handle);
+    else terminalRequests++;
+  }
+  const attention = [
+    { kind: "blocked", label: blockedAgents.size === 0 ? "" : blockedAgents.size === 1
+      ? "1 agent blocked" : `${blockedAgents.size} agents blocked` },
+    { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
+    { kind: "terminal", label: terminalRequests === 0 ? "" : `${terminalRequests} in terminal` },
+  ].filter(({ label }) => label !== "");
+  const hasAttention = attention.length > 0;
   const row = first === undefined ? undefined : {
     ...first.row,
     detail: [
@@ -401,12 +413,9 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             <span className="activity-panel-dot" data-working={workingAgents > 0 && !hasAttention || undefined}
               data-needs-you={hasAttention || undefined} aria-hidden="true" />
             Activity{workingAgents === 0 && !hasAttention ? null : <span className="activity-panel-working">
-              {questions.length === 0 ? null : questionCountLabel(questions.length)}
-              {agentRequests.length === 0 ? null : <span data-activity-agent-count={questions.length > 0 || undefined}>
-                {questions.length > 0 ? " · " : ""}{agentRequests.length}{hasRecovery
-                  ? agentRequests.length === 1 ? " session alert" : " session alerts"
-                  : " in terminal"}
-              </span>}
+              {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
+                {index === 0 ? "" : " · "}{label}
+              </span>)}
               {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
                 {hasAttention ? " · " : ""}{workingAgents} working
               </span>}

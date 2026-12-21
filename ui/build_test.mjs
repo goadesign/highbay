@@ -7326,7 +7326,16 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.match(orderCard, /Orders.*Open 2 questions/);
   assert.match(returnCard, /Returns.*Open question/);
   assert.doesNotMatch(all, /Returns context\.|Orders context\./, "the role's latest channel text cannot appear against a request");
-  assert.match(all, /3 questions<span[^>]*> · 1 in terminal/, "Activity counts both kinds of request from Needs you");
+  assert.match(all.replace(/<\/?span[^>]*>/g, ""), /3 questions · 1 in terminal/,
+    "Activity counts both kinds of request from Needs you");
+  workspace.waiting.push({ request: { type: "agent", value: {
+    role: architect.role, handle: architect.handle, kind: "first_turn_without_tools",
+    summary: "Finished the first turn without using Highbay's tools",
+  } } });
+  const mixedAttention = render(agents).replace(/<\/?span[^>]*>/g, "");
+  assert.match(mixedAttention, /1 agent blocked · 3 questions · 1 in terminal/,
+    "the same Architect can be blocked and have multiple open questions without reclassifying terminal input");
+  workspace.waiting.pop();
   assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
   assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
   agents.replyToPersonQuestion(team, ordersQuestion);

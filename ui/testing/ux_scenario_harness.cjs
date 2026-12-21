@@ -5201,13 +5201,15 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
       const header = document.querySelector("#highbay-agents .ui-dock-header");
       const bounds = header.getBoundingClientRect();
       const buttons = Array.from(header.querySelectorAll("button")).filter(button => button.getClientRects().length > 0);
+      const tabs = buttons.filter(button => button.getAttribute("role") === "tab");
+      const oneRow = tabs.length === 2 && tabs[0].getBoundingClientRect().top === tabs[1].getBoundingClientRect().top;
       return { labels: buttons.map(button => button.innerText.replace(/\\s+/g, "")),
-        fits: header.scrollWidth <= header.clientWidth && buttons.every(button => {
+        fits: oneRow && header.scrollWidth <= header.clientWidth && buttons.every(button => {
           const rect = button.getBoundingClientRect();
           return rect.left >= bounds.left && rect.right <= bounds.right && button.scrollWidth <= button.clientWidth;
         }) };
     })()`);
-    if (!tabRow.fits || tabRow.labels.join("|") !== "Activity1needsyou|Projectchannel|") {
+    if (!tabRow.fits || tabRow.labels.join("|") !== "Activity1agentblocked|Projectchannel|") {
       throw new Error(`Phone Activity did not fit its two tabs and priority count: ${JSON.stringify(tabRow)}`);
     }
     await focusBuilderRecovery(phone);

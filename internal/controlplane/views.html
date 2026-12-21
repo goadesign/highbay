@@ -3747,12 +3747,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-weight: 500;
   }
   @media (max-width: 600px) {
-    .activity-panel-working [data-background-count] {
+    .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
       display: none;
     }
   }
   @media (max-width: 360px) {
-    .activity-panel-working [data-activity-agent-count] {
+    .activity-panel-working [data-activity-count="1"] {
       display: none;
     }
   }
@@ -127625,7 +127625,17 @@ group === void 0 ? groupedRows.set(row2.id, [row2]) : group.push(row2);
 let activityRows = Array.from(groupedRows.values()).flat(), unfinished = groups.flatMap(({ id, title, onPage, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, here: onPage || id === "project", item }))), summaryRows = expanded ? activityRows : [
 ...unfinished.filter(({ here }) => here).sort((a2, b3) => summaryRank(a2.item) - summaryRank(b3.item)),
 ...unfinished.filter(({ here }) => !here)
-], first = summaryRows[0]?.item, workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, agentRequests = workspace.waiting.flatMap(({ request }) => request.type === "agent" ? [request.value] : []), hasRecovery = agentRequests.some(({ kind }) => kind === "error" || kind === "first_turn_without_tools"), hasAttention = questions.length > 0 || agentRequests.length > 0, row = first === void 0 ? void 0 : {
+], first = summaryRows[0]?.item, workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, blockedAgents = /* @__PURE__ */ new Set(), terminalRequests = 0;
+for (let { request } of workspace.waiting) {
+if (request.type !== "agent") continue;
+let { handle, kind } = request.value;
+kind === "error" || kind === "first_turn_without_tools" ? blockedAgents.add(handle) : terminalRequests++;
+}
+let attention = [
+{ kind: "blocked", label: blockedAgents.size === 0 ? "" : blockedAgents.size === 1 ? "1 agent blocked" : "".concat(blockedAgents.size, " agents blocked") },
+{ kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
+{ kind: "terminal", label: terminalRequests === 0 ? "" : "".concat(terminalRequests, " in terminal") }
+].filter(({ label }) => label !== ""), hasAttention = attention.length > 0, row = first === void 0 ? void 0 : {
 ...first.row,
 detail: [
 address.kind === "project" && workingAgents > 1 && first.role.working ? "".concat(workingAgents, " agents working") : first.row.detail,
@@ -127687,12 +127697,10 @@ className: "activity-panel-dot",
 ),
 "Activity",
 workingAgents === 0 && !hasAttention ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { className: "activity-panel-working", children: [
-questions.length === 0 ? null : questionCountLabel(questions.length),
-agentRequests.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { "data-activity-agent-count": questions.length > 0 || void 0, children: [
-questions.length > 0 ? " \xB7 " : "",
-agentRequests.length,
-hasRecovery ? agentRequests.length === 1 ? " session alert" : " session alerts" : " in terminal"
-] }),
+attention.map(({ kind, label }, index2) => /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { "data-activity-count": index2, children: [
+index2 === 0 ? "" : " \xB7 ",
+label
+] }, kind)),
 workingAgents === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { "data-background-count": hasAttention || void 0, children: [
 hasAttention ? " \xB7 " : "",
 workingAgents,
