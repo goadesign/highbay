@@ -36,9 +36,6 @@ type buildTreePaths struct {
 	index string
 }
 
-// buildTreeDiagnosticBytes bounds the Git stderr included in a setup error.
-const buildTreeDiagnosticBytes = 4 << 10
-
 // gitHashPathEscapes keeps an arbitrary filesystem path on one C-quoted line
 // for Git hash-object --stdin-paths.
 var gitHashPathEscapes = strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "\r", "\\r", "\n", "\\n")
@@ -191,7 +188,7 @@ func (p buildTreePaths) git(ctx context.Context, stdin io.Reader, args ...string
 			detail := strings.TrimSpace(p.describePaths(string(exit.Stderr)))
 			if detail != "" {
 				return "", fmt.Errorf("Git %s failed while preparing the build source tree: %w: %s",
-					args[0], err, detail[:min(len(detail), buildTreeDiagnosticBytes)])
+					args[0], err, boundedBuildReason(detail))
 			}
 		}
 		return "", fmt.Errorf("Git %s failed while preparing the build source tree: %w", args[0], p.pathError(err))
