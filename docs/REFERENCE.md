@@ -2184,10 +2184,12 @@ that finished its first assigned turn without using Highbay tools). A
 `person_question` request is an open question an agent saved with
 [`ask_person`](#ask_person): it carries `question_id`, the asking agent's
 `role`, `handle`, and optional `service_key`, the `subject` (the change the
-question is about, or the project), the typed `question` text without its
-context, the Project channel
-post saved with it via `message` (`TeamMessageRef`: `channel`, `seq`,
-`sent_at_ms`), and `asked_at`. It leaves **Needs you** when you reply to its
+question is about, or the project), the typed `question` text, and its
+Markdown `context`, which is empty if the asker provided none. **Needs you**
+shows the question alone. The agent's Activity shows both. The result also
+includes `asked_at` and the saved Project channel post identity in `message`
+(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). The question leaves
+**Needs you** when you reply to its
 post in Project channel — the reply is recorded as the answer and wakes the
 asker — when you dismiss it with **Dismiss** via
 [`dismiss_person_question`](#dismiss_person_question), or when the asker
@@ -5184,9 +5186,9 @@ author and the body is the context (when any) and then the question —
 without mentioning the asking agent. **Needs you** shows only the
 `question`. It then saves the question record with that post's identity. If the
 post fails, nothing is saved.
-The person answers by replying to that post in Project channel. When
-Chorus confirms the reply through Highbay, Highbay saves the answer on the
-question for the asker. A reply posted outside Highbay, such as from the
+The person can answer in the agent's Activity or reply directly to the
+post in Project channel. Both use the exact saved post. When Chorus confirms
+the reply through Highbay, Highbay saves the answer for the asker. A reply posted outside Highbay, such as from the
 Chorus dashboard, remains a channel message. Highbay removes a saved
 answer when it commits delivery in a work read (`get_builder_assignment`,
 `get_test_writer_assignment`, `get_skeptic_assignment`, `take_design_update`),

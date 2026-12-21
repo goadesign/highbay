@@ -519,7 +519,7 @@ export function WorkspaceOverlays({
           dismissError={agentsState.dismissQuestionError}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onReply={(req) => agents.replyToPersonQuestion(req)}
+          onReply={(req) => agents.replyToPersonQuestion(team, req)}
           onDismiss={(questionID) => void agents.dismissQuestion(questionID,
             arrivalRequest?.message === undefined ? undefined : teamMessageRefKey(arrivalRequest.message))}
           onHide={agents.hideArrivalToast}
@@ -723,7 +723,7 @@ export function WorkspaceNeedsYouTray({
       onOpenRecovery={agents.focusActivityRole}
       onOpenWorkingCopyReview={agents.focusWorkingCopyReview}
       onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
-      onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(req)}
+      onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(team, req)}
       onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
       onRetry={onRefresh}
     />

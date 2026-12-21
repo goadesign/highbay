@@ -7164,7 +7164,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     assert.equal(controller.mergedMessages(updated).at(-1).id, latest.id);
     assert.ok(!controller.mergedMessages(updated).some(({ id }) => id === parent.id),
       "a busy channel can move the reply parent beyond the window Activity reads");
-    assert.equal(controller.state.agentComposerHandle, role.handle);
+    assert.equal(controller.state.agentComposerKey, role.handle);
     assert.equal(controller.state.channelDraft.words, "Unsent channel note");
 
     await controller.sendAgentMessage(role);
@@ -7242,6 +7242,75 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(controller.state.focusMessageID, posted.id);
   await controller.sendAgentMessage(role);
   assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
+});
+
+test("Build Activity reads and replies to the exact Architect question across two requests", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const storage = new Map();
+  const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", storage);
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
+  const architect = { handle: "guide-1", role: "guide", has_terminal: true, availability: "running" };
+  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true };
+  const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect, builder], recent_messages: [] };
+  const orders = { type: "change", value: "orders" };
+  const returns = { type: "change", value: "returns" };
+  const question = (forChange, id, seq, context) => ({
+    question_id: id, handle: architect.handle, role: architect.role,
+    subject: { subject: { type: "change_id", value: forChange.value } },
+    question: "Which window should apply?", context,
+    message: { channel: team.channel, seq, sent_at_ms: seq * 1000 },
+    asked_at: "2026-12-21T00:00:00Z",
+  });
+  const ordersQuestion = question(orders, "q-orders", 1, "**Orders context.**\n\nA second paragraph.");
+  const returnsQuestion = question(returns, "q-returns", 8, "Returns context.");
+  const observed = [{ subject: orders, work: [agentActivityFixture(architect.handle, "working", [], "Checking order eligibility")] }];
+  const workspace = {
+    activity: observed, team, waiting: [ordersQuestion, returnsQuestion].map((value) => ({ request: { type: "person_question", value } })),
+    open_build: { change_id: "returns", target_progress: { target: { id: "build-1", agreements: [
+      { change_id: "orders", request_revision: "orders-r1" }, { change_id: "returns", request_revision: "returns-r2" },
+    ] } } },
+  };
+  const sent = [];
+  const host = {
+    draftScope: "combined-build", render: () => {}, refresh: async () => true, canAct: () => true, isSessionActive: () => true,
+    request: async (op, payload) => {
+      assert.equal(op, "send_team_message");
+      sent.push(JSON.parse(JSON.stringify(payload)));
+      return sent.length === 1 ? { ok: false, message: "Try again" } : { ok: true, result: {
+        id: "#demo:10", seq: 10, sent_at_ms: 10000, target: team.channel, sender: "you", sender_role: "you", text: payload.text,
+      } };
+    },
+  };
+  const render = (agents) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    workspace, agents, observed, stageAgents: [builder], address: { kind: "build" }, disabled: false, disconnected: false,
+    changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
+    serviceTitles: new Map(),
+  }));
+  const agents = createAgentsController(host);
+  agents.setChannelWords("Unsent team message");
+  agents.replyToPersonQuestion(team, ordersQuestion);
+  const ordersView = render(agents);
+  assert.match(ordersView, /activity-panel-selected/);
+  assert.match(ordersView, /<strong>Orders context\.<\/strong>/);
+  assert.match(ordersView, /A second paragraph\./);
+  assert.match(ordersView, /Checking order eligibility/);
+  assert.doesNotMatch(ordersView, /Returns context\./);
+  agents.setAgentMessageWords(agents.state.agentComposerKey, "Use one day for orders.");
+  await agents.sendPersonReply(ordersQuestion);
+  assert.match(render(agents), /Try again/);
+
+  const reopened = createAgentsController(host);
+  reopened.replyToPersonQuestion(team, returnsQuestion);
+  assert.match(render(reopened), /Returns context\./);
+  assert.doesNotMatch(render(reopened), /Orders context\./);
+  assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "");
+  reopened.replyToPersonQuestion(team, ordersQuestion);
+  assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "Use one day for orders.");
+  await reopened.sendPersonReply(ordersQuestion);
+  assert.deepEqual(sent, [1, 1].map((reply_to) => ({ to: "team", reply_to, text: "Use one day for orders." })));
+  assert.equal(reopened.state.channelDraft.words, "Unsent team message");
 });
 
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
@@ -12926,7 +12995,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       stageAgents: [],
       observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
-      workspace: { team: { channel: "#proj", roles, recent_messages: [] } },
+      workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
       agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
       disabled: false, disconnected: false,
@@ -12962,7 +13031,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
             stageAgents: [],
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
               work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
-            workspace: { team }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
+            workspace: { team, waiting: [] }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
             agents, disabled: false, disconnected: false,
           }),
         ));
@@ -13013,6 +13082,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           observed: roleVisible ? [{ subject: { type: "project", value: {} },
             work: [agentActivityFixture(worker.handle, state)] }] : [],
           workspace: {
+            waiting: [],
             test_repair: { repair_id: "active-repair", state: repairState },
             team: {
               channel: "#proj", recent_messages: [],
@@ -16157,15 +16227,16 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       conversation_version: "v-rolled",
       saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [recentGuideMsg],
     };
-    // Before full conversation loads, clicking Reply on the rolled-out departed Builder
-    // channel message must still select { to: "team" } + reply_to: 1 (never { to: "builder" }).
-    ctrl.replyToPersonQuestion(departedBuilderReq.request.value);
-    assert.equal(ctrl.state.channelDraft.replyTo, 1, "Reply pre-binds reply_to for older channel message");
-    assert.deepEqual(
-      { ...ctrl.state.channelDraft.recipient },
-      { to: "team" },
-      "Reply to an unloaded channel message always uses { to: 'team' } + reply_to (never departed builder target)",
-    );
+    // A question remains answerable from Activity after its asking Builder and
+    // its post have left the current roster and channel window.
+    ctrl.setChannelWords("Keep this channel draft.");
+    ctrl.replyToPersonQuestion(teamWithRolledOutBuilder, departedBuilderReq.request.value);
+    assert.equal(ctrl.state.tab, "activity");
+    assert.equal(ctrl.state.selectedAgentActivity.role.handle, "builder-old");
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).parent.seq, 1);
+    ctrl.setAgentMessageWords(ctrl.state.agentComposerKey, "Answer for the departed Builder.");
+    assert.equal(ctrl.state.channelDraft.words, "Keep this channel draft.");
+    assert.equal(ctrl.state.channelDraft.replyTo, undefined);
     ctrl.close();
     flushRAF();
     const convBefore = calls.filter((c) => c.op === "get_team_conversation").length;
@@ -16180,18 +16251,20 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       "refreshConversationIfNeeded fetches full conversation when ANY waiting message rolled out of recent_messages",
     );
 
-    // Reply pre-binds reply_to + channel recipient and sets focusMessageMode="reply".
+    // Opening another question uses a separate draft and keeps the exact earlier post.
     const team = {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
       saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [],
     };
-    ctrl.replyToPersonQuestion(w2.request.value);
+    ctrl.replyToPersonQuestion(team, w2.request.value);
     assert.equal(ctrl.state.open, true);
-    assert.equal(ctrl.state.tab, "channel");
-    assert.equal(ctrl.state.channelDraft.replyTo, 2, "Reply pre-binds reply_to to exact channel seq");
-    assert.deepEqual({ ...ctrl.state.channelDraft.recipient }, { to: "team" }, "Channel Reply uses { to: 'team' } + reply_to");
-    assert.equal(ctrl.state.focusMessageID, "#shop:2");
-    assert.equal(ctrl.state.focusMessageMode, "reply");
+    assert.equal(ctrl.state.tab, "activity");
+    assert.equal(ctrl.state.selectedAgentActivity.role.handle, "guide-1");
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).parent.seq, 2);
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).words, "");
+    ctrl.replyToPersonQuestion(team, departedBuilderReq.request.value);
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).words, "Answer for the departed Builder.");
+    assert.equal(ctrl.state.channelDraft.words, "Keep this channel draft.");
 
     // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously in dismissingQuestionIDs.
     holdDismiss = true;

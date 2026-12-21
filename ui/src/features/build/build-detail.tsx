@@ -84,7 +84,7 @@ export interface BuildDetailPaneProps {
   verdict?: WorkspaceAddress;
   testFeedback?: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
-  onFocusAgent?: (role: TeamRoleState) => void;
+  onFocusAgent?: (role: TeamRoleState, opener: HTMLButtonElement) => void;
   onVerifyNow?: () => void;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
@@ -296,7 +296,7 @@ export function BuildDetailPane({
           {onFocusAgent === undefined ? (
             <span className="build-detail-worker-name">{workerLabel}</span>
           ) : (
-            <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>{workerLabel}</LinkButton>
+            <LinkButton variant="quiet" onClick={(event) => onFocusAgent(role, event.currentTarget)}>{workerLabel}</LinkButton>
           )}
           {!service.checked && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>
@@ -370,7 +370,7 @@ export function BuildDetailPane({
           {onFocusAgent === undefined ? (
             <span className="build-detail-worker-name">Tester</span>
           ) : (
-            <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>Tester</LinkButton>
+            <LinkButton variant="quiet" onClick={(event) => onFocusAgent(role, event.currentTarget)}>Tester</LinkButton>
           )}
           {!testerStatus.ready && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>

@@ -28,6 +28,8 @@ export interface ActivityPanelRole {
   updateID?: string;
   title: string;
   subject?: React.ReactNode;
+  onOpen?: React.MouseEventHandler<HTMLButtonElement>;
+  questions?: React.ReactNode;
   summary?: string;
   status?: ActivityPanelRow["tone"];
   stateDetail?: string;
@@ -179,13 +181,14 @@ export function ActivitySummary({
 // ActivityDetails remains mounted across tab switches, preserving the reading
 // position and the exact role action a person used to open a message.
 export function ActivityDetails({
-  active, hidden, cards, stageWorkMessage, focusHandle, onFocusHandled, terminalEntry,
+  active, hidden, cards, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry,
 }: {
   active: boolean;
   hidden: boolean;
   cards: readonly ActivityPanelCard[];
   stageWorkMessage?: string;
   focusHandle: string | null;
+  focusSubjectID?: string;
   onFocusHandled: () => void;
   terminalEntry?: React.ReactNode;
 }) {
@@ -295,7 +298,8 @@ export function ActivityDetails({
       const viewport = list.current;
       if (viewport === null) return;
       const roles = viewport.querySelectorAll<HTMLElement>("[data-activity-role]");
-      const role = Array.from(roles).find((element) => element.dataset.activityRole === focusHandle);
+      const role = Array.from(roles).find((element) => element.dataset.activityRole === focusHandle &&
+        (focusSubjectID === undefined || element.dataset.activitySubject === focusSubjectID));
       if (role !== undefined) {
         const destination = role.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)") ?? role;
         finishLiveLayout(viewport);
@@ -306,7 +310,7 @@ export function ActivityDetails({
       onFocusHandled();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [active, focusHandle, onFocusHandled]);
+  }, [active, focusHandle, focusSubjectID, onFocusHandled]);
 
   function focusRow(row: HTMLElement | undefined) {
     const viewport = list.current;
@@ -327,7 +331,7 @@ export function ActivityDetails({
           measureWorkingRows(viewport);
         }}>
         {cards.length === 0 ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
-        {cards.map(card => <ActivityCard key={card.role.handle} {...card}
+        {cards.map(card => <ActivityCard key={JSON.stringify([card.subjectID, card.role.handle])} {...card}
           rememberMessageOpener={(opener) => { messageOpener.current = opener; }} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>
@@ -373,7 +377,8 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
       data-activity-update={role.updateID} data-activity-working={role.working || undefined}
       data-settled={role.settled ? "true" : undefined} tabIndex={-1} aria-label={role.title}>
       <p className="activity-panel-role-title">
-        <strong>{role.title}</strong>
+        <strong>{role.onOpen === undefined ? role.title : <LinkButton variant="text"
+          onClick={role.onOpen}>{role.title}</LinkButton>}</strong>
         {role.subject ?? (title === undefined ? null : <span title={title}>{title}</span>)}
         {!besideChecklist ? null : <span className="activity-panel-step-count"
           data-checklist-status={role.checklistStatus !== undefined || undefined}>
@@ -390,6 +395,7 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
           {message.text === "" ? null : <span id={excerptID}>{message.text}</span>}
         </div>
       )}
+      {role.questions}
       <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
         {role.summary === undefined || besideChecklist ? null : (
           <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>

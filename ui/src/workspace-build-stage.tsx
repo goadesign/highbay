@@ -277,7 +277,9 @@ export function WorkspaceBuildStage({
       flowLabels={flowLabels}
       flowServices={flowServices}
       singleServiceKey={singleServiceKey}
-      onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
+      onFocusAgent={(role, opener) => agents.openAgentActivity({
+        role, subject: { type: "build", value: activeTarget.id },
+      }, opener)}
       onVerifyNow={verifyNow}
       onApproveStartup={(version) => onUpdateBuild({
         operation: "approve_service_startup", payload: { target_id: activeTarget.id, version },

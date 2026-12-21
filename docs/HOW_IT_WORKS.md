@@ -600,16 +600,20 @@ activity**, then **Restart Architect**. The replacement receives the request
 if it still needs to be opened. A tool call from the current agent also
 clears the notice.
 
-For a question an agent asks you, **Needs you** shows the question. Open the
-message to read it in Project channel and reply in its thread; replying
-records your answer for the asker and wakes them. The question clears when
-you reply, when you dismiss it, or when the asker withdraws it.
+For a question an agent asks you, **Needs you** shows the question. Choose
+**Reply** to read the background and reply in the agent's Activity. You can
+also open the original post in **Project channel**. Highbay records your
+reply as the answer and wakes the asker. The question clears when you reply,
+when you dismiss it, or when the asker withdraws it.
 
 ## Workspace reference
 
 Open **Agents** to see work happening outside the stage you are reading.
-**Activity** and **Project channel** share the panel below the stage. Activity
-opens at the height its cards need, up to the height you last chose. It keeps
+**Activity** and **Project channel** share the panel below the stage. Choose
+an agent's name to see its work and open questions for that request. In
+Build, choose a Builder or the Tester to see their work on that Build.
+Choose **All activity** to return to the activity list. Activity opens at
+the height its cards need, up to the height you last chose. It keeps
 that height as work changes. Project channel opens tall enough for the message
 composer. Returning to Activity restores its opening height. On desktop, drag
 the panel's top edge to choose more room, or choose **Expand** in a terminal.

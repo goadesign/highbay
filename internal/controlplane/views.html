@@ -3691,6 +3691,38 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-content[hidden] {
     display: none;
   }
+  .activity-panel-selected {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .activity-panel-selection-header {
+    padding: var(--s2) var(--s4);
+    border-block-end: 1px solid var(--border);
+  }
+  .activity-panel-question {
+    max-inline-size: 74ch;
+    margin-block: var(--s3);
+    padding: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+  .activity-panel-question h3 {
+    margin: 0 0 var(--s2);
+    color: var(--muted);
+    font: 600 13px/1.4 var(--font);
+  }
+  .activity-panel-question-text {
+    font-weight: 650;
+  }
+  .activity-panel-question-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin-block-start: var(--s2);
+  }
   .activity-panel-empty {
     margin: 12px 16px;
     color: var(--muted);
@@ -37929,6 +37961,10 @@ return displayed === void 0 || displayed.size === 0 ? observed : observed.flatMa
 let remaining = work.filter(({ actor }) => !displayed.has(actor));
 return remaining.length === 0 ? [] : [{ subject, work: remaining }];
 });
+}
+function questionActivitySubject(question) {
+let subject = question.subject.subject;
+return subject.type === "change_id" ? { type: "change", value: subject.value } : subject;
 }
 function selectActivityRows(activity, roles) {
 let roster = new Map(roles.map((role) => [role.handle, role]));
@@ -107257,6 +107293,7 @@ required: [
 "handle",
 "subject",
 "question",
+"context",
 "message",
 "asked_at"
 ],
@@ -107264,6 +107301,9 @@ properties: {
 asked_at: {
 type: "string",
 format: "date-time"
+},
+context: {
+type: "string"
 },
 handle: {
 type: "string"
@@ -116742,6 +116782,7 @@ hidden,
 cards,
 stageWorkMessage,
 focusHandle,
+focusSubjectID,
 onFocusHandled,
 terminalEntry
 }) {
@@ -116793,7 +116834,7 @@ if (!active || !focusHandle) return;
 let frame = window.requestAnimationFrame(() => {
 let viewport = list2.current;
 if (viewport === null) return;
-let roles = viewport.querySelectorAll("[data-activity-role]"), role = Array.from(roles).find((element) => element.dataset.activityRole === focusHandle);
+let roles = viewport.querySelectorAll("[data-activity-role]"), role = Array.from(roles).find((element) => element.dataset.activityRole === focusHandle && (focusSubjectID === void 0 || element.dataset.activitySubject === focusSubjectID));
 if (role !== void 0) {
 let destination = role.querySelector("[data-activity-recovery]:not(:disabled)") ?? role;
 finishLiveLayout(viewport), viewport.scrollTop = role.offsetTop, viewport.scrollLeft = role.offsetLeft, destination.focus({ preventScroll: !0 });
@@ -116801,7 +116842,7 @@ finishLiveLayout(viewport), viewport.scrollTop = role.offsetTop, viewport.scroll
 onFocusHandled();
 });
 return () => window.cancelAnimationFrame(frame);
-}, [active, focusHandle, onFocusHandled]);
+}, [active, focusHandle, focusSubjectID, onFocusHandled]);
 function focusRow(row) {
 let viewport = list2.current;
 viewport === null || row === void 0 || (finishLiveLayout(viewport), viewport.scrollTop = row.offsetTop, row.focus({ preventScroll: !0 }), measureWorkingRows(viewport));
@@ -116829,7 +116870,7 @@ rememberMessageOpener: (opener) => {
 messageOpener.current = opener;
 }
 },
-card.role.handle
+JSON.stringify([card.subjectID, card.role.handle])
 )),
 terminalEntry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-terminal-entry", children: terminalEntry })
 ]
@@ -116885,7 +116926,14 @@ tabIndex: -1,
 "aria-label": role.title,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("p", { className: "activity-panel-role-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("strong", { children: role.title }),
+/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("strong", { children: role.onOpen === void 0 ? role.title : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
+LinkButton,
+{
+variant: "text",
+onClick: role.onOpen,
+children: role.title
+}
+) }),
 role.subject ?? (title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { title, children: title })),
 besideChecklist ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 "span",
@@ -116911,6 +116959,7 @@ message.id
 ),
 message.text === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { id: excerptID, children: message.text })
 ] }),
+role.questions,
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-work", "data-composing": role.composer !== void 0 || void 0, children: [
 role.summary === void 0 || besideChecklist ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("p", { className: "activity-panel-state", "data-agent": role.status !== void 0 || void 0, children: [
 role.summary,
@@ -118833,6 +118882,71 @@ return { storageKey, words, parent: { channel, seq, sent_at_ms: sentAt }, sendin
 } catch {
 }
 }
+function personReplyKey(question) {
+return "person-question:".concat(question.question_id);
+}
+function postedFromSend(outcome) {
+if (outcome.ok) return outcome.result;
+let body = outcome.body;
+if (body?.name === "answer_not_recorded" && "posted_message" in body) return body.posted_message;
+}
+function createActivityDraftActions(state, host) {
+function openAgentMessage(team, role, message) {
+openMessageDraft(team, role.handle, message === void 0 ? void 0 : teamMessageToRef(message));
+}
+function openPersonReply(team, question) {
+openMessageDraft(team, personReplyKey(question), question.message);
+}
+function openMessageDraft(team, key, parent) {
+let storageKey = draftKey(host.draftScope, "agent-message.".concat(JSON.stringify([team.team, key]))), saved = state.agentMessageDrafts.get(key) ?? restoreAgentMessage(storageKey, team.channel), draft = saved !== void 0 && saved.words !== "" ? saved : { storageKey, words: "", parent, sending: !1 };
+state.agentMessageDrafts.set(key, draft), state.agentComposerKey = key, host.render();
+}
+function closeAgentMessage() {
+let key = state.agentComposerKey, draft = key === null ? void 0 : state.agentMessageDrafts.get(key);
+key !== null && draft !== void 0 && !draft.sending && clearAgentMessage(key, draft), state.agentComposerKey = null, host.render();
+}
+function storedAgentReply({ words, parent }) {
+return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
+}
+function clearAgentMessage(key, draft) {
+storedValue(draft.storageKey) === storedAgentReply(draft) && saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(key);
+}
+function setAgentMessageWords(key, words) {
+let draft = state.agentMessageDrafts.get(key);
+if (draft === void 0 || draft.sending) return;
+let next = { ...draft, words, error: void 0 };
+state.agentMessageDrafts.set(key, next), saveStoredValue(next.storageKey, storedAgentReply(next)), host.render();
+}
+async function sendAgentMessage(role) {
+let { handle } = role, draft = state.agentMessageDrafts.get(handle);
+if (draft === void 0) return;
+let to = isConfigurableAgentRole(role.role) ? role.role : "team";
+await sendMessageDraft(handle, draft, {
+to,
+service_key: to === "builder" ? role.service_key : void 0,
+text: to === "team" ? "@".concat(handle, " ").concat(draft.words) : draft.words,
+reply_to: draft.parent?.seq
+});
+}
+async function sendPersonReply(question) {
+let key = personReplyKey(question), draft = state.agentMessageDrafts.get(key);
+draft?.parent === void 0 || teamMessageRefKey(draft.parent) !== teamMessageRefKey(question.message) || await sendMessageDraft(key, draft, { to: "team", text: draft.words, reply_to: question.message.seq });
+}
+async function sendMessageDraft(key, draft, payload) {
+if (draft.sending || draft.words.trim() === "" || !host.canAct()) return;
+let pending = { ...draft, sending: !0, error: void 0 };
+state.agentMessageDrafts.set(key, pending), host.render();
+let result = await host.request("send_team_message", payload);
+if (state.agentMessageDrafts.get(key) !== pending) return;
+let posted = postedFromSend(result);
+if (posted !== void 0) {
+clearAgentMessage(key, draft), state.agentComposerKey === key && (state.agentComposerKey = null), host.acceptPosted(posted, result.ok ? void 0 : result.message);
+return;
+} else result.ok || state.agentMessageDrafts.set(key, { ...draft, error: result.message });
+host.render();
+}
+return { openAgentMessage, openPersonReply, closeAgentMessage, setAgentMessageWords, sendAgentMessage, sendPersonReply };
+}
 
 function retryableRead(read) {
 return read.kind === "network" || read.status === 502 || read.status === 503 || read.status === 504;
@@ -119364,18 +119478,13 @@ signal.addEventListener("abort", done);
 }
 
 var emptyChannelDraft = { words: "", recipient: { to: "team" }, replyTo: void 0 };
-function postedFromSend(outcome) {
-if (outcome.ok) return outcome.result;
-let body = outcome.body;
-if (body?.name === "answer_not_recorded" && "posted_message" in body) return body.posted_message;
-}
 function createAgentsController(host) {
 let channelDraftKey = draftKey(host.draftScope, "channel-draft"), channelRecipientKey = draftKey(host.draftScope, "channel-recipient"), channelReplyKey = draftKey(host.draftScope, "channel-reply"), channelReading = {
 firstVisibleID: null,
 following: !0,
 scrollTop: 0,
 hasOffscreenLatest: !1
-}, quickMessageRestoreFrame = null, quickMessageRestoreOpener = null, terminalOpener, hasInitializedWaiting = !1, knownMessageKeys = /* @__PURE__ */ new Set(), state = {
+}, quickMessageRestoreFrame = null, quickMessageRestoreOpener = null, agentActivityOpener, terminalOpener, hasInitializedWaiting = !1, knownMessageKeys = /* @__PURE__ */ new Set(), state = {
 ...{
 pendingModelAction: null,
 modelActionFailure: null,
@@ -119387,6 +119496,7 @@ opener: null,
 modelsOpener: null,
 needsYouOpen: !1,
 activityFocusHandle: null,
+selectedAgentActivity: void 0,
 arrivalToastKey: null,
 dismissingQuestionIDs: /* @__PURE__ */ new Set(),
 dismissQuestionError: null,
@@ -119405,7 +119515,7 @@ channelReading,
 readConversationVersion: void 0,
 channelDraft: restoreChannelDraft(),
 agentMessageDrafts: /* @__PURE__ */ new Map(),
-agentComposerHandle: null,
+agentComposerKey: null,
 channelFiles: [],
 focusComposerSeq: 0,
 focusMessageID: null,
@@ -119462,7 +119572,7 @@ let channelVisible = state.open && state.tab === "channel";
 latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused() && (state.arrivalToastKey = latestArrival.key, state.dismissQuestionError = null);
 }
 function resetSession() {
-state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpener = null, state.activityFocusHandle = null, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
+state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpener = null, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -119567,14 +119677,8 @@ focusChannelMessage(targetID);
 function focusChannelMessage(messageID, mode = "read") {
 state.focusMessageID = messageID, state.focusMessageMode = mode, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), reveal("channel");
 }
-function replyToPersonQuestion(request) {
-state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null;
-let ref = request.message;
-updateChannelDraft({
-...state.channelDraft,
-recipient: { to: "team" },
-replyTo: ref !== void 0 && !ref.channel.startsWith("@") ? ref.seq : void 0
-}), state.focusComposerSeq++, focusChannelMessage(ref === void 0 ? null : teamMessageRefID(ref), "reply");
+function replyToPersonQuestion(team, question) {
+state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), activityDrafts.openPersonReply(team, question);
 }
 function reveal(tab, opener) {
 state.open || (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab === "channel" && (state.quickMessageOpen = !1, state.quickMessageOpener = null, state.arrivalToastKey = null, cancelQuickMessageRestore()), state.open = !0, state.tab = tab, host.render(), host.refresh();
@@ -119586,6 +119690,17 @@ function openActivity(trigger) {
 state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), window.requestAnimationFrame(() => {
 state.open && state.tab === "activity" && document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
 }));
+}
+function openAgentActivity({ role: { handle, role, service_key }, subject }, opener) {
+state.selectedAgentActivity = { role: { handle, role, service_key }, subject }, agentActivityOpener = opener, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
+}
+function showAllActivity() {
+let opener = agentActivityOpener;
+state.selectedAgentActivity = void 0, agentActivityOpener = void 0, host.render(), window.requestAnimationFrame(() => {
+if (state.selectedAgentActivity !== void 0 || !state.open || state.tab !== "activity") return;
+let tab = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
+(opener?.isConnected && opener.closest("#highbay-agents") !== null ? opener : tab)?.focus({ preventScroll: !0 });
+});
 }
 function openModels(opener) {
 state.modelsOpener = opener, host.render(), state.optionsChecked || refreshOptions();
@@ -119710,53 +119825,6 @@ state.sendingMessage = !1, host.render();
 }
 }
 }
-function openAgentMessage(team, role, message) {
-let { handle } = role, storageKey = draftKey(host.draftScope, "agent-message.".concat(JSON.stringify([team.team, handle]))), saved = state.agentMessageDrafts.get(handle) ?? restoreAgentMessage(storageKey, team.channel), draft = saved !== void 0 && saved.words !== "" ? saved : {
-storageKey,
-words: "",
-parent: message === void 0 ? void 0 : teamMessageToRef(message),
-sending: !1
-};
-state.agentMessageDrafts.set(handle, draft), state.agentComposerHandle = handle, host.render();
-}
-function closeAgentMessage() {
-let handle = state.agentComposerHandle, draft = handle === null ? void 0 : state.agentMessageDrafts.get(handle);
-handle !== null && draft !== void 0 && !draft.sending && clearAgentMessage(handle, draft), state.agentComposerHandle = null, host.render();
-}
-function storedAgentReply({ words, parent }) {
-return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
-}
-function clearAgentMessage(handle, draft) {
-storedValue(draft.storageKey) === storedAgentReply(draft) && saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(handle);
-}
-function setAgentMessageWords(handle, words) {
-let draft = state.agentMessageDrafts.get(handle);
-if (draft === void 0 || draft.sending) return;
-let next = { ...draft, words, error: void 0 };
-state.agentMessageDrafts.set(handle, next), saveStoredValue(next.storageKey, storedAgentReply(next)), host.render();
-}
-async function sendAgentMessage(role) {
-let { handle } = role, draft = state.agentMessageDrafts.get(handle);
-if (draft === void 0 || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
-let { parent, words } = draft, pending = { ...draft, sending: !0, error: void 0 };
-state.agentMessageDrafts.set(handle, pending), host.render();
-let to = isConfigurableAgentRole(role.role) ? role.role : "team", result = await host.request("send_team_message", {
-to,
-service_key: to === "builder" ? role.service_key : void 0,
-text: to === "team" ? "@".concat(handle, " ").concat(words) : words,
-reply_to: parent?.seq
-});
-if (state.agentMessageDrafts.get(handle) !== pending) return;
-let posted = postedFromSend(result);
-if (posted !== void 0) {
-if (rememberAcceptedMessage(posted), clearAgentMessage(handle, draft), state.agentComposerHandle === handle && (state.agentComposerHandle = null), !result.ok) {
-state.channelError = result.message, focusChannelMessage(posted.id);
-return;
-}
-host.refresh();
-} else result.ok || state.agentMessageDrafts.set(handle, { ...draft, error: result.message });
-host.render();
-}
 function openTerminal(role, opener) {
 let trigger = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : void 0), switching = trigger?.closest(".workspace-terminal") != null;
 switching || (terminalOpener = trigger), (!state.open || state.terminal === null) && (state.terminalExpanded = !1), state.terminal = role, state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null, reveal("activity", trigger), !switching && state.focusTerminalHandle === null && typeof window < "u" && window.requestAnimationFrame(() => {
@@ -119778,7 +119846,7 @@ function toggleTerminal(role, trigger) {
 state.visibleTerminalHandle === role.handle ? close(trigger) : openTerminal(role, trigger);
 }
 function focusActivityRole(handle) {
-state.focusTerminalHandle = null, state.activityFocusHandle = handle, openActivity();
+state.focusTerminalHandle = null, state.activityFocusHandle = handle, state.selectedAgentActivity = void 0, openActivity();
 }
 function focusWorkingCopyReview(handle) {
 state.activityFocusHandle = handle, collapse();
@@ -119833,8 +119901,19 @@ await applyAgentChange(
 function setParallelBuilderLimit(limit) {
 applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
 }
+let activityDrafts = createActivityDraftActions(state, {
+...host,
+acceptPosted(message, error62) {
+if (rememberAcceptedMessage(message), error62 !== void 0) {
+state.channelError = error62, focusChannelMessage(message.id);
+return;
+}
+host.refresh(), host.render();
+}
+});
 return {
 state,
+...activityDrafts,
 resetSession,
 reconcileRoles,
 rememberChannelReading,
@@ -119852,6 +119931,8 @@ focusAgentInChannel,
 focusChannelMessage,
 replyToPersonQuestion,
 openActivity,
+openAgentActivity,
+showAllActivity,
 openChannel,
 openModels,
 closeModels,
@@ -119870,10 +119951,6 @@ setChannelReply,
 setChannelRecipient,
 forceChannelRefresh,
 sendChannelMessage,
-openAgentMessage,
-closeAgentMessage,
-setAgentMessageWords,
-sendAgentMessage,
 openTerminal,
 toggleTerminalSize,
 returnToAgents,
@@ -121849,7 +121926,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragm
 ] }) }),
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: "builder" }),
-onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: workerLabel }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: workerLabel }),
+onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: workerLabel }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: (event) => onFocusAgent(role, event.currentTarget), children: workerLabel }),
 !service.checked && role.availability === "connected" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-model", children: "in your session" }) : null
 ] }),
 service.checked ? role !== void 0 && checkedStatusNote === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
@@ -121920,7 +121997,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragm
 ] }) }),
 role === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "build-detail-worker", children: [
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(RoleAvatar, { role: "test_writer" }),
-onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: "Tester" }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: () => onFocusAgent(role), children: "Tester" }),
+onFocusAgent === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-worker-name", children: "Tester" }) : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "quiet", onClick: (event) => onFocusAgent(role, event.currentTarget), children: "Tester" }),
 !testerStatus.ready && role.availability === "connected" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("span", { className: "build-detail-model", children: "in your session" }) : null
 ] }),
 testerStatus.ready ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("p", { className: "build-detail-note", children: [
@@ -127365,13 +127442,13 @@ let latestChat = /* @__PURE__ */ new Map();
 if (expanded)
 for (let message of agents.mergedMessages(workspace.team))
 message.target === workspace.team.channel && message.sender_role !== "service" && latestChat.set(message.sender, message);
-let groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
+let questions = workspace.waiting.flatMap(({ request }) => request.type === "person_question" ? [request.value] : []), groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
 let { id, title } = describeSubject(subject, props.changes), onPage = id === visible || subject.type === "change" && subject.value === displayedChangeID;
 if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
 let presented = rows.flatMap((actor) => {
 if (actor.type === "agent") {
 let agent = describeAgent(props, subject, actor.role, actor.value, latestChat.get(actor.role.handle));
-if (title !== void 0 && subject.type !== "project" && !onPage) {
+if (agent.role.onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget), title !== void 0 && subject.type !== "project" && !onPage) {
 let destination = subject.type === "change" ? { kind: "change", id: subject.value } : subject.type === "build" ? { kind: "build" } : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
 agent.role.subject = /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(WorkspaceLink, { address: destination, title, variant: "quiet", onNavigate, children: title });
 }
@@ -127425,14 +127502,34 @@ onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_i
 return [describeOperation(actor.value, open2, run?.run_id)];
 });
 return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
-}), visibleIndex = groups.findIndex((group) => group.id === visible);
+});
+for (let question of questions) {
+let subject = questionActivitySubject(question), { id, title } = describeSubject(subject, props.changes), group = groups.find((item) => item.id === id);
+if (group?.presented.some((item) => item.role.handle === question.handle)) continue;
+if (group === void 0) {
+let onPage = id === visible || subject.type === "change" && subject.value === displayedChangeID;
+group = { id, title: onPage ? void 0 : title, onPage, presented: [] }, groups.push(group);
+}
+let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), detail = "Question for you";
+group.presented.push({
+row: { title: name, detail, tone: "you", announcement: "".concat(name, ". ").concat(detail) },
+role: {
+handle: question.handle,
+title: name,
+summary: detail,
+status: "you",
+onOpen: (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget)
+}
+});
+}
+let visibleIndex = groups.findIndex((group) => group.id === visible);
 visibleIndex > 0 && groups.unshift(...groups.splice(visibleIndex, 1));
 let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
 handle: delivery.agent.handle,
 state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
 }, latestChat.get(delivery.agent.handle)) : void 0;
 deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, onPage: !1, presented: [deliveryOnly] });
-let requestedFocus = props.agents.state.activityFocusHandle, focusHandle = observed.some(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
+let requestedFocus = props.agents.state.activityFocusHandle, focusSubject = observed.find(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus))?.subject, focusHandle = focusSubject === void 0 ? null : requestedFocus;
 (0, import_react55.useEffect)(() => {
 if (!expanded || tab !== "activity" || terminalSelected || focusHandle !== null || !window.matchMedia(phoneQuery).matches) return;
 function followBuildDetail(event) {
@@ -127443,7 +127540,7 @@ return document.addEventListener("focusin", followBuildDetail), () => document.r
 let orderedRows = useOpenListOrder(
 expanded,
 expanded ? groups.flatMap(({ id, title, presented }) => presented.map((item) => ({ id, title, item }))) : [],
-({ item }) => JSON.stringify([url2, item.role.handle])
+({ id, item }) => JSON.stringify([url2, id, item.role.handle])
 ), groupedRows = /* @__PURE__ */ new Map();
 for (let row2 of orderedRows) {
 let group = groupedRows.get(row2.id);
@@ -127459,7 +127556,7 @@ address.kind === "project" && workingAgents > 1 && first.role.working ? "".conca
 // The design check always belongs to the project: naming it adds nothing.
 address.kind === "project" || first.role.handle === designCheckHandle ? void 0 : summaryRows[0]?.title
 ].filter(Boolean).join(" \xB7 ")
-}, details = activityRows.map(({ id, title, item }) => ({
+}, selection = agents.state.selectedAgentActivity, showingSelection = selection !== void 0 && !terminalSelected, details = activityRows.map(({ id, title, item }) => ({
 subjectID: id,
 title,
 role: item.role
@@ -127526,11 +127623,12 @@ content: /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fra
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 ActivityDetails,
 {
-hidden: terminalSelected,
-active: expanded && !keyboard && tab === "activity" && !terminalSelected,
+hidden: terminalSelected || showingSelection,
+active: expanded && !keyboard && tab === "activity" && !terminalSelected && !showingSelection,
 cards: details,
 stageWorkMessage,
 focusHandle,
+focusSubjectID: focusSubject === void 0 ? void 0 : describeSubject(focusSubject, props.changes).id,
 onFocusHandled: agents.consumeActivityFocus,
 terminalEntry: terminalEntry === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(
 Button,
@@ -127547,6 +127645,15 @@ formatSenderName(terminalEntry.role, terminalEntry.service_key, props.serviceTit
 )
 }
 ),
+showingSelection ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+SelectedAgentActivity,
+{
+selection,
+props,
+questions,
+active: expanded && !keyboard && tab === "activity"
+}
+) : null,
 terminalSelected ? props.terminals : null
 ] })
 },
@@ -127578,6 +127685,87 @@ return { id: "build:" + subject.value, title: "Build" };
 case "verification":
 return { id: "verification:" + subject.value.run_id, title: "Verification" };
 }
+}
+function SelectedAgentActivity({ selection, props, questions, active }) {
+let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeSubject(subject, changes), heading = (0, import_react55.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeSubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], scopedQuestions = questions.filter((question) => {
+if (question.handle !== identity.handle) return !1;
+let saved = questionActivitySubject(question);
+return describeSubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
+}), observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, subject, role, work.value, void 0).role : void 0, replying = scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = replying ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [{
+id: "terminal",
+label: "Open terminal",
+disabled,
+onClick: (event) => agents.openTerminal(role, event.currentTarget)
+}] : []), card = {
+subjectID: id,
+title,
+role: {
+handle: identity.handle,
+title: name,
+...observed,
+primaryAction,
+actions: [...actions, { id: "channel", label: "Project channel", onClick: () => {
+role === void 0 ? agents.openChannel() : agents.focusAgentInChannel(role, void 0, workspace.team.recent_messages);
+} }],
+questions: scopedQuestions.map((question) => /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+AgentQuestion,
+{
+name,
+question,
+props,
+primary: !replying && primaryAction === void 0 && scopedQuestions.length === 1,
+subjectTitle: subject.type === "build" ? describeSubject(questionActivitySubject(question), changes).title : void 0
+},
+question.question_id
+))
+}
+};
+return (0, import_react55.useEffect)(() => {
+replying || heading.current?.focus({ preventScroll: !0 });
+}, [selection]), /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("header", { className: "activity-panel-selection-header", children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: agents.showAllActivity, children: "All activity" }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("h2", { className: "highbay-visually-hidden", "data-activity-heading": "", ref: heading, tabIndex: -1, children: [
+name,
+title === void 0 ? "" : " \xB7 ".concat(title)
+] })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus })
+] });
+}
+function AgentQuestion({ name, question, subjectTitle, primary, props }) {
+let { agents, workspace, disabled } = props, key = personReplyKey(question), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
+return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question", children: [
+subjectTitle === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("h3", { children: subjectTitle }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "channel-body", children: [
+question.context === "" ? null : renderMessageMarkdown(question.context),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "activity-panel-question-text", children: renderMessageMarkdown(question.question) })
+] }),
+draft === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+Button,
+{
+variant: primary ? "primary" : "secondary",
+"data-activity-compose": "",
+disabled: unavailable,
+onClick: () => agents.openPersonReply(workspace.team, question),
+children: "Reply"
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(question.message)), children: "Open in Project channel" })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+ActivityMessageComposer,
+{
+name,
+draft,
+draftKey: key,
+agents,
+maxLength: 3500,
+disabled: unavailable,
+send: () => agents.sendPersonReply(question)
+}
+)
+] });
 }
 function describeAgent(props, subject, role, work, latest) {
 let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? {
@@ -127635,7 +127823,7 @@ id: "message",
 label: message === void 0 ? "Message" : "Reply",
 disabled,
 onClick: () => agents.openAgentMessage(workspace.team, role, latest)
-}, draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : void 0, roleView = {
+}, draft = agents.state.agentComposerKey === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : void 0, roleView = {
 handle: role.handle,
 title: name,
 status: tone,
@@ -127650,14 +127838,17 @@ error: startError ?? restartError,
 actions: [recovery, tone === "you" ? terminal : void 0, compose, tone !== "you" ? terminal : void 0].filter((item) => item !== void 0),
 primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : void 0),
 composer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
-AgentMessageComposer,
+ActivityMessageComposer,
 {
 name,
-role,
 agents,
+draftKey: role.handle,
 latest,
+showParentLink: !0,
 draft,
-disabled: disabled || workspace.team.chorus_status === "unavailable"
+disabled: disabled || workspace.team.chorus_status === "unavailable",
+maxLength: 3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length + 2),
+send: () => agents.sendAgentMessage(role)
 }
 )
 };
@@ -127676,27 +127867,28 @@ announcement: tone === "working" ? "".concat(name, " has work in progress") : de
 role: { ...roleView, settled: state.type === "idle" && roleView.error == null }
 };
 }
-function AgentMessageComposer({ name, role, agents, latest, draft, disabled }) {
+function ActivityMessageComposer({ name, draftKey: draftKey3, agents, latest, showParentLink, draft, disabled, maxLength, send: send2 }) {
 let field = (0, import_react55.useRef)(null), form = (0, import_react55.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react55.useEffect)(() => {
 field.current?.focus();
 }, []);
 function afterClose() {
-let action = form.current?.closest("[data-activity-role]")?.querySelector("[data-activity-compose]");
+let scope = form.current?.closest(".activity-panel-question, [data-activity-role]"), selection = scope?.closest(".activity-panel-selected");
 return () => window.requestAnimationFrame(() => {
+let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-heading]");
 document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]") && action.focus({ preventScroll: !0 });
 });
 }
-async function send2() {
+async function submit() {
 if (!canSend) return;
 let restoreFocus = afterClose();
-await agents.sendAgentMessage(role), agents.state.agentMessageDrafts.has(role.handle) || restoreFocus();
+await send2(), agents.state.agentMessageDrafts.has(draftKey3) || restoreFocus();
 }
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("form", { className: "activity-panel-composer", ref: form, onSubmit: (event) => {
-event.preventDefault(), send2();
+event.preventDefault(), submit();
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { children: parent === void 0 ? "Message to ".concat(name) : "Replying to ".concat(name) }),
-parent === void 0 || latest !== void 0 && teamMessageRefMatches(latest, parent) ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(parent)), children: "Earlier message you\u2019re replying to" }),
+!showParentLink || parent === void 0 || latest !== void 0 && teamMessageRefMatches(latest, parent) ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(parent)), children: "Earlier message you\u2019re replying to" }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-reply-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 Textarea,
@@ -127706,11 +127898,11 @@ value: draft.words,
 "aria-label": "".concat(parent === void 0 ? "Message" : "Reply to", " ").concat(name),
 placeholder: parent === void 0 ? "Write a message" : "Write a reply",
 rows: 2,
-maxLength: 3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length + 2),
+maxLength,
 readOnly: draft.sending,
-onChange: (event) => agents.setAgentMessageWords(role.handle, event.currentTarget.value),
+onChange: (event) => agents.setAgentMessageWords(draftKey3, event.currentTarget.value),
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || (event.preventDefault(), send2());
+event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || (event.preventDefault(), submit());
 }
 }
 ),
@@ -128211,7 +128403,7 @@ dismissing: arrivalRequest !== null && agentsState.dismissingQuestionIDs.has(arr
 dismissError: agentsState.dismissQuestionError,
 serviceTitles,
 singleServiceKey,
-onReply: (req) => agents.replyToPersonQuestion(req),
+onReply: (req) => agents.replyToPersonQuestion(team, req),
 onDismiss: (questionID) => void agents.dismissQuestion(
 questionID,
 arrivalRequest?.message === void 0 ? void 0 : teamMessageRefKey(arrivalRequest.message)
@@ -128429,7 +128621,7 @@ onFocusAgent: (role, id) => agents.focusAgentInChannel(role, id, team.recent_mes
 onOpenRecovery: agents.focusActivityRole,
 onOpenWorkingCopyReview: agents.focusWorkingCopyReview,
 onOpenChannel: (id) => id === void 0 ? agents.openChannel() : agents.focusChannelMessage(id),
-onReplyPersonQuestion: (req) => agents.replyToPersonQuestion(req),
+onReplyPersonQuestion: (req) => agents.replyToPersonQuestion(team, req),
 onDismissQuestion: (questionID) => void agents.dismissQuestion(questionID),
 onRetry: onRefresh
 }
@@ -129321,7 +129513,10 @@ serviceTitles,
 flowLabels,
 flowServices,
 singleServiceKey,
-onFocusAgent: (role) => agents.focusAgentInChannel(role, void 0, team.recent_messages),
+onFocusAgent: (role, opener) => agents.openAgentActivity({
+role,
+subject: { type: "build", value: activeTarget.id }
+}, opener),
 onVerifyNow: verifyNow,
 onApproveStartup: (version2) => onUpdateBuild({
 operation: "approve_service_startup",

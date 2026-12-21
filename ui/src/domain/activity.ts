@@ -1,7 +1,7 @@
 // The workspace uses the same ordered subject rows for its headline and lists.
 import { agentActivityIsWorking, canRestartErroredRole, formatShortDateTime, type ChangeTitle } from "./roles";
 import type {
-  AgentReport, CurrentAgentActivity, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
+  AgentReport, CurrentAgentActivity, PersonQuestionRequest, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
 } from "../types";
 
 type ActivityActor = WorkspaceActivityWork["actor"];
@@ -23,6 +23,13 @@ export function backgroundActivity(
     const remaining = work.filter(({ actor }) => !displayed.has(actor));
     return remaining.length === 0 ? [] : [{ subject, work: remaining }];
   });
+}
+
+// questionActivitySubject uses the subject saved with the question. A role
+// may be working on a different request when the person opens an older question.
+export function questionActivitySubject(question: PersonQuestionRequest): WorkspaceActivity["subject"] {
+  const subject = question.subject.subject;
+  return subject.type === "change_id" ? { type: "change", value: subject.value } : subject;
 }
 
 // selectActivityRows attaches registered roles to the server's assignment-scoped

@@ -1372,6 +1372,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 		},
 		personQuestions: []*genhighbay.PersonQuestionRequest{{
 			QuestionID: "q-skeptic-1",
+			Context:    "The first deploy uses **two regions**.\n\nOn-call owns the rollback in both regions.",
 			Role:       "skeptic",
 			Handle:     "skeptic-1",
 			Subject:    &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
@@ -1537,10 +1538,14 @@ expect(trayForReply.querySelector(".needs-you-tray-summary").textContent.include
 const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
 expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
 replyBtn.click();
-const replyComposer = await until(() => page.$(".workspace-channel textarea"),
-  "clicking Reply in Needs you tray did not open Project channel");
-await until(() => page.text(".channel-reply-draft").includes("Replying to Skeptic"),
-  "clicking Reply in Needs you tray did not pre-bind reply_to=3");
+const replyComposer = await until(() => page.$(".activity-panel-question textarea"),
+  "Needs you did not open the Skeptic's question in Activity");
+expect(page.win.document.activeElement === replyComposer, "focus did not move to the exact reply");
+expect(page.$(".activity-panel-question .channel-body strong").textContent === "two regions",
+  "Activity did not show the complete saved Markdown context");
+expect(page.text(".activity-panel-question").includes("On-call owns the rollback in both regions."),
+  "Activity hid the second context paragraph");
+expect(page.$("#highbay-agents").dataset.tab === "activity", "Reply switched to Project channel");
 page.type(replyComposer, "Always require responder approval.");
 replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Cmd+Enter did not submit the Skeptic reply");
@@ -1561,6 +1566,9 @@ expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "silent Dismiss must never post a message to Chorus");
 
 // Quick message restores the channel draft and lets the person cancel its reply.
+const channelTab = await until(() => page.$$('#highbay-agents [role="tab"]').find(el =>
+  el.textContent.trim() === "Project channel"), "Project channel tab was unavailable after answering");
+channelTab.dispatchEvent(new page.win.MouseEvent("mousedown", { button: 0, bubbles: true }));
 const replyAgain = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
   "the departed Builder reply action did not reappear");
 replyAgain.click();
