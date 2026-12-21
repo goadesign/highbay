@@ -38,6 +38,16 @@ type StopForUpgradeRequestBody struct {
 	Build *string `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
 }
 
+// ReplaceBuildRequestBody is the type of the "project" service "replace_build"
+// endpoint HTTP request body.
+type ReplaceBuildRequestBody struct {
+	// Executable digest the running server's identity reported to the caller.
+	Running *string `form:"running,omitempty" json:"running,omitempty" xml:"running,omitempty"`
+	// Executable digest of the caller's own build, which the server must find at
+	// its installed path.
+	Next *string `form:"next,omitempty" json:"next,omitempty" xml:"next,omitempty"`
+}
+
 // ExchangeBrowserLinkRequestBody is the type of the "project" service
 // "exchange_browser_link" endpoint HTTP request body.
 type ExchangeBrowserLinkRequestBody struct {
@@ -440,6 +450,60 @@ type StopForUpgradeUpgradeBlockedResponseBody struct {
 	// Error name.
 	Name string `form:"name" json:"name" xml:"name"`
 	// The operation or observation that prevents the server from stopping.
+	Cause string `form:"cause" json:"cause" xml:"cause"`
+}
+
+// ReplaceBuildForbiddenResponseBody is the type of the "project" service
+// "replace_build" endpoint HTTP response body for the "forbidden" error.
+type ReplaceBuildForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReplaceBuildUnprocessableResponseBody is the type of the "project" service
+// "replace_build" endpoint HTTP response body for the "unprocessable" error.
+type ReplaceBuildUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReplaceBuildReplacementRefusedResponseBody is the type of the "project"
+// service "replace_build" endpoint HTTP response body for the
+// "replacement_refused" error.
+type ReplaceBuildReplacementRefusedResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What prevents the replacement: build_changed (the running build is not the
+	// one the caller observed), installed_differs (the server's installed path
+	// does not hold the caller's build, for example because an installer changed
+	// it during the request), in_progress (another update or replacement is under
+	// way), project_start (another highbay command is opening or stopping the
+	// project), work_state_unknown (the server cannot confirm what work it runs),
+	// or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization, live_target
+	// or verification.
 	Cause string `form:"cause" json:"cause" xml:"cause"`
 }
 
@@ -1186,6 +1250,44 @@ func NewStopForUpgradeUpgradeBlockedResponseBody(res *project.UpgradeStopRefusal
 	return body
 }
 
+// NewReplaceBuildForbiddenResponseBody builds the HTTP response body from the
+// result of the "replace_build" endpoint of the "project" service.
+func NewReplaceBuildForbiddenResponseBody(res *goa.ServiceError) *ReplaceBuildForbiddenResponseBody {
+	body := &ReplaceBuildForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReplaceBuildUnprocessableResponseBody builds the HTTP response body from
+// the result of the "replace_build" endpoint of the "project" service.
+func NewReplaceBuildUnprocessableResponseBody(res *goa.ServiceError) *ReplaceBuildUnprocessableResponseBody {
+	body := &ReplaceBuildUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReplaceBuildReplacementRefusedResponseBody builds the HTTP response body
+// from the result of the "replace_build" endpoint of the "project" service.
+func NewReplaceBuildReplacementRefusedResponseBody(res *project.BuildReplacementRefusal) *ReplaceBuildReplacementRefusedResponseBody {
+	body := &ReplaceBuildReplacementRefusedResponseBody{
+		Name:  res.Name,
+		Cause: res.Cause,
+	}
+	return body
+}
+
 // NewBrowserLinkForbiddenResponseBody builds the HTTP response body from the
 // result of the "browser_link" endpoint of the "project" service.
 func NewBrowserLinkForbiddenResponseBody(res *goa.ServiceError) *BrowserLinkForbiddenResponseBody {
@@ -1414,6 +1516,17 @@ func NewStopForUpgradePayload(body *StopForUpgradeRequestBody) *project.StopForU
 	return v
 }
 
+// NewReplaceBuildPayload builds a project service replace_build endpoint
+// payload.
+func NewReplaceBuildPayload(body *ReplaceBuildRequestBody) *project.ReplaceBuildPayload {
+	v := &project.ReplaceBuildPayload{
+		Running: *body.Running,
+		Next:    *body.Next,
+	}
+
+	return v
+}
+
 // NewExchangeBrowserLinkPayload builds a project service exchange_browser_link
 // endpoint payload.
 func NewExchangeBrowserLinkPayload(body *ExchangeBrowserLinkRequestBody) *project.ExchangeBrowserLinkPayload {
@@ -1471,6 +1584,24 @@ func ValidateStopForUpgradeRequestBody(body *StopForUpgradeRequestBody) (err err
 	}
 	if body.Build != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.build", *body.Build, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateReplaceBuildRequestBody runs the validations defined on
+// ReplaceBuildRequestBody
+func ValidateReplaceBuildRequestBody(body *ReplaceBuildRequestBody) (err error) {
+	if body.Running == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
+	}
+	if body.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if body.Running != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.running", *body.Running, "^[0-9a-f]{64}$"))
+	}
+	if body.Next != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next", *body.Next, "^[0-9a-f]{64}$"))
 	}
 	return
 }

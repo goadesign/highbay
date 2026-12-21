@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -312,7 +314,7 @@ func (s *State) StartLock(ctx context.Context) (*Lock, error) {
 		if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 			return nil, fmt.Errorf("project state folder %s could not be created: %w; make %s a folder this account can write, then try again", s.Dir, err, filepath.Dir(s.Dir))
 		}
-		lock, err := s.tryStartLock()
+		lock, err := s.TryStartLock()
 		if errors.Is(err, os.ErrNotExist) {
 			// A removal took the folder after MkdirAll: the next attempt
 			// creates it again.
@@ -332,7 +334,7 @@ func (s *State) StartLock(ctx context.Context) (*Lock, error) {
 // returned lock.
 func (s *State) Reopen(ctx context.Context, id string) (*Lock, error) {
 	lock, err := awaitStartLock(ctx, func() (*Lock, error) {
-		lock, err := s.tryStartLock()
+		lock, err := s.TryStartLock()
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ErrProjectReplaced
 		}
@@ -347,9 +349,79 @@ func (s *State) Reopen(ctx context.Context, id string) (*Lock, error) {
 	return lock, nil
 }
 
+// TryStartLock acquires the current project start lock without waiting or
+// creating a project directory. A competing owner or a retired lock file
+// yields no lock. A server that replaces itself with another build takes it
+// this way before it commits, so a highbay command that is opening or
+// stopping the project makes it refuse instead of wait.
+func (s *State) TryStartLock() (*Lock, error) {
+	if err := privateDirectory(s.Dir); err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	path := filepath.Join(s.Dir, "start.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, f.Close()
+		}
+		return nil, errors.Join(err, f.Close())
+	}
+	lock := &Lock{file: f}
+	// A cleanup can rename the directory between open and flock. A lock on the
+	// retired inode cannot serialize a start against the new directory.
+	current, err := lockNamesCurrentFile(f, path)
+	if err != nil || !current {
+		return nil, errors.Join(err, lock.Close())
+	}
+	return lock, nil
+}
+
+// InheritStartLock takes over the start lock that the process this one
+// replaced through exec held at descriptor fd (Lock.Inherit). It refuses a
+// descriptor that does not name this project's current start.lock, holds the
+// lock, and keeps programs this process starts from inheriting it. The caller
+// closes the lock once this server answers, so a highbay command waiting for
+// it finds the server running.
+func (s *State) InheritStartLock(fd uintptr) (*Lock, error) {
+	f := os.NewFile(fd, "start.lock")
+	if f == nil {
+		return nil, errors.New("the inherited project start lock is not an open descriptor")
+	}
+	syscall.CloseOnExec(int(fd))
+	current, err := lockNamesCurrentFile(f, filepath.Join(s.Dir, "start.lock"))
+	if err == nil && !current {
+		err = errors.New("the inherited descriptor is not this project's start lock")
+	}
+	if err != nil {
+		return nil, errors.Join(err, f.Close())
+	}
+	// The inherited open file description already holds the lock: taking it
+	// again through the same description succeeds at once and confirms it.
+	if err := syscall.Flock(int(fd), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return nil, errors.Join(fmt.Errorf("hold the inherited project start lock: %w", err), f.Close())
+	}
+	return &Lock{file: f}, nil
+}
+
 // Close releases a start lock after the server has answered or the attempt has failed.
 func (l *Lock) Close() error {
 	return errors.Join(syscall.Flock(int(l.file.Fd()), syscall.LOCK_UN), l.file.Close())
+}
+
+// Inherit lets the process that replaces this one through exec hold the
+// lock: it clears close-on-exec on the lock's descriptor and returns the
+// descriptor's number, which the caller names to the next process
+// (State.InheritStartLock). Call it only just before the exec, since every
+// program this process starts afterwards inherits the descriptor too.
+func (l *Lock) Inherit() (uintptr, error) {
+	fd := l.file.Fd()
+	if _, err := unix.FcntlInt(fd, unix.F_SETFD, 0); err != nil {
+		return 0, fmt.Errorf("pass the project start lock on: %w", err)
+	}
+	return fd, nil
 }
 
 // LockGuideLaunch serializes a managed guide's terminal launch and terminal-ID
@@ -894,31 +966,4 @@ func (s *State) readRecord() (record Record, found bool, err error) {
 		return Record{}, false, stateFileError(s.Dir, s.Record.Directory, err)
 	}
 	return record, true, nil
-}
-
-// tryStartLock acquires the current project start lock without waiting or creating
-// a project directory. A competing owner or a retired lock file yields no lock.
-func (s *State) tryStartLock() (*Lock, error) {
-	if err := privateDirectory(s.Dir); err != nil {
-		return nil, stateFolderError(s.Dir, err)
-	}
-	path := filepath.Join(s.Dir, "start.lock")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
-	if err != nil {
-		return nil, stateFolderError(s.Dir, err)
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, f.Close()
-		}
-		return nil, errors.Join(err, f.Close())
-	}
-	lock := &Lock{file: f}
-	// A cleanup can rename the directory between open and flock. A lock on the
-	// retired inode cannot serialize a start against the new directory.
-	current, err := lockNamesCurrentFile(f, path)
-	if err != nil || !current {
-		return nil, errors.Join(err, lock.Close())
-	}
-	return lock, nil
 }

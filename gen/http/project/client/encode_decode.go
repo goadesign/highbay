@@ -666,6 +666,123 @@ func DecodeStopForUpgradeResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildReplaceBuildRequest instantiates a HTTP request object with method and
+// path set to call the "project" service "replace_build" endpoint
+func (c *Client) BuildReplaceBuildRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReplaceBuildProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("project", "replace_build", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeReplaceBuildRequest returns an encoder for requests sent to the
+// project replace_build server.
+func EncodeReplaceBuildRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*project.ReplaceBuildPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("project", "replace_build", "*project.ReplaceBuildPayload", v)
+		}
+		body := NewReplaceBuildRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("project", "replace_build", err)
+		}
+		return nil
+	}
+}
+
+// DecodeReplaceBuildResponse returns a decoder for responses returned by the
+// project replace_build endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeReplaceBuildResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "replacement_refused" (type *project.BuildReplacementRefusal): http.StatusConflict
+//   - error: internal error
+func DecodeReplaceBuildResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("project", "replace_build", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("project", "replace_build", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body ReplaceBuildForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "replace_build", err)
+			}
+			err = ValidateReplaceBuildForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "replace_build", err)
+			}
+			return nil, NewReplaceBuildForbidden(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ReplaceBuildUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "replace_build", err)
+			}
+			err = ValidateReplaceBuildUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "replace_build", err)
+			}
+			return nil, NewReplaceBuildUnprocessable(&body)
+		case http.StatusConflict:
+			var (
+				body ReplaceBuildReplacementRefusedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "replace_build", err)
+			}
+			err = ValidateReplaceBuildReplacementRefusedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "replace_build", err)
+			}
+			return nil, NewReplaceBuildReplacementRefused(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "replace_build", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("project", "replace_build", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildBrowserLinkRequest instantiates a HTTP request object with method and
 // path set to call the "project" service "browser_link" endpoint
 func (c *Client) BuildBrowserLinkRequest(ctx context.Context, v any) (*http.Request, error) {

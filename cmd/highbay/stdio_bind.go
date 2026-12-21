@@ -104,7 +104,9 @@ func bindStdioGuideWithLineage(
 // another project is refused there, before anything is created or started,
 // even when the removal or replacement finished after this lookup.
 // Otherwise it starts the server when needed and hands over model settings
-// as the first bind does, then reads the guide's current credential.
+// as the first bind does, then reads the guide's current credential. It
+// relays to whatever build serves the project, since an update may have
+// replaced the server the session attached to.
 func reconnectStdioGuide(
 	ctx context.Context, runtime projectRuntime, dir, projectID, program string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
@@ -115,7 +117,7 @@ func reconnectStdioGuide(
 	if err != nil {
 		return nil, err
 	}
-	_, _, err = runtime.attachProject(ctx, state, reopenProject(projectID), nil)
+	_, _, err = runtime.attachProject(ctx, state, reopenProject(projectID), anyBuild, nil)
 	if errors.Is(err, project.ErrProjectReplaced) {
 		return nil, errStdioProjectReplaced
 	}
@@ -142,7 +144,7 @@ func openStdioGuideProject(
 	if err != nil {
 		return nil, nil, err
 	}
-	management, created, err := runtime.attachProject(ctx, state, createOrLoadProject, nil)
+	management, created, err := runtime.attachProject(ctx, state, createOrLoadProject, confirmBuild, nil)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}

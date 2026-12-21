@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -85,6 +86,10 @@ type projectRuntime struct {
 type ownedProjectListener struct {
 	net.Listener
 	management *project.Server
+	// start is the project start lock this server inherited from the server
+	// it replaced, released once this server publishes its record; nil on
+	// an ordinary start.
+	start *project.Lock
 	// once prevents an old owner's repeated Close from removing its successor's record.
 	once sync.Once
 	// err preserves the first revocation and underlying-close result for every caller.
@@ -96,6 +101,12 @@ type ownedProjectListener struct {
 type replaceProjectServer func(
 	context.Context, *project.State, *genproject.Client, *genproject.ProjectIdentity,
 ) error
+
+// buildCheck decides whether a caller may use the project server whose
+// identity it confirmed: confirmBuild accepts only the caller's own build,
+// and anyBuild every build, for a coding session reconnecting to the project
+// it attached to, whose server an update may have replaced since.
+type buildCheck func(*genproject.ProjectIdentity) error
 
 // openProject takes a project's start lock and loads its saved record under
 // that lock, before attachOrStartProject checks or starts the project's
@@ -162,7 +173,9 @@ func (runtime projectRuntime) printLink(stdout, diagnostics io.Writer) error {
 }
 
 // startProject shares server startup between the two link delivery routes.
-// Only the final delivery and its opener prerequisite differ.
+// Only the final delivery, its opener prerequisite, and the switch of a
+// server another build runs differ: a caller asking for a link has not asked
+// to change which build serves the project, so only highbay switches it.
 func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBrowser bool) error {
 	if err := runtime.preflight(openBrowser); err != nil {
 		return err
@@ -175,31 +188,15 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 	if err != nil {
 		return err
 	}
-	var ended upgradeEndings
-	var replaced bool
-	var replace replaceProjectServer
-	if openBrowser {
-		replace = func(ctx context.Context, state *project.State, client *genproject.Client, identity *genproject.ProjectIdentity) error {
-			var err error
-			ended, err = runtime.stopForUpgrade(ctx, state, client, identity, diagnostics)
-			replaced = err == nil
-			return err
-		}
+	client, created, err := runtime.attachProject(context.Background(), state, createOrLoadProject, confirmBuild, nil)
+	if openBrowser && errors.Is(err, errOtherBuild) {
+		client, err = runtime.replaceRunningBuild(context.Background(), state, diagnostics)
 	}
-	client, created, err := runtime.attachProject(context.Background(), state, createOrLoadProject, replace)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}
 	if err != nil {
-		if len(ended.approved) > 0 {
-			return fmt.Errorf("%s %w", approvedAgentNotice(ended.approved), err)
-		}
 		return err
-	}
-	if replaced {
-		if err := writeUpgradeRestartNotice(diagnostics, ended); err != nil {
-			return err
-		}
 	}
 
 	// The server answered for this project, so this shell's model provider
@@ -234,7 +231,7 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 // owner. It observes only the server this command launches and leaves a
 // working server under its own lifetime.
 func (runtime projectRuntime) attachProject(
-	parent context.Context, state *project.State, open openProject, replace replaceProjectServer,
+	parent context.Context, state *project.State, open openProject, check buildCheck, replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
@@ -256,7 +253,7 @@ func (runtime projectRuntime) attachProject(
 
 	var terminal string
 	var daemon *projectDaemon
-	client, created, err = attachOrStartProject(ctx, state, open, func(ctx context.Context, state *project.State) (string, error) {
+	client, created, err = attachOrStartProject(ctx, state, open, check, func(ctx context.Context, state *project.State) (string, error) {
 		var err error
 		terminal, err = runtime.startTerminal(ctx, state)
 		if errors.Is(err, errProjectHerdrMissing) {
@@ -328,11 +325,14 @@ func writeProjectCreatedNotice(stdout io.Writer) error {
 }
 
 // attachOrStartProject opens the project with open, which takes its start
-// lock, and holds that lock until one authenticated server answers.
+// lock, and holds that lock until one authenticated server answers. check
+// decides whether the caller may use the build that answers; replace, when
+// set, stops a running server of another build so this one starts instead.
 func attachOrStartProject(
 	ctx context.Context,
 	state *project.State,
 	open openProject,
+	check buildCheck,
 	launch func(context.Context, *project.State) (string, error),
 	replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
@@ -351,7 +351,7 @@ func attachOrStartProject(
 		if err != nil {
 			return nil, created, fmt.Errorf("%s; no second server was started: %w", projectHolder(state), err)
 		}
-		if err := confirmBuild(identity); err == nil {
+		if err := check(identity); err == nil {
 			return client, created, nil
 		} else if !errors.Is(err, errOtherBuild) || replace == nil {
 			return nil, created, err
@@ -378,7 +378,7 @@ func attachOrStartProject(
 	if err != nil {
 		return nil, created, fmt.Errorf("%s did not start answering: %w", description, err)
 	}
-	if err := confirmBuild(identity); err != nil {
+	if err := check(identity); err != nil {
 		return nil, created, err
 	}
 	return client, created, nil
@@ -502,7 +502,12 @@ func (runtime projectRuntime) serve(stateDir string) (err error) {
 	if err != nil {
 		return err
 	}
-	replacement, err := runtime.serveUntilStopped(state, installed, handoff)
+	// A failed start ends the process, which releases the lock.
+	start, err := takeStartLock(state)
+	if err != nil {
+		return err
+	}
+	replacement, err := runtime.serveUntilStopped(state, installed, handoff, start)
 	if replacement == nil {
 		return err
 	}
@@ -518,9 +523,10 @@ func (runtime projectRuntime) serve(stateDir string) (err error) {
 // which an update replaces. handoff is what the server this one replaced held
 // in memory; it is empty on an ordinary start. The result names the
 // executable to become when the stop was an accepted update, and nil
-// otherwise.
+// otherwise. start is the start lock the replaced server passed on, released
+// once this server answers; nil on an ordinary start.
 func (runtime projectRuntime) serveUntilStopped(
-	state *project.State, installed string, handoff serverHandoff,
+	state *project.State, installed string, handoff serverHandoff, start *project.Lock,
 ) (replacement *serverReplacement, err error) {
 	// Provider settings reach the server only through hand_over_model_settings: none that
 	// Herdr's core environment holds may supply a live target, a verification or a check.
@@ -642,7 +648,7 @@ func (runtime projectRuntime) serveUntilStopped(
 		<-idleDone
 	}()
 	writeServeStatus(os.Stderr, listener.Addr().(*net.TCPAddr), opts)
-	err = serveProjectHTTP(ctx, server, &ownedProjectListener{Listener: listener, management: management})
+	err = serveProjectHTTP(ctx, server, &ownedProjectListener{Listener: listener, management: management, start: start})
 	return pending.Load(), err
 }
 
@@ -680,6 +686,12 @@ func serveProjectHTTPWithin(
 	defer func() { err = errors.Join(err, listener.Close()) }()
 	if err := listener.management.PublishRunning(os.Getpid(), os.Getenv("HC_TERMINAL_ID")); err != nil {
 		return err
+	}
+	// A highbay command waiting for the lock now finds this server answering.
+	if listener.start != nil {
+		if err := listener.start.Close(); err != nil {
+			return fmt.Errorf("release the project start lock: %w", err)
+		}
 	}
 	result := make(chan error, 1)
 	go func() { result <- server.Serve(listener) }()
@@ -743,6 +755,7 @@ func projectClient(state *project.State) *genproject.Client {
 		managementEndpoint(state, client, (*genprojectclient.Client).Status),
 		managementEndpoint(state, client, (*genprojectclient.Client).Stop),
 		managementEndpoint(state, client, (*genprojectclient.Client).StopForUpgrade),
+		managementEndpoint(state, updateHTTPClient(), (*genprojectclient.Client).ReplaceBuild),
 		managementEndpoint(state, client, (*genprojectclient.Client).BrowserLink),
 		managementEndpoint(state, client, (*genprojectclient.Client).ExchangeBrowserLink),
 		managementEndpoint(state, client, (*genprojectclient.Client).GetBrowserSession),
@@ -806,6 +819,9 @@ func managementCall(
 		if doer.lastStatus == 0 {
 			return nil, err
 		}
+		if doer.missingRoute {
+			return nil, errRouteMissing
+		}
 		var responseErr *goahttp.ClientError
 		if errors.As(err, &responseErr) && responseErr.Name == "invalid_response" {
 			if responseErr.Method == "hand_over_model_settings" && doer.lastStatus == http.StatusBadRequest {
@@ -821,6 +837,10 @@ func managementCall(
 		var upgradeBlocked *genproject.UpgradeStopRefusal
 		if errors.As(err, &upgradeBlocked) {
 			return nil, upgradeBlocked
+		}
+		var replacementRefused *genproject.BuildReplacementRefusal
+		if errors.As(err, &replacementRefused) {
+			return nil, replacementRefused
 		}
 		var serviceErr *goa.ServiceError
 		if errors.As(err, &serviceErr) {
@@ -890,7 +910,8 @@ func teamHTTPClient() *http.Client {
 
 // updateHTTPClient has no time limit of its own: apply_update answers only
 // after the server downloaded, verified and installed a release and ran the
-// new build's setup, and the caller's context bounds that.
+// new build's setup, and replace_build after it copied the installed build
+// into its private folder. The caller's context bounds both.
 func updateHTTPClient() *http.Client {
 	client := projectHTTPClient()
 	client.Timeout = 0
@@ -909,6 +930,9 @@ type managementDoer struct {
 	// sent reports that a request went to the transport, so the server may
 	// have received it.
 	sent bool
+	// missingRoute reports net/http's own not-found answer to an
+	// authenticated request: the server has no route for it.
+	missingRoute bool
 }
 
 // unansweredCall is a management call that may have reached the project
@@ -937,7 +961,7 @@ func (d *managementDoer) Do(r *http.Request) (*http.Response, error) {
 		return nil, managementConnectionError(r.Context(), err)
 	}
 	if response.StatusCode != http.StatusUnauthorized {
-		return response, err
+		return d.answered(r.Context(), response)
 	}
 	current, readErr := d.state.ReadRunning()
 	if readErr != nil || current.ManagementCredential == running.ManagementCredential {
@@ -968,7 +992,28 @@ func (d *managementDoer) Do(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, managementConnectionError(r.Context(), err)
 	}
-	return response, err
+	return d.answered(r.Context(), response)
+}
+
+// answered records whether an authenticated request got net/http's own
+// not-found answer. The project server authenticates every /project/ request
+// before routing it, so that answer means its build has no such route. The
+// body stays readable for the generated decoder.
+func (d *managementDoer) answered(ctx context.Context, response *http.Response) (*http.Response, error) {
+	const notFound = "404 page not found\n"
+	if response.StatusCode != http.StatusNotFound {
+		return response, nil
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, int64(len(notFound))+1))
+	if err != nil {
+		return nil, managementConnectionError(ctx, errors.Join(err, response.Body.Close()))
+	}
+	d.missingRoute = string(body) == notFound
+	response.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(body), response.Body), response.Body}
+	return response, nil
 }
 
 // Error returns the call's error text.
@@ -1021,10 +1066,14 @@ func waitForRunning(ctx context.Context, state *project.State) (project.Running,
 // errWrongProject ends attachment before any further management operation is sent.
 var errWrongProject = errors.New("the saved port answered for another project")
 
+// errRouteMissing reports that the authenticated project server has no route
+// for a management request: its build does not offer that operation.
+var errRouteMissing = errors.New("the running project server does not offer this request (HTTP 404)")
+
 // errOtherBuild refuses to attach to a server another highbay build started, such as the
 // one still running after an upgrade: it would serve its own tools and page, and start
 // the new executable for its child processes. highbay stop accepts any build.
-var errOtherBuild = errors.New("this project's server was started by another build of highbay; run highbay stop, then highbay")
+var errOtherBuild = errors.New("this project's server was started by another build of highbay; run highbay stop, then run this same command again")
 
 // confirmProject verifies the typed identity before trusting a saved port's answering process.
 // It accepts a server of any build, so highbay stop reaches one an earlier build started.
@@ -1037,6 +1086,12 @@ func confirmProject(ctx context.Context, state *project.State, client *genprojec
 		return nil, errWrongProject
 	}
 	return identity, nil
+}
+
+// anyBuild allows attaching to a server of the caller's project whatever
+// build serves it: a coding session's relay forwards its calls unchanged.
+func anyBuild(*genproject.ProjectIdentity) error {
+	return nil
 }
 
 // confirmBuild allows attaching only to a server started by this build.

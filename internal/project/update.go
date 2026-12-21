@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -38,23 +39,37 @@ type (
 		// installer's lock on the release's folder is held until the release
 		// is closed or replaces the server.
 		Install func(ctx context.Context, version string) (InstalledRelease, error)
+		// BindInstalled binds the executable its installed path holds now
+		// and returns it with the hex SHA-256 of the bytes it bound. It
+		// installs and sets up nothing: the build a person installed there
+		// themselves keeps the setup they gave it.
+		BindInstalled func() (build ReplacementBuild, digest string, err error)
 	}
 
-	// InstalledRelease is a release Install installed, held as the exact
-	// executable its checks passed, so its setup and the server it replaces
-	// this one with run those bytes whatever its installed path holds by
-	// then. ApplyUpdate calls Prepare, then either Replace or Close, once.
+	// ReplacementBuild is an executable bound for this server to become,
+	// held as exact bytes, so the server it replaces this one with runs
+	// them whatever its installed path holds by then. The server calls
+	// Replace or Close once.
+	ReplacementBuild interface {
+		// Replace starts the server's ordered shutdown, after which the
+		// composition root replaces this process with the build and gives
+		// up what binds it. start is the project's start lock, which the
+		// replacing process inherits and closes once it answers, so no
+		// highbay command starts a second server in between. It returns at
+		// once.
+		Replace(start *Lock)
+		// Close gives the build up when the server keeps serving.
+		Close() error
+	}
+
+	// InstalledRelease is a release Install installed. Its Close also
+	// releases the installer's lock. ApplyUpdate calls Prepare, then either
+	// Replace or Close, once.
 	InstalledRelease interface {
+		ReplacementBuild
 		// Prepare runs the release's own setup, which refreshes the
 		// programs it works with and its registrations with coding agents.
 		Prepare(ctx context.Context) error
-		// Replace starts the server's ordered shutdown, after which the
-		// composition root replaces this process with the release and its
-		// lock is released. It returns at once.
-		Replace()
-		// Close gives the release up when the update stops before Replace,
-		// and releases the installer's lock.
-		Close() error
 	}
 )
 
@@ -184,34 +199,68 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 		}
 		return refuse(genproject.MakeConflict(errors.New("Highbay v"+target+" is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again")), "prepare_failed")
 	}
-	// Work may have started while the release was installed and set up: the
-	// control plane decides again while it holds the locks that admit work.
-	// Team operations are admitted under the team lock, so closing the team
-	// in the same step refuses one that was waiting for this decision.
-	replaced, work := s.shutdownWork.ReplaceWhileIdle(func() bool {
-		if !s.team.TryLock() {
-			return false
-		}
-		defer s.team.Unlock()
-		s.team.closed = true
-		installed.Replace()
-		return true
-	})
-	if !replaced {
-		if closeErr := installed.Close(); closeErr != nil {
-			span.RecordError(errors.New("give up the installed release"))
-		}
-		blocker := string(work)
-		if work == controlplane.NoProjectWork {
-			// The callback refuses only for a running team operation.
-			blocker = "team_active"
-		}
+	blocker, err := s.replaceWhenIdle(span, installed)
+	if err != nil {
+		return refuse(genproject.MakeConflict(fmt.Errorf("Highbay v%s is installed, but this server still runs %s because it could not lock the project's state folder; run highbay in a terminal to see what blocks it", target, s.version())), "start_lock_failed")
+	}
+	if blocker != "" {
 		span.SetAttributes(attribute.String("highbay.update.blocked_by", blocker))
 		return refuse(genproject.MakeConflict(fmt.Errorf("Highbay v%s is installed, but this server still runs %s because %s; update again when it finishes", target, s.version(), BlockedWorkPhrase(blocker))), "busy")
 	}
 	replacing = true
 	span.SetAttributes(attribute.String("highbay.update.outcome", "restarting"))
 	return &genproject.ApplyUpdateResult{Status: "restarting", Version: "v" + target}, nil
+}
+
+// replaceWhenIdle hands build the project's start lock and starts this
+// server's ordered shutdown, unless work the replacement would interrupt
+// runs or a highbay command holds the start lock. ApplyUpdate and
+// ReplaceBuild both commit through it, after their own checks and while the
+// caller holds s.updating. Otherwise it closes build and returns the
+// blocker: "project_start", "team_active" or a control plane work. err
+// reports a start lock that could not be read, and is recorded on span
+// without the private paths it names.
+func (s *Server) replaceWhenIdle(span trace.Span, build ReplacementBuild) (blocker string, err error) {
+	// Work may have started while the build was bound or set up: the
+	// control plane decides again while it holds the locks that admit work.
+	// Team operations are admitted under the team lock, so closing the team
+	// in the same step refuses one that was waiting for this decision.
+	var startBusy bool
+	var startErr error
+	replaced, work := s.shutdownWork.ReplaceWhileIdle(func() bool {
+		if !s.team.TryLock() {
+			return false
+		}
+		defer s.team.Unlock()
+		// From here until the replacing server answers, the start lock keeps
+		// a highbay command from starting a second server on this project.
+		start, err := s.state.TryStartLock()
+		if err != nil || start == nil {
+			startBusy, startErr = true, err
+			return false
+		}
+		s.team.closed = true
+		build.Replace(start)
+		return true
+	})
+	if replaced {
+		return "", nil
+	}
+	if err := build.Close(); err != nil {
+		span.RecordError(errors.New("give up the bound build"))
+	}
+	switch {
+	case startErr != nil:
+		span.RecordError(errors.New("lock the project state folder"))
+		span.SetStatus(codes.Error, "hold the project start lock")
+		return "", startErr
+	case startBusy:
+		return "project_start", nil
+	case work == controlplane.NoProjectWork:
+		// The callback refuses only for a running team operation.
+		return "team_active", nil
+	}
+	return string(work), nil
 }
 
 // updateBlocker names the team operation or control plane work that

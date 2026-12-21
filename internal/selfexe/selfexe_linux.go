@@ -69,6 +69,26 @@ func Installed() (string, error) {
 	return exe, nil
 }
 
+// Restart replaces this process with the build it runs again, which the
+// kernel keeps at /proc/self/exe whatever its installed path holds by now,
+// running args, which follow the program name, in env plus the variable that
+// names its installed path, through replace, which acts as syscall.Exec. A
+// server calls it when the operating system refused to start the build that
+// was to replace it, so that the server serves again on its own build.
+// Restart returns only when replace failed.
+func Restart(args, env []string, replace func(program string, argv, env []string) error) error {
+	installed, err := Installed()
+	if err != nil {
+		return err
+	}
+	program, err := runningPath()
+	if err != nil {
+		return err
+	}
+	err = replace(program, append([]string{program}, args...), withVariable(env, installedVariable, installed))
+	return fmt.Errorf("start highbay again from its running executable: %w", err)
+}
+
 // Pin returns nil at once on Linux: the process may serve as it is, because
 // its helpers start from /proc/self/exe.
 func Pin(string, []string, []string, func(string, []string, []string) error) error { return nil }

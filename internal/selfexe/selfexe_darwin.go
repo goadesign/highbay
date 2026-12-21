@@ -224,6 +224,38 @@ func Release() error {
 	return releaseCopy(filepath.Dir(folder), filepath.Base(folder), held.lock)
 }
 
+// Restart replaces this process with the build it runs again: its private
+// copy, running args, which follow the program name, in env plus the variable
+// that names the copy's lock, through replace, which acts as syscall.Exec. A
+// server calls it when the operating system refused to start the build that
+// was to replace it, so that no code of that build ran: the server then
+// serves again on its own build. It refuses in a process that runs no private
+// copy, since the installed path can hold another build by then. Restart
+// returns only when replace failed.
+func Restart(args, env []string, replace func(program string, argv, env []string) error) error {
+	releasing.Lock()
+	held := adopted
+	releasing.Unlock()
+	if held == nil {
+		return errors.New("this process runs no private copy of its build to start again")
+	}
+	program, err := runningPath()
+	if err != nil {
+		return err
+	}
+	// Fd puts the descriptor in blocking mode, as a process that inherits it
+	// expects; clearing close-on-exec is what passes it on.
+	fd := held.lock.Fd()
+	if _, err := unix.FcntlInt(fd, unix.F_SETFD, 0); err != nil {
+		return fmt.Errorf("pass the executable copy's lock on: %w", err)
+	}
+	err = replace(program, append([]string{program}, args...),
+		withVariable(env, copyVariable, strconv.FormatUint(uint64(fd), 10)))
+	// Reached only when this process was not replaced.
+	syscall.CloseOnExec(int(fd))
+	return fmt.Errorf("start highbay again from its private copy %s: %w", program, err)
+}
+
 // Installed returns the path this process's build was installed at, which a
 // self-update replaces: the path its private copy was made from after Adopt,
 // and otherwise the path this process started from.

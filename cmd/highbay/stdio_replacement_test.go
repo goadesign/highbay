@@ -237,11 +237,13 @@ func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
 	_, stop := serveRestartableProject(t, state, workspace, unwrapped)
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
-	// launches counts the project servers the session starts.
+	// launches counts the project servers the session starts; installed
+	// answers as the build at the installed path does.
 	var launches int
+	installed := unwrapped
 	runtime.startTerminal = func(context.Context, *project.State) (string, error) {
 		launches++
-		_, stop = serveRestartableProject(t, state, workspace, unwrapped)
+		_, stop = serveRestartableProject(t, state, workspace, installed)
 		return "t-project", nil
 	}
 	runtime.waitTerminal = func(ctx context.Context, _ string) (bool, error) {
@@ -256,6 +258,37 @@ func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
 	stop()
 	editors.reads(a, "A reads after starting its project again")
 	assert.Equal(t, 1, launches)
+
+	// An update replaces A's project server with another build. A reconnects
+	// to it, and starts nothing while it answers.
+	stop()
+	localBuild, err := project.BuildIdentity()
+	require.NoError(t, err)
+	installed = func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != genprojecthttp.IdentityProjectPath() {
+				next.ServeHTTP(w, r)
+				return
+			}
+			recorder := httptest.NewRecorder()
+			next.ServeHTTP(recorder, r)
+			body := bytes.Replace(recorder.Body.Bytes(), []byte(localBuild), []byte(strings.Repeat("d", 64)), 1)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(recorder.Code)
+			_, err := w.Write(body)
+			assert.NoError(t, err)
+		})
+	}
+	_, stop = serveRestartableProject(t, state, workspace, installed)
+	_, err = reconnectStdioGuide(t.Context(), runtime, workspace, state.Record.ID, "claude-code", io.Discard)
+	require.NoError(t, err, "A reconnects to its project's server on another build")
+	assert.Equal(t, 1, launches, "A starts no server while its project's server answers")
+	// The server stops, and the installed path now holds that build: A
+	// starts it and reconnects to it.
+	stop()
+	_, err = reconnectStdioGuide(t.Context(), runtime, workspace, state.Record.ID, "claude-code", io.Discard)
+	require.NoError(t, err, "A reconnects to the build it started")
+	assert.Equal(t, 2, launches)
 
 	// Another project replaces A's in the same folder while the server is
 	// stopped: A neither initializes nor starts it.
@@ -272,7 +305,7 @@ func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
 	refused := editors.call(a, "list_changes", "{}")
 	require.NotNil(t, refused.Error, "A's project was replaced: %s", refused.Result)
 	assert.Contains(t, refused.Error.Message, "was replaced")
-	assert.Equal(t, 1, launches, "A starts no server for the replacement")
+	assert.Equal(t, 2, launches, "A starts no server for the replacement")
 	unchanged, err := os.ReadFile(recordFile)
 	require.NoError(t, err)
 	assert.Equal(t, replacement, unchanged, "A does not initialize the replacement")

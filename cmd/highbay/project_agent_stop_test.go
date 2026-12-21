@@ -64,7 +64,7 @@ func TestCLIStopsRememberManagedArchitect(t *testing.T) {
 				require.NoError(t, err)
 				startLock, err := state.StartLock(ctx)
 				require.NoError(t, err)
-				result, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, io.Discard)
+				result, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, []hc.Terminal{terminal}, io.Discard)
 				require.NoError(t, startLock.Close())
 				require.NoError(t, err)
 				require.Len(t, result.approved, 1)

@@ -21,6 +21,7 @@ type Endpoints struct {
 	Status              goa.Endpoint
 	Stop                goa.Endpoint
 	StopForUpgrade      goa.Endpoint
+	ReplaceBuild        goa.Endpoint
 	BrowserLink         goa.Endpoint
 	ExchangeBrowserLink goa.Endpoint
 	GetBrowserSession   goa.Endpoint
@@ -37,6 +38,7 @@ func NewEndpoints(s Service) *Endpoints {
 		Status:              NewStatusEndpoint(s),
 		Stop:                NewStopEndpoint(s),
 		StopForUpgrade:      NewStopForUpgradeEndpoint(s),
+		ReplaceBuild:        NewReplaceBuildEndpoint(s),
 		BrowserLink:         NewBrowserLinkEndpoint(s),
 		ExchangeBrowserLink: NewExchangeBrowserLinkEndpoint(s),
 		GetBrowserSession:   NewGetBrowserSessionEndpoint(s),
@@ -53,6 +55,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.Status = m(e.Status)
 	e.Stop = m(e.Stop)
 	e.StopForUpgrade = m(e.StopForUpgrade)
+	e.ReplaceBuild = m(e.ReplaceBuild)
 	e.BrowserLink = m(e.BrowserLink)
 	e.ExchangeBrowserLink = m(e.ExchangeBrowserLink)
 	e.GetBrowserSession = m(e.GetBrowserSession)
@@ -107,6 +110,15 @@ func NewStopForUpgradeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*StopForUpgradePayload)
 		return nil, s.StopForUpgrade(ctx, p)
+	}
+}
+
+// NewReplaceBuildEndpoint returns an endpoint function that calls the method
+// "replace_build" of service "project".
+func NewReplaceBuildEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ReplaceBuildPayload)
+		return nil, s.ReplaceBuild(ctx, p)
 	}
 }
 

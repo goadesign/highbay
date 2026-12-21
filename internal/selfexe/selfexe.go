@@ -64,11 +64,24 @@ func Command() ([]string, error) {
 // server reports it as its build identity, and highbay compares it with its
 // own to decide whether it may attach. A server's private copy holds the same
 // bytes as the installed file it was copied from, so both report one digest.
-func Digest() (digest string, err error) {
+func Digest() (string, error) {
 	path, err := runningPath()
 	if err != nil {
 		return "", err
 	}
+	return digestFile(path)
+}
+
+// Digest returns the hex SHA-256 of the build the Image binds: the bytes a
+// process it starts runs, whatever its installed path holds by now. A
+// server compares it with the build of a highbay command that asks the
+// server to become the file at its installed path.
+func (i *Image) Digest() (string, error) {
+	return digestFile(i.program())
+}
+
+// digestFile returns the hex SHA-256 of the executable at path.
+func digestFile(path string) (digest string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("read the highbay executable: %w", err)

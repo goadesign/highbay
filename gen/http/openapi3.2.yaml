@@ -20336,6 +20336,61 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /project/replace-build:
+        post:
+            tags:
+                - project
+            summary: replace_build project
+            description: A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.
+            operationId: project#replace_build
+            requestBody:
+                description: Request body for replace_build.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ReplaceBuildRequestBody'
+                        example:
+                            next: 28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43
+                            running: 6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53
+            responses:
+                "202":
+                    description: Accepted response.
+                "403":
+                    description: 'forbidden: The trusted credential or browser session cannot perform this operation.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'replacement_refused: The server keeps serving its own build and changed nothing.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BuildReplacementRefusal'
+                            example:
+                                cause: work_state_unknown
+                                name: Iure officia quibusdam.
+                "422":
+                    description: 'unprocessable: The requested credential exchange does not exist or is invalid.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /project/status:
         get:
             tags:
@@ -34923,6 +34978,38 @@ components:
             required:
                 - change_id
                 - request_revision
+        BuildReplacementRefusal:
+            type: object
+            properties:
+                cause:
+                    type: string
+                    description: 'What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server''s installed path does not hold the caller''s build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization, live_target or verification.'
+                    example: work_state_unknown
+                    enum:
+                        - build_changed
+                        - installed_differs
+                        - in_progress
+                        - project_start
+                        - work_state_unknown
+                        - team_active
+                        - check
+                        - build_preparation
+                        - story_refresh
+                        - test_report
+                        - initialization
+                        - live_target
+                        - verification
+                name:
+                    type: string
+                    description: Error name.
+                    example: Iure officia quibusdam.
+            description: The running project server's reason for declining to replace itself with the build at its installed path. The server keeps serving its own build and changed nothing.
+            example:
+                cause: work_state_unknown
+                name: Iure officia quibusdam.
+            required:
+                - name
+                - cause
         BuildTarget:
             type: object
             properties:
@@ -50040,6 +50127,26 @@ components:
                 - none
                 - resume
                 - retry
+        ReplaceBuildRequestBody:
+            type: object
+            properties:
+                next:
+                    type: string
+                    description: Executable digest of the caller's own build, which the server must find at its installed path.
+                    example: 28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43
+                    pattern: ^[0-9a-f]{64}$
+                running:
+                    type: string
+                    description: Executable digest the running server's identity reported to the caller.
+                    example: 6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53
+                    pattern: ^[0-9a-f]{64}$
+            description: Request body for replace_build.
+            example:
+                next: 28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43
+                running: 6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53
+            required:
+                - running
+                - next
         ReportDesignUpdateAttentionRequestBody:
             type: object
             properties:

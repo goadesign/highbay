@@ -37,6 +37,11 @@ func StopForUpgradeProjectPath() string {
 	return "/project/stop-for-upgrade"
 }
 
+// ReplaceBuildProjectPath returns the URL path to the project service replace_build HTTP endpoint.
+func ReplaceBuildProjectPath() string {
+	return "/project/replace-build"
+}
+
 // BrowserLinkProjectPath returns the URL path to the project service browser_link HTTP endpoint.
 func BrowserLinkProjectPath() string {
 	return "/project/browser-link"

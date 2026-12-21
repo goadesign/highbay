@@ -194,9 +194,9 @@ func TestServerAndSupervisorKeepTheirBuild(t *testing.T) {
 
 // TestImageCommandRunsTheFileItBound binds an installed executable, as an
 // update binds the release it checked, and then changes the installed path
-// before the Image starts a command, as another install can. The command runs
-// the bound build and reports the installed path, not the path of the file it
-// runs. On macOS the copy stays while the command runs and goes when the
+// before the Image starts a command, as another install can. The Image's
+// digest still names the bound build. The command runs the bound build and
+// reports the installed path, not the path of the file it runs. On macOS the copy stays while the command runs and goes when the
 // Image closes. Each command starts a copy of this test binary.
 func TestImageCommandRunsTheFileItBound(t *testing.T) {
 	for _, change := range pathChanges {
@@ -212,6 +212,9 @@ func TestImageCommandRunsTheFileItBound(t *testing.T) {
 			image, err := Bind(copies, installed, file)
 			require.NoError(t, err)
 			change.change(t, installed)
+			digest, err := image.Digest()
+			require.NoError(t, err)
+			assert.Equal(t, original, digest, "the Image reports what the installed path holds now")
 
 			cmd := image.Command(t.Context(), append(withRole(os.Environ(), "bound"), copiesVariable+"="+copies))
 			cmd.Stderr = os.Stderr

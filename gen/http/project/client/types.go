@@ -38,6 +38,16 @@ type StopForUpgradeRequestBody struct {
 	Build string `form:"build" json:"build" xml:"build"`
 }
 
+// ReplaceBuildRequestBody is the type of the "project" service "replace_build"
+// endpoint HTTP request body.
+type ReplaceBuildRequestBody struct {
+	// Executable digest the running server's identity reported to the caller.
+	Running string `form:"running" json:"running" xml:"running"`
+	// Executable digest of the caller's own build, which the server must find at
+	// its installed path.
+	Next string `form:"next" json:"next" xml:"next"`
+}
+
 // ExchangeBrowserLinkRequestBody is the type of the "project" service
 // "exchange_browser_link" endpoint HTTP request body.
 type ExchangeBrowserLinkRequestBody struct {
@@ -440,6 +450,60 @@ type StopForUpgradeUpgradeBlockedResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// The operation or observation that prevents the server from stopping.
+	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
+}
+
+// ReplaceBuildForbiddenResponseBody is the type of the "project" service
+// "replace_build" endpoint HTTP response body for the "forbidden" error.
+type ReplaceBuildForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReplaceBuildUnprocessableResponseBody is the type of the "project" service
+// "replace_build" endpoint HTTP response body for the "unprocessable" error.
+type ReplaceBuildUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReplaceBuildReplacementRefusedResponseBody is the type of the "project"
+// service "replace_build" endpoint HTTP response body for the
+// "replacement_refused" error.
+type ReplaceBuildReplacementRefusedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What prevents the replacement: build_changed (the running build is not the
+	// one the caller observed), installed_differs (the server's installed path
+	// does not hold the caller's build, for example because an installer changed
+	// it during the request), in_progress (another update or replacement is under
+	// way), project_start (another highbay command is opening or stopping the
+	// project), work_state_unknown (the server cannot confirm what work it runs),
+	// or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization, live_target
+	// or verification.
 	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
 }
 
@@ -879,6 +943,16 @@ func NewStopForUpgradeRequestBody(p *project.StopForUpgradePayload) *StopForUpgr
 	return body
 }
 
+// NewReplaceBuildRequestBody builds the HTTP request body from the payload of
+// the "replace_build" endpoint of the "project" service.
+func NewReplaceBuildRequestBody(p *project.ReplaceBuildPayload) *ReplaceBuildRequestBody {
+	body := &ReplaceBuildRequestBody{
+		Running: p.Running,
+		Next:    p.Next,
+	}
+	return body
+}
+
 // NewExchangeBrowserLinkRequestBody builds the HTTP request body from the
 // payload of the "exchange_browser_link" endpoint of the "project" service.
 func NewExchangeBrowserLinkRequestBody(p *project.ExchangeBrowserLinkPayload) *ExchangeBrowserLinkRequestBody {
@@ -1174,6 +1248,47 @@ func NewStopForUpgradeUnprocessable(body *StopForUpgradeUnprocessableResponseBod
 // endpoint upgrade_blocked error.
 func NewStopForUpgradeUpgradeBlocked(body *StopForUpgradeUpgradeBlockedResponseBody) *project.UpgradeStopRefusal {
 	v := &project.UpgradeStopRefusal{
+		Name:  *body.Name,
+		Cause: *body.Cause,
+	}
+
+	return v
+}
+
+// NewReplaceBuildForbidden builds a project service replace_build endpoint
+// forbidden error.
+func NewReplaceBuildForbidden(body *ReplaceBuildForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewReplaceBuildUnprocessable builds a project service replace_build endpoint
+// unprocessable error.
+func NewReplaceBuildUnprocessable(body *ReplaceBuildUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewReplaceBuildReplacementRefused builds a project service replace_build
+// endpoint replacement_refused error.
+func NewReplaceBuildReplacementRefused(body *ReplaceBuildReplacementRefusedResponseBody) *project.BuildReplacementRefusal {
+	v := &project.BuildReplacementRefusal{
 		Name:  *body.Name,
 		Cause: *body.Cause,
 	}
@@ -2069,6 +2184,71 @@ func ValidateStopForUpgradeUpgradeBlockedResponseBody(body *StopForUpgradeUpgrad
 	if body.Cause != nil {
 		if !(*body.Cause == "build_changed" || *body.Cause == "requests_active" || *body.Cause == "team_active" || *body.Cause == "agent_active" || *body.Cause == "agent_state_unknown" || *body.Cause == "check" || *body.Cause == "build_preparation" || *body.Cause == "story_refresh" || *body.Cause == "test_report" || *body.Cause == "initialization" || *body.Cause == "live_target" || *body.Cause == "verification" || *body.Cause == "work_state_unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"build_changed", "requests_active", "team_active", "agent_active", "agent_state_unknown", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification", "work_state_unknown"}))
+		}
+	}
+	return
+}
+
+// ValidateReplaceBuildForbiddenResponseBody runs the validations defined on
+// ReplaceBuildForbiddenResponseBody
+func ValidateReplaceBuildForbiddenResponseBody(body *ReplaceBuildForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReplaceBuildUnprocessableResponseBody runs the validations defined
+// on ReplaceBuildUnprocessableResponseBody
+func ValidateReplaceBuildUnprocessableResponseBody(body *ReplaceBuildUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReplaceBuildReplacementRefusedResponseBody runs the validations
+// defined on ReplaceBuildReplacementRefusedResponseBody
+func ValidateReplaceBuildReplacementRefusedResponseBody(body *ReplaceBuildReplacementRefusedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if body.Cause != nil {
+		if !(*body.Cause == "build_changed" || *body.Cause == "installed_differs" || *body.Cause == "in_progress" || *body.Cause == "project_start" || *body.Cause == "work_state_unknown" || *body.Cause == "team_active" || *body.Cause == "check" || *body.Cause == "build_preparation" || *body.Cause == "story_refresh" || *body.Cause == "test_report" || *body.Cause == "initialization" || *body.Cause == "live_target" || *body.Cause == "verification") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification"}))
 		}
 	}
 	return

@@ -1,8 +1,9 @@
 // These tests follow an update through real processes: a server that runs
 // from its pinned build binds the release the installer checked, runs that
 // release's setup and becomes it, while another install keeps replacing the
-// installed path; and a bound release that reports another version is
-// refused. Only the release download is left out: the installed executable
+// installed path; a server the operating system refuses to replace serves
+// again on its own build; and a bound release that reports another version
+// is refused. Only the release download is left out: the installed executable
 // already reports the target version, so the real installer opens it in
 // place.
 package main
@@ -46,9 +47,12 @@ type (
 		Handoff serverHandoff `json:"handoff"`
 		// HandedOver reports whether it found a handoff at all.
 		HandedOver bool `json:"handed_over"`
-		// Leaked reports whether the handoff's name stayed in its
-		// environment.
+		// Leaked reports whether the handoff's or the start lock's name
+		// stayed in its environment.
 		Leaked bool `json:"leaked"`
+		// StartLocked reports whether it held the project's start lock it
+		// inherited, so that a highbay command could not take it.
+		StartLocked bool `json:"start_locked"`
 		// Error is why the process failed, when it did.
 		Error string `json:"error,omitempty"`
 	}
@@ -145,9 +149,58 @@ func TestUpdateRunsTheReleaseItChecked(t *testing.T) {
 	require.NoError(t, err)
 	assertModelState(t, model, state)
 	assert.False(t, became.Leaked, "the server the update became kept the handoff's name in its environment")
+	assert.True(t, became.StartLocked, "a highbay command could start a second server while the update ran")
 	current, err := os.ReadFile(installed)
 	require.NoError(t, err)
 	assert.Equal(t, "another install", string(current), "the test did not replace the installed path")
+}
+
+// TestRefusedReplacementServesTheOldBuildAgain proves that when the
+// operating system refuses to run the build that was to replace a server, the
+// server runs its own build again with the same handoff and the start lock
+// still held, and gives the refused build up. A helper process plays the old
+// server; the server it becomes again reports the build it runs.
+//
+// It starts this test executable three times on macOS (the old server, its
+// private copy, the server it becomes again) and twice on Linux. Nothing
+// cheaper observes which file a replaced process runs.
+func TestRefusedReplacementServesTheOldBuildAgain(t *testing.T) {
+	if os.Getenv(releaseStage) == "refused-server" {
+		runRefusedServer(t)
+		return
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	dir := t.TempDir()
+	for _, folder := range []string{"bin", "state", "reports", "tmp"} {
+		require.NoError(t, os.Mkdir(filepath.Join(dir, folder), 0o700))
+	}
+	installed := filepath.Join(dir, "bin", "highbay")
+	raw, err := os.ReadFile(os.Args[0])
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(installed, raw, 0o755))
+
+	helper := exec.CommandContext(ctx, installed, "-test.run=^TestRefusedReplacementServesTheOldBuildAgain$")
+	helper.Env = append(os.Environ(), releaseStage+"=refused-server", releaseDir+"="+dir, "TMPDIR="+filepath.Join(dir, "tmp"))
+	out, err := helper.CombinedOutput()
+	require.NoError(t, err, "the refused replacement failed: %s", out)
+
+	old := readReleaseReport(t, dir, "old-server")
+	again := readReleaseReport(t, dir, "serve")
+	assert.Equal(t, old.Executable, again.Executable, "the server did not run its own build again")
+	assert.Equal(t, old.Installed, again.Installed, "the next update would replace a path other than the installed one")
+	want, model := fixtureHandoff(t)
+	require.True(t, again.HandedOver, "the server found no handoff")
+	assert.Equal(t, want.Sessions, again.Handoff.Sessions)
+	state, err := again.Handoff.modelState()
+	require.NoError(t, err)
+	assertModelState(t, model, state)
+	assert.False(t, again.Leaked)
+	assert.True(t, again.StartLocked, "a highbay command could start a second server while the server started again")
+	if runtimepkg.GOOS == "darwin" {
+		assert.Equal(t, []string{filepath.Base(filepath.Dir(old.Executable))}, again.Copies,
+			"the refused build's copy was kept, or the server lost its own")
+	}
 }
 
 // TestBindReleaseRefusesAnotherVersion binds a file that reports another
@@ -240,7 +293,27 @@ func describeBecameServer(stateDir string) (releaseReport, error) {
 	if err != nil {
 		return releaseReport{}, err
 	}
-	_, report.Leaked = os.LookupEnv(handoffVariable)
+	start, err := takeStartLock(state)
+	if err != nil {
+		return releaseReport{}, err
+	}
+	_, handoffLeaked := os.LookupEnv(handoffVariable)
+	_, startLeaked := os.LookupEnv(startLockVariable)
+	report.Leaked = handoffLeaked || startLeaked
+	if start != nil {
+		// A highbay command opening the project tries the lock this way.
+		other, err := state.TryStartLock()
+		if err != nil {
+			return releaseReport{}, errors.Join(err, start.Close())
+		}
+		report.StartLocked = other == nil
+		if other != nil {
+			err = other.Close()
+		}
+		if err := errors.Join(err, start.Close()); err != nil {
+			return releaseReport{}, err
+		}
+	}
 	if runtimepkg.GOOS == "darwin" {
 		entries, err := os.ReadDir(state.ExecutablesDir())
 		if err != nil {
@@ -288,12 +361,51 @@ func runOldServer(t *testing.T) {
 	require.NoError(t, os.WriteFile(installed+".next", []byte("another install"), 0o755))
 	require.NoError(t, os.Rename(installed+".next", installed))
 
-	release.Replace()
+	start, err := state.TryStartLock()
+	require.NoError(t, err)
+	require.NotNil(t, start)
+	release.Replace(start)
 	require.NotNil(t, replacement, "the release did not hand itself to the server")
 	replacement.env = os.Environ()
 	replacement.handoff, _ = fixtureHandoff(t)
 	err = replacement.become(state.Dir, syscall.Exec)
 	require.NoError(t, err, "the old server did not become the release")
+}
+
+// runRefusedServer plays, in a helper process, an old server whose
+// replacement the operating system refuses to run: it pins its build as
+// serve does, binds its installed file as the release, holds the start lock
+// as an accepted update does, and becomes the release through an exec that
+// fails once. On success it never returns: the process runs its own build
+// again.
+func runRefusedServer(t *testing.T) {
+	_, err := selfexe.Adopt()
+	require.NoError(t, err)
+	dir := os.Getenv(releaseDir)
+	state := &project.State{Dir: filepath.Join(dir, "state")}
+	installed, err := productionProjectRuntime().pinBuild(state)
+	require.NoError(t, err)
+	executable, err := os.Executable()
+	require.NoError(t, err)
+	require.NoError(t, writeReleaseReport(dir, "old-server", releaseReport{Installed: installed, Executable: executable}))
+	file, err := os.Open(installed)
+	require.NoError(t, err)
+	next, err := selfexe.Bind(state.ExecutablesDir(), installed, file)
+	require.NoError(t, err)
+	start, err := state.TryStartLock()
+	require.NoError(t, err)
+	require.NotNil(t, start)
+	replacement := &serverReplacement{next: next, release: func() error { return nil }, start: start, env: os.Environ()}
+	replacement.handoff, _ = fixtureHandoff(t)
+	refused := false
+	err = replacement.become(state.Dir, func(program string, argv, env []string) error {
+		if !refused {
+			refused = true
+			return syscall.ENOEXEC
+		}
+		return syscall.Exec(program, argv, env)
+	})
+	require.NoError(t, err, "the old server did not start its own build again")
 }
 
 // writeReleaseReport saves report as the report of command in dir's reports

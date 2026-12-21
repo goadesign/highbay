@@ -232,7 +232,7 @@ export function createSessionController(
         state.updateProgress = {
           kind: "restart_failed",
           targetVersion: target,
-          message: `Highbay ${target.startsWith("v") ? target : `v${target}`} was installed. The server did not answer before the restart check timed out.`,
+          message: `Highbay ${target.startsWith("v") ? target : `v${target}`} was installed, but the project server is not running it yet. Your saved work is kept. Check again, or run highbay in the project folder to open the project.`,
         };
       }
     } finally {

@@ -117,10 +117,11 @@ func (r fixtureRelease) Prepare(context.Context) error {
 	return nil
 }
 
-// Replace records the replacement and hands the release to the server.
-func (r fixtureRelease) Replace() {
+// Replace records the replacement and hands the release and the start lock
+// to the server.
+func (r fixtureRelease) Replace(start *project.Lock) {
 	*r.steps = append(*r.steps, "replace")
-	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }})
+	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }, start: start})
 }
 
 // Close records that the server gave the release up, and closes it.
@@ -193,6 +194,11 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	}
 	runtime.updates = fixtureUpdates(os.Args[0], &steps)
 	runtime.replaceProcess = func(program string, argv, env []string) error {
+		if replaced.program != "" {
+			// The server starts its own build again when it was not
+			// replaced; the test records only the replacement.
+			return errNotReplaced
+		}
 		replaced.program, replaced.argv, replaced.env = program, argv, env
 		// The program is readable only until the server gives the release up.
 		var err error
@@ -352,11 +358,29 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, read.Close())
 	t.Setenv(handoffVariable, strconv.Itoa(inherited))
+	// And the start lock the update took, through a descriptor of the same
+	// lock that the next server owns.
+	opening, err := state.TryStartLock()
+	require.NoError(t, err)
+	require.NotNil(t, opening)
+	offered, err := opening.Inherit()
+	require.NoError(t, err)
+	inheritedLock, err := unix.Dup(int(offered))
+	require.NoError(t, err)
+	t.Setenv(startLockVariable, strconv.Itoa(inheritedLock))
 	second := serve()
 	_, err = waitForRunning(ctx, state)
 	require.NoError(t, err)
 	_, declared := os.LookupEnv(handoffVariable)
 	assert.False(t, declared, "the next server left the handoff's name in its environment")
+	_, declared = os.LookupEnv(startLockVariable)
+	assert.False(t, declared, "the next server left the start lock's name in its environment")
+	// A highbay command waiting to open the project takes the lock once the
+	// next server answers.
+	free, err := state.StartLock(ctx)
+	require.NoError(t, err, "the next server kept the start lock after it answered")
+	require.NoError(t, free.Close())
+	require.NoError(t, opening.Close())
 
 	status, raw = pageRequest(t, state, http.MethodGet, "/project/browser-session", session.Session, "")
 	require.Equal(t, http.StatusOK, status, "the page's stored credential: %s", raw)

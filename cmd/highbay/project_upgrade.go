@@ -1,4 +1,7 @@
-// This file replaces a running project server for an interactive launcher.
+// This file restarts, for an interactive launcher, a running project server
+// whose build has no replace_build and so cannot switch builds in place. It
+// is a compatibility path for one release: delete it, with the server's
+// stop_for_upgrade, in the release after replace_build ships.
 package main
 
 import (
@@ -34,14 +37,109 @@ type (
 // upgradeStateUnknown is the server's refusal when an agent has no current status.
 const upgradeStateUnknown = "agent_state_unknown"
 
-// stopForUpgrade asks the identified server to stop and closes its idle
-// managed terminals before any launch. It asks before ending a terminal that
-// has never reported status. The caller holds the start lock.
+// errEarlierServerKept is the answer to a declined, unanswered or
+// non-interactive restart of a server whose build cannot switch builds.
+var errEarlierServerKept = errors.New("This build wasn't started. The project is still running. " + switchBuildStep)
+
+// restartEarlierServer restarts on this build a project server whose build
+// has no replace_build, once the person agrees to what the restart loses:
+// sign-ins in open pages, a model chosen on the page, model settings other
+// shells handed over, and the project's agent terminals. It acts only on the server lifetime and build that answered
+// replace_build with a missing route (observed), checks them again under the
+// start lock before and after the question, and closes only the terminals
+// the question named. It asks only on an interactive terminal and otherwise
+// leaves everything running.
+func (runtime projectRuntime) restartEarlierServer(
+	ctx context.Context, state *project.State, observed serverInstance, out io.Writer,
+) (*genproject.Client, error) {
+	var ended upgradeEndings
+	var stopped bool
+	stop := func(ctx context.Context, state *project.State, client *genproject.Client, _ *genproject.ProjectIdentity) error {
+		var err error
+		ended, err = runtime.stopEarlierServer(ctx, state, client, observed, out)
+		stopped = err == nil
+		return err
+	}
+	client, _, err := runtime.attachProject(ctx, state, createOrLoadProject, confirmBuild, stop)
+	if err != nil {
+		if len(ended.approved) > 0 {
+			return nil, fmt.Errorf("%s %w", approvedAgentNotice(ended.approved), err)
+		}
+		return nil, err
+	}
+	if !stopped {
+		return client, nil
+	}
+	return client, writeUpgradeRestartNotice(out, ended)
+}
+
+// stopEarlierServer asks before stopping the observed server and closing the
+// project's agent terminals, and stops them only if the same server lifetime
+// and the same terminals are there after the answer. The caller holds the
+// start lock.
+func (runtime projectRuntime) stopEarlierServer(
+	ctx context.Context, state *project.State, client *genproject.Client, observed serverInstance, out io.Writer,
+) (upgradeEndings, error) {
+	in, interactive := runtime.consoleInput()
+	if !interactive {
+		return upgradeEndings{}, errEarlierServerKept
+	}
+	agents, err := runtime.observeEarlierServer(ctx, state, client, observed)
+	if err != nil {
+		return upgradeEndings{}, err
+	}
+	if err := confirmEarlierServerRestart(in, out, agents); err != nil {
+		return upgradeEndings{}, err
+	}
+	current, err := runtime.observeEarlierServer(ctx, state, client, observed)
+	if err != nil {
+		return upgradeEndings{}, err
+	}
+	if !slices.EqualFunc(agents, current, sameUpgradeTerminal) {
+		return upgradeEndings{}, errors.New("An agent changed while you were deciding. Highbay stopped nothing. Run this same command again")
+	}
+	return runtime.stopForUpgrade(ctx, state, client, observed.identity, agents, out)
+}
+
+// observeEarlierServer checks that the observed server lifetime still runs
+// its build and lists, in address order, the project's agent terminals a
+// restart closes: none when Herdr Core is not installed.
+func (runtime projectRuntime) observeEarlierServer(
+	ctx context.Context, state *project.State, client *genproject.Client, observed serverInstance,
+) (agents []hc.Terminal, err error) {
+	check, cancel := context.WithTimeout(ctx, companionProbeTimeout)
+	defer cancel()
+	current, err := observeServer(check, state, client)
+	if err != nil {
+		return nil, err
+	}
+	if !current.same(observed) {
+		return nil, errServerChanged
+	}
+	core, err := runtime.stopHerdr(check)
+	if err != nil || core == nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, core.Close()) }()
+	terminals, err := core.List(check, hc.ListRequest{All: true})
+	if err != nil {
+		return nil, fmt.Errorf("list Highbay terminals in Herdr Core: %w", err)
+	}
+	agents = projectAgentTerminals(terminals, state.Record.ID)
+	slices.SortFunc(agents, func(a, b hc.Terminal) int { return strings.Compare(a.Address, b.Address) })
+	return agents, nil
+}
+
+// stopForUpgrade asks the identified server to stop and closes the idle
+// managed terminals the person agreed to close (consented) before any launch;
+// it closes none if another terminal of the project is listed. It asks before
+// ending a terminal that has never reported status. The caller holds the
+// start lock.
 func (runtime projectRuntime) stopForUpgrade(
 	parent context.Context, state *project.State, client *genproject.Client, identity *genproject.ProjectIdentity,
-	out io.Writer,
+	consented []hc.Terminal, out io.Writer,
 ) (ended upgradeEndings, err error) {
-	const manual = "the running Highbay could not confirm that it can restart safely. Once its work has finished, run highbay stop, then highbay"
+	const manual = "the running Highbay could not confirm that it can restart safely. Once its work has finished, run highbay stop, then run this same command again"
 	payload := &genproject.StopForUpgradePayload{Build: identity.Build}
 	check, cancelCheck := context.WithTimeout(parent, projectStopTimeout)
 	cause, err := requestUpgradeStop(check, client, payload)
@@ -75,9 +173,17 @@ func (runtime projectRuntime) stopForUpgrade(
 			return nil, errors.New("Herdr Core could not be found")
 		}
 		return core, err
-	}, admitEveryAgent, removeIdleProjectAgent)
+	}, func(agents []hc.Terminal) error {
+		for _, agent := range agents {
+			if !slices.ContainsFunc(consented, func(terminal hc.Terminal) bool { return sameUpgradeTerminal(terminal, agent) }) {
+				return fmt.Errorf("the %s terminal started while Highbay was restarting, so Highbay left the project's terminals running",
+					project.ManagedTerminalRoleTitle(agent))
+			}
+		}
+		return nil
+	}, removeIdleProjectAgent)
 	if err != nil {
-		return ended, fmt.Errorf("the old server stopped but managed agent cleanup did not finish. Check the project terminals, then run highbay again: %w", err)
+		return ended, fmt.Errorf("the old server stopped but managed agent cleanup did not finish. Check the project terminals, then run this same command again: %w", err)
 	}
 	return ended, nil
 }
@@ -129,7 +235,7 @@ func (runtime projectRuntime) approveSilentAgents(
 		return nil, err
 	}
 	if !slices.EqualFunc(silent, current, sameUpgradeTerminal) {
-		return nil, errors.New("An agent changed while you were deciding. Highbay ended no agents. Run highbay again.")
+		return nil, errors.New("An agent changed while you were deciding. Highbay ended no agents. Run this same command again.")
 	}
 
 	// End only agents for which the person gave consent, and then let the
@@ -223,7 +329,7 @@ func endApprovedAgent(
 		return false, fmt.Errorf("read Highbay terminal %s: %w", approved.Address, err)
 	}
 	if !sameUpgradeTerminal(approved, current) || !project.SilentAgentTerminal(current, shell, time.Now()) {
-		return false, fmt.Errorf("The %s changed after you confirmed. Highbay left it running. Run highbay again.",
+		return false, fmt.Errorf("The %s changed after you confirmed. Highbay left it running. Run this same command again.",
 			agent.displayName())
 	}
 	return removeHighbayTerminal(ctx, core, current)
@@ -285,19 +391,19 @@ func removeIdleProjectAgent(
 func upgradeBlockedError(cause string) error {
 	switch cause {
 	case upgradeStateUnknown:
-		return errors.New("Highbay could not confirm that its managed agents are idle. Check the project terminals in Herdr, then run highbay again")
+		return errors.New("Highbay could not confirm that its managed agents are idle. Check the project terminals in Herdr, then run this same command again")
 	case "work_state_unknown":
-		return errors.New("Highbay could not confirm what work the project server owns. Check the project, then run highbay again")
+		return errors.New("Highbay could not confirm what work the project server owns. Check the project, then run this same command again")
 	case "build_changed":
-		return errors.New("The running Highbay build changed while it was being checked. Run highbay again")
+		return errors.New("The running Highbay build changed while it was being checked. Run this same command again")
 	case "requests_active":
-		return errors.New("Highbay is handling another project request. Run highbay again when it finishes")
+		return errors.New("Highbay is handling another project request. Run this same command again when it finishes")
 	}
 	work := project.BlockedWorkPhrase(cause)
 	if work == "" {
-		return errors.New("Highbay could not confirm an idle project. Check its current work and run highbay again")
+		return errors.New("Highbay could not confirm an idle project. Check its current work and run this same command again")
 	}
-	return fmt.Errorf("Highbay cannot restart while %s. Run highbay again when it finishes", work)
+	return fmt.Errorf("Highbay cannot restart while %s. Run this same command again when it finishes", work)
 }
 
 // writeUpgradeRestartNotice reports the verified replacement and gives each

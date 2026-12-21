@@ -28,21 +28,29 @@ type fakeUpdates struct {
 	// manual is the command CanAutoUpdate reports; empty means the
 	// installation can be updated in place.
 	manual string
-	// installErr and prepareErr fail those steps.
-	installErr, prepareErr error
+	// installErr, prepareErr and bindErr fail those steps.
+	installErr, prepareErr, bindErr error
+	// installed is the digest of the build the installed path holds.
+	installed string
 	// busy is the control plane work running before the release is
 	// installed, and busyAtReplace the work running once it is set up.
 	busy, busyAtReplace controlplane.ProjectWork
 	// teamBusy and teamBusyAtReplace hold the team lock at those two points.
 	teamBusy, teamBusyAtReplace bool
+	// startBusyAtReplace has another highbay command hold the project's
+	// start lock once the release is set up.
+	startBusyAtReplace bool
 	// duringReplace runs inside the replacement, while the server holds the
 	// team lock to decide it.
 	duringReplace func()
+	// start is the start lock the server handed to the replacement.
+	start *Lock
 	// calls records the steps in order.
 	calls []string
 }
 
-// fakeRelease stands in for a release the installer installed, recording
+// fakeRelease stands in for a release the installer installed or the build
+// at the installed path, recording
 // what the server did with it in its fakeUpdates' calls.
 type fakeRelease struct {
 	// updates is the stand-in that installed it.
@@ -74,6 +82,13 @@ func (f *fakeUpdates) bind(server *Server, version string) {
 			}
 			return fakeRelease{updates: f}, nil
 		},
+		BindInstalled: func() (ReplacementBuild, string, error) {
+			f.calls = append(f.calls, "bind")
+			if f.bindErr != nil {
+				return nil, "", f.bindErr
+			}
+			return fakeRelease{updates: f}, f.installed, nil
+		},
 	})
 	server.BindShutdownWork(updateWork{updates: f, server: server})
 }
@@ -84,9 +99,11 @@ func (r fakeRelease) Prepare(context.Context) error {
 	return r.updates.prepareErr
 }
 
-// Replace records the replacement and runs the case's step inside it.
-func (r fakeRelease) Replace() {
+// Replace records the replacement and the start lock it holds, and runs
+// the case's step inside it.
+func (r fakeRelease) Replace(start *Lock) {
 	r.updates.calls = append(r.updates.calls, "replace")
+	r.updates.start = start
 	if r.updates.duringReplace != nil {
 		r.updates.duringReplace()
 	}
@@ -236,6 +253,19 @@ func TestApplyUpdate(t *testing.T) {
 			server.team.Lock()
 			defer server.team.Unlock()
 		}
+		if updates.startBusyAtReplace {
+			// A highbay command takes the start lock while the release is
+			// installed and set up.
+			opening, err := server.state.TryStartLock()
+			require.NoError(t, err)
+			require.NotNil(t, opening)
+			defer func() { assert.NoError(t, opening.Close()) }()
+		}
+		t.Cleanup(func() {
+			if updates.start != nil {
+				assert.NoError(t, updates.start.Close())
+			}
+		})
 		return server.ApplyUpdate(callerOf(server.state, kind), &genproject.ApplyUpdatePayload{Version: version})
 	}
 
@@ -249,6 +279,23 @@ func TestApplyUpdate(t *testing.T) {
 				"the release is kept, with the installer's lock, for the replacement")
 		})
 	}
+
+	t.Run("holds the start lock for the replacing server", func(t *testing.T) {
+		server, _ := teamServer(t)
+		updates := &fakeUpdates{}
+		updates.bind(server, "v0.5.0")
+		_, err := server.ApplyUpdate(userContext(server.state), &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		require.NoError(t, err)
+		require.NotNil(t, updates.start, "the replacement receives the start lock")
+		opening, err := server.state.TryStartLock()
+		require.NoError(t, err)
+		assert.Nil(t, opening, "no highbay command can start a second server while the server is replaced")
+		require.NoError(t, updates.start.Close())
+		opening, err = server.state.TryStartLock()
+		require.NoError(t, err)
+		require.NotNil(t, opening, "the lock is free once the replacing server releases it")
+		assert.NoError(t, opening.Close())
+	})
 
 	t.Run("keeps open pages signed in while it is replaced", func(t *testing.T) {
 		server, _ := teamServer(t)
@@ -365,6 +412,11 @@ func TestApplyUpdate(t *testing.T) {
 			name: "a team operation starts while the release is set up", updates: fakeUpdates{teamBusyAtReplace: true},
 			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"},
 			says: "still runs v0.5.0 because a team operation is running",
+		},
+		{
+			name: "a highbay command opens the project while the release is set up", updates: fakeUpdates{startBusyAtReplace: true},
+			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"},
+			says: "still runs v0.5.0 because another highbay command is opening or stopping this project",
 		},
 	} {
 		t.Run("refused: "+refused.name, func(t *testing.T) {

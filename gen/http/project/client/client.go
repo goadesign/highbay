@@ -39,6 +39,10 @@ type Client struct {
 	// stop_for_upgrade endpoint.
 	StopForUpgradeDoer goahttp.Doer
 
+	// ReplaceBuild Doer is the HTTP client used to make requests to the
+	// replace_build endpoint.
+	ReplaceBuildDoer goahttp.Doer
+
 	// BrowserLink Doer is the HTTP client used to make requests to the
 	// browser_link endpoint.
 	BrowserLinkDoer goahttp.Doer
@@ -92,6 +96,7 @@ func NewClient(
 		StatusDoer:              doer,
 		StopDoer:                doer,
 		StopForUpgradeDoer:      doer,
+		ReplaceBuildDoer:        doer,
 		BrowserLinkDoer:         doer,
 		ExchangeBrowserLinkDoer: doer,
 		GetBrowserSessionDoer:   doer,
@@ -224,6 +229,30 @@ func (c *Client) StopForUpgrade() goa.Endpoint {
 		resp, err := c.StopForUpgradeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("project", "stop_for_upgrade", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ReplaceBuild returns an endpoint that makes HTTP requests to the project
+// service replace_build server.
+func (c *Client) ReplaceBuild() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeReplaceBuildRequest(c.encoder)
+		decodeResponse = DecodeReplaceBuildResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildReplaceBuildRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ReplaceBuildDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("project", "replace_build", err)
 		}
 		return decodeResponse(resp)
 	}

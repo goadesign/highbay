@@ -74,7 +74,7 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 	var group sync.WaitGroup
 	for _, state := range []*project.State{first, second} {
 		group.Go(func() {
-			_, _, err := attachOrStartProject(ctx, state, createOrLoadProject, launch, nil)
+			_, _, err := attachOrStartProject(ctx, state, createOrLoadProject, confirmBuild, launch, nil)
 			assert.NoError(t, err)
 		})
 	}
@@ -86,7 +86,7 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 	// An abrupt exit leaves running.json; the free store lock is the recovery authority.
 	recovered, err := project.Discover(root, dir)
 	require.NoError(t, err)
-	_, _, err = attachOrStartProject(ctx, recovered, createOrLoadProject, launch, nil)
+	_, _, err = attachOrStartProject(ctx, recovered, createOrLoadProject, confirmBuild, launch, nil)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, starts.Load())
 	assert.Equal(t, oldPort, active.Record.Port)
@@ -118,7 +118,7 @@ func TestProjectStartRefusesTakenPortAndHeldUnansweringStore(t *testing.T) {
 			called := false
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, func(context.Context, *project.State) (string, error) { called = true; return "stand-in", nil }, nil)
+			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, confirmBuild, func(context.Context, *project.State) (string, error) { called = true; return "stand-in", nil }, nil)
 			assert.Error(t, err)
 			assert.False(t, called)
 		})
@@ -133,7 +133,7 @@ func TestTakenPortNamesHolderAndStep(t *testing.T) {
 	defer func() { assert.NoError(t, ln.Close()) }()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, func(context.Context, *project.State) (string, error) {
+	_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, confirmBuild, func(context.Context, *project.State) (string, error) {
 		t.Error("no server starts on a taken port")
 		return "", nil
 	}, nil)
@@ -170,7 +170,7 @@ func TestReopenRefusesAProjectReplacedAfterTheSessionReadIt(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			_, created, err := attachOrStartProject(ctx, read, reopenProject(original.Record.ID), launch, nil)
+			_, created, err := attachOrStartProject(ctx, read, reopenProject(original.Record.ID), confirmBuild, launch, nil)
 			require.ErrorIs(t, err, project.ErrProjectReplaced)
 			assert.False(t, created)
 			assert.Equal(t, original.Record.ID, read.Record.ID, "the session's state keeps its own project")
@@ -902,7 +902,7 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 			runtime.teamDependencies = func(context.Context, []string) (project.TeamDependencies, error) {
 				return fixtureTeamDependencies(state), nil
 			}
-			_, err = runtime.serveUntilStopped(state, "/installed/highbay", serverHandoff{})
+			_, err = runtime.serveUntilStopped(state, "/installed/highbay", serverHandoff{}, nil)
 			require.ErrorIs(t, err, controlplane.ErrWorkspaceReplaced)
 			assert.Contains(t, err.Error(), tc.wantContain)
 			assert.Contains(t, err.Error(), "restore the original folder")

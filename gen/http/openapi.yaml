@@ -4994,6 +4994,58 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /project/replace-build:
+        post:
+            tags:
+                - project
+            summary: replace_build project
+            description: A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.
+            operationId: project#replace_build
+            parameters:
+                - name: replace_build_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/ProjectReplaceBuildRequestBody'
+                    required:
+                        - running
+                        - next
+            responses:
+                "202":
+                    description: Accepted response.
+                "403":
+                    description: 'forbidden: The trusted credential or browser session cannot perform this operation.'
+                    schema:
+                        $ref: '#/definitions/ProjectReplaceBuildForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'replacement_refused: The server keeps serving its own build and changed nothing.'
+                    schema:
+                        $ref: '#/definitions/BuildReplacementRefusal'
+                        required:
+                            - name
+                            - cause
+                "422":
+                    description: 'unprocessable: The requested credential exchange does not exist or is invalid.'
+                    schema:
+                        $ref: '#/definitions/ProjectReplaceBuildUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /project/status:
         get:
             tags:
@@ -11935,6 +11987,39 @@ definitions:
         required:
             - change_id
             - request_revision
+    BuildReplacementRefusal:
+        title: BuildReplacementRefusal
+        type: object
+        properties:
+            cause:
+                type: string
+                description: 'What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server''s installed path does not hold the caller''s build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization, live_target or verification.'
+                example: work_state_unknown
+                enum:
+                    - build_changed
+                    - installed_differs
+                    - in_progress
+                    - project_start
+                    - work_state_unknown
+                    - team_active
+                    - check
+                    - build_preparation
+                    - story_refresh
+                    - test_report
+                    - initialization
+                    - live_target
+                    - verification
+            name:
+                type: string
+                description: Error name.
+                example: Iure officia quibusdam.
+        description: The running project server's reason for declining to replace itself with the build at its installed path. The server keeps serving its own build and changed nothing.
+        example:
+            cause: work_state_unknown
+            name: Iure officia quibusdam.
+        required:
+            - name
+            - cause
     BuildTarget:
         title: BuildTarget
         type: object
@@ -46903,6 +46988,112 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    ProjectReplaceBuildForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    ProjectReplaceBuildRequestBody:
+        title: ProjectReplaceBuildRequestBody
+        type: object
+        properties:
+            next:
+                type: string
+                description: Executable digest of the caller's own build, which the server must find at its installed path.
+                example: 28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43
+                pattern: ^[0-9a-f]{64}$
+            running:
+                type: string
+                description: Executable digest the running server's identity reported to the caller.
+                example: 6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53
+                pattern: ^[0-9a-f]{64}$
+        example:
+            next: 28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43
+            running: 6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53
+        required:
+            - running
+            - next
+    ProjectReplaceBuildUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
             timeout: false
         required:
             - name

@@ -368,6 +368,22 @@ at that exec, and the new build's start removes the old copy unless a
 verification run still holds it. The server's build identity is the digest
 of the build it runs.
 
+A `highbay` command of another build asks the server to become the build at
+its installed path, the file it was started from, instead (`replace_build`). The server binds that file in
+the same way, but only when its digest is the command's own build, and it
+installs nothing and runs no setup: the type it binds has no setup step. An
+update and a switch share the commit step. While no work runs, the server
+takes the project's start lock, stops admitting team work, and passes the
+lock, its browser sessions and its model settings to the bound build at the
+exec. The new build releases the lock once it has published its record. If
+the exec is refused, the server runs its own image again with the same
+handoff and lock. The command gives up the start lock to ask, then waits for
+it. Once it holds the lock, the published record's process ID and fresh
+management credential, and the identity's build, tell it whether its build
+answers in the same process, the same process came back on the previous
+build, another process took over, or nothing answers. It never starts a
+server after the server accepted.
+
 Bare `highbay` opens a fresh link after handing over the shell's model settings.
 `highbay --print-link` prints the link and expiry instead. In `open_views`, the
 control plane checks the Architect or user role, then the project server mints

@@ -84,7 +84,7 @@ func SweepRemovedProjects(
 func sweepRemovedProject(
 	ctx context.Context, root *os.Root, state *State, now time.Time,
 ) (removed bool, err error) {
-	lock, err := state.tryStartLock()
+	lock, err := state.TryStartLock()
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}

@@ -1,7 +1,8 @@
-// This file passes a project server's memory-only state to the process that
-// replaces it after an update. The state travels through an anonymous pipe
-// the next process inherits, so no session credential or provider setting is
-// ever written to a file, an argument or the environment.
+// This file passes a project server's memory-only state, and its hold on the
+// project's start lock, to the process that replaces it after an update. The
+// state travels through an anonymous pipe the next process inherits, so no
+// session credential or provider setting is ever written to a file, an
+// argument or the environment.
 package main
 
 import (
@@ -45,25 +46,25 @@ type (
 		ModelConnection *genhighbay.ModelEndpoint `json:"model_connection,omitempty"`
 	}
 
-	// installedRelease is a release the update installed, bound as the exact
-	// executable the installer checked (selfexe.Bind) while the server still
-	// serves. Its setup and the server it becomes run that executable,
-	// whatever the installed path holds by then. It implements
-	// project.InstalledRelease.
+	// installedRelease is a build bound as exact bytes (selfexe.Bind) while
+	// the server still serves: the release an update installed, as the
+	// installer checked it, or the file the installed path holds when a
+	// highbay command asks the server to become it. Its setup and the
+	// server it becomes run those bytes, whatever the installed path holds
+	// by then. It implements project.InstalledRelease.
 	installedRelease struct {
 		// next is the bound executable.
 		next *selfexe.Image
 		// release gives up the installer's lock on the installed path's
-		// folder.
+		// folder, and does nothing for a build no installer installed.
 		release func() error
 		// replace hands the release to the serving server, which becomes it
 		// once it has shut down.
 		replace func(*serverReplacement)
 	}
 
-	// serverReplacement is an accepted update that has installed and
-	// prepared the next executable: what the server becomes once it has
-	// shut down.
+	// serverReplacement is an accepted update or build replacement: the
+	// bound executable the server becomes once it has shut down.
 	serverReplacement struct {
 		// next is the bound executable to run.
 		next *selfexe.Image
@@ -71,6 +72,10 @@ type (
 		// folder. Replacing the process releases it too, so it is called
 		// only when that fails.
 		release func() error
+		// start is the project's start lock, taken when the update committed.
+		// The next server inherits it and closes it once it answers, so no
+		// highbay command starts a second server while this one is replaced.
+		start *project.Lock
 		// env is the environment the next server starts with.
 		env []string
 		// handoff is the old server's memory-only state, collected after
@@ -83,6 +88,9 @@ const (
 	// handoffVariable names, in the next server's environment, the number
 	// of the inherited descriptor that holds the handoff.
 	handoffVariable = "HIGHBAY_HANDOFF_FD"
+	// startLockVariable names, in the next server's environment, the number
+	// of the inherited descriptor that holds the project's start lock.
+	startLockVariable = "HIGHBAY_START_LOCK_FD"
 	// handoffLimit bounds what the next server reads. A handoff is a few
 	// kilobytes; anything near this size is not one.
 	handoffLimit = 1 << 20
@@ -156,6 +164,27 @@ func takeServerHandoff() (handoff serverHandoff, found bool, err error) {
 	return handoff, true, nil
 }
 
+// takeStartLock takes over the project start lock the server this one
+// replaced held across exec, and removes its name from the environment so
+// that no program this server starts sees it. It returns nil on an ordinary
+// start, where the highbay command that started this server holds the lock
+// until the server answers, and after an update from a build that did not
+// pass the lock on.
+func takeStartLock(state *project.State) (*project.Lock, error) {
+	value, declared := os.LookupEnv(startLockVariable)
+	if !declared {
+		return nil, nil
+	}
+	if err := os.Unsetenv(startLockVariable); err != nil {
+		return nil, fmt.Errorf("remove %s from the environment: %w", startLockVariable, err)
+	}
+	fd, err := strconv.ParseUint(value, 10, 31)
+	if err != nil || fd < 3 {
+		return nil, fmt.Errorf("%s does not name an inherited descriptor", startLockVariable)
+	}
+	return state.InheritStartLock(uintptr(fd))
+}
+
 // releaseUpdates binds the server's version and the published releases of
 // github.com/goadesign/highbay for exe, the path the server's build was
 // installed at (selfexe.Installed). An update replaces that file, never the
@@ -183,7 +212,31 @@ func releaseUpdates(exe, copies string, replace func(*serverReplacement)) (proje
 			installed.replace = replace
 			return installed, nil
 		},
+		BindInstalled: func() (project.ReplacementBuild, string, error) {
+			return bindInstalled(copies, exe, replace)
+		},
 	}, nil
+}
+
+// bindInstalled binds the file exe holds now in copies and returns it with
+// the digest of the bytes it bound, which is what the server becomes if it
+// accepts. No installer ran, so the build holds no installer's lock and
+// runs no setup.
+func bindInstalled(copies, exe string, replace func(*serverReplacement)) (*installedRelease, string, error) {
+	file, err := os.Open(exe)
+	if err != nil {
+		return nil, "", fmt.Errorf("open the installed highbay: %w", err)
+	}
+	image, err := selfexe.Bind(copies, exe, file)
+	if err != nil {
+		return nil, "", err
+	}
+	digest, err := image.Digest()
+	if err != nil {
+		return nil, "", errors.Join(err, image.Close())
+	}
+	noInstallerLock := func() error { return nil }
+	return &installedRelease{next: image, release: noInstallerLock, replace: replace}, digest, nil
 }
 
 // bindRelease binds executable, which the installer left installed at next,
@@ -217,10 +270,10 @@ func (r *installedRelease) Prepare(ctx context.Context) error {
 	return setupUpdatedHighbay(ctx, r.next.Command, nextSetupWait, nil)
 }
 
-// Replace hands the release to the serving server, which becomes it once it
-// has shut down.
-func (r *installedRelease) Replace() {
-	r.replace(&serverReplacement{next: r.next, release: r.release})
+// Replace hands the release and the project's start lock to the serving
+// server, which becomes the release once it has shut down.
+func (r *installedRelease) Replace(start *project.Lock) {
+	r.replace(&serverReplacement{next: r.next, release: r.release, start: start})
 }
 
 // Close gives the bound executable and the installer's lock up.
@@ -289,32 +342,48 @@ func (h serverHandoff) offer() (*os.File, string, error) {
 }
 
 // become replaces this process with the bound executable serving stateDir,
-// through replace, and passes the handoff on. The executable runs as bound,
-// with no second exec and no open of the installed path. It returns only
-// when that failed: the executable and the installer's lock are then given
-// up and the process ends as a stopped server would, on the new build's next
-// start.
+// through replace, and passes the handoff and the start lock on. The
+// executable runs as bound, with no second exec and no open of the installed
+// path.
+//
+// When the operating system refuses to run it, no code of the new build ran
+// and nothing in the project changed since this server shut down: the
+// executable and the installer's lock are given up, and this server's own
+// build is started again with the same handoff and lock (selfexe.Restart), so
+// it serves the project as before. become returns only when that failed too;
+// the process then ends as a stopped server would, and the next highbay
+// starts the installed build.
 func (r *serverReplacement) become(stateDir string, replace func(program string, argv, env []string) error) error {
 	read, entry, err := r.handoff.offer()
 	if err != nil {
 		return errors.Join(err, r.giveUp())
 	}
-	env := []string{entry}
+	fd, err := r.start.Inherit()
+	if err != nil {
+		return errors.Join(err, read.Close(), r.giveUp())
+	}
+	env := []string{entry, startLockVariable + "=" + strconv.FormatUint(uint64(fd), 10)}
 	for _, kv := range r.env {
-		if !strings.HasPrefix(kv, handoffVariable+"=") {
+		if !strings.HasPrefix(kv, handoffVariable+"=") && !strings.HasPrefix(kv, startLockVariable+"=") {
 			env = append(env, kv)
 		}
 	}
-	err = r.next.Become([]string{"serve", "-state", stateDir}, env, replace)
-	// Reached only when the process was not replaced. Until then the pipe
-	// and the installer's lock must stay open.
-	runtime.KeepAlive(read)
+	args := []string{"serve", "-state", stateDir}
+	err = r.next.Become(args, env, replace)
+	// Reached only when the process was not replaced. Until then the pipe,
+	// the start lock and the installer's lock must stay open.
 	runtime.KeepAlive(r.release)
-	return errors.Join(fmt.Errorf("replace the project server: %w", err), read.Close(), r.giveUp())
+	refused := fmt.Errorf("replace the project server: %w", err)
+	if err := errors.Join(r.next.Close(), r.release()); err != nil {
+		return errors.Join(refused, err, read.Close(), r.start.Close())
+	}
+	err = selfexe.Restart(args, env, replace)
+	runtime.KeepAlive(read)
+	return errors.Join(refused, err, read.Close(), r.start.Close())
 }
 
-// giveUp gives the bound executable and the installer's lock up, when the
-// server does not become the release.
+// giveUp gives the bound executable, the installer's lock and the start lock
+// up, when the server does not become the release.
 func (r *serverReplacement) giveUp() error {
-	return errors.Join(r.next.Close(), r.release())
+	return errors.Join(r.next.Close(), r.release(), r.start.Close())
 }
