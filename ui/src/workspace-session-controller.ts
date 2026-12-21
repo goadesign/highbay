@@ -26,9 +26,7 @@ export function createSessionController(
 ) {
   let host: SessionControllerHost | undefined;
   let pageBuild: string | undefined;
-  // A server switching builds or updating stops listening before the new
-  // build answers. After a request it never answered, the next answered
-  // request checks once whether this page's code is still current.
+  let workspaceVersion: string | undefined;
   let serverLost = false;
   let linkRead = 0;
   let exchanging = false;
@@ -64,11 +62,7 @@ export function createSessionController(
   ) {
     const sentSession = state.session;
     const outcome = await send(sentSession?.session ?? null, op, payload, signal);
-    if (!outcome.ok && outcome.kind === "network") serverLost = true;
-    if (outcome.ok && serverLost) {
-      serverLost = false;
-      void probe();
-    }
+    if (!outcome.ok && outcome.kind === "network" && state.session === sentSession) serverLost = true;
     if (!outcome.ok && outcome.kind === "session" && state.session === sentSession) {
       if (storedValue(sessionKey) === sentSession?.session) saveStoredValue(sessionKey, null);
       host?.abortFollow();
@@ -78,6 +72,17 @@ export function createSessionController(
       void resumeFromStorage();
     }
     return outcome;
+  }
+
+  // An ordinary read can see a new workspace before the waiting read does.
+  // Check the page build once when either path next reads that version.
+  function observeWorkspace(version: string) {
+    const changed = workspaceVersion !== undefined && workspaceVersion !== version;
+    workspaceVersion = version;
+    if (changed || serverLost) {
+      serverLost = false;
+      void probe();
+    }
   }
 
   // Only reloading replaces the script running in this tab. A new credential
@@ -161,6 +166,8 @@ export function createSessionController(
 
   async function activate(session: BrowserSession, freshLink: boolean) {
     observePageBuild(session);
+    workspaceVersion = undefined;
+    serverLost = false;
     state.session = session;
     state.status = "active";
     state.updateProgress = null;
@@ -280,6 +287,7 @@ export function createSessionController(
     isRestarting,
     request,
     probe,
+    observeWorkspace,
     signIn,
     resumeFromStorage,
     dismissLink,

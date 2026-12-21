@@ -198,7 +198,7 @@ func damagedRunIDs(damaged []verifyrun.DamagedRun) []string {
 // and keeping only build digests for the version. It reads the newest verification
 // runs in one pass before taking the lock, since separate processes write them.
 // The version also covers approval availability, the owner's team and Story
-// evaluation, and the live target.
+// evaluation, the live target, and the served workspace script.
 // A card or pending brief that cannot be read stays in the version and outside the readable
 // list. A change held by a damaged record newer than its newest readable
 // run stays listed with verification_unreadable set and no
@@ -628,6 +628,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 	}
 	raw, err := json.Marshal(struct {
+		WorkspaceBuild     string                                  `json:"workspace_build"`
 		Adoption           string                                  `json:"adoption,omitempty"`
 		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
 		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
@@ -655,7 +656,7 @@ func (c *ControlPlane) readProjectChanges(
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
-	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{ViewsPageScriptSHA256, adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

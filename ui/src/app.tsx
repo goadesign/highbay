@@ -269,6 +269,7 @@ function openWorkspace(
       return false;
     }
     const latest = overview.result;
+    sessionCtrl.observeWorkspace(latest.version);
     if (current.kind === "project-design") {
       currentDesign.observe(latest.current_design_source);
       if (workspace === null) { workspace = latest; render(); }
@@ -574,7 +575,6 @@ function openWorkspace(
           const result = await request("wait_for_changes", { since: version }, controller.signal);
           if (result.ok) {
             if (result.result.version === version) continue;
-            void sessionCtrl.probe();
             if (await refresh()) continue;
             await browserPause(waitRetryMS, controller.signal);
             continue;

@@ -1474,7 +1474,7 @@ paths:
             tags:
                 - highbay
             summary: wait_for_changes highbay
-            description: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.
+            description: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, the live target, and the served workspace script. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.
             operationId: highbay#wait_for_changes
             parameters:
                 - name: since
@@ -17637,7 +17637,7 @@ definitions:
                       summary: Iste provident pariatur.
             version:
                 type: string
-                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.
+                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, the agents' latest observed state, or the served workspace script changes. Compare it only for equality.
                 example: Labore optio totam quia velit ea molestiae.
         description: The project's saved Change Cards, newest original brief submission first, with ties by change_id.
         example:

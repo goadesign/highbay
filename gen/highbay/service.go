@@ -551,9 +551,9 @@ type Service interface {
 	// bounded wait when it is unchanged. The version covers saved briefs and
 	// cards, repository setup and baseline results, whether a card can be read,
 	// each card's get_build view, the owner's Story evaluation, the team and its
-	// conversation, and the live target. The browser reads get_workspace again
-	// after a version change. These waits are traced without displacing other
-	// operations in the diagnostics history.
+	// conversation, the live target, and the served workspace script. The browser
+	// reads get_workspace again after a version change. These waits are traced
+	// without displacing other operations in the diagnostics history.
 	WaitForChanges(context.Context, *WaitForChangesPayload) (res *ChangeListVersion, err error)
 	// Accept a new change from the browser. Highbay saves any supplied role
 	// preferences, then the brief and files. It attempts to wake the Architect
@@ -2355,8 +2355,9 @@ type ChangeList struct {
 	// Empty when every saved record read.
 	UnreadableChanges []*UnreadableWorkspaceChange
 	// Opaque value for change detection. It changes when briefs, Change Cards,
-	// build targets, verification, agreement placement, the project branch, or the
-	// agents' latest observed state change. Compare it only for equality.
+	// build targets, verification, agreement placement, the project branch, the
+	// agents' latest observed state, or the served workspace script changes.
+	// Compare it only for equality.
 	Version string
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -13616,8 +13617,9 @@ type jsonChangeListTransport struct {
 	// Empty when every saved record read.
 	UnreadableChanges []*jsonUnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
-	// build targets, verification, agreement placement, the project branch, or the
-	// agents' latest observed state change. Compare it only for equality.
+	// build targets, verification, agreement placement, the project branch, the
+	// agents' latest observed state, or the served workspace script changes.
+	// Compare it only for equality.
 	Version *string `json:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -148304,7 +148306,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 		case "version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.",
+				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, the agents' latest observed state, or the served workspace script changes. Compare it only for equality.",
 			); err != nil {
 				return err
 			}
