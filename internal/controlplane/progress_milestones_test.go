@@ -541,6 +541,15 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 	assert.Equal(t, "permission", current.Status)
 	assert.Empty(t, role.Milestones, "the completed review of A is not the attention request for B")
 
+	// An unspecified terminal block after the assignment ends does not need
+	// the person. The completed review remains the visible result.
+	fixtureRole.Attention = "unknown"
+	subject, agent, role = readActivity()
+	assert.Equal(t, aID, subject)
+	_, idle = agent.State.AsIdle()
+	assert.True(t, idle)
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+
 	// Agreement settles A's reviewed proposal: the fallback stops
 	// binding it, so the idle Skeptic entry stays silent instead of
 	// showing the submitted row under a long-agreed change forever.
