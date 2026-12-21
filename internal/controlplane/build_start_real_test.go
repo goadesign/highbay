@@ -107,13 +107,40 @@ func TestStartBuildPreSaveInspectRefusals(t *testing.T) {
 	}
 }
 
-// TestStartBuildCanceledDuringBaseGeneration blocks the compiler after the
-// agreed design has been accepted, then cancels the background target
-// preparation phase. AddToBuild returns immediately in preparing(prepare_base),
-// and canceling preparation leaves no published Git references or workers and
-// transitions setup to stopped(prepare_base) so the owner can retry.
+// TestStartBuildCanceledDuringBaseGeneration cancels compilation after the
+// agreement has been accepted. Build setup stops with the phase that was
+// running and leaves its target available to retry, without any published refs
+// or registered workers.
 func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		previousDesign bool
+		phase          string
+	}{
+		{name: "generate_base", phase: "generate base contracts and clients"},
+		{
+			name:           "evaluate_previous_design",
+			previousDesign: true,
+			phase:          "evaluate the previous design at the build base",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assertBasePreparationCancellation(t, tc.previousDesign, tc.phase)
+		})
+	}
+}
+
+// assertBasePreparationCancellation verifies the saved failure names the phase
+// canceled by the server and leaves no published work.
+func assertBasePreparationCancellation(t *testing.T, previousDesign bool, expectedPhase string) {
+	t.Helper()
 	repo, team, cp := newStudioBuildHarness(t)
+	if previousDesign {
+		const previous = "design/previous.go"
+		writeWorkspaceFiles(t, repo, map[string]string{previous: "package design\n"})
+		productionBuildGit(t, repo, "add", previous)
+		productionBuildGit(t, repo, "commit", "-m", "Record previous design")
+	}
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	bin := t.TempDir()
 	reached := filepath.Join(bin, "compiler-started")
@@ -164,7 +191,15 @@ func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 			return false
 		}
 		stopped, stoppedOK := build.TargetProgress.Setup.Progress.AsStopped()
-		return stoppedOK && stopped.Step == "prepare_base"
+		if !stoppedOK {
+			return false
+		}
+		assert.Equal(t, "prepare_base", stopped.Step)
+		assert.Contains(t, stopped.Reason, expectedPhase)
+		if previousDesign {
+			assert.Contains(t, stopped.Reason, context.Canceled.Error())
+		}
+		return true
 	}, 10*time.Second, 20*time.Millisecond, "canceled initial preparation must transition setup to stopped at prepare_base")
 	assert.Empty(t, productionBuildGit(t, repo, "for-each-ref", "refs/heads/highbay/"))
 	assert.Nil(t, team.lastRegisteredFolders())
