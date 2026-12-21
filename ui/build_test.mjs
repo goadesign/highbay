@@ -8264,7 +8264,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     "the Discover artifact does not copy the activity panel's status");
 });
 
-test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design Markdown and resizable panes", () => {
+test("Walk reading keeps Agreement on the last flow and opens only the available design documents", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -8443,26 +8443,54 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
   assert.ok(scopeHtml.includes('aria-orientation="vertical"'), "Walk splitter declares vertical orientation");
   assert.ok(scopeHtml.includes('aria-valuenow="44"'), "Walk splitter starts at default 44% ratio");
 
-  // Single-pane fallback omits separator when docs/design/index.md is absent.
-  const boundaryOnlyHtml = renderToStaticMarkup(React.createElement(WalkView, {
+  const renderWalk = (markdownFiles, position, agreement) => renderToStaticMarkup(React.createElement(WalkView, {
     changeID: "chg-orders",
     revision: "rev-1",
-    position: { kind: "scope" },
+    position,
     flows: snapshot.flows,
     snapshot: {
       ...snapshot,
       design_docs: {
         ...snapshot.design_docs,
-        markdown_files: { "docs/design/boundary/report.md": snapshot.design_docs.markdown_files["docs/design/boundary/report.md"] },
+        markdown_files: markdownFiles,
       },
     },
-    agreement: () => null,
+    agreement,
     disabled: false,
     exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
     onNavigate: noop,
   }));
-  assert.equal(boundaryOnlyHtml.includes('role="separator"'), false, "single-pane Scope & doc must not render a splitter");
+  const boundaryFile = "docs/design/boundary/report.md";
+  const indexFile = "docs/design/index.md";
+  const scope = { kind: "scope" };
+  const flow = { kind: "flow", flowKey: "place_order" };
+  const readings = snapshot.design_docs.markdown_files;
+  const boundaryOnlyHtml = renderWalk({ [boundaryFile]: readings[boundaryFile] }, scope);
+  assert.equal(boundaryOnlyHtml.includes('role="separator"'), false, "a lone report must not render a splitter");
   assert.ok(boundaryOnlyHtml.includes('data-single="true"'));
+  assert.match(boundaryOnlyHtml, /See which services own the work/);
+  const indexOnlyHtml = renderWalk({ [indexFile]: readings[indexFile] }, scope);
+  assert.match(indexOnlyHtml, /Orders system/);
+  assert.doesNotMatch(indexOnlyHtml, /class="walk-story"|role="separator"/, "an index-only bookmark has no empty boundary pane");
+  const noDocs = renderWalk({}, scope);
+  assert.match(noDocs, /This revision has no System boundary or Design doc/);
+  assert.doesNotMatch(noDocs, /role="separator"/);
+
+  const decision = (prominent) => React.createElement("button", { "data-agreement-prominent": prominent }, "Agree and build");
+  const last = renderWalk(readings, flow, decision);
+  assert.match(last, /data-agreement-prominent="true"/, "the final proposal flow owns the decision");
+  assert.equal([...last.matchAll(/data-proposal-link="true"/g)].length, 2,
+    "the final flow offers one System boundary link and one Design doc link");
+  assert.doesNotMatch(renderWalk(readings, scope, decision), /data-agreement-prominent/,
+    "optional reading has no Agreement action");
+  assert.doesNotMatch(renderWalk(readings, flow), /data-agreement-prominent/,
+    "a read-only walk does not offer the decision");
+  const indexOnlyFlow = renderWalk({ [indexFile]: readings[indexFile] }, flow, decision);
+  assert.equal([...indexOnlyFlow.matchAll(/data-proposal-link="true"/g)].length, 1,
+    "an index alone links straight to Design doc");
+  assert.doesNotMatch(indexOnlyFlow, /walk=scope/);
+  assert.doesNotMatch(renderWalk({}, flow, decision), /data-proposal-link="true"/,
+    "a design with no documents has no reading links");
 
   // Sibling Proposal Overview boundary card also resolves @service and relative links via DesignMarkdown.
   const proposalStageProps = {
@@ -8592,6 +8620,25 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
   assert.deepEqual(savedLinks.filter((href) => !href.includes("&amp;version=saved")), [],
     "every link from a saved proposal keeps its saved revision");
   assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
+
+  const renderAgreementWalk = (agreement, saved) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    ...proposalStageProps,
+    address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved, walk: flow } },
+    selected: {
+      ...proposalStageProps.selected,
+      card: { change_id: "chg-orders", request_revision: "rev-1", status: "needs_confirmation" },
+      design: { ...proposalStageProps.selected.design, snapshot: { ...snapshot, agreement } },
+    },
+  }));
+  const eligible = renderAgreementWalk({ state: "ready", blockers: [] }, undefined);
+  assert.match(eligible, /data-primary-action="true"[^>]*>Agree and build<\/button>/,
+    "the existing Agreement action is primary on the current proposal's last flow");
+  const pendingChange = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined);
+  assert.match(pendingChange, /Available when the Architect finishes your design update\./);
+  assert.match(pendingChange, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
+    "the last flow preserves the existing pending-update decision");
+  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true), /Agree and build/,
+    "bookmarking a revision keeps its Walk read-only");
 
   // SplitPane restores and clamps persisted localStorage ratios cleanly.
   storage.set("highbay:test-split", "0.62");

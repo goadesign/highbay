@@ -303,7 +303,7 @@ export function WorkspaceBuildStage({
           flows={agreedFlows}
           allFlows={designAddress({ kind: "overview" })}
           onNavigate={onNavigate}
-          walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "scope" } } }}
+          walk={agreedFlows[0]?.address}
           document={designAddress({ kind: "document" })}
         />
       ) : undefined}

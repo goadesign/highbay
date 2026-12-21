@@ -55,7 +55,12 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 		tick(0, nil, caseKey, first), tick(1, nil, caseKey, &inspectLogs, &inspectDeploy), tick(2, nil, caseKey, finished),
 		tick(0, refused.BranchLabel, nil, first), tick(1, refused.BranchLabel, nil, &refused),
 	}
-	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "walk", evaluation)
+	authored := map[string]string{
+		"design/stories/incidents.go":    "package stories // walk\n",
+		"docs/design/boundary/report.md": "# System boundary\n\nThe responder decides whether to roll back.",
+		"docs/design/index.md":           "# Rollback design\n\nThe first step checks the latest deployment.",
+	}
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "walk", evaluation, authored)
 	card, err := proposeWithBriefFixture(t, cp, guide, "Check two signals before rolling back.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "walk-rollback",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
@@ -95,6 +100,25 @@ const search = page.win.location.search;
 const query = new page.win.URLSearchParams(search);
 expect(query.get("revision") === input.revision && query.get("branch") === "Approval expired", "the walk lost its exact address");
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading the walk agreed to a proposal");
+const boundaryLink = page.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
+expect(boundaryLink?.dataset.proposalLink === "true", "System boundary did not offer a return to the exact branch");
+const scrollRoot = page.win.document.scrollingElement ?? page.win.document.documentElement;
+scrollRoot.scrollTop = 185;
+boundaryLink.click();
+await until(() => page.text("main").includes("The responder decides whether to roll back."), "Walk did not open the System boundary");
+expect(page.$$("main a[data-proposal-link]").filter(link => link.textContent.trim() === "Design doc").length === 1,
+  "the boundary should offer one Design doc link");
+const doc = page.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "Design doc");
+doc.click();
+await until(() => page.$('main[data-view="inspect"][data-section="document"]'), "the saved Design doc did not open");
+page.win.history.back();
+await until(() => page.win.document.activeElement?.textContent.trim() === "Design doc",
+  "Back from Design doc did not return focus to its launching link");
+page.win.history.back();
+await until(() => page.win.document.activeElement?.textContent.trim() === "System boundary",
+  "Back from System boundary did not return focus to its launching link");
+expect(page.win.location.search === search && scrollRoot.scrollTop === 185,
+  "Back did not restore the branch address and reading position");
 const storage = page.win.localStorage;
 page.close();
 const updates = "GET /change-updates";
@@ -125,6 +149,16 @@ expect(reference.get("revision") === input.revision && reference.get("version") 
   reference.get("branch") === query.get("branch") && reference.get("flow") === query.get("flow"),
   "the correction did not keep the reviewed revision and exact branch");
 await control(origin, "release", { key: updates });
+const savedAddress = new reopened.win.URLSearchParams(search);
+savedAddress.set("version", "saved");
+const earlier = await openPage(origin, { search: "?" + savedAddress, storage });
+await until(() => earlier.text("main").includes("Ask for another approval"), "the earlier link did not keep its branch");
+expect(earlier.text("main").includes("Go to latest") && !earlier.$("main [data-primary-action]"),
+  "an earlier Walk must remain read-only");
+const savedBoundary = earlier.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
+expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === input.revision,
+  "System boundary on an earlier Walk must keep the saved revision");
+earlier.close();
 reopened.close();
 `)
 }

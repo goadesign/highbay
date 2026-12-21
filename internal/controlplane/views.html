@@ -8343,7 +8343,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
   }
   .walk-flow-nav {
-    margin-block-start: auto;
     padding-block-start: var(--s3);
     display: flex;
     align-items: flex-start;
@@ -45043,7 +45042,18 @@ duration: duration3,
 easing: styles.getPropertyValue("--ease-standard").trim()
 });
 return () => motion.cancel();
-}, [motionKey]), layout === "walk" ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("main", { ref: frame, className: "walk-page", "data-layout": layout, "data-view": view, "data-section": section2, children }) : layout === "inspect" ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("main", { ref: frame, className: "inspect-page", "data-layout": layout, "data-view": view, "data-section": section2, children }) : /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+}, [motionKey]), layout === "walk" ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+"main",
+{
+ref: frame,
+className: "walk-page",
+"data-layout": layout,
+"data-view": view,
+"data-section": section2,
+"data-proposal-reading": proposalReadingKey,
+children
+}
+) : layout === "inspect" ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("main", { ref: frame, className: "inspect-page", "data-layout": layout, "data-view": view, "data-section": section2, children }) : /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
 "main",
 {
 ref: frame,
@@ -122237,7 +122247,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "agree
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { children: "Agreed design" }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "agreed-design-links", children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "quiet", address: walk, onNavigate, children: [
+walk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "quiet", address: walk, onNavigate, children: [
 "Walk the agreed design ",
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Icon, { name: "arrow" })
 ] }),
@@ -129418,7 +129428,7 @@ AgreedBuildDesign,
 flows: agreedFlows,
 allFlows: designAddress({ kind: "overview" }),
 onNavigate,
-walk: { kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, saved: !0, walk: { kind: "scope" } } },
+walk: agreedFlows[0]?.address,
 document: designAddress({ kind: "document" })
 }
 ) : void 0,
@@ -133210,17 +133220,23 @@ proposal: earlier ? void 0 : saved ? { revision, saved, design: { kind: "overvie
 }, designAddress = (design) => ({ kind: "change", id: changeID, proposal: { revision, saved, design } }), scope = { kind: "scope" }, walkAddress = (walk) => ({ kind: "change", id: changeID, proposal: { revision, saved, walk } }), [flowListOpen, setFlowListOpen] = (0, import_react69.useState)(!1), flowList = (0, import_react69.useRef)(null), qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => {
 let qualifier = qualifiers.get(item);
 return qualifier === void 0 ? item.title : "".concat(item.title, " \xB7 ").concat(qualifier);
-}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], hasScope = boundary !== void 0 || index2 !== void 0, nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], next = flow === void 0 ? void 0 : nextFlow !== void 0 ? startFlow(nextFlow) : hasScope ? scope : void 0, prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0, directFlows = flows.length <= 4, goFromFlowList = (address) => {
+}, flowIndex = position.kind === "flow" ? flows.findIndex((flow2) => flow2.key === position.flowKey) : -1, flow = flows[flowIndex], previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1, boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], index2 = snapshot.design_docs.markdown_files["docs/design/index.md"], nextFlow = flow === void 0 ? void 0 : flows[flowIndex + 1], prevFlow = previousIndex >= 0 ? flows[previousIndex] : void 0, directFlows = flows.length <= 4, goFromFlowList = (address) => {
 setFlowListOpen(!1), onNavigate(address);
 };
-return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(WorkspaceStage, { layout: "walk", view: "walk", children: [
+return /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
+WorkspaceStage,
+{
+layout: "walk",
+view: "walk",
+proposalReadingKey: workspaceURL({ kind: "change", id: changeID, proposal: { revision, walk: position } }),
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-bar", "aria-label": "Walk the design", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: proposal, onNavigate, children: earlier ? "Earlier version \xB7 Go to latest" : "\u2039 Design" }),
-flows.length > 1 || hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-step-pills", role: "group", "aria-label": "Flows", children: [
-flows.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+flows.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-step-pills", role: "group", "aria-label": "Flows", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 Popover2,
 {
-label: directFlows ? "Flows" : flow === void 0 ? "Flows \xB7 Scope & doc" : "Flows \xB7 ".concat(flowIndex + 1, " of ").concat(flows.length),
+label: directFlows || flow === void 0 ? "Flows" : "Flows \xB7 ".concat(flowIndex + 1, " of ").concat(flows.length),
 open: flowListOpen,
 onOpenChange: setFlowListOpen,
 onOpenAutoFocus: (event) => {
@@ -133229,8 +133245,7 @@ current != null && (event.preventDefault(), current.focus({ preventScroll: !0 })
 document.activeElement === current && current.scrollIntoView({ block: "nearest", inline: "nearest" });
 }));
 },
-children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { ref: flowList, className: "walk-flow-list", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(Ledger, { label: "Flows", children: [
-flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
+children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { ref: flowList, className: "walk-flow-list", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(Ledger, { label: "Flows", children: flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
 WorkspaceLink,
 {
 address: walkAddress(startFlow(item)),
@@ -133242,20 +133257,10 @@ ordinal + 1,
 flowName(item)
 ]
 }
-) }, item.key)),
-hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
-WorkspaceLink,
-{
-address: walkAddress(scope),
-current: position.kind === "scope" ? "step" : void 0,
-onNavigate: goFromFlowList,
-children: "Scope & doc"
+) }, item.key)) }) })
 }
-) }) : null
-] }) })
-}
-) : null,
-directFlows && flows.length > 1 ? flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+),
+directFlows ? flows.map((item, ordinal) => /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
 {
 address: walkAddress(startFlow(item)),
@@ -133265,51 +133270,21 @@ onNavigate,
 children: ordinal + 1
 },
 item.key
-)) : null,
-directFlows && hasScope ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
-WorkspaceLink,
-{
-address: walkAddress(scope),
-current: position.kind === "scope" ? "step" : void 0,
-onNavigate,
-children: "Scope & doc"
-}
-) : null
+)) : null
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-bar-end", children: [
-index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
-WorkspaceLink,
-{
-variant: "quiet",
-address: designAddress({ kind: "document" }),
-onNavigate,
-children: "Design doc section \u2192"
-}
-),
-agreement(position.kind === "scope" || flow !== void 0 && next === void 0)
-] })
+nextFlow === void 0 || agreement === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "walk-bar-end", children: agreement(!1) })
 ] }),
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "walk-status", role: "status", children: "Showing the last evaluated design." }) : null,
 position.kind === "scope" ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
-SplitPane,
+WalkReading,
 {
-storageKey: "highbay:walk-split",
-label: "Resize scope and design doc panes",
-primary: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "walk-story", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("h1", { children: "Scope and design doc" }),
-boundary === void 0 ? hasScope ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "This proposal has no scope document." }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "surface-card walk-boundary-card", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
-DesignMarkdown,
-{
-markdown: boundary,
-file: "docs/design/boundary/report.md",
+boundary,
+index: index2,
 snapshot,
 address: designAddress,
 flowAddress: walkAddress,
 onNavigate,
-surface: "card"
-}
-) }),
-prevFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+previous: prevFlow === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
 {
 variant: "quiet",
@@ -133319,18 +133294,6 @@ onNavigate,
 children: "\u2039 Previous flow"
 }
 )
-] }),
-secondary: index2 === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("section", { className: "walk-architecture walk-doc-pane", "aria-label": "Design doc", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
-DesignMarkdown,
-{
-markdown: index2,
-file: "docs/design/index.md",
-snapshot,
-address: designAddress,
-flowAddress: walkAddress,
-onNavigate
-}
-) })
 }
 ) : flow !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WalkFlow,
@@ -133347,7 +133310,8 @@ designAddress,
 onNavigate,
 onPosition: (walk) => onNavigate(walkAddress(walk)),
 onCorrect,
-navigation: previousIndex < 0 && next === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-flow-nav", "aria-label": "Neighboring flows", children: [
+navigation: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(import_jsx_runtime100.Fragment, { children: [
+prevFlow === void 0 && nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("nav", { className: "walk-flow-nav", "aria-label": "Neighboring flows", children: [
 prevFlow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("span", {}) : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-nav-item", children: [
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 WorkspaceLink,
@@ -133361,25 +133325,75 @@ children: "\u2039 Previous flow"
 ),
 /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: flowName(prevFlow) })
 ] }),
-next === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-nav-item", "data-end": "true", children: [
-/* @__PURE__ */ (0, import_jsx_runtime100.jsxs)(
+nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "walk-nav-item", "data-end": "true", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
 Button,
 {
 variant: "primary",
-"aria-label": nextFlow === void 0 ? void 0 : "Next flow \xB7 ".concat(flowName(nextFlow)),
-onClick: () => onNavigate(walkAddress(next)),
-children: [
-next.kind === "scope" ? "Scope & doc" : "Next flow",
-" \u2192"
-]
+"aria-label": "Next flow \xB7 ".concat(flowName(nextFlow)),
+onClick: () => onNavigate(walkAddress(startFlow(nextFlow))),
+children: "Next flow \u2192"
 }
 ),
-nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: flowName(nextFlow) })
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("small", { children: flowName(nextFlow) })
+] })
+] }),
+nextFlow === void 0 ? agreement?.(!0) : null,
+boundary === void 0 && index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "workspace-actions", children: [
+boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: walkAddress(scope), proposalLink: !0, onNavigate, children: "System boundary" }),
+index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: designAddress({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" })
 ] })
 ] })
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "walk-status", children: "This flow is unavailable in the selected proposal." })
+]
+}
+);
+}
+function WalkReading({ boundary, index: index2, snapshot, address, flowAddress, onNavigate, previous }) {
+let indexReading = index2 === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "walk-architecture walk-doc-pane", "aria-label": "Design doc", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+DesignMarkdown,
+{
+markdown: index2,
+file: "docs/design/index.md",
+snapshot,
+address,
+flowAddress,
+onNavigate
+}
+),
+boundary === void 0 ? previous : null
 ] });
+return boundary === void 0 ? indexReading ?? /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "walk-story", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("h1", { children: "Design documents" }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "This revision has no System boundary or Design doc." }),
+previous
+] }) : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+SplitPane,
+{
+storageKey: "highbay:walk-split",
+label: "Resize System boundary and Design doc panes",
+primary: /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("section", { className: "walk-story", "aria-label": "System boundary", children: [
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { children: "See which services own the work and what the system depends on." }),
+/* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "surface-card walk-boundary-card", children: /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
+DesignMarkdown,
+{
+markdown: boundary,
+file: "docs/design/boundary/report.md",
+snapshot,
+address,
+flowAddress,
+onNavigate,
+surface: "card"
+}
+) }),
+index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: address({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" }),
+previous
+] }),
+secondary: indexReading
+}
+);
 }
 function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, onCorrect }) {
 let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.diagram !== "system" || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, diagramChoice = (0, import_react69.useRef)(null), restoreDiagramFocus = (0, import_react69.useRef)(!1);
@@ -133957,7 +133971,6 @@ earlier: !0,
 position: address.proposal.walk,
 flows: selected.earlierDesign.flows,
 snapshot: selected.earlierDesign,
-agreement: () => null,
 disabled: !0,
 exportAgreed,
 onNavigate: (next) => onNavigate(next, selected)
@@ -134135,7 +134148,7 @@ position: walk,
 exportAgreed,
 flows: walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows,
 snapshot: design.snapshot,
-agreement: (closing) => /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(ProposalAgreement, { ...agreement, prominent: closing }),
+agreement: !currentDesign || shownVersion.saved ? void 0 : (closing) => /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(ProposalAgreement, { ...agreement, prominent: closing }),
 agreementDescribesFlow: walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey),
 disabled: proposalDisabled,
 note: inlineNote === null ? sentNote === null ? revisionNotice : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(SentWalkCorrection, { words: sentNote.words, onOpenChannel: agents.openChannel }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [

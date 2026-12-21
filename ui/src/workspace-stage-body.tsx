@@ -544,7 +544,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     if (address.proposal.walk !== undefined) {
       return <WalkView changeID={address.id} revision={address.proposal.revision} saved earlier
         position={address.proposal.walk} flows={selected.earlierDesign.flows} snapshot={selected.earlierDesign}
-        agreement={() => null} disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)} />;
+        disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
     return (
@@ -791,7 +791,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           exportAgreed={exportAgreed}
           flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
           snapshot={design.snapshot}
-          agreement={(closing) => <ProposalAgreement {...agreement} prominent={closing} />}
+          agreement={!currentDesign || shownVersion.saved ? undefined :
+            (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           disabled={proposalDisabled}
           note={inlineNote === null ? sentNote === null ? revisionNotice : (
