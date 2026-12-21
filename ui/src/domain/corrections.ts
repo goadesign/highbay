@@ -39,9 +39,12 @@ function correctionVersionPrefix(scope: string, changeID: string, version: Corre
 
 // rowCorrection returns the open draft only for the same change, version and row.
 export function rowCorrection(note: DesignNoteDraft | null, changeID: string, version: CorrectionVersion, target: CorrectionTarget) {
-  return note?.changeID === changeID && note.context.kind === "correction" &&
-    versionKey(note.context.version) === versionKey(version) &&
-    JSON.stringify(note.context.target) === JSON.stringify(target) ? note : null;
+  if (note?.changeID !== changeID) return null;
+  const context = note.context;
+  const matchesVersion = context.kind === "correction" ? versionKey(context.version) === versionKey(version) :
+    context.kind === "proposal_feedback" && context.mode === "request" && version.kind === "proposal" &&
+      context.revision === version.revision;
+  return matchesVersion && "target" in context && JSON.stringify(context.target) === JSON.stringify(target) ? note : null;
 }
 
 // earlierCorrectionFilter matches draft keys for this request whose row or version is no longer in view.
@@ -50,13 +53,15 @@ export function earlierCorrectionFilter(scope: string, changeID: string, version
   const prefix = correctionPrefix(scope, changeID);
   const current = version === undefined ? undefined : correctionVersionPrefix(scope, changeID, version);
   const walk = draftKey(scope, "design-note:/views?");
+  const question = draftKey(scope, "proposal-question-draft:") + `[${JSON.stringify(changeID)},`;
+  const currentQuestion = version?.kind === "proposal" ? question + `${JSON.stringify(version.revision)},` : undefined;
   return (key) => {
     if (key.startsWith(legacy)) return true;
     if (key.startsWith(prefix)) return current === undefined || !key.startsWith(current);
+    if (key.startsWith(question)) return currentQuestion === undefined || !key.startsWith(currentQuestion);
     if (!key.startsWith(walk)) return false;
     const address = addressFromURL(key.slice(walk.length));
-    return address.kind === "change" && address.id === changeID && address.proposal?.walk?.kind === "flow" &&
-      (version?.kind !== "proposal" || address.proposal.revision !== version.revision);
+    return address.kind === "change" && address.id === changeID && address.proposal?.walk?.kind === "flow";
   };
 }
 

@@ -314,8 +314,16 @@ agreement, use **View design checks** beside **Agree and build** to see why.
 When the proposal changes an unfinished flow, the agreement action links to
 that flow so you can see what Highbay will skip when it generates tests.
 The proposal groups examples from those flows under **Excluded from generated
-tests**. Use **Change what happens** to ask the Architect to finish the flow,
-or leave it unfinished when you agree to the proposal.
+tests**. Use **Request a change** to ask the Architect to finish the flow, or
+leave it unfinished when you agree to the proposal.
+
+From the proposal or its Walk, **Ask the Architect** sends a question linked
+to the design you are reading. Replies linked to that post appear with the
+question. **View question in Project channel** opens the original post and
+the conversation around it.
+**Request a change** saves your words and the part of the proposal you chose.
+Agreement waits for a revised proposal or until you withdraw the request in
+**History**.
 
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.
@@ -350,6 +358,11 @@ Open **History** from any tab in **Design** to follow
 what Highbay has saved. **Activity** also shows each update waiting for the
 Architect or being applied. Select **Review answers** to reopen the exact
 answer you saved.
+
+A requested change holds Agreement until the Architect includes it in a
+proposal or you withdraw it. In **History**, the name of the requested part
+opens the version you reviewed. **View resulting version** opens the
+proposal that includes the change.
 
 A saved update waits until the Architect takes it. If the update still needs
 the Architect after five quiet minutes — five minutes since Highbay first

@@ -7,7 +7,7 @@ import { changeRevisionKey, workspaceURL, type DesignPosition, type VerdictAddre
 import { retryableRead, type Failure } from "./transport";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
-  OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief,
+  OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
   TestFindings, VerificationReviewResult, WorkspaceOverview,
 } from "./types";
 
@@ -22,7 +22,8 @@ export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this 
 
 export type DesignNoteContext =
   | { kind: "correction"; version: CorrectionVersion; target: CorrectionTarget }
-  | { kind: "walk"; location: string }
+  | ({ kind: "proposal_feedback"; revision: string; target: CorrectionTarget } &
+      ({ mode: "ask"; location: string; team: Pick<TeamSnapshot, "team" | "channel"> } | { mode: "request" }))
   | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
 
 export interface DesignNoteDraft {

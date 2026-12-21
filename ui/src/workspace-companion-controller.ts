@@ -6,8 +6,10 @@ import type {
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { correctionDraftKey, correctionReference } from "./domain/corrections";
+import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
 import { workspaceURL, type DesignPosition } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
+import type { AgentsController } from "./workspace-agents-controller";
 
 export interface CompanionControllerHost {
   draftScope: string;
@@ -17,7 +19,7 @@ export interface CompanionControllerHost {
   canAct: () => boolean;
   readError: () => string | null;
   announceStatus: (text: string) => void;
-  openChannel: () => void;
+  agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
   getMergedDesign: () => StudioSnapshot | null;
   setMergedDesign: (next: StudioSnapshot) => void;
 }
@@ -47,7 +49,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     trialDraftCommit: undefined as string | undefined,
     trialDraft: { serviceKey: "", words: "", modelDraft: null } as LiveTrialDraft,
     designNote: null as DesignNoteDraft | null,
-    sentWalkNote: null as { location: string; words: string } | null,
+    sentProposalRequest: null as { subject: ProposalFeedbackSubject; updateID: string } | null,
     sendingDesignNote: false,
     openDesignUpdates: null as { changeID: string; updateID?: string } | null,
     designUpdatePending: false,
@@ -63,7 +65,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     referenceOpen: false,
   };
 
-  function resetSession() {
+  function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
     state.trialCommit = undefined;
     state.trialLive = undefined;
     state.trialModel = undefined;
@@ -72,6 +74,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.trialNotice = undefined;
     state.trialDraftCommit = undefined;
     state.trialDraft = { serviceKey: "", words: "", modelDraft: null };
+    if (returnToUpdate !== undefined) state.openDesignUpdates = returnToUpdate;
   }
 
   function trialDraftFor(candidateCommit: string): LiveTrialDraft {
@@ -161,8 +164,10 @@ export function createCompanionController(host: CompanionControllerHost) {
       case "correction":
         key = correctionDraftKey(host.draftScope, changeID, context.version, context.target);
         break;
-      case "walk":
-        key = draftKey(host.draftScope, "design-note:") + context.location;
+      case "proposal_feedback":
+        key = context.mode === "ask"
+          ? proposalQuestionDraftKey(host.draftScope, { changeID, revision: context.revision, target: context.target, location: context.location })
+          : correctionDraftKey(host.draftScope, changeID, { kind: "proposal", revision: context.revision }, context.target);
         break;
       case "inspection": {
         // Preserve the existing draft key when the sent reference gains a saved version, section, or type.
@@ -183,6 +188,8 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   function draftDesignNote(words: string) {
     if (state.designNote === null) return;
+    if (state.designNote.context.kind === "proposal_feedback" && state.designNote.context.mode === "request" &&
+      state.designNote.words !== words) saveStoredValue(proposalRequestRetryKey(state.designNote.key), null);
     state.designNote = { ...state.designNote, words };
     saveStoredValue(state.designNote.key, words === "" ? null : words);
     host.render();
@@ -196,12 +203,17 @@ export function createCompanionController(host: CompanionControllerHost) {
   async function sendDesignNote() {
     const note = state.designNote;
     if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
+    const context = note.context;
+    if (context.kind === "proposal_feedback" && context.mode === "request") {
+      await sendProposalRequest(note, { changeID: note.changeID, revision: context.revision, target: context.target });
+      return;
+    }
+    const asking = context.kind === "proposal_feedback";
     state.sendingDesignNote = true;
     note.error = null;
     host.render();
-    const context = note.context;
-    const reference = context.kind === "walk" ? { reference: `Design in view: ${context.location}&version=saved`, quotation: note.subject } :
-      context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) : {
+    const reference = context.kind === "correction" ? correctionReference(note.changeID, context.version, context.target, note.subject) :
+      context.kind === "proposal_feedback" ? { reference: `Design in view: ${context.location}`, quotation: note.subject } : {
         reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
           kind: "change", id: note.changeID, proposal: { revision: context.revision, saved: true, design: context.position },
         }),
@@ -217,11 +229,54 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (result.ok) {
       if (storedValue(note.key) === note.words) saveStoredValue(note.key, null);
       if (state.designNote === note) state.designNote = null;
-      host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect.");
-      if (context.kind === "walk") state.sentWalkNote = { location: context.location, words: note.words };
-      else host.openChannel();
+      host.announceStatus(asking || context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect.");
+      if (context.kind === "proposal_feedback") {
+        rememberProposalQuestion(host.draftScope, context.team, {
+          changeID: note.changeID, revision: context.revision, target: context.target, location: context.location,
+        }, result.result);
+        host.agents.rememberAcceptedMessage(result.result);
+        void host.refresh();
+      } else host.agents.openChannel();
     } else note.error = result.message;
     host.render();
+  }
+
+  // sendProposalRequest keeps the retry identity until the same subject and
+  // words have a confirmed response from the project server.
+  async function sendProposalRequest(note: DesignNoteDraft, subject: ProposalFeedbackSubject) {
+    const target = designChangeSubject(subject.target);
+    if (target === undefined) return;
+    const retry = proposalRequestRetryKey(note.key);
+    const idempotencyKey = storedValue(retry) ?? crypto.randomUUID();
+    saveStoredValue(retry, idempotencyKey);
+    state.sendingDesignNote = true;
+    note.error = null;
+    host.render();
+    const result = await host.request("submit_design_change_request", {
+      change_id: subject.changeID, request_revision: subject.revision, subject: target,
+      text: note.words, idempotency_key: idempotencyKey,
+    });
+    state.sendingDesignNote = false;
+    if (result.ok) {
+      if (storedValue(note.key) === note.words && storedValue(retry) === idempotencyKey) {
+        saveStoredValue(note.key, null);
+        saveStoredValue(retry, null);
+      }
+      if (state.designNote === note) state.designNote = null;
+      state.sentProposalRequest = { subject, updateID: result.result.update_id };
+      host.announceStatus("Change request sent to the Architect.");
+      await host.refresh();
+    } else {
+      note.error = result.message;
+      if (result.status === 409) await host.refresh();
+    }
+    host.render();
+  }
+
+  // proposalRequestRetryKey keeps a submission identifier outside the storage
+  // namespace Earlier correction drafts uses to list the person's words.
+  function proposalRequestRetryKey(noteKey: string): string {
+    return draftKey(host.draftScope, "proposal-request-submission:") + noteKey;
   }
 
   function showDesignUpdates(changeID: string, updateID?: string) {
@@ -252,7 +307,10 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (outcome.ok) {
       if (retryKey !== undefined) saveStoredValue(retryKey, null);
       await host.refresh();
-    } else state.designUpdateError = outcome.message;
+    } else {
+      if (operation === "cancel_design_update" && outcome.status === 409) await host.refresh();
+      state.designUpdateError = outcome.message;
+    }
     host.render();
   }
 

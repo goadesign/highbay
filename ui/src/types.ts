@@ -460,6 +460,10 @@ export interface DesignAnswer {
   selection: "selected_option" | "custom_answer";
 }
 
+export interface DesignChangeSubject {
+  target: ({ "kind": "scope" } | { "flow_key": string; "kind": "flow" } | { "flow_key": string; "kind": "step"; "step_key": string } | { "example_key": string; "flow_key": string; "kind": "example" });
+}
+
 export interface DesignCheckProgress {
   step: "reading_draft" | "compiling" | "generating" | "finding_service_code" | "finishing";
 }
@@ -476,9 +480,9 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "flow_title"?: string; "kind": "change_request"; "subject": DesignChangeSubject; "subject_title": string; "text": string } | { "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
-  source: "document" | "outside_file" | "answer" | "restore" | "undo";
+  source: "document" | "outside_file" | "answer" | "restore" | "undo" | "request";
   status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
@@ -1730,6 +1734,13 @@ export interface SubmitBriefRequestBody {
   submission_key: string;
 }
 
+export interface SubmitDesignChangeRequestRequestBody {
+  idempotency_key: string;
+  request_revision: string;
+  subject: DesignChangeSubject;
+  text: string;
+}
+
 export interface SubmitDesignUpdateRequestBody {
   base: DesignTextOrigin;
   idempotency_key: string;
@@ -2195,7 +2206,7 @@ export interface WorkspaceDesignUpdate {
 
 export interface WorkspaceDesignUpdateActivity {
   has_answers: boolean;
-  kind: "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "undo";
+  kind: "change_request" | "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "undo";
   phase: "pending" | "applying";
   request_revision: string;
   update_id: string;
@@ -2515,6 +2526,8 @@ export type WriteBaselineLayoutRequest = Record<string, never>;
 
 export type SubmitDesignUpdateRequest = SubmitDesignUpdateRequestBody & { "change_id": string };
 
+export type SubmitDesignChangeRequestRequest = SubmitDesignChangeRequestRequestBody & { "change_id": string };
+
 export type OpenDesignDocumentRequest = OpenDesignDocumentRequestBody & { "change_id": string };
 
 export interface CancelDesignUpdateRequest {
@@ -2646,6 +2659,7 @@ export interface Operations {
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
   submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  submit_design_change_request: { request: SubmitDesignChangeRequestRequest; result: DesignUpdate; failure: ServerError };
   open_design_document: { request: OpenDesignDocumentRequest; result: EditableDesignDocument; failure: ServerError };
   cancel_design_update: { request: CancelDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
@@ -3083,6 +3097,11 @@ function encodeSubmitDesignUpdate(request: SubmitDesignUpdateRequest): EncodedRe
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates", body: JSON.stringify(payload) };
 }
 
+function encodeSubmitDesignChangeRequest(request: SubmitDesignChangeRequestRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-change-requests", body: JSON.stringify(payload) };
+}
+
 function encodeOpenDesignDocument(request: OpenDesignDocumentRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-document/open", body: JSON.stringify(payload) };
@@ -3498,6 +3517,10 @@ function decodeSubmitDesignUpdateFailure(_status: number, value: unknown): value
   return isServerError(value);
 }
 
+function decodeSubmitDesignChangeRequestFailure(_status: number, value: unknown): value is Operations["submit_design_change_request"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeOpenDesignDocumentFailure(_status: number, value: unknown): value is Operations["open_design_document"]["failure"] {
   return isServerError(value);
 }
@@ -3657,6 +3680,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
   submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
+  submit_design_change_request: { method: "POST", success: 202, encode: encodeSubmitDesignChangeRequest, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignChangeRequestFailure },
   open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
   cancel_design_update: { method: "POST", success: 200, encode: encodeCancelDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeCancelDesignUpdateFailure },
   resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeResolveDesignUpdateFailure },
@@ -6468,6 +6492,100 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DesignChangeSubject": {
+    "type": "object",
+    "required": [
+      "target"
+    ],
+    "properties": {
+      "target": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "scope"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "flow_key",
+              "kind"
+            ],
+            "properties": {
+              "flow_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "flow"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "flow_key",
+              "step_key",
+              "kind"
+            ],
+            "properties": {
+              "flow_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "step"
+                ]
+              },
+              "step_key": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "flow_key",
+              "example_key",
+              "kind"
+            ],
+            "properties": {
+              "example_key": {
+                "type": "string"
+              },
+              "flow_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "example"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "DesignCheckProgress": {
     "type": "object",
     "required": [
@@ -6576,6 +6694,36 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "input": {
         "type": "object",
         "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "subject",
+              "subject_title",
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "flow_title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "change_request"
+                ]
+              },
+              "subject": {
+                "$ref": "#/$defs/DesignChangeSubject"
+              },
+              "subject_title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
           {
             "type": "object",
             "required": [
@@ -6889,7 +7037,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "outside_file",
           "answer",
           "restore",
-          "undo"
+          "undo",
+          "request"
         ]
       },
       "status": {
@@ -13324,6 +13473,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SubmitDesignChangeRequestRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "subject",
+      "text",
+      "idempotency_key"
+    ],
+    "properties": {
+      "idempotency_key": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "subject": {
+        "$ref": "#/$defs/DesignChangeSubject"
+      },
+      "text": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "SubmitDesignUpdateRequestBody": {
     "type": "object",
     "required": [
@@ -16773,6 +16946,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kind": {
         "type": "string",
         "enum": [
+          "change_request",
           "document_edit",
           "answer",
           "resolve_removal",

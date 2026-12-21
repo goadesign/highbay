@@ -21,7 +21,7 @@ export interface WorkspaceNavigationHost {
   clearMergeNotice(): void;
   clearNavigationErrors(): void;
   clearWakeMessage(): void;
-  resetCompanionSession(): void;
+  resetCompanionSession(returnToUpdate?: DesignUpdateReadingReturn): void;
   focusStage(): void;
   render(): void;
   refresh(): void;
@@ -29,9 +29,15 @@ export interface WorkspaceNavigationHost {
 
 // WorkspaceNavigationOptions describes focus on arrival or on return to an
 // agreement comparison. A return names the proposal the reader actually saw.
+export interface DesignUpdateReadingReturn {
+  changeID: string;
+  updateID: string;
+}
+
 export interface WorkspaceNavigationOptions {
   arrival?: ProposalArrival;
   comparisonRevision?: string;
+  designUpdateReturn?: DesignUpdateReadingReturn;
 }
 
 // replaceFollowedProposalAddress keeps a Back or Forward return in the same
@@ -50,7 +56,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // within the already-loaded design or proposal read.
   function navigate(
     next: WorkspaceAddress, content: SelectedChangeContent | null = null,
-    { arrival, comparisonRevision }: WorkspaceNavigationOptions = {},
+    { arrival, comparisonRevision, designUpdateReturn }: WorkspaceNavigationOptions = {},
   ) {
     host.clearAnswerHandoff();
     host.setProposalArrival(arrival);
@@ -66,13 +72,13 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     const sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null;
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
-    if (workspaceURL(next) !== workspaceURL(address)) {
+    if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== undefined) {
       // The live proposal address may omit its revision. Record the exact
       // comparison on that entry without changing which address Back reopens.
       const place = documentReadingPlace(workspaceURL(next));
-      if (comparisonRevision !== undefined || place !== undefined || window.history.state !== null) {
-        window.history.replaceState(comparisonRevision === undefined && place === undefined
-          ? null : { comparisonRevision, documentReadingPlace: place }, "");
+      if (comparisonRevision !== undefined || place !== undefined || designUpdateReturn !== undefined || window.history.state !== null) {
+        window.history.replaceState(comparisonRevision === undefined && place === undefined && designUpdateReturn === undefined
+          ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "");
       }
       window.history.pushState(null, "", workspaceURL(next));
       setDocumentReadingReturn();
@@ -122,7 +128,12 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
       : undefined);
     host.setSelected(null);
     host.clearNavigationErrors();
-    host.resetCompanionSession();
+    const update = typeof state === "object" && state !== null && "designUpdateReturn" in state
+      ? state.designUpdateReturn : undefined;
+    const returnToUpdate = next.kind === "change" && typeof update === "object" && update !== null &&
+      "changeID" in update && update.changeID === next.id && "updateID" in update && typeof update.updateID === "string"
+      ? { changeID: next.id, updateID: update.updateID } : undefined;
+    host.resetCompanionSession(returnToUpdate);
     host.clearWakeMessage();
     host.render();
     host.refresh();

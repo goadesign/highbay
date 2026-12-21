@@ -113,12 +113,12 @@ export function ProposalPreview({
                     <div className="walk-card-actions">
                       <LinkButton
                         variant="text"
-                        aria-label={`Change what happens in ${row.subject}`}
+                        aria-label={`Request a change to ${row.subject}`}
                         aria-expanded={isCorrectionOpen(row.target)}
                         disabled={disabled}
                         onClick={() => onToggleCorrection(row)}
                       >
-                        Change what happens
+                        Request a change
                       </LinkButton>
                       <WorkspaceLink label={`Walk this flow: ${row.subject}`} variant="accent" proposalLink
                         address={walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}

@@ -3970,6 +3970,7 @@ func (c *Client) BuildRefreshStoryRequest(ctx context.Context, v any) (*http.Req
 // body should be restored after having been read.
 // DecodeRefreshStoryResponse may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "not_implemented" (type *goa.ServiceError): http.StatusNotImplemented
 //   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
@@ -4024,6 +4025,20 @@ func DecodeRefreshStoryResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
 			}
 			return nil, NewRefreshStoryUnprocessable(&body)
+		case http.StatusConflict:
+			var (
+				body RefreshStoryConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_story", err)
+			}
+			err = ValidateRefreshStoryConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_story", err)
+			}
+			return nil, NewRefreshStoryConflict(&body)
 		case http.StatusNotImplemented:
 			var (
 				body RefreshStoryNotImplementedResponseBody
@@ -4072,6 +4087,182 @@ func DecodeRefreshStoryResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrDecodingError("highbay", "refresh_story", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "refresh_story", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildRefreshDesignUpdateRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "refresh_design_update"
+// endpoint
+func (c *Client) BuildRefreshDesignUpdateRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+		updateID string
+	)
+	{
+		p, ok := v.(*highbay.RefreshDesignUpdatePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "refresh_design_update", "*highbay.RefreshDesignUpdatePayload", v)
+		}
+		changeID = p.ChangeID
+		updateID = p.UpdateID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/design-updates/%v/refresh", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(updateID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RefreshDesignUpdateHighbayPath(changeID, updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "refresh_design_update", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRefreshDesignUpdateRequest returns an encoder for requests sent to the
+// highbay refresh_design_update server.
+func EncodeRefreshDesignUpdateRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RefreshDesignUpdatePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "refresh_design_update", "*highbay.RefreshDesignUpdatePayload", v)
+		}
+		body := NewRefreshDesignUpdateRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "refresh_design_update", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRefreshDesignUpdateResponse returns a decoder for responses returned
+// by the highbay refresh_design_update endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeRefreshDesignUpdateResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRefreshDesignUpdateResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "refresh_design_update", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RefreshDesignUpdateResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			err = ValidateRefreshDesignUpdateResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_design_update", err)
+			}
+			res := NewRefreshDesignUpdateStoryRefreshOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body RefreshDesignUpdateNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			err = ValidateRefreshDesignUpdateNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_design_update", err)
+			}
+			return nil, NewRefreshDesignUpdateNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body RefreshDesignUpdateConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			err = ValidateRefreshDesignUpdateConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_design_update", err)
+			}
+			return nil, NewRefreshDesignUpdateConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RefreshDesignUpdateUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			err = ValidateRefreshDesignUpdateUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_design_update", err)
+			}
+			return nil, NewRefreshDesignUpdateUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RefreshDesignUpdateUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			err = ValidateRefreshDesignUpdateUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_design_update", err)
+			}
+			return nil, NewRefreshDesignUpdateUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body RefreshDesignUpdateForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			err = ValidateRefreshDesignUpdateForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_design_update", err)
+			}
+			return nil, NewRefreshDesignUpdateForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_design_update", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "refresh_design_update", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -17902,6 +18093,165 @@ func DecodeWriteBaselineLayoutResponse(decoder func(*http.Response) goahttp.Deco
 	}
 }
 
+// BuildSubmitDesignChangeRequestRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "submit_design_change_request" endpoint
+func (c *Client) BuildSubmitDesignChangeRequestRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.SubmitDesignChangeRequestPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "submit_design_change_request", "*highbay.SubmitDesignChangeRequestPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/design-change-requests", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SubmitDesignChangeRequestHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "submit_design_change_request", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSubmitDesignChangeRequestRequest returns an encoder for requests sent
+// to the highbay submit_design_change_request server.
+func EncodeSubmitDesignChangeRequestRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.SubmitDesignChangeRequestPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "submit_design_change_request", "*highbay.SubmitDesignChangeRequestPayload", v)
+		}
+		body := NewSubmitDesignChangeRequestRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "submit_design_change_request", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSubmitDesignChangeRequestResponse returns a decoder for responses
+// returned by the highbay submit_design_change_request endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeSubmitDesignChangeRequestResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeSubmitDesignChangeRequestResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			var (
+				body SubmitDesignChangeRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			err = ValidateSubmitDesignChangeRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_change_request", err)
+			}
+			res := NewSubmitDesignChangeRequestDesignUpdateAccepted(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body SubmitDesignChangeRequestNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			err = ValidateSubmitDesignChangeRequestNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_change_request", err)
+			}
+			return nil, NewSubmitDesignChangeRequestNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body SubmitDesignChangeRequestConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			err = ValidateSubmitDesignChangeRequestConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_change_request", err)
+			}
+			return nil, NewSubmitDesignChangeRequestConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body SubmitDesignChangeRequestUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			err = ValidateSubmitDesignChangeRequestUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_change_request", err)
+			}
+			return nil, NewSubmitDesignChangeRequestUnprocessable(&body)
+		case http.StatusForbidden:
+			var (
+				body SubmitDesignChangeRequestForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			err = ValidateSubmitDesignChangeRequestForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "submit_design_change_request", err)
+			}
+			return nil, NewSubmitDesignChangeRequestForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "submit_design_change_request", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "submit_design_change_request", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSubmitDesignUpdateRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "submit_design_update"
 // endpoint
@@ -19869,6 +20219,15 @@ func unmarshalDesignUpdateResponseBodyToHighbayDesignUpdate(v *DesignUpdateRespo
 		res.Reply = unmarshalDesignAnswerResponseBodyToHighbayDesignAnswer(v.Reply)
 	}
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *highbay.DesignUpdateEditBranchChangeRequest
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditChangeRequestResponseBodyToHighbayDesignUpdateEditChangeRequest(actual)
+		}
+		u := res.Input
+		u.SetChangeRequest((*highbay.DesignUpdateEditBranchChangeRequest)(obj))
+		res.Input = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *highbay.DesignUpdateEditBranchDocumentEdit
@@ -20061,6 +20420,111 @@ func unmarshalDesignAnswerResponseBodyToHighbayDesignAnswer(v *DesignAnswerRespo
 		Answer:       *v.Answer,
 		Selection:    *v.Selection,
 		SeenRevision: *v.SeenRevision,
+	}
+
+	return res
+}
+
+// unmarshalDesignUpdateEditChangeRequestResponseBodyToHighbayDesignUpdateEditChangeRequest
+// builds a value of type *highbay.DesignUpdateEditBranchChangeRequest from a
+// value of type *DesignUpdateEditChangeRequestResponseBody.
+func unmarshalDesignUpdateEditChangeRequestResponseBodyToHighbayDesignUpdateEditChangeRequest(v *DesignUpdateEditChangeRequestResponseBody) *highbay.DesignUpdateEditBranchChangeRequest {
+	res := &highbay.DesignUpdateEditBranchChangeRequest{
+		SubjectTitle: *v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         *v.Text,
+	}
+	res.Subject = unmarshalDesignChangeSubjectResponseBodyToHighbayDesignChangeSubject(v.Subject)
+
+	return res
+}
+
+// unmarshalDesignChangeSubjectResponseBodyToHighbayDesignChangeSubject builds
+// a value of type *highbay.DesignChangeSubject from a value of type
+// *DesignChangeSubjectResponseBody.
+func unmarshalDesignChangeSubjectResponseBodyToHighbayDesignChangeSubject(v *DesignChangeSubjectResponseBody) *highbay.DesignChangeSubject {
+	res := &highbay.DesignChangeSubject{}
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *highbay.DesignChangeScope
+		if actual != nil {
+			obj = unmarshalDesignChangeScopeResponseBodyToHighbayDesignChangeScope(actual)
+		}
+		u := res.Target
+		u.SetScope((*highbay.DesignChangeScope)(obj))
+		res.Target = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *highbay.DesignChangeTargetBranchFlow
+		if actual != nil {
+			obj = unmarshalDesignChangeTargetFlowResponseBodyToHighbayDesignChangeTargetFlow(actual)
+		}
+		u := res.Target
+		u.SetFlow((*highbay.DesignChangeTargetBranchFlow)(obj))
+		res.Target = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *highbay.DesignChangeTargetBranchStep
+		if actual != nil {
+			obj = unmarshalDesignChangeTargetStepResponseBodyToHighbayDesignChangeTargetStep(actual)
+		}
+		u := res.Target
+		u.SetStep((*highbay.DesignChangeTargetBranchStep)(obj))
+		res.Target = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *highbay.DesignChangeTargetBranchExample
+		if actual != nil {
+			obj = unmarshalDesignChangeTargetExampleResponseBodyToHighbayDesignChangeTargetExample(actual)
+		}
+		u := res.Target
+		u.SetExample((*highbay.DesignChangeTargetBranchExample)(obj))
+		res.Target = u
+	}
+
+	return res
+}
+
+// unmarshalDesignChangeScopeResponseBodyToHighbayDesignChangeScope builds a
+// value of type *highbay.DesignChangeScope from a value of type
+// *DesignChangeScopeResponseBody.
+func unmarshalDesignChangeScopeResponseBodyToHighbayDesignChangeScope(v *DesignChangeScopeResponseBody) *highbay.DesignChangeScope {
+	res := &highbay.DesignChangeScope{}
+
+	return res
+}
+
+// unmarshalDesignChangeTargetFlowResponseBodyToHighbayDesignChangeTargetFlow
+// builds a value of type *highbay.DesignChangeTargetBranchFlow from a value of
+// type *DesignChangeTargetFlowResponseBody.
+func unmarshalDesignChangeTargetFlowResponseBodyToHighbayDesignChangeTargetFlow(v *DesignChangeTargetFlowResponseBody) *highbay.DesignChangeTargetBranchFlow {
+	res := &highbay.DesignChangeTargetBranchFlow{
+		FlowKey: *v.FlowKey,
+	}
+
+	return res
+}
+
+// unmarshalDesignChangeTargetStepResponseBodyToHighbayDesignChangeTargetStep
+// builds a value of type *highbay.DesignChangeTargetBranchStep from a value of
+// type *DesignChangeTargetStepResponseBody.
+func unmarshalDesignChangeTargetStepResponseBodyToHighbayDesignChangeTargetStep(v *DesignChangeTargetStepResponseBody) *highbay.DesignChangeTargetBranchStep {
+	res := &highbay.DesignChangeTargetBranchStep{
+		FlowKey: *v.FlowKey,
+		StepKey: *v.StepKey,
+	}
+
+	return res
+}
+
+// unmarshalDesignChangeTargetExampleResponseBodyToHighbayDesignChangeTargetExample
+// builds a value of type *highbay.DesignChangeTargetBranchExample from a value
+// of type *DesignChangeTargetExampleResponseBody.
+func unmarshalDesignChangeTargetExampleResponseBodyToHighbayDesignChangeTargetExample(v *DesignChangeTargetExampleResponseBody) *highbay.DesignChangeTargetBranchExample {
+	res := &highbay.DesignChangeTargetBranchExample{
+		FlowKey:    *v.FlowKey,
+		ExampleKey: *v.ExampleKey,
 	}
 
 	return res
@@ -28617,6 +29081,192 @@ func marshalReportedSkepticRecheckRequestBodyToHighbayReportedSkepticRecheck(v *
 		FindingID:   v.FindingID,
 		Outcome:     highbay.SkepticRecheckOutcome(v.Outcome),
 		Observation: v.Observation,
+	}
+
+	return res
+}
+
+// marshalHighbayDesignChangeSubjectToDesignChangeSubjectRequestBody builds a
+// value of type *DesignChangeSubjectRequestBody from a value of type
+// *highbay.DesignChangeSubject.
+func marshalHighbayDesignChangeSubjectToDesignChangeSubjectRequestBody(v *highbay.DesignChangeSubject) *DesignChangeSubjectRequestBody {
+	res := &DesignChangeSubjectRequestBody{}
+	if v.Target.Kind() != "" {
+		switch string(v.Target.Kind()) {
+		case "scope":
+			actual, _ := v.Target.AsScope()
+			var obj *DesignChangeScopeRequestBody
+			if actual != nil {
+				obj = marshalHighbayDesignChangeScopeToDesignChangeScopeRequestBody(actual)
+			}
+			u := res.Target
+			u.SetScope((*DesignChangeScopeRequestBody)(obj))
+			res.Target = u
+		case "flow":
+			actual, _ := v.Target.AsFlow()
+			var obj *DesignChangeTargetFlowRequestBody
+			if actual != nil {
+				obj = marshalHighbayDesignChangeTargetFlowToDesignChangeTargetFlowRequestBody(actual)
+			}
+			u := res.Target
+			u.SetFlow((*DesignChangeTargetFlowRequestBody)(obj))
+			res.Target = u
+		case "step":
+			actual, _ := v.Target.AsStep()
+			var obj *DesignChangeTargetStepRequestBody
+			if actual != nil {
+				obj = marshalHighbayDesignChangeTargetStepToDesignChangeTargetStepRequestBody(actual)
+			}
+			u := res.Target
+			u.SetStep((*DesignChangeTargetStepRequestBody)(obj))
+			res.Target = u
+		case "example":
+			actual, _ := v.Target.AsExample()
+			var obj *DesignChangeTargetExampleRequestBody
+			if actual != nil {
+				obj = marshalHighbayDesignChangeTargetExampleToDesignChangeTargetExampleRequestBody(actual)
+			}
+			u := res.Target
+			u.SetExample((*DesignChangeTargetExampleRequestBody)(obj))
+			res.Target = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayDesignChangeScopeToDesignChangeScopeRequestBody builds a value
+// of type *DesignChangeScopeRequestBody from a value of type
+// *highbay.DesignChangeScope.
+func marshalHighbayDesignChangeScopeToDesignChangeScopeRequestBody(v *highbay.DesignChangeScope) *DesignChangeScopeRequestBody {
+	res := &DesignChangeScopeRequestBody{}
+
+	return res
+}
+
+// marshalHighbayDesignChangeTargetFlowToDesignChangeTargetFlowRequestBody
+// builds a value of type *DesignChangeTargetFlowRequestBody from a value of
+// type *highbay.DesignChangeTargetBranchFlow.
+func marshalHighbayDesignChangeTargetFlowToDesignChangeTargetFlowRequestBody(v *highbay.DesignChangeTargetBranchFlow) *DesignChangeTargetFlowRequestBody {
+	res := &DesignChangeTargetFlowRequestBody{
+		FlowKey: v.FlowKey,
+	}
+
+	return res
+}
+
+// marshalHighbayDesignChangeTargetStepToDesignChangeTargetStepRequestBody
+// builds a value of type *DesignChangeTargetStepRequestBody from a value of
+// type *highbay.DesignChangeTargetBranchStep.
+func marshalHighbayDesignChangeTargetStepToDesignChangeTargetStepRequestBody(v *highbay.DesignChangeTargetBranchStep) *DesignChangeTargetStepRequestBody {
+	res := &DesignChangeTargetStepRequestBody{
+		FlowKey: v.FlowKey,
+		StepKey: v.StepKey,
+	}
+
+	return res
+}
+
+// marshalHighbayDesignChangeTargetExampleToDesignChangeTargetExampleRequestBody
+// builds a value of type *DesignChangeTargetExampleRequestBody from a value of
+// type *highbay.DesignChangeTargetBranchExample.
+func marshalHighbayDesignChangeTargetExampleToDesignChangeTargetExampleRequestBody(v *highbay.DesignChangeTargetBranchExample) *DesignChangeTargetExampleRequestBody {
+	res := &DesignChangeTargetExampleRequestBody{
+		FlowKey:    v.FlowKey,
+		ExampleKey: v.ExampleKey,
+	}
+
+	return res
+}
+
+// marshalDesignChangeSubjectRequestBodyToHighbayDesignChangeSubject builds a
+// value of type *highbay.DesignChangeSubject from a value of type
+// *DesignChangeSubjectRequestBody.
+func marshalDesignChangeSubjectRequestBodyToHighbayDesignChangeSubject(v *DesignChangeSubjectRequestBody) *highbay.DesignChangeSubject {
+	res := &highbay.DesignChangeSubject{}
+	if v.Target.Kind() != "" {
+		switch string(v.Target.Kind()) {
+		case "scope":
+			actual, _ := v.Target.AsScope()
+			var obj *highbay.DesignChangeScope
+			if actual != nil {
+				obj = marshalDesignChangeScopeRequestBodyToHighbayDesignChangeScope(actual)
+			}
+			u := res.Target
+			u.SetScope((*highbay.DesignChangeScope)(obj))
+			res.Target = u
+		case "flow":
+			actual, _ := v.Target.AsFlow()
+			var obj *highbay.DesignChangeTargetBranchFlow
+			if actual != nil {
+				obj = marshalDesignChangeTargetFlowRequestBodyToHighbayDesignChangeTargetFlow(actual)
+			}
+			u := res.Target
+			u.SetFlow((*highbay.DesignChangeTargetBranchFlow)(obj))
+			res.Target = u
+		case "step":
+			actual, _ := v.Target.AsStep()
+			var obj *highbay.DesignChangeTargetBranchStep
+			if actual != nil {
+				obj = marshalDesignChangeTargetStepRequestBodyToHighbayDesignChangeTargetStep(actual)
+			}
+			u := res.Target
+			u.SetStep((*highbay.DesignChangeTargetBranchStep)(obj))
+			res.Target = u
+		case "example":
+			actual, _ := v.Target.AsExample()
+			var obj *highbay.DesignChangeTargetBranchExample
+			if actual != nil {
+				obj = marshalDesignChangeTargetExampleRequestBodyToHighbayDesignChangeTargetExample(actual)
+			}
+			u := res.Target
+			u.SetExample((*highbay.DesignChangeTargetBranchExample)(obj))
+			res.Target = u
+		}
+	}
+
+	return res
+}
+
+// marshalDesignChangeScopeRequestBodyToHighbayDesignChangeScope builds a value
+// of type *highbay.DesignChangeScope from a value of type
+// *DesignChangeScopeRequestBody.
+func marshalDesignChangeScopeRequestBodyToHighbayDesignChangeScope(v *DesignChangeScopeRequestBody) *highbay.DesignChangeScope {
+	res := &highbay.DesignChangeScope{}
+
+	return res
+}
+
+// marshalDesignChangeTargetFlowRequestBodyToHighbayDesignChangeTargetFlow
+// builds a value of type *highbay.DesignChangeTargetBranchFlow from a value of
+// type *DesignChangeTargetFlowRequestBody.
+func marshalDesignChangeTargetFlowRequestBodyToHighbayDesignChangeTargetFlow(v *DesignChangeTargetFlowRequestBody) *highbay.DesignChangeTargetBranchFlow {
+	res := &highbay.DesignChangeTargetBranchFlow{
+		FlowKey: v.FlowKey,
+	}
+
+	return res
+}
+
+// marshalDesignChangeTargetStepRequestBodyToHighbayDesignChangeTargetStep
+// builds a value of type *highbay.DesignChangeTargetBranchStep from a value of
+// type *DesignChangeTargetStepRequestBody.
+func marshalDesignChangeTargetStepRequestBodyToHighbayDesignChangeTargetStep(v *DesignChangeTargetStepRequestBody) *highbay.DesignChangeTargetBranchStep {
+	res := &highbay.DesignChangeTargetBranchStep{
+		FlowKey: v.FlowKey,
+		StepKey: v.StepKey,
+	}
+
+	return res
+}
+
+// marshalDesignChangeTargetExampleRequestBodyToHighbayDesignChangeTargetExample
+// builds a value of type *highbay.DesignChangeTargetBranchExample from a value
+// of type *DesignChangeTargetExampleRequestBody.
+func marshalDesignChangeTargetExampleRequestBodyToHighbayDesignChangeTargetExample(v *DesignChangeTargetExampleRequestBody) *highbay.DesignChangeTargetBranchExample {
+	res := &highbay.DesignChangeTargetBranchExample{
+		FlowKey:    v.FlowKey,
+		ExampleKey: v.ExampleKey,
 	}
 
 	return res

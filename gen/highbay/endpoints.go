@@ -42,6 +42,7 @@ type Endpoints struct {
 	ReadCheckOutput               goa.Endpoint
 	ListTraces                    goa.Endpoint
 	RefreshStory                  goa.Endpoint
+	RefreshDesignUpdate           goa.Endpoint
 	GetStoryRefresh               goa.Endpoint
 	UpdateDraft                   goa.Endpoint
 	GetTeam                       goa.Endpoint
@@ -139,6 +140,7 @@ type Endpoints struct {
 	GetDesignOverview             goa.Endpoint
 	GetArchitectureOverview       goa.Endpoint
 	ReadDesignDetail              goa.Endpoint
+	SubmitDesignChangeRequest     goa.Endpoint
 	SubmitDesignUpdate            goa.Endpoint
 	OpenDesignDocument            goa.Endpoint
 	CancelDesignUpdate            goa.Endpoint
@@ -189,6 +191,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ReadCheckOutput:               NewReadCheckOutputEndpoint(s),
 		ListTraces:                    NewListTracesEndpoint(s),
 		RefreshStory:                  NewRefreshStoryEndpoint(s),
+		RefreshDesignUpdate:           NewRefreshDesignUpdateEndpoint(s),
 		GetStoryRefresh:               NewGetStoryRefreshEndpoint(s),
 		UpdateDraft:                   NewUpdateDraftEndpoint(s),
 		GetTeam:                       NewGetTeamEndpoint(s),
@@ -286,6 +289,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetDesignOverview:             NewGetDesignOverviewEndpoint(s),
 		GetArchitectureOverview:       NewGetArchitectureOverviewEndpoint(s),
 		ReadDesignDetail:              NewReadDesignDetailEndpoint(s),
+		SubmitDesignChangeRequest:     NewSubmitDesignChangeRequestEndpoint(s),
 		SubmitDesignUpdate:            NewSubmitDesignUpdateEndpoint(s),
 		OpenDesignDocument:            NewOpenDesignDocumentEndpoint(s),
 		CancelDesignUpdate:            NewCancelDesignUpdateEndpoint(s),
@@ -326,6 +330,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ReadCheckOutput = m(e.ReadCheckOutput)
 	e.ListTraces = m(e.ListTraces)
 	e.RefreshStory = m(e.RefreshStory)
+	e.RefreshDesignUpdate = m(e.RefreshDesignUpdate)
 	e.GetStoryRefresh = m(e.GetStoryRefresh)
 	e.UpdateDraft = m(e.UpdateDraft)
 	e.GetTeam = m(e.GetTeam)
@@ -423,6 +428,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetDesignOverview = m(e.GetDesignOverview)
 	e.GetArchitectureOverview = m(e.GetArchitectureOverview)
 	e.ReadDesignDetail = m(e.ReadDesignDetail)
+	e.SubmitDesignChangeRequest = m(e.SubmitDesignChangeRequest)
 	e.SubmitDesignUpdate = m(e.SubmitDesignUpdate)
 	e.OpenDesignDocument = m(e.OpenDesignDocument)
 	e.CancelDesignUpdate = m(e.CancelDesignUpdate)
@@ -666,6 +672,15 @@ func NewListTracesEndpoint(s Service) goa.Endpoint {
 func NewRefreshStoryEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.RefreshStory(ctx)
+	}
+}
+
+// NewRefreshDesignUpdateEndpoint returns an endpoint function that calls the
+// method "refresh_design_update" of service "highbay".
+func NewRefreshDesignUpdateEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RefreshDesignUpdatePayload)
+		return s.RefreshDesignUpdate(ctx, p)
 	}
 }
 
@@ -1523,6 +1538,15 @@ func NewReadDesignDetailEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*DesignEvidenceQuery)
 		return s.ReadDesignDetail(ctx, p)
+	}
+}
+
+// NewSubmitDesignChangeRequestEndpoint returns an endpoint function that calls
+// the method "submit_design_change_request" of service "highbay".
+func NewSubmitDesignChangeRequestEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SubmitDesignChangeRequestPayload)
+		return s.SubmitDesignChangeRequest(ctx, p)
 	}
 }
 

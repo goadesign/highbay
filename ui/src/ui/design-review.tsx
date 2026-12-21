@@ -57,6 +57,7 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
 export interface RowRequestProps {
   words: string;
   help?: string;
+  intent?: "ask" | "request";
   saving: boolean;
   disabled: boolean;
   error: string | null;
@@ -137,14 +138,17 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
 
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
-  words, help = "Sends your note to the Architect. A revised proposal comes back for review.",
-  saving, disabled, error, onWords, onCancel, onSend,
+  words, help,
+  intent, saving, disabled, error, onWords, onCancel, onSend,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = !disabled && !saving && words.trim() !== "";
+  const guidance = intent === "request"
+    ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
+    : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -168,19 +172,19 @@ export function RowRequest({
         }
       }}
     >
-      <label className="row-request-label" htmlFor={fieldID}>Tell the Architect what should change</label>
-      <p className="row-request-help" id={helpID}>
-        {help}
-      </p>
+      <label className="row-request-label" htmlFor={fieldID}>
+        {intent === "ask" ? "What do you want to ask?" : "Tell the Architect what should change"}
+      </label>
+      {guidance === undefined ? null : <p className="row-request-help" id={helpID}>{guidance}</p>}
       <Textarea
         ref={textareaRef}
         id={fieldID}
-        aria-describedby={helpID}
+        aria-describedby={guidance === undefined ? undefined : helpID}
         value={words}
         rows={2}
         maxLength={3000}
         readOnly={saving}
-        placeholder="Describe what should happen instead…"
+        placeholder={intent === "ask" ? undefined : "Describe what should happen instead…"}
         onChange={(event) => onWords(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
@@ -193,7 +197,7 @@ export function RowRequest({
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
         <Button variant="secondary" type="submit" disabled={!canSend}>
-          {saving ? "Sending…" : "Send to Architect"}
+          {saving ? "Sending…" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
         </Button>
         <Button variant="ghost" type="button" disabled={saving} onClick={onCancel}>
           Cancel

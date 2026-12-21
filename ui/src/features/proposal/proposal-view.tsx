@@ -50,6 +50,7 @@ interface ProposalViewProps {
   questionsToAnswer: ReadonlySet<string>;
   deferred: boolean;
   original: React.ReactNode;
+  feedback?: React.ReactNode;
   architectWork?: React.ReactNode;
   architectSummary?: React.ReactNode;
   updateNotice?: React.ReactNode;
@@ -194,7 +195,8 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
+  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
+  questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
@@ -303,8 +305,10 @@ export function ProposalView({
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
-  const readyToWalk = walkFlows.length > 0 &&
-    (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || agreement.admission?.message !== undefined);
+  // A queued edit or request holds Agreement without replacing the evaluated proposal.
+  const onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates";
+  const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
+    onlyEvaluation || onlyPendingUpdates || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -355,6 +359,7 @@ export function ProposalView({
     if (current === null) return undefined;
     return (
       <RowRequest
+        intent="request"
         words={current.words}
         saving={sendingNote}
         disabled={disabled}
@@ -722,13 +727,14 @@ export function ProposalView({
   const decision = <>
     {revision.revision_note === undefined ? null : <p className="proposal-revision-note">{revision.revision_note}</p>}
     {agreementBlock}
+    {feedback}
   </>;
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
   // Show the submitted request among the reading tools when the diagram
   // occupies the other pane. In-progress views already show it in the rail.
-  const walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
+  const showPreview = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
   const studioHeader = (
     <DesignStudioHeader
       title={revision.summary}
@@ -739,18 +745,18 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      actions={!walkHeader && architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
+      actions={!showPreview && architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
         <div className="proposal-header-tools">
           {architectSummary}
-          {!walkHeader && reviewAction === undefined && designUpdatesAction === undefined ? null : (
-            <div className="workspace-actions">{walkHeader ? submittedRequest : null}{reviewAction}{designUpdatesAction}</div>
+          {!showPreview && reviewAction === undefined && designUpdatesAction === undefined ? null : (
+            <div className="workspace-actions">{showPreview ? submittedRequest : null}{reviewAction}{designUpdatesAction}</div>
           )}
         </div>
       )}
     />
   );
 
-  if (readyToWalk && savedReceipt === null && stagedQuestion === undefined) {
+  if (showPreview) {
     return (
       <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
         {studioHeader}
@@ -822,6 +828,7 @@ export function ProposalView({
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}
+          {agreementLeads || receipt !== undefined ? null : feedback}
           {snapshot.flows.length > 0 ? (
             <section className="proposal-section">
               <div className="section-heading">

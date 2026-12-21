@@ -144,6 +144,11 @@ func RefreshStoryHighbayPath() string {
 	return "/workspace/story/refresh"
 }
 
+// RefreshDesignUpdateHighbayPath returns the URL path to the highbay service refresh_design_update HTTP endpoint.
+func RefreshDesignUpdateHighbayPath(changeID string, updateID string) string {
+	return fmt.Sprintf("/changes/%v/design-updates/%v/refresh", changeID, updateID)
+}
+
 // GetStoryRefreshHighbayPath returns the URL path to the highbay service get_story_refresh HTTP endpoint.
 func GetStoryRefreshHighbayPath() string {
 	return "/workspace/story/refresh"
@@ -612,6 +617,11 @@ func SaveDiagramLayoutHighbayPath() string {
 // WriteBaselineLayoutHighbayPath returns the URL path to the highbay service write_baseline_layout HTTP endpoint.
 func WriteBaselineLayoutHighbayPath() string {
 	return "/studio/layout/write"
+}
+
+// SubmitDesignChangeRequestHighbayPath returns the URL path to the highbay service submit_design_change_request HTTP endpoint.
+func SubmitDesignChangeRequestHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/design-change-requests", changeID)
 }
 
 // SubmitDesignUpdateHighbayPath returns the URL path to the highbay service submit_design_update HTTP endpoint.

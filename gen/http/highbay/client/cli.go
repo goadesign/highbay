@@ -637,6 +637,61 @@ func BuildListTracesPayload(highbayListTracesStatus string, highbayListTracesLim
 	return v, nil
 }
 
+// BuildRefreshDesignUpdatePayload builds the payload for the highbay
+// refresh_design_update endpoint from CLI flags.
+func BuildRefreshDesignUpdatePayload(highbayRefreshDesignUpdateBody *string, highbayRefreshDesignUpdateChangeID *string, highbayRefreshDesignUpdateUpdateID *string) (*highbay.RefreshDesignUpdatePayload, error) {
+	var err error
+	var body RefreshDesignUpdateRequestBody
+	{
+		if highbayRefreshDesignUpdateBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRefreshDesignUpdateBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"request_revision\": \"s\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayRefreshDesignUpdateChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRefreshDesignUpdateChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayRefreshDesignUpdateUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayRefreshDesignUpdateUpdateID
+		if utf8.RuneCountInString(updateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("update_id", updateID, utf8.RuneCountInString(updateID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RefreshDesignUpdatePayload{
+		RequestRevision: body.RequestRevision,
+	}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+
+	return v, nil
+}
+
 // BuildSendTeamMessagePayload builds the payload for the highbay
 // send_team_message endpoint from CLI flags.
 func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.SendTeamMessagePayload, error) {
@@ -4045,6 +4100,68 @@ func BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBody *string) (*highb
 		ViewKey:        body.ViewKey,
 		ViewLayoutJSON: body.ViewLayoutJSON,
 	}
+
+	return v, nil
+}
+
+// BuildSubmitDesignChangeRequestPayload builds the payload for the highbay
+// submit_design_change_request endpoint from CLI flags.
+func BuildSubmitDesignChangeRequestPayload(highbaySubmitDesignChangeRequestBody *string, highbaySubmitDesignChangeRequestChangeID *string) (*highbay.SubmitDesignChangeRequestPayload, error) {
+	var err error
+	var body SubmitDesignChangeRequestRequestBody
+	{
+		if highbaySubmitDesignChangeRequestBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbaySubmitDesignChangeRequestBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"idempotency_key\": \"t9j\",\n      \"request_revision\": \"4e0cc2bd4236034591455b9892d8b0c13aa8dd525cb6715a552d37f50a6c47de\",\n      \"subject\": {\n         \"target\": {\n            \"example_key\": \"r\",\n            \"flow_key\": \"0\",\n            \"kind\": \"example\"\n         }\n      },\n      \"text\": \"fs7\"\n   }'")
+		}
+		if body.Subject == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if body.Subject != nil {
+			if err2 := validateDesignChangeSubjectRequestBody(body.Subject, "body.subject"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", body.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(body.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 3500, false))
+		}
+		if utf8.RuneCountInString(body.IdempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", body.IdempotencyKey, utf8.RuneCountInString(body.IdempotencyKey), 1, true))
+		}
+		if utf8.RuneCountInString(body.IdempotencyKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", body.IdempotencyKey, utf8.RuneCountInString(body.IdempotencyKey), 128, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbaySubmitDesignChangeRequestChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbaySubmitDesignChangeRequestChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SubmitDesignChangeRequestPayload{
+		RequestRevision: body.RequestRevision,
+		Text:            body.Text,
+		IdempotencyKey:  body.IdempotencyKey,
+	}
+	if body.Subject != nil {
+		v.Subject = marshalDesignChangeSubjectRequestBodyToHighbayDesignChangeSubject(body.Subject)
+	}
+	v.ChangeID = changeID
 
 	return v, nil
 }

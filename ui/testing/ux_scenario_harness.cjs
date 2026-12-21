@@ -7551,6 +7551,30 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       }
       if (visit === "live application") {
         await evaluate(tab, `${dialog}.querySelector("button[aria-label='Close Unsent change']").click()`);
+        const overview = `Array.from(document.querySelectorAll('nav[aria-label="Design studio"] a'))
+          .find(link => link.textContent.trim() === "Overview")`;
+        const overviewURL = await evaluate(tab, `${overview}?.href`);
+        if (!overviewURL) throw new Error("answer-receipt: the proposal header has no Overview link");
+        await evaluate(tab, `${overview}.click()`);
+        const reviewUpdated = 'document.querySelector(".proposal-version-notice button")';
+        const previous = await until(tab, `location.href === ${JSON.stringify(overviewURL)} &&
+          !document.querySelector(".answer-receipt, .proposal-feedback button") &&
+          ${reviewUpdated}?.textContent === "Review updated proposal"`);
+        if (previous.timed_out) {
+          throw new Error("answer-receipt: Overview must preserve the earlier design without offering feedback on it");
+        }
+        await evaluate(tab, `${reviewUpdated}.click()`);
+        const earlier = new URL(overviewURL).searchParams;
+        const current = await until(tab, `(() => {
+          const address = new URLSearchParams(location.search);
+          const actions = Array.from(document.querySelectorAll(".proposal-feedback button:not(:disabled)"),
+            button => button.textContent.trim());
+          return address.get("change") === ${JSON.stringify(earlier.get("change"))} &&
+            address.has("revision") && address.get("revision") !== ${JSON.stringify(earlier.get("revision"))} &&
+            !address.has("answer-update") && !document.querySelector(".answer-receipt") &&
+            actions.includes("Ask the Architect") && actions.includes("Request a change");
+        })()`);
+        if (current.timed_out) throw new Error("answer-receipt: Review updated proposal did not reopen current feedback");
       }
     }
     await evaluate(tab, `${dialog}.querySelector(".highbay-modal-footer button").click()`);
