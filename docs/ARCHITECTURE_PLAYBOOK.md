@@ -350,11 +350,23 @@ normally removes the copy (`selfexe.Release`); a server start removes the
 copies left by processes that crashed or were killed. Both remove a copy only
 while no process holds its lock, under a lock on the copies folder. Test
 checks and live targets never start the build again, so they hold no lock:
-removing a copy does not stop a program already running from it. An update
-replaces the installed path, never a copy; the server that becomes the new
-build drops its hold at that exec, and the new build's start removes the old
-copy unless a verification run still holds it. The server's build identity
-is the digest of the build it runs.
+removing a copy does not stop a program already running from it.
+
+An update replaces the installed path, never a copy. The server then binds
+the file the installer checked (`selfexe.Bind`): on Linux it keeps that file
+open and starts it through `/proc/self/fd`, and on macOS it makes a new
+private copy from it. That bound file must report the release's version, runs
+the release's setup and becomes the new server, so another install that
+moves or replaces the installed path meanwhile changes none of them. Every
+process the bound file starts learns the installed path from Highbay (on
+macOS from the copy's lock, on Linux from the `HIGHBAY_INSTALLED_PATH`
+variable), so setup registers, and the next update replaces, the installed
+path rather than a copy or a moved file. When the bound file reports another
+version or its setup fails, the update is refused and the old server keeps
+serving. The server that becomes the new build drops its hold on its old copy
+at that exec, and the new build's start removes the old copy unless a
+verification run still holds it. The server's build identity is the digest
+of the build it runs.
 
 Bare `highbay` opens a fresh link after handing over the shell's model settings.
 `highbay --print-link` prints the link and expiry instead. In `open_views`, the

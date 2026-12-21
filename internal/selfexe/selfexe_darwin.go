@@ -3,6 +3,7 @@
 package selfexe
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -31,6 +32,21 @@ type (
 		// installed is the path the copy was made from, which a self-update
 		// replaces.
 		installed string
+	}
+
+	// Image is a highbay executable bound as the file it was opened from
+	// held: a private copy, made from that file, in a new copy folder of the
+	// project's copies folder, whose lock the Image holds with LOCK_SH from
+	// Bind to Close. Whatever the installed path holds later, every process
+	// the Image starts runs that copy and holds its lock.
+	Image struct {
+		// installed is the path the executable was installed at, which the
+		// copy's lock records for the processes the Image starts.
+		installed string
+		// dir is the copies folder, and name the copy folder in it.
+		dir, name string
+		// lock is the copy folder's lock file, opened close-on-exec.
+		lock *os.File
 	}
 )
 
@@ -61,16 +77,21 @@ var (
 // program name, with env plus the variable that names its lock, through
 // replace, which acts as syscall.Exec.
 //
-// Under an exclusive lock on dir, Pin first removes every copy folder that
-// no process holds, then creates a new folder and locks it, so cleanup never
-// sees a folder that a live process is still creating. Pin then clones the
-// installed file from the descriptor it opened, or copies its bytes when the
-// volume cannot clone. Whatever file it opened is exactly the build that
-// serves, even when an install replaces the path meanwhile. A failed copy or
-// replacement removes the new folder.
+// Pin binds the file it opened at the installed path (Bind), so exactly that
+// build serves, even when an install replaces the path meanwhile, and then
+// becomes it (Image.Become). A failed copy or replacement removes the new
+// folder. When this process already runs a private copy (Adopt found one),
+// as the server an update became does, Pin only removes the copies no
+// process holds, the replaced server's among them, and returns nil.
 func Pin(
 	dir string, args, env []string, replace func(program string, argv, env []string) error,
-) (err error) {
+) error {
+	releasing.Lock()
+	held := adopted
+	releasing.Unlock()
+	if held != nil {
+		return removeUnheldCopies(dir)
+	}
 	installed, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("locate the highbay executable: %w", err)
@@ -79,40 +100,71 @@ func Pin(
 	if err != nil {
 		return fmt.Errorf("read the highbay executable %s: %w", installed, err)
 	}
-	defer func() { err = errors.Join(err, source.Close()) }()
-	root, err := openCopies(dir)
+	image, err := Bind(dir, installed, source)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	name, lock, err := createCopy(root, installed)
-	if err != nil {
-		return err
+	return errors.Join(image.Become(args, env, replace), image.Close())
+}
+
+// Bind binds file, an executable a caller opened, as the build every process
+// the returned Image starts runs, and installed as the path that build was
+// installed at. dir is the folder of copies inside the project's private
+// state folder. Bind takes file over and closes it.
+//
+// Under an exclusive lock on dir, Bind first removes every copy folder that
+// no process holds, then creates a new folder and locks it, so cleanup never
+// sees a folder that a live process is still creating. It then clones file
+// into the folder, or copies its bytes when the volume cannot clone, reading
+// only the open file, never a path. A failed copy removes the new folder.
+func Bind(dir, installed string, file *os.File) (*Image, error) {
+	image, err := bindCopy(dir, installed, file)
+	if err := errors.Join(err, file.Close()); err != nil {
+		if image != nil {
+			err = errors.Join(err, image.Close())
+		}
+		return nil, err
 	}
-	// fail removes the new folder before it releases the folder's lock, so
-	// no other process can claim the folder in between.
-	fail := func(cause error) error {
-		return errors.Join(cause, root.RemoveAll(name), lock.Close())
-	}
-	if err := copyExecutable(source, root, name); err != nil {
-		return fail(err)
-	}
+	return image, nil
+}
+
+// Command returns a command that runs args with the Image's private copy, in
+// env, which must hold the command's whole environment. The command inherits
+// the copy's lock, which the variable Command adds to env names, so the copy
+// stays while it runs, and its Installed reports the installed path. Add no
+// ExtraFiles to it, and keep the Image open until the command ends.
+func (i *Image) Command(ctx context.Context, env []string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, i.program(), args...)
+	cmd.ExtraFiles = []*os.File{i.lock}
+	cmd.Env = withVariable(env, copyVariable, "3")
+	return cmd
+}
+
+// Become replaces this process with the Image's private copy running args,
+// which follow the program name, in env plus the variable that names the
+// copy's lock, through replace, which acts as syscall.Exec. The process it
+// becomes holds the lock from then on (Adopt). Become returns only when
+// replace failed; the caller then closes the Image.
+func (i *Image) Become(args, env []string, replace func(program string, argv, env []string) error) error {
 	// Fd puts the descriptor in blocking mode, as a process that inherits it
 	// expects; clearing close-on-exec is what passes it on.
-	fd := lock.Fd()
+	fd := i.lock.Fd()
 	if _, err := unix.FcntlInt(fd, unix.F_SETFD, 0); err != nil {
-		return fail(fmt.Errorf("pass the executable copy's lock on: %w", err))
+		return fmt.Errorf("pass the executable copy's lock on: %w", err)
 	}
-	program := filepath.Join(dir, name, executableName)
-	next := []string{copyVariable + "=" + strconv.FormatUint(uint64(fd), 10)}
-	for _, entry := range env {
-		if !strings.HasPrefix(entry, copyVariable+"=") {
-			next = append(next, entry)
-		}
-	}
-	// replace returns only when this process was not replaced.
-	err = replace(program, append([]string{program}, args...), next)
-	return fail(fmt.Errorf("start the project server from its private copy %s: %w", program, err))
+	program := i.program()
+	err := replace(program, append([]string{program}, args...),
+		withVariable(env, copyVariable, strconv.FormatUint(uint64(fd), 10)))
+	// Reached only when this process was not replaced.
+	syscall.CloseOnExec(int(fd))
+	return fmt.Errorf("start highbay from its private copy %s: %w", program, err)
+}
+
+// Close gives the Image up: it releases the copy's lock and removes the copy
+// unless a process the Image started still holds it. It runs once, when the
+// Image will start nothing more.
+func (i *Image) Close() error {
+	return releaseCopy(i.dir, i.name, i.lock)
 }
 
 // Adopt finds the private copy this process runs, when Pin or a parent's
@@ -156,7 +208,7 @@ func Adopt() (bool, error) {
 // ended otherwise. It runs once, as the process ends. A copy another process
 // already removed, and a copies folder a reset already removed, are not
 // errors.
-func Release() (err error) {
+func Release() error {
 	releasing.Lock()
 	held := adopted
 	adopted = nil
@@ -164,30 +216,12 @@ func Release() (err error) {
 	if held == nil {
 		return nil
 	}
-	// This process's own hold refuses every claim, its own included, until
-	// it closes.
-	if err := held.lock.Close(); err != nil {
-		return fmt.Errorf("release the executable copy: %w", err)
-	}
 	exe, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("locate the highbay executable: %w", err)
+		return errors.Join(fmt.Errorf("locate the highbay executable: %w", err), held.lock.Close())
 	}
 	folder := filepath.Dir(exe)
-	root, err := openExistingCopies(filepath.Dir(folder))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	guard, err := lockCopies(root)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, guard.Close()) }()
-	return removeFreeCopy(root, filepath.Base(folder))
+	return releaseCopy(filepath.Dir(folder), filepath.Base(folder), held.lock)
 }
 
 // Installed returns the path this process's build was installed at, which a
@@ -232,6 +266,77 @@ func runningPath() (string, error) {
 		return "", fmt.Errorf("locate the highbay executable: %w", err)
 	}
 	return exe, nil
+}
+
+// bindCopy makes the Image's private copy of file in a new copy folder of
+// dir, as Bind describes.
+func bindCopy(dir, installed string, file *os.File) (_ *Image, err error) {
+	root, err := openCopies(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	name, lock, err := createCopy(root, installed)
+	if err != nil {
+		return nil, err
+	}
+	if err := copyExecutable(file, root, name); err != nil {
+		// The folder goes before its lock, so no other process can remove
+		// it first.
+		return nil, errors.Join(err, root.RemoveAll(name), lock.Close())
+	}
+	return &Image{installed: installed, dir: dir, name: name, lock: lock}, nil
+}
+
+// releaseCopy closes lock, the lock of the copy folder name in dir, and then
+// removes that folder unless another process holds its lock. A copy another
+// process already removed, and a copies folder a reset already removed, are
+// not errors.
+func releaseCopy(dir, name string, lock *os.File) (err error) {
+	// This process's own hold refuses every claim, its own included, until
+	// it closes.
+	if err := lock.Close(); err != nil {
+		return fmt.Errorf("release the executable copy: %w", err)
+	}
+	root, err := openExistingCopies(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	guard, err := lockCopies(root)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, guard.Close()) }()
+	return removeFreeCopy(root, name)
+}
+
+// removeUnheldCopies removes, under the exclusive lock on dir, every copy
+// folder in dir that no process holds. A copies folder a reset removed is
+// not an error.
+func removeUnheldCopies(dir string) (err error) {
+	root, err := openExistingCopies(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	guard, err := lockCopies(root)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, guard.Close()) }()
+	return removeFreeCopies(root)
+}
+
+// program is the path of the Image's private copy.
+func (i *Image) program() string {
+	return filepath.Join(i.dir, i.name, executableName)
 }
 
 // openCopies creates dir when it is missing and opens it. It refuses a link

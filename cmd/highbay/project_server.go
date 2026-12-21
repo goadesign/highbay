@@ -62,15 +62,17 @@ type projectRuntime struct {
 	// []string holds the login environment for herdr-core and the agents it runs.
 	teamDependencies func(context.Context, []string) (project.TeamDependencies, error)
 	// updates binds how the server reports its version and installs a newer
-	// release over installed, the path its build was installed at; serve adds
-	// the step that replaces the server. Nil serves a development build that
-	// installs nothing.
-	updates func(installed string) (project.UpdateDependencies, error)
+	// release over installed, the path its build was installed at, binding
+	// what it installed in copies, the project's executable copies folder;
+	// replace receives an accepted update's replacement. Nil serves a
+	// development build that installs nothing.
+	updates func(installed, copies string, replace func(*serverReplacement)) (project.UpdateDependencies, error)
 	// replaceProcess replaces this process with the program at its first
 	// argument, as syscall.Exec does. It returns only when that failed.
 	replaceProcess func(program string, argv, env []string) error
 	// pinExecutable runs the server from a private copy of its executable in
-	// dir as selfexe.Pin does, and returns nil when it serves as it is.
+	// dir as selfexe.Pin does, and returns nil when it serves as it is or
+	// already runs a private copy.
 	pinExecutable func(dir string, args, env []string) error
 	// evalBuildCacheDir optionally overrides the operator-private Go build cache
 	// for local evaluator commands and project servers in test runtimes.
@@ -496,8 +498,6 @@ func (runtime projectRuntime) serve(stateDir string) (err error) {
 	if err != nil {
 		return err
 	}
-	// A server that does not become the next build releases its copy as it ends.
-	defer func() { err = errors.Join(err, selfexe.Release()) }()
 	handoff, _, err := takeServerHandoff()
 	if err != nil {
 		return err
@@ -508,7 +508,7 @@ func (runtime projectRuntime) serve(stateDir string) (err error) {
 	}
 	if err != nil {
 		// The shutdown failed: end as a stopped server, on the old build.
-		return errors.Join(err, replacement.release())
+		return errors.Join(err, replacement.giveUp())
 	}
 	return replacement.become(stateDir, runtime.replaceProcess)
 }
@@ -567,15 +567,15 @@ func (runtime projectRuntime) serveUntilStopped(
 	// pending is set once, by an accepted update, before it starts the stop.
 	var pending atomic.Pointer[serverReplacement]
 	if runtime.updates != nil {
-		updates, err := runtime.updates(installed)
-		if err != nil {
-			return nil, err
-		}
-		updates.Replace = func(next string, release func() error) {
+		updates, err := runtime.updates(installed, state.ExecutablesDir(), func(next *serverReplacement) {
 			// The next server starts with the environment this one started
 			// with, so it finds the same programs and settings.
-			pending.Store(&serverReplacement{next: next, release: release, env: herdrEnv})
+			next.env = herdrEnv
+			pending.Store(next)
 			stop()
+		})
+		if err != nil {
+			return nil, err
 		}
 		management.BindUpdates(updates)
 	}

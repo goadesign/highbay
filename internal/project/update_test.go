@@ -29,10 +29,13 @@ type fakeUpdates struct {
 	installErr, prepareErr error
 	// calls records the steps in order.
 	calls []string
-	// released counts releases of the installer's lock.
-	released int
-	// replaced is the executable Replace received.
-	replaced string
+}
+
+// fakeRelease stands in for a release the installer installed, recording
+// what the server did with it in its fakeUpdates' calls.
+type fakeRelease struct {
+	// updates is the stand-in that installed it.
+	updates *fakeUpdates
 }
 
 // bind gives server the stand-ins, reporting version.
@@ -44,22 +47,31 @@ func (f *fakeUpdates) bind(server *Server, version string) {
 			return f.latest, f.latestErr
 		},
 		CanAutoUpdate: func() (bool, string) { return f.manual == "", f.manual },
-		Install: func(_ context.Context, version string) (string, func() error, error) {
+		Install: func(_ context.Context, version string) (InstalledRelease, error) {
 			f.calls = append(f.calls, "install "+version)
 			if f.installErr != nil {
-				return "", nil, f.installErr
+				return nil, f.installErr
 			}
-			return "/opt/highbay/bin/highbay", func() error { f.released++; return nil }, nil
-		},
-		Prepare: func(_ context.Context, next string) error {
-			f.calls = append(f.calls, "prepare "+next)
-			return f.prepareErr
-		},
-		Replace: func(next string, _ func() error) {
-			f.calls = append(f.calls, "replace")
-			f.replaced = next
+			return fakeRelease{updates: f}, nil
 		},
 	})
+}
+
+// Prepare records the setup and fails it as the stand-in says.
+func (r fakeRelease) Prepare(context.Context) error {
+	r.updates.calls = append(r.updates.calls, "prepare")
+	return r.updates.prepareErr
+}
+
+// Replace records the replacement.
+func (r fakeRelease) Replace() {
+	r.updates.calls = append(r.updates.calls, "replace")
+}
+
+// Close records that the server gave the release up.
+func (r fakeRelease) Close() error {
+	r.updates.calls = append(r.updates.calls, "close")
+	return nil
 }
 
 // callerOf returns a context for one kind of caller of the project's owner.
@@ -181,9 +193,8 @@ func TestApplyUpdate(t *testing.T) {
 			result, err := apply(t, updates, "v0.5.0", "v0.5.1", kind)
 			require.NoError(t, err)
 			assert.Equal(t, &genproject.ApplyUpdateResult{Status: "restarting", Version: "v0.5.1"}, result)
-			assert.Equal(t, []string{"install 0.5.1", "prepare /opt/highbay/bin/highbay", "replace"}, updates.calls)
-			assert.Equal(t, "/opt/highbay/bin/highbay", updates.replaced)
-			assert.Zero(t, updates.released, "the installer's lock is kept for the replacement")
+			assert.Equal(t, []string{"install 0.5.1", "prepare", "replace"}, updates.calls,
+				"the release is kept, with the installer's lock, for the replacement")
 		})
 	}
 
@@ -215,7 +226,6 @@ func TestApplyUpdate(t *testing.T) {
 		version  string
 		want     string
 		calls    []string
-		released int
 		says     string
 	}{
 		{name: "a version that is not three numbers", version: "latest", want: "unprocessable", says: "three numbers"},
@@ -242,7 +252,7 @@ func TestApplyUpdate(t *testing.T) {
 		{
 			name:    "the new build's setup fails",
 			updates: fakeUpdates{prepareErr: errors.New("/private-path up --yes did not finish")},
-			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare /opt/highbay/bin/highbay"}, released: 1, says: "highbay up",
+			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"}, says: "highbay up",
 		},
 	} {
 		t.Run("refused: "+refused.name, func(t *testing.T) {
@@ -251,9 +261,7 @@ func TestApplyUpdate(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), refused.says)
 			assert.NotContains(t, err.Error(), "private-path", "a dependency's own text stays out of the refusal")
-			assert.Equal(t, refused.calls, refused.updates.calls)
-			assert.Equal(t, refused.released, refused.updates.released)
-			assert.Empty(t, refused.updates.replaced, "a refused update does not replace the server")
+			assert.Equal(t, refused.calls, refused.updates.calls, "a refused update gives the release up and does not replace the server")
 		})
 	}
 

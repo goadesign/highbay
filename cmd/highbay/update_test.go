@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -180,7 +181,12 @@ func TestUpdateUsesInstalledExecutableForSetup(t *testing.T) {
 	next := filepath.Join(t.TempDir(), "highbay")
 	script := "#!/bin/sh\nprintf '%s no_start=%s\\n' \"$*\" \"$HIGHBAY_NO_START\"\n"
 	require.NoError(t, os.WriteFile(next, []byte(script), 0o755))
+	installed := func(ctx context.Context, env []string, args ...string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, next, args...)
+		cmd.Env = env
+		return cmd
+	}
 	var out bytes.Buffer
-	require.NoError(t, setupUpdatedHighbay(t.Context(), next, cliUpdateTimeout, &out))
+	require.NoError(t, setupUpdatedHighbay(t.Context(), installed, cliUpdateTimeout, &out))
 	assert.Equal(t, "up --yes no_start=1\nsetup -global no_start=1\n", out.String())
 }

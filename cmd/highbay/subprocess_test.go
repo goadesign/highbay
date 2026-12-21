@@ -159,6 +159,12 @@ func serveOptions(environ []string, directory ...string) (controlplane.Options, 
 
 // TestMain lets the test executable serve a project and run the real supervised helpers without a second binary.
 func TestMain(m *testing.M) {
+	if os.Getenv(releaseStage) != "" && len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "version", "up", "setup", "serve":
+			os.Exit(runReleaseCommand(os.Args[1], os.Args[2:]))
+		}
+	}
 	if len(os.Args) > 1 {
 		var runHelper func([]string) error
 		switch os.Args[1] {
@@ -205,7 +211,10 @@ func TestMain(m *testing.M) {
 				runHelper = runLiveModelPipelineSuite
 			}
 		case "verify-run":
-			runHelper = runVerifyRun
+			// A supervisor holds the server's copy as a production one does.
+			runHelper = func(args []string) error {
+				return runWithRuntime(append([]string{"verify-run"}, args...), io.Discard, testProjectRuntime())
+			}
 		case "check-run":
 			runHelper = testProjectRuntime().runCheckRun
 		}

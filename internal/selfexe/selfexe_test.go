@@ -1,7 +1,8 @@
 // This file proves, with real processes, that a server and a supervisor it
 // starts keep running the build they started with while an install replaces
-// the server's executable. On macOS it also proves which copies a later
-// server's cleanup keeps and removes.
+// the server's executable, and that the processes an Image starts run the
+// file it bound whatever later happens to the installed path. On macOS it
+// also proves which copies a later server's cleanup keeps and removes.
 package selfexe
 
 import (
@@ -44,6 +45,8 @@ type (
 		// without Pass would inherit the copy's lock: it is true when the
 		// lock descriptor lacks close-on-exec.
 		LockInherited bool `json:"lock_inherited"`
+		// Pinned is what Adopt reported.
+		Pinned bool `json:"pinned"`
 		// Error is why the role failed, when it did.
 		Error string `json:"error,omitempty"`
 	}
@@ -66,9 +69,40 @@ const (
 	// reportsVariable names the folder where a supervisor waits for its go
 	// file and writes its child's report.
 	reportsVariable = "SELFEXE_TEST_REPORTS"
+	// installedTestVariable names the installed executable a binder role
+	// binds.
+	installedTestVariable = "SELFEXE_TEST_INSTALLED"
 	// processWait bounds each wait for a role process.
 	processWait = time.Minute
 )
+
+// pathChanges are the ways an install changes the installed path after an
+// update bound the executable there: one moves the bound file aside and
+// writes another build at the path, and one unlinks it. Linux names a running
+// file by the path it has now, so os.Executable names the moved file but
+// still names the installed path once the file was unlinked: each case proves
+// on its own that the installed path comes from the Image.
+var pathChanges = []struct {
+	name   string
+	change func(t *testing.T, installed string)
+	// running is the path os.Executable names on Linux in a process that runs
+	// the bound file after the change.
+	running func(installed string) string
+}{
+	{
+		name: "moved aside",
+		change: func(t *testing.T, installed string) {
+			require.NoError(t, os.Rename(installed, installed+".old"))
+			require.NoError(t, os.WriteFile(installed, []byte("another build"), 0o755))
+		},
+		running: func(installed string) string { return installed + ".old" },
+	},
+	{
+		name:    "unlinked",
+		change:  func(t *testing.T, installed string) { require.NoError(t, os.Remove(installed)) },
+		running: func(installed string) string { return installed },
+	},
+}
 
 // TestMain runs the role a process test started this binary for, and the
 // tests otherwise.
@@ -82,6 +116,10 @@ func TestMain(m *testing.M) {
 		os.Exit(runSupervisorRole())
 	case "child":
 		os.Exit(runChildRole())
+	case "binder":
+		os.Exit(runBinderRole())
+	case "bound":
+		os.Exit(runBoundRole())
 	default:
 		fmt.Fprintf(os.Stderr, "unknown role %q\n", role)
 		os.Exit(2)
@@ -152,6 +190,89 @@ func TestServerAndSupervisorKeepTheirBuild(t *testing.T) {
 	assert.Equal(t, first.Executable, child.Executable, "the child did not run the server's copy")
 	// The supervisor, the copy's last holder, removes it as it ends.
 	waitRemoved(t, held)
+}
+
+// TestImageCommandRunsTheFileItBound binds an installed executable, as an
+// update binds the release it checked, and then changes the installed path
+// before the Image starts a command, as another install can. The command runs
+// the bound build and reports the installed path, not the path of the file it
+// runs. On macOS the copy stays while the command runs and goes when the
+// Image closes. Each command starts a copy of this test binary.
+func TestImageCommandRunsTheFileItBound(t *testing.T) {
+	for _, change := range pathChanges {
+		t.Run(change.name, func(t *testing.T) {
+			dir := t.TempDir()
+			installed := filepath.Join(dir, "bin", "highbay")
+			require.NoError(t, os.Mkdir(filepath.Dir(installed), 0o700))
+			copyTestBinary(t, installed)
+			original := fileDigest(t, installed)
+			copies := filepath.Join(dir, "executables")
+			file, err := os.Open(installed)
+			require.NoError(t, err)
+			image, err := Bind(copies, installed, file)
+			require.NoError(t, err)
+			change.change(t, installed)
+
+			cmd := image.Command(t.Context(), append(withRole(os.Environ(), "bound"), copiesVariable+"="+copies))
+			cmd.Stderr = os.Stderr
+			out, err := cmd.Output()
+			require.NoError(t, err)
+			var report processReport
+			require.NoError(t, json.Unmarshal(out, &report))
+			require.Empty(t, report.Error)
+			assert.Equal(t, original, report.Digest, "the command ran what the installed path holds now")
+			assert.Equal(t, installed, report.Installed, "the command learned another installed path")
+			assert.Equal(t, runtime.GOOS == "darwin", report.Pinned)
+			if runtime.GOOS != "darwin" {
+				assert.Equal(t, change.running(installed), report.Executable)
+				require.NoError(t, image.Close())
+				return
+			}
+			held := filepath.Dir(report.Executable)
+			assert.True(t, sameFile(t, copies, filepath.Dir(held)), "the command runs %s, not a copy in %s", report.Executable, copies)
+			assert.DirExists(t, held, "the command removed the copy the Image holds")
+			require.NoError(t, image.Close())
+			assert.NoDirExists(t, held, "closing the Image kept a copy no process holds")
+		})
+	}
+}
+
+// TestImageBecomeRunsTheFileItBound follows a server that an update replaces
+// with the release it checked: the server binds the installed executable, the
+// installed path changes, and the server becomes the Image. The process it
+// becomes runs the bound build and reports the installed path. On macOS the
+// server ran from its own copy, which the process it became removes as it
+// pins, and that process removes its own copy as it releases it.
+func TestImageBecomeRunsTheFileItBound(t *testing.T) {
+	for _, change := range pathChanges {
+		t.Run(change.name, func(t *testing.T) {
+			dir := t.TempDir()
+			installed := filepath.Join(dir, "bin", "highbay")
+			require.NoError(t, os.Mkdir(filepath.Dir(installed), 0o700))
+			copyTestBinary(t, installed)
+			original := fileDigest(t, installed)
+			copies := filepath.Join(dir, "executables")
+			server := startRole(t, os.Args[0], "binder", copiesVariable+"="+copies, installedTestVariable+"="+installed)
+			replaced := server.read(t, "the executable it runs")
+			change.change(t, installed)
+
+			var report processReport
+			require.NoError(t, json.Unmarshal([]byte(server.send(t, "become")), &report))
+			require.Empty(t, report.Error)
+			assert.Equal(t, original, report.Digest, "the server became what the installed path holds now")
+			assert.Equal(t, installed, report.Installed, "the server learned another installed path")
+			assert.Equal(t, runtime.GOOS == "darwin", report.Pinned)
+			server.stop(t)
+			if runtime.GOOS != "darwin" {
+				assert.Equal(t, change.running(installed), report.Executable)
+				return
+			}
+			assert.True(t, sameFile(t, copies, filepath.Dir(filepath.Dir(replaced))), "the replaced server ran %s, not a copy", replaced)
+			assert.NotEqual(t, filepath.Dir(replaced), filepath.Dir(report.Executable))
+			assert.NoDirExists(t, filepath.Dir(replaced), "the server an update became kept the replaced server's copy")
+			assert.NoDirExists(t, filepath.Dir(report.Executable), "the server kept its copy after releasing it")
+		})
+	}
 }
 
 // runServerRole serves as a project server does: it runs from its private
@@ -253,6 +374,66 @@ func runSupervisorRole() int {
 	return 0
 }
 
+// runBinderRole serves as a project server that an update replaces: on macOS
+// it runs from its own copy. It binds the installed executable the test
+// names, as an update binds the release it checked, and writes the path of
+// the executable it runs. When the test sends "become", after it changed the
+// installed path, it becomes the Image as a bound role.
+func runBinderRole() int {
+	copies := os.Getenv(copiesVariable)
+	pinned, err := Adopt()
+	if err != nil {
+		return roleFailed(err)
+	}
+	if !pinned {
+		if err := Pin(copies, nil, os.Environ(), syscall.Exec); err != nil {
+			return roleFailed(err)
+		}
+	}
+	running, err := os.Executable()
+	if err != nil {
+		return roleFailed(err)
+	}
+	installed := os.Getenv(installedTestVariable)
+	file, err := os.Open(installed)
+	if err != nil {
+		return roleFailed(err)
+	}
+	image, err := Bind(copies, installed, file)
+	if err != nil {
+		return roleFailed(err)
+	}
+	input := bufio.NewScanner(os.Stdin)
+	if _, err := fmt.Println(running); err != nil || !input.Scan() || input.Text() != "become" {
+		return roleFailed(errors.Join(errors.New("the test did not ask to become the Image"), err, input.Err(), image.Close()))
+	}
+	err = image.Become(nil, withRole(os.Environ(), "bound"), syscall.Exec)
+	return roleFailed(errors.Join(err, image.Close()))
+}
+
+// runBoundRole serves as a process an Image started: it adopts what the Image
+// passed and pins as a server does, which on macOS removes the copies no
+// process holds. It then reports the build it runs and releases its copy.
+func runBoundRole() int {
+	pinned, err := Adopt()
+	if err != nil {
+		return roleFailed(err)
+	}
+	refuse := func(string, []string, []string) error { return errors.New("Pin replaced a process an Image started") }
+	if err := Pin(os.Getenv(copiesVariable), nil, os.Environ(), refuse); err != nil {
+		return roleFailed(err)
+	}
+	report := currentReport()
+	report.Pinned = pinned
+	if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
+		return roleFailed(err)
+	}
+	if err := Release(); err != nil {
+		return roleFailed(err)
+	}
+	return 0
+}
+
 // runChildRole reports the build it runs on standard output.
 func runChildRole() int {
 	if err := json.NewEncoder(os.Stdout).Encode(currentReport()); err != nil {
@@ -336,8 +517,15 @@ func roleFailed(err error) int {
 // startServer starts a server role from program, pinning into copies.
 func startServer(t *testing.T, program, copies, reports string) *testServer {
 	t.Helper()
+	return startRole(t, program, "server", copiesVariable+"="+copies, reportsVariable+"="+reports)
+}
+
+// startRole starts program as role, with env added to this process's
+// environment, and returns the pipes the test drives it through.
+func startRole(t *testing.T, program, role string, env ...string) *testServer {
+	t.Helper()
 	cmd := exec.Command(program)
-	cmd.Env = append(withRole(os.Environ(), "server"), copiesVariable+"="+copies, reportsVariable+"="+reports)
+	cmd.Env = append(withRole(os.Environ(), role), env...)
 	cmd.Stderr = os.Stderr
 	input, err := cmd.StdinPipe()
 	require.NoError(t, err)
@@ -395,13 +583,20 @@ func (s *testServer) send(t *testing.T, command string) string {
 	t.Helper()
 	_, err := io.WriteString(s.input, command+"\n")
 	require.NoError(t, err)
+	return s.read(t, fmt.Sprintf("its answer to %q", command))
+}
+
+// read returns the next line the role writes, which the test waits for as
+// what.
+func (s *testServer) read(t *testing.T, what string) string {
+	t.Helper()
 	answered := make(chan bool, 1)
 	go func() { answered <- s.output.Scan() }()
 	select {
 	case ok := <-answered:
-		require.True(t, ok, "the server role ended before answering %q: %v", command, s.output.Err())
+		require.True(t, ok, "the role ended before writing %s: %v", what, s.output.Err())
 	case <-time.After(processWait):
-		t.Fatalf("the server role did not answer %q", command)
+		t.Fatalf("the role did not write %s", what)
 	}
 	return s.output.Text()
 }

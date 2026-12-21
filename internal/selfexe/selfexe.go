@@ -13,6 +13,15 @@
 // to the helpers that outlive it (Pass). A copy is removed only when no
 // process holds its lock: by the last holder to end normally (Release), and
 // otherwise by a later Pin.
+//
+// An update installs a newer build while the server still serves, and the
+// server then runs that build's setup and becomes it. Between the
+// installer's checks and those steps, another install can replace the
+// installed path again. So the server binds the file the installer checked
+// (Bind) and runs only that Image: on Linux through the open file itself, and
+// on macOS through a private copy made from it. Every process an Image
+// starts learns the installed path from it, never from the file it runs, so
+// setup registers, and the next update replaces, the installed path.
 package selfexe
 
 import (
@@ -22,6 +31,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 const (
@@ -69,4 +79,17 @@ func Digest() (digest string, err error) {
 		return "", fmt.Errorf("read the highbay executable %s: %w", path, err)
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+// withVariable returns env with name set to value: the entry comes first,
+// and every other entry for name is dropped, so no inherited value can
+// override it.
+func withVariable(env []string, name, value string) []string {
+	next := []string{name + "=" + value}
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, name+"=") {
+			next = append(next, entry)
+		}
+	}
+	return next
 }

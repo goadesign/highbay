@@ -163,12 +163,22 @@ func applyCLIUpdate(
 			return err
 		}
 	}
-	next, unlock, err := selfupdate.Install(ctx, source, target, exe, out)
+	next, executable, unlock, err := selfupdate.Install(ctx, source, target, exe, out)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, unlock()) }()
-	if err := setupUpdatedHighbay(ctx, next, cliUpdateTimeout, out); err != nil {
+	// This command hands no process over, so it runs setup from the
+	// installed path and needs no open executable.
+	if err := executable.Close(); err != nil {
+		return fmt.Errorf("close the installed Highbay executable: %w", err)
+	}
+	installed := func(ctx context.Context, env []string, args ...string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, next, args...)
+		cmd.Env = env
+		return cmd
+	}
+	if err := setupUpdatedHighbay(ctx, installed, cliUpdateTimeout, out); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(out, "Highbay v%s is installed\n", target)
@@ -217,16 +227,20 @@ func updateProjectServer(
 	}
 }
 
-// setupUpdatedHighbay refreshes dependencies and global registrations using
-// the installed executable within each caller's command budget. Starting
-// shared services is a separate action. A nil output discards command output.
+// setupUpdatedHighbay refreshes dependencies and global registrations with
+// the updated executable that command runs, within each caller's command
+// budget. command builds the command for the arguments it is given, in the
+// whole environment env. Starting shared services is a separate action. A
+// nil output discards command output.
 func setupUpdatedHighbay(
-	ctx context.Context, next string, wait time.Duration, out io.Writer,
+	ctx context.Context,
+	command func(ctx context.Context, env []string, args ...string) *exec.Cmd,
+	wait time.Duration,
+	out io.Writer,
 ) error {
 	for _, args := range [][]string{{"up", "--yes"}, {"setup", "-global"}} {
 		commandCtx, cancel := context.WithTimeout(ctx, wait)
-		cmd := exec.CommandContext(commandCtx, next, args...)
-		cmd.Env = append(os.Environ(), "HIGHBAY_NO_START=1")
+		cmd := command(commandCtx, append(os.Environ(), "HIGHBAY_NO_START=1"), args...)
 		cmd.WaitDelay = 2 * time.Second
 		cmd.Stdout = out
 		cmd.Stderr = out

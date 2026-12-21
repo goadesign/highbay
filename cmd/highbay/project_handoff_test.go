@@ -3,17 +3,10 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"os"
-	"os/exec"
-	"path/filepath"
-	runtimepkg "runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,17 +15,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/modelsettings"
-	"github.com/goadesign/highbay/internal/project"
-)
-
-const (
-	// handoffStage names, in a helper process's environment, which half of
-	// the replacement TestServerHandoffCrossesProcessReplacement asked it to
-	// play.
-	handoffStage = "HIGHBAY_TEST_HANDOFF_STAGE"
-	// handoffStateDir names, in a helper process's environment, the state
-	// folder whose executables folder the replaced server pins into.
-	handoffStateDir = "HIGHBAY_TEST_HANDOFF_STATE"
 )
 
 // fixtureHandoff returns a handoff with two sessions, the settings of both
@@ -216,95 +198,4 @@ func TestServerHandoffTooLargeForAPipe(t *testing.T) {
 	require.ErrorContains(t, err, "does not fit in a pipe")
 	assert.Nil(t, read)
 	assert.NotContains(t, err.Error(), strings.Repeat("a", 56))
-}
-
-// TestServerHandoffCrossesProcessReplacement proves the one thing a test in
-// a single process cannot: the next program image inherits the handoff. A
-// helper process offers a handoff and replaces itself, as an updated server
-// does; the program it becomes pins its build as serve does, which on macOS
-// replaces it once more with its private copy, and then takes the handoff
-// and reports it.
-//
-// It starts this test executable once more (about 50 ms); nothing cheaper
-// observes what survives the replacement of a process.
-func TestServerHandoffCrossesProcessReplacement(t *testing.T) {
-	switch os.Getenv(handoffStage) {
-	case "offer":
-		offered, _ := fixtureHandoff(t)
-		read, entry, err := offered.offer()
-		if err != nil {
-			os.Exit(3)
-		}
-		// The first entry for a name wins, so the stage is replaced, not added.
-		env := []string{handoffStage + "=take", entry}
-		for _, kv := range os.Environ() {
-			if !strings.HasPrefix(kv, handoffStage+"=") {
-				env = append(env, kv)
-			}
-		}
-		err = syscall.Exec(os.Args[0], os.Args, env)
-		// Reached only when the replacement failed.
-		_ = read
-		os.Stderr.WriteString(err.Error())
-		os.Exit(4)
-	case "take":
-		runtime := productionProjectRuntime()
-		installed, err := runtime.pinBuild(&project.State{Dir: os.Getenv(handoffStateDir)})
-		if err != nil {
-			os.Stderr.WriteString(err.Error())
-			os.Exit(7)
-		}
-		executable, err := os.Executable()
-		if err != nil {
-			os.Exit(8)
-		}
-		taken, found, err := takeServerHandoff()
-		if err != nil || !found {
-			os.Exit(5)
-		}
-		_, leaked := os.LookupEnv(handoffVariable)
-		report, err := json.Marshal(struct {
-			Handoff    serverHandoff `json:"handoff"`
-			Leaked     bool          `json:"leaked"`
-			Executable string        `json:"executable"`
-			Installed  string        `json:"installed"`
-		}{taken, leaked, executable, installed})
-		if err != nil {
-			os.Exit(6)
-		}
-		os.Stdout.Write(append([]byte("HANDOFF "), append(report, '\n')...))
-		os.Exit(0)
-	}
-
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	stateDir := t.TempDir()
-	helper := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServerHandoffCrossesProcessReplacement$")
-	helper.Env = append([]string{handoffStage + "=offer", handoffStateDir + "=" + stateDir}, os.Environ()...)
-	out, err := helper.Output()
-	require.NoError(t, err, "the helper process failed: %s", out)
-	_, line, reported := strings.Cut(string(out), "HANDOFF ")
-	require.True(t, reported, "the replaced process reported nothing: %s", out)
-	line, _, _ = strings.Cut(line, "\n")
-	var report struct {
-		Handoff    serverHandoff `json:"handoff"`
-		Leaked     bool          `json:"leaked"`
-		Executable string        `json:"executable"`
-		Installed  string        `json:"installed"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(line), &report))
-	assert.Equal(t, os.Args[0], report.Installed, "an update would replace a path other than the installed build")
-	if runtimepkg.GOOS == "darwin" {
-		copies, err := filepath.EvalSymlinks(filepath.Join(stateDir, "executables"))
-		require.NoError(t, err)
-		executable, err := filepath.EvalSymlinks(report.Executable)
-		require.NoError(t, err)
-		assert.Equal(t, copies, filepath.Dir(filepath.Dir(executable)), "the server took the handoff outside its private copy")
-	}
-	want, model := fixtureHandoff(t)
-	assert.Equal(t, want.Sessions, report.Handoff.Sessions)
-	state, err := report.Handoff.modelState()
-	require.NoError(t, err)
-	assertModelState(t, model, state)
-	assert.False(t, report.Leaked, "the replaced process still had the handoff's name in its environment")
 }

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/selfupdate"
 )
 
@@ -42,22 +44,40 @@ type (
 		// ModelConnection is the model choice; nil when none was chosen.
 		ModelConnection *genhighbay.ModelEndpoint `json:"model_connection,omitempty"`
 	}
-)
 
-// serverReplacement is an accepted update that has installed and prepared
-// the next executable: what the server becomes once it has shut down.
-type serverReplacement struct {
-	// next is the installed executable to run.
-	next string
-	// release gives up the installer's lock on next's folder. Replacing
-	// the process releases it too, so it is called only when that fails.
-	release func() error
-	// env is the environment the next server starts with.
-	env []string
-	// handoff is the old server's memory-only state, collected after its
-	// last request finished.
-	handoff serverHandoff
-}
+	// installedRelease is a release the update installed, bound as the exact
+	// executable the installer checked (selfexe.Bind) while the server still
+	// serves. Its setup and the server it becomes run that executable,
+	// whatever the installed path holds by then. It implements
+	// project.InstalledRelease.
+	installedRelease struct {
+		// next is the bound executable.
+		next *selfexe.Image
+		// release gives up the installer's lock on the installed path's
+		// folder.
+		release func() error
+		// replace hands the release to the serving server, which becomes it
+		// once it has shut down.
+		replace func(*serverReplacement)
+	}
+
+	// serverReplacement is an accepted update that has installed and
+	// prepared the next executable: what the server becomes once it has
+	// shut down.
+	serverReplacement struct {
+		// next is the bound executable to run.
+		next *selfexe.Image
+		// release gives up the installer's lock on the installed path's
+		// folder. Replacing the process releases it too, so it is called
+		// only when that fails.
+		release func() error
+		// env is the environment the next server starts with.
+		env []string
+		// handoff is the old server's memory-only state, collected after
+		// its last request finished.
+		handoff serverHandoff
+	}
+)
 
 const (
 	// handoffVariable names, in the next server's environment, the number
@@ -139,8 +159,10 @@ func takeServerHandoff() (handoff serverHandoff, found bool, err error) {
 // releaseUpdates binds the server's version and the published releases of
 // github.com/goadesign/highbay for exe, the path the server's build was
 // installed at (selfexe.Installed). An update replaces that file, never the
-// private copy a macOS server runs.
-func releaseUpdates(exe string) (project.UpdateDependencies, error) {
+// private copy a macOS server runs, and binds what it installed in copies,
+// the project's executable copies folder. replace receives an accepted
+// update's replacement.
+func releaseUpdates(exe, copies string, replace func(*serverReplacement)) (project.UpdateDependencies, error) {
 	version := buildVersion()
 	source := selfupdate.DefaultReleaseSource()
 	return project.UpdateDependencies{
@@ -149,14 +171,61 @@ func releaseUpdates(exe string) (project.UpdateDependencies, error) {
 		CanAutoUpdate: func() (bool, string) {
 			return selfupdate.CanAutoUpdate(exe, version, os.Getenv)
 		},
-		Install: func(ctx context.Context, target string) (string, func() error, error) {
-			return selfupdate.Install(ctx, source, target, exe, io.Discard)
-		},
-		Prepare: func(ctx context.Context, next string) error {
-			// Setup output can name private paths. Keep it out of the server output.
-			return setupUpdatedHighbay(ctx, next, nextSetupWait, nil)
+		Install: func(ctx context.Context, target string) (project.InstalledRelease, error) {
+			next, executable, release, err := selfupdate.Install(ctx, source, target, exe, io.Discard)
+			if err != nil {
+				return nil, err
+			}
+			installed, err := bindRelease(ctx, copies, target, next, executable, release)
+			if err != nil {
+				return nil, err
+			}
+			installed.replace = replace
+			return installed, nil
 		},
 	}, nil
+}
+
+// bindRelease binds executable, which the installer left installed at next,
+// in copies (selfexe.Bind) and checks that the bound executable reports
+// target, so a file another install put at next between the installer's
+// checks and its open is refused. release gives up the installer's lock.
+// Every failure gives the executable and the lock up.
+func bindRelease(
+	ctx context.Context, copies, target, next string, executable *os.File, release func() error,
+) (*installedRelease, error) {
+	image, err := selfexe.Bind(copies, next, executable)
+	if err != nil {
+		return nil, errors.Join(err, release())
+	}
+	reported, err := selfupdate.CommandVersion(ctx, next, func(ctx context.Context) *exec.Cmd {
+		return image.Command(ctx, os.Environ(), "version")
+	})
+	if err == nil && reported != target {
+		err = fmt.Errorf("the installed Highbay reports v%s, not v%s", reported, target)
+	}
+	if err != nil {
+		return nil, errors.Join(err, image.Close(), release())
+	}
+	return &installedRelease{next: image, release: release}, nil
+}
+
+// Prepare runs the bound executable's own setup, which registers the
+// installed path, never the executable it runs.
+func (r *installedRelease) Prepare(ctx context.Context) error {
+	// Setup output can name private paths. Keep it out of the server output.
+	return setupUpdatedHighbay(ctx, r.next.Command, nextSetupWait, nil)
+}
+
+// Replace hands the release to the serving server, which becomes it once it
+// has shut down.
+func (r *installedRelease) Replace() {
+	r.replace(&serverReplacement{next: r.next, release: r.release})
+}
+
+// Close gives the bound executable and the installer's lock up.
+func (r *installedRelease) Close() error {
+	return errors.Join(r.next.Close(), r.release())
 }
 
 // modelState returns the model state the handoff carries, checking each
@@ -219,14 +288,16 @@ func (h serverHandoff) offer() (*os.File, string, error) {
 	return read, handoffVariable + "=" + strconv.FormatUint(uint64(fd), 10), nil
 }
 
-// become replaces this process with the next executable serving stateDir,
-// through replace, and passes the handoff on. It returns only when that
-// failed: the installer's lock is then released and the process ends as a
-// stopped server would, on the new build's next start.
+// become replaces this process with the bound executable serving stateDir,
+// through replace, and passes the handoff on. The executable runs as bound,
+// with no second exec and no open of the installed path. It returns only
+// when that failed: the executable and the installer's lock are then given
+// up and the process ends as a stopped server would, on the new build's next
+// start.
 func (r *serverReplacement) become(stateDir string, replace func(program string, argv, env []string) error) error {
 	read, entry, err := r.handoff.offer()
 	if err != nil {
-		return errors.Join(err, r.release())
+		return errors.Join(err, r.giveUp())
 	}
 	env := []string{entry}
 	for _, kv := range r.env {
@@ -234,10 +305,16 @@ func (r *serverReplacement) become(stateDir string, replace func(program string,
 			env = append(env, kv)
 		}
 	}
-	err = replace(r.next, []string{r.next, "serve", "-state", stateDir}, env)
+	err = r.next.Become([]string{"serve", "-state", stateDir}, env, replace)
 	// Reached only when the process was not replaced. Until then the pipe
 	// and the installer's lock must stay open.
 	runtime.KeepAlive(read)
 	runtime.KeepAlive(r.release)
-	return errors.Join(fmt.Errorf("replace the project server with %s: %w", r.next, err), read.Close(), r.release())
+	return errors.Join(fmt.Errorf("replace the project server: %w", err), read.Close(), r.giveUp())
+}
+
+// giveUp gives the bound executable and the installer's lock up, when the
+// server does not become the release.
+func (r *serverReplacement) giveUp() error {
+	return errors.Join(r.next.Close(), r.release())
 }

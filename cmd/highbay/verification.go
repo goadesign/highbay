@@ -59,12 +59,8 @@ func runVerifyRun(args []string) (err error) {
 		return errors.New("verify-run build cache directory must be absolute")
 	}
 	// A supervisor that a project server started holds the server's private
-	// copy of its executable until it ends, so the executor it starts runs
-	// the server's build. The last holder to end removes the copy.
-	if _, err := selfexe.Adopt(); err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, selfexe.Release()) }()
+	// copy of its executable until it ends (runWithRuntime), so the executor
+	// it starts runs the server's build.
 	self, err := selfexe.Command()
 	if err != nil {
 		return err

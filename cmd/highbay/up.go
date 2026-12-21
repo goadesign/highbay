@@ -15,8 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goadesign/highbay/internal/depinstall"
 	"golang.org/x/mod/semver"
+
+	"github.com/goadesign/highbay/internal/depinstall"
+	"github.com/goadesign/highbay/internal/selfexe"
 )
 
 const (
@@ -96,7 +98,8 @@ func (runtime projectRuntime) up(
 	var tools depinstall.Tools
 	opts := depinstall.Options{Input: os.Stdin, Output: out, Yes: yes, InstallDir: installDir}
 	if !noDeps {
-		opts.HighbayPath, err = os.Executable()
+		// The installed path, never the file a bound release runs from.
+		opts.HighbayPath, err = selfexe.Installed()
 		if err != nil {
 			return fmt.Errorf("locate Highbay executable: %w", err)
 		}

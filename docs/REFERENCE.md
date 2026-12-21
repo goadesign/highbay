@@ -215,7 +215,10 @@ runs, whether you install it with this command, `go install`, Homebrew or
 npm. The server, and each verification run it started, keep running the
 build they started with: on macOS the server runs from its private copy of
 the executable, and Linux keeps the running program. A verification run that
-started before an update finishes on its original build.
+started before an update finishes on its original build. When the server
+updates itself, it checks, sets up and restarts from the exact file the
+installer checked, even if another install replaces the installed path
+meanwhile.
 
 When the project server is running, the command waits for it to report the
 approved version. The browser's **Update & Restart** button also targets
@@ -1306,7 +1309,7 @@ Restart** and [`highbay update`](#highbay-update) use them.
 | Refusal | When |
 | --- | --- |
 | `release_unavailable` (`502`) | The release metadata, archive, checksums or Homebrew formula could not be fetched or verified, or this Highbay build does not check for releases. |
-| `conflict` (`409`) | `apply_update` only: an update is already running; this installation cannot update itself (the message names the manual command); the version would downgrade the installed binary; the release could not be installed here (`… could not be installed here; update it from a terminal with highbay update`); or it was installed but its setup did not finish (`… is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again`). |
+| `conflict` (`409`) | `apply_update` only: an update is already running; this installation cannot update itself (the message names the manual command); the version would downgrade the installed binary; the release could not be installed here, or another install replaced it before the server checked its version (`… could not be installed here; update it from a terminal with highbay update`); or it was installed but its setup did not finish (`… is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again`). |
 | `unprocessable` (`422`) | `apply_update` only: `version` is not three numbers (`the version to install must be three numbers, such as 0.5.1`). |
 
 ### How a call is refused

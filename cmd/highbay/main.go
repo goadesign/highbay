@@ -125,7 +125,21 @@ func main() {
 // `help <command>` and `<command> -h` print that command's flags to stderr (the flag package's
 // output). A help request returns nil so the exit status is 0; an unknown
 // command or a bad flag returns an error.
-func runWithRuntime(args []string, stdout io.Writer, runtime projectRuntime) error {
+//
+// Every command first finds the build the process that started it bound it
+// to (selfexe.Adopt): the private copy of a server's executable on macOS,
+// which it holds until it ends, and the path that build was installed at. It
+// gives the copy up as it returns (selfexe.Release).
+func runWithRuntime(args []string, stdout io.Writer, runtime projectRuntime) (err error) {
+	if _, err := selfexe.Adopt(); err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, selfexe.Release()) }()
+	return runCommand(args, stdout, runtime)
+}
+
+// runCommand runs the command args name, as runWithRuntime describes.
+func runCommand(args []string, stdout io.Writer, runtime projectRuntime) error {
 	if len(args) == 0 {
 		return runtime.start(stdout)
 	}
@@ -146,7 +160,7 @@ func runWithRuntime(args []string, stdout io.Writer, runtime projectRuntime) err
 			_, err := fmt.Fprint(stdout, usage)
 			return err
 		case sub == "help" && len(rest) == 1:
-			return runWithRuntime([]string{rest[0], "-h"}, stdout, runtime)
+			return runCommand([]string{rest[0], "-h"}, stdout, runtime)
 		default:
 			return fmt.Errorf("unexpected arguments %q after %s", rest, sub)
 		}
