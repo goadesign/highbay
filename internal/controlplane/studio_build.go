@@ -601,13 +601,26 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	checkLocations := c.studioGenerate == nil && (locations == nil || projectMoved) &&
 		(designeval.ModuleSnapshot{Files: authored}).HasC4ServiceDesign()
 	if runtimeChanged || localDesign || checkLocations {
-		combined, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
+		snapshot := designeval.SystemSnapshot{
 			Authored: authored, Manifests: manifests, Source: previousAssets, Embedded: agreedAssets,
-		})
-		if err != nil {
-			return "", nil, fmt.Errorf("evaluate the agreed design at the build base: %w", err)
 		}
-		if combined.Outcome == designeval.OutcomeFailed || !maps.Equal(combined.DesignDeps, revision.designDeps) {
+		var combined *designeval.SystemEvaluation
+		var deps map[string]string
+		if runtimeChanged || checkLocations {
+			combined, err = c.evaluator.EvaluateSystem(ctx, snapshot)
+			if err != nil {
+				return "", nil, fmt.Errorf("evaluate the agreed design at the build base: %w", err)
+			}
+			deps = combined.DesignDeps
+		} else {
+			// With the agreed locations and runtime requirements, only the
+			// dependency identities need comparison before generation.
+			deps, err = c.evaluator.ResolveSystemDesignDependencies(ctx, snapshot)
+			if err != nil {
+				return "", nil, fmt.Errorf("resolve the agreed design dependencies at the build base: %w", err)
+			}
+		}
+		if (combined != nil && combined.Outcome == designeval.OutcomeFailed) || !maps.Equal(deps, revision.designDeps) {
 			return "", nil, genhighbay.MakeUnprocessable(errors.New("The build base resolves different dependencies from the agreed design. Ask the Architect to reconcile the requirements before finishing setup."))
 		}
 		if checkLocations {

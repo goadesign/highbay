@@ -387,31 +387,13 @@ func authoredServiceKey(name string) string {
 func (e *Evaluator) EvaluateSystem(
 	ctx context.Context, snapshot SystemSnapshot,
 ) (*SystemEvaluation, error) {
-	authored, manifests := snapshot.Authored, snapshot.Manifests
-	if err := validateModuleManifests(manifests); err != nil {
-		return nil, err
-	}
-	combined := make(map[string]string, len(authored)+len(manifests))
-	maps.Copy(combined, manifests)
-	for _, file := range slices.Sorted(maps.Keys(authored)) {
-		if !IsAuthoredDesignPath(file) {
-			return nil, fmt.Errorf("file %q is outside the authored system design", file)
-		}
-		if strings.HasSuffix(file, ".go") {
-			combined[file] = authored[file]
-		}
-	}
-	if err := ValidateUTF8Snapshot(authored); err != nil {
-		return nil, err
-	}
-	parsedDocs := designdoc.Parse(authored)
-	if err := parsedDocs.ValidatePortableLinks(); err != nil {
+	module, parsedDocs, err := systemEvaluationInputs(snapshot)
+	if err != nil {
 		return nil, err
 	}
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		module := ModuleSnapshot{Files: combined, Source: snapshot.Source, Embedded: snapshot.Embedded}
 		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, true, snapshot.Progress)
 		return err
 	}); err != nil {
@@ -444,6 +426,63 @@ func (e *Evaluator) EvaluateSystem(
 		}
 	}
 	return out, nil
+}
+
+// ResolveSystemDesignDependencies returns the exact authored dependency
+// identities that EvaluateSystem would record. Build uses them to check an
+// existing Agreement before generating code. It checks the module graph and
+// generator compatibility without compiling or running the design harness.
+func (e *Evaluator) ResolveSystemDesignDependencies(
+	ctx context.Context, snapshot SystemSnapshot,
+) (map[string]string, error) {
+	module, _, err := systemEvaluationInputs(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	program := func(loaded designLoad) map[string]string {
+		return evaluateProgram(loaded, true)
+	}
+	execution := programExecution{requireSystemMatrix: true, progress: snapshot.Progress}
+	var deps map[string]string
+	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
+		deps, err = withPreparedHarness(
+			ctx, module, workDir, e.buildCacheDir, program, execution,
+			func(*preparedProgram) error { return ctx.Err() },
+		)
+		return err
+	})
+	return deps, err
+}
+
+// systemEvaluationInputs validates the authored inputs and chooses the files
+// the System evaluator stages. Imported repository packages are read from
+// Source by the module loader. Embedded authored assets come from Embedded.
+func systemEvaluationInputs(
+	snapshot SystemSnapshot,
+) (ModuleSnapshot, *designdoc.ParsedDocs, error) {
+	authored, manifests := snapshot.Authored, snapshot.Manifests
+	if err := validateModuleManifests(manifests); err != nil {
+		return ModuleSnapshot{}, nil, err
+	}
+	combined := make(map[string]string, len(authored)+len(manifests))
+	maps.Copy(combined, manifests)
+	for _, file := range slices.Sorted(maps.Keys(authored)) {
+		if !IsAuthoredDesignPath(file) {
+			return ModuleSnapshot{}, nil, fmt.Errorf("file %q is outside the authored system design", file)
+		}
+		if strings.HasSuffix(file, ".go") {
+			combined[file] = authored[file]
+		}
+	}
+	if err := ValidateUTF8Snapshot(authored); err != nil {
+		return ModuleSnapshot{}, nil, err
+	}
+	parsedDocs := designdoc.Parse(authored)
+	if err := parsedDocs.ValidatePortableLinks(); err != nil {
+		return ModuleSnapshot{}, nil, err
+	}
+	module := ModuleSnapshot{Files: combined, Source: snapshot.Source, Embedded: snapshot.Embedded}
+	return module, parsedDocs, nil
 }
 
 // hasHiddenSegment reports whether cleanPath contains any dot-prefixed segment.
