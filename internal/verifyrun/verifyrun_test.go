@@ -20,6 +20,7 @@ import (
 	"goa.design/goa-ai/eval"
 
 	"github.com/goadesign/highbay/internal/modelsettings"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/verify/suite"
 )
@@ -82,6 +83,9 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 3 && os.Args[1] == "live-host" {
 		os.Exit(liveHost(os.Args[2]))
 	}
+	if len(os.Args) == 6 && os.Args[1] == "copy-start" {
+		os.Exit(startFromCopy(os.Args[2], os.Args[3], os.Args[4], os.Args[5]))
+	}
 	os.Exit(m.Run())
 }
 
@@ -90,7 +94,11 @@ func helper(role, dir string) int {
 	var err error
 	switch role {
 	case "supervise":
-		err = Supervise(dir, []string{os.Args[0]}, os.Args[4])
+		// A supervisor holds the private copy its server passed until it
+		// ends, as highbay verify-run does.
+		if _, err = selfexe.Adopt(); err == nil {
+			err = errors.Join(Supervise(dir, []string{os.Args[0]}, os.Args[4]), selfexe.Release())
+		}
 	case "execute":
 		err = Execute(dir, fakeRun, os.Stdout, os.Stderr)
 	case "live":
@@ -103,6 +111,51 @@ func helper(role, dir string) int {
 		return 1
 	}
 	return 0
+}
+
+// startFromCopy starts a run in the current fake mode from a process that
+// runs a private copy of this test binary in copies, as a macOS project
+// server does. It prints the run's ID and its supervisor's PID, then
+// releases its copy and exits as a stopping server does, leaving the
+// supervisor running.
+func startFromCopy(copies, root, reports, cache string) int {
+	pinned, err := selfexe.Adopt()
+	if err == nil && !pinned {
+		err = selfexe.Pin(copies, os.Args[1:], os.Environ(), syscall.Exec)
+	}
+	var command []string
+	if err == nil {
+		command, err = selfexe.Command()
+	}
+	runID := NewRunID()
+	var supervisor Supervisor
+	if err == nil {
+		supervisor, err = Start(root, fakeRequest(root, reports, runID, time.Hour), command, nil, cache)
+	}
+	if err == nil {
+		_, err = fmt.Println(runID, supervisor.PID)
+	}
+	if err == nil {
+		err = selfexe.Release()
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// fakeRequest is a run of the evaluator under root that saves its report in
+// reports, with fields the fake executor does not read set to fixed values.
+func fakeRequest(root, reports, runID string, timeout time.Duration) Request {
+	return Request{
+		RunID: runID, Owner: "alice", ChangeID: "chg", AcceptedAt: time.Now().UTC(), Timeout: timeout,
+		Plan: verify.Plan{
+			CandidateCommit: strings.Repeat("a", 40), RequestRevision: "rev-1",
+			SuiteCommit: strings.Repeat("b", 40), ReportDir: reports,
+			WorkDir: filepath.Join(root, runID, "work"), Tests: verify.TestsEvaluator,
+		},
+	}
 }
 
 // evaluatorPlan is the plan of a run or live target whose fields these tests
@@ -237,14 +290,7 @@ func start(t *testing.T, mode string) (string, string, Supervisor) {
 		require.NoError(t, err)
 		timeout = d
 	}
-	supervisor, err := Start(root, Request{
-		RunID: runID, Owner: "alice", ChangeID: "chg", AcceptedAt: time.Now().UTC(), Timeout: timeout,
-		Plan: verify.Plan{
-			CandidateCommit: strings.Repeat("a", 40), RequestRevision: "rev-1",
-			SuiteCommit: strings.Repeat("b", 40), ReportDir: reports,
-			WorkDir: filepath.Join(root, runID, "work"), Tests: verify.TestsEvaluator,
-		},
-	}, []string{os.Args[0]}, nil, t.TempDir())
+	supervisor, err := Start(root, fakeRequest(root, reports, runID, timeout), []string{os.Args[0]}, nil, t.TempDir())
 	require.NoError(t, err)
 	return root, runID, supervisor
 }

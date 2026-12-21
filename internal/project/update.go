@@ -33,16 +33,27 @@ type (
 		// in place and, when it cannot, the command that updates it.
 		CanAutoUpdate func() (can bool, manualCommand string)
 		// Install installs exactly version (three numbers, no prefix) and
-		// returns the executable to run next. The installer's lock on that
-		// executable's folder is held until release is called.
-		Install func(ctx context.Context, version string) (next string, release func() error, err error)
-		// Prepare runs the new executable's own setup, which refreshes the
+		// returns the release it installed, checked to report version. The
+		// installer's lock on the release's folder is held until the release
+		// is closed or replaces the server.
+		Install func(ctx context.Context, version string) (InstalledRelease, error)
+	}
+
+	// InstalledRelease is a release Install installed, held as the exact
+	// executable its checks passed, so its setup and the server it replaces
+	// this one with run those bytes whatever its installed path holds by
+	// then. ApplyUpdate calls Prepare, then either Replace or Close, once.
+	InstalledRelease interface {
+		// Prepare runs the release's own setup, which refreshes the
 		// programs it works with and its registrations with coding agents.
-		Prepare func(ctx context.Context, next string) error
+		Prepare(ctx context.Context) error
 		// Replace starts the server's ordered shutdown, after which the
-		// composition root replaces this process with next and the lock is
-		// released. It returns at once.
-		Replace func(next string, release func() error)
+		// composition root replaces this process with the release and its
+		// lock is released. It returns at once.
+		Replace()
+		// Close gives the release up when the update stops before Replace,
+		// and releases the installer's lock.
+		Close() error
 	}
 )
 
@@ -118,7 +129,7 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 		return &genproject.ApplyUpdateResult{Status: "up_to_date", Version: "v" + target}, nil
 	}
 	updates := s.updates
-	if updates.CanAutoUpdate == nil || updates.Install == nil || updates.Prepare == nil || updates.Replace == nil {
+	if updates.CanAutoUpdate == nil || updates.Install == nil {
 		return refuse(genproject.MakeConflict(errors.New("this Highbay build cannot update itself")), "unsupported")
 	}
 	if !s.updating.TryLock() {
@@ -135,7 +146,7 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 	if can, manual := updates.CanAutoUpdate(); !can {
 		return refuse(genproject.MakeConflict(errors.New("this installation cannot update itself; update it with: "+manual)), "manual")
 	}
-	next, release, err := updates.Install(ctx, target)
+	installed, err := updates.Install(ctx, target)
 	switch {
 	case errors.Is(err, selfupdate.ErrReleaseUnavailable):
 		return refuse(genproject.MakeReleaseUnavailable(errors.New("Highbay v"+target+" could not be downloaded or verified; check the network connection and try again")), "release_unavailable")
@@ -147,17 +158,17 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 		span.SetStatus(codes.Error, "install the update")
 		return refuse(genproject.MakeConflict(errors.New("Highbay v"+target+" could not be installed here; update it from a terminal with highbay update")), "install_failed")
 	}
-	if err := updates.Prepare(ctx, next); err != nil {
+	if err := installed.Prepare(ctx); err != nil {
 		span.RecordError(errors.New("setup of the new version failed"))
 		span.SetStatus(codes.Error, "prepare the update")
-		if releaseErr := release(); releaseErr != nil {
-			span.RecordError(errors.New("release the installer lock"))
+		if closeErr := installed.Close(); closeErr != nil {
+			span.RecordError(errors.New("give up the installed release"))
 		}
 		return refuse(genproject.MakeConflict(errors.New("Highbay v"+target+" is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again")), "prepare_failed")
 	}
 	replacing = true
 	span.SetAttributes(attribute.String("highbay.update.outcome", "restarting"))
-	updates.Replace(next, release)
+	installed.Replace()
 	return &genproject.ApplyUpdateResult{Status: "restarting", Version: "v" + target}, nil
 }
 

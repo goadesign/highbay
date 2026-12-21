@@ -902,7 +902,7 @@ func TestServeWrapsReplacedWorkspaceWithNonDestructiveMoveStep(t *testing.T) {
 			runtime.teamDependencies = func(context.Context, []string) (project.TeamDependencies, error) {
 				return fixtureTeamDependencies(state), nil
 			}
-			_, err = runtime.serveUntilStopped(state.Dir, serverHandoff{})
+			_, err = runtime.serveUntilStopped(state, "/installed/highbay", serverHandoff{})
 			require.ErrorIs(t, err, controlplane.ErrWorkspaceReplaced)
 			assert.Contains(t, err.Error(), tc.wantContain)
 			assert.Contains(t, err.Error(), "restore the original folder")

@@ -27,6 +27,7 @@ import (
 	"github.com/pelletier/go-toml/v2/unstable"
 
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/skills"
 )
 
@@ -184,7 +185,9 @@ func processSetupEnvironment() (setupEnvironment, error) {
 	if err != nil {
 		return setupEnvironment{}, fmt.Errorf("resolve home directory: %w", err)
 	}
-	executable, err := os.Executable()
+	// A setup an update runs from the release it bound registers the path
+	// that release was installed at, never the file it runs from.
+	executable, err := selfexe.Installed()
 	if err != nil {
 		return setupEnvironment{}, fmt.Errorf("resolve the highbay executable: %w", err)
 	}
@@ -208,7 +211,7 @@ func processSetupEnvironment() (setupEnvironment, error) {
 }
 
 // registeredProgram returns the program coding agents start as
-// `<program> stdio`. It is the running executable, except for a Highbay
+// `<program> stdio`. It is the installed executable, except for a Highbay
 // installed with npm (npm install -g @goadesign/highbay): then it is npm's
 // launcher, named by launcher, which stays in place across updates while the
 // executable it downloads and runs is replaced with each version. A launcher

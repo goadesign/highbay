@@ -474,6 +474,11 @@ func (s *State) TeamName() string {
 // CardsDir is the existing writer-lock owner's directory inside this project's state.
 func (s *State) CardsDir() string { return filepath.Join(s.Dir, "cards") }
 
+// ExecutablesDir is the folder inside this project's state that holds the
+// private copies of the executable its servers run on macOS (selfexe.Pin).
+// A reset removes it with the rest of the state.
+func (s *State) ExecutablesDir() string { return filepath.Join(s.Dir, "executables") }
+
 // AttachmentsDir returns the private sibling directory under the project state root that
 // stores user-uploaded conversation attachments separately from credentials and worktrees.
 func (s *State) AttachmentsDir() string {

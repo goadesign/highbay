@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"os"
@@ -22,6 +21,7 @@ import (
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/gorilla/websocket"
 	"go.opentelemetry.io/otel"
 	goahttp "goa.design/goa/v3/http"
@@ -71,16 +71,17 @@ type (
 	}
 )
 
-// buildIdentity reads this process's executable once; see BuildIdentity.
-var buildIdentity = sync.OnceValues(readBuildIdentity)
+// buildIdentity reads the build this process runs once; see BuildIdentity.
+var buildIdentity = sync.OnceValues(selfexe.Digest)
 
-// BuildIdentity is the SHA-256 of this process's executable file, read on first use.
-// The project server reports it from Identity. Project startup (`highbay` or
-// `highbay --print-link`) and Architect attachment compare it with the CLI's
-// build. Registered workers use the running project's MCP connection across
-// builds. Distinct local executables can report the same version and revision.
-// The server reads its digest at startup, before an upgrade can replace the
-// executable at its original path.
+// BuildIdentity is the SHA-256 of the build this process runs, read on first
+// use. The project server reports it from Identity. Project startup
+// (`highbay` or `highbay --print-link`) and Architect attachment compare it
+// with the CLI's build. Registered workers use the running project's MCP
+// connection across builds. Distinct local executables can report the same
+// version and revision. A server reads its own image (its private copy on
+// macOS), so an install that replaces the executable at its original path
+// never changes the digest the server reports.
 func BuildIdentity() (string, error) { return buildIdentity() }
 
 // NewServer creates fresh management authority for one server lifetime.
@@ -480,24 +481,6 @@ func writeAccessError(w http.ResponseWriter, r *http.Request, status int, name, 
 	if err := goahttp.ResponseEncoder(r.Context(), w).Encode(response); err != nil {
 		otel.Handle(err)
 	}
-}
-
-// readBuildIdentity hashes the file this process's executable path names.
-func readBuildIdentity() (build string, err error) {
-	self, err := os.Executable()
-	if err != nil {
-		return "", fmt.Errorf("find the highbay executable: %w", err)
-	}
-	f, err := os.Open(self)
-	if err != nil {
-		return "", fmt.Errorf("read the highbay executable: %w", err)
-	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	sum := sha256.New()
-	if _, err := io.Copy(sum, f); err != nil {
-		return "", fmt.Errorf("read the highbay executable %s: %w", self, err)
-	}
-	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 // newBrowserLink mints a browser-only authority shared by the CLI and fixed

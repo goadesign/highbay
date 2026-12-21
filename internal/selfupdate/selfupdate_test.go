@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -101,26 +102,28 @@ func TestInstallSerializesAndPreserves(t *testing.T) {
 	require.NoError(t, os.Symlink(bin, symlink))
 
 	src := fixtureSource(t, "1.2.0", "v1.2.0", false)
-	next, unlock, err := Install(t.Context(), src, "1.2.0", symlink, io.Discard)
+	next, executable, unlock, err := Install(t.Context(), src, "1.2.0", symlink, io.Discard)
 	require.NoError(t, err)
 	realBin, err := filepath.EvalSymlinks(bin)
 	require.NoError(t, err)
 	assert.Equal(t, realBin, next)
+	assertOpenExecutable(t, versionProgram("v1.2.0"), executable)
 	got, err := BinaryVersion(t.Context(), symlink)
 	require.NoError(t, err)
 	assert.Equal(t, "1.2.0", got)
 
 	blocked, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
 	defer cancel()
-	_, _, err = Install(blocked, src, "1.2.0", symlink, io.Discard)
+	_, _, _, err = Install(blocked, src, "1.2.0", symlink, io.Discard)
 	assert.ErrorIs(t, err, context.DeadlineExceeded)
 	require.NoError(t, unlock())
 
-	_, _, err = Install(t.Context(), ReleaseSource{}, "1.0.0", symlink, io.Discard)
+	_, _, _, err = Install(t.Context(), ReleaseSource{}, "1.0.0", symlink, io.Discard)
 	assert.ErrorIs(t, err, ErrWouldDowngrade)
-	_, unlock, err = Install(t.Context(), ReleaseSource{}, "1.2.0", symlink, io.Discard)
+	_, executable, unlock, err = Install(t.Context(), ReleaseSource{}, "1.2.0", symlink, io.Discard)
 	require.NoError(t, err)
 	require.NoError(t, unlock())
+	assertOpenExecutable(t, versionProgram("v1.2.0"), executable)
 	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	assert.Len(t, entries, 1, "the update leaves its directory clean")
@@ -143,7 +146,7 @@ func TestFailedInstallKeepsCurrent(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			src := fixtureSource(t, "1.2.0", test.candidate, test.corrupt)
-			_, _, err := Install(t.Context(), src, "1.2.0", bin, io.Discard)
+			_, _, _, err := Install(t.Context(), src, "1.2.0", bin, io.Discard)
 			assert.ErrorIs(t, err, ErrReleaseUnavailable)
 			assert.ErrorContains(t, err, test.message)
 			data, err := os.ReadFile(bin)
@@ -189,20 +192,30 @@ esac
 	require.NoError(t, os.WriteFile(filepath.Join(binDir, "brew"), []byte(program), 0o755))
 
 	t.Setenv("HIGHBAY_TEST_BREW_STABLE", "1.3.0")
-	_, _, err := Install(t.Context(), ReleaseSource{}, "1.2.0", old, io.Discard)
+	_, _, _, err := Install(t.Context(), ReleaseSource{}, "1.2.0", old, io.Discard)
 	assert.ErrorIs(t, err, ErrReleaseUnavailable)
 	got, err := BinaryVersion(t.Context(), next)
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.0", got)
 
 	t.Setenv("HIGHBAY_TEST_BREW_STABLE", "1.2.0")
-	installed, unlock, err := Install(t.Context(), ReleaseSource{}, "1.2.0", old, io.Discard)
+	installed, executable, unlock, err := Install(t.Context(), ReleaseSource{}, "1.2.0", old, io.Discard)
 	require.NoError(t, err)
 	require.NoError(t, unlock())
 	assert.Equal(t, next, installed)
+	assertOpenExecutable(t, versionProgram("v1.2.0"), executable)
 	got, err = BinaryVersion(t.Context(), next)
 	require.NoError(t, err)
 	assert.Equal(t, "1.2.0", got)
+}
+
+// assertOpenExecutable checks that Install returned the executable it
+// installed, open for reading, and closes it.
+func assertOpenExecutable(t *testing.T, want []byte, executable *os.File) {
+	t.Helper()
+	got, err := io.ReadAll(executable)
+	require.NoError(t, errors.Join(err, executable.Close()))
+	assert.Equal(t, want, got)
 }
 
 // fixtureSource serves the same checksums and archive names as the release workflow.
