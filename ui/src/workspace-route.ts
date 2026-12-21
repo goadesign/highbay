@@ -54,12 +54,6 @@ export type BuildOperation = {
 
 export type AddAgreements = Operations["add_to_build"]["request"];
 
-// BuildStartFailure retains a refused start so it can be retried with the exact saved choices.
-export interface BuildStartFailure {
-  request: AddAgreements;
-  reason: string;
-}
-
 // VerdictRead holds the verdict run anchored by the URL's verdict= parameter,
 // the selected evidence run (which differs only when inspecting an earlier run
 // inside Evidence & runs), and the build's verification history.
@@ -106,7 +100,8 @@ export type ProposalArrival = {
   changeID: string;
   revision: string;
   from?: DOMRect;
-} & ({ kind: "deferred" | "agreed" | "review" } | { kind: "discarded"; title: string; buildStartedAt: string } |
+} & ({ kind: "deferred" | "agreed" | "review" | "build-admitted" } |
+  { kind: "discarded"; title: string; buildStartedAt: string } |
   { kind: "agreement-comparison"; agreedRevision: string });
 
 // completedProposalArrival names a saved deferral or the discard receipt for this Build visit.
@@ -439,12 +434,11 @@ export function workspaceStageFor(
   address: WorkspaceAddress,
   options: {
     showBuild: boolean;
-    hasRefusedStart: boolean;
     hasSelectedDesign: boolean;
     projectHasChanges: boolean;
   },
 ): WorkspaceStageName | undefined {
-  if (options.showBuild || options.hasRefusedStart || address.kind === "build-requests") return "Build";
+  if (options.showBuild || address.kind === "build-requests") return "Build";
   if (address.kind === "verdict") return "Validate";
   if (address.kind === "change") {
     if (address.discover === true) return "Discover";
@@ -927,16 +921,16 @@ export async function collectPendingConfirmations(
   request: WorkspaceRequest,
 ): Promise<
   | { ok: true; confirmations: Operations["confirm_intent"]["request"][] }
-  | { ok: false; message: string; stale: boolean }
+  | { ok: false; message: string }
 > {
   const cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
   const confirmations: Operations["confirm_intent"]["request"][] = [];
   for (const [index, card] of cards.entries()) {
     const expected = pending[index];
-    if (!card.ok) return { ok: false, message: card.message, stale: false };
+    if (!card.ok) return { ok: false, message: card.message };
     const proposed = card.result.proposed_revision ?? (card.result.status === "needs_confirmation" ? card.result : undefined);
     if (proposed === undefined || card.result.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision) {
-      return { ok: false, message: "An earlier proposal changed. Review the current proposals before agreeing.", stale: true };
+      return { ok: false, message: "An earlier proposal changed. Review the current proposals before agreeing." };
     }
     confirmations.push(confirmationFor(expected.change_id, proposed));
   }

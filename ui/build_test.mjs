@@ -797,11 +797,11 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
     { change_id: "chg-2", request_revision: "r2" },
   ])), { kind: "build" });
 
-  assert.equal(workspaceStageFor({ kind: "project" }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: false }), "Discover");
-  assert.equal(workspaceStageFor({ kind: "change", id: "chg-1" }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: true }), "Discover");
-  assert.equal(workspaceStageFor({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: true, projectHasChanges: true }), "Design");
-  assert.equal(workspaceStageFor({ kind: "build" }, { showBuild: true, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: true }), "Build");
-  assert.equal(workspaceStageFor({ kind: "verdict", id: "chg-1", runID: "run-1" }, { showBuild: false, hasRefusedStart: false, hasSelectedDesign: false, projectHasChanges: true }), "Validate");
+  assert.equal(workspaceStageFor({ kind: "project" }, { showBuild: false, hasSelectedDesign: false, projectHasChanges: false }), "Discover");
+  assert.equal(workspaceStageFor({ kind: "change", id: "chg-1" }, { showBuild: false, hasSelectedDesign: false, projectHasChanges: true }), "Discover");
+  assert.equal(workspaceStageFor({ kind: "change", id: "chg-1", proposal: { revision: "r1" } }, { showBuild: false, hasSelectedDesign: true, projectHasChanges: true }), "Design");
+  assert.equal(workspaceStageFor({ kind: "build" }, { showBuild: true, hasSelectedDesign: false, projectHasChanges: true }), "Build");
+  assert.equal(workspaceStageFor({ kind: "verdict", id: "chg-1", runID: "run-1" }, { showBuild: false, hasSelectedDesign: false, projectHasChanges: true }), "Validate");
 
   // When open_build is present before target_progress finishes preparing,
   // ?change=chg-1 already resolves as Build rather than falling back to Brief.
@@ -820,6 +820,38 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   const walkOther = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f2", tick: 0 } } }, "Design", false);
   assert.equal(walkTick0, walkTick2);
   assert.notEqual(walkTick0, walkOther);
+});
+
+test("a build opens only when the workspace can show all exact agreements", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-build-admission.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
+  const { admissionNotice, designBuildRecovery, visibleAddition } = module.exports;
+  const earlier = { change_id: "earlier", request_revision: "earlier-saved" };
+  const latest = { change_id: "latest", request_revision: "latest-saved" };
+  const base = { change_id: "base", request_revision: "base-saved" };
+  const add = { agreements: [earlier, latest] };
+  const accepted = { id: "chosen", agreements: [base, earlier, latest] };
+  const open = (target) => ({ ...latest, target_progress: { target } });
+  assert.equal(visibleAddition(add, open(accepted), accepted), accepted);
+  assert.equal(visibleAddition(add, open(accepted), undefined), accepted);
+  assert.equal(visibleAddition(add, open({ ...accepted, id: "other" }), accepted), undefined);
+  assert.equal(visibleAddition(add, open({ ...accepted, agreements: [latest] }), accepted), undefined);
+  assert.equal(visibleAddition(add, open({ ...accepted, agreements: [{ ...earlier, request_revision: "old" }, latest] }), undefined), undefined);
+  assert.equal(visibleAddition(add, latest, accepted), undefined);
+  const first = { id: "first", agreements: [latest] };
+  assert.equal(visibleAddition({ agreements: [latest] }, latest, first), first);
+
+  const request = { agreements: [earlier, latest], base: { kind: "no_open_build" } };
+  const refused = admissionNotice(request, { body: { name: "working_copy_busy" }, message: "Build is busy" });
+  assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, refused).retry, request);
+  assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, earlier, refused).retry, undefined);
+  assert.equal(designBuildRecovery({ ready_agreements: [base, earlier, latest] }, latest, refused).retry, undefined);
+  assert.equal(designBuildRecovery({ ready_agreements: [], open_build: open(accepted) }, latest, refused), undefined);
+  assert.equal(designBuildRecovery({ ready_agreements: [latest] }, latest).label, "Open Work");
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
@@ -1888,8 +1920,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     testFindingsError: undefined,
     buildError: undefined,
     buildOutcome: undefined,
-    refusedStart: undefined,
-    refusedAgreement: undefined,
+    buildRecovery: undefined,
+    agreementPhase: undefined,
     mergedDesign: null,
     verdict: null,
     verdictError: null,
@@ -4315,8 +4347,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     testFindingsError: undefined,
     buildError: undefined,
     buildOutcome: undefined,
-    refusedStart: undefined,
-    refusedAgreement: undefined,
+    buildRecovery: undefined,
+    agreementPhase: undefined,
     mergedDesign: null,
     verdict: null,
     verdictError: null,
@@ -4464,8 +4496,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     testFindingsError: undefined,
     buildError: undefined,
     buildOutcome: undefined,
-    refusedStart: undefined,
-    refusedAgreement: undefined,
+    buildRecovery: undefined,
+    agreementPhase: undefined,
     mergedDesign: null,
     verdict: null,
     verdictError: null,
@@ -6031,8 +6063,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     testFindingsError: undefined,
     buildError: undefined,
     buildOutcome: undefined,
-    refusedStart: undefined,
-    refusedAgreement: undefined,
+    buildRecovery: undefined,
+    agreementPhase: undefined,
     mergedDesign: null,
     verdict: null,
     verdictError: null,
@@ -7004,8 +7036,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     testFindingsError: undefined,
     buildError: undefined,
     buildOutcome: undefined,
-    refusedStart: undefined,
-    refusedAgreement: undefined,
+    buildRecovery: undefined,
+    agreementPhase: undefined,
     mergedDesign: null,
     verdict: {
       runKey: JSON.stringify(["chg-1", "run-1", "run-1"]),
@@ -8472,8 +8504,8 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     testFindingsError: undefined,
     buildError: undefined,
     buildOutcome: undefined,
-    refusedStart: undefined,
-    refusedAgreement: undefined,
+    buildRecovery: undefined,
+    agreementPhase: undefined,
     mergedDesign: null,
     verdict: null,
     verdictError: null,
@@ -8970,7 +9002,7 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
   };
   assert.equal(showsOpenBuild(discoverAddr, openBuild), false, "revisiting Discover must not stay stuck on Build");
   assert.equal(workspaceStageFor(discoverAddr, {
-    showBuild: false, hasRefusedStart: false, hasSelectedDesign: true, projectHasChanges: true,
+    showBuild: false, hasSelectedDesign: true, projectHasChanges: true,
   }), "Discover");
   assert.equal(stageScrollKey(discoverAddr, "Discover", false), "discover:chg-orders");
 

@@ -20,7 +20,6 @@ export interface WorkspaceNavigationHost {
   setProposalArrival(arrival: ProposalArrival | undefined): void;
   clearMergeNotice(): void;
   clearNavigationErrors(): void;
-  clearReadErrors(): void;
   clearWakeMessage(): void;
   resetCompanionSession(): void;
   focusStage(): void;
@@ -122,7 +121,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
         agreedRevision: previous.proposal.revision }
       : undefined);
     host.setSelected(null);
-    host.clearReadErrors();
+    host.clearNavigationErrors();
     host.resetCompanionSession();
     host.clearWakeMessage();
     host.render();

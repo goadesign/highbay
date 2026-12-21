@@ -21,7 +21,7 @@ import {
 } from "./build-model";
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
-  StageLead, StageRail, WorkspaceLink, WorkspaceStage,
+  StageLead, WorkspaceLink, WorkspaceStage,
   animateLiveLayout, renderMessageMarkdown,
 } from "../../ui";
 
@@ -126,32 +126,6 @@ interface BuildViewProps {
   recovery?: BuildRecovery;
   controls?: BuildRunControls;
   busy: boolean;
-}
-
-// BuildStartRefused keeps the saved design within reach when no build was accepted.
-export function BuildStartRefused({ reason, busy, agreedDesign, onRetry, onAskArchitect }: {
-  reason: string;
-  busy: boolean;
-  agreedDesign: React.ReactNode;
-  onRetry: () => void;
-  onAskArchitect: () => void;
-}) {
-  return (
-    <WorkspaceStage layout="split" view="build-start-refused">
-      <StageLead>
-        <h1>The build could not start</h1>
-        <Alert variant="warning" role="alert"><p>{reason}</p></Alert>
-        <p className="stage-subtitle">Your agreement is saved.</p>
-        <div className="workspace-actions">
-          <Button variant="primary" disabled={busy} onClick={onRetry}>Retry build now</Button>
-          <Button variant="ghost" onClick={onAskArchitect}>Ask Architect</Button>
-        </div>
-      </StageLead>
-      <StageRail title="Agreed design" label="Agreed design">
-        <div className="build-membership">{agreedDesign}</div>
-      </StageRail>
-    </WorkspaceStage>
-  );
 }
 
 // BuildTestFindings presents the problems Highbay found in the build's submitted tests.
@@ -559,7 +533,7 @@ export function BuildView({
     <WorkspaceStage layout="wide" view="build" motionKey={stickyKey}>
       <header className="build-stage-header">
         <div className="build-stage-title">
-          <h1>{heading}</h1>
+          <h1 tabIndex={-1}>{heading}</h1>
           {paused && heading !== "Build paused" ? <Badge variant="default">Paused</Badge> : null}
           {awaitingRepairChecks ? <p className="build-stage-note">Waiting for the Builders’ repair checks.</p> : null}
         </div>

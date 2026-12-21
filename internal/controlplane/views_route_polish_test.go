@@ -68,6 +68,7 @@ const firstRead = workspaceReads().length;
 await control(origin, "hold", overview);
 const seenViews = [page.$("main")?.dataset.view ?? "loading"];
 const host = page.$("#highbay-workspace-view");
+agree.focus();
 const observer = new page.win.MutationObserver(() => {
   const active = page.$("main")?.dataset.view ?? "loading";
   if (seenViews.at(-1) !== active) seenViews.push(active);
@@ -75,6 +76,8 @@ const observer = new page.win.MutationObserver(() => {
 observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-view"] });
 agree.click();
 await control(origin, "wait-held", overview);
+expect(page.win.location.search === search && page.$('main[data-view="walk"]') && page.win.document.activeElement === agree,
+  "the saved agreement replaced the Walk or moved focus before the build could be shown");
 const afterWrite = workspaceReads()[firstRead];
 await control(origin, "release", wait);
 const afterChange = await until(() => afterWrite.aborted && workspaceReads()[firstRead + 1],
@@ -85,7 +88,7 @@ await until(() => afterChange.aborted && workspaceReads()[firstRead + 2],
 await control(origin, "release", overview);
 await until(() => page.$('main[data-view="build"]') &&
   page.text("main h1") === "Preparing the build" &&
-  page.win.location.search === "?change=" + input.change,
+  page.win.location.search === "?change=" + input.change && page.win.document.activeElement === page.$("main h1"),
   "Agree and build did not open Preparing the build on its canonical ?change=<id> URL");
 observer.disconnect();
 expect(seenViews.every((view) => view === "walk" || view === "build"),
@@ -97,6 +100,91 @@ await until(() => direct.$('main[data-view="build"]') && direct.text("main h1") 
   "direct ?change=<id> open while TargetProgress is nil fell through instead of rendering BuildView");
 direct.close();
 `)
+}
+
+// TestViewsPageKeepsPendingAgreementAfterSavedWorkspaceRead verifies that a
+// refresh can show the saved agreement before the held Add starts. The
+// pending button and its focus must survive that overview.
+func TestViewsPageKeepsPendingAgreementAfterSavedWorkspaceRead(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, false)
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.latest.ChangeID, "revision": fixture.latest.RequestRevision,
+	}, `
+const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
+const wait = { key: "GET /change-updates" };
+const add = { key: "POST /build/target" };
+await control(origin, "hold", wait);
+await control(origin, "hold", add);
+const page = await openPage(origin, { link: input.link, search });
+const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the design did not offer agreement");
+await control(origin, "wait-held", wait);
+const before = page.sent("GET", "/workspace/overview").length;
+agree.focus();
+agree.click();
+await control(origin, "wait-held", add);
+await control(origin, "release", wait);
+await until(() => page.sent("GET", "/workspace/overview").slice(before).some(item => item.status === 200 &&
+  JSON.parse(item.answer).ready_agreements?.some(agreement => agreement.change_id === input.change)),
+  "no overview showed the saved agreement while Add was held");
+await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+expect(page.win.location.search === search && agree.isConnected && agree.textContent === "Adding to build…" &&
+  page.win.document.activeElement === agree && !page.text("main").includes("Open Work"),
+  "a saved-agreement refresh replaced the pending Add or dropped its focus");
+await control(origin, "release", add);
+await until(() => page.$('main[data-view="build"]'), "Build did not open after releasing Add");
+page.close();
+`)
+}
+
+// TestViewsPageKeepsManualNavigationWhenAddCompletes keeps the reader's visit
+// while a saved admission or a refusal is waiting to reach the page.
+func TestViewsPageKeepsManualNavigationWhenAddCompletes(t *testing.T) {
+	t.Parallel()
+	for _, scenario := range []struct {
+		name    string
+		refused bool
+	}{{name: "accepted"}, {name: "refused", refused: true}} {
+		t.Run(scenario.name, func(t *testing.T) {
+			fixture := newBuildProposalPageFixture(t, false)
+			fixture.refuseStart = scenario.refused
+			ps := startPageServer(t, fixture)
+			runPageScript(t, ps, map[string]any{
+				"change": fixture.latest.ChangeID, "revision": fixture.latest.RequestRevision, "refused": scenario.refused,
+			}, `
+const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
+const add = { key: "POST /build/target" };
+const page = await openPage(origin, { link: input.link, search });
+const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the design did not offer agreement");
+await control(origin, "answer-later", add);
+agree.click();
+await control(origin, "wait-held", add);
+page.$('.workspace-where a[href="/views"]').click();
+const selected = await until(() => page.$('main[data-view="project"]') && page.$(input.refused
+  ? '.workspace-where a[href="/views"]' : 'a[title="Open active build"]'), "Project did not open while the Add reply was held");
+selected.focus();
+const before = page.sent("GET", "/workspace/overview").length;
+await control(origin, "release", add);
+await until(() => page.sent("GET", "/workspace/overview").slice(before).some(item => item.status === 200),
+  "the successful Add did not refresh the chosen view");
+expect(page.win.location.search === "" && !page.$('main[data-view="build"]') && page.win.document.activeElement === selected,
+  "the Add outcome replaced the reader's chosen Project view or focus");
+if (input.refused) {
+  page.win.history.back();
+  await until(() => page.$('main[data-view="walk"]') && page.text("main").includes("Retry build now"),
+    "going Back lost the refusal received on another view");
+  const reason = page.text(".proposal-agreement [role=status] p:last-child");
+  expect(reason !== "" && reason !== "Your agreement is saved.", "going Back hid the reason for the refusal");
+  const duplicate = page.$$(".recovery-banner").some(element => element.textContent === reason);
+  expect(!duplicate, "going Back announced the same build refusal beside the Walk and above it");
+}
+page.close();
+`)
+		})
+	}
 }
 
 // TestViewsPageResetsScrollAcrossStageTransitions verifies that background
