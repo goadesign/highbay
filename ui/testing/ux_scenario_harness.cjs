@@ -723,6 +723,8 @@ async function collectMetrics(tab) {
         const drawing = svg.querySelector("g.zoom");
         let visibleOnCanvas = true;
         let wholeDrawingOnCanvas = false;
+        let visibleEndpointCount = 0;
+        let fittingEndpointCount = 0;
         if (stage && drawing) {
           const sr = stage.getBoundingClientRect();
           const dr = drawing.getBoundingClientRect();
@@ -733,6 +735,60 @@ async function collectMetrics(tab) {
           visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
           wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
             overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
+          const inFrame = ({ left, right, top, bottom }) =>
+            left >= sr.left - 1 && right <= sr.right + 1 && top >= sr.top - 1 && bottom <= sr.bottom + 1;
+          const fitsFrame = (rects) => {
+            const width = Math.max(...rects.map(rect => rect.right)) - Math.min(...rects.map(rect => rect.left));
+            const height = Math.max(...rects.map(rect => rect.bottom)) - Math.min(...rects.map(rect => rect.top));
+            return width + 2 <= stage.clientWidth && height + 2 <= stage.clientHeight;
+          };
+          const edges = [...drawing.querySelectorAll("g.edges > g.edge")];
+          const destinations = new Set(edges.map(edge => edge.getAttribute("data-to")));
+          let fittingEntry = false;
+          let visibleEntryEndpointCount = 0;
+          let fittingVisibleEntryEndpointCount = 0;
+          for (const edge of edges) {
+            const prefix = edge.id.match(/^g[0-9]+-/)?.[0];
+            const call = edge.querySelector('text[data-field="label"]')?.getBoundingClientRect();
+            if (!prefix || !call?.width) continue;
+            const endpoints = ["data-from", "data-to"].map(attribute => {
+              const key = edge.getAttribute(attribute);
+              const node = key ? drawing.querySelector("#" + CSS.escape(prefix + key)) : null;
+              const name = node?.querySelector('text[data-field="name"]');
+              const type = name?.nextElementSibling;
+              if (!type?.matches('text:not([data-field])')) return undefined;
+              const selector = 'g:is(.mdl-badge, .mdl-diff-mark)[data-node="' + CSS.escape(key) + '"]';
+              const badges = [...drawing.querySelectorAll(selector)].map(badge => badge.getBoundingClientRect());
+              return {
+                shape: [node.getBoundingClientRect(), ...badges],
+                labels: [name.getBoundingClientRect(), type.getBoundingClientRect(), ...badges],
+              };
+            });
+            for (const [index, endpoint] of endpoints.entries()) {
+              if (!endpoint) continue;
+              const connection = [call, ...endpoint.shape];
+              const both = [...connection, ...(endpoints[1 - index]?.labels ?? [])];
+              const entrySource = index === 0 && !destinations.has(edge.getAttribute("data-from"));
+              if (entrySource && fitsFrame(connection)) fittingEntry = true;
+              // Measure the available names for the exchange the reader can
+              // see. A different call outside the opening can fit more names.
+              if (!connection.every(inFrame)) continue;
+              const fitting = both.length > connection.length && fitsFrame(both) ? 2 : 1;
+              const visible = both.length > connection.length && both.every(inFrame) ? 2 : 1;
+              if (entrySource) {
+                fittingVisibleEntryEndpointCount = Math.max(fittingVisibleEntryEndpointCount, fitting);
+                visibleEntryEndpointCount = Math.max(visibleEntryEndpointCount, visible);
+              }
+              fittingEndpointCount = Math.max(fittingEndpointCount, fitting);
+              visibleEndpointCount = Math.max(visibleEndpointCount, visible);
+            }
+          }
+          if (fittingEntry) {
+            // An unrelated visible connection is not evidence that the view
+            // opened on the source of a fitting entry.
+            fittingEndpointCount = fittingVisibleEntryEndpointCount;
+            visibleEndpointCount = visibleEntryEndpointCount;
+          }
         }
         const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();
         diagrams.push({
@@ -743,6 +799,8 @@ async function collectMetrics(tab) {
           min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
           visible_on_canvas: visibleOnCanvas,
           whole_drawing_on_canvas: wholeDrawingOnCanvas,
+          visible_endpoint_count: visibleEndpointCount,
+          fitting_endpoint_count: fittingEndpointCount,
           full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
           visible_read_action: Boolean(read && read.height > 0 && read.top >= 0 && read.bottom <= innerHeight),
           bold_text_nodes: boldCount,
@@ -3606,6 +3664,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
     let resizeZoomCheck = null;
     if (item.key === "architecture" && viewports.length >= 2) {
       await waitForPaint(tab);
+      const readingURL = await evaluate(tab, "location.href");
       const readScaleAndVisibility = `(() => {
         const stage = document.querySelector(".ui-design-diagram-stage");
         const drawing = stage?.querySelector("svg g.zoom");
@@ -3633,7 +3692,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await sleep(80);
       await waitForPaint(tab);
       const zoomedBackDesktop = await evaluate(tab, readScaleAndVisibility);
-      // Reset back to clean default view before capturing standard desktop/phone frames.
+      // Fit the entire drawing to exercise the separate reading zoom action.
       await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole")?.click(), true`);
       await waitForPaint(tab);
       // Probe dark boundary label contrast, multi-step zoom centering, and real scroll reachability.
@@ -3812,6 +3871,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
+      const fitted = (await collectMetrics(tab)).diagrams.find(diagram => diagram.full_details);
       resizeZoomCheck = {
         scale_desktop_zoomed: zoomedDesktop.scale,
         scale_phone: zoomedPhone.scale,
@@ -3827,7 +3887,12 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         boundary_contrast: boundaryContrast,
         desktop_zoom_probe: desktopZoomProbe,
         phone_scroll_probe: phoneScrollProbe,
+        fit_shows_whole: fitted?.whole_drawing_on_canvas ?? false,
       };
+      await navigate(tab, readingURL);
+      if ((await until(tab, 'document.querySelector(".ui-design-diagram-stage svg g.zoom") !== null')).timed_out) {
+        throw new Error(`${scenarioName}: Architecture did not reopen at reading size`);
+      }
     }
     if (item.key === "architecture" && selectedFlowURL !== undefined) {
       const architectureURL = await evaluate(tab, "location.href");

@@ -268,14 +268,6 @@
   margin-block-end: 14px;
 }
 
-.arch-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
 .arch-flow-banner {
   display: flex;
   flex-wrap: wrap;
@@ -608,9 +600,8 @@
   .inspect-header { padding: 8px var(--s4) 0; }
   .inspect-record { padding: var(--s3) var(--s4) var(--s5); }
   .change-diff > div { grid-template-columns: minmax(0, 1fr); }
-  .arch-toolbar { gap: 6px 8px; margin-block-end: 8px; }
-  .arch-control { gap: 5px; font-size: 12.5px; }
-  .arch-toolbar > .ui-button { min-block-size: 32px; padding-inline: 10px; font-size: 12.5px; }
+  .arch-toolbar { gap: 6px; margin-block-end: 8px; }
+  .arch-toolbar > .workspace-actions .ui-button { min-block-size: 32px; padding-inline: 8px; font-size: 12.5px; }
 }
 
 @media (max-width: 640px) {

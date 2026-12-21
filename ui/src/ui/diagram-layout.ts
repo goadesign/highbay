@@ -2,8 +2,7 @@
 import type { ModelViewerHandle } from "@goadesign/model-viewer";
 
 export const SEQUENCE_READING_SCALE = 0.75;
-export const C4_MIN_READABLE_SCALE = 0.62;
-export const C4_MAX_SCALE = 0.78;
+export const C4_READING_SCALE = 0.78;
 
 export interface DiagramBox {
   x: number;
@@ -12,10 +11,25 @@ export interface DiagramBox {
   height: number;
 }
 
-// SequenceStart pairs the first row's horizontal bounds with its participant
-// names so a narrow reading viewport can prioritize the exchange.
-interface SequenceStart extends Pick<DiagramBox, "x" | "width"> {
-  participants?: Pick<DiagramBox, "x" | "width">;
+// DiagramReadingArea frames an exchange or a selected service with its
+// surrounding names and connections when they fit at reading scale.
+interface DiagramReadingArea {
+  focus: DiagramBox;
+  context: DiagramBox;
+}
+
+// SpatialConnection ranks a call by the intact endpoints and names it can show.
+interface SpatialConnection {
+  area: DiagramReadingArea;
+  wholeEntry: boolean;
+  wholeEndpoints: number;
+  endpoints: number;
+}
+
+// DiagramInteractionMarks separates explicit navigation from diagram diffs.
+interface DiagramInteractionMarks {
+  selected: Element[];
+  highlighted: Element[];
 }
 
 export interface DiagramZoomAnchor {
@@ -81,27 +95,164 @@ export function smallestDiagramLabel(stage: HTMLElement): number {
   return smallest;
 }
 
-// sequenceStart frames the first exchange with its participant names when
-// they fit at reading scale. The drawing's other columns stay scrollable.
-function sequenceStart(drawing: SVGGraphicsElement): SequenceStart | undefined {
-  const row = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
-  if (!(row instanceof SVGGraphicsElement)) return undefined;
-  const { x, width } = row.getBBox();
-  const exchange = { x, width };
-  const drawingToScreen = drawing.getScreenCTM();
-  const prefix = row.id.match(/^g\d+-/)?.[0];
-  if (prefix === undefined || drawingToScreen === null || drawingToScreen.a <= 0) return exchange;
-  let left = x;
-  let right = x + width;
-  for (const key of [row.getAttribute("data-from"), row.getAttribute("data-to")]) {
-    if (key === null) continue;
-    const name = drawing.querySelector(`#${CSS.escape(prefix + key)} text[data-field="name"]`);
-    if (name === null) continue;
-    const bounds = name.getBoundingClientRect();
-    left = Math.min(left, (bounds.left - drawingToScreen.e) / drawingToScreen.a);
-    right = Math.max(right, (bounds.right - drawingToScreen.e) / drawingToScreen.a);
+// spatialDiagramMarks reads the most specific marks Model has rendered.
+export function spatialDiagramMarks(root: Element): Element[] {
+  const { selected, highlighted } = diagramInteractionMarks(root);
+  if (selected.length > 0) return selected;
+  if (highlighted.length > 0) return highlighted;
+  return [...root.querySelectorAll(
+    ":is(g.node, g.edge):is(.mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed, .mdl-proposed)",
+  )];
+}
+
+// diagramInteractionMarks observes both classes even when a selection is
+// temporarily more important than an existing highlighted path.
+export function diagramInteractionMarks(root: Element): DiagramInteractionMarks {
+  return {
+    selected: [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")],
+    highlighted: [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")],
+  };
+}
+
+// newDiagramInteractionMark moves the view only for a new selection or path.
+// Clearing a selection cannot make the path it covered count as new.
+export function newDiagramInteractionMark(current: DiagramInteractionMarks, prior: DiagramInteractionMarks) {
+  if (current.selected.length > 0) {
+    return current.selected.find(part => !prior.selected.includes(part));
   }
-  return { ...exchange, participants: { x: left, width: right - left } };
+  return current.highlighted.find(part => !prior.highlighted.includes(part));
+}
+
+// readingArea starts on the selected service, affected path, or a complete
+// connection at reading scale. Large layouts remain scrollable around it.
+function readingArea(
+  drawing: SVGGraphicsElement, sequence: boolean, width: number, height: number,
+): DiagramReadingArea | undefined {
+  const world = drawing.getScreenCTM();
+  if (world === null || world.a <= 0 || world.d <= 0) return undefined;
+  if (sequence) {
+    const first = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
+    if (first === null) return undefined;
+    const endpoints = ["data-from", "data-to"].flatMap(attribute => {
+      const name = diagramParticipant(drawing, first, attribute)?.querySelector('text[data-field="name"]');
+      return name == null ? [] : [name];
+    });
+    return { focus: diagramBounds(world, [first]), context: diagramBounds(world, [first, ...endpoints]) };
+  }
+  const marks = new Set(spatialDiagramMarks(drawing));
+  const connections = [...drawing.querySelectorAll("g.edges > g.edge")].map(edge => ({
+    edge, from: diagramParticipant(drawing, edge, "data-from"), to: diagramParticipant(drawing, edge, "data-to"),
+  }));
+  const destinations = new Set(connections.map(connection => connection.to));
+  // A marked call explains the scope more precisely than an unmarked call
+  // that happens to touch one of its marked endpoints.
+  const markedCalls = connections.filter(({ edge }) => marks.has(edge));
+  const frame = { width, height };
+  let best: SpatialConnection | undefined;
+  for (const { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
+    const mark = [edge, from, to].find(part => part !== null && marks.has(part));
+    if (mark == null && marks.size > 0) continue;
+    const endpoints = [from, to].filter(node => node !== null);
+    const entry = marks.size === 0 && from !== null && !destinations.has(from) ? from : null;
+    const candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints, entry);
+    const context = candidate.area.context;
+    const advantage = best === undefined ? 1 : Number(candidate.wholeEntry) - Number(best.wholeEntry) ||
+      candidate.wholeEndpoints - best.wholeEndpoints || candidate.endpoints - best.endpoints ||
+      best.area.context.y - context.y || best.area.context.x - context.x;
+    if (advantage > 0) best = candidate;
+  }
+  if (best !== undefined) return best.area;
+  // A marked service can be isolated. Fit its shape and badge if possible.
+  const elements = marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")];
+  const first = elements.map(part => {
+    const badges = diagramBadges(drawing, part);
+    const whole = diagramBounds(world, [part, ...badges]);
+    return fitsC4ReadingArea(whole, frame) ? whole : diagramBounds(world, [diagramLabel(part), ...badges]);
+  }).sort((left, right) => left.y - right.y || left.x - right.x)[0];
+  return first === undefined ? undefined : { focus: first, context: first };
+}
+
+// spatialConnectionArea keeps a call with intact endpoint shapes and badges
+// first. When only one shape fits, keep the other endpoint's name if possible.
+function spatialConnectionArea(
+  drawing: SVGGraphicsElement, world: DOMMatrix, frame: { width: number; height: number },
+  edge: Element, focus: Element, endpoints: Element[], entry: Element | null,
+): SpatialConnection {
+  const call = diagramLabel(edge);
+  const members = endpoints.map(node => {
+    const name = diagramLabel(node);
+    const type = name.nextElementSibling;
+    const badges = diagramBadges(drawing, node);
+    const words = type?.matches('text:not([data-field])') ? [name, type] : [name];
+    return { node, whole: [node, ...badges], labels: [...words, ...badges] };
+  });
+  const selected = members.find(member => member.node === focus);
+  const focusLabels = selected?.labels ?? [diagramLabel(focus)];
+  const focusWhole = selected?.whole ?? focusLabels;
+  const fullFocus = diagramBounds(world, focusWhole);
+  const focusBounds = fitsC4ReadingArea(fullFocus, frame) ? fullFocus : diagramBounds(world, focusLabels);
+  const bothShapes = [call, ...members.flatMap(member => member.whole)];
+  const bothLabels = [call, ...members.flatMap(member => member.labels)];
+  const frames = [
+    { parts: [edge, ...bothShapes], wholeEndpoints: members.length, endpoints: members.length },
+    { parts: bothShapes, wholeEndpoints: members.length, endpoints: members.length },
+    ...members.flatMap((member, index) => {
+      const other = members[1 - index];
+      return other === undefined ? [] : [{
+        parts: [call, ...member.whole, ...other.labels], wholeEndpoints: 1, endpoints: 2,
+      }];
+    }),
+    ...members.map(member => ({ parts: [call, ...member.whole], wholeEndpoints: 1, endpoints: 1 })),
+    { parts: bothLabels, wholeEndpoints: 0, endpoints: members.length },
+    ...members.map(member => ({ parts: [call, ...member.labels], wholeEndpoints: 0, endpoints: 1 })),
+  ];
+  // Keep the whole source of an entry in view even when a different framing
+  // could show both names at the expense of that first shape.
+  if (entry !== null) {
+    frames.sort((left, right) => Number(right.parts.includes(entry)) - Number(left.parts.includes(entry)));
+  }
+  for (const { parts, wholeEndpoints, endpoints } of frames) {
+    const subject = wholeEndpoints > 0 ? focusWhole : focusLabels;
+    const context = diagramBounds(world, [...parts, ...subject]);
+    if (fitsC4ReadingArea(context, frame)) {
+      return { area: { focus: focusBounds, context }, wholeEntry: entry !== null && parts.includes(entry), wholeEndpoints, endpoints };
+    }
+  }
+  return { area: { focus: focusBounds, context: focusBounds }, wholeEntry: false, wholeEndpoints: 0, endpoints: 0 };
+}
+
+// fitsC4ReadingArea allows one pixel on each side for scroll rounding.
+function fitsC4ReadingArea(box: DiagramBox, frame: { width: number; height: number }): boolean {
+  return box.width * C4_READING_SCALE + 2 <= frame.width && box.height * C4_READING_SCALE + 2 <= frame.height;
+}
+
+// Model draws change and status badges in a separate layer keyed by node ID.
+function diagramBadges(drawing: SVGGraphicsElement, part: Element): Element[] {
+  const nodeID = part.id.replace(/^g\d+-/, "");
+  return [...drawing.querySelectorAll(`g:is(.mdl-badge, .mdl-diff-mark)[data-node="${CSS.escape(nodeID)}"]`)];
+}
+
+// diagramLabel supplies the text to keep visible when a shape is too large.
+function diagramLabel(part: Element): Element {
+  return part.querySelector('text[data-field="name"], text[data-field="label"]') ?? part;
+}
+
+// diagramParticipant resolves Model's endpoints within the owning SVG.
+function diagramParticipant(drawing: SVGGraphicsElement, edge: Element, attribute: string): Element | null {
+  const prefix = edge.id.match(/^g\d+-/)?.[0];
+  const key = edge.getAttribute(attribute);
+  return prefix === undefined || key === null ? null : drawing.querySelector(`#${CSS.escape(prefix + key)}`);
+}
+
+// diagramBounds maps rendered labels back to coordinates inside the drawing.
+function diagramBounds(world: DOMMatrix, elements: readonly Element[]): DiagramBox {
+  const bounds = elements.map(element => element.getBoundingClientRect());
+  const left = Math.min(...bounds.map(box => box.left));
+  const top = Math.min(...bounds.map(box => box.top));
+  const right = Math.max(...bounds.map(box => box.right));
+  const bottom = Math.max(...bounds.map(box => box.bottom));
+  return { x: (left - world.e) / world.a, y: (top - world.f) / world.d,
+    width: (right - left) / world.a, height: (bottom - top) / world.d };
 }
 
 // readingZoomAnchor keeps a visible selection in place. An untouched sequence
@@ -136,36 +287,37 @@ export function computeDiagramFit(params: {
   sequence: boolean;
   fitWhole?: boolean;
   insetRight?: number;
-  sequenceStart?: SequenceStart;
+  readingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
-  const { box, width, height, sequence, fitWhole = false, insetRight = 0, sequenceStart } = params;
-  const fitWidth = fitWhole && insetRight < width ? width - insetRight : width;
+  const { box, width, height, sequence, fitWhole = false, insetRight = 0, readingStart } = params;
+  const fitWidth = insetRight < width ? width - insetRight : width;
   const padding = Math.min(36, fitWidth / 4, height / 4);
   const widthScale = (fitWidth - 2 * padding) / box.width;
   const heightScale = (height - 2 * padding) / box.height;
   const wholeScale = Math.min(widthScale, heightScale);
-  const scale = sequence
-    ? (fitWhole ? Math.min(wholeScale, SEQUENCE_READING_SCALE) : SEQUENCE_READING_SCALE)
-    : (fitWhole
-      ? Math.min(wholeScale, C4_MAX_SCALE)
-      : Math.min(Math.max(wholeScale, C4_MIN_READABLE_SCALE), C4_MAX_SCALE));
+  const readingScale = sequence ? SEQUENCE_READING_SCALE : C4_READING_SCALE;
+  const scale = fitWhole ? Math.min(wholeScale, readingScale) : readingScale;
   const scaledWidth = box.width * scale;
   const scaledHeight = box.height * scale;
-  const scrollX = scaledWidth > width - 2 * padding + 1;
+  const scrollX = scaledWidth > fitWidth - 2 * padding + 1;
   const scrollY = scaledHeight > height - 2 * padding + 1;
-  const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width;
+  const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding + insetRight) : width;
   const canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height;
   const tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
   const ty = scrollY
     ? padding - box.y * scale
     : height / 2 - (box.y + box.height / 2) * scale;
-  const participants = sequenceStart?.participants;
-  const start = participants !== undefined && participants.width * scale + 8 <= fitWidth ? participants : sequenceStart;
-  const startX = sequence
-    ? (start === undefined ? 0 : tx + (start.x + start.width / 2) * scale - fitWidth / 2)
-    : (width < 640 ? 0 : (canvasWidth - width) / 2 + insetRight / 2);
+  const context = readingStart?.context;
+  const textInset = sequence ? 8 : 2;
+  const start = context !== undefined && context.width * scale + textInset <= fitWidth &&
+    (sequence || context.height * scale + textInset <= height)
+    ? context : readingStart?.focus;
+  const startMargin = start === undefined ? 0 : Math.max(0, (fitWidth - start.width * scale) / 2);
+  const startX = start === undefined ? 0 : tx + start.x * scale -
+    (sequence ? startMargin : Math.min(24, startMargin));
+  const startY = sequence || start === undefined ? 0 : ty + (start.y + start.height / 2) * scale - height / 2;
   const scrollLeft = scrollX ? clampScroll(startX, canvasWidth - width) : 0;
-  const scrollTop = 0;
+  const scrollTop = scrollY ? clampScroll(startY, canvasHeight - height) : 0;
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
 
@@ -189,21 +341,25 @@ export function computeResizedDiagramState(params: {
   userZoomed: boolean;
   hasPanned: boolean;
   insetRight?: number;
-  sequenceStart?: SequenceStart;
+  readingStart?: DiagramReadingArea;
+  previousReadingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
   const {
     box, width, height, prevWidth, prevHeight, curScale, curTx, curTy,
-    curScrollLeft, curScrollTop = 0, sequence, fitWhole, userZoomed, hasPanned, insetRight = 0, sequenceStart,
+    curScrollLeft, curScrollTop = 0, sequence, fitWhole, userZoomed, hasPanned, insetRight = 0, readingStart,
+    previousReadingStart = readingStart,
   } = params;
   if (!userZoomed && !hasPanned) {
-    const original = sequence ? computeDiagramFit({
-      box, width: prevWidth, height: prevHeight, sequence, fitWhole, insetRight, sequenceStart,
-    }) : undefined;
+    const original = computeDiagramFit({
+      box, width: prevWidth, height: prevHeight, sequence, fitWhole, insetRight, readingStart: previousReadingStart,
+    });
     // Native scrollbars, touch and keyboard can move the view without a
     // drag on the drawing. Keep that position when the stage grows.
-    if (original === undefined ||
-      (Math.abs(curScrollLeft - original.scrollLeft) <= 1 && Math.abs(curScrollTop - original.scrollTop) <= 1)) {
-      return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight, sequenceStart });
+    const clampedLeft = clampScroll(original.scrollLeft, original.canvasWidth - width);
+    const clampedTop = clampScroll(original.scrollTop, original.canvasHeight - height);
+    if ((Math.abs(curScrollLeft - original.scrollLeft) <= 1 || Math.abs(curScrollLeft - clampedLeft) <= 1) &&
+      (Math.abs(curScrollTop - original.scrollTop) <= 1 || Math.abs(curScrollTop - clampedTop) <= 1)) {
+      return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight, readingStart });
     }
   }
   const padding = Math.min(36, width / 4, height / 4);
@@ -329,10 +485,8 @@ function applyDiagramLayout(
   if (scroller !== null) {
     // Model's keyboard selects diagram elements. The enclosing scroll area
     // gives keyboard users the same viewport movement as a touch swipe.
-    if (stage.dataset.diagramPresentation === "sequence") {
-      if (layout.scrollX || layout.scrollY) scroller.tabIndex = 0;
-      else scroller.removeAttribute("tabindex");
-    }
+    if (layout.scrollX || layout.scrollY) scroller.tabIndex = 0;
+    else scroller.removeAttribute("tabindex");
     scroller.scrollLeft = layout.scrollLeft;
     scroller.scrollTop = layout.scrollTop;
   }
@@ -360,6 +514,23 @@ export function readDiagramViewport(stage: HTMLElement, scroller: HTMLElement | 
   };
 }
 
+// revealDiagramMark brings an offscreen selection or affected relationship
+// into the viewport at the reader's current scale.
+export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | null, mark: Element, insetRight: number) {
+  if (scroller === null) return;
+  const label = diagramLabel(mark);
+  const view = stage.getBoundingClientRect();
+  const bounds = label.getBoundingClientRect();
+  const right = view.left + stage.clientWidth - insetRight;
+  const bottom = view.top + stage.clientHeight;
+  if (bounds.left < view.left || bounds.right > right) {
+    scroller.scrollLeft += (bounds.left + bounds.right - view.left - right) / 2;
+  }
+  if (bounds.top < view.top || bounds.bottom > bottom) {
+    scroller.scrollTop += (bounds.top + bounds.bottom - view.top - bottom) / 2;
+  }
+}
+
 // fitDiagramCentered frames the real SVG bounds in an opened view or keeps a
 // scrollable, readable scale in an inline preview.
 export function fitDiagramCentered(
@@ -380,7 +551,9 @@ export function fitDiagramCentered(
     sequence: options.sequence,
     fitWhole: options.fitWhole,
     insetRight: options.insetRight,
-    sequenceStart: options.sequence && !options.fitWhole ? sequenceStart(canvas.drawing) : undefined,
+    readingStart: options.fitWhole ? undefined : readingArea(
+      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
+    ),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
@@ -415,7 +588,11 @@ export function refitDiagramOnResize(
     userZoomed: options.userZoomed,
     hasPanned: options.hasPanned,
     insetRight: options.insetRight,
-    sequenceStart: options.sequence && !options.fitWhole ? sequenceStart(canvas.drawing) : undefined,
+    readingStart: options.fitWhole ? undefined : readingArea(
+      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
+    ),
+    previousReadingStart: options.fitWhole || options.sequence || options.userZoomed || options.hasPanned ? undefined
+      : readingArea(canvas.drawing, false, before.prevWidth - (options.insetRight ?? 0), before.prevHeight),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
