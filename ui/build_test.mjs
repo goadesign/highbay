@@ -10584,6 +10584,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const teamCss = fs.readFileSync(path.join(dirname, "src/styles/team.css"), "utf8");
   assert.ok(/\.channel-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s.test(teamCss),
     ".channel-body must set grid-template-columns: minmax(0, 1fr) so nowrap quotes never widen prose");
+  assert.ok(/\.channel-body\s*\{[^}]*overflow-wrap:\s*break-word;/s.test(teamCss),
+    ".channel-body must wrap unbroken quote and list text without shrinking scrollable table cells");
 
   // ProposalView: review_note blocker alongside open user decisions uses accurate heading and copy.
   const { ProposalView } = bundleModule("src/features/proposal/proposal-view.tsx");
