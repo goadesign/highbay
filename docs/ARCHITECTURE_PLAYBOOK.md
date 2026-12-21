@@ -344,13 +344,17 @@ private copy of its executable that `selfexe.Pin` makes in the state folder
 before the server takes its handoff. The copy is cloned from the file the
 server opened (or copied byte for byte where the volume cannot clone), so it
 holds exactly the build that started. Each copy folder holds a lock that the
-server and every verification supervisor share until they exit, because a
-supervisor starts its executor from the copy later. A later server start
-removes only copy folders whose lock no process holds. Test checks and live
-targets never start the build again, so they hold no lock: removing a copy
-does not stop a program already running from it. An update replaces the
-installed path, never a copy. The server's build identity is the digest of
-the build it runs.
+server and every verification supervisor share until they end, because a
+supervisor starts its executor from the copy later. The last of them to end
+normally removes the copy (`selfexe.Release`); a server start removes the
+copies left by processes that crashed or were killed. Both remove a copy only
+while no process holds its lock, under a lock on the copies folder. Test
+checks and live targets never start the build again, so they hold no lock:
+removing a copy does not stop a program already running from it. An update
+replaces the installed path, never a copy; the server that becomes the new
+build drops its hold at that exec, and the new build's start removes the old
+copy unless a verification run still holds it. The server's build identity
+is the digest of the build it runs.
 
 Bare `highbay` opens a fresh link after handing over the shell's model settings.
 `highbay --print-link` prints the link and expiry instead. In `open_views`, the

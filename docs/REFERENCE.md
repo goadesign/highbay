@@ -398,9 +398,9 @@ Cards and builds (`cards/`), verification runs (`runs/`), reports
 (`reports/`), agent credentials
 (`agents/`), stored settings, and the running server's record. On macOS it
 also holds the private copies of the `highbay` executable that the project
-server and its verification runs run (`executables/`); each server start
-removes the copies that no server or verification run still holds. Files and
-screenshots attached in the browser conversation are saved in a sibling
+server and its verification runs run (`executables/`). A copy is removed
+when the last of them stops, or at the next server start after a crash.
+Files and screenshots attached in the browser conversation are saved in a sibling
 `<UserConfigDir>/highbay/operator/attachments-<project_id>/` folder (`0700`
 folder, `0600` files) outside both `project-<digest>/` and the project's Git
 working tree. A new project

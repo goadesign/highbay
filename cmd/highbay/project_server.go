@@ -487,7 +487,7 @@ func projectHolder(state *project.State) string {
 // and then replaces its own process with the new executable, which serves
 // the same state folder on the same address. The memory-only state of the
 // old process reaches the new one through the handoff it takes first.
-func (runtime projectRuntime) serve(stateDir string) error {
+func (runtime projectRuntime) serve(stateDir string) (err error) {
 	state, err := project.Open(stateDir)
 	if err != nil {
 		return err
@@ -496,6 +496,8 @@ func (runtime projectRuntime) serve(stateDir string) error {
 	if err != nil {
 		return err
 	}
+	// A server that does not become the next build releases its copy as it ends.
+	defer func() { err = errors.Join(err, selfexe.Release()) }()
 	handoff, _, err := takeServerHandoff()
 	if err != nil {
 		return err

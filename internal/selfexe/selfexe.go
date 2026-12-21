@@ -11,7 +11,8 @@
 // a private copy of its executable in the project's state folder (Pin), finds
 // that copy again after it replaced itself (Adopt), and passes the copy's lock
 // to the helpers that outlive it (Pass). A copy is removed only when no
-// process holds its lock.
+// process holds its lock: by the last holder to end normally (Release), and
+// otherwise by a later Pin.
 package selfexe
 
 import (

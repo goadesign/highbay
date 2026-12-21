@@ -23,7 +23,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/sys/unix"
 )
 
 type (
@@ -92,11 +91,11 @@ func TestMain(m *testing.M) {
 // TestServerAndSupervisorKeepTheirBuild follows one server through an
 // install that replaces its executable. The server reports the build it
 // started with, starts a supervisor that outlives it, and the supervisor
-// starts a child after the install, which still runs that build. On macOS a
-// later server's cleanup keeps the copy the supervisor holds, and the next
-// one removes it once the supervisor ended. Each process is a copy of this
-// test binary (about 50 ms to start); nothing cheaper observes which build a
-// replaced process runs.
+// starts a child after the install, which still runs that build. On macOS
+// the copy survives the server's stop and a later server's start and stop
+// while the supervisor holds it, and the supervisor removes it as it ends.
+// Each process is a copy of this test binary (about 50 ms to start); nothing
+// cheaper observes which build a replaced process runs.
 func TestServerAndSupervisorKeepTheirBuild(t *testing.T) {
 	dir := t.TempDir()
 	installed := filepath.Join(dir, "bin", "highbay")
@@ -130,11 +129,14 @@ func TestServerAndSupervisorKeepTheirBuild(t *testing.T) {
 	server.stop(t)
 
 	if runtime.GOOS == "darwin" {
-		// A later server's cleanup keeps the copy the supervisor holds.
+		assert.DirExists(t, held, "the server removed the copy its running supervisor holds")
+		// A later server's cleanup keeps the copy the supervisor holds, and
+		// that server removes its own copy as it stops.
 		later := startServer(t, os.Args[0], copies, reports)
-		later.report(t)
+		laterCopy := filepath.Dir(later.report(t).Executable)
 		later.stop(t)
 		assert.DirExists(t, held, "a later server removed the copy a running supervisor holds")
+		assert.NoDirExists(t, laterCopy, "a server that stopped kept a copy no process holds")
 	}
 
 	// The supervisor starts its child only now, after the install and the
@@ -147,26 +149,15 @@ func TestServerAndSupervisorKeepTheirBuild(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		return
 	}
-	assert.True(t, sameFile(t, first.Executable, child.Executable), "the child ran %s, not the server's copy", child.Executable)
-	waitUnlocked(t, filepath.Join(held, lockName))
-
-	// The next server's cleanup removes every copy no process holds.
-	last := startServer(t, os.Args[0], copies, reports)
-	kept := filepath.Base(filepath.Dir(last.report(t).Executable))
-	last.stop(t)
-	entries, err := os.ReadDir(copies)
-	require.NoError(t, err)
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		names = append(names, entry.Name())
-	}
-	assert.Equal(t, []string{kept}, names, "cleanup kept a copy no process holds")
+	assert.Equal(t, first.Executable, child.Executable, "the child did not run the server's copy")
+	// The supervisor, the copy's last holder, removes it as it ends.
+	waitRemoved(t, held)
 }
 
 // runServerRole serves as a project server does: it runs from its private
-// copy on macOS, then answers the test's commands on standard input until
-// that closes. "report" reports the build it runs; "supervise" starts a
-// supervisor role that holds its copy.
+// copy on macOS, answers the test's commands on standard input until that
+// closes, and then releases its copy. "report" reports the build it runs;
+// "supervise" starts a supervisor role that holds its copy.
 func runServerRole() int {
 	pinned, err := Adopt()
 	if err != nil {
@@ -194,6 +185,9 @@ func runServerRole() int {
 		if err != nil {
 			return roleFailed(err)
 		}
+	}
+	if err := Release(); err != nil {
+		return roleFailed(err)
 	}
 	return 0
 }
@@ -226,7 +220,7 @@ func startSupervisor() error {
 
 // runSupervisorRole holds the copy its server passed, waits for the test's
 // go file and then starts a child role from Command, whose report it saves
-// as child.json.
+// as child.json, and releases the copy as it ends.
 func runSupervisorRole() int {
 	reports := os.Getenv(reportsVariable)
 	pinned, err := Adopt()
@@ -249,6 +243,9 @@ func runSupervisorRole() int {
 	}
 	if err == nil {
 		err = os.Rename(filepath.Join(reports, "child.json.next"), filepath.Join(reports, "child.json"))
+	}
+	if err == nil {
+		err = Release()
 	}
 	if err != nil {
 		return roleFailed(err)
@@ -372,6 +369,13 @@ func (s *testServer) supervise(t *testing.T) {
 	require.Equal(t, "supervising", s.send(t, "supervise"))
 }
 
+// kill ends the server at once, as a crash or SIGKILL does.
+func (s *testServer) kill(t *testing.T) {
+	t.Helper()
+	require.NoError(t, s.cmd.Process.Kill())
+	require.Error(t, s.cmd.Wait())
+}
+
 // stop closes the server's input and waits for it to exit.
 func (s *testServer) stop(t *testing.T) {
 	t.Helper()
@@ -419,20 +423,17 @@ func waitChildReport(t *testing.T, reports string) processReport {
 	}
 }
 
-// waitUnlocked waits until no process holds the lock file at path.
-func waitUnlocked(t *testing.T, path string) {
+// waitRemoved waits until nothing is at path.
+func waitRemoved(t *testing.T, path string) {
 	t.Helper()
-	lock, err := os.Open(path)
-	require.NoError(t, err)
-	defer lock.Close()
 	deadline := time.Now().Add(processWait)
 	for {
-		err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB)
-		if err == nil {
+		_, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
 			return
 		}
-		require.ErrorIs(t, err, unix.EWOULDBLOCK)
-		require.True(t, time.Now().Before(deadline), "the copy stayed locked after its supervisor ended")
+		require.NoError(t, err)
+		require.True(t, time.Now().Before(deadline), "%s stayed after its last holder ended", path)
 		time.Sleep(10 * time.Millisecond)
 	}
 }

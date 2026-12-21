@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -25,7 +26,7 @@ type (
 		// lock is the copy folder's lock file. Every process that may start
 		// this build again shares one open file description of it, locked
 		// with LOCK_SH, and nothing ever unlocks it: the lock ends when the
-		// last of those processes exits.
+		// last of those processes closes it, at Release or at its exit.
 		lock *os.File
 		// installed is the path the copy was made from, which a self-update
 		// replaces.
@@ -44,10 +45,15 @@ const (
 	installedLimit = 4096
 )
 
-// adopted is the copy this process runs. Adopt sets it once, at process
-// start, before any goroutine reads it; it stays nil in a process that runs
-// no copy.
-var adopted *heldCopy
+var (
+	// adopted is the copy this process holds. Adopt sets it once, at process
+	// start, before any goroutine reads it, and Release clears it as the
+	// process ends; it stays nil in a process that runs no copy.
+	adopted *heldCopy
+	// releasing orders Release after every Pass: a request the server cut
+	// off at shutdown can still be starting a verification run.
+	releasing sync.Mutex
+)
 
 // Pin replaces this process with a private copy of its executable and
 // returns only when that failed. dir is the folder of copies inside the
@@ -62,7 +68,9 @@ var adopted *heldCopy
 // volume cannot clone. Whatever file it opened is exactly the build that
 // serves, even when an install replaces the path meanwhile. A failed copy or
 // replacement removes the new folder.
-func Pin(dir string, args, env []string, replace func(program string, argv, env []string) error) (err error) {
+func Pin(
+	dir string, args, env []string, replace func(program string, argv, env []string) error,
+) (err error) {
 	installed, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("locate the highbay executable: %w", err)
@@ -108,13 +116,14 @@ func Pin(dir string, args, env []string, replace func(program string, argv, env 
 }
 
 // Adopt finds the private copy this process runs, when Pin or a parent's
-// Pass named its lock in this process's environment, and keeps that lock
-// until the process exits. It removes the variable, so no program this
-// process starts sees it, and sets close-on-exec on the descriptor, so only
-// the children Pass names inherit it. It refuses a descriptor that is not the
-// lock beside this process's executable. It reports false when the process
-// was started in the ordinary way. It runs once, at process start, before
-// the process starts any goroutine or process that uses this package.
+// Pass named its lock in this process's environment, and holds that lock
+// until Release or the process's exit. It removes the variable, so no
+// program this process starts sees it, and sets close-on-exec on the
+// descriptor, so only the children Pass names inherit it. It refuses a
+// descriptor that is not the lock beside this process's executable. It
+// reports false when the process was started in the ordinary way. It runs
+// once, at process start, before the process starts any goroutine or process
+// that uses this package.
 func Adopt() (bool, error) {
 	value, declared := os.LookupEnv(copyVariable)
 	if !declared {
@@ -140,12 +149,56 @@ func Adopt() (bool, error) {
 	return true, nil
 }
 
+// Release ends this process's hold on the private copy it runs, when Adopt
+// found one, and removes the copy when no other process holds it: the server
+// and the verification supervisors that share a copy remove it as the last
+// of them ends normally, and a later Pin removes the copies of processes that
+// ended otherwise. It runs once, as the process ends. A copy another process
+// already removed, and a copies folder a reset already removed, are not
+// errors.
+func Release() (err error) {
+	releasing.Lock()
+	held := adopted
+	adopted = nil
+	releasing.Unlock()
+	if held == nil {
+		return nil
+	}
+	// This process's own hold refuses every claim, its own included, until
+	// it closes.
+	if err := held.lock.Close(); err != nil {
+		return fmt.Errorf("release the executable copy: %w", err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("locate the highbay executable: %w", err)
+	}
+	folder := filepath.Dir(exe)
+	root, err := openExistingCopies(filepath.Dir(folder))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	guard, err := lockCopies(root)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, guard.Close()) }()
+	return removeFreeCopy(root, filepath.Base(folder))
+}
+
 // Installed returns the path this process's build was installed at, which a
 // self-update replaces: the path its private copy was made from after Adopt,
 // and otherwise the path this process started from.
 func Installed() (string, error) {
-	if adopted != nil {
-		return adopted.installed, nil
+	releasing.Lock()
+	held := adopted
+	releasing.Unlock()
+	if held != nil {
+		return held.installed, nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -158,9 +211,12 @@ func Installed() (string, error) {
 // lives. cmd inherits the copy's lock, through the same open file
 // description, at the descriptor Pass names in cmd's environment; cmd.Env
 // must already hold cmd's whole environment. Pass leaves cmd unchanged when
-// this process runs no copy. Only a launcher whose child may outlive this
+// this process runs no copy, or released it; a cmd started after Release
+// fails or holds nothing. Only a launcher whose child may outlive this
 // process and later start this build again calls it.
 func Pass(cmd *exec.Cmd) {
+	releasing.Lock()
+	defer releasing.Unlock()
 	if adopted == nil {
 		return
 	}
@@ -185,6 +241,12 @@ func openCopies(dir string) (*os.Root, error) {
 	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return nil, fmt.Errorf("create the executable copies folder %s: %w", dir, err)
 	}
+	return openExistingCopies(dir)
+}
+
+// openExistingCopies opens dir, which must exist, with the checks of
+// openCopies. Its error matches fs.ErrNotExist when dir is missing.
+func openExistingCopies(dir string) (*os.Root, error) {
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return nil, fmt.Errorf("read the executable copies folder %s: %w", dir, err)
@@ -208,15 +270,11 @@ func openCopies(dir string) (*os.Root, error) {
 // returns the folder's name and its lock, held with LOCK_SH and recording
 // installed.
 func createCopy(root *os.Root, installed string) (name string, lock *os.File, err error) {
-	guard, err := root.Open(".")
+	guard, err := lockCopies(root)
 	if err != nil {
-		return "", nil, fmt.Errorf("open the executable copies folder: %w", err)
+		return "", nil, err
 	}
-	// Closing guard releases its lock.
 	defer func() { err = errors.Join(err, guard.Close()) }()
-	if err := unix.Flock(int(guard.Fd()), unix.LOCK_EX); err != nil {
-		return "", nil, fmt.Errorf("lock the executable copies folder: %w", err)
-	}
 	if err := removeFreeCopies(root); err != nil {
 		return "", nil, err
 	}
@@ -240,6 +298,19 @@ func createCopy(root *os.Root, installed string) (name string, lock *os.File, er
 		return fail(fmt.Errorf("record where the executable copy comes from: %w", err))
 	}
 	return name, lock, nil
+}
+
+// lockCopies takes the exclusive lock on root under which copy folders are
+// created and removed, and returns the file whose close releases it.
+func lockCopies(root *os.Root) (*os.File, error) {
+	guard, err := root.Open(".")
+	if err != nil {
+		return nil, fmt.Errorf("open the executable copies folder: %w", err)
+	}
+	if err := unix.Flock(int(guard.Fd()), unix.LOCK_EX); err != nil {
+		return nil, errors.Join(fmt.Errorf("lock the executable copies folder: %w", err), guard.Close())
+	}
+	return guard, nil
 }
 
 // removeFreeCopies removes each copy folder whose lock no process holds. The

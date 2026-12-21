@@ -94,10 +94,10 @@ func helper(role, dir string) int {
 	var err error
 	switch role {
 	case "supervise":
-		// A supervisor holds the private copy its server passed, as
-		// highbay verify-run does.
+		// A supervisor holds the private copy its server passed until it
+		// ends, as highbay verify-run does.
 		if _, err = selfexe.Adopt(); err == nil {
-			err = Supervise(dir, []string{os.Args[0]}, os.Args[4])
+			err = errors.Join(Supervise(dir, []string{os.Args[0]}, os.Args[4]), selfexe.Release())
 		}
 	case "execute":
 		err = Execute(dir, fakeRun, os.Stdout, os.Stderr)
@@ -115,8 +115,9 @@ func helper(role, dir string) int {
 
 // startFromCopy starts a run in the current fake mode from a process that
 // runs a private copy of this test binary in copies, as a macOS project
-// server does. It prints the run's ID and its supervisor's PID, then exits,
-// leaving the supervisor running.
+// server does. It prints the run's ID and its supervisor's PID, then
+// releases its copy and exits as a stopping server does, leaving the
+// supervisor running.
 func startFromCopy(copies, root, reports, cache string) int {
 	pinned, err := selfexe.Adopt()
 	if err == nil && !pinned {
@@ -131,11 +132,16 @@ func startFromCopy(copies, root, reports, cache string) int {
 	if err == nil {
 		supervisor, err = Start(root, fakeRequest(root, reports, runID, time.Hour), command, nil, cache)
 	}
+	if err == nil {
+		_, err = fmt.Println(runID, supervisor.PID)
+	}
+	if err == nil {
+		err = selfexe.Release()
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	fmt.Println(runID, supervisor.PID)
 	return 0
 }
 

@@ -51,7 +51,7 @@ const defaultProjectVerifyTimeout = 30 * time.Minute
 // for a CP3 live target
 // (verifyrun.LaunchLive). Only verifyrun starts these; they are not listed in
 // the usage text.
-func runVerifyRun(args []string) error {
+func runVerifyRun(args []string) (err error) {
 	if len(args) != 3 || args[2] == "" {
 		return errors.New("verify-run takes a role (supervise, execute or live), a run directory and a build cache directory")
 	}
@@ -59,11 +59,12 @@ func runVerifyRun(args []string) error {
 		return errors.New("verify-run build cache directory must be absolute")
 	}
 	// A supervisor that a project server started holds the server's private
-	// copy of its executable until it exits, so the executor it starts runs
-	// the server's build.
+	// copy of its executable until it ends, so the executor it starts runs
+	// the server's build. The last holder to end removes the copy.
 	if _, err := selfexe.Adopt(); err != nil {
 		return err
 	}
+	defer func() { err = errors.Join(err, selfexe.Release()) }()
 	self, err := selfexe.Command()
 	if err != nil {
 		return err

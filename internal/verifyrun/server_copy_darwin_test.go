@@ -10,7 +10,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,11 +18,11 @@ import (
 
 // TestSupervisorHoldsItsServersCopy starts a hanging run from a process that
 // runs a private copy of this test binary, as a macOS project server does,
-// and lets that process exit. The supervisor Start launched still holds the
-// copy, so a later server's cleanup keeps it. Once the run is cancelled and
-// its processes have ended, no process holds the copy. It starts this test
-// binary three times (about 150 ms); nothing cheaper observes which processes
-// inherit a lock.
+// and lets that process release its copy and exit. The supervisor Start
+// launched still holds the copy, so it stays. Once the run is cancelled, the
+// supervisor, its last holder, removes it. It starts this test binary three
+// times (about 150 ms); nothing cheaper observes which processes inherit a
+// lock.
 func TestSupervisorHoldsItsServersCopy(t *testing.T) {
 	copies := filepath.Join(t.TempDir(), "executables")
 	root, reports := t.TempDir(), t.TempDir()
@@ -49,22 +48,13 @@ func TestSupervisorHoldsItsServersCopy(t *testing.T) {
 
 	probe, err := os.Open(locks[0])
 	require.NoError(t, err)
-	defer probe.Close()
 	assert.ErrorIs(t, unix.Flock(int(probe.Fd()), unix.LOCK_EX|unix.LOCK_NB), unix.EWOULDBLOCK,
 		"no process holds the copy once the server that started the run exited")
+	require.NoError(t, probe.Close())
 
 	require.NoError(t, syscall.Kill(supervisor, syscall.SIGTERM))
 	assertGone(t, supervisor)
 	assertGone(t, executor)
 	assertGone(t, child)
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		err := unix.Flock(int(probe.Fd()), unix.LOCK_EX|unix.LOCK_NB)
-		if err == nil {
-			break
-		}
-		require.ErrorIs(t, err, unix.EWOULDBLOCK)
-		require.True(t, time.Now().Before(deadline), "a process the run started kept the copy after the run ended")
-		time.Sleep(20 * time.Millisecond)
-	}
+	assert.NoDirExists(t, filepath.Dir(locks[0]), "the copy stayed after its last holder ended")
 }

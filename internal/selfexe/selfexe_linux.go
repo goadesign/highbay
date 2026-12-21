@@ -31,3 +31,6 @@ func Adopt() (bool, error) { return false, nil }
 
 // Pass leaves cmd unchanged on Linux, where no copy needs holding.
 func Pass(*exec.Cmd) {}
+
+// Release returns nil on Linux, where no process holds a copy.
+func Release() error { return nil }

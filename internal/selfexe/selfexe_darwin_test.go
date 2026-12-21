@@ -205,6 +205,63 @@ func TestCopyExecutableReadsTheOpenedFile(t *testing.T) {
 	assert.Equal(t, "the build that serves", string(copied))
 }
 
+// TestCopiesOfInterruptedServersGoAtTheNextStart kills a server, as a crash
+// does, so its copy stays. The next server's start removes it. A reset then
+// removes the whole copies folder under that running server, which still
+// stops cleanly. It starts this test binary twice (about 100 ms).
+func TestCopiesOfInterruptedServersGoAtTheNextStart(t *testing.T) {
+	dir := t.TempDir()
+	copies := filepath.Join(dir, "executables")
+	reports := filepath.Join(dir, "reports")
+	require.NoError(t, os.Mkdir(reports, 0o700))
+	crashed := startServer(t, os.Args[0], copies, reports)
+	left := filepath.Dir(crashed.report(t).Executable)
+	crashed.kill(t)
+	assert.DirExists(t, left)
+
+	next := startServer(t, os.Args[0], copies, reports)
+	next.report(t)
+	assert.NoDirExists(t, left, "the next start kept the copy of a server that crashed")
+	require.NoError(t, os.RemoveAll(copies))
+	next.stop(t)
+}
+
+// TestCopyExecutableCopiesBytesAcrossVolumes copies an executable from the
+// sealed system volume, which no clone reaches from a temporary folder on the
+// data volume, so the byte copy runs and the copy gets its own private mode.
+func TestCopyExecutableCopiesBytesAcrossVolumes(t *testing.T) {
+	const system = "/bin/sh"
+	opened, err := os.Open(system)
+	require.NoError(t, err)
+	defer opened.Close()
+	probe := t.TempDir()
+	folder, err := os.Open(probe)
+	require.NoError(t, err)
+	defer folder.Close()
+	switch err := unix.Fclonefileat(int(opened.Fd()), int(folder.Fd()), "probe", 0); {
+	case err == nil:
+		t.Skipf("%s clones into a temporary folder here, so no byte copy would run", system)
+	case !errors.Is(err, unix.EXDEV) && !errors.Is(err, unix.ENOTSUP) && !errors.Is(err, unix.EOPNOTSUPP):
+		require.NoError(t, err)
+	}
+
+	copies := filepath.Join(t.TempDir(), "executables")
+	root, err := openCopies(copies)
+	require.NoError(t, err)
+	defer root.Close()
+	require.NoError(t, root.Mkdir("copy", 0o700))
+	require.NoError(t, copyExecutable(opened, root, "copy"))
+	want, err := os.ReadFile(system)
+	require.NoError(t, err)
+	copied := filepath.Join(copies, "copy", executableName)
+	got, err := os.ReadFile(copied)
+	require.NoError(t, err)
+	assert.True(t, bytes.Equal(want, got), "the byte copy differs from its source")
+	info, err := os.Stat(copied)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+}
+
 // TestAdoptRefusesWhatIsNotItsCopysLock checks every way the copy variable
 // can fail to name the lock beside this process's executable. Each refusal
 // removes the variable and adopts nothing.
