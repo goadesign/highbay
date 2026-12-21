@@ -825,7 +825,7 @@ export function ProposalView({
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}
-          {agreementLeads ? null : feedback}
+          {agreementLeads || receipt !== undefined ? null : feedback}
           {snapshot.flows.length > 0 ? (
             <section className="proposal-section">
               <div className="section-heading">

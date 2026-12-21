@@ -127698,7 +127698,7 @@ repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
 ] }) : null,
 agreementLeads ? decision : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
-agreementLeads ? null : feedback,
+agreementLeads || receipt !== void 0 ? null : feedback,
 snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: flow === void 0 ? "Flows" : flowName(flow) }),
