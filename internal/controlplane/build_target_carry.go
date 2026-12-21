@@ -333,12 +333,25 @@ func (c *ControlPlane) holdTargetCopies(ctx context.Context) (func(), error) {
 // agreementRevision loads the saved revision, including a superseded
 // agreement already accepted into a target. The caller holds the card lock.
 func (c *ControlPlane) agreementRevision(agreement buildAgreement) (storedChangeCard, storedRevision, error) {
-	record, found, err := c.cards.load(agreement.ChangeID)
+	record, revision, err := c.agreementMetadata(agreement)
+	if err != nil {
+		return storedChangeCard{}, storedRevision{}, err
+	}
+	if err := c.cards.readRevisionEvaluations(&revision); err != nil {
+		return storedChangeCard{}, storedRevision{}, fmt.Errorf("read saved revision evidence: %w", err)
+	}
+	return record, revision, nil
+}
+
+// agreementMetadata reads the exact confirmed revision accepted by the target
+// without opening its design details. The caller holds the card lock.
+func (c *ControlPlane) agreementMetadata(agreement buildAgreement) (storedChangeCard, storedRevision, error) {
+	record, found, err := c.cards.loadWorkflow(agreement.ChangeID)
 	if err != nil {
 		return storedChangeCard{}, storedRevision{}, err
 	}
 	if found {
-		revision, exists, err := record.revisionAt(agreement.RequestRevision)
+		revision, exists, err := record.revisionMetadataAt(agreement.RequestRevision)
 		if err != nil {
 			return storedChangeCard{}, storedRevision{}, err
 		}
