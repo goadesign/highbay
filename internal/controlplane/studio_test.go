@@ -1676,6 +1676,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 
 	// Confirmed card A + pre-fix saved incomplete proposal B -> docs-only ReviseChange C:
 	// late submission of B must be rejected while valid late submission of A still succeeds.
+	// A broken document reference makes B incomplete even when its service contracts
+	// match A's. Missing specifications for unchanged services are out of scope.
 	opPropA := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999990", "prop-confirmed-a", evalCompleteC)
 	propCardA, err := proposeWithBriefFixture(t, cp, guideCtx, "Verify saved incomplete proposal target cleanup", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-legacy-saved-proposal",
@@ -1697,7 +1699,19 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Examples:        propCardA.Examples,
 	})
 	require.NoError(t, err)
-	opPropB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999989", "prop-incomplete-b", evalIncomplete)
+	evalBrokenReference := baseStudioSystemEval()
+	evalBrokenReference.Decisions = nil
+	evalBrokenReference.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	evalBrokenReference.Diagnostics = []*genhighbay.StudioDesignDiagnostic{
+		{
+			Code:      "missing_doc_anchor",
+			File:      new("docs/design/index.md"),
+			Line:      new(3),
+			TargetKey: new("@service:notifications"),
+			Message:   "docs/design/index.md:3 references @service:notifications, which is not declared in the evaluated design",
+		},
+	}
+	opPropB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999989", "prop-incomplete-b", evalBrokenReference)
 	withPropB, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         confirmedPropA.ChangeID,
 		RequestRevision:  confirmedPropA.RequestRevision,
@@ -1708,6 +1722,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, withPropB.ProposedRevision)
+	require.Equal(t, skepticStatusDidNotRun, derefStr(withPropB.ProposedRevision.SkepticStatus))
 	revPropB := withPropB.ProposedRevision.RequestRevision
 
 	cp.mu.Lock()
@@ -1717,7 +1732,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NotNil(t, propRec.proposed)
 	propRec.proposed.skepticStatus = pending
 	propRec.proposed.card.SkepticStatus = &pending
-	propRec.revisionTargets[revPropB] = allTargetFingerprints(evalIncomplete)
+	propRec.revisionTargets[revPropB] = allTargetFingerprints(evalBrokenReference)
 	require.NoError(t, cp.cards.save(propRec))
 	cp.mu.Unlock()
 
