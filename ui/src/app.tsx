@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
+  Button, ChangeHeader, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll, returningOverviewRevision,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -300,8 +300,8 @@ function openWorkspace(
       if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
       if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit) {
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
-          draftScope,
-          editingProposal,
+          draftScope, editingProposal,
+          returnedOverviewRevision: current.proposal === undefined ? returningOverviewRevision(current.id) : undefined,
           returningToDesignReading: isReturningToDesignReading,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });

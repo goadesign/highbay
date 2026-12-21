@@ -1,5 +1,5 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
-import { returningOverviewRevision, type QuestionDraft } from "./ui";
+import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
@@ -756,6 +756,7 @@ export async function readSelectedChange(
   options: {
     draftScope: string;
     editingProposal: (address: WorkspaceAddress) => boolean;
+    returnedOverviewRevision?: string;
     returningToDesignReading?: (readingKey?: string) => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
@@ -772,7 +773,7 @@ export async function readSelectedChange(
   if (latest.unreadable.some((item) => item.change_id === current.id)) {
     return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
   }
-  const returnedRevision = current.proposal === undefined ? returningOverviewRevision(current.id) : undefined;
+  const returnedRevision = options.returnedOverviewRevision;
   const opened: typeof current.proposal = current.proposal ?? (returnedRevision === undefined ? undefined : { revision: returnedRevision });
   const hasProposal = opened !== undefined ||
     latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||

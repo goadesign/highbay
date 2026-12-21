@@ -119806,7 +119806,7 @@ return failure2.body?.name === "not_found" ? "Highbay could not find this verifi
 async function readSelectedChange(current, latest, existing, signal, request, options) {
 if (latest.unreadable.some((item) => item.change_id === current.id))
 return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
-let returnedRevision = current.proposal === void 0 ? returningOverviewRevision(current.id) : void 0, opened = current.proposal ?? (returnedRevision === void 0 ? void 0 : { revision: returnedRevision }), hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
+let returnedRevision = options.returnedOverviewRevision, opened = current.proposal ?? (returnedRevision === void 0 ? void 0 : { revision: returnedRevision }), hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
 request("read_submitted_brief", { change_id: current.id }, signal),
 hasProposal ? request("get_change", { change_id: current.id }, signal) : null
 ]);
@@ -135551,6 +135551,7 @@ if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit
 let read = await readSelectedChange(current, latest, selected, controller.signal, request, {
 draftScope,
 editingProposal,
+returnedOverviewRevision: current.proposal === void 0 ? returningOverviewRevision(current.id) : void 0,
 returningToDesignReading: isReturningToDesignReading,
 observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items)
 });
