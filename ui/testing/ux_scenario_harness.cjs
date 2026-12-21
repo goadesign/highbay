@@ -742,7 +742,12 @@ async function collectMetrics(tab) {
             const height = Math.max(...rects.map(rect => rect.bottom)) - Math.min(...rects.map(rect => rect.top));
             return width + 2 <= stage.clientWidth && height + 2 <= stage.clientHeight;
           };
-          for (const edge of drawing.querySelectorAll("g.edges > g.edge")) {
+          const edges = [...drawing.querySelectorAll("g.edges > g.edge")];
+          const destinations = new Set(edges.map(edge => edge.getAttribute("data-to")));
+          let fittingEntry = false;
+          let visibleEntryEndpointCount = 0;
+          let fittingVisibleEntryEndpointCount = 0;
+          for (const edge of edges) {
             const prefix = edge.id.match(/^g[0-9]+-/)?.[0];
             const call = edge.querySelector('text[data-field="label"]')?.getBoundingClientRect();
             if (!prefix || !call?.width) continue;
@@ -763,11 +768,26 @@ async function collectMetrics(tab) {
               if (!endpoint) continue;
               const connection = [call, ...endpoint.shape];
               const both = [...connection, ...(endpoints[1 - index]?.labels ?? [])];
-              if (fitsFrame(connection)) fittingEndpointCount = Math.max(fittingEndpointCount, both.length > connection.length && fitsFrame(both) ? 2 : 1);
-              if (connection.every(inFrame)) {
-                visibleEndpointCount = Math.max(visibleEndpointCount, both.length > connection.length && both.every(inFrame) ? 2 : 1);
+              const entrySource = index === 0 && !destinations.has(edge.getAttribute("data-from"));
+              if (entrySource && fitsFrame(connection)) fittingEntry = true;
+              // Measure the available names for the exchange the reader can
+              // see. A different call outside the opening can fit more names.
+              if (!connection.every(inFrame)) continue;
+              const fitting = both.length > connection.length && fitsFrame(both) ? 2 : 1;
+              const visible = both.length > connection.length && both.every(inFrame) ? 2 : 1;
+              if (entrySource) {
+                fittingVisibleEntryEndpointCount = Math.max(fittingVisibleEntryEndpointCount, fitting);
+                visibleEntryEndpointCount = Math.max(visibleEntryEndpointCount, visible);
               }
+              fittingEndpointCount = Math.max(fittingEndpointCount, fitting);
+              visibleEndpointCount = Math.max(visibleEndpointCount, visible);
             }
+          }
+          if (fittingEntry) {
+            // An unrelated visible connection is not evidence that the view
+            // opened on the source of a fitting entry.
+            fittingEndpointCount = fittingVisibleEntryEndpointCount;
+            visibleEndpointCount = visibleEntryEndpointCount;
           }
         }
         const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();

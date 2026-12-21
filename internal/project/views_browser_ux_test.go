@@ -864,7 +864,7 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 				if tab.Tab == "architecture" {
 					assert.True(t, diag.FullDetails, "architecture (%s) opens with its details visible", vpName)
 					assert.Positive(t, diag.VisibleEndpointCount,
-						"architecture (%s) opens with a readable call and an intact endpoint", vpName)
+						"architecture (%s) opens with a readable call and an intact endpoint, preferring a fitting entry source", vpName)
 					assert.GreaterOrEqual(t, diag.VisibleEndpointCount, diag.FittingEndpointCount,
 						"architecture (%s) shows both names and types if they fit with an intact endpoint", vpName)
 					assert.False(t, diag.VisibleReadAction, "architecture (%s) already opens at reading size", vpName)
