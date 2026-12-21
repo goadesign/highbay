@@ -73,9 +73,9 @@ var DesignUpdateNotApplied = Type("DesignUpdateNotApplied", func() {
 	Description("The person kept the Architect's version and ended the update.")
 })
 
-// DesignUpdateCancelled indicates that the person cancelled a pending edit.
+// DesignUpdateCancelled indicates that the person withdrew an unresolved update.
 var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
-	Description("The person cancelled the pending update before the Architect took it.")
+	Description("The person cancelled the pending update or withdrew a change request before it produced a revision.")
 })
 
 // DesignAnswer holds the exact choice accepted for a Decision.
@@ -122,6 +122,40 @@ var AcceptPreservedChange = Type("AcceptPreservedChange", func() {
 	Description("Let the proposal leave the earlier preserved behavior out.")
 })
 
+// DesignChangeScope identifies the proposal as a whole.
+var DesignChangeScope = Type("DesignChangeScope", func() {
+	Description("Change the overall scope of the proposal.")
+})
+
+// DesignChangeSubject identifies the part of a saved proposal the person wants changed.
+var DesignChangeSubject = Type("DesignChangeSubject", func() {
+	Description("The proposal or one of its evaluated Flow items that the person wants the Architect to change.")
+	OneOf("target", "The subject selected in the proposal.", func() {
+		TypeName("DesignChangeTarget")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("scope", DesignChangeScope)
+		Attribute("flow", func() {
+			Description("Change an evaluated Flow in the proposal.")
+			Attribute("flow_key", String, "Stable key of the Flow the person saw.", func() { MinLength(1) })
+			Required("flow_key")
+		})
+		Attribute("step", func() {
+			Description("Change one evaluated step in a Flow, including its assumptions.")
+			Attribute("flow_key", String, "Stable key of the Flow holding the step.", func() { MinLength(1) })
+			Attribute("step_key", String, "Key of the step within the Flow.", func() { MinLength(1) })
+			Required("flow_key", "step_key")
+		})
+		Attribute("example", func() {
+			Description("Change one evaluated Example of a Flow.")
+			Attribute("flow_key", String, "Stable key of the Flow holding the Example.", func() { MinLength(1) })
+			Attribute("example_key", String, "Key of the Example within the Flow.", func() { MinLength(1) })
+			Required("flow_key", "example_key")
+		})
+	})
+	Required("target")
+})
+
 // designUpdateEdits defines the accepted inputs and the kinds shown in activity.
 var designUpdateEdits = []struct {
 	// name is the input kind recorded when a person saves an update.
@@ -129,6 +163,14 @@ var designUpdateEdits = []struct {
 	// define describes that input's exact saved fields.
 	define func()
 }{
+	{"change_request", func() {
+		Description("The change the person requested in the proposal they were reviewing.")
+		Attribute("subject", DesignChangeSubject, "The part of the proposal the person wants changed.")
+		Attribute("subject_title", String, "Name of the subject in the version the person reviewed.", func() { MinLength(1) })
+		Attribute("flow_title", String, "Name of the Flow containing a requested step or Example in the original version.", func() { MinLength(1) })
+		Attribute("text", String, "The person's exact words for the Architect.", func() { Pattern(nonBlank); MaxLength(3500) })
+		Required("subject", "subject_title", "text")
+	}},
 	{"document_edit", func() {
 		Description("The text the person saved to a document.")
 		Attribute("path", String, "Repository-relative path of the authored Markdown document.")
@@ -211,7 +253,7 @@ var DesignUpdate = Type("DesignUpdate", func() {
 	Attribute("update_id", String, "Identifier issued when Highbay saved the input.")
 	Attribute("accepted_at", String, "Time Highbay saved the input.", func() { Format(FormatDateTime) })
 	Attribute("source", String, "Where the accepted input came from.", func() {
-		Enum("document", "outside_file", "answer", "restore", "undo")
+		Enum("document", "outside_file", "answer", "restore", "undo", "request")
 	})
 	Attribute("base", DesignTextOrigin, "Saved text or revision which the input started from.")
 	Attribute("reply", DesignAnswer, "Reply to an Architect question on this update, when the person has answered one.")
@@ -273,10 +315,10 @@ var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
 			Description("The update assigned to the Architect against an exact revision.")
 			Attribute("update_id", String, "Identifier of the accepted update to apply.")
 			Attribute("request_revision", String, "Current revision on which to prepare the result.")
-			Attribute("apply_with", String, "How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.", func() {
-				Enum("revise_change", "refresh_story_then_revise_change")
+			Attribute("apply_with", String, "How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.", func() {
+				Enum("revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change")
 			})
-			Attribute("input_directory", String, "Local, private folder containing the prepared source to apply in the Architect's draft.")
+			Attribute("input_directory", String, "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.")
 			Attribute("accepted_input_path", String, "Local JSON file with the person's exact accepted input.")
 			Required("update_id", "request_revision", "apply_with", "input_directory", "accepted_input_path")
 		})
@@ -299,6 +341,24 @@ var DesignUpdateAcknowledged = Type("DesignUpdateAcknowledged", func() {
 
 // designUpdateMethods declares the browser's writes to the change owner.
 func designUpdateMethods() {
+	Method("submit_design_change_request", func() {
+		Description("Save the owner's requested change on the current proposal. Highbay verifies the selected subject, queues the request for the Architect, and holds Agreement until the request produces a revised proposal or the owner withdraws it. An exact retry returns the same saved Design update.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card owning the proposal.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Exact proposal revision the owner was reading.", func() { Pattern("^[0-9a-f]{64}$") })
+			Attribute("subject", DesignChangeSubject, "Part of the saved proposal the owner wants changed.")
+			Attribute("text", String, "The owner's exact words for the Architect.", func() { Pattern(nonBlank); MaxLength(3500) })
+			Attribute("idempotency_key", String, "Retry key for these exact words and subject on this revision.", func() { MinLength(1); MaxLength(128) })
+			Required("change_id", "request_revision", "subject", "text", "idempotency_key")
+		})
+		Result(DesignUpdate)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/design-change-requests")
+			Response(StatusAccepted)
+			designUpdateErrorResponses()
+		})
+	})
 	Method("submit_design_update", func() {
 		Description("Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.")
 		Payload(func() {
@@ -334,7 +394,7 @@ func designUpdateMethods() {
 		})
 	})
 	Method("cancel_design_update", func() {
-		Description("Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. Return the saved outcome.")
+		Description("Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.")
 		Payload(func() {
 			designUpdateIdentity()
 			Required("change_id", "update_id")
@@ -404,7 +464,7 @@ func designUpdateMethods() {
 		})
 		Result(DesignUpdateAssignment)
 		designUpdateWriteErrors()
-		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, the accepted input file, and the request_revision and update_id that identify the result to publish. Its apply_with field names the publishing follow-up: revise_change, or refresh_story first and pass the succeeded op_id as story_refresh_op_id. A waiting result identifies the update that needs the person's input.")
+		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, accepted input file, request_revision and update_id. Its apply_with field names the next call. For refresh_design_update_then_revise_change, edit within input_directory and evaluate it with refresh_design_update. For either refresh, pass the succeeded op_id as story_refresh_op_id to revise_change. A waiting result identifies the update that needs the person's input.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/take")
 			Response(StatusOK)

@@ -70,6 +70,10 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.Equal(t, first.UpdateID, working.UpdateID)
 	assert.Equal(t, agreed.RequestRevision, working.RequestRevision)
 	assert.Equal(t, "refresh_story_then_revise_change", working.ApplyWith)
+	_, err = cp.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, UpdateID: first.UpdateID,
+	})
+	require.ErrorContains(t, err, "only a Design update waiting to proceed can be cancelled")
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work, "the opened brief and taken edit are no longer opening tasks")
@@ -116,6 +120,10 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, first.UpdateID, working.UpdateID)
 	appliedFirst := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	_, err = reopened.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, UpdateID: first.UpdateID,
+	})
+	require.ErrorContains(t, err, "only a Design update waiting to proceed can be cancelled")
 	assert.Equal(t, firstText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedFirst.RequestRevision, document))
 	assert.NoDirExists(t, working.InputDirectory)
 	proposal, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{

@@ -1,6 +1,5 @@
-/* Design history entries inside the rail detail pane (ported from the
-   approved board's design-history mocks): one card per saved edit with an
-   actor marker, a status pill, the saved words, and its actions. */
+/* Design history entries inside the rail detail pane show the saved words,
+   their status and the actions available for each edit. */
 
 .hp-group {
   font: 600 12px/1 var(--font);
@@ -15,8 +14,7 @@
 }
 
 .he {
-  position: relative;
-  padding: 14px 16px 16px 44px;
+  padding: 14px 16px 16px;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -33,26 +31,6 @@
   box-shadow: 0 0 0 1px var(--warning);
 }
 
-.he .av {
-  position: absolute;
-  left: 12px;
-  top: 14px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font: 700 11px/1 var(--font);
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-.he .av[data-outside="true"] {
-  background: var(--surface-2);
-  color: var(--muted);
-  border: 1px dashed var(--border-strong);
-}
-
 .he-top {
   display: flex;
   align-items: baseline;
@@ -62,6 +40,17 @@
 .he-top b {
   font: 650 15px/1.35 var(--font);
   flex: 1 1 auto;
+}
+
+.he-top[data-request="true"] {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.he-subject {
+  flex: 1 1 auto;
+  min-width: min(16rem, 100%);
+  overflow-wrap: anywhere;
 }
 
 .he-top time {

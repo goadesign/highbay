@@ -40,6 +40,8 @@ type savedDesignUpdate struct {
 type checkedDesignUpdate struct {
 	// Assignment is the state used to prepare the result.
 	Assignment savedDesignUpdate
+	// Refresh proves that a change request was evaluated from its assigned source.
+	Refresh *designUpdateRefreshWitness
 	// Result describes the evaluated revision once it is saved.
 	Result genhighbay.DesignUpdateStateBranchApplied
 }
@@ -72,7 +74,26 @@ func (c *ControlPlane) SubmitDesignUpdate(
 	})
 }
 
-// CancelDesignUpdate cancels the owner's named update while it is pending.
+// SubmitDesignChangeRequest queues the owner's words against the exact proposal
+// and subject they reviewed. Replaying the same input returns its saved row.
+func (c *ControlPlane) SubmitDesignChangeRequest(
+	ctx context.Context, p *genhighbay.SubmitDesignChangeRequestPayload,
+) (*genhighbay.DesignUpdate, error) {
+	if p.Subject == nil || p.Subject.Target.Validate() != nil || strings.TrimSpace(p.Text) == "" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("provide the proposal subject and the requested change"))
+	}
+	return c.acceptDesignUpdate(ctx, p.ChangeID, p.IdempotencyKey, genhighbay.DesignUpdate{
+		Source: "request",
+		Base:   designRevisionBase(p.RequestRevision),
+		Input: genhighbay.NewDesignUpdateEditChangeRequest(&genhighbay.DesignUpdateEditBranchChangeRequest{
+			Subject: p.Subject,
+			Text:    p.Text,
+		}),
+	})
+}
+
+// CancelDesignUpdate cancels an update waiting to proceed or withdraws the
+// owner's change request while the Architect is applying it.
 // Repeating a cancellation on that same item returns its saved result.
 func (c *ControlPlane) CancelDesignUpdate(
 	ctx context.Context, p *genhighbay.CancelDesignUpdatePayload,
@@ -81,6 +102,11 @@ func (c *ControlPlane) CancelDesignUpdate(
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending:
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
+		case genhighbay.DesignUpdateStateKindApplying:
+			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindChangeRequest {
+				return genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
+			}
+			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindNeedsAttention:
 			waiting, _ := update.Item.Status.AsNeedsAttention()
 			if waiting.Attention.Kind() == genhighbay.DesignUpdateObstacleKindConflict {
@@ -88,6 +114,11 @@ func (c *ControlPlane) CancelDesignUpdate(
 			}
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindCancelled:
+		case genhighbay.DesignUpdateStateKindApplied:
+			if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+				return genhighbay.MakeConflict(errors.New("the Architect already included this request in a saved proposal"))
+			}
+			return genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
 		default:
 			return genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
 		}
@@ -186,7 +217,7 @@ func (c *ControlPlane) addDesignUpdate(
 		return u.RetryKey == retryKey
 	}); prior >= 0 {
 		saved := record.designUpdates[prior].Item
-		if item.Source != saved.Source || !reflect.DeepEqual(item.Input, saved.Input) ||
+		if item.Source != saved.Source || !sameDesignUpdateSubmission(item.Input, saved.Input) ||
 			item.Base != nil && !reflect.DeepEqual(item.Base, saved.Base) {
 			return nil, false, genhighbay.MakeConflict(errors.New("idempotency_key already identifies a different Design update"))
 		}
@@ -197,6 +228,20 @@ func (c *ControlPlane) addDesignUpdate(
 		return nil, false, genhighbay.MakeConflict(errors.New("the change has no evaluated design to update"))
 	}
 	switch item.Input.Kind() {
+	case genhighbay.DesignUpdateEditKindChangeRequest:
+		base, _ := item.Base.From.AsRevision()
+		if latest.card.Status != StatusNeedsConfirmation || base.RequestRevision != latest.card.RequestRevision {
+			return nil, false, genhighbay.MakeConflict(errors.New("the proposal changed; reopen it before requesting a change"))
+		}
+		request, _ := item.Input.AsChangeRequest()
+		subject, err := record.designChangeSubject(latest, request.Subject.Target)
+		if err != nil {
+			return nil, false, err
+		}
+		if subject.title == "" {
+			return nil, false, genhighbay.MakeUnprocessable(errors.New("the selected subject is not in this proposal"))
+		}
+		request.SubjectTitle, request.FlowTitle = subject.title, subject.flowTitle
 	case genhighbay.DesignUpdateEditKindDocumentEdit:
 		edit, _ := item.Input.AsDocumentEdit()
 		base, err := c.designUpdateMarkdown(ctx, *record, item.Base, edit.Path)
@@ -697,6 +742,9 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 		return nil, genhighbay.MakeConflict(errors.New("finish the assigned Design update on its current revision before replacing the proposal"))
 	}
 	if p.StoryRefreshOpID == nil && designUpdateNeedsStoryRefresh(record, *first) {
+		if first.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+			return nil, genhighbay.MakeUnprocessable(errors.New("call refresh_design_update on the assigned source before proposing the result"))
+		}
 		return nil, genhighbay.MakeUnprocessable(errors.New("run refresh_story against the update's completed draft before proposing the result"))
 	}
 	return first, nil
@@ -901,59 +949,15 @@ func (record storedChangeCard) designUpdateView() *genhighbay.DesignUpdates {
 	return result
 }
 
-// validateSavedDesignUpdates checks the historical identity and typed inputs
-// before callers use them to open a document or update.
-func validateSavedDesignUpdates(file cardFile) error {
-	for revision, archived := range file.DesignHistory {
-		if archived.Revision == nil || archived.Revision.Card == nil ||
-			archived.Revision.Card.ChangeID != file.Card.ChangeID || archived.Revision.Card.RequestRevision != revision ||
-			!isDesignCommit(archived.Revision.DesignCommit) {
-			return errors.New("a historical design does not identify its saved change and revision")
-		}
+// sameDesignUpdateSubmission compares what the person sent before Highbay
+// recorded any subject names from the exact saved proposal.
+func sameDesignUpdateSubmission(incoming, saved genhighbay.DesignUpdateEdit) bool {
+	request, requested := incoming.AsChangeRequest()
+	original, wasRequest := saved.AsChangeRequest()
+	if requested && wasRequest {
+		return request.Text == original.Text && reflect.DeepEqual(request.Subject, original.Subject)
 	}
-	for _, update := range file.DesignUpdates {
-		if update.Item.UpdateID == "" || update.RetryKey == "" || update.Item.Base == nil ||
-			update.Item.Base.From.Validate() != nil || update.Item.Input.Validate() != nil || update.Item.Status.Validate() != nil {
-			return errors.New("a saved Design update has an invalid identity, input or state")
-		}
-		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
-			return errors.New("a saved answer does not name the revision the person read")
-		}
-		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindRestore && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
-			return errors.New("a saved restore does not name the revision the person reviewed")
-		}
-		if answer := update.Item.Reply; answer != nil && answer.SeenRevision == "" {
-			return errors.New("a saved reply does not name the revision the person read")
-		}
-		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
-			if update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision || removal.DecisionKey == "" ||
-				removal.Action != "keep" && removal.Action != "remove" {
-				return errors.New("a saved removal response has an invalid revision or action")
-			}
-			previous := removal.Previous
-			if previous == nil || previous.Source == nil || previous.Source.ChangeID == "" ||
-				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) || previous.Commitment == "" {
-				return errors.New("a saved removal response does not name the earlier accepted commitment")
-			}
-		}
-		if response, ok := update.Item.Input.AsResolveQuestionAnswer(); ok {
-			previous := response.Previous
-			if update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision ||
-				previous == nil || previous.Source == nil || previous.Source.ChangeID != file.Card.ChangeID ||
-				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) ||
-				previous.QuestionID == "" || previous.Question == "" || previous.Answer == "" ||
-				response.Response.Validate() != nil {
-				return errors.New("a saved question response does not identify the earlier answer or its revision")
-			}
-		}
-	}
-	for copyID, copy := range file.EditableDocuments {
-		if !opIDPattern.MatchString(copyID) || !validDesignDocumentPath(copy.Path) ||
-			copy.Base == nil || copy.Base.From.Validate() != nil {
-			return errors.New("an editable document has an invalid ID, path or base")
-		}
-	}
-	return nil
+	return reflect.DeepEqual(incoming, saved)
 }
 
 // validDesignDocumentPath restricts edits to authored Markdown in the design.

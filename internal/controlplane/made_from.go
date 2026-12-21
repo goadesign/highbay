@@ -55,6 +55,8 @@ type (
 		Taken map[string]madeFromTake `json:"taken"`
 		// Pending describes the single file write interrupted between list saves.
 		Pending *pendingDraftWrite `json:"pending,omitempty"`
+		// Request names the exact proposal whose saved edits are entering this draft.
+		Request *pendingDraftRequest `json:"request,omitempty"`
 	}
 
 	// madeFromStart identifies a provenance generation independently of later writes.
@@ -111,6 +113,15 @@ type (
 		Result string `json:"result"`
 		// ProjectCommit preserves the original outside history across recovery.
 		ProjectCommit string `json:"project_commit"`
+	}
+
+	// pendingDraftRequest records the card transaction and the last completed
+	// path. The card's two saved designs supply the bytes on recovery.
+	pendingDraftRequest struct {
+		ChangeID string `json:"change_id"`
+		UpdateID string `json:"update_id"`
+		Revision string `json:"revision"`
+		Through  string `json:"through,omitempty"`
 	}
 )
 
@@ -253,11 +264,22 @@ func validateMadeFromRecord(saved madeFromRecord) error {
 		}
 	}
 	if pending := saved.Pending; pending != nil {
-		if !validProvenancePath(pending.File) || !validDesignVersion(pending.OutsideVersion) ||
-			!validDesignVersion(pending.Before) || !validDesignVersion(pending.Result) ||
-			(pending.ProjectCommit != "" && !commitIDPattern.MatchString(pending.ProjectCommit)) ||
-			(pending.ProjectCommit == "" && saved.Start.ProjectCommit != "") {
+		validPath := validProvenancePath(pending.File)
+		validSource := (pending.ProjectCommit == "" && saved.Start.ProjectCommit == "") ||
+			commitIDPattern.MatchString(pending.ProjectCommit)
+		if saved.Request != nil {
+			validPath = validRequestDraftPath(pending.File) && pending.File > saved.Request.Through
+			validSource = pending.ProjectCommit == ""
+		}
+		if !validPath || !validSource || !validDesignVersion(pending.OutsideVersion) ||
+			!validDesignVersion(pending.Before) || !validDesignVersion(pending.Result) {
 			return errors.New("design provenance has an invalid pending draft write")
+		}
+	}
+	if request := saved.Request; request != nil {
+		if request.ChangeID == "" || request.UpdateID == "" || !cardFileDigestPattern.MatchString(request.Revision) ||
+			(request.Through != "" && !validRequestDraftPath(request.Through)) {
+			return errors.New("design provenance has an invalid pending Design change request")
 		}
 	}
 	return nil

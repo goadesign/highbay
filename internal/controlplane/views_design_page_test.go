@@ -18,10 +18,21 @@ import (
 
 // TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
 // alternate branch through the real proposal and snapshot handlers. It keeps
-// the original branch when a revision arrives during reading or correction.
+// the original branch when a revision arrives during reading or while the
+// person writes a question.
 func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
+	team.send = func(_ context.Context, input *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+		post := fixtureTeamMessage(input.Text)
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		post.Seq = len(team.conversation.Messages) + 1
+		post.ID = fmt.Sprintf("%s:%d", fixtureTeamChannel, post.Seq)
+		post.SentAtMs = int64(post.Seq)
+		team.conversation.Messages = append(team.conversation.Messages, post)
+		return post, nil
+	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	guide := asCaller(pageOwner, CallerGuide)
 	evaluation := baseStudioSystemEval()
@@ -67,6 +78,25 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
+	ps.act("answer-walk", func() {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		for _, item := range []struct {
+			words   string
+			replyTo *int
+		}{
+			{"The incident owner can renew the approval.", new(2)},
+			{"The report keeps the original expiry time.", new(1)},
+			{"The next team meeting is on Thursday.", nil},
+		} {
+			reply := fixtureTeamMessage(item.words)
+			reply.Seq = len(team.conversation.Messages) + 1
+			reply.ID = fmt.Sprintf("%s:%d", fixtureTeamChannel, reply.Seq)
+			reply.SentAtMs = int64(reply.Seq)
+			reply.Sender, reply.SenderRole, reply.ReplyTo = "architect", "guide", item.replyTo
+			team.conversation.Messages = append(team.conversation.Messages, reply)
+		}
+	})
 	ps.act("revise-walk", func() {
 		nextEvaluation, nextFlow := *evaluation, *flow
 		nextFlow.Title = "Review the current deployment"
@@ -81,7 +111,7 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{
 		"change": card.ChangeID, "revision": card.RequestRevision,
-		"subject": flow.Title + " · " + *refused.BranchLabel,
+		"subject": flow.Title + " · " + *refused.BranchLabel, "channel": fixtureTeamChannel,
 	}, `
 const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
 const button = (text) => page.$$("main button").find((entry) => entry.textContent.trim().startsWith(text));
@@ -128,29 +158,42 @@ const updates = "GET /change-updates";
 await control(origin, "hold", { key: updates });
 const reopened = await openPage(origin, { search, storage });
 await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
-const correct = await until(() => reopened.$$("main button").find((entry) => entry.textContent === "Change what happens"),
-  "the saved branch did not offer a correction");
-correct.click();
-const textarea = await until(() => reopened.$(".walk-note textarea"), "the branch correction did not open");
+const ask = () => reopened.$$("main button").find((entry) => entry.textContent === "Ask the Architect");
+(await until(ask, "the saved branch did not offer a question")).click();
+const textarea = await until(() => reopened.$(".proposal-feedback textarea"), "the branch question did not open");
+const firstQuestion = "Which expiry time does the report show?";
+reopened.type(textarea, firstQuestion);
+reopened.$(".proposal-feedback button[type=submit]").click();
+await until(() => reopened.text(".proposal-feedback").includes(firstQuestion), "the first question did not appear on the branch");
+(await until(ask, "the first question hid the question opener")).click();
+const nextQuestion = await until(() => reopened.$(".proposal-feedback textarea"), "the second question did not open");
 const words = "Show who may renew this approval.\n".repeat(100).slice(0, 3000);
-reopened.type(textarea, words);
-expect(reopened.text(".walk-note small").includes(input.subject), "the correction did not show the selected branch subject");
+reopened.type(nextQuestion, words);
+const questionHelp = reopened.text(".proposal-feedback .row-request-help");
+expect(questionHelp.includes("“Approval expired” branch") && !questionHelp.includes(input.subject),
+  "the question should identify the branch without repeating the flow title");
 await control(origin, "wait-held", { key: updates });
 await control(origin, "act", { key: "revise-walk" });
-const send = reopened.$(".walk-note button[type=submit]");
+const send = reopened.$(".proposal-feedback button[type=submit]");
 expect(!send.disabled, "the stale browser already saw the newer proposal");
 send.click();
-await until(() => reopened.text("#highbay-workspace-status") === "Correction sent to the Architect.", "the stale correction was not sent");
+await until(() => reopened.$$(".proposal-feedback button").filter((button) =>
+  button.textContent.trim() === "View question in Project channel").length === 2,
+  "the second question on the original revision was not sent");
 const posted = reopened.sent("POST", "/team/messages");
-expect(posted.length === 1 && posted[0].body.to === "guide" && posted[0].body.text === words,
-  "the correction did not send the exact person's words once to the Architect");
-const note = posted[0].body.context;
+expect(posted.length === 2 && posted[0].body.text === firstQuestion &&
+  posted[1].body.to === "guide" && posted[1].body.text === words,
+  "the questions did not send the exact person's words once each to the Architect");
+const note = posted[1].body.context;
 expect(note.type === "design_note" && note.value.quotation === input.subject,
-  "the correction lost the original branch subject after another proposal was saved");
+  "the question lost the original branch subject after another proposal was saved");
 const reference = new reopened.win.URL(note.value.reference.slice("Design in view: ".length), origin).searchParams;
 expect(reference.get("revision") === input.revision && reference.get("version") === "saved" &&
   reference.get("branch") === query.get("branch") && reference.get("flow") === query.get("flow"),
-  "the correction did not keep the reviewed revision and exact branch");
+  "the question did not keep the reviewed revision and exact branch");
+expect(reopened.sent("POST", "/changes/" + input.change + "/design-change-requests").length === 0,
+  "asking a question submitted a change request");
+await control(origin, "act", { key: "answer-walk" });
 await control(origin, "release", { key: updates });
 const savedAddress = new reopened.win.URLSearchParams(search);
 savedAddress.set("version", "saved");
@@ -165,15 +208,40 @@ expect(scrollRoot.scrollTop === 238, "Back did not restore the earlier branch sc
 expect(page.text("main").includes("Ask for another approval") && page.text("main").includes("Go to latest") &&
   !page.$("main [data-primary-action]"), "Back did not reopen the read-only earlier Walk");
 page.close();
-const earlier = await openPage(origin, { search: "?" + savedAddress, storage });
+const questionStorage = reopened.win.localStorage;
+reopened.close();
+const earlier = await openPage(origin, { search: "?" + reference.toString(), storage: questionStorage });
 await until(() => earlier.text("main").includes("Ask for another approval"), "the earlier link did not keep its branch");
 expect(earlier.text("main").includes("Go to latest") && !earlier.$("main [data-primary-action]"),
   "an earlier Walk must remain read-only");
 const savedBoundary = earlier.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
 expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === input.revision,
   "System boundary on an earlier Walk must keep the saved revision");
+await until(() => earlier.text(".proposal-feedback").includes("The incident owner can renew the approval."),
+  "reopening the exact branch lost the Architect's reply");
+const threadLinks = earlier.$$(".proposal-feedback button").filter((button) =>
+  button.textContent.trim() === "View question in Project channel");
+expect(threadLinks.length === 2, "both questions should link to their original posts");
+const firstThread = threadLinks[0].closest(".row-request").textContent;
+const secondThread = threadLinks[1].closest(".row-request").textContent;
+expect(firstThread.includes(firstQuestion) && firstThread.includes("The report keeps the original expiry time.") &&
+  !firstThread.includes("The incident owner can renew the approval."), "the first question showed the wrong thread");
+expect(secondThread.includes("Show who may renew this approval.") && secondThread.includes("The incident owner can renew the approval.") &&
+  !secondThread.includes("The report keeps the original expiry time."), "the second question showed the wrong thread");
+expect(!earlier.text(".proposal-feedback").includes("The next team meeting is on Thursday."),
+  "an unthreaded message appeared beside the question");
+threadLinks[1].focus();
+threadLinks[1].click();
+await until(() => earlier.win.document.activeElement?.id === "channel-message-" + input.channel + ":2",
+  "the question link did not focus the exact original post in Project channel");
+await until(() => earlier.text("#highbay-agents").includes("The next team meeting is on Thursday."),
+  "Project channel did not show the conversation around that post");
+earlier.$("#highbay-dock-close").click();
+await until(() => earlier.win.document.activeElement === threadLinks[1],
+  "closing Project channel did not restore focus to the question that opened it");
+expect(!earlier.$$(".proposal-feedback button").some((entry) => entry.textContent === "Request a change"),
+  "the earlier proposal let the reader submit a change to that revision");
 earlier.close();
-reopened.close();
 const live = await openPage(origin, { search, storage });
 await until(() => live.text("main").includes("Review the current deployment"), "ordinary Walk navigation did not follow the latest proposal");
 const liveAddress = new live.win.URLSearchParams(live.win.location.search);
@@ -318,6 +386,14 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	require.Equal(t, "confirmed", snapshot.SubjectKind)
 	require.Len(t, snapshot.ServiceContracts[0].Methods, 2)
 	ps := startPageServer(t, runningDesignPageFixture{ControlPlane: cp, change: agreed})
+	ps.act("request-while-refresh-failed", func() {
+		_, err := cp.SubmitDesignChangeRequest(user, &genhighbay.SubmitDesignChangeRequestPayload{
+			ChangeID: agreed.ChangeID, RequestRevision: newer.ProposedRevision.RequestRevision, IdempotencyKey: "clarify-severe-incidents",
+			Subject: &genhighbay.DesignChangeSubject{Target: genhighbay.NewDesignChangeTargetScope(&genhighbay.DesignChangeScope{})},
+			Text:    "Clarify which incident reports need priority.",
+		})
+		assert.NoError(t, err)
+	})
 	runPageScript(t, ps, map[string]any{
 		"change": agreed.ChangeID, "agreed": agreed.RequestRevision, "newer": newer.ProposedRevision.RequestRevision,
 		"draft": pending.ChangeID, "draftRevision": pending.RequestRevision, "refreshFailure": refreshFailure,
@@ -335,11 +411,19 @@ expect(agreement.get("change") === input.change && agreement.get("revision") ===
 expect(!page.$$('main a').some((link) => link.textContent.trim() === "Read the update"),
   "the build offered an update whose design check failed");
 const waiting = await openPage(origin, { search: base + input.newer, storage: page.win.localStorage });
-const checks = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "View design checks"),
+const checkLink = () => waiting.$$("main button").find((button) => button.textContent.trim() === "View design checks");
+const checks = await until(checkLink,
   "the waiting proposal did not offer its design checks");
 checks.click();
 await until(() => waiting.text("[data-detail-pane]").includes(input.refreshFailure), "Agreement did not explain the failed refresh");
 expect(!waiting.text("[data-detail-pane]").includes("doesn't compile"), "Agreement mislabelled the refresh as a compile error");
+waiting.$('button[aria-label="Close Design checks"]').click();
+await control(origin, "act", { key: "request-while-refresh-failed" });
+await until(() => waiting.text("main").includes("History · 1 pending"), "the request did not remain pending during the failed check");
+expect(!waiting.$('main[data-ready-walk="true"]'), "the pending request opened the preview while the failed check needed action");
+expect(checkLink(), "the pending request hid the failed check");
+checkLink().click();
+await until(() => waiting.text("[data-detail-pane]").includes(input.refreshFailure), "the pending request replaced the failed-check explanation");
 waiting.$('button[aria-label="Close Design checks"]').click();
 const previous = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "Read agreed design"),
   "the waiting proposal did not offer its agreement");

@@ -323,23 +323,32 @@ type Service interface {
 	// Read the guide's draft, .highbay-draft in the project folder: its go.mod,
 	// go.sum, Go design files under design/, services/*/design/, and diagram/ in
 	// gofmt form, diagram/layout.json, and Markdown specifications under
-	// docs/design/, never the rest of the project. When the draft is missing,
-	// Highbay makes it first, from the newest design a Change Card holds whose
-	// versions are all on the draft's made-from list, with the project's go.mod
-	// and go.sum, or else from the project folder; after the user dropped a build,
-	// it makes the draft again from the project folder and says so in message
-	// until a revision is saved. Compute the canonical snapshot_digest and start
-	// or reuse the project owner's in-memory Story refresh operation, which every
-	// caller acting for the owner reads; it is reused only while the draft and its
-	// made-from list are unchanged. Return promptly with op_id, state,
-	// snapshot_digest and draft_folder while evaluation continues on a
-	// server-owned context that survives client disconnects. A succeeded operation
-	// keeps the evaluated system design, Stories, architecture, diagnostics, the
-	// draft's go.mod and the made-from list it read; propose_change and
-	// revise_change save them with the revision. A Go design file that Go cannot
-	// parse, or that imports a package of the project outside design/,
-	// services/*/design/, and diagram/, is refused with its file and line.
+	// docs/design/, never the rest of the project. If a saved Design change
+	// request is waiting to enter the draft, apply its exact edits before
+	// evaluating. If those edits overlap existing draft work, call update_draft to
+	// see what to correct. When the draft is missing, Highbay makes it first, from
+	// the newest design a Change Card holds whose versions are all on the draft's
+	// made-from list, with the project's go.mod and go.sum, or else from the
+	// project folder; after the user dropped a build, it makes the draft again
+	// from the project folder and says so in message until a revision is saved.
+	// Compute the canonical snapshot_digest and start or reuse the project owner's
+	// in-memory Story refresh operation, which every caller acting for the owner
+	// reads; it is reused only while the draft and its made-from list are
+	// unchanged. Return promptly with op_id, state, snapshot_digest and
+	// draft_folder while evaluation continues on a server-owned context that
+	// survives client disconnects. A succeeded operation keeps the evaluated
+	// system design, Stories, architecture, diagnostics, the draft's go.mod and
+	// the made-from list it read; propose_change and revise_change save them with
+	// the revision. A Go design file that Go cannot parse, or that imports a
+	// package of the project outside design/, services/*/design/, and diagram/, is
+	// refused with its file and line.
 	RefreshStory(context.Context) (res *StoryRefresh, err error)
+	// Evaluate the Architect's edited source for an assigned Design change
+	// request. The assignment must still name the current proposal. Highbay reuses
+	// an evaluation while the source is unchanged and returns its operation
+	// identifier. A succeeded operation can save only that assignment through
+	// revise_change.
+	RefreshDesignUpdate(context.Context, *RefreshDesignUpdatePayload) (res *StoryRefresh, err error)
 	// Return the project owner's current in-memory Story refresh operation for the
 	// guide's draft, the same one for every caller acting for the owner: op_id,
 	// state (none, running, succeeded, or failed), eval_outcome, snapshot_digest,
@@ -349,36 +358,38 @@ type Service interface {
 	// instructing the caller to run refresh_story; this read succeeds before a
 	// go.mod or draft folder exists.
 	GetStoryRefresh(context.Context) (res *StoryRefresh, err error)
-	// The guide brings design changes made outside Highbay into its draft, before
-	// drafting a new change and when told a design file changed in the project
-	// folder. Under the draft's lock Highbay compares each design file's draft and
-	// live versions over a recorded base. The history base is the latest recorded
-	// version present in the project's committed history since the draft's start,
-	// or the starting folder version when that history supplies none. The
-	// comparison base is whichever of that history base and the outside version
-	// the draft last took was recorded later; with no previous take, it is the
-	// history base. A live version equal to the comparison base brings nothing. If
-	// the project's committed history gained a recorded version since the last
-	// take, Highbay takes and reports the live version without merging it.
-	// Otherwise an outside change is taken when the draft did not change that
-	// file, merged with git merge-file when both changed it, and listed to correct
-	// when both changed the same lines or one side removed what the other changed.
-	// A draft file Go cannot parse, and a module the project's go.mod requires at
-	// another version or with another replace directive than the draft's, are
-	// listed to correct; Highbay does not merge go.mod. Each listed file names the
-	// folder that holds it: the guide corrects a file of its draft, while a design
-	// file or go.mod of the project folder that cannot be parsed is the user's to
-	// correct there and the guide never edits it. When the project's commit, the
-	// draft, the project's files or the draft's made-from list change while
-	// Highbay prepares the update, Highbay brings nothing and answers conflict,
-	// and the guide calls update_draft again. Highbay records an interrupted
-	// update so a later call can finish it without merging its result again; if
-	// the guide changed the file in between, the file is listed to correct. An
-	// uncommitted revert to an older version may bring nothing; when a build
-	// reports design_changed_outside for an uncommitted design change, the user
-	// commits the change in the project folder, then asks the guide to call
-	// update_draft, refresh_story and revise_change. Otherwise call refresh_story
-	// after this update. Takes no input.
+	// The Architect updates its draft before drafting a new change or after the
+	// project folder changes. Highbay first brings in the exact before-and-after
+	// edits of a saved Design change request whose proposal is still current. It
+	// preserves independent draft edits and reports conflicts. It then updates
+	// files changed in the project folder. Under the draft's lock Highbay compares
+	// each design file's draft and live versions over a recorded base. The history
+	// base is the latest recorded version present in the project's committed
+	// history since the draft's start, or the starting folder version when that
+	// history supplies none. The comparison base is whichever of that history base
+	// and the outside version the draft last took was recorded later; with no
+	// previous take, it is the history base. A live version equal to the
+	// comparison base brings nothing. If the project's committed history gained a
+	// recorded version since the last take, Highbay takes and reports the live
+	// version without merging it. Otherwise an outside change is taken when the
+	// draft did not change that file, merged with git merge-file when both changed
+	// it, and listed to correct when both changed the same lines or one side
+	// removed what the other changed. A draft file Go cannot parse, and a module
+	// the project's go.mod requires at another version or with another replace
+	// directive than the draft's, are listed to correct; Highbay does not merge
+	// go.mod. Each listed file names the folder that holds it: the guide corrects
+	// a file of its draft, while a design file or go.mod of the project folder
+	// that cannot be parsed is the user's to correct there and the guide never
+	// edits it. When the relevant proposal, draft or project changes during
+	// preparation, call update_draft again. Highbay resumes any file write it
+	// recorded before the interruption. Highbay records an interrupted update so a
+	// later call can finish it without merging its result again; if the guide
+	// changed the file in between, the file is listed to correct. An uncommitted
+	// revert to an older version may bring nothing; when a build reports
+	// design_changed_outside for an uncommitted design change, the user commits
+	// the change in the project folder, then asks the guide to call update_draft,
+	// refresh_story and revise_change. Otherwise call refresh_story after this
+	// update. Takes no input.
 	UpdateDraft(context.Context) (res *DraftUpdateResult, err error)
 	// Read the project's registered agent roles and current herdr-core terminal,
 	// Chorus liveness, and unread-assignment facts. Reading creates nothing and
@@ -862,6 +873,11 @@ type Service interface {
 	// Browse one evidence collection or read one item's complete content in pages
 	// from the selected design.
 	ReadDesignDetail(context.Context, *DesignEvidenceQuery) (res *DesignEvidenceResult, err error)
+	// Save the owner's requested change on the current proposal. Highbay verifies
+	// the selected subject, queues the request for the Architect, and holds
+	// Agreement until the request produces a revised proposal or the owner
+	// withdraws it. An exact retry returns the same saved Design update.
+	SubmitDesignChangeRequest(context.Context, *SubmitDesignChangeRequestPayload) (res *DesignUpdate, err error)
 	// Save the edited Markdown as the next Design update for the change. A later
 	// save can name an earlier accepted update as its base while the Architect is
 	// applying it.
@@ -871,7 +887,8 @@ type Service interface {
 	// copy's base.
 	OpenDesignDocument(context.Context, *OpenDesignDocumentPayload) (res *EditableDesignDocument, err error)
 	// Cancel the named update while it is pending or waiting for the person to
-	// answer a question or resolve a constraint. Return the saved outcome.
+	// answer a question or resolve a constraint. The person can also withdraw a
+	// change request while the Architect applies it. Return the saved outcome.
 	CancelDesignUpdate(context.Context, *CancelDesignUpdatePayload) (res *DesignUpdate, err error)
 	// Resolve an overlapping edit by putting the person's text back in the queue
 	// or accepting the Architect's text as the outcome.
@@ -907,7 +924,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [132]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [134]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2767,6 +2784,39 @@ type DesignAnswer struct {
 	SeenRevision string
 }
 
+// Change the overall scope of the proposal.
+type DesignChangeScope struct {
+}
+
+// The proposal or one of its evaluated Flow items that the person wants the
+// Architect to change.
+type DesignChangeSubject struct {
+	// The subject selected in the proposal.
+	Target DesignChangeTarget
+}
+
+// Change one evaluated Example of a Flow.
+type DesignChangeTargetBranchExample struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey string
+	// Key of the Example within the Flow.
+	ExampleKey string
+}
+
+// Change an evaluated Flow in the proposal.
+type DesignChangeTargetBranchFlow struct {
+	// Stable key of the Flow the person saw.
+	FlowKey string
+}
+
+// Change one evaluated step in a Flow, including its assumptions.
+type DesignChangeTargetBranchStep struct {
+	// Stable key of the Flow holding the step.
+	FlowKey string
+	// Key of the step within the Flow.
+	StepKey string
+}
+
 // Highbay's check of the project's design draft, from the moment refresh_story
 // starts reading the draft until the check ends. It belongs to the project
 // because the draft names no change. It disappears when the check ends, or
@@ -3008,7 +3058,8 @@ type DesignUpdateAttention struct {
 	Attention DesignUpdateObstacle
 }
 
-// The person cancelled the pending update before the Architect took it.
+// The person cancelled the pending update or withdrew a change request before
+// it produced a revision.
 type DesignUpdateCancelled struct {
 }
 
@@ -3016,6 +3067,19 @@ type DesignUpdateCancelled struct {
 type DesignUpdateEditBranchAnswer struct {
 	// Accepted choices in order, each for a distinct Decision.
 	Choices []*DesignAnswer
+}
+
+// The change the person requested in the proposal they were reviewing.
+type DesignUpdateEditBranchChangeRequest struct {
+	// The part of the proposal the person wants changed.
+	Subject *DesignChangeSubject
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle string
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string
+	// The person's exact words for the Architect.
+	Text string
 }
 
 // The text the person saved to a document.
@@ -3135,13 +3199,16 @@ type DesignUpdateWorkBranchApplying struct {
 	UpdateID string
 	// Current revision on which to prepare the result.
 	RequestRevision string
-	// How the Architect publishes this update: revise_change directly, or
-	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
-	// Highbay derives it from the update kind and whether the current proposal has
-	// an evaluated design.
+	// How the Architect publishes this update. A Design change request uses
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith string
-	// Local, private folder containing the prepared source to apply in the
-	// Architect's draft.
+	// Local, private source folder. When apply_with is
+	// refresh_design_update_then_revise_change, make the requested edits in this
+	// folder and evaluate it with refresh_design_update. When apply_with is
+	// refresh_story_then_revise_change, apply the prepared input to the ordinary
+	// draft and evaluate that draft with refresh_story.
 	InputDirectory string
 	// Local JSON file with the person's exact accepted input.
 	AcceptedInputPath string
@@ -3310,11 +3377,11 @@ type DraftOverrideResult struct {
 type DraftUpdateResult struct {
 	// Absolute path of the guide's draft folder.
 	DraftFolder string
-	// Design files the draft took from the project folder because it had not
-	// changed them, in path order.
+	// Files the draft took from the saved proposal or project folder because the
+	// draft had not independently changed them, in path order.
 	Taken []string
-	// Design files where the project folder's change and the draft's edits merged
-	// without conflict, in path order.
+	// Files whose changes merged with independent draft edits without conflict, in
+	// path order.
 	Merged []string
 	// Files to correct before refreshing, each in the folder it names, in path
 	// order; empty when none.
@@ -4852,6 +4919,17 @@ type RecordedTestCoverage struct {
 type RecoverBriefSubmissionPayload struct {
 	// The UUID kept with the submitted browser draft.
 	SubmissionKey string
+}
+
+// RefreshDesignUpdatePayload is the payload type of the highbay service
+// refresh_design_update method.
+type RefreshDesignUpdatePayload struct {
+	// Change Card owning the update.
+	ChangeID string
+	// Saved Design update to act on.
+	UpdateID string
+	// Current proposal revision from the Design update assignment.
+	RequestRevision string
 }
 
 // The rule refuses the file's location or layout, so no single line is at
@@ -7276,6 +7354,21 @@ type SubmitBriefPayload struct {
 	// Executable, model, and effort for the Skeptic's next launch. Omit to keep
 	// the project's current choice.
 	SkepticChoice *RoleAgentModel
+}
+
+// SubmitDesignChangeRequestPayload is the payload type of the highbay service
+// submit_design_change_request method.
+type SubmitDesignChangeRequestPayload struct {
+	// Change Card owning the proposal.
+	ChangeID string
+	// Exact proposal revision the owner was reading.
+	RequestRevision string
+	// Part of the saved proposal the owner wants changed.
+	Subject *DesignChangeSubject
+	// The owner's exact words for the Architect.
+	Text string
+	// Retry key for these exact words and subject on this revision.
+	IdempotencyKey string
 }
 
 // SubmitDesignReviewPayload is the payload type of the highbay service
@@ -14774,6 +14867,153 @@ func validatejsonDesignAnswerTransport(value *jsonDesignAnswerTransport) (err er
 	return err
 }
 
+// jsonDesignChangeScopeTransport stores JSON fields until they have been validated.
+type jsonDesignChangeScopeTransport struct {
+}
+
+// validatejsonDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignChangeScopeTransport(value *jsonDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type jsonDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *jsonDesignChangeTargetTransport `json:"target"`
+}
+
+// validatejsonDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignChangeSubjectTransport(value *jsonDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := validatejsonDesignChangeTargetBranchFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := validatejsonDesignChangeTargetBranchStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := validatejsonDesignChangeTargetBranchExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonDesignChangeTargetBranchExampleTransport stores JSON fields until they have been validated.
+type jsonDesignChangeTargetBranchExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// validatejsonDesignChangeTargetBranchExampleTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignChangeTargetBranchExampleTransport(value *jsonDesignChangeTargetBranchExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonDesignChangeTargetBranchFlowTransport stores JSON fields until they have been validated.
+type jsonDesignChangeTargetBranchFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// validatejsonDesignChangeTargetBranchFlowTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignChangeTargetBranchFlowTransport(value *jsonDesignChangeTargetBranchFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonDesignChangeTargetBranchStepTransport stores JSON fields until they have been validated.
+type jsonDesignChangeTargetBranchStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// validatejsonDesignChangeTargetBranchStepTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignChangeTargetBranchStepTransport(value *jsonDesignChangeTargetBranchStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonDesignCheckProgressTransport stores JSON fields until they have been validated.
 type jsonDesignCheckProgressTransport struct {
 	// The step the check has reached.
@@ -15596,6 +15836,57 @@ func validatejsonDesignUpdateEditBranchAnswerTransport(value *jsonDesignUpdateEd
 	return err
 }
 
+// jsonDesignUpdateEditBranchChangeRequestTransport stores JSON fields until they have been validated.
+type jsonDesignUpdateEditBranchChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *jsonDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// validatejsonDesignUpdateEditBranchChangeRequestTransport checks decoded JSON before it becomes a service value.
+func validatejsonDesignUpdateEditBranchChangeRequestTransport(value *jsonDesignUpdateEditBranchChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
+		}
+	}
+	return err
+}
+
 // jsonDesignUpdateEditBranchDocumentEditTransport stores JSON fields until they have been validated.
 type jsonDesignUpdateEditBranchDocumentEditTransport struct {
 	// Repository-relative path of the authored Markdown document.
@@ -16007,8 +16298,8 @@ func validatejsonDesignUpdateTransport(value *jsonDesignUpdateTransport) (err er
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -16027,6 +16318,13 @@ func validatejsonDesignUpdateTransport(value *jsonDesignUpdateTransport) (err er
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := validatejsonDesignUpdateEditBranchChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -16120,13 +16418,16 @@ type jsonDesignUpdateWorkBranchApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
-	// How the Architect publishes this update: revise_change directly, or
-	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
-	// Highbay derives it from the update kind and whether the current proposal has
-	// an evaluated design.
+	// How the Architect publishes this update. A Design change request uses
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith *string `json:"apply_with"`
-	// Local, private folder containing the prepared source to apply in the
-	// Architect's draft.
+	// Local, private source folder. When apply_with is
+	// refresh_design_update_then_revise_change, make the requested edits in this
+	// folder and evaluate it with refresh_design_update. When apply_with is
+	// refresh_story_then_revise_change, apply the prepared input to the ordinary
+	// draft and evaluate that draft with refresh_story.
 	InputDirectory *string `json:"input_directory"`
 	// Local JSON file with the person's exact accepted input.
 	AcceptedInputPath *string `json:"accepted_input_path"`
@@ -16153,8 +16454,8 @@ func validatejsonDesignUpdateWorkBranchApplyingTransport(value *jsonDesignUpdate
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
 	}
 	if value.ApplyWith != nil {
-		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
 	}
 	return err
@@ -16514,11 +16815,11 @@ func validatejsonDraftOverrideResultTransport(value *jsonDraftOverrideResultTran
 type jsonDraftUpdateResultTransport struct {
 	// Absolute path of the guide's draft folder.
 	DraftFolder *string `json:"draft_folder"`
-	// Design files the draft took from the project folder because it had not
-	// changed them, in path order.
+	// Files the draft took from the saved proposal or project folder because the
+	// draft had not independently changed them, in path order.
 	Taken []string `json:"taken"`
-	// Design files where the project folder's change and the draft's edits merged
-	// without conflict, in path order.
+	// Files whose changes merged with independent draft edits without conflict, in
+	// path order.
 	Merged []string `json:"merged"`
 	// Files to correct before refreshing, each in the folder it names, in path
 	// order; empty when none.
@@ -32182,8 +32483,8 @@ func validatejsonWorkspaceDesignUpdateActivityTransport(value *jsonWorkspaceDesi
 		}
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "document_edit" || *value.Kind == "answer" || *value.Kind == "resolve_removal" || *value.Kind == "resolve_question_answer" || *value.Kind == "resolve_example_review" || *value.Kind == "resolve_preserved_review" || *value.Kind == "restore" || *value.Kind == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"}))
+		if !(*value.Kind == "change_request" || *value.Kind == "document_edit" || *value.Kind == "answer" || *value.Kind == "resolve_removal" || *value.Kind == "resolve_question_answer" || *value.Kind == "resolve_example_review" || *value.Kind == "resolve_preserved_review" || *value.Kind == "restore" || *value.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"}))
 		}
 	}
 	if value.Phase != nil {
@@ -36742,8 +37043,8 @@ func validateDesignUpdateOriginal(value *DesignUpdate) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", "value"))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.accepted_at", value.AcceptedAt, goa.FormatDateTime))
-	if !(value.Source == "document" || value.Source == "outside_file" || value.Source == "answer" || value.Source == "restore" || value.Source == "undo") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.source", value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+	if !(value.Source == "document" || value.Source == "outside_file" || value.Source == "answer" || value.Source == "restore" || value.Source == "undo" || value.Source == "request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.source", value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 	}
 	if value.Base != nil {
 		if err2 := validateDesignTextOriginOriginal(value.Base); err2 != nil {
@@ -36760,6 +37061,13 @@ func validateDesignUpdateOriginal(value *DesignUpdate) (err error) {
 		err = goa.MergeErrors(err, err2)
 	} else {
 		switch string(value.Input.Kind()) {
+		case "change_request":
+			actual, _ := value.Input.AsChangeRequest()
+			if actual != nil {
+				if err2 := validateDesignUpdateEditBranchChangeRequestOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "answer":
 			actual, _ := value.Input.AsAnswer()
 			if actual != nil {
@@ -36878,6 +37186,98 @@ func validateDesignAnswerOriginal(value *DesignAnswer) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.selection", value.Selection, []any{"selected_option", "custom_answer"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.seen_revision", value.SeenRevision, "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateDesignUpdateEditBranchChangeRequestOriginal checks the original typed value before JSON conversion.
+func validateDesignUpdateEditBranchChangeRequestOriginal(value *DesignUpdateEditBranchChangeRequest) (err error) {
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+	if value.Subject != nil {
+		if err2 := validateDesignChangeSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if utf8.RuneCountInString(value.SubjectTitle) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.subject_title", value.SubjectTitle, utf8.RuneCountInString(value.SubjectTitle), 1, true))
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.text", value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Text) > 3500 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.text", value.Text, utf8.RuneCountInString(value.Text), 3500, false))
+	}
+	return err
+}
+
+// validateDesignChangeSubjectOriginal checks the original typed value before JSON conversion.
+func validateDesignChangeSubjectOriginal(value *DesignChangeSubject) (err error) {
+	if value.Target.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "value"))
+	}
+
+	if err2 := value.Target.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Target.Kind()) {
+		case "flow":
+			actual, _ := value.Target.AsFlow()
+			if actual != nil {
+				if err2 := validateDesignChangeTargetBranchFlowOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "step":
+			actual, _ := value.Target.AsStep()
+			if actual != nil {
+				if err2 := validateDesignChangeTargetBranchStepOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "example":
+			actual, _ := value.Target.AsExample()
+			if actual != nil {
+				if err2 := validateDesignChangeTargetBranchExampleOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	return err
+}
+
+// validateDesignChangeTargetBranchFlowOriginal checks the original typed value before JSON conversion.
+func validateDesignChangeTargetBranchFlowOriginal(value *DesignChangeTargetBranchFlow) (err error) {
+	if utf8.RuneCountInString(value.FlowKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", value.FlowKey, utf8.RuneCountInString(value.FlowKey), 1, true))
+	}
+	return err
+}
+
+// validateDesignChangeTargetBranchStepOriginal checks the original typed value before JSON conversion.
+func validateDesignChangeTargetBranchStepOriginal(value *DesignChangeTargetBranchStep) (err error) {
+	if utf8.RuneCountInString(value.FlowKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", value.FlowKey, utf8.RuneCountInString(value.FlowKey), 1, true))
+	}
+	if utf8.RuneCountInString(value.StepKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step_key", value.StepKey, utf8.RuneCountInString(value.StepKey), 1, true))
+	}
+	return err
+}
+
+// validateDesignChangeTargetBranchExampleOriginal checks the original typed value before JSON conversion.
+func validateDesignChangeTargetBranchExampleOriginal(value *DesignChangeTargetBranchExample) (err error) {
+	if utf8.RuneCountInString(value.FlowKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", value.FlowKey, utf8.RuneCountInString(value.FlowKey), 1, true))
+	}
+	if utf8.RuneCountInString(value.ExampleKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.example_key", value.ExampleKey, utf8.RuneCountInString(value.ExampleKey), 1, true))
+	}
 	return err
 }
 
@@ -37916,8 +38316,8 @@ func validateDesignUpdateAssignmentOriginal(value *DesignUpdateAssignment) (err 
 
 // validateDesignUpdateWorkBranchApplyingOriginal checks the original typed value before JSON conversion.
 func validateDesignUpdateWorkBranchApplyingOriginal(value *DesignUpdateWorkBranchApplying) (err error) {
-	if !(value.ApplyWith == "revise_change" || value.ApplyWith == "refresh_story_then_revise_change") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.apply_with", value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+	if !(value.ApplyWith == "revise_change" || value.ApplyWith == "refresh_story_then_revise_change" || value.ApplyWith == "refresh_design_update_then_revise_change") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.apply_with", value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 	}
 	return err
 }
@@ -42593,8 +42993,8 @@ func validateWorkspaceDesignUpdateActivityOriginal(value *WorkspaceDesignUpdateA
 	if utf8.RuneCountInString(value.RequestRevision) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.request_revision", value.RequestRevision, utf8.RuneCountInString(value.RequestRevision), 1, true))
 	}
-	if !(value.Kind == "document_edit" || value.Kind == "answer" || value.Kind == "resolve_removal" || value.Kind == "resolve_question_answer" || value.Kind == "resolve_example_review" || value.Kind == "resolve_preserved_review" || value.Kind == "restore" || value.Kind == "undo") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"}))
+	if !(value.Kind == "change_request" || value.Kind == "document_edit" || value.Kind == "answer" || value.Kind == "resolve_removal" || value.Kind == "resolve_question_answer" || value.Kind == "resolve_example_review" || value.Kind == "resolve_preserved_review" || value.Kind == "restore" || value.Kind == "undo") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"}))
 	}
 	if !(value.Phase == "pending" || value.Phase == "applying") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.phase", value.Phase, []any{"pending", "applying"}))
@@ -46451,6 +46851,245 @@ func (u *jsonDecisionStandingTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type jsonDesignChangeTargetTransport struct {
+	kind    jsonDesignChangeTargetTransportKind
+	Scope   *jsonDesignChangeScopeTransport
+	Flow    *jsonDesignChangeTargetBranchFlowTransport
+	Step    *jsonDesignChangeTargetBranchStepTransport
+	Example *jsonDesignChangeTargetBranchExampleTransport
+}
+
+// jsonDesignChangeTargetTransportKind identifies the selected branch of jsonDesignChangeTargetTransport.
+type jsonDesignChangeTargetTransportKind string
+
+const (
+	jsonDesignChangeTargetTransportKindScope   jsonDesignChangeTargetTransportKind = "scope"
+	jsonDesignChangeTargetTransportKindFlow    jsonDesignChangeTargetTransportKind = "flow"
+	jsonDesignChangeTargetTransportKindStep    jsonDesignChangeTargetTransportKind = "step"
+	jsonDesignChangeTargetTransportKindExample jsonDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u jsonDesignChangeTargetTransport) Kind() jsonDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// newjsonDesignChangeTargetTransportScope creates jsonDesignChangeTargetTransport with its scope branch selected.
+func newjsonDesignChangeTargetTransportScope(value *jsonDesignChangeScopeTransport) jsonDesignChangeTargetTransport {
+	return jsonDesignChangeTargetTransport{kind: jsonDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u jsonDesignChangeTargetTransport) AsScope() (_ *jsonDesignChangeScopeTransport, ok bool) {
+	if u.kind != jsonDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *jsonDesignChangeTargetTransport) SetScope(value *jsonDesignChangeScopeTransport) {
+	u.kind = jsonDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// newjsonDesignChangeTargetTransportFlow creates jsonDesignChangeTargetTransport with its flow branch selected.
+func newjsonDesignChangeTargetTransportFlow(value *jsonDesignChangeTargetBranchFlowTransport) jsonDesignChangeTargetTransport {
+	return jsonDesignChangeTargetTransport{kind: jsonDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u jsonDesignChangeTargetTransport) AsFlow() (_ *jsonDesignChangeTargetBranchFlowTransport, ok bool) {
+	if u.kind != jsonDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *jsonDesignChangeTargetTransport) SetFlow(value *jsonDesignChangeTargetBranchFlowTransport) {
+	u.kind = jsonDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// newjsonDesignChangeTargetTransportStep creates jsonDesignChangeTargetTransport with its step branch selected.
+func newjsonDesignChangeTargetTransportStep(value *jsonDesignChangeTargetBranchStepTransport) jsonDesignChangeTargetTransport {
+	return jsonDesignChangeTargetTransport{kind: jsonDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u jsonDesignChangeTargetTransport) AsStep() (_ *jsonDesignChangeTargetBranchStepTransport, ok bool) {
+	if u.kind != jsonDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *jsonDesignChangeTargetTransport) SetStep(value *jsonDesignChangeTargetBranchStepTransport) {
+	u.kind = jsonDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// newjsonDesignChangeTargetTransportExample creates jsonDesignChangeTargetTransport with its example branch selected.
+func newjsonDesignChangeTargetTransportExample(value *jsonDesignChangeTargetBranchExampleTransport) jsonDesignChangeTargetTransport {
+	return jsonDesignChangeTargetTransport{kind: jsonDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u jsonDesignChangeTargetTransport) AsExample() (_ *jsonDesignChangeTargetBranchExampleTransport, ok bool) {
+	if u.kind != jsonDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *jsonDesignChangeTargetTransport) SetExample(value *jsonDesignChangeTargetBranchExampleTransport) {
+	u.kind = jsonDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case jsonDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "jsonDesignChangeTargetTransport")
+		}
+		return nil
+	case jsonDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "jsonDesignChangeTargetTransport")
+		}
+		return nil
+	case jsonDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "jsonDesignChangeTargetTransport")
+		}
+		return nil
+	case jsonDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "jsonDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonDesignChangeTargetTransportKindScope), string(jsonDesignChangeTargetTransportKindFlow), string(jsonDesignChangeTargetTransportKindStep), string(jsonDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case jsonDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case jsonDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case jsonDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected jsonDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonDesignChangeTargetTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonDesignChangeTargetTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonDesignChangeTargetTransportKindScope):
+		var value *jsonDesignChangeScopeTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignChangeTargetTransportKindScope
+		u.Scope = value
+	case string(jsonDesignChangeTargetTransportKindFlow):
+		var value *jsonDesignChangeTargetBranchFlowTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignChangeTargetTransportKindFlow
+		u.Flow = value
+	case string(jsonDesignChangeTargetTransportKindStep):
+		var value *jsonDesignChangeTargetBranchStepTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignChangeTargetTransportKindStep
+		u.Step = value
+	case string(jsonDesignChangeTargetTransportKindExample):
+		var value *jsonDesignChangeTargetBranchExampleTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignChangeTargetTransportKindExample
+		u.Example = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonDesignChangeTargetTransportKindScope), string(jsonDesignChangeTargetTransportKindFlow), string(jsonDesignChangeTargetTransportKindStep), string(jsonDesignChangeTargetTransportKindExample)})
+	}
+	return u.Validate()
+}
+
 // jsonDesignEvidenceDetailTransport stores exactly one selected Goa OneOf branch.
 type jsonDesignEvidenceDetailTransport struct {
 	kind    jsonDesignEvidenceDetailTransportKind
@@ -46917,6 +47556,7 @@ func (u *jsonDesignTextSourceTransport) UnmarshalJSON(data []byte) error {
 // jsonDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type jsonDesignUpdateEditTransport struct {
 	kind                   jsonDesignUpdateEditTransportKind
+	ChangeRequest          *jsonDesignUpdateEditBranchChangeRequestTransport
 	DocumentEdit           *jsonDesignUpdateEditBranchDocumentEditTransport
 	Answer                 *jsonDesignUpdateEditBranchAnswerTransport
 	ResolveRemoval         *jsonDesignUpdateEditBranchResolveRemovalTransport
@@ -46931,6 +47571,7 @@ type jsonDesignUpdateEditTransport struct {
 type jsonDesignUpdateEditTransportKind string
 
 const (
+	jsonDesignUpdateEditTransportKindChangeRequest          jsonDesignUpdateEditTransportKind = "change_request"
 	jsonDesignUpdateEditTransportKindDocumentEdit           jsonDesignUpdateEditTransportKind = "document_edit"
 	jsonDesignUpdateEditTransportKindAnswer                 jsonDesignUpdateEditTransportKind = "answer"
 	jsonDesignUpdateEditTransportKindResolveRemoval         jsonDesignUpdateEditTransportKind = "resolve_removal"
@@ -46944,6 +47585,25 @@ const (
 // Kind returns the selected branch.
 func (u jsonDesignUpdateEditTransport) Kind() jsonDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// newjsonDesignUpdateEditTransportChangeRequest creates jsonDesignUpdateEditTransport with its change_request branch selected.
+func newjsonDesignUpdateEditTransportChangeRequest(value *jsonDesignUpdateEditBranchChangeRequestTransport) jsonDesignUpdateEditTransport {
+	return jsonDesignUpdateEditTransport{kind: jsonDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u jsonDesignUpdateEditTransport) AsChangeRequest() (_ *jsonDesignUpdateEditBranchChangeRequestTransport, ok bool) {
+	if u.kind != jsonDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *jsonDesignUpdateEditTransport) SetChangeRequest(value *jsonDesignUpdateEditBranchChangeRequestTransport) {
+	u.kind = jsonDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // newjsonDesignUpdateEditTransportDocumentEdit creates jsonDesignUpdateEditTransport with its document_edit branch selected.
@@ -47101,6 +47761,11 @@ func (u *jsonDesignUpdateEditTransport) SetUndo(value *jsonDesignUpdateEditBranc
 // Validate checks that one complete branch is selected.
 func (u jsonDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case jsonDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "jsonDesignUpdateEditTransport")
+		}
+		return nil
 	case jsonDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "jsonDesignUpdateEditTransport")
@@ -47144,7 +47809,7 @@ func (u jsonDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "jsonDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonDesignUpdateEditTransportKindDocumentEdit), string(jsonDesignUpdateEditTransportKindAnswer), string(jsonDesignUpdateEditTransportKindResolveRemoval), string(jsonDesignUpdateEditTransportKindResolveQuestionAnswer), string(jsonDesignUpdateEditTransportKindResolveExampleReview), string(jsonDesignUpdateEditTransportKindResolvePreservedReview), string(jsonDesignUpdateEditTransportKindRestore), string(jsonDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonDesignUpdateEditTransportKindChangeRequest), string(jsonDesignUpdateEditTransportKindDocumentEdit), string(jsonDesignUpdateEditTransportKindAnswer), string(jsonDesignUpdateEditTransportKindResolveRemoval), string(jsonDesignUpdateEditTransportKindResolveQuestionAnswer), string(jsonDesignUpdateEditTransportKindResolveExampleReview), string(jsonDesignUpdateEditTransportKindResolvePreservedReview), string(jsonDesignUpdateEditTransportKindRestore), string(jsonDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -47155,6 +47820,8 @@ func (u jsonDesignUpdateEditTransport) MarshalJSON() ([]byte, error) {
 	}
 	var value any
 	switch u.kind {
+	case jsonDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case jsonDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case jsonDesignUpdateEditTransportKindAnswer:
@@ -47223,6 +47890,15 @@ func (u *jsonDesignUpdateEditTransport) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
+	case string(jsonDesignUpdateEditTransportKindChangeRequest):
+		var value *jsonDesignUpdateEditBranchChangeRequestTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDesignUpdateEditTransportKindChangeRequest
+		u.ChangeRequest = value
 	case string(jsonDesignUpdateEditTransportKindDocumentEdit):
 		var value *jsonDesignUpdateEditBranchDocumentEditTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -47296,7 +47972,7 @@ func (u *jsonDesignUpdateEditTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonDesignUpdateEditTransportKindUndo
 		u.Undo = value
 	default:
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonDesignUpdateEditTransportKindDocumentEdit), string(jsonDesignUpdateEditTransportKindAnswer), string(jsonDesignUpdateEditTransportKindResolveRemoval), string(jsonDesignUpdateEditTransportKindResolveQuestionAnswer), string(jsonDesignUpdateEditTransportKindResolveExampleReview), string(jsonDesignUpdateEditTransportKindResolvePreservedReview), string(jsonDesignUpdateEditTransportKindRestore), string(jsonDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonDesignUpdateEditTransportKindChangeRequest), string(jsonDesignUpdateEditTransportKindDocumentEdit), string(jsonDesignUpdateEditTransportKindAnswer), string(jsonDesignUpdateEditTransportKindResolveRemoval), string(jsonDesignUpdateEditTransportKindResolveQuestionAnswer), string(jsonDesignUpdateEditTransportKindResolveExampleReview), string(jsonDesignUpdateEditTransportKindResolvePreservedReview), string(jsonDesignUpdateEditTransportKindRestore), string(jsonDesignUpdateEditTransportKindUndo)})
 	}
 	return u.Validate()
 }
@@ -69097,7 +69773,7 @@ func DecodeDesignAnswer(data []byte) (out *DesignAnswer, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode DesignAnswer JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue12("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue20("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignAnswer JSON: %w", err)
 	}
 	var body *jsonDesignAnswerTransport
@@ -69121,6 +69797,272 @@ func DecodeDesignAnswer(data []byte) (out *DesignAnswer, err error) {
 			Answer:       *body.Answer,
 			Selection:    *body.Selection,
 			SeenRevision: *body.SeenRevision,
+		}
+	}
+	return out, nil
+}
+
+// EncodeDesignChangeScope turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignChangeScope(in *DesignChangeScope) ([]byte, error) {
+	if err := checkDesignChangeScopeValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignChangeScope JSON: %w", err)
+	}
+	var body *jsonDesignChangeScopeTransport
+	{
+		body = &jsonDesignChangeScopeTransport{}
+	}
+	if err := validatejsonDesignChangeScopeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignChangeScope JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignChangeScope JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignChangeScopeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignChangeScopeValue(in *DesignChangeScope) error {
+	if err := checkDesignChangeScopeValue(in); err != nil {
+		return fmt.Errorf("validate DesignChangeScope value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignChangeScope")
+	}
+
+	var body *jsonDesignChangeScopeTransport
+	{
+		body = &jsonDesignChangeScopeTransport{}
+	}
+	if err := validatejsonDesignChangeScopeTransport(body); err != nil {
+		return fmt.Errorf("validate DesignChangeScope value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignChangeScope checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignChangeScope(data []byte) (out *DesignChangeScope, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignChangeScope JSON: %w", err)
+	}
+	if err := validateChangeCardJSONValue12("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignChangeScope JSON: %w", err)
+	}
+	var body *jsonDesignChangeScopeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignChangeScope JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignChangeScope JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignChangeScope JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignChangeScopeTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignChangeScope JSON: %w", err)
+	}
+	{
+		out = &DesignChangeScope{}
+	}
+	return out, nil
+}
+
+// EncodeDesignChangeSubject turns a service value into JSON using the field names in the Goa design.
+func EncodeDesignChangeSubject(in *DesignChangeSubject) ([]byte, error) {
+	if err := checkDesignChangeSubjectValue(in); err != nil {
+		return nil, fmt.Errorf("encode DesignChangeSubject JSON: %w", err)
+	}
+	if err := validateDesignChangeSubjectOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DesignChangeSubject value: %w", err)
+	}
+	var body *jsonDesignChangeSubjectTransport
+	{
+		body = &jsonDesignChangeSubjectTransport{}
+		var targetValue jsonDesignChangeTargetTransport
+		switch string(in.Target.Kind()) {
+		case "scope":
+			actual, _ := in.Target.AsScope()
+			var obj *jsonDesignChangeScopeTransport
+			if actual != nil {
+				obj = encodeDesignChangeScopeToDesignChangeScopeTransport(actual)
+			}
+			u := targetValue
+			u.SetScope((*jsonDesignChangeScopeTransport)(obj))
+			targetValue = u
+		case "flow":
+			actual, _ := in.Target.AsFlow()
+			var obj *jsonDesignChangeTargetBranchFlowTransport
+			if actual != nil {
+				obj = encodeDesignChangeTargetFlowToDesignChangeTargetFlowTransport(actual)
+			}
+			u := targetValue
+			u.SetFlow((*jsonDesignChangeTargetBranchFlowTransport)(obj))
+			targetValue = u
+		case "step":
+			actual, _ := in.Target.AsStep()
+			var obj *jsonDesignChangeTargetBranchStepTransport
+			if actual != nil {
+				obj = encodeDesignChangeTargetStepToDesignChangeTargetStepTransport(actual)
+			}
+			u := targetValue
+			u.SetStep((*jsonDesignChangeTargetBranchStepTransport)(obj))
+			targetValue = u
+		case "example":
+			actual, _ := in.Target.AsExample()
+			var obj *jsonDesignChangeTargetBranchExampleTransport
+			if actual != nil {
+				obj = encodeDesignChangeTargetExampleToDesignChangeTargetExampleTransport(actual)
+			}
+			u := targetValue
+			u.SetExample((*jsonDesignChangeTargetBranchExampleTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonDesignChangeSubjectTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DesignChangeSubject JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DesignChangeSubject JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDesignChangeSubjectValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDesignChangeSubjectValue(in *DesignChangeSubject) error {
+	if err := checkDesignChangeSubjectValue(in); err != nil {
+		return fmt.Errorf("validate DesignChangeSubject value: %w", err)
+	}
+	if err := validateDesignChangeSubjectOriginal(in); err != nil {
+		return fmt.Errorf("validate DesignChangeSubject value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DesignChangeSubject")
+	}
+
+	var body *jsonDesignChangeSubjectTransport
+	{
+		body = &jsonDesignChangeSubjectTransport{}
+		var targetValue jsonDesignChangeTargetTransport
+		switch string(in.Target.Kind()) {
+		case "scope":
+			actual, _ := in.Target.AsScope()
+			var obj *jsonDesignChangeScopeTransport
+			if actual != nil {
+				obj = encodeDesignChangeScopeToDesignChangeScopeTransport(actual)
+			}
+			u := targetValue
+			u.SetScope((*jsonDesignChangeScopeTransport)(obj))
+			targetValue = u
+		case "flow":
+			actual, _ := in.Target.AsFlow()
+			var obj *jsonDesignChangeTargetBranchFlowTransport
+			if actual != nil {
+				obj = encodeDesignChangeTargetFlowToDesignChangeTargetFlowTransport(actual)
+			}
+			u := targetValue
+			u.SetFlow((*jsonDesignChangeTargetBranchFlowTransport)(obj))
+			targetValue = u
+		case "step":
+			actual, _ := in.Target.AsStep()
+			var obj *jsonDesignChangeTargetBranchStepTransport
+			if actual != nil {
+				obj = encodeDesignChangeTargetStepToDesignChangeTargetStepTransport(actual)
+			}
+			u := targetValue
+			u.SetStep((*jsonDesignChangeTargetBranchStepTransport)(obj))
+			targetValue = u
+		case "example":
+			actual, _ := in.Target.AsExample()
+			var obj *jsonDesignChangeTargetBranchExampleTransport
+			if actual != nil {
+				obj = encodeDesignChangeTargetExampleToDesignChangeTargetExampleTransport(actual)
+			}
+			u := targetValue
+			u.SetExample((*jsonDesignChangeTargetBranchExampleTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonDesignChangeSubjectTransport(body); err != nil {
+		return fmt.Errorf("validate DesignChangeSubject value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDesignChangeSubject checks JSON field names from the Goa design and returns a service value.
+func DecodeDesignChangeSubject(data []byte) (out *DesignChangeSubject, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DesignChangeSubject JSON: %w", err)
+	}
+	if err := validateChangeCardJSONValue10("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DesignChangeSubject JSON: %w", err)
+	}
+	var body *jsonDesignChangeSubjectTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DesignChangeSubject JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DesignChangeSubject JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DesignChangeSubject JSON after first value: %w", err)
+	}
+	if err := validatejsonDesignChangeSubjectTransport(body); err != nil {
+		return out, fmt.Errorf("validate DesignChangeSubject JSON: %w", err)
+	}
+	{
+		out = &DesignChangeSubject{}
+		switch string(body.Target.Kind()) {
+		case "scope":
+			actual, _ := body.Target.AsScope()
+			var obj *DesignChangeScope
+			if actual != nil {
+				obj = decodeDesignChangeScopeTransportToDesignChangeScope(actual)
+			}
+			u := out.Target
+			u.SetScope((*DesignChangeScope)(obj))
+			out.Target = u
+		case "flow":
+			actual, _ := body.Target.AsFlow()
+			var obj *DesignChangeTargetBranchFlow
+			if actual != nil {
+				obj = decodeDesignChangeTargetFlowTransportToDesignChangeTargetFlow(actual)
+			}
+			u := out.Target
+			u.SetFlow((*DesignChangeTargetBranchFlow)(obj))
+			out.Target = u
+		case "step":
+			actual, _ := body.Target.AsStep()
+			var obj *DesignChangeTargetBranchStep
+			if actual != nil {
+				obj = decodeDesignChangeTargetStepTransportToDesignChangeTargetStep(actual)
+			}
+			u := out.Target
+			u.SetStep((*DesignChangeTargetBranchStep)(obj))
+			out.Target = u
+		case "example":
+			actual, _ := body.Target.AsExample()
+			var obj *DesignChangeTargetBranchExample
+			if actual != nil {
+				obj = decodeDesignChangeTargetExampleTransportToDesignChangeTargetExample(actual)
+			}
+			u := out.Target
+			u.SetExample((*DesignChangeTargetBranchExample)(obj))
+			out.Target = u
 		}
 	}
 	return out, nil
@@ -70800,6 +71742,15 @@ func EncodeDesignUpdate(in *DesignUpdate) ([]byte, error) {
 		}
 		var inputValue jsonDesignUpdateEditTransport
 		switch string(in.Input.Kind()) {
+		case "change_request":
+			actual, _ := in.Input.AsChangeRequest()
+			var obj *jsonDesignUpdateEditBranchChangeRequestTransport
+			if actual != nil {
+				obj = encodeDesignUpdateEditChangeRequestToDesignUpdateEditChangeRequestTransport(actual)
+			}
+			u := inputValue
+			u.SetChangeRequest((*jsonDesignUpdateEditBranchChangeRequestTransport)(obj))
+			inputValue = u
 		case "document_edit":
 			actual, _ := in.Input.AsDocumentEdit()
 			var obj *jsonDesignUpdateEditBranchDocumentEditTransport
@@ -70971,6 +71922,15 @@ func ValidateDesignUpdateValue(in *DesignUpdate) error {
 		}
 		var inputValue jsonDesignUpdateEditTransport
 		switch string(in.Input.Kind()) {
+		case "change_request":
+			actual, _ := in.Input.AsChangeRequest()
+			var obj *jsonDesignUpdateEditBranchChangeRequestTransport
+			if actual != nil {
+				obj = encodeDesignUpdateEditChangeRequestToDesignUpdateEditChangeRequestTransport(actual)
+			}
+			u := inputValue
+			u.SetChangeRequest((*jsonDesignUpdateEditBranchChangeRequestTransport)(obj))
+			inputValue = u
 		case "document_edit":
 			actual, _ := in.Input.AsDocumentEdit()
 			var obj *jsonDesignUpdateEditBranchDocumentEditTransport
@@ -71145,6 +72105,15 @@ func DecodeDesignUpdate(data []byte) (out *DesignUpdate, err error) {
 			out.Reply = decodeDesignAnswerTransportToDesignAnswer(body.Reply)
 		}
 		switch string(body.Input.Kind()) {
+		case "change_request":
+			actual, _ := body.Input.AsChangeRequest()
+			var obj *DesignUpdateEditBranchChangeRequest
+			if actual != nil {
+				obj = decodeDesignUpdateEditChangeRequestTransportToDesignUpdateEditChangeRequest(actual)
+			}
+			u := out.Input
+			u.SetChangeRequest((*DesignUpdateEditBranchChangeRequest)(obj))
+			out.Input = u
 		case "document_edit":
 			actual, _ := body.Input.AsDocumentEdit()
 			var obj *DesignUpdateEditBranchDocumentEdit
@@ -71402,7 +72371,7 @@ func DecodeDesignUpdateApplying(data []byte) (out *DesignUpdateApplying, err err
 	if err != nil {
 		return out, fmt.Errorf("decode DesignUpdateApplying JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue36("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue43("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignUpdateApplying JSON: %w", err)
 	}
 	var body *jsonDesignUpdateApplyingTransport
@@ -71804,7 +72773,7 @@ func DecodeDesignUpdateAttention(data []byte) (out *DesignUpdateAttention, err e
 	if err != nil {
 		return out, fmt.Errorf("decode DesignUpdateAttention JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue37("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue44("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignUpdateAttention JSON: %w", err)
 	}
 	var body *jsonDesignUpdateAttentionTransport
@@ -71904,7 +72873,7 @@ func DecodeDesignUpdateCancelled(data []byte) (out *DesignUpdateCancelled, err e
 	if err != nil {
 		return out, fmt.Errorf("decode DesignUpdateCancelled JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue47("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue54("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignUpdateCancelled JSON: %w", err)
 	}
 	var body *jsonDesignUpdateCancelledTransport
@@ -71975,7 +72944,7 @@ func DecodeDesignUpdateNotApplied(data []byte) (out *DesignUpdateNotApplied, err
 	if err != nil {
 		return out, fmt.Errorf("decode DesignUpdateNotApplied JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue45("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue53("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignUpdateNotApplied JSON: %w", err)
 	}
 	var body *jsonDesignUpdateNotAppliedTransport
@@ -72046,7 +73015,7 @@ func DecodeDesignUpdatePending(data []byte) (out *DesignUpdatePending, err error
 	if err != nil {
 		return out, fmt.Errorf("decode DesignUpdatePending JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue34("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue42("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignUpdatePending JSON: %w", err)
 	}
 	var body *jsonDesignUpdatePendingTransport
@@ -73197,7 +74166,7 @@ func DecodeDropAnsweredQuestion(data []byte) (out *DropAnsweredQuestion, err err
 	if err != nil {
 		return out, fmt.Errorf("decode DropAnsweredQuestion JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue20("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue28("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DropAnsweredQuestion JSON: %w", err)
 	}
 	var body *jsonDropAnsweredQuestionTransport
@@ -73280,7 +74249,7 @@ func DecodeEarlierAnswerReview(data []byte) (out *EarlierAnswerReview, err error
 	if err != nil {
 		return out, fmt.Errorf("decode EarlierAnswerReview JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue50("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue58("", root, ""); err != nil {
 		return out, fmt.Errorf("decode EarlierAnswerReview JSON: %w", err)
 	}
 	var body *jsonEarlierAnswerReviewTransport
@@ -73372,7 +74341,7 @@ func DecodeEarlierExampleReview(data []byte) (out *EarlierExampleReview, err err
 	if err != nil {
 		return out, fmt.Errorf("decode EarlierExampleReview JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue52("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue60("", root, ""); err != nil {
 		return out, fmt.Errorf("decode EarlierExampleReview JSON: %w", err)
 	}
 	var body *jsonEarlierExampleReviewTransport
@@ -73465,7 +74434,7 @@ func DecodeEarlierPreservedReview(data []byte) (out *EarlierPreservedReview, err
 	if err != nil {
 		return out, fmt.Errorf("decode EarlierPreservedReview JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue54("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue62("", root, ""); err != nil {
 		return out, fmt.Errorf("decode EarlierPreservedReview JSON: %w", err)
 	}
 	var body *jsonEarlierPreservedReviewTransport
@@ -81547,7 +82516,7 @@ func DecodeProposedRevision(data []byte) (out *ProposedRevision, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ProposedRevision JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue60("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue67("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ProposedRevision JSON: %w", err)
 	}
 	var body *jsonProposedRevisionTransport
@@ -81740,7 +82709,7 @@ func DecodeQuestionCarry(data []byte) (out *QuestionCarry, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode QuestionCarry JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue73("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue81("", root, ""); err != nil {
 		return out, fmt.Errorf("decode QuestionCarry JSON: %w", err)
 	}
 	var body *jsonQuestionCarryTransport
@@ -82003,7 +82972,7 @@ func DecodeRecordedCommitment(data []byte) (out *RecordedCommitment, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode RecordedCommitment JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue15("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue22("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RecordedCommitment JSON: %w", err)
 	}
 	var body *jsonRecordedCommitmentTransport
@@ -82172,7 +83141,7 @@ func DecodeRecordedExample(data []byte) (out *RecordedExample, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode RecordedExample JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue23("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue31("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RecordedExample JSON: %w", err)
 	}
 	var body *jsonRecordedExampleTransport
@@ -82265,7 +83234,7 @@ func DecodeRecordedPreservedBehavior(data []byte) (out *RecordedPreservedBehavio
 	if err != nil {
 		return out, fmt.Errorf("decode RecordedPreservedBehavior JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue28("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue36("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RecordedPreservedBehavior JSON: %w", err)
 	}
 	var body *jsonRecordedPreservedBehaviorTransport
@@ -82358,7 +83327,7 @@ func DecodeRecordedQuestionAnswer(data []byte) (out *RecordedQuestionAnswer, err
 	if err != nil {
 		return out, fmt.Errorf("decode RecordedQuestionAnswer JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue17("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue25("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RecordedQuestionAnswer JSON: %w", err)
 	}
 	var body *jsonRecordedQuestionAnswerTransport
@@ -86506,7 +87475,7 @@ func DecodeRetainExample(data []byte) (out *RetainExample, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode RetainExample JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue26("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue33("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RetainExample JSON: %w", err)
 	}
 	var body *jsonRetainExampleTransport
@@ -86577,7 +87546,7 @@ func DecodeRetainPreservedBehavior(data []byte) (out *RetainPreservedBehavior, e
 	if err != nil {
 		return out, fmt.Errorf("decode RetainPreservedBehavior JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue30("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue38("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RetainPreservedBehavior JSON: %w", err)
 	}
 	var body *jsonRetainPreservedBehaviorTransport
@@ -86648,7 +87617,7 @@ func DecodeRetainQuestionAnswer(data []byte) (out *RetainQuestionAnswer, err err
 	if err != nil {
 		return out, fmt.Errorf("decode RetainQuestionAnswer JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue19("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue27("", root, ""); err != nil {
 		return out, fmt.Errorf("decode RetainQuestionAnswer JSON: %w", err)
 	}
 	var body *jsonRetainQuestionAnswerTransport
@@ -93898,7 +94867,7 @@ func DecodeStoryActor(data []byte) (out *StoryActor, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryActor JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue78("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue86("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryActor JSON: %w", err)
 	}
 	var body *jsonStoryActorTransport
@@ -94005,7 +94974,7 @@ func DecodeStoryFlow(data []byte) (out *StoryFlow, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryFlow JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue81("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue88("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryFlow JSON: %w", err)
 	}
 	var body *jsonStoryFlowTransport
@@ -94417,7 +95386,7 @@ func DecodeStoryStep(data []byte) (out *StoryStep, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StoryStep JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue83("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue91("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StoryStep JSON: %w", err)
 	}
 	var body *jsonStoryStepTransport
@@ -94538,7 +95507,7 @@ func DecodeStorySummary(data []byte) (out *StorySummary, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StorySummary JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue76("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue84("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StorySummary JSON: %w", err)
 	}
 	var body *jsonStorySummaryTransport
@@ -94953,7 +95922,7 @@ func DecodeStudioChange(data []byte) (out *StudioChange, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StudioChange JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue44("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue52("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioChange JSON: %w", err)
 	}
 	var body *jsonStudioChangeTransport
@@ -107519,7 +108488,7 @@ func DecodeUnverifiedApproval(data []byte) (out *UnverifiedApproval, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode UnverifiedApproval JSON: %w", err)
 	}
-	if err := validateChangeCardJSONValue87("", root, ""); err != nil {
+	if err := validateChangeCardJSONValue95("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnverifiedApproval JSON: %w", err)
 	}
 	var body *jsonUnverifiedApprovalTransport
@@ -115596,6 +116565,82 @@ func decodeDesignAnswerTransportToDesignAnswer(v *jsonDesignAnswerTransport) *De
 	return res
 }
 
+func decodeDesignChangeScopeTransportToDesignChangeScope(v *jsonDesignChangeScopeTransport) *DesignChangeScope {
+	res := &DesignChangeScope{}
+
+	return res
+}
+
+func decodeDesignChangeSubjectTransportToDesignChangeSubject(v *jsonDesignChangeSubjectTransport) *DesignChangeSubject {
+	res := &DesignChangeSubject{}
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *DesignChangeScope
+		if actual != nil {
+			obj = decodeDesignChangeScopeTransportToDesignChangeScope(actual)
+		}
+		u := res.Target
+		u.SetScope((*DesignChangeScope)(obj))
+		res.Target = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *DesignChangeTargetBranchFlow
+		if actual != nil {
+			obj = decodeDesignChangeTargetFlowTransportToDesignChangeTargetFlow(actual)
+		}
+		u := res.Target
+		u.SetFlow((*DesignChangeTargetBranchFlow)(obj))
+		res.Target = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *DesignChangeTargetBranchStep
+		if actual != nil {
+			obj = decodeDesignChangeTargetStepTransportToDesignChangeTargetStep(actual)
+		}
+		u := res.Target
+		u.SetStep((*DesignChangeTargetBranchStep)(obj))
+		res.Target = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *DesignChangeTargetBranchExample
+		if actual != nil {
+			obj = decodeDesignChangeTargetExampleTransportToDesignChangeTargetExample(actual)
+		}
+		u := res.Target
+		u.SetExample((*DesignChangeTargetBranchExample)(obj))
+		res.Target = u
+	}
+
+	return res
+}
+
+func decodeDesignChangeTargetExampleTransportToDesignChangeTargetExample(v *jsonDesignChangeTargetBranchExampleTransport) *DesignChangeTargetBranchExample {
+	res := &DesignChangeTargetBranchExample{
+		FlowKey:    *v.FlowKey,
+		ExampleKey: *v.ExampleKey,
+	}
+
+	return res
+}
+
+func decodeDesignChangeTargetFlowTransportToDesignChangeTargetFlow(v *jsonDesignChangeTargetBranchFlowTransport) *DesignChangeTargetBranchFlow {
+	res := &DesignChangeTargetBranchFlow{
+		FlowKey: *v.FlowKey,
+	}
+
+	return res
+}
+
+func decodeDesignChangeTargetStepTransportToDesignChangeTargetStep(v *jsonDesignChangeTargetBranchStepTransport) *DesignChangeTargetBranchStep {
+	res := &DesignChangeTargetBranchStep{
+		FlowKey: *v.FlowKey,
+		StepKey: *v.StepKey,
+	}
+
+	return res
+}
+
 func decodeDesignCheckProgressTransportToDesignCheckProgress(v *jsonDesignCheckProgressTransport) *DesignCheckProgress {
 	res := &DesignCheckProgress{
 		Step: DesignCheckStep(*v.Step),
@@ -115815,6 +116860,17 @@ func decodeDesignUpdateEditAnswerTransportToDesignUpdateEditAnswer(v *jsonDesign
 	return res
 }
 
+func decodeDesignUpdateEditChangeRequestTransportToDesignUpdateEditChangeRequest(v *jsonDesignUpdateEditBranchChangeRequestTransport) *DesignUpdateEditBranchChangeRequest {
+	res := &DesignUpdateEditBranchChangeRequest{
+		SubjectTitle: *v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         *v.Text,
+	}
+	res.Subject = decodeDesignChangeSubjectTransportToDesignChangeSubject(v.Subject)
+
+	return res
+}
+
 func decodeDesignUpdateEditDocumentEditTransportToDesignUpdateEditDocumentEdit(v *jsonDesignUpdateEditBranchDocumentEditTransport) *DesignUpdateEditBranchDocumentEdit {
 	res := &DesignUpdateEditBranchDocumentEdit{
 		Path:     *v.Path,
@@ -116012,6 +117068,15 @@ func decodeDesignUpdateTransportToDesignUpdate(v *jsonDesignUpdateTransport) *De
 		res.Reply = decodeDesignAnswerTransportToDesignAnswer(v.Reply)
 	}
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *DesignUpdateEditBranchChangeRequest
+		if actual != nil {
+			obj = decodeDesignUpdateEditChangeRequestTransportToDesignUpdateEditChangeRequest(actual)
+		}
+		u := res.Input
+		u.SetChangeRequest((*DesignUpdateEditBranchChangeRequest)(obj))
+		res.Input = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *DesignUpdateEditBranchDocumentEdit
@@ -123092,6 +124157,84 @@ func encodeDesignAnswerToDesignAnswerTransport2(v *DesignAnswer) *jsonDesignAnsw
 	return res
 }
 
+func encodeDesignChangeScopeToDesignChangeScopeTransport(v *DesignChangeScope) *jsonDesignChangeScopeTransport {
+	res := &jsonDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeSubjectToDesignChangeSubjectTransport(v *DesignChangeSubject) *jsonDesignChangeSubjectTransport {
+	res := &jsonDesignChangeSubjectTransport{}
+	var targetValue jsonDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *jsonDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*jsonDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *jsonDesignChangeTargetBranchFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*jsonDesignChangeTargetBranchFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *jsonDesignChangeTargetBranchStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*jsonDesignChangeTargetBranchStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *jsonDesignChangeTargetBranchExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*jsonDesignChangeTargetBranchExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToDesignChangeTargetExampleTransport(v *DesignChangeTargetBranchExample) *jsonDesignChangeTargetBranchExampleTransport {
+	res := &jsonDesignChangeTargetBranchExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToDesignChangeTargetFlowTransport(v *DesignChangeTargetBranchFlow) *jsonDesignChangeTargetBranchFlowTransport {
+	res := &jsonDesignChangeTargetBranchFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToDesignChangeTargetStepTransport(v *DesignChangeTargetBranchStep) *jsonDesignChangeTargetBranchStepTransport {
+	res := &jsonDesignChangeTargetBranchStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
 func encodeDesignCheckProgressToDesignCheckProgressTransport(v *DesignCheckProgress) *jsonDesignCheckProgressTransport {
 	res := &jsonDesignCheckProgressTransport{}
 	step := jsonDesignCheckStepTransport(v.Step)
@@ -123360,6 +124503,17 @@ func encodeDesignUpdateEditAnswerToDesignUpdateEditAnswerTransport(v *DesignUpda
 	return res
 }
 
+func encodeDesignUpdateEditChangeRequestToDesignUpdateEditChangeRequestTransport(v *DesignUpdateEditBranchChangeRequest) *jsonDesignUpdateEditBranchChangeRequestTransport {
+	res := &jsonDesignUpdateEditBranchChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
 func encodeDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditTransport(v *DesignUpdateEditBranchDocumentEdit) *jsonDesignUpdateEditBranchDocumentEditTransport {
 	res := &jsonDesignUpdateEditBranchDocumentEditTransport{
 		Path:     &v.Path,
@@ -123564,6 +124718,15 @@ func encodeDesignUpdateToDesignUpdateTransport(v *DesignUpdate) *jsonDesignUpdat
 	}
 	var inputValue jsonDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *jsonDesignUpdateEditBranchChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*jsonDesignUpdateEditBranchChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *jsonDesignUpdateEditBranchDocumentEditTransport
@@ -143086,28 +144249,28 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "draft_answers":
-			if err := validateChangeCardJSONValue48(
+			if err := validateChangeCardJSONValue55(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
 		case "earlier_answer_reviews":
-			if err := validateChangeCardJSONValue49(
+			if err := validateChangeCardJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
 			); err != nil {
 				return err
 			}
 		case "earlier_example_reviews":
-			if err := validateChangeCardJSONValue51(
+			if err := validateChangeCardJSONValue59(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
 			); err != nil {
 				return err
 			}
 		case "earlier_preserved_reviews":
-			if err := validateChangeCardJSONValue53(
+			if err := validateChangeCardJSONValue61(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
 			); err != nil {
@@ -143121,7 +144284,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "examples":
-			if err := validateChangeCardJSONValue56(
+			if err := validateChangeCardJSONValue64(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete examples mapped to evaluator checks.",
 			); err != nil {
@@ -143142,14 +144305,14 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "pending_answers":
-			if err := validateChangeCardJSONValue58(
+			if err := validateChangeCardJSONValue65(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
 		case "preserved_behaviors":
-			if err := validateChangeCardJSONValue59(
+			if err := validateChangeCardJSONValue66(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Existing contract invariants preserved by this change.",
 			); err != nil {
@@ -143163,14 +144326,14 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "proposed_revision":
-			if err := validateChangeCardJSONValue60(
+			if err := validateChangeCardJSONValue67(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
 			); err != nil {
 				return err
 			}
 		case "question_carries":
-			if err := validateChangeCardJSONValue84(
+			if err := validateChangeCardJSONValue92(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
 			); err != nil {
@@ -143191,7 +144354,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateChangeCardJSONValue85(
+			if err := validateChangeCardJSONValue93(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 			); err != nil {
@@ -143212,7 +144375,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "stories":
-			if err := validateChangeCardJSONValue86(
+			if err := validateChangeCardJSONValue94(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.",
 			); err != nil {
@@ -143226,7 +144389,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "unverified_approval":
-			if err := validateChangeCardJSONValue87(
+			if err := validateChangeCardJSONValue95(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.",
 			); err != nil {
@@ -143603,7 +144766,7 @@ func validateChangeCardJSONValue79(path string, value any, description string) e
 				return err
 			}
 		case "items":
-			if err := validateChangeCardJSONValue88(
+			if err := validateChangeCardJSONValue90(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved edits and their current outcomes.",
 			); err != nil {
@@ -143627,8 +144790,8 @@ func validateChangeCardJSONValue79(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue88 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue88(path string, value any, description string) error {
+// validateChangeCardJSONValue90 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue90(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -143696,7 +144859,7 @@ func validateChangeCardJSONValue3(path string, value any, description string) er
 				return err
 			}
 		case "reply":
-			if err := validateChangeCardJSONValue12(
+			if err := validateChangeCardJSONValue20(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Reply to an Architect question on this update, when the person has answered one.",
 			); err != nil {
@@ -143710,7 +144873,7 @@ func validateChangeCardJSONValue3(path string, value any, description string) er
 				return err
 			}
 		case "status":
-			if err := validateChangeCardJSONValue33(
+			if err := validateChangeCardJSONValue41(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The current outcome of the input.",
 			); err != nil {
@@ -143903,22 +145066,24 @@ func validateChangeCardJSONValue8(path string, value any, description string) er
 		}
 	}
 	switch discriminator {
+	case "change_request":
+		return validateChangeCardJSONValue9(path, branch, "The change the person requested in the proposal they were reviewing.")
 	case "document_edit":
-		return validateChangeCardJSONValue9(path, branch, "The text the person saved to a document.")
+		return validateChangeCardJSONValue17(path, branch, "The text the person saved to a document.")
 	case "answer":
-		return validateChangeCardJSONValue10(path, branch, "The ordered choices the person asked the Architect to implement together.")
+		return validateChangeCardJSONValue18(path, branch, "The ordered choices the person asked the Architect to implement together.")
 	case "resolve_removal":
-		return validateChangeCardJSONValue14(path, branch, "The person's response to a draft that changes or drops an accepted Story commitment.")
+		return validateChangeCardJSONValue21(path, branch, "The person's response to a draft that changes or drops an accepted Story commitment.")
 	case "resolve_question_answer":
-		return validateChangeCardJSONValue16(path, branch, "The response to a proposal that changes or drops an earlier Change Card answer.")
+		return validateChangeCardJSONValue23(path, branch, "The response to a proposal that changes or drops an earlier Change Card answer.")
 	case "resolve_example_review":
-		return validateChangeCardJSONValue22(path, branch, "The response to a proposal that drops or edits an agreed acceptance example.")
+		return validateChangeCardJSONValue30(path, branch, "The response to a proposal that drops or edits an agreed acceptance example.")
 	case "resolve_preserved_review":
-		return validateChangeCardJSONValue27(path, branch, "The response to a proposal that no longer lists an agreed preserved behavior.")
+		return validateChangeCardJSONValue34(path, branch, "The response to a proposal that no longer lists an agreed preserved behavior.")
 	case "restore":
-		return validateChangeCardJSONValue31(path, branch, "An earlier design the person wants to restore as a new proposal.")
+		return validateChangeCardJSONValue39(path, branch, "An earlier design the person wants to restore as a new proposal.")
 	case "undo":
-		return validateChangeCardJSONValue32(path, branch, "An applied update the person wants to reverse while preserving later changes.")
+		return validateChangeCardJSONValue40(path, branch, "An applied update the person wants to reverse while preserving later changes.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -143926,6 +145091,290 @@ func validateChangeCardJSONValue8(path string, value any, description string) er
 
 // validateChangeCardJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeCardJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flow_title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the Flow containing a requested step or Example in the original version.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateChangeCardJSONValue10(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The part of the proposal the person wants changed.",
+			); err != nil {
+				return err
+			}
+		case "subject_title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the subject in the version the person reviewed.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's exact words for the Architect.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flow_title",
+				"subject",
+				"subject_title",
+				"text",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target":
+			if err := validateChangeCardJSONValue11(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The subject selected in the proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "scope":
+		return validateChangeCardJSONValue12(path, branch, "")
+	case "flow":
+		return validateChangeCardJSONValue14(path, branch, "Change an evaluated Flow in the proposal.")
+	case "step":
+		return validateChangeCardJSONValue15(path, branch, "Change one evaluated step in a Flow, including its assumptions.")
+	case "example":
+		return validateChangeCardJSONValue16(path, branch, "Change one evaluated Example of a Flow.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateChangeCardJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue14(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flow_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Flow the person saw.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flow_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue15(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flow_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Flow holding the step.",
+			); err != nil {
+				return err
+			}
+		case "step_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the step within the Flow.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flow_key",
+				"step_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue16(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "example_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the Example within the Flow.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Flow holding the Example.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"example_key",
+				"flow_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -143968,8 +145417,8 @@ func validateChangeCardJSONValue9(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeCardJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue10(path string, value any, description string) error {
+// validateChangeCardJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -143989,7 +145438,7 @@ func validateChangeCardJSONValue10(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "choices":
-			if err := validateChangeCardJSONValue11(
+			if err := validateChangeCardJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Accepted choices in order, each for a distinct Decision.",
 			); err != nil {
@@ -144004,8 +145453,8 @@ func validateChangeCardJSONValue10(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue11(path string, value any, description string) error {
+// validateChangeCardJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144021,7 +145470,7 @@ func validateChangeCardJSONValue11(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue12(
+		if err := validateChangeCardJSONValue20(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -144031,8 +145480,8 @@ func validateChangeCardJSONValue11(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue12(path string, value any, description string) error {
+// validateChangeCardJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144091,8 +145540,8 @@ func validateChangeCardJSONValue12(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue14(path string, value any, description string) error {
+// validateChangeCardJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue21(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144126,7 +145575,7 @@ func validateChangeCardJSONValue14(path string, value any, description string) e
 				return err
 			}
 		case "previous":
-			if err := validateChangeCardJSONValue15(
+			if err := validateChangeCardJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact earlier choice the person wants to remove or restore.",
 			); err != nil {
@@ -144143,8 +145592,8 @@ func validateChangeCardJSONValue14(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue15(path string, value any, description string) error {
+// validateChangeCardJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue22(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144203,8 +145652,8 @@ func validateChangeCardJSONValue15(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue16(path string, value any, description string) error {
+// validateChangeCardJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue23(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144224,14 +145673,14 @@ func validateChangeCardJSONValue16(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "previous":
-			if err := validateChangeCardJSONValue17(
+			if err := validateChangeCardJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The exact earlier answer the person reviewed.",
 			); err != nil {
 				return err
 			}
 		case "response":
-			if err := validateChangeCardJSONValue18(
+			if err := validateChangeCardJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The answer the revised plan must implement, or the person's approval to remove the question.",
 			); err != nil {
@@ -144247,8 +145696,8 @@ func validateChangeCardJSONValue16(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue17(path string, value any, description string) error {
+// validateChangeCardJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144315,8 +145764,8 @@ func validateChangeCardJSONValue17(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue18(path string, value any, description string) error {
+// validateChangeCardJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144340,18 +145789,18 @@ func validateChangeCardJSONValue18(path string, value any, description string) e
 	}
 	switch discriminator {
 	case "keep":
-		return validateChangeCardJSONValue19(path, branch, "")
+		return validateChangeCardJSONValue27(path, branch, "")
 	case "remove":
-		return validateChangeCardJSONValue20(path, branch, "")
+		return validateChangeCardJSONValue28(path, branch, "")
 	case "choose":
-		return validateChangeCardJSONValue21(path, branch, "Implement the person's new answer on the same question.")
+		return validateChangeCardJSONValue29(path, branch, "Implement the person's new answer on the same question.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateChangeCardJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue19(path string, value any, description string) error {
+// validateChangeCardJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144377,8 +145826,8 @@ func validateChangeCardJSONValue19(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue20(path string, value any, description string) error {
+// validateChangeCardJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144404,8 +145853,8 @@ func validateChangeCardJSONValue20(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue21(path string, value any, description string) error {
+// validateChangeCardJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144440,8 +145889,8 @@ func validateChangeCardJSONValue21(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue22(path string, value any, description string) error {
+// validateChangeCardJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144468,14 +145917,14 @@ func validateChangeCardJSONValue22(path string, value any, description string) e
 				return err
 			}
 		case "previous":
-			if err := validateChangeCardJSONValue23(
+			if err := validateChangeCardJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The exact agreed example the person reviewed.",
 			); err != nil {
 				return err
 			}
 		case "response":
-			if err := validateChangeCardJSONValue25(
+			if err := validateChangeCardJSONValue32(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Restore the agreed example, or accept the proposal's edited or dropped example.",
 			); err != nil {
@@ -144492,8 +145941,8 @@ func validateChangeCardJSONValue22(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue23(path string, value any, description string) error {
+// validateChangeCardJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144576,8 +146025,8 @@ func validateChangeCardJSONValue23(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue25(path string, value any, description string) error {
+// validateChangeCardJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144601,7 +146050,7 @@ func validateChangeCardJSONValue25(path string, value any, description string) e
 	}
 	switch discriminator {
 	case "keep":
-		return validateChangeCardJSONValue26(path, branch, "")
+		return validateChangeCardJSONValue33(path, branch, "")
 	case "accept":
 		return validateAcceptExampleChangeJSONValue(path, branch, "")
 	default:
@@ -144609,8 +146058,8 @@ func validateChangeCardJSONValue25(path string, value any, description string) e
 	}
 }
 
-// validateChangeCardJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue26(path string, value any, description string) error {
+// validateChangeCardJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144636,8 +146085,8 @@ func validateChangeCardJSONValue26(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue27(path string, value any, description string) error {
+// validateChangeCardJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue34(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144657,14 +146106,14 @@ func validateChangeCardJSONValue27(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "previous":
-			if err := validateChangeCardJSONValue28(
+			if err := validateChangeCardJSONValue36(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The exact agreed preserved behavior the person reviewed.",
 			); err != nil {
 				return err
 			}
 		case "response":
-			if err := validateChangeCardJSONValue29(
+			if err := validateChangeCardJSONValue37(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Restore the agreed preserved behavior, or accept its removal.",
 			); err != nil {
@@ -144680,8 +146129,8 @@ func validateChangeCardJSONValue27(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue28(path string, value any, description string) error {
+// validateChangeCardJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue36(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144732,8 +146181,8 @@ func validateChangeCardJSONValue28(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue29(path string, value any, description string) error {
+// validateChangeCardJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue37(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144757,7 +146206,7 @@ func validateChangeCardJSONValue29(path string, value any, description string) e
 	}
 	switch discriminator {
 	case "keep":
-		return validateChangeCardJSONValue30(path, branch, "")
+		return validateChangeCardJSONValue38(path, branch, "")
 	case "accept":
 		return validateAcceptPreservedChangeJSONValue(path, branch, "")
 	default:
@@ -144765,8 +146214,8 @@ func validateChangeCardJSONValue29(path string, value any, description string) e
 	}
 }
 
-// validateChangeCardJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue30(path string, value any, description string) error {
+// validateChangeCardJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue38(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144792,8 +146241,8 @@ func validateChangeCardJSONValue30(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue31(path string, value any, description string) error {
+// validateChangeCardJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue39(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144828,8 +146277,8 @@ func validateChangeCardJSONValue31(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue32(path string, value any, description string) error {
+// validateChangeCardJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue40(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144864,8 +146313,8 @@ func validateChangeCardJSONValue32(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue33(path string, value any, description string) error {
+// validateChangeCardJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue41(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144889,24 +146338,24 @@ func validateChangeCardJSONValue33(path string, value any, description string) e
 	}
 	switch discriminator {
 	case "pending":
-		return validateChangeCardJSONValue34(path, branch, "")
+		return validateChangeCardJSONValue42(path, branch, "")
 	case "applying":
-		return validateChangeCardJSONValue36(path, branch, "")
+		return validateChangeCardJSONValue43(path, branch, "")
 	case "needs_attention":
-		return validateChangeCardJSONValue37(path, branch, "")
+		return validateChangeCardJSONValue44(path, branch, "")
 	case "applied":
-		return validateChangeCardJSONValue42(path, branch, "The update produced an evaluated revision the person can reopen.")
+		return validateChangeCardJSONValue50(path, branch, "The update produced an evaluated revision the person can reopen.")
 	case "not_applied":
-		return validateChangeCardJSONValue45(path, branch, "")
+		return validateChangeCardJSONValue53(path, branch, "")
 	case "cancelled":
-		return validateChangeCardJSONValue47(path, branch, "")
+		return validateChangeCardJSONValue54(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateChangeCardJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue34(path string, value any, description string) error {
+// validateChangeCardJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue42(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144932,8 +146381,8 @@ func validateChangeCardJSONValue34(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue36(path string, value any, description string) error {
+// validateChangeCardJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue43(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144959,8 +146408,8 @@ func validateChangeCardJSONValue36(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue37(path string, value any, description string) error {
+// validateChangeCardJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue44(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -144980,7 +146429,7 @@ func validateChangeCardJSONValue37(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "attention":
-			if err := validateChangeCardJSONValue38(
+			if err := validateChangeCardJSONValue45(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The reason the queue is waiting for a specific response.",
 			); err != nil {
@@ -144995,8 +146444,8 @@ func validateChangeCardJSONValue37(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue38(path string, value any, description string) error {
+// validateChangeCardJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue45(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145020,18 +146469,18 @@ func validateChangeCardJSONValue38(path string, value any, description string) e
 	}
 	switch discriminator {
 	case "conflict":
-		return validateChangeCardJSONValue39(path, branch, "The person and the Architect changed overlapping parts of a document.")
+		return validateChangeCardJSONValue47(path, branch, "The person and the Architect changed overlapping parts of a document.")
 	case "opened_question":
-		return validateChangeCardJSONValue40(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
+		return validateChangeCardJSONValue48(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
 	case "cannot_apply":
-		return validateChangeCardJSONValue41(path, branch, "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.")
+		return validateChangeCardJSONValue49(path, branch, "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateChangeCardJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue39(path string, value any, description string) error {
+// validateChangeCardJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue47(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145098,8 +146547,8 @@ func validateChangeCardJSONValue39(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue40(path string, value any, description string) error {
+// validateChangeCardJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue48(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145142,8 +146591,8 @@ func validateChangeCardJSONValue40(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue41(path string, value any, description string) error {
+// validateChangeCardJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue49(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145178,8 +146627,8 @@ func validateChangeCardJSONValue41(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue42(path string, value any, description string) error {
+// validateChangeCardJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue50(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145199,7 +146648,7 @@ func validateChangeCardJSONValue42(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "changes":
-			if err := validateChangeCardJSONValue43(
+			if err := validateChangeCardJSONValue51(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Changed design targets beyond the person's edited words. Empty for wording-only changes.",
 			); err != nil {
@@ -145230,8 +146679,8 @@ func validateChangeCardJSONValue42(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue43(path string, value any, description string) error {
+// validateChangeCardJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue51(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145247,7 +146696,7 @@ func validateChangeCardJSONValue43(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue44(
+		if err := validateChangeCardJSONValue52(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -145257,8 +146706,8 @@ func validateChangeCardJSONValue43(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue44(path string, value any, description string) error {
+// validateChangeCardJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue52(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145341,8 +146790,8 @@ func validateChangeCardJSONValue44(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue45(path string, value any, description string) error {
+// validateChangeCardJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue53(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145368,8 +146817,8 @@ func validateChangeCardJSONValue45(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue47(path string, value any, description string) error {
+// validateChangeCardJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue54(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145395,8 +146844,8 @@ func validateChangeCardJSONValue47(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue48(path string, value any, description string) error {
+// validateChangeCardJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue55(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145424,8 +146873,8 @@ func validateChangeCardJSONValue48(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue49(path string, value any, description string) error {
+// validateChangeCardJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue56(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145441,7 +146890,7 @@ func validateChangeCardJSONValue49(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue50(
+		if err := validateChangeCardJSONValue58(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -145451,8 +146900,8 @@ func validateChangeCardJSONValue49(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue50(path string, value any, description string) error {
+// validateChangeCardJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue58(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145479,7 +146928,7 @@ func validateChangeCardJSONValue50(path string, value any, description string) e
 				return err
 			}
 		case "previous":
-			if err := validateChangeCardJSONValue17(
+			if err := validateChangeCardJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The question and the exact earlier answer the person can keep.",
 			); err != nil {
@@ -145495,8 +146944,8 @@ func validateChangeCardJSONValue50(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue51(path string, value any, description string) error {
+// validateChangeCardJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue59(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145512,7 +146961,7 @@ func validateChangeCardJSONValue51(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue52(
+		if err := validateChangeCardJSONValue60(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -145522,8 +146971,8 @@ func validateChangeCardJSONValue51(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue52(path string, value any, description string) error {
+// validateChangeCardJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue60(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145557,7 +147006,7 @@ func validateChangeCardJSONValue52(path string, value any, description string) e
 				return err
 			}
 		case "previous":
-			if err := validateChangeCardJSONValue23(
+			if err := validateChangeCardJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The exact agreed example the person can keep.",
 			); err != nil {
@@ -145574,8 +147023,8 @@ func validateChangeCardJSONValue52(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue53(path string, value any, description string) error {
+// validateChangeCardJSONValue61 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue61(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145591,7 +147040,7 @@ func validateChangeCardJSONValue53(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue54(
+		if err := validateChangeCardJSONValue62(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -145601,8 +147050,8 @@ func validateChangeCardJSONValue53(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue54(path string, value any, description string) error {
+// validateChangeCardJSONValue62 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue62(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145622,14 +147071,14 @@ func validateChangeCardJSONValue54(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "current":
-			if err := validateChangeCardJSONValue55(
+			if err := validateChangeCardJSONValue63(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
 			); err != nil {
 				return err
 			}
 		case "previous":
-			if err := validateChangeCardJSONValue28(
+			if err := validateChangeCardJSONValue36(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The exact agreed preserved behavior the person can keep.",
 			); err != nil {
@@ -145645,8 +147094,8 @@ func validateChangeCardJSONValue54(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue55(path string, value any, description string) error {
+// validateChangeCardJSONValue63 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue63(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145669,8 +147118,8 @@ func validateChangeCardJSONValue55(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue56(path string, value any, description string) error {
+// validateChangeCardJSONValue64 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue64(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145696,8 +147145,8 @@ func validateChangeCardJSONValue56(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue58(path string, value any, description string) error {
+// validateChangeCardJSONValue65 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue65(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145725,8 +147174,8 @@ func validateChangeCardJSONValue58(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue59(path string, value any, description string) error {
+// validateChangeCardJSONValue66 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue66(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145749,8 +147198,8 @@ func validateChangeCardJSONValue59(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue60(path string, value any, description string) error {
+// validateChangeCardJSONValue67 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue67(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145770,70 +147219,70 @@ func validateChangeCardJSONValue60(path string, value any, description string) e
 	for _, key := range keys {
 		switch key {
 		case "ambiguities":
-			if err := validateChangeCardJSONValue61(
+			if err := validateChangeCardJSONValue69(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Domain questions the user answers when adopting this revision.",
 			); err != nil {
 				return err
 			}
 		case "based_on":
-			if err := validateChangeCardJSONValue62(
+			if err := validateChangeCardJSONValue70(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.",
 			); err != nil {
 				return err
 			}
 		case "changed_design_files":
-			if err := validateChangeCardJSONValue63(
+			if err := validateChangeCardJSONValue71(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.",
 			); err != nil {
 				return err
 			}
 		case "draft_answers":
-			if err := validateChangeCardJSONValue64(
+			if err := validateChangeCardJSONValue72(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
 		case "earlier_answer_reviews":
-			if err := validateChangeCardJSONValue65(
+			if err := validateChangeCardJSONValue73(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
 			); err != nil {
 				return err
 			}
 		case "earlier_example_reviews":
-			if err := validateChangeCardJSONValue66(
+			if err := validateChangeCardJSONValue74(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
 			); err != nil {
 				return err
 			}
 		case "earlier_preserved_reviews":
-			if err := validateChangeCardJSONValue67(
+			if err := validateChangeCardJSONValue75(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
 			); err != nil {
 				return err
 			}
 		case "examples":
-			if err := validateChangeCardJSONValue69(
+			if err := validateChangeCardJSONValue76(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Concrete examples mapped to evaluator checks.",
 			); err != nil {
 				return err
 			}
 		case "pending_answers":
-			if err := validateChangeCardJSONValue70(
+			if err := validateChangeCardJSONValue77(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.",
 			); err != nil {
 				return err
 			}
 		case "preserved_behaviors":
-			if err := validateChangeCardJSONValue71(
+			if err := validateChangeCardJSONValue78(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Existing contract invariants preserved by this change.",
 			); err != nil {
@@ -145847,7 +147296,7 @@ func validateChangeCardJSONValue60(path string, value any, description string) e
 				return err
 			}
 		case "question_carries":
-			if err := validateChangeCardJSONValue72(
+			if err := validateChangeCardJSONValue80(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
 			); err != nil {
@@ -145868,7 +147317,7 @@ func validateChangeCardJSONValue60(path string, value any, description string) e
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateChangeCardJSONValue74(
+			if err := validateChangeCardJSONValue82(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Findings submitted by the Skeptic for this revision or carried forward by target key.",
 			); err != nil {
@@ -145882,7 +147331,7 @@ func validateChangeCardJSONValue60(path string, value any, description string) e
 				return err
 			}
 		case "stories":
-			if err := validateChangeCardJSONValue75(
+			if err := validateChangeCardJSONValue83(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.",
 			); err != nil {
@@ -145921,8 +147370,8 @@ func validateChangeCardJSONValue60(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue61 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue61(path string, value any, description string) error {
+// validateChangeCardJSONValue69 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue69(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145948,8 +147397,8 @@ func validateChangeCardJSONValue61(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue62 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue62(path string, value any, description string) error {
+// validateChangeCardJSONValue70 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue70(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -145968,196 +147417,6 @@ func validateChangeCardJSONValue62(path string, value any, description string) e
 		if err := validateChangeCardJSONValue68(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue63 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue63(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue64 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue64(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue65 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue65(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue50(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue66 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue66(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue52(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue67 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue67(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue54(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue69 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue69(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateAcceptanceExampleJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeCardJSONValue70 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue70(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
 		); err != nil {
 			return err
 		}
@@ -146196,19 +147455,21 @@ func validateChangeCardJSONValue72(path string, value any, description string) e
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
-	typed, ok := value.([]any)
+	typed, ok := value.(map[string]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue73(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
 		); err != nil {
 			return err
 		}
@@ -146223,46 +147484,21 @@ func validateChangeCardJSONValue73(path string, value any, description string) e
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "decision_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Evaluated Story Decision that now carries the answer.",
-			); err != nil {
-				return err
-			}
-		case "option":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact evaluated Story option label.",
-			); err != nil {
-				return err
-			}
-		case "previous":
-			if err := validateChangeCardJSONValue17(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The earlier question and the person's exact answer.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"decision_key",
-				"option",
-				"previous",
-			})
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardJSONValue58(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -146285,7 +147521,7 @@ func validateChangeCardJSONValue74(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue3(
+		if err := validateChangeCardJSONValue60(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -146312,7 +147548,7 @@ func validateChangeCardJSONValue75(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue76(
+		if err := validateChangeCardJSONValue62(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -146329,54 +147565,21 @@ func validateChangeCardJSONValue76(path string, value any, description string) e
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "actors":
-			if err := validateChangeCardJSONValue77(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Domain roles declared in the Story in declaration order.",
-			); err != nil {
-				return err
-			}
-		case "description":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional longer explanation of the Story.",
-			); err != nil {
-				return err
-			}
-		case "flows":
-			if err := validateChangeCardJSONValue80(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Timeline paths declared in the Story in declaration order.",
-			); err != nil {
-				return err
-			}
-		case "name":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Human-facing Story title.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"actors",
-				"description",
-				"flows",
-				"name",
-			})
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateAcceptanceExampleJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -146389,19 +147592,21 @@ func validateChangeCardJSONValue77(path string, value any, description string) e
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
-	typed, ok := value.([]any)
+	typed, ok := value.(map[string]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue78(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
 		); err != nil {
 			return err
 		}
@@ -146416,46 +147621,18 @@ func validateChangeCardJSONValue78(path string, value any, description string) e
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "description":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional longer explanation of the actor role.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Story-scoped actor key.",
-			); err != nil {
-				return err
-			}
-		case "title":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Human-facing actor label.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"description",
-				"key",
-				"title",
-			})
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -146508,6 +147685,278 @@ func validateChangeCardJSONValue81(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "decision_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated Story Decision that now carries the answer.",
+			); err != nil {
+				return err
+			}
+		case "option":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact evaluated Story option label.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateChangeCardJSONValue25(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The earlier question and the person's exact answer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"decision_key",
+				"option",
+				"previous",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue82 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue82(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeBuildJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue83 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue83(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardJSONValue84(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue84 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue84(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "actors":
+			if err := validateChangeCardJSONValue85(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Domain roles declared in the Story in declaration order.",
+			); err != nil {
+				return err
+			}
+		case "description":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional longer explanation of the Story.",
+			); err != nil {
+				return err
+			}
+		case "flows":
+			if err := validateChangeCardJSONValue87(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Timeline paths declared in the Story in declaration order.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-facing Story title.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"actors",
+				"description",
+				"flows",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue85 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue85(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardJSONValue86(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue86 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue86(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "description":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional longer explanation of the actor role.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Story-scoped actor key.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-facing actor label.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"description",
+				"key",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue87 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue87(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeCardJSONValue88(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeCardJSONValue88 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue88(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "complete":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -146530,7 +147979,7 @@ func validateChangeCardJSONValue81(path string, value any, description string) e
 				return err
 			}
 		case "steps":
-			if err := validateChangeCardJSONValue82(
+			if err := validateChangeCardJSONValue89(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Starting, intermediate, and outcome steps in declaration order.",
 			); err != nil {
@@ -146556,8 +148005,8 @@ func validateChangeCardJSONValue81(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue82 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue82(path string, value any, description string) error {
+// validateChangeCardJSONValue89 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue89(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -146573,7 +148022,7 @@ func validateChangeCardJSONValue82(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue83(
+		if err := validateChangeCardJSONValue91(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -146583,8 +148032,8 @@ func validateChangeCardJSONValue82(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue83 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue83(path string, value any, description string) error {
+// validateChangeCardJSONValue91 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue91(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -146651,8 +148100,8 @@ func validateChangeCardJSONValue83(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue84 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue84(path string, value any, description string) error {
+// validateChangeCardJSONValue92 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue92(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -146668,7 +148117,7 @@ func validateChangeCardJSONValue84(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue73(
+		if err := validateChangeCardJSONValue81(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -146678,8 +148127,8 @@ func validateChangeCardJSONValue84(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue85 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue85(path string, value any, description string) error {
+// validateChangeCardJSONValue93 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue93(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -146705,8 +148154,8 @@ func validateChangeCardJSONValue85(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue86 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue86(path string, value any, description string) error {
+// validateChangeCardJSONValue94 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue94(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -146722,7 +148171,7 @@ func validateChangeCardJSONValue86(path string, value any, description string) e
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue76(
+		if err := validateChangeCardJSONValue84(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -146732,8 +148181,8 @@ func validateChangeCardJSONValue86(path string, value any, description string) e
 	return nil
 }
 
-// validateChangeCardJSONValue87 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeCardJSONValue87(path string, value any, description string) error {
+// validateChangeCardJSONValue95 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeCardJSONValue95(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -148610,11 +150059,11 @@ func validateDecisionAssessmentJSONValue2(path string, value any, description st
 	case "recorded_here":
 		return validateDecisionAssessmentJSONValue4(path, branch, "")
 	case "recorded_in_proposal":
-		return validateChangeCardJSONValue15(path, branch, "An evaluated draft includes this exact choice recorded on an earlier proposal that still awaits Agreement.")
+		return validateChangeCardJSONValue22(path, branch, "An evaluated draft includes this exact choice recorded on an earlier proposal that still awaits Agreement.")
 	case "settled_in_predecessor":
-		return validateChangeCardJSONValue15(path, branch, "An earlier agreed change authorized the exact commitment this draft offers.")
+		return validateChangeCardJSONValue22(path, branch, "An earlier agreed change authorized the exact commitment this draft offers.")
 	case "changed_commitment":
-		return validateChangeCardJSONValue15(path, branch, "This draft removed the accepted commitment from the Decision's options. The person must choose again.")
+		return validateChangeCardJSONValue22(path, branch, "This draft removed the accepted commitment from the Decision's options. The person must choose again.")
 	case "decide_in_predecessor":
 		return validateDecisionAssessmentJSONValue5(path, branch, "The person needs to settle the Decision in this earlier change.")
 	default:
@@ -148755,7 +150204,7 @@ func validateDecisionRemovalJSONValue(path string, value any, description string
 				return err
 			}
 		case "previous":
-			if err := validateChangeCardJSONValue15(
+			if err := validateChangeCardJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact choice this draft would remove.",
 			); err != nil {
@@ -150012,14 +151461,14 @@ func validateDesignUpdateAssignmentJSONValue5(path string, value any, descriptio
 		case "apply_with":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.",
+				typed[key], "How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
 			); err != nil {
 				return err
 			}
 		case "input_directory":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Local, private folder containing the prepared source to apply in the Architect's draft.",
+				typed[key], "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.",
 			); err != nil {
 				return err
 			}
@@ -150569,14 +152018,14 @@ func validateDraftUpdateResultJSONValue(path string, value any, description stri
 		case "merged":
 			if err := validateDraftUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Design files where the project folder's change and the draft's edits merged without conflict, in path order.",
+				typed[key], "Files whose changes merged with independent draft edits without conflict, in path order.",
 			); err != nil {
 				return err
 			}
 		case "taken":
 			if err := validateDraftUpdateResultJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Design files the draft took from the project folder because it had not changed them, in path order.",
+				typed[key], "Files the draft took from the saved proposal or project folder because the draft had not independently changed them, in path order.",
 			); err != nil {
 				return err
 			}
@@ -154804,7 +156253,7 @@ func validateRecordedRunStoryJSONValue12(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue76(
+		if err := validateChangeCardJSONValue84(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -158636,7 +160085,7 @@ func validateStoryRefreshJSONValue7(path string, value any, description string) 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue76(
+		if err := validateChangeCardJSONValue84(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -163121,7 +164570,7 @@ func validateStudioSnapshotJSONValue19(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue44(
+		if err := validateChangeCardJSONValue52(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -166194,7 +167643,7 @@ func validateTestWriterAssignedJSONValue9(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue76(
+		if err := validateChangeCardJSONValue84(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -167318,7 +168767,7 @@ func validateVerificationReviewJSONValue2(path string, value any, description st
 	case "recorded":
 		return validateChangeCardJSONValue24(path, branch, "")
 	case "unverified":
-		return validateChangeCardJSONValue87(path, branch, "")
+		return validateChangeCardJSONValue95(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -176704,6 +178153,14 @@ func checkChangeCardDesignUpdateValue(in *DesignUpdate, active map[any]bool) (st
 		if suffix, err := checkChangeCardDesignAnswerValue(in.Reply, active); err != nil {
 			return generatedJSONChildPath("", "reply", false) + suffix, err
 		}
+		if branch1, ok := in.Input.AsChangeRequest(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeCardDesignUpdateEditChangeRequestValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "input", false) + suffix, err
+			}
+		}
 		if branch1, ok := in.Input.AsDocumentEdit(); ok {
 			_ = branch1
 			if branch1 != nil {
@@ -176909,6 +178366,157 @@ func checkChangeCardDesignAnswerValue(in *DesignAnswer, active map[any]bool) (st
 		}
 		if !utf8.ValidString(string(in.SeenRevision)) {
 			return generatedJSONChildPath("", "seen_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeCardDesignUpdateEditChangeRequestValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeCardDesignUpdateEditChangeRequestValue(in *DesignUpdateEditBranchChangeRequest, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkChangeCardDesignChangeSubjectValue(in.Subject, active); err != nil {
+			return generatedJSONChildPath("", "subject", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.SubjectTitle)) {
+			return generatedJSONChildPath("", "subject_title", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.FlowTitle != nil {
+			if !utf8.ValidString(string(*in.FlowTitle)) {
+				return generatedJSONChildPath("", "flow_title", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if !utf8.ValidString(string(in.Text)) {
+			return generatedJSONChildPath("", "text", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeCardDesignChangeSubjectValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeCardDesignChangeSubjectValue(in *DesignChangeSubject, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Target.AsScope(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeCardDesignChangeScopeValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "target", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Target.AsFlow(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeCardDesignChangeTargetFlowValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "target", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Target.AsStep(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeCardDesignChangeTargetStepValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "target", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Target.AsExample(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkChangeCardDesignChangeTargetExampleValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "target", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkChangeCardDesignChangeScopeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeCardDesignChangeScopeValue(in *DesignChangeScope, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkChangeCardDesignChangeTargetFlowValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeCardDesignChangeTargetFlowValue(in *DesignChangeTargetBranchFlow, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.FlowKey)) {
+			return generatedJSONChildPath("", "flow_key", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeCardDesignChangeTargetStepValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeCardDesignChangeTargetStepValue(in *DesignChangeTargetBranchStep, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.FlowKey)) {
+			return generatedJSONChildPath("", "flow_key", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.StepKey)) {
+			return generatedJSONChildPath("", "step_key", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkChangeCardDesignChangeTargetExampleValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeCardDesignChangeTargetExampleValue(in *DesignChangeTargetBranchExample, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.FlowKey)) {
+			return generatedJSONChildPath("", "flow_key", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.ExampleKey)) {
+			return generatedJSONChildPath("", "example_key", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -178817,6 +180425,30 @@ func checkDesignAnswerValue(in *DesignAnswer) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkChangeCardDesignAnswerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignChangeScopeValue checks text and cycles before conversion.
+func checkDesignChangeScopeValue(in *DesignChangeScope) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeCardDesignChangeScopeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDesignChangeSubjectValue checks text and cycles before conversion.
+func checkDesignChangeSubjectValue(in *DesignChangeSubject) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeCardDesignChangeSubjectValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

@@ -457,15 +457,30 @@ func TestDropBuildStopsWorkersOnlyAfterSave(t *testing.T) {
 	_, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
 	require.NoError(t, err)
 	assert.Empty(t, f.team.stopped)
+	provenance, found, err := f.cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	if !found {
+		provenance = madeFromRecord{Write: 1, Start: madeFromStart{Write: 1}}
+	}
+	provenance.Request = &pendingDraftRequest{ChangeID: f.payload.ChangeID, UpdateID: "pending-request", Revision: strings.Repeat("a", 64)}
+	require.NoError(t, f.cp.cards.saveMadeFrom(provenance))
+	beforeDrop := provenance.Start.Write
 	staging := filepath.Join(f.cp.cards.dir, madeFromStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
 	_, err = f.cp.DropBuild(f.ctx, f.dropPayload())
 	assert.ErrorContains(t, err, "save dropped build")
 	assert.Empty(t, f.team.stopped)
+	provenance, _, err = f.cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	require.NotNil(t, provenance.Request)
 	require.NoError(t, os.Remove(staging))
 	_, err = f.cp.DropBuild(f.ctx, f.dropPayload())
 	require.NoError(t, err, "a teardown failure cannot undo the durable drop")
 	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
+	provenance, _, err = f.cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.Greater(t, provenance.Start.Write, beforeDrop)
+	assert.Nil(t, provenance.Request)
 	_, err = f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
 	require.NoError(t, err)
 	_, err = f.cp.MergeChange(f.ctx, &f.payload)

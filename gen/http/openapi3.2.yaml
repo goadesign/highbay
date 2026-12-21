@@ -5462,31 +5462,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -5496,31 +5479,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -5530,31 +5496,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -9222,6 +9171,118 @@ paths:
                                 name: conflict
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/design-change-requests:
+        post:
+            tags:
+                - highbay
+            summary: submit_design_change_request highbay
+            description: Save the owner's requested change on the current proposal. Highbay verifies the selected subject, queues the request for the Architect, and holds Agreement until the request produces a revised proposal or the owner withdraws it. An exact retry returns the same saved Design update.
+            operationId: highbay#submit_design_change_request
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the proposal.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the proposal.
+                    example: "8"
+                    minLength: 1
+                  example: "8"
+            requestBody:
+                description: Request body for submit_design_change_request.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SubmitDesignChangeRequestRequestBody'
+                        example:
+                            idempotency_key: t9j
+                            request_revision: 4e0cc2bd4236034591455b9892d8b0c13aa8dd525cb6715a552d37f50a6c47de
+                            subject:
+                                target:
+                                    example_key: r
+                                    flow_key: "0"
+                                    kind: example
+                            text: fs7
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesignUpdate'
+                            example:
+                                accepted_at: "1997-02-09T15:07:31Z"
+                                base:
+                                    from:
+                                        kind: update
+                                        update_id: e
+                                input:
+                                    kind: document_edit
+                                    markdown: Pariatur optio error et iure.
+                                    path: Qui voluptates sint omnis odio itaque.
+                                reply:
+                                    answer: "\U000D860F"
+                                    decision_key: szs
+                                    seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                    selection: custom_answer
+                                source: undo
+                                status:
+                                    state: cancelled
+                                update_id: Ipsam omnis fugit sunt sapiente quaerat.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/design-document/open:
         post:
             tags:
@@ -9615,15 +9676,31 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                    kind: resolve_example_review
+                                    previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    response:
+                                        kind: keep
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                     selection: custom_answer
-                                source: undo
+                                source: outside_file
                                 status:
                                     state: pending
                                 update_id: Harum necessitatibus doloremque.
@@ -9736,21 +9813,21 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: resolve_preserved_review
-                                    previous:
-                                        source:
-                                            change_id: q
-                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
-                                        text: "\U000A65ED"
-                                    response:
-                                        kind: accept
+                                    flow_title: vr
+                                    kind: change_request
+                                    subject:
+                                        target:
+                                            example_key: r
+                                            flow_key: "0"
+                                            kind: example
+                                    subject_title: z2
+                                    text: f1g
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                     selection: custom_answer
-                                source: document
+                                source: outside_file
                                 status:
                                     state: pending
                                 update_id: Recusandae molestiae soluta veritatis.
@@ -9925,7 +10002,7 @@ paths:
             tags:
                 - highbay
             summary: cancel_design_update highbay
-            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. Return the saved outcome.
+            description: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.
             operationId: highbay#cancel_design_update
             parameters:
                 - name: change_id
@@ -9962,8 +10039,8 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: undo
-                                    target_update_id: Fugit porro ut quam iure perspiciatis.
+                                    kind: restore
+                                    target_revision: Dolorem dignissimos explicabo.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -10029,6 +10106,608 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/design-updates/{update_id}/refresh:
+        post:
+            tags:
+                - highbay
+            summary: refresh_design_update highbay
+            description: Evaluate the Architect's edited source for an assigned Design change request. The assignment must still name the current proposal. Highbay reuses an evaluation while the source is unchanged and returns its operation identifier. A succeeded operation can save only that assignment through revise_change.
+            operationId: highbay#refresh_design_update
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  schema:
+                    type: string
+                    description: Change Card owning the update.
+                    example: "4"
+                    minLength: 1
+                  example: "4"
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  schema:
+                    type: string
+                    description: Saved Design update to act on.
+                    example: "97"
+                    minLength: 1
+                  example: "97"
+            requestBody:
+                description: Request body for refresh_design_update.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RefreshDesignUpdateRequestBody'
+                        example:
+                            request_revision: s
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StoryRefresh'
+                            example:
+                                decision_removals:
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                decisions:
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      key: "2"
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      key: "2"
+                                diagnostic: Vel nihil id et doloremque ipsum eos.
+                                diagnostics:
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: incomplete_c4_notation
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: incomplete_c4_notation
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: incomplete_c4_notation
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: incomplete_c4_notation
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                draft_folder: Quia eum sit non qui.
+                                eval_outcome: succeeded_with_diagnostics
+                                message: Reprehenderit maxime architecto rem in corporis accusamus.
+                                op_id: Soluta quasi qui.
+                                service_placements:
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                snapshot_digest: Sed eius labore fugit similique.
+                                state: failed
+                                stories:
+                                    - actors:
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                      description: Commodi adipisci vel ea consequatur.
+                                      flows:
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                      name: Voluptatem ut sed.
+                                    - actors:
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                      description: Commodi adipisci vel ea consequatur.
+                                      flows:
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                      name: Voluptatem ut sed.
+                                    - actors:
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                      description: Commodi adipisci vel ea consequatur.
+                                      flows:
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                      name: Voluptatem ut sed.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved revision, update state, or retry key does not permit the requested write.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The control plane is shutting down.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/design-updates/{update_id}/resolve:
         post:
             tags:
@@ -10080,14 +10759,21 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: restore
-                                    target_revision: Dolorem dignissimos explicabo.
+                                    kind: resolve_preserved_review
+                                    previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    response:
+                                        kind: accept
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                     selection: custom_answer
-                                source: answer
+                                source: document
                                 status:
                                     changes:
                                         - after: g
@@ -10218,15 +10904,24 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    kind: resolve_question_answer
+                                    previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    response:
+                                        answer: "\U000BCDE3"
+                                        kind: choose
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                     selection: custom_answer
-                                source: document
+                                source: request
                                 status:
                                     state: applying
                                 update_id: Aliquid et rerum.
@@ -10325,15 +11020,21 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    flow_title: vr
+                                    kind: change_request
+                                    subject:
+                                        target:
+                                            example_key: r
+                                            flow_key: "0"
+                                            kind: example
+                                    subject_title: z2
+                                    text: f1g
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                     selection: custom_answer
-                                source: answer
+                                source: outside_file
                                 status:
                                     state: pending
                                 update_id: Cum doloremque et sit nesciunt.
@@ -11199,31 +11900,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -11233,31 +11917,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -11267,31 +11934,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -13524,31 +14174,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -13558,31 +14191,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -13592,31 +14208,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -15096,31 +15695,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -15130,31 +15712,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -15164,31 +15729,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -16822,31 +17370,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -16856,31 +17387,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -16890,31 +17404,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -18203,31 +18700,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -18237,31 +18717,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -18271,31 +18734,14 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            current:
-                                                expected_outcome: A maiores impedit odio et nisi.
-                                                id: Beatae est quisquam sed nisi quia.
-                                                input_summary: Quod eum iste autem unde.
-                                                scenario: Ut blanditiis tempora.
-                                                verification_kind: deterministic
-                                            kind: resolve_example_review
-                                            previous:
-                                                example_id: 8f
-                                                expected_outcome: Veritatis voluptate.
-                                                input_summary: Velit eius.
-                                                scenario: Quis esse.
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Illo qui reprehenderit officiis autem.
-                                                verification_kind: deterministic
-                                            response:
-                                                kind: keep
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                                             selection: custom_answer
-                                          source: undo
+                                          source: restore
                                           status:
                                             state: applying
                                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -30681,7 +31127,7 @@ paths:
             tags:
                 - highbay
             summary: update_draft highbay
-            description: 'The guide brings design changes made outside Highbay into its draft, before drafting a new change and when told a design file changed in the project folder. Under the draft''s lock Highbay compares each design file''s draft and live versions over a recorded base. The history base is the latest recorded version present in the project''s committed history since the draft''s start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A live version equal to the comparison base brings nothing. If the project''s committed history gained a recorded version since the last take, Highbay takes and reports the live version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project''s go.mod requires at another version or with another replace directive than the draft''s, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user''s to correct there and the guide never edits it. When the project''s commit, the draft, the project''s files or the draft''s made-from list change while Highbay prepares the update, Highbay brings nothing and answers conflict, and the guide calls update_draft again. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.'
+            description: 'The Architect updates its draft before drafting a new change or after the project folder changes. Highbay first brings in the exact before-and-after edits of a saved Design change request whose proposal is still current. It preserves independent draft edits and reports conflicts. It then updates files changed in the project folder. Under the draft''s lock Highbay compares each design file''s draft and live versions over a recorded base. The history base is the latest recorded version present in the project''s committed history since the draft''s start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A live version equal to the comparison base brings nothing. If the project''s committed history gained a recorded version since the last take, Highbay takes and reports the live version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project''s go.mod requires at another version or with another replace directive than the draft''s, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user''s to correct there and the guide never edits it. When the relevant proposal, draft or project changes during preparation, call update_draft again. Highbay resumes any file write it recorded before the interruption. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.'
             operationId: highbay#update_draft
             responses:
                 "200":
@@ -30724,7 +31170,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: The project''s commit, the draft, the project''s go.mod, go.sum or design files, or the draft''s made-from list changed while Highbay prepared the update. Highbay brought no change into the draft; call update_draft again.'
+                    description: 'conflict: The saved proposal, draft, project commit, or project files changed during preparation. Call update_draft again to finish.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -32239,7 +32685,7 @@ paths:
             tags:
                 - highbay
             summary: refresh_story highbay
-            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.'
+            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design change request is waiting to enter the draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.'
             operationId: highbay#refresh_story
             responses:
                 "200":
@@ -32614,6 +33060,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The saved proposal or draft changed during preparation, or the saved request overlaps existing draft work. Call update_draft and correct any listed files before refreshing.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
                 "422":
@@ -39785,31 +40244,14 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            current:
-                                expected_outcome: A maiores impedit odio et nisi.
-                                id: Beatae est quisquam sed nisi quia.
-                                input_summary: Quod eum iste autem unde.
-                                scenario: Ut blanditiis tempora.
-                                verification_kind: deterministic
-                            kind: resolve_example_review
-                            previous:
-                                example_id: 8f
-                                expected_outcome: Veritatis voluptate.
-                                input_summary: Velit eius.
-                                scenario: Quis esse.
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Illo qui reprehenderit officiis autem.
-                                verification_kind: deterministic
-                            response:
-                                kind: keep
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                             selection: custom_answer
-                          source: undo
+                          source: restore
                           status:
                             state: applying
                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -39819,31 +40261,14 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            current:
-                                expected_outcome: A maiores impedit odio et nisi.
-                                id: Beatae est quisquam sed nisi quia.
-                                input_summary: Quod eum iste autem unde.
-                                scenario: Ut blanditiis tempora.
-                                verification_kind: deterministic
-                            kind: resolve_example_review
-                            previous:
-                                example_id: 8f
-                                expected_outcome: Veritatis voluptate.
-                                input_summary: Velit eius.
-                                scenario: Quis esse.
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Illo qui reprehenderit officiis autem.
-                                verification_kind: deterministic
-                            response:
-                                kind: keep
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                             selection: custom_answer
-                          source: undo
+                          source: restore
                           status:
                             state: applying
                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -39853,31 +40278,14 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            current:
-                                expected_outcome: A maiores impedit odio et nisi.
-                                id: Beatae est quisquam sed nisi quia.
-                                input_summary: Quod eum iste autem unde.
-                                scenario: Ut blanditiis tempora.
-                                verification_kind: deterministic
-                            kind: resolve_example_review
-                            previous:
-                                example_id: 8f
-                                expected_outcome: Veritatis voluptate.
-                                input_summary: Velit eius.
-                                scenario: Quis esse.
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Illo qui reprehenderit officiis autem.
-                                verification_kind: deterministic
-                            response:
-                                kind: keep
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                             selection: custom_answer
-                          source: undo
+                          source: restore
                           status:
                             state: applying
                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -42591,6 +42999,99 @@ components:
                 - answer
                 - selection
                 - seen_revision
+        DesignChangeSubject:
+            type: object
+            properties:
+                target:
+                    type: object
+                    description: The subject selected in the proposal.
+                    example:
+                        example_key: r
+                        flow_key: "0"
+                        kind: example
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - scope
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            flow_key:
+                                type: string
+                                description: Stable key of the Flow the person saw.
+                                example: b90
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - flow
+                          description: Change an evaluated Flow in the proposal.
+                          example:
+                            flow_key: b90
+                          required:
+                            - flow_key
+                            - kind
+                        - type: object
+                          properties:
+                            flow_key:
+                                type: string
+                                description: Stable key of the Flow holding the step.
+                                example: o
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - step
+                            step_key:
+                                type: string
+                                description: Key of the step within the Flow.
+                                example: w
+                                minLength: 1
+                          description: Change one evaluated step in a Flow, including its assumptions.
+                          example:
+                            flow_key: o
+                            step_key: w
+                          required:
+                            - flow_key
+                            - step_key
+                            - kind
+                        - type: object
+                          properties:
+                            example_key:
+                                type: string
+                                description: Key of the Example within the Flow.
+                                example: m
+                                minLength: 1
+                            flow_key:
+                                type: string
+                                description: Stable key of the Flow holding the Example.
+                                example: "n"
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - example
+                          description: Change one evaluated Example of a Flow.
+                          example:
+                            example_key: m
+                            flow_key: "n"
+                          required:
+                            - flow_key
+                            - example_key
+                            - kind
+            description: The proposal or one of its evaluated Flow items that the person wants the Architect to change.
+            example:
+                target:
+                    example_key: r
+                    flow_key: "0"
+                    kind: example
+            required:
+                - target
         DesignCheckProgress:
             type: object
             properties:
@@ -42715,26 +43216,48 @@ components:
                     type: object
                     description: The exact request Highbay accepted from the person.
                     example:
-                        current:
-                            expected_outcome: A maiores impedit odio et nisi.
-                            id: Beatae est quisquam sed nisi quia.
-                            input_summary: Quod eum iste autem unde.
-                            scenario: Ut blanditiis tempora.
-                            verification_kind: deterministic
-                        kind: resolve_example_review
-                        previous:
-                            example_id: 8f
-                            expected_outcome: Veritatis voluptate.
-                            input_summary: Velit eius.
-                            scenario: Quis esse.
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Illo qui reprehenderit officiis autem.
-                            verification_kind: deterministic
-                        response:
-                            kind: keep
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                     anyOf:
+                        - type: object
+                          properties:
+                            flow_title:
+                                type: string
+                                description: Name of the Flow containing a requested step or Example in the original version.
+                                example: "49"
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - change_request
+                            subject:
+                                $ref: '#/components/schemas/DesignChangeSubject'
+                            subject_title:
+                                type: string
+                                description: Name of the subject in the version the person reviewed.
+                                example: cyj
+                                minLength: 1
+                            text:
+                                type: string
+                                description: The person's exact words for the Architect.
+                                example: x7d
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                                maxLength: 3500
+                          description: The change the person requested in the proposal they were reviewing.
+                          example:
+                            flow_title: "49"
+                            subject:
+                                target:
+                                    example_key: r
+                                    flow_key: "0"
+                                    kind: example
+                            subject_title: cyj
+                            text: x7d
+                          required:
+                            - subject
+                            - subject_title
+                            - text
+                            - kind
                         - type: object
                           properties:
                             kind:
@@ -43044,13 +43567,14 @@ components:
                 source:
                     type: string
                     description: Where the accepted input came from.
-                    example: undo
+                    example: restore
                     enum:
                         - document
                         - outside_file
                         - answer
                         - restore
                         - undo
+                        - request
                 status:
                     type: object
                     description: The current outcome of the input.
@@ -43262,31 +43786,14 @@ components:
                         kind: update
                         update_id: e
                 input:
-                    current:
-                        expected_outcome: A maiores impedit odio et nisi.
-                        id: Beatae est quisquam sed nisi quia.
-                        input_summary: Quod eum iste autem unde.
-                        scenario: Ut blanditiis tempora.
-                        verification_kind: deterministic
-                    kind: resolve_example_review
-                    previous:
-                        example_id: 8f
-                        expected_outcome: Veritatis voluptate.
-                        input_summary: Velit eius.
-                        scenario: Quis esse.
-                        source:
-                            change_id: q
-                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        summary: Illo qui reprehenderit officiis autem.
-                        verification_kind: deterministic
-                    response:
-                        kind: keep
+                    kind: restore
+                    target_revision: Dolorem dignissimos explicabo.
                 reply:
                     answer: "\U000D860F"
                     decision_key: szs
                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                     selection: custom_answer
-                source: undo
+                source: restore
                 status:
                     state: applying
                 update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43364,14 +43871,15 @@ components:
                                 example: Atque deserunt.
                             apply_with:
                                 type: string
-                                description: 'How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.'
-                                example: refresh_story_then_revise_change
+                                description: How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
+                                example: refresh_design_update_then_revise_change
                                 enum:
                                     - revise_change
                                     - refresh_story_then_revise_change
+                                    - refresh_design_update_then_revise_change
                             input_directory:
                                 type: string
-                                description: Local, private folder containing the prepared source to apply in the Architect's draft.
+                                description: Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.
                                 example: Atque dolorum.
                             request_revision:
                                 type: string
@@ -43388,7 +43896,7 @@ components:
                           description: The update assigned to the Architect against an exact revision.
                           example:
                             accepted_input_path: Atque deserunt.
-                            apply_with: refresh_story_then_revise_change
+                            apply_with: refresh_design_update_then_revise_change
                             input_directory: Atque dolorum.
                             request_revision: Est officiis magnam vero aliquam esse.
                             update_id: Architecto quasi dignissimos quod nam.
@@ -43436,31 +43944,14 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            current:
-                                expected_outcome: A maiores impedit odio et nisi.
-                                id: Beatae est quisquam sed nisi quia.
-                                input_summary: Quod eum iste autem unde.
-                                scenario: Ut blanditiis tempora.
-                                verification_kind: deterministic
-                            kind: resolve_example_review
-                            previous:
-                                example_id: 8f
-                                expected_outcome: Veritatis voluptate.
-                                input_summary: Velit eius.
-                                scenario: Quis esse.
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Illo qui reprehenderit officiis autem.
-                                verification_kind: deterministic
-                            response:
-                                kind: keep
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                             selection: custom_answer
-                          source: undo
+                          source: restore
                           status:
                             state: applying
                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43470,31 +43961,14 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            current:
-                                expected_outcome: A maiores impedit odio et nisi.
-                                id: Beatae est quisquam sed nisi quia.
-                                input_summary: Quod eum iste autem unde.
-                                scenario: Ut blanditiis tempora.
-                                verification_kind: deterministic
-                            kind: resolve_example_review
-                            previous:
-                                example_id: 8f
-                                expected_outcome: Veritatis voluptate.
-                                input_summary: Velit eius.
-                                scenario: Quis esse.
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Illo qui reprehenderit officiis autem.
-                                verification_kind: deterministic
-                            response:
-                                kind: keep
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                             selection: custom_answer
-                          source: undo
+                          source: restore
                           status:
                             state: applying
                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43504,31 +43978,14 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            current:
-                                expected_outcome: A maiores impedit odio et nisi.
-                                id: Beatae est quisquam sed nisi quia.
-                                input_summary: Quod eum iste autem unde.
-                                scenario: Ut blanditiis tempora.
-                                verification_kind: deterministic
-                            kind: resolve_example_review
-                            previous:
-                                example_id: 8f
-                                expected_outcome: Veritatis voluptate.
-                                input_summary: Velit eius.
-                                scenario: Quis esse.
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Illo qui reprehenderit officiis autem.
-                                verification_kind: deterministic
-                            response:
-                                kind: keep
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                             selection: custom_answer
-                          source: undo
+                          source: restore
                           status:
                             state: applying
                           update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43548,31 +44005,14 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        current:
-                            expected_outcome: A maiores impedit odio et nisi.
-                            id: Beatae est quisquam sed nisi quia.
-                            input_summary: Quod eum iste autem unde.
-                            scenario: Ut blanditiis tempora.
-                            verification_kind: deterministic
-                        kind: resolve_example_review
-                        previous:
-                            example_id: 8f
-                            expected_outcome: Veritatis voluptate.
-                            input_summary: Velit eius.
-                            scenario: Quis esse.
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Illo qui reprehenderit officiis autem.
-                            verification_kind: deterministic
-                        response:
-                            kind: keep
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
                         seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                         selection: custom_answer
-                      source: undo
+                      source: restore
                       status:
                         state: applying
                       update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43582,31 +44022,14 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        current:
-                            expected_outcome: A maiores impedit odio et nisi.
-                            id: Beatae est quisquam sed nisi quia.
-                            input_summary: Quod eum iste autem unde.
-                            scenario: Ut blanditiis tempora.
-                            verification_kind: deterministic
-                        kind: resolve_example_review
-                        previous:
-                            example_id: 8f
-                            expected_outcome: Veritatis voluptate.
-                            input_summary: Velit eius.
-                            scenario: Quis esse.
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Illo qui reprehenderit officiis autem.
-                            verification_kind: deterministic
-                        response:
-                            kind: keep
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
                         seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                         selection: custom_answer
-                      source: undo
+                      source: restore
                       status:
                         state: applying
                       update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43616,31 +44039,14 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        current:
-                            expected_outcome: A maiores impedit odio et nisi.
-                            id: Beatae est quisquam sed nisi quia.
-                            input_summary: Quod eum iste autem unde.
-                            scenario: Ut blanditiis tempora.
-                            verification_kind: deterministic
-                        kind: resolve_example_review
-                        previous:
-                            example_id: 8f
-                            expected_outcome: Veritatis voluptate.
-                            input_summary: Velit eius.
-                            scenario: Quis esse.
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Illo qui reprehenderit officiis autem.
-                            verification_kind: deterministic
-                        response:
-                            kind: keep
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
                         seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
                         selection: custom_answer
-                      source: undo
+                      source: restore
                       status:
                         state: applying
                       update_id: Et consectetur eveniet error ipsam dicta debitis.
@@ -43941,7 +44347,7 @@ components:
                     items:
                         type: string
                         example: Non vitae dolorum.
-                    description: Design files where the project folder's change and the draft's edits merged without conflict, in path order.
+                    description: Files whose changes merged with independent draft edits without conflict, in path order.
                     example:
                         - Non vitae dolorum.
                         - Omnis aliquam sequi.
@@ -43952,7 +44358,7 @@ components:
                     items:
                         type: string
                         example: Impedit esse adipisci officia adipisci.
-                    description: Design files the draft took from the project folder because it had not changed them, in path order.
+                    description: Files the draft took from the saved proposal or project folder because the draft had not independently changed them, in path order.
                     example:
                         - Impedit esse adipisci officia adipisci.
                         - Pariatur cumque delectus.
@@ -43971,7 +44377,7 @@ components:
                         - folder: draft_folder
                           path: Aliquam voluptas et maiores voluptas.
                           problem: Labore sunt est voluptatem dolorem animi.
-            description: 'What update_draft brought from the project folder into the guide''s draft: design files the draft took as they are there, design files merged with the draft''s own edits, and files to correct, each with the folder that holds it. The lists describe what this call applied and what remains to correct; empty lists do not prove that every outside design change is present.'
+            description: Design changes brought into the Architect's draft from an incorporated Design change request or from the project folder. The lists report files taken, merged, or needing correction in this call.
             example:
                 draft_folder: Exercitationem voluptas sapiente.
                 merged:
@@ -49608,6 +50014,19 @@ components:
                 - answer
                 - source
                 - summary
+        RefreshDesignUpdateRequestBody:
+            type: object
+            properties:
+                request_revision:
+                    type: string
+                    description: Current proposal revision from the Design update assignment.
+                    example: s
+                    minLength: 1
+            description: Request body for refresh_design_update.
+            example:
+                request_revision: s
+            required:
+                - request_revision
         RefusedFile:
             type: object
             description: The rule refuses the file's location or layout, so no single line is at fault.
@@ -68255,6 +68674,43 @@ components:
                 - submission_key
                 - brief
                 - attachments
+        SubmitDesignChangeRequestRequestBody:
+            type: object
+            properties:
+                idempotency_key:
+                    type: string
+                    description: Retry key for these exact words and subject on this revision.
+                    example: t9j
+                    minLength: 1
+                    maxLength: 128
+                request_revision:
+                    type: string
+                    description: Exact proposal revision the owner was reading.
+                    example: 4e0cc2bd4236034591455b9892d8b0c13aa8dd525cb6715a552d37f50a6c47de
+                    pattern: ^[0-9a-f]{64}$
+                subject:
+                    $ref: '#/components/schemas/DesignChangeSubject'
+                text:
+                    type: string
+                    description: The owner's exact words for the Architect.
+                    example: fs7
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 3500
+            description: Request body for submit_design_change_request.
+            example:
+                idempotency_key: t9j
+                request_revision: 4e0cc2bd4236034591455b9892d8b0c13aa8dd525cb6715a552d37f50a6c47de
+                subject:
+                    target:
+                        example_key: r
+                        flow_key: "0"
+                        kind: example
+                text: fs7
+            required:
+                - request_revision
+                - subject
+                - text
+                - idempotency_key
         SubmitDesignReviewPayload:
             type: object
             properties:
@@ -77630,8 +78086,9 @@ components:
                 kind:
                     type: string
                     description: What the person asked the Architect to apply.
-                    example: restore
+                    example: answer
                     enum:
+                        - change_request
                         - document_edit
                         - answer
                         - resolve_removal
@@ -77660,7 +78117,7 @@ components:
             description: A saved Design update waiting for the Architect or already taken for application.
             example:
                 has_answers: false
-                kind: restore
+                kind: answer
                 phase: pending
                 request_revision: xwm
                 update_id: xgm

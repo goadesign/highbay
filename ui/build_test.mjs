@@ -2007,7 +2007,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -4388,7 +4388,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -4537,7 +4537,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -6132,7 +6132,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -7105,7 +7105,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         trialNotice: undefined,
         trialPending: false,
         designNote: null,
-        sentWalkNote: null,
+        sentProposalRequest: null,
         sendingDesignNote: false,
         editablePath: null,
         designUpdatePending: false,
@@ -7447,7 +7447,7 @@ test("inspection questions preserve existing drafts and send the selected source
       sent.push(payload);
       return refuse ? { ok: false, kind: "server", status: 422, message: "Your draft is still in the editor." } : { ok: true };
     }, canAct: () => true,
-    render() {}, announceStatus() {}, openChannel() {},
+    render() {}, announceStatus() {}, agents: { openChannel() {} },
   });
   const inspection = { kind: "inspection", revision: "design-1", position: { kind: "document", file, section: "retry-window" } };
   controller.openDesignNote("refunds", passage, inspection);
@@ -7484,148 +7484,126 @@ test("inspection questions preserve existing drafts and send the selected source
   });
 });
 
-test("design corrections keep separate drafts for identical titles and preserve newer edits", async () => {
-  const legacyKey = "highbay.original.design-note:orders:Notify customers";
-  const storage = new Map([
-    [legacyKey, "Check the delivery address."],
-    ["highbay.original.design-note:other:Notify customers", "Another request."],
-    ["highbay.other.design-note:orders:Notify customers", "Another project."],
-  ]);
-  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage);
-  const { earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
-  const earlierWords = (revision) => [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders",
-    { kind: "proposal", revision }))].map((key) => storage.get(key));
-  const sent = [];
-  let refuseNext = false;
-  const open = (flowKey, revision = "design-1") => {
-    const controller = createCompanionController({
-      draftScope: "original", request: async (op, payload) => {
-        assert.equal(op, "send_team_message");
-        sent.push(payload);
-        if (refuseNext) {
-          refuseNext = false;
-          return { ok: false, kind: "server", status: 422, message: "The correction is too long." };
-        }
-        return { ok: true };
-      }, canAct: () => true,
-      render() {}, announceStatus() {}, openChannel() {},
-    });
-    controller.openDesignNote("orders", "Notify customers", {
-      kind: "correction", version: { kind: "proposal", revision }, target: ["flow", flowKey],
-    });
-    return controller;
-  };
-  const first = open("notify-sender");
-  assert.equal(first.state.designNote.words, "", "an unaddressed legacy draft cannot select this flow");
-  first.draftDesignNote("Notify by email.");
-  const other = open("notify-recipient");
-  assert.equal(other.state.designNote.words, "", "the same title in another row must not open this draft");
-  other.draftDesignNote("Notify by post.");
-  assert.equal(open("notify-sender", "design-2").state.designNote.words, "", "a newer proposal must not inherit the earlier draft");
-  assert.deepEqual(sent, [], "opening or editing either row does not send a message");
-
-  const pending = first.sendDesignNote();
-  open("notify-sender").draftDesignNote("Notify the sender too.");
-  await pending;
-  assert.equal(first.state.designNote, null);
-  assert.equal(open("notify-sender").state.designNote.words, "Notify the sender too.");
-  assert.equal(open("notify-recipient").state.designNote.words, "Notify by post.");
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].context.value.reference, /revision=design-1/);
-  assert.match(sent[0].context.value.reference, /flow=notify-sender/);
-  assert.equal(sent[0].context.type, "design_note");
-  assert.equal(sent[0].context.value.quotation, "Notify customers");
-  assert.equal(sent[0].text, "Notify by email.");
-  assert.equal(storage.get(legacyKey), "Check the delivery address.");
-  assert.equal(earlierWords("design-1").join("\n"), "Check the delivery address.");
-  assert.equal(earlierWords("design-2").sort().join("\n"),
-    "Check the delivery address.\nNotify by post.\nNotify the sender too.");
-
+test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
+  const storage = new Map();
+  const team = { team: "team-original", channel: "#design" };
+  const legacy = "highbay.original.design-note:orders:Notify customers";
+  storage.set(legacy, "Check the delivery address.");
   const { addressFromURL, workspaceURL } = bundleChannelModule("src/domain/journey.ts");
-  const walkPaths = [undefined, { kind: "branch", key: "Destinataire à l’extérieur @all" }, { kind: "example", key: "new-recipient" }];
-  for (const path of walkPaths) {
-    const location = workspaceURL({ kind: "change", id: "orders", proposal: {
-      revision: "design-1", walk: { kind: "flow", flowKey: "notify-sender", path },
-    } });
-    first.openDesignNote("orders", "Notify customers", { kind: "walk", location });
-    assert.equal(first.state.designNote.words, "", "each Walk position owns its draft, including the main path");
-    first.draftDesignNote("Make this path explicit.");
-    await first.sendDesignNote();
-    assert.equal(sent.at(-1).text, "Make this path explicit.");
-    assert.equal(sent.at(-1).context.value.quotation, "Notify customers");
-    const reference = sent.at(-1).context.value.reference.split("Design in view: ")[1];
-    const address = addressFromURL(new URL(reference, "http://fixture").search);
-    assert.equal(address.proposal.saved, true, "opening the reference stays on the revision sent");
-    assert.equal(address.proposal.walk.path?.kind, path?.kind, "the message preserves the Walk path kind");
-    assert.equal(address.proposal.walk.path?.key, path?.key, "the message points to the exact Walk path");
-    assert.equal(address.proposal.walk.flowKey, "notify-sender");
-    assert.ok(!reference.includes("@all"), "the generated path preserves literal keys as URL parameters");
+  const { proposalQuestionThreads } = bundleChannelModule("src/domain/proposal-feedback.ts", storage);
+  const { earlierCorrectionFilter, earlierCorrectionKeys } = bundleChannelModule("src/domain/corrections.ts", storage);
+  let nextID = 0;
+  let failFirstRequest = true;
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
+    crypto: { randomUUID: () => "request-" + ++nextID },
+  });
+  const sent = [];
+  const accepted = [];
+  function controller() {
+    return createCompanionController({
+      draftScope: "original",
+      canAct: () => true, render() {}, announceStatus() {}, async refresh() { return true; },
+      agents: {
+        openChannel() { assert.fail("proposal feedback should stay on its subject"); },
+        rememberAcceptedMessage(message) { accepted.push(message); },
+      },
+      request: async (op, payload) => {
+        sent.push({ op, payload });
+        if (op === "submit_design_change_request") {
+          if (failFirstRequest) {
+            failFirstRequest = false;
+            return { ok: false, kind: "network", status: 0, message: "Response interrupted." };
+          }
+          return { ok: true, result: { update_id: "accepted-" + sent.length } };
+        }
+        assert.equal(op, "send_team_message");
+        const seq = sent.length * 10;
+        return { ok: true, result: {
+          id: team.channel + ":" + seq, target: team.channel, seq, sender_role: "you",
+          sender: "human", text: payload.text, sent_at_ms: 600 + seq,
+        } };
+      },
+    });
   }
-
-  const savedWalk = (changeID, revision, flowKey) => workspaceURL({ kind: "change", id: changeID, proposal: {
-    revision, walk: { kind: "flow", flowKey, path: { kind: "example", key: "new-recipient" } },
-  } });
-  const previousDraft = savedWalk("orders", "design-1", "notify-sender");
-  first.openDesignNote("orders", "Notify customers", {
-    kind: "walk", location: previousDraft,
-  });
-  first.draftDesignNote("Explain the earlier pickup step.");
-  storage.set("highbay.original.design-note:" + savedWalk("orders", "design-2", "notify-sender"), "An open Walk in this version.");
-  storage.set("highbay.original.design-note:" + savedWalk("other", "design-1", "notify-sender"), "A different request's Walk.");
-  storage.set("highbay.other.design-note:" + previousDraft, "A different project’s Walk.");
-  const recovered = earlierWords("design-2");
-  assert.ok(recovered.includes("Explain the earlier pickup step."), "earlier Walk words stay available after a new version");
-  assert.ok(!recovered.some((words) => /An open Walk|A different (request|project)/.test(words)),
-    "recovery leaves the current revision and other requests and projects alone");
-
-  const changeID = `change-${"b".repeat(32)}`;
   const revision = "a".repeat(64);
-  const flowKey = `delivery-${"location-".repeat(5)}confirmation`;
-  const stepKey = "record-arrival-scan";
-  const title = "Confirm the consignee and delivery location before keeping the parcel arrival scan";
-  const story = "Manage changes to parcel delivery details from warehouse staff across regional offices";
-  const step = "Compare the driver's arrival scan with the latest transfer, flag missing records for `@all` & keep the verified location until the warehouse replies.";
-  const subject = `${title} · ${story} · ${flowKey} · ${step}`;
-  const words = "Keep the confirmed arrival time.\n".repeat(100).slice(0, 3000);
-  first.openDesignNote(changeID, subject, {
-    kind: "correction", version: { kind: "proposal", revision }, target: ["step", flowKey, stepKey],
-  });
-  first.draftDesignNote(words);
-  await first.sendDesignNote();
-  const payload = sent.at(-1);
-  const location = workspaceURL({ kind: "change", id: changeID, proposal: {
-    revision, saved: true, walk: { kind: "flow", flowKey },
-  } });
-  assert.equal([...payload.text].length, 3000, "the editor's full-length correction fits the request");
-  assert.equal(payload.text, words);
-  assert.deepEqual({ ...payload.context.value }, { reference: `Design in view: ${location}\nStep key: ${stepKey}`, quotation: subject });
+  const target = ["flow", "notify-sender"];
+  const context = { kind: "proposal_feedback", revision, target };
+  const request = controller();
+  request.openDesignNote("orders", "Notify customers", { ...context, mode: "request" });
+  assert.equal(request.state.designNote.words, "", "the unaddressed legacy draft does not retarget itself");
+  const words = "Notify by email.\n".repeat(190);
+  request.draftDesignNote(words);
+  await request.sendDesignNote();
+  assert.equal(request.state.designNote.error, "Response interrupted.");
+  const reopened = controller();
+  reopened.openDesignNote("orders", "Notify customers", { ...context, mode: "request" });
+  assert.equal(reopened.state.designNote.words, words);
+  await reopened.sendDesignNote();
+  assert.deepEqual(JSON.parse(JSON.stringify(sent[0])), JSON.parse(JSON.stringify(sent[1])));
+  assert.deepEqual(JSON.parse(JSON.stringify(sent[1].payload.subject)), { target: { kind: "flow", flow_key: "notify-sender" } });
+  assert.equal(sent[1].payload.request_revision, revision);
+  assert.equal(sent[1].payload.text, words);
+  assert.equal(reopened.state.designNote, null);
+  assert.equal(reopened.state.sentProposalRequest.updateID, "accepted-2");
+  const other = controller();
+  other.openDesignNote("orders", "Notify customers", { ...context, target: ["step", "notify-recipient", "send-message"], mode: "request" });
+  other.draftDesignNote(words);
+  await other.sendDesignNote();
+  assert.notEqual(sent[1].payload.idempotency_key, sent[2].payload.idempotency_key);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent[2].payload.subject)),
+    { target: { kind: "step", flow_key: "notify-recipient", step_key: "send-message" } });
 
-  const exampleKey = "arrival-without-scan";
-  const exampleSubject = `${title} · Record the missing scan`;
-  first.openDesignNote(changeID, exampleSubject, {
-    kind: "correction", version: { kind: "proposal", revision }, target: ["example", flowKey, exampleKey],
-  });
-  first.draftDesignNote("Tell the warehouse about the missing scan.");
-  await first.sendDesignNote();
-  const exampleReference = sent.at(-1).context.value;
-  const exampleURL = new URL(exampleReference.reference.slice("Design in view: ".length), "http://fixture");
-  assert.equal(addressFromURL(exampleURL.search).proposal.walk.path?.key, exampleKey);
-  assert.equal(exampleReference.quotation, exampleSubject);
+  function location(path) {
+    return workspaceURL({ kind: "change", id: "orders", proposal: { revision, saved: true,
+      walk: { kind: "flow", flowKey: "notify-sender", path },
+    } });
+  }
+  const path = { kind: "branch", key: "Destinataire à l’extérieur @all" };
+  const alternate = { kind: "branch", key: "Another address" };
+  const ask = controller();
+  ask.openDesignNote("orders", "Notify customers", { ...context, mode: "ask", location: location(path), team });
+  ask.draftDesignNote("What happens after the address changes?");
+  const newer = controller();
+  newer.openDesignNote("orders", "Notify customers", { ...context, mode: "ask", location: location(alternate), team });
+  assert.equal(newer.state.designNote.words, "", "another branch should not inherit the question draft");
+  await ask.sendDesignNote();
+  const last = sent.at(-1);
+  assert.equal(last.op, "send_team_message");
+  assert.equal(last.payload.text, "What happens after the address changes?");
+  assert.equal(last.payload.context.type, "design_note");
+  const reference = last.payload.context.value.reference.replace("Design in view: ", "");
+  const saved = addressFromURL(new URL(reference, "http://fixture").search);
+  assert.ok(saved.proposal.saved);
+  assert.equal(saved.proposal.revision, revision);
+  assert.equal(saved.proposal.walk.path.key, path.key);
+  assert.ok(!reference.includes("@all"));
+  const post = accepted[0];
+  const answer = { ...post, id: "#design:41", seq: post.seq + 1, reply_to: post.seq,
+    sender_role: "guide", sender: "architect", text: "We ask the customer to confirm the new address." };
+  const unrelated = { ...answer, id: "#design:42", seq: answer.seq + 1, reply_to: undefined };
+  const otherRole = { ...answer, id: "#design:43", seq: answer.seq + 2, sender_role: "skeptic" };
+  const subject = { changeID: "orders", revision, target, location: location(path) };
+  const threads = proposalQuestionThreads("original", team, subject, [post, answer, unrelated, otherRole]);
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].post.id, post.id);
+  assert.equal(threads[0].replies.length, 1);
+  assert.equal(threads[0].replies[0].id, answer.id);
+  const moved = { ...post, sent_at_ms: post.sent_at_ms + 1 };
+  const expired = proposalQuestionThreads("original", team, subject, [moved, answer]);
+  assert.equal(expired[0].post, undefined);
+  assert.equal(expired[0].replies.length, 0, "reusing a sequence cannot attach an unrelated answer");
+  for (const [scope, teamIdentity, scopedSubject] of [
+    ["another-owner", team, subject],
+    ["original", { ...team, team: "reset-team" }, subject],
+    ["original", team, { ...subject, revision: "new-revision" }],
+    ["original", team, { ...subject, location: location(alternate) }],
+  ]) assert.equal(proposalQuestionThreads(scope, teamIdentity, scopedSubject, [post, answer]).length, 0);
 
-  const assumption = "Send `@all` a reminder & record the scan.\n".repeat(100);
-  first.openDesignNote(changeID, `${title} · ${step}\n${assumption}`, {
-    kind: "correction", version: { kind: "proposal", revision }, target: ["assumption", flowKey, stepKey, assumption],
-  });
-  first.draftDesignNote(words);
-  refuseNext = true;
-  await first.sendDesignNote();
-  const rejected = sent.at(-1);
-  assert.equal(rejected.text, words);
-  assert.equal(rejected.context.value.reference, `Design in view: ${location}\nAssumption on step: ${stepKey}`);
-  assert.equal(rejected.context.value.quotation, assumption);
-  assert.equal(first.state.designNote.error, "The correction is too long.");
-  assert.equal(first.state.designNote.words, words, "a refused send retains all typed words");
-  assert.equal(storage.get(first.state.designNote.key), words, "the refused draft still survives reopening");
+  storage.set("highbay.original.design-note:" + location(path), "Unsent Walk correction.");
+  storage.set("highbay.other.design-note:" + location(path), "Another project's words.");
+  const earlier = [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders", { kind: "proposal", revision }))]
+    .map((key) => storage.get(key)).sort();
+  assert.deepEqual(earlier, ["Check the delivery address.", "Unsent Walk correction."]);
 });
 
 test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {
@@ -8752,7 +8730,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -13562,6 +13540,63 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(cancel.isConnected, false);
       assert.equal(dom.window.document.activeElement, currentRow().querySelector(".he-top"),
         "when Cancel update disappears, focus stays in that update");
+    });
+
+    await t.test("a requested change keeps the owner's words and follows the outcome of withdrawal", () => {
+      const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
+      const request = {
+        update_id: "request-1",
+        source: "request",
+        accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: "r1" } },
+        input: { kind: "change_request", subject: { target: { kind: "step", flow_key: "ship", step_key: "receive" } },
+          subject_title: "Receive the order", flow_title: "Ship an order",
+          text: "Explain what happens if the order arrives twice." },
+        status: { state: "applying" },
+      };
+      const secondRequest = {
+        ...request, update_id: "request-2", status: { state: "pending" },
+        input: { ...request.input, subject: { target: { kind: "step", flow_key: "ship", step_key: "dispatch" } },
+          subject_title: "Dispatch the order" },
+      };
+      let withdrawn;
+      const render = (item) => React.act(() => root.render(React.createElement(DesignUpdates, {
+        key: "request-withdrawal", changeID: "chg-1", revision: "r2", updates: { items: [item, secondRequest] },
+        open: true, disabled: false, error: null, onClose() {}, onNavigate() {},
+        onCancel(id) { withdrawn = id; }, onResolve() {}, onUndo() {}, onRestore() {},
+      })));
+      const row = () => host.querySelector("#design-update-request-1").closest("article");
+      const original = () => row().querySelector(".he-top a");
+      render(request);
+      assert.equal(original().textContent, "Receive the order");
+      assert.equal(original().getAttribute("aria-label"), "View original Receive the order in Ship an order");
+      assert.equal(host.querySelector("#design-update-request-2 b").textContent, "Dispatch the order");
+      assert.equal(new URL(host.querySelector("#design-update-request-2 a").href).searchParams.get("step"), "dispatch");
+      assert.match(row().textContent, /Explain what happens if the order arrives twice\./);
+      const withdraw = [...row().querySelectorAll("button")].find((button) => button.textContent.trim() === "Withdraw request");
+      assert.ok(withdraw);
+      withdraw.focus();
+      React.act(() => withdraw.click());
+      assert.equal(withdrawn, request.update_id);
+
+      render({ ...request, status: { state: "applied", request_revision: "r2", changes: [] } });
+      assert.equal(withdraw.isConnected, false);
+      assert.equal(dom.window.document.activeElement, row().querySelector(".he-top"));
+      const source = new URL(original().href);
+      assert.equal(source.searchParams.get("revision"), "r1");
+      assert.equal(source.searchParams.get("flow"), "ship");
+      assert.equal(source.searchParams.get("step"), "receive");
+      const version = [...row().querySelectorAll("a")].find((link) => link.textContent === "View resulting version");
+      const destination = new URL(version.href);
+      assert.equal(destination.searchParams.get("revision"), "r2");
+      assert.equal(destination.searchParams.get("view"), "overview");
+      assert.equal(destination.searchParams.has("step"), false);
+      assert.match(row().textContent, /Explain what happens if the order arrives twice\./);
+
+      render({ ...request, status: { state: "cancelled" } });
+      assert.equal(row().querySelector(".st").textContent, "Withdrawn");
+      assert.doesNotMatch(row().textContent, /Withdraw request/);
+      assert.equal(new URL(original().href).href, source.href);
     });
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {

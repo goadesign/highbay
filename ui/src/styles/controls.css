@@ -307,6 +307,14 @@
 }
 
 /* Inline Row Correction Box (DDD assets/row-request.css) */
+.proposal-feedback {
+  display: grid;
+  gap: var(--s2);
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .row-request-slot {
   flex: 1 1 100%;
   grid-column: 2 / -1;

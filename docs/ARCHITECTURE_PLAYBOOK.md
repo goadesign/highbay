@@ -759,6 +759,13 @@ unagreed predecessor still owns a Decision that needs its agreement. The
 Design update queue records and verifies the person's response when a draft
 removes an authorized choice.
 
+A Design change request records the subject and its names from the owner's
+original proposal. The Architect evaluates its assigned source before saving
+a resulting proposal. The draft's existing write record names the exact
+saved request whose changes are entering the ordinary draft. Recovery checks
+the saved proposal before writing any file, compares the two saved designs,
+and leaves the project folder's merge history intact.
+
 `AffectedServices` compares the build's base design with the agreed one and
 returns the services whose contract, C4 container, client inputs, flow
 examples or `docs/design/<svc>.md` changed. A build has one slice per affected
