@@ -383,13 +383,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       offeredRepair.current = repair.repair_id;
       if (!expanded && storedValue(activityPreferenceKey) !== "closed") {
         restoreActivity.current = false;
-        agents.openActivity();
+        agents.offerActivity();
         return;
       }
     }
     if (!restoreActivity.current || row === undefined) return;
     restoreActivity.current = false;
-    if (!expanded && storedValue(activityPreferenceKey) === "open") agents.openActivity();
+    if (!expanded && storedValue(activityPreferenceKey) === "open") agents.offerActivity();
   });
   function acknowledgeResult(runID: string) {
     setOpenedResult(runID);
@@ -425,20 +425,21 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         agents.close();
       }}
       headerExtra={<LinkButton variant="text" onClick={(event) => agents.openModels(event.currentTarget)}>Models</LinkButton>}
+      status={workingAgents === 0 && !hasAttention ? undefined : <span className="activity-panel-working">
+        {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
+          {index === 0 ? "" : " · "}{label}
+        </span>)}
+        {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
+          {hasAttention ? " · " : ""}{workingAgents} working
+        </span>}
+      </span>}
       tabs={[
         {
           id: "activity",
           label: <>
             <span className="activity-panel-dot" data-working={workingAgents > 0 && !hasAttention || undefined}
               data-needs-you={hasAttention || undefined} aria-hidden="true" />
-            Activity{workingAgents === 0 && !hasAttention ? null : <span className="activity-panel-working">
-              {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
-                {index === 0 ? "" : " · "}{label}
-              </span>)}
-              {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
-                {hasAttention ? " · " : ""}{workingAgents} working
-              </span>}
-            </span>}
+            Activity
           </>,
           content: <>
             <ActivityDetails hidden={terminalSelected || showingSelection}

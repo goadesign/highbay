@@ -248,6 +248,13 @@
   align-self: start;
 }
 
+/* A wide panel below the stage starts its lone lines on the tabs' column. */
+@container agents-panel (min-width: 601px) {
+  :is(.activity-panel-empty, .activity-panel-terminal-entry) {
+    margin-inline: max(var(--s6), calc((100cqi - var(--channel-column-w)) / 2));
+  }
+}
+
 .activity-panel-working {
   color: var(--muted);
   font-weight: 500;
@@ -310,6 +317,10 @@
 }
 
 .activity-panel-role-title > span { color: var(--muted); }
+
+/* The subject link lays its text out as a flex item, which cuts it without
+   an ellipsis; as a block it ends in one, and its title keeps the whole. */
+.activity-panel-role-title > .workspace-link { display: block; }
 
 .activity-panel-role-title > [data-activity-back] {
   flex: none;
@@ -490,7 +501,13 @@
       transform: translateY(var(--motion-y-md));
     }
   }
+}
 
+/* Activity follows its panel's width: a panel below the stage lays the
+   agents side by side, and a narrow one (a phone, or the panel docked at
+   the stage's right) lists them top to bottom. activity-panel.tsx reads
+   the resulting direction for row movement. */
+@container agents-panel (min-width: 601px) {
   .activity-panel-details {
     display: grid;
     grid-auto-flow: column;
@@ -531,14 +548,16 @@
   }
 }
 
-@media (max-width: 600px) {
+@container agents-panel (max-width: 600px) {
   .activity-panel-question .activity-panel-reply-row {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 
   .activity-panel-question .activity-panel-reply-row > .ui-textarea { flex-basis: 100%; }
+}
 
+@media (max-width: 600px) {
   #highbay-workspace-view:has(> .workspace-activity-panel) {
     --workspace-activity-h: 54px;
   }

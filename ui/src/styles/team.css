@@ -19,7 +19,7 @@
 .channel-audience,
 .workspace-messages,
 .workspace-channel-compose {
-  inline-size: min(100%, 840px);
+  inline-size: min(100%, var(--channel-column-w));
   margin-inline: auto;
 }
 

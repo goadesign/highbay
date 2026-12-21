@@ -25,6 +25,7 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { resolveDialogReturnFocus } from "./dialog";
 import { Icon } from "./icon";
 import { Button } from "./primitives";
+import { closeDetailSlot, openDetailSlot, retitleDetailSlot } from "./right-slot";
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
@@ -33,6 +34,8 @@ import { Button } from "./primitives";
 // place under the top bar. Side and overlay share their top and bottom
 // edges in detail-pane.css: the top bar's bottom at top, and the docks'
 // published heights at bottom, so neither pane covers the app bar or a dock.
+// Where the Agents panel docks at the right, side and overlay take its place
+// while open (right-slot.ts) instead of stacking beside it.
 export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 
 // DetailPaneProps configures a detail pane:
@@ -82,15 +85,36 @@ export function DetailPane({
   const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const slotRef = useRef<number | null>(null);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
+  const sharesRightSlot = place === "side" || place === "overlay";
+
+  // Record the opener before a side or overlay pane takes the right slot,
+  // which can hide the Agents panel the opener sits in. Closing gives the
+  // slot back before the effect below returns focus there.
+  useLayoutEffect(() => {
+    const aside = asideRef.current;
+    const active = document.activeElement;
+    openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active)
+      ? active : null);
+  }, []);
+  useLayoutEffect(() => {
+    if (!sharesRightSlot) return;
+    const id = openDetailSlot(title, () => headingRef.current?.focus({ preventScroll: true }));
+    slotRef.current = id;
+    return () => {
+      slotRef.current = null;
+      closeDetailSlot(id);
+    };
+    // A new title is recorded below without taking the slot again.
+  }, [sharesRightSlot]);
+  useLayoutEffect(() => {
+    if (slotRef.current !== null) retitleDetailSlot(slotRef.current, title);
+  }, [title]);
 
   // Opening moves focus to the heading, and closing (by any control, or by
   // unmounting) returns focus to the control that opened the pane.
   useEffect(() => {
-    const aside = asideRef.current;
-    const active = typeof document === "undefined" ? null : document.activeElement;
-    openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active)
-      ? active : null);
     headingRef.current?.focus({ preventScroll: true });
     return () => {
       if (typeof document === "undefined") return;

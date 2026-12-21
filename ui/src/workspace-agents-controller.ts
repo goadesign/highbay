@@ -25,7 +25,7 @@ import {
   activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
-import { isNarrowEditableFocused } from "./ui";
+import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 
 // ChannelDraft keeps the text and routing of one unsent channel message together.
@@ -340,6 +340,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       updateChannelDraft({ ...state.channelDraft, recipient });
     }
     if (state.open && state.tab === "channel") {
+      claimAgentsSlot();
       state.quickMessageOpen = false;
       state.quickMessageOpener = null;
       cancelQuickMessageRestore();
@@ -381,6 +382,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function toggleQuickMessage() {
     if (state.open && state.tab === "channel") {
+      claimAgentsSlot();
       state.quickMessageOpen = false;
       state.quickMessageOpener = null;
       cancelQuickMessageRestore();
@@ -438,7 +440,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     activityDrafts.openPersonReply(team, question);
   }
 
+  // reveal shows the tab the person asked for, taking the right slot back
+  // from a detail pane they opened after Agents (right-slot.ts).
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
+    claimAgentsSlot();
+    show(tab, opener);
+  }
+
+  // show opens a tab without taking the right slot: a detail pane the person
+  // is reading stays in view and the panel waits behind it.
+  function show(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
       if (tab === "channel") state.terminal = null;
       state.opener = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
@@ -473,6 +484,14 @@ export function createAgentsController(host: AgentsControllerHost) {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       }
     });
+  }
+
+  // offerActivity opens Activity on Highbay's own initiative, such as a
+  // repair agent starting or a saved open panel on reload.
+  function offerActivity() {
+    state.terminal = null;
+    state.terminalExpanded = false;
+    show("activity");
   }
 
   // Open the agent's work in Activity while leaving the stage in place.
@@ -560,8 +579,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     });
   }
 
+  // toggle answers the Agents button: it brings back a panel waiting behind a
+  // detail pane on the tab it was left on, and otherwise opens or closes it.
   function toggle() {
-    if (state.open) close();
+    if (state.open && agentsWaiting()) {
+      claimAgentsSlot();
+      host.render();
+    } else if (state.open) close();
     else {
       saveStoredValue(activityPreferenceKey, "open");
       openActivity();
@@ -913,6 +937,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openQuickMessage,
     closeQuickMessage,
     toggleQuickMessage,
+    offerActivity,
     focusAgentInChannel,
     focusChannelMessage,
     replyToPersonQuestion,

@@ -91,7 +91,7 @@ function keepFocusedActionVisible(
   before: ReadonlyMap<HTMLElement, number>,
   after: ReadonlyMap<HTMLElement, number>,
   previousScroll: number,
-  phone: boolean,
+  vertical: boolean,
 ): HTMLElement | undefined {
   const action = document.activeElement;
   const role = action?.closest<HTMLElement>("[data-activity-role]");
@@ -106,10 +106,10 @@ function keepFocusedActionVisible(
   const movement = current - previous;
   const bounds = action.getBoundingClientRect();
   const view = viewport.getBoundingClientRect();
-  const previousStart = phone ? bounds.top - view.top + viewport.scrollTop - movement - previousScroll
+  const previousStart = vertical ? bounds.top - view.top + viewport.scrollTop - movement - previousScroll
     : bounds.left - view.left + viewport.scrollLeft - movement - previousScroll;
-  if (previousStart < 0 || previousStart + (phone ? bounds.height : bounds.width) > (phone ? viewport.clientHeight : viewport.clientWidth)) return;
-  if (phone) viewport.scrollTop = previousScroll + movement;
+  if (previousStart < 0 || previousStart + (vertical ? bounds.height : bounds.width) > (vertical ? viewport.clientHeight : viewport.clientWidth)) return;
+  if (vertical) viewport.scrollTop = previousScroll + movement;
   else viewport.scrollLeft = previousScroll + movement;
   return addedAbove[0];
 }
@@ -252,15 +252,17 @@ export function ActivityDetails({
     const before = rowPositions.current;
     const after = new Map<HTMLElement, number>();
     rowPositions.current = after;
-    const phone = window.matchMedia("(max-width: 600px)").matches;
+    // A narrow panel lists agents top to bottom (activity-panel.css); a wide
+    // one lays them side by side, so rows move along that direction.
+    const vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
     for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      after.set(row, phone ? row.offsetTop : row.offsetLeft);
+      after.set(row, vertical ? row.offsetTop : row.offsetLeft);
     }
     const arrival = focusHandle ? undefined
-      : keepFocusedActionVisible(viewport, before, after, phone ? scroll.current.top : scroll.current.left, phone);
-    if (phone && arrival !== undefined) arrivalAbove.current = arrival;
+      : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
+    if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
     if (focusHandle || arrival !== undefined) finishLiveLayout(viewport);
-    else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", phone ? "y" : "x");
+    else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x");
     scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
   }, [active, cards, focusHandle]);
 

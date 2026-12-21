@@ -261,7 +261,7 @@
 .recovery-stack > * { margin: 0; }
 
 .recovery-card {
-  padding: clamp(16px, 4vw, 26px);
+  padding: clamp(16px, 4cqi, 26px);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);

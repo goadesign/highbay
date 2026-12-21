@@ -357,7 +357,8 @@
 .arrival-toast {
   position: fixed;
   inset-block-start: calc(var(--topbar-h) + 10px);
-  inset-inline-end: var(--s4);
+  /* Beside the Agents panel when it docks at the right (dock.css). */
+  inset-inline-end: calc(var(--s4) + var(--workspace-dock-w));
   z-index: 35;
   inline-size: min(380px, calc(100vw - 24px));
   display: grid;

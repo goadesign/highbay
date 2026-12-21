@@ -111,7 +111,7 @@
 
 .ui-question-card > h2 {
   margin: 0;
-  font: 650 clamp(24px, 3vw, 31px)/1.16 var(--font);
+  font: 650 clamp(24px, 3cqi, 31px)/1.16 var(--font);
   letter-spacing: -0.024em;
   color: var(--text);
   text-wrap: balance;
