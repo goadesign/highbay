@@ -94,8 +94,8 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 
 // TestAskPersonPostsContextBeforeQuestionAndSavesBoth verifies that the
 // context posts before the question in Project channel, both parts are
-// saved, Needs you carries only the typed question, and the delivered
-// answer names only the typed question.
+// saved, the open request exposes the question and its background separately,
+// and the delivered answer names only the typed question.
 func TestAskPersonPostsContextBeforeQuestionAndSavesBoth(t *testing.T) {
 	server, fakes := teamServer(t)
 	guide := "guide-1"
@@ -120,8 +120,9 @@ func TestAskPersonPostsContextBeforeQuestionAndSavesBoth(t *testing.T) {
 
 	open := server.openPersonQuestions()
 	require.Len(t, open, 1)
-	assert.Equal(t, questionText, open[0].Question,
-		"Needs you carries the typed question alone, never the context")
+	assert.Equal(t, questionText, open[0].Question)
+	assert.Equal(t, contextText, open[0].Context)
+	assert.Equal(t, asked.Message, open[0].Message)
 
 	replyTo := asked.Message.Seq
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{

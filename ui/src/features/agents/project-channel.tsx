@@ -38,7 +38,6 @@ interface ProjectChannelProps {
   recipient: ChannelRecipientTarget;
   focusSeq: number;
   focusMessageID?: string | null;
-  focusMessageMode?: "read" | "reply";
   focusMessageSeq?: number;
   waitingMessageKeys?: ReadonlySet<string>;
   personQuestionMessageKeys?: ReadonlySet<string>;
@@ -77,7 +76,7 @@ function hasLayoutMetrics(pane: HTMLElement): boolean {
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
   active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
-  focusMessageID, focusMessageMode = "read", focusMessageSeq = 0,
+  focusMessageID, focusMessageSeq = 0,
   waitingMessageKeys, personQuestionMessageKeys, personQuestionByRefKey,
   dismissingQuestionIDs, onDismissQuestion,
   deliveryTracker, offline = false,
@@ -173,15 +172,13 @@ export function ProjectChannel({
         remembered.current.following = !offscreen;
         remembered.current.hasOffscreenLatest = offscreen;
         remembered.current.scrollTop = container.scrollTop;
-        if (focusMessageMode !== "reply") {
-          el.focus({ preventScroll: true });
-        }
+        el.focus({ preventScroll: true });
       }
     };
     scrollToTarget();
     const frame = window.requestAnimationFrame(scrollToTarget);
     return () => window.cancelAnimationFrame(frame);
-  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageMode, focusMessageSeq]);
+  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
 
   useEffect(() => {
     if (highlightedID === null) return;

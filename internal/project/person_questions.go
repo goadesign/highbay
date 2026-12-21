@@ -432,9 +432,9 @@ func (s *State) savePersonQuestions(ctx context.Context, questions []personQuest
 	return nil
 }
 
-// openPersonQuestions returns the open questions for Needs you, oldest
-// post first. Every saved question has its post identity, so every open
-// record is listed.
+// openPersonQuestions returns open questions for Needs you and the asking
+// agents’ Activity, oldest post first. Each question includes the saved
+// background and the exact Project channel post a reply must address.
 func (s *Server) openPersonQuestions() []*genhighbay.PersonQuestionRequest {
 	record, _ := s.currentTeam()
 	s.state.mu.Lock()
@@ -459,6 +459,7 @@ func (s *Server) openPersonQuestions() []*genhighbay.PersonQuestionRequest {
 			Handle:     question.Handle,
 			Subject:    personQuestionSubjectOf(question.ChangeID),
 			Question:   question.Question,
+			Context:    question.Context,
 			Message: &genhighbay.TeamMessageRef{
 				Channel: "#" + team, Seq: question.Seq, SentAtMs: question.SentAtMs,
 			},

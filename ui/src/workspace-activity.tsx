@@ -1,12 +1,10 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
-  selectActivityRows,
+  describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
-import {
-  channelMessageContent, rewriteTeamMentions, teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker,
-} from "./domain/conversation";
+import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
 import {
@@ -14,16 +12,18 @@ import {
   isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
-  DesignCheckProgress, TeamMessage, TeamRoleState,
+  DesignCheckProgress, PersonQuestionRequest, TeamRoleState,
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, Textarea, useOpenListOrder, WorkspaceLink,
+  ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, renderMessageMarkdown,
+  Textarea, useOpenListOrder, WorkspaceLink,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
-import type { AgentMessageDraft } from "./features/agents/message-draft";
-import type { AgentsController } from "./workspace-agents-controller";
+import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
+import { personReplyKey, unavailablePersonReplies, type AgentMessageDraft } from "./features/agents/message-draft";
+import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
 const openedResultKey = "highbay.activity-panel.opened-result";
@@ -137,21 +137,39 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     }
   }, [observed, openedResult, openRunID]);
 
-  const latestChat = new Map<string, TeamMessage>();
-  if (expanded) {
-    for (const message of agents.mergedMessages(workspace.team)) {
-      if (message.target === workspace.team.channel && message.sender_role !== "service") {
-        latestChat.set(message.sender, message);
-      }
-    }
+  const questions = workspace.waiting.flatMap(({ request }) => request.type === "person_question" ? [request.value] : []);
+  const drafts = unavailablePersonReplies(agents.state.agentMessageDrafts, questions);
+  const questionsByWork = new Map<string, PersonQuestionRequest[]>();
+  for (const question of questions) {
+    const subject = questionActivitySubject(question);
+    const key = workKey(question.handle, subject);
+    const matches = questionsByWork.get(key);
+    if (matches === undefined) questionsByWork.set(key, [question]);
+    else matches.push(question);
   }
   const groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
-    const { id, title } = describeSubject(subject, props.changes);
-    const onPage = id === visible || (subject.type === "change" && subject.value === displayedChangeID);
+    const { id, title } = describeActivitySubject(subject, props.changes);
+    const onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
     const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {
-        const agent = describeAgent(props, subject, actor.role, actor.value, latestChat.get(actor.role.handle));
+        const agent = describeAgent(props, subject, actor.role, actor.value);
+        const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
+          agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
+        agent.role.onOpen = onOpen;
+        const count = questionsByWork.get(workKey(actor.role.handle, subject))?.length ?? 0;
+        if (count > 0) {
+          const label = questionActionLabel(count);
+          agent.role.actions = [{ id: "questions", label, onClick: onOpen }, ...(agent.role.actions ?? [])];
+          if (agent.role.primaryAction === undefined) {
+            agent.row = {
+              ...agent.row, detail: questionCountLabel(count), tone: "you",
+              announcement: `${agent.role.title}. ${questionCountLabel(count)}`,
+              action: { label, onClick: onOpen },
+            };
+          }
+          agent.role.settled = false;
+        }
         if (title !== undefined && subject.type !== "project" && !onPage) {
           const destination: WorkspaceAddress = subject.type === "change" ? { kind: "change", id: subject.value }
             : subject.type === "build" ? { kind: "build" }
@@ -207,19 +225,43 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     });
     return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
   });
+  // A saved question remains available even if the asker has finished or
+  // the stage already shows their work elsewhere.
+  for (const question of questions) {
+    const subject = questionActivitySubject(question);
+    const { id, title } = describeActivitySubject(subject, props.changes);
+    let group = groups.find((item) => item.id === id);
+    if (group?.presented.some((item) => item.role.handle === question.handle)) continue;
+    if (group === undefined) {
+      const onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
+      group = { id, title: onPage ? undefined : title, onPage, presented: [] };
+      groups.push(group);
+    }
+    const name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey);
+    const count = questionsByWork.get(workKey(question.handle, subject))?.length ?? 0;
+    const detail = questionCountLabel(count);
+    const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
+      agents.openAgentActivity({ role: question, subject }, event.currentTarget);
+    group.presented.push({
+      row: { title: name, detail, tone: "you", announcement: `${name}. ${detail}`, action: { label: questionActionLabel(count), onClick: onOpen } },
+      role: { handle: question.handle, title: name, status: "you", onOpen,
+        actions: [{ id: "questions", label: questionActionLabel(count), onClick: onOpen }] },
+    });
+  }
   const visibleIndex = groups.findIndex((group) => group.id === visible);
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
     ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
       handle: delivery.agent.handle, state: { type: "current", value: { status: "waiting_to_open", steps: [] } },
-    }, latestChat.get(delivery.agent.handle))
+    })
     : undefined;
   if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, onPage: false, presented: [deliveryOnly] });
 
   const requestedFocus = props.agents.state.activityFocusHandle;
-  const focusHandle = observed.some(({ work }) => work.some(({ actor }) =>
-    actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
+  const focusSubject = observed.find(({ work }) => work.some(({ actor }) =>
+    actor.type === "agent" && actor.value.handle === requestedFocus))?.subject;
+  const focusHandle = focusSubject === undefined ? null : requestedFocus;
   useEffect(() => {
     if (!expanded || tab !== "activity" || terminalSelected || focusHandle !== null || !window.matchMedia(phoneQuery).matches) return;
     function followBuildDetail(event: FocusEvent) {
@@ -236,7 +278,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const orderedRows = useOpenListOrder(
     expanded,
     expanded ? groups.flatMap(({ id, title, presented }) => presented.map(item => ({ id, title, item }))) : [],
-    ({ item }) => JSON.stringify([url, item.role.handle]),
+    ({ id, item }) => JSON.stringify([url, id, item.role.handle]),
   );
   // Completed-only roles stay off the collapsed row and remain available
   // when a person opens Activity.
@@ -257,9 +299,26 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     ...unfinished.filter(({ here }) => !here),
   ];
   const first = summaryRows[0]?.item;
-  const workingAgents = summaryRows.filter(({ item }) => item.role.working).length;
-  const waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length;
-  const row = first === undefined ? undefined : {
+  const workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
+  const blockedAgents = new Set<string>();
+  let terminalRequests = 0;
+  for (const { request } of workspace.waiting) {
+    if (request.type !== "agent") continue;
+    const { handle, kind } = request.value;
+    if (kind === "error" || kind === "first_turn_without_tools") blockedAgents.add(handle);
+    else terminalRequests++;
+  }
+  const attention = [
+    { kind: "blocked", label: blockedAgents.size === 0 ? "" : blockedAgents.size === 1
+      ? "1 agent blocked" : `${blockedAgents.size} agents blocked` },
+    { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
+    { kind: "terminal", label: terminalRequests === 0 ? "" : `${terminalRequests} in terminal` },
+  ].filter(({ label }) => label !== "");
+  const hasAttention = attention.length > 0;
+  const unsentLabel = drafts.length === 1 ? "Unsent reply" : `${drafts.length} unsent replies`;
+  const row: ActivityPanelRow | undefined = first === undefined ? drafts.length === 0 ? undefined : {
+    title: unsentLabel, detail: "", tone: "idle", announcement: unsentLabel,
+  } : {
     ...first.row,
     detail: [
       address.kind === "project" && workingAgents > 1 && first.role.working
@@ -268,8 +327,24 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       address.kind === "project" || first.role.handle === designCheckHandle ? undefined : summaryRows[0]?.title,
     ].filter(Boolean).join(" · "),
   };
-  const details: ActivityPanelCard[] = activityRows.map(({ id, title, item }) => ({
-    subjectID: id, title, role: item.role,
+  const selection = agents.state.selectedAgentActivity;
+  const showingSelection = selection !== undefined && !terminalSelected;
+  const selectedReply = selection?.question === undefined ? undefined : personReplyKey(selection.question);
+  const composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== undefined);
+  const emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) =>
+    role.actions?.some((action) => action.id === role.primaryAction && !action.disabled));
+  const details: ActivityPanelCard[] = activityRows.map(({ id, title, item }, index) => ({
+    subjectID: id, title, emphasize: index === emphasizedIndex,
+    role: item.role.composer === undefined || index === composingIndex ? item.role : { ...item.role, composer: undefined },
+  }));
+  const activityActive = expanded && !keyboard && tab === "activity" && !terminalSelected;
+  const messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team);
+  const replies = drafts.map(({ key, draft, parent }) => ({
+    key,
+    view: <UnsentActivityReply key={key} words={draft.words}
+      original={messages.find((message) => teamMessageRefMatches(message, parent))}
+      active={activityActive} focusOnArrival={showingSelection && agents.state.agentComposerKey === key}
+      onRead={agents.focusChannelMessage} onDiscard={() => agents.discardAgentMessage(key)} />,
   }));
   // Stage-owned and idle agents can be missing from Activity and still have a terminal.
   const terminalEntry = details.some(({ role }) => role.actions?.some(({ id }) => id === "terminal"))
@@ -328,7 +403,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const summaryOnly = first !== undefined && summaryRows.length === 1 && titleShown &&
     summaryRole !== undefined &&
     summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail &&
-    !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+    !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length;
 
   return <>
     <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
@@ -353,22 +428,32 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         {
           id: "activity",
           label: <>
-            <span className="activity-panel-dot" data-working={workingAgents > 0 && waitingForPerson === 0 || undefined}
-              data-needs-you={waitingForPerson > 0 || undefined} aria-hidden="true" />
-            Activity{workingAgents === 0 && waitingForPerson === 0 ? null : <span className="activity-panel-working">
-              {waitingForPerson > 0 ? `${waitingForPerson} needs you` : null}
-              {workingAgents === 0 ? null : <span data-background-count={waitingForPerson > 0 || undefined}>
-                {waitingForPerson > 0 ? " · " : ""}{workingAgents} working
+            <span className="activity-panel-dot" data-working={workingAgents > 0 && !hasAttention || undefined}
+              data-needs-you={hasAttention || undefined} aria-hidden="true" />
+            Activity{workingAgents === 0 && !hasAttention ? null : <span className="activity-panel-working">
+              {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
+                {index === 0 ? "" : " · "}{label}
+              </span>)}
+              {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
+                {hasAttention ? " · " : ""}{workingAgents} working
               </span>}
             </span>}
           </>,
           content: <>
-            <ActivityDetails hidden={terminalSelected} active={expanded && !keyboard && tab === "activity" && !terminalSelected}
-              cards={details} stageWorkMessage={stageWorkMessage} focusHandle={focusHandle} onFocusHandled={agents.consumeActivityFocus}
+            <ActivityDetails hidden={terminalSelected || showingSelection}
+              active={activityActive && !showingSelection}
+              intro={replies.length === 0 || showingSelection ? undefined : <div>{replies.map(({ view }) => view)}</div>}
+              cards={details} stageWorkMessage={stageWorkMessage} focusHandle={focusHandle}
+              focusSubjectID={focusSubject === undefined ? undefined : describeActivitySubject(focusSubject, props.changes).id}
+              onFocusHandled={agents.consumeActivityFocus}
               terminalEntry={terminalEntry === undefined ? undefined : <Button variant="secondary" disabled={props.disabled}
                 onClick={(event) => agents.openTerminal(terminalEntry, event.currentTarget)}>
                 Open {formatSenderName(terminalEntry.role, terminalEntry.service_key, props.serviceTitles, props.singleServiceKey)} terminal
               </Button>} />
+            {showingSelection ? <SelectedAgentActivity selection={selection} props={props}
+              questions={questions} active={activityActive}
+              unsent={selectedReply !== agents.state.agentComposerKey ? undefined :
+                replies.find(({ key }) => key === selectedReply)?.view} /> : null}
             {terminalSelected ? props.terminals : null}
           </>,
         },
@@ -401,20 +486,167 @@ function useStageKeyboard(): boolean {
   return visible;
 }
 
-// describeSubject labels the server's subject while keeping its identity as the display key.
-function describeSubject(subject: ObservedActivity["subject"], changes: WorkspaceActivityProps["changes"]) {
-  switch (subject.type) {
-    case "project": return { id: "project", title: "Project" };
-    case "change": return { id: "change:" + subject.value, title: changes.find((change) => change.change_id === subject.value)?.summary };
-    case "build": return { id: "build:" + subject.value, title: "Build" };
-    case "verification": return { id: "verification:" + subject.value.run_id, title: "Verification" };
-  }
+// Work keys keep a role's questions on the request the server recorded.
+function workKey(handle: string, subject: ObservedActivity["subject"]) {
+  return JSON.stringify([handle, describeActivitySubject(subject, []).id]);
 }
 
-// describeAgent renders the selected role activity and attaches controls for that role.
+function questionCountLabel(count: number): string {
+  return count === 1 ? "1 question" : `${count} questions`;
+}
+
+function questionActionLabel(count: number): string {
+  return count === 1 ? "Open question" : `Open ${questionCountLabel(count)}`;
+}
+
+// SelectedAgentActivity shows one role's work and the questions it has kept
+// open on this subject. A Build can include questions on its saved requests.
+function SelectedAgentActivity({ selection, props, questions, active, unsent }: {
+  selection: AgentActivitySelection;
+  props: WorkspaceActivityProps;
+  questions: readonly PersonQuestionRequest[];
+  active: boolean;
+  unsent?: React.ReactNode;
+}) {
+  const { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props;
+  const { subject, role: identity } = selection;
+  const { id, title } = describeActivitySubject(subject, changes);
+  const panel = useRef<HTMLElement>(null);
+  const channelOpener = useRef<HTMLButtonElement>(null);
+  const role = workspace.team.roles.find(({ handle }) => handle === identity.handle);
+  const name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey);
+  const work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)
+    ?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor;
+  const target = workspace.open_build?.target_progress?.target;
+  const includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [];
+  const openedQuestion = selection.question;
+  const postedReplyID = openedQuestion?.postedReplyID;
+  const scopedQuestions = questions.filter((question) => {
+    if (question.handle !== identity.handle || postedReplyID !== undefined && question.question_id === openedQuestion?.question_id) return false;
+    const saved = questionActivitySubject(question);
+    return describeActivitySubject(saved, changes).id === id ||
+      saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
+  });
+  const openedIndex = scopedQuestions.findIndex(({ question_id }) => question_id === openedQuestion?.question_id);
+  if (openedIndex > 0) scopedQuestions.unshift(...scopedQuestions.splice(openedIndex, 1));
+  const observed = role !== undefined && work?.type === "agent"
+    ? describeAgent(props, subject, role, work.value).role : undefined;
+  const composing = observed?.composer !== undefined ||
+    scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey);
+  const primaryAction = composing ? undefined : observed?.primaryAction;
+  const actions = observed?.actions ?? (role?.has_terminal ? [{
+    id: "terminal", label: "Open terminal", disabled,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => agents.openTerminal(role, event.currentTarget),
+  }] : []);
+  const card: ActivityPanelCard = {
+    subjectID: id, title,
+    role: {
+      handle: identity.handle, title: name, ...observed, primaryAction,
+      onBack: agents.showAllActivity,
+      actions: scopedQuestions.length > 0 || postedReplyID !== undefined ? actions : [...actions, {
+        id: "channel", label: role === undefined ? "Project channel" : `Find ${name} in Project channel`,
+        onClick: (event) => {
+          channelOpener.current = event.currentTarget;
+          if (role === undefined) agents.openChannel();
+          else agents.focusAgentInChannel(role, undefined, workspace.team.recent_messages);
+        },
+      }],
+      questions: <>
+        {unsent}
+        {postedReplyID === undefined ? null : <div className="activity-panel-question-actions" tabIndex={-1} data-activity-reply-sent="">
+          <strong>Reply sent</strong>
+          <LinkButton variant="text" onClick={(event) => openQuestionPost(event, postedReplyID)}>
+            View reply in Project channel
+          </LinkButton>
+        </div>}
+        {scopedQuestions.map((question) => (
+          <AgentQuestion key={question.question_id} name={name} question={question} props={props}
+            primary={!composing && primaryAction === undefined && scopedQuestions.length === 1}
+            onRead={openQuestionPost} subjectTitle={subject.type === "build" ? describeActivitySubject(questionActivitySubject(question), changes).title : undefined} />
+        ))}
+      </>,
+    },
+  };
+  function openQuestionPost(event: React.MouseEvent<HTMLButtonElement>, id: string) {
+    channelOpener.current = event.currentTarget;
+    agents.focusChannelMessage(id);
+  }
+  useEffect(() => {
+    if (!active || channelOpener.current === null) return;
+    const opener = channelOpener.current;
+    channelOpener.current = null;
+    const frame = window.requestAnimationFrame(() => {
+      const focus = document.activeElement;
+      if (opener.isConnected && (focus === document.body || focus?.closest("[hidden], [inert]") != null ||
+          focus?.matches('[role="tab"]:not(:focus-visible)'))) {
+        opener.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active]);
+  useEffect(() => {
+    const exact = panel.current?.querySelector<HTMLElement>("[data-current-question]") ??
+      panel.current?.querySelector<HTMLElement>("[data-activity-panel-question]");
+    const card = panel.current?.querySelector<HTMLElement>("[data-activity-role]");
+    const viewport = exact?.closest<HTMLElement>(".activity-panel-details");
+    if (exact && viewport) {
+      const top = exact.getBoundingClientRect().top;
+      const frame = viewport.getBoundingClientRect();
+      if (top < frame.top || top >= frame.bottom) viewport.scrollTop += top - frame.top;
+    }
+    (exact ?? card)?.focus({ preventScroll: true });
+  }, [selection]);
+
+  return <section className="activity-panel-selected" aria-label={`${name} activity`} ref={panel}>
+    <ActivityDetails active={active} hidden={false} cards={[card]} focusHandle={null} onFocusHandled={agents.consumeActivityFocus} />
+  </section>;
+}
+
+// AgentQuestion renders the complete saved context with the reply to its exact post.
+function AgentQuestion({ name, question, subjectTitle, primary, props, onRead }: {
+  name: string;
+  question: PersonQuestionRequest;
+  subjectTitle?: string;
+  primary: boolean;
+  props: WorkspaceActivityProps;
+  onRead: (event: React.MouseEvent<HTMLButtonElement>, id: string) => void;
+}) {
+  const { agents, workspace, disabled } = props;
+  const key = personReplyKey(question);
+  const titleID = useId();
+  const replyOpenedHere = useRef(false);
+  const draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : undefined;
+  const unavailable = disabled || workspace.team.chorus_status === "unavailable";
+  return <section className="activity-panel-question" tabIndex={-1} aria-labelledby={titleID}
+    data-activity-panel-question="" data-current-question={draft !== undefined || undefined}>
+    <div className="activity-panel-question-main">
+      {subjectTitle === undefined ? null : <h3>{subjectTitle}</h3>}
+      <div className="channel-body activity-panel-question-text" id={titleID}>
+        {renderMessageMarkdown(question.question)}
+      </div>
+      {draft === undefined ? null : <ActivityMessageComposer name={name} draft={draft} draftKey={key} agents={agents}
+        maxLength={3500} focusOnOpen={replyOpenedHere.current} disabled={unavailable} send={() => agents.sendPersonReply(question)} />}
+      <div className="activity-panel-question-actions">
+        {draft !== undefined ? null : <Button variant={primary ? "primary" : "secondary"} data-activity-compose="" disabled={unavailable}
+          onClick={() => {
+            replyOpenedHere.current = true;
+            agents.openPersonReply(workspace.team, question);
+          }}>Reply</Button>}
+        <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
+          Open in Project channel
+        </LinkButton>
+      </div>
+    </div>
+    {question.context === "" ? null : <div className="activity-panel-question-context">
+      <h3>Background</h3>
+      <div className="channel-body">{renderMessageMarkdown(question.context)}</div>
+    </div>}
+  </section>;
+}
+
+// describeAgent renders the agent's observed work and attaches controls for that role.
 function describeAgent(
   props: WorkspaceActivityProps, subject: ObservedActivity["subject"], role: TeamRoleState, work: WorkspaceAgentActivity,
-  latest: TeamMessage | undefined,
 ): ActivityPresentation {
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
@@ -503,28 +735,25 @@ function describeAgent(
   const checklistStatus = steps.length === 0 ? undefined
     : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, true, props.changes, serviceTitles)
     : state.type === "current" && state.value.status === "between_steps" ? detail : undefined;
-  const message = latest === undefined ? undefined : {
-    id: latest.id,
-    text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
-    onOpen: () => agents.focusChannelMessage(latest.id),
-  };
   const compose: ActivityPanelAction & { id: string } = {
-    id: "message", label: message === undefined ? "Message" : "Reply", disabled,
-    onClick: () => agents.openAgentMessage(workspace.team, role, latest),
+    id: "message", label: "Message", disabled,
+    onClick: () => agents.openAgentMessage(workspace.team, role),
   };
-  const draft = agents.state.agentComposerHandle === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
+  const draft = agents.state.agentComposerKey === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : undefined;
   const roleView: ActivityPanelRole = {
     handle: role.handle, title: name, status: tone,
     summary: state.type === "idle" && role.milestones?.length ? undefined : detail,
     stateDetail: state.type === "stopped" ? agentReportHistoryLine(state, subject, props.changes, serviceTitles) : pendingStep,
-    checklistStatus, steps, milestones: role.milestones, message,
+    checklistStatus, steps, milestones: role.milestones,
     working: tone === "working",
     error: startError ?? restartError,
     actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]
       .filter((item) => item !== undefined),
     primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),
-    composer: draft === undefined ? undefined : <AgentMessageComposer name={name} role={role} agents={agents}
-      latest={latest} draft={draft} disabled={disabled || workspace.team.chorus_status === "unavailable"} />,
+    composer: draft === undefined ? undefined : <ActivityMessageComposer name={name} agents={agents} draftKey={role.handle}
+      showParentLink draft={draft} disabled={disabled || workspace.team.chorus_status === "unavailable"}
+      maxLength={3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length + 2)}
+      send={() => agents.sendAgentMessage(role)} />,
   };
   return {
     row: {
@@ -541,41 +770,48 @@ function describeAgent(
   };
 }
 
-// AgentMessageComposer keeps a reply connected to the message it opened on.
-function AgentMessageComposer({ name, role, agents, latest, draft, disabled }: {
+// ActivityMessageComposer keeps a reply connected to the message it opened on.
+function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = true, send }: {
   name: string;
-  role: TeamRoleState;
+  draftKey: string;
   agents: AgentsController;
-  latest?: TeamMessage;
+  showParentLink?: boolean;
   draft: AgentMessageDraft;
   disabled: boolean;
+  maxLength: number;
+  focusOnOpen?: boolean;
+  send: () => Promise<void>;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const canSend = !disabled && !draft.sending && draft.words.trim() !== "";
   const parent = draft.parent;
-  useEffect(() => { field.current?.focus(); }, []);
+  useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
 
   function afterClose() {
-    const action = form.current?.closest("[data-activity-role]")?.querySelector<HTMLElement>("[data-activity-compose]");
+    const scope = form.current?.closest(".activity-panel-question, [data-activity-role]");
+    const selection = scope?.closest(".activity-panel-selected");
     return () => window.requestAnimationFrame(() => {
+      const action = scope?.isConnected ? scope.querySelector<HTMLElement>("[data-activity-compose]")
+        : selection?.querySelector<HTMLElement>("[data-activity-reply-sent]") ??
+          selection?.querySelector<HTMLElement>("[data-activity-role]");
       if (document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]")) {
         action.focus({ preventScroll: true });
       }
     });
   }
 
-  async function send() {
+  async function submit() {
     if (!canSend) return;
     const restoreFocus = afterClose();
-    await agents.sendAgentMessage(role);
-    if (!agents.state.agentMessageDrafts.has(role.handle)) restoreFocus();
+    await send();
+    if (!agents.state.agentMessageDrafts.has(draftKey)) restoreFocus();
   }
 
   return (
-    <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void send(); }}>
-      <p>{parent === undefined ? `Message to ${name}` : `Replying to ${name}`}</p>
-      {parent === undefined || latest !== undefined && teamMessageRefMatches(latest, parent) ? null : (
+    <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      {!showParentLink ? null : <p>{parent === undefined ? `Message to ${name}` : `Replying to ${name}`}</p>}
+      {!showParentLink || parent === undefined ? null : (
         <LinkButton variant="text" onClick={() => agents.focusChannelMessage(teamMessageRefID(parent))}>
           Earlier message you’re replying to
         </LinkButton>
@@ -583,12 +819,12 @@ function AgentMessageComposer({ name, role, agents, latest, draft, disabled }: {
       <div className="activity-panel-reply-row">
         <Textarea ref={field} value={draft.words} aria-label={`${parent === undefined ? "Message" : "Reply to"} ${name}`}
           placeholder={parent === undefined ? "Write a message" : "Write a reply"} rows={2}
-          maxLength={3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length + 2)}
-          readOnly={draft.sending} onChange={(event) => agents.setAgentMessageWords(role.handle, event.currentTarget.value)}
+          maxLength={maxLength}
+          readOnly={draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
             event.preventDefault();
-            void send();
+            void submit();
           }} />
         <Button variant="secondary" disabled={draft.sending} onClick={() => {
           const restoreFocus = afterClose();

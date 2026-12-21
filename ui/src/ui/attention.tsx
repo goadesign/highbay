@@ -3,12 +3,13 @@
 // or pushing down the active screen (CLS = 0, DeltaX = 0).
 import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
+import { describeActivitySubject, questionActivitySubject } from "../domain/activity";
 import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
-import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles } from "../domain/roles";
+import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles, type ChangeTitle } from "../domain/roles";
 import type {
   PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview, WorkspaceProposal,
 } from "../types";
@@ -35,6 +36,7 @@ export interface NeedsYouTrayProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   waiting: WorkspaceOverview["waiting"];
+  changes: readonly ChangeTitle[];
   build?: WorkspaceOverview["open_build"];
   unreadable: WorkspaceOverview["unreadable"];
   roles: readonly TeamRoleState[];
@@ -64,6 +66,7 @@ export function NeedsYouTray({
   open,
   onOpenChange,
   waiting,
+  changes,
   build,
   unreadable,
   roles,
@@ -218,6 +221,7 @@ export function NeedsYouTray({
                   if (request.type === "person_question") {
                     const question = request.value;
                     const name = formatSenderName(question.role, question.service_key, serviceTitles, singleServiceKey);
+                    const subject = describeActivitySubject(questionActivitySubject(question), changes).title;
                     const ref = question.message;
                     const loaded = ref === undefined
                       ? undefined
@@ -229,6 +233,7 @@ export function NeedsYouTray({
                         <div className="needs-you-tray-meta">
                           <RoleAvatar role={question.role} />
                           <strong>{name}</strong>
+                          {subject === undefined ? null : <span>{subject}</span>}
                           {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                         </div>
                         <div className="needs-you-tray-summary">

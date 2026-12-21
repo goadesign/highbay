@@ -105,7 +105,7 @@ interface BuildViewProps {
   flowLabels?: ReadonlyMap<string, string>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
-  onFocusAgent?: (role: TeamRoleState) => void;
+  onFocusAgent?: (role: TeamRoleState, opener: HTMLButtonElement) => void;
   onVerifyNow?: () => void;
   serviceStartup?: BuildTargetProgress["service_startup"];
   focusStartupReview?: boolean;

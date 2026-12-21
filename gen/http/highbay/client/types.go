@@ -15459,6 +15459,9 @@ type PersonQuestionRequestResponseBody struct {
 	// The exact question the agent asked, with none of its context: Needs you
 	// shows this text.
 	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// The saved Markdown background shown with the question in the asking agent’s
+	// Activity. Empty when the agent provided none.
+	Context *string `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 	// Exact Project channel service post carrying the context and the question.
 	Message *TeamMessageRefResponseBody `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// When the agent asked the question.
@@ -77730,6 +77733,9 @@ func ValidatePersonQuestionRequestResponseBody(body *PersonQuestionRequestRespon
 	if body.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
 	}
+	if body.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", "body"))
+	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
@@ -77774,6 +77780,9 @@ func validatePersonQuestionRequestResponseBody(body *PersonQuestionRequestRespon
 	}
 	if body.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", path))
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))

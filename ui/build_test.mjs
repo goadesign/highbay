@@ -6419,22 +6419,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
-  const { ActivityDetails } = bundleModule("src/ui/activity-panel.tsx");
-  const panel = renderToStaticMarkup(React.createElement(ActivityDetails, {
-    cards: [{ subjectID: "proposal", role: {
-      handle: "guide-1", title: "Architect", steps: baseRole.progress.steps,
-      message: { id: "#team:7", text: "Please also check partial refunds", onOpen: () => {} },
-    } }],
-    active: true,
-    focusHandle: null,
-    onFocusHandled: () => {},
-  }));
-  assertAppearsBefore(panel, "Message in Project channel", "Write service contracts",
-    "Activity offers the channel action before the checklist");
-  assertAppearsBefore(panel, "Please also check partial refunds", "Write service contracts",
-    "The action's message excerpt appears beside it before the checklist");
-
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const emptyActivityDrafts = new Map();
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
@@ -6453,7 +6439,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
-    agents: { state: {} },
+    agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
     disabled: false,
     disconnected: false,
   }));
@@ -6481,7 +6467,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: { state: { agentMessageDrafts: emptyActivityDrafts } }, disabled: false, disconnected: false,
     }));
     assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
   }
@@ -6502,9 +6488,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       address: { kind: "build" }, displayedChangeID: firstRequest,
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
-    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...activityProps, agents: { state: {} } }));
+    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      ...activityProps, agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+    }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
+      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
@@ -6532,7 +6520,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       team: { roles, recent_messages: [], channel: "#team" },
     },
     address: { kind: "project" }, delivery,
-    changes: [], serviceTitles: new Map(), agents: { state: { open, tab: "activity", terminal: null }, mergedMessages: () => [] },
+    changes: [], serviceTitles: new Map(),
+    agents: { state: { open, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
     disabled: false, disconnected: false,
   }));
   const finishedSkeptic = {
@@ -6543,7 +6532,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
   } } }], [finishedSkeptic], true);
   assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
-  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished|Message in Project channel/,
+  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished/,
     "A saved review supplies the completed card's outcome without implying a channel post");
   for (const { states, first, order } of [
     {
@@ -6885,7 +6874,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     singleServiceKey: undefined,
     adoption: { state: { evidence: null, diff: { open: false }, storyReport: { open: false } }, closeEvidence: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
     agents: {
-      state: { open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, pendingModelAction: null, modelActionFailure: null, restartFailure: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
+      state: { agentMessageDrafts: emptyActivityDrafts, open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, pendingModelAction: null, modelActionFailure: null, restartFailure: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
       deliveryTracker: () => undefined,
       mergedMessages: () => [],
       openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
@@ -7144,7 +7133,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: live_target context carries the selected second Builder service");
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
-    const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+    const storage = new Map();
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
     const role = { role: "builder", handle: "builder-billing", service_key: "billing" };
     const channel = "#project";
     const post = (seq, sender = role.handle) => ({
@@ -7182,8 +7172,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     assert.equal(reads, 1, "Activity loads the transcript even before the Project channel tab is opened");
     assert.equal(controller.mergedMessages(team).find(({ sender }) => sender === role.handle).id, parent.id);
     controller.setChannelWords("Unsent channel note");
-    controller.openAgentMessage(team, role, parent);
-    controller.setAgentMessageWords(role.handle, "Does this apply to refunds?");
+    const earlierReply = "highbay.original.agent-message." + JSON.stringify([team.team, role.handle]);
+    storage.set(earlierReply, JSON.stringify(["Does this apply to refunds?", parent.seq, parent.sent_at_ms]));
+    controller.openAgentMessage(team, role);
     controller.resetSession();
     assert.equal(controller.state.agentMessageDrafts.get(role.handle).words, "Does this apply to refunds?");
     assert.equal(sends.length, 0);
@@ -7196,14 +7187,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     assert.equal(controller.mergedMessages(updated).at(-1).id, latest.id);
     assert.ok(!controller.mergedMessages(updated).some(({ id }) => id === parent.id),
       "a busy channel can move the reply parent beyond the window Activity reads");
-    assert.equal(controller.state.agentComposerHandle, role.handle);
+    assert.equal(controller.state.agentComposerKey, role.handle);
     assert.equal(controller.state.channelDraft.words, "Unsent channel note");
 
     await controller.sendAgentMessage(role);
     const failed = controller.state.agentMessageDrafts.get(role.handle);
     assert.equal(failed.error, "Project channel disconnected");
     assert.equal(failed.words, "Does this apply to refunds?");
-    controller.openAgentMessage(updated, role, latest);
+    controller.openAgentMessage(updated, role);
     await controller.sendAgentMessage(role);
     assert.deepEqual(JSON.parse(JSON.stringify(sends)), Array.from({ length: 2 }, () => ({
       to: "builder", service_key: "billing", text: "Does this apply to refunds?", reply_to: parent.seq,
@@ -7214,7 +7205,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 });
 
 test("a posted person reply clears the send draft when saving the answer fails", async () => {
-  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
+  const storage = new Map();
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
   const role = { role: "builder", handle: "builder-1" };
   const channel = "#demo";
   const parent = {
@@ -7257,8 +7249,9 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(sends.length, 1, "the channel composer has no draft to resend");
 
   controller.setChannelWords("My unsent channel note");
-  controller.openAgentMessage(team, role, parent);
-  controller.setAgentMessageWords(role.handle, posted.text);
+  const earlierReply = "highbay.original.agent-message." + JSON.stringify([team.team, role.handle]);
+  storage.set(earlierReply, JSON.stringify([posted.text, parent.seq, parent.sent_at_ms]));
+  controller.openAgentMessage(team, role);
   const pending = controller.sendAgentMessage(role);
   const sibling = createAgentsController(host);
   sibling.openAgentMessage(team, role);
@@ -7274,6 +7267,169 @@ test("a posted person reply clears the send draft when saving the answer fails",
   assert.equal(controller.state.focusMessageID, posted.id);
   await controller.sendAgentMessage(role);
   assert.equal(sends.length, 2, "the Activity composer has no draft to resend");
+});
+
+test("Build Activity reads and replies to the exact Architect question across two requests", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const storage = new Map();
+  const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", storage);
+  const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
+  const architect = { handle: "guide-1", role: "guide", has_terminal: true, availability: "running" };
+  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true };
+  const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect, builder], recent_messages: [] };
+  const orders = { type: "change", value: "orders" };
+  const returns = { type: "change", value: "returns" };
+  const question = (forChange, id, seq, context) => ({
+    question_id: id, handle: architect.handle, role: architect.role,
+    subject: { subject: { type: "change_id", value: forChange.value } },
+    question: "Which window should apply?", context,
+    message: { channel: team.channel, seq, sent_at_ms: seq * 1000 },
+    asked_at: "2026-12-21T00:00:00Z",
+  });
+  const ordersQuestion = question(orders, "q-orders", 1, "**Orders context.**\n\nA second paragraph.");
+  const returnsQuestion = question(returns, "q-returns", 8, "Returns context.");
+  const secondOrdersQuestion = question(orders, "q-orders-two", 9, "Second orders question background.");
+  team.recent_messages = [ordersQuestion, returnsQuestion].map((item) => ({
+    id: `#demo:${item.message.seq}`, target: team.channel, seq: item.message.seq, sent_at_ms: item.message.sent_at_ms,
+    text: item.context, sender: architect.handle, sender_role: architect.role, mentions: [], recipient: { type: "none", value: {} },
+  }));
+  const observed = [
+    { subject: orders, work: [agentActivityFixture(architect.handle, "working", [], "Checking order eligibility")] },
+    { subject: { type: "project", value: {} }, work: [agentActivityFixture(builder.handle, "permission")] },
+  ];
+  const workspace = {
+    activity: observed, team, waiting: [
+      ...[ordersQuestion, returnsQuestion, secondOrdersQuestion].map((value) => ({ request: { type: "person_question", value } })),
+      { request: { type: "agent", value: { role: "builder", handle: builder.handle, kind: "permission", summary: "Permission requested" } } },
+    ],
+    open_build: { change_id: "returns", target_progress: { target: { id: "build-1", agreements: [
+      { change_id: "orders", request_revision: "orders-r1" }, { change_id: "returns", request_revision: "returns-r2" },
+    ] } } },
+  };
+  const sent = [];
+  const host = {
+    draftScope: "combined-build", render: () => {}, refresh: async () => true, canAct: () => true, isSessionActive: () => true,
+    request: async (op, payload) => {
+      assert.equal(op, "send_team_message");
+      sent.push(JSON.parse(JSON.stringify(payload)));
+      return sent.length === 1 ? { ok: false, message: "Try again" } : { ok: true, result: {
+        id: "#demo:10", seq: 10, sent_at_ms: 10000, target: team.channel, sender: "you", sender_role: "you", text: payload.text, reply_to: payload.reply_to,
+      } };
+    },
+  };
+  const render = (agents) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    workspace, agents, observed, stageAgents: [builder], address: { kind: "build" }, disabled: false, disconnected: false,
+    changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
+    serviceTitles: new Map(),
+  }));
+  const agents = createAgentsController(host);
+  agents.setChannelWords("Unsent team message");
+  agents.openActivity();
+  const all = render(agents);
+  const orderCard = all.match(/<section[^>]*data-activity-subject="change:orders"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  const returnCard = all.match(/<section[^>]*data-activity-subject="change:returns"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  const terminalCard = all.match(/<section[^>]*data-activity-role="builder-1"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(orderCard, /Orders.*Open 2 questions/);
+  assert.match(returnCard, /Returns.*Open question/);
+  assert.match(orderCard, /data-variant="secondary"[^>]*>Open 2 questions<\/button>/);
+  assert.match(returnCard, /data-variant="secondary"[^>]*>Open question<\/button>/);
+  assert.equal([...all.matchAll(/data-primary-action="true"/g)].length, 1,
+    "only the blocking terminal action is primary in All activity");
+  assert.doesNotMatch(all, /Returns context\.|Orders context\./, "the role's latest channel text cannot appear against a request");
+  assert.match(all.replace(/<\/?span[^>]*>/g, ""), /3 questions · 1 in terminal/,
+    "Activity counts both kinds of request from Needs you");
+  workspace.waiting.push({ request: { type: "agent", value: {
+    role: architect.role, handle: architect.handle, kind: "first_turn_without_tools",
+    summary: "Finished the first turn without using Highbay's tools",
+  } } });
+  const mixedAttention = render(agents).replace(/<\/?span[^>]*>/g, "");
+  assert.match(mixedAttention, /1 agent blocked · 3 questions · 1 in terminal/,
+    "the same Architect can be blocked and have multiple open questions without reclassifying terminal input");
+  workspace.waiting.pop();
+  assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
+  assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
+  agents.replyToPersonQuestion(team, ordersQuestion);
+  const ordersView = render(agents);
+  assert.match(ordersView, /activity-panel-selected/);
+  assert.match(ordersView, /<strong>Orders context\.<\/strong>/);
+  assert.match(ordersView, /A second paragraph\./);
+  assertAppearsBefore(ordersView, "Which window should apply?", "Write a reply", "the exact prompt is beside its composer");
+  assertAppearsBefore(ordersView, "Write a reply", "A second paragraph.", "reading long background is optional before writing");
+  assert.match(ordersView, /Open in Project channel/, "the original post remains reachable while composing");
+  assert.match(ordersView.match(/activity-panel-selected[\s\S]*/)?.[0] ?? "", /data-variant="ghost"[^>]*>Open terminal/);
+  assert.match(ordersView, /Checking order eligibility/);
+  assert.doesNotMatch(ordersView, /Returns context\./);
+  agents.setAgentMessageWords(agents.state.agentComposerKey, "Use one day for orders.");
+  await agents.sendPersonReply(ordersQuestion);
+  assert.match(render(agents), /Try again/);
+
+  const reopened = createAgentsController(host);
+  reopened.replyToPersonQuestion(team, returnsQuestion);
+  assert.match(render(reopened), /Returns context\./);
+  assert.doesNotMatch(render(reopened), /Orders context\./);
+  assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "");
+  reopened.replyToPersonQuestion(team, ordersQuestion);
+  assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "Use one day for orders.");
+  await reopened.sendPersonReply(ordersQuestion);
+  assert.deepEqual(sent, [1, 1].map((reply_to) => ({ to: "team", reply_to, text: "Use one day for orders." })));
+  assert.match(render(reopened), /Reply sent.*View reply in Project channel/);
+  assert.match(render(reopened), /Second orders question background/);
+  assert.doesNotMatch(render(reopened), /A second paragraph\.|Returns context\./);
+  assert.equal(reopened.state.channelDraft.words, "Unsent team message");
+
+  const draft = "  Confirm packing before pickup.\n\nKeep both copies.  ";
+  agents.replyToPersonQuestion(team, ordersQuestion);
+  agents.setAgentMessageWords(agents.state.agentComposerKey, draft);
+  assert.doesNotMatch(render(agents), /data-activity-unsent/, "an open question's draft stays with that question");
+  workspace.waiting = [];
+  assert.match(render(agents), /data-activity-unsent.*Unsent reply.*Open original in Project channel/s);
+  const storageKey = "highbay.combined-build.agent-message." + JSON.stringify([team.team, agents.state.agentComposerKey]);
+
+  agents.openAgentActivity({ role: architect, subject: returns });
+  assert.doesNotMatch(render(agents), /data-activity-unsent/, "another request from the same agent does not get the closed reply");
+  agents.openAgentActivity({ role: builder, subject: { type: "project", value: {} } });
+  assert.doesNotMatch(render(agents), /data-activity-unsent/, "another agent's card does not get the closed reply");
+  agents.openAgentMessage(team, builder);
+  agents.setAgentMessageWords(builder.handle, "Unsent Builder message.");
+  workspace.waiting = [{ request: { type: "person_question", value: returnsQuestion } }];
+  agents.replyToPersonQuestion(team, returnsQuestion);
+  assert.doesNotMatch(render(agents), /Unsent Builder message/);
+  agents.setAgentMessageWords(agents.state.agentComposerKey, "Unsent returns reply.");
+  agents.openAgentActivity({ role: architect, subject: orders });
+  assert.doesNotMatch(render(agents), /Unsent returns reply|data-activity-unsent/);
+  agents.openAgentActivity({ role: builder, subject: { type: "project", value: {} } });
+  assert.doesNotMatch(render(agents), /Unsent returns reply|Unsent Builder message/);
+  agents.openAgentMessage(team, builder);
+  assert.equal(agents.state.agentMessageDrafts.get(builder.handle).words, "Unsent Builder message.");
+  agents.replyToPersonQuestion(team, returnsQuestion);
+  assert.equal(agents.state.agentMessageDrafts.get(agents.state.agentComposerKey).words, "Unsent returns reply.");
+  agents.closeAgentMessage();
+  workspace.waiting = [];
+
+  storage.set(storageKey.replace("combined-build", "another-project"), storage.get(storageKey));
+  storage.set(storageKey.replace('"demo"', '"another-team"'), storage.get(storageKey));
+  team.roles = [];
+  const reload = createAgentsController(host);
+  reload.restorePersonReplies(team);
+  assert.equal(reload.state.selectedAgentActivity, undefined);
+  assert.ok(reload.hasUnsavedDraft());
+  assert.deepEqual([...reload.agentDraftWords()], [draft], "only this workspace and team's legacy draft is restored");
+  const collapsed = render(reload).match(/<section[^>]*data-tone="idle"[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(collapsed, /id="highbay-activity-toggle"[^>]*>.*Unsent reply/s);
+  assert.doesNotMatch(collapsed, /activity-panel-dot/, "an unsent reply alone does not signal agent work");
+  reload.openActivity();
+  assert.match(render(reload), /Confirm packing before pickup\.\n\nKeep both copies\./);
+  assert.match(render(reload), /Copy draft.*Discard draft.*Orders context.*Open original in Project channel/s);
+  team.recent_messages[0] = { ...team.recent_messages[0], sent_at_ms: ordersQuestion.message.sent_at_ms + 1 };
+  assert.match(render(reload), /Original post is unavailable\./);
+  assert.doesNotMatch(render(reload), /Open original in Project channel/, "reused channel sequence must not link to a different post");
+  reload.discardAgentMessage("person-question:q-orders");
+  assert.equal(storage.has(storageKey), false);
+  assert.equal(reload.state.channelDraft.words, "Unsent team message");
+  assert.doesNotMatch(render(reload), /data-activity-unsent/);
+  assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
 
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
@@ -12916,6 +13072,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
     const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
+    const emptyActivityDrafts = new Map();
     dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     Object.defineProperty(dom.window.document, "scrollingElement", { value: dom.window.document.documentElement });
     let opened;
@@ -12936,8 +13093,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       address: { kind: "change", id: "receipts" },
       changes: [{ change_id: "receipts", summary: "Update receipts" }],
       serviceTitles: new Map(), agents: {
-        state: { open: true, tab: "activity", terminal: null },
-        mergedMessages: () => [],
+        state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts },
         collapse: () => { collapsed = true; },
       }, disabled: false, disconnected: false,
       onNavigate: (address) => { opened = address; },
@@ -12960,9 +13116,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
       stageAgents: [],
       observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
-      workspace: { team: { channel: "#proj", roles, recent_messages: [] } },
+      workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-      agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
+      agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
       disabled: false, disconnected: false,
     }));
     React.act(() => renderRoster(roster.slice(0, 15)));
@@ -12996,7 +13152,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
             stageAgents: [],
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
               work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
-            workspace: { team }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
+            workspace: { team, waiting: [] }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
             agents, disabled: false, disconnected: false,
           }),
         ));
@@ -13047,6 +13203,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           observed: roleVisible ? [{ subject: { type: "project", value: {} },
             work: [agentActivityFixture(worker.handle, state)] }] : [],
           workspace: {
+            waiting: [],
             test_repair: { repair_id: "active-repair", state: repairState },
             team: {
               channel: "#proj", recent_messages: [],
@@ -16191,15 +16348,16 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       conversation_version: "v-rolled",
       saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [recentGuideMsg],
     };
-    // Before full conversation loads, clicking Reply on the rolled-out departed Builder
-    // channel message must still select { to: "team" } + reply_to: 1 (never { to: "builder" }).
-    ctrl.replyToPersonQuestion(departedBuilderReq.request.value);
-    assert.equal(ctrl.state.channelDraft.replyTo, 1, "Reply pre-binds reply_to for older channel message");
-    assert.deepEqual(
-      { ...ctrl.state.channelDraft.recipient },
-      { to: "team" },
-      "Reply to an unloaded channel message always uses { to: 'team' } + reply_to (never departed builder target)",
-    );
+    // A question remains answerable from Activity after its asking Builder and
+    // its post have left the current roster and channel window.
+    ctrl.setChannelWords("Keep this channel draft.");
+    ctrl.replyToPersonQuestion(teamWithRolledOutBuilder, departedBuilderReq.request.value);
+    assert.equal(ctrl.state.tab, "activity");
+    assert.equal(ctrl.state.selectedAgentActivity.role.handle, "builder-old");
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).parent.seq, 1);
+    ctrl.setAgentMessageWords(ctrl.state.agentComposerKey, "Answer for the departed Builder.");
+    assert.equal(ctrl.state.channelDraft.words, "Keep this channel draft.");
+    assert.equal(ctrl.state.channelDraft.replyTo, undefined);
     ctrl.close();
     flushRAF();
     const convBefore = calls.filter((c) => c.op === "get_team_conversation").length;
@@ -16214,18 +16372,20 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       "refreshConversationIfNeeded fetches full conversation when ANY waiting message rolled out of recent_messages",
     );
 
-    // Reply pre-binds reply_to + channel recipient and sets focusMessageMode="reply".
+    // Opening another question uses a separate draft and keeps the exact earlier post.
     const team = {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
       saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [],
     };
-    ctrl.replyToPersonQuestion(w2.request.value);
+    ctrl.replyToPersonQuestion(team, w2.request.value);
     assert.equal(ctrl.state.open, true);
-    assert.equal(ctrl.state.tab, "channel");
-    assert.equal(ctrl.state.channelDraft.replyTo, 2, "Reply pre-binds reply_to to exact channel seq");
-    assert.deepEqual({ ...ctrl.state.channelDraft.recipient }, { to: "team" }, "Channel Reply uses { to: 'team' } + reply_to");
-    assert.equal(ctrl.state.focusMessageID, "#shop:2");
-    assert.equal(ctrl.state.focusMessageMode, "reply");
+    assert.equal(ctrl.state.tab, "activity");
+    assert.equal(ctrl.state.selectedAgentActivity.role.handle, "guide-1");
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).parent.seq, 2);
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).words, "");
+    ctrl.replyToPersonQuestion(team, departedBuilderReq.request.value);
+    assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).words, "Answer for the departed Builder.");
+    assert.equal(ctrl.state.channelDraft.words, "Keep this channel draft.");
 
     // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously in dismissingQuestionIDs.
     holdDismiss = true;
@@ -16406,7 +16566,15 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       root.render(React.createElement(attentionMod.NeedsYouTray, {
         open: true,
         onOpenChange: (next) => trayOpenChanges.push(next),
-        waiting: [{ request: { type: "person_question", value: longReq } }],
+        waiting: [
+          { request: { type: "person_question", value: { ...longReq,
+            subject: { subject: { type: "change_id", value: "orders" } },
+          } } },
+          { request: { ...w2.request, value: { ...w2.request.value, question: longReq.question,
+            subject: { subject: { type: "change_id", value: "returns" } },
+          } } },
+        ],
+        changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
         unreadable: [],
         roles: [guideRole],
         messages: [],
@@ -16430,6 +16598,9 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
     assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge'), null,
       "NeedsYouTray question rows omit redundant badges");
+    assert.deepEqual(Array.from(trayEl.querySelectorAll('[data-kind="person_question"]'), row =>
+      row.querySelector(".needs-you-tray-meta")?.textContent?.match(/Orders|Returns/)?.[0]), ["Orders", "Returns"],
+      "the subject distinguishes identical prompts from one Architect");
     const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] button[data-variant="secondary"]');
     assert.equal(trayReplyBtn?.textContent?.trim(), "Reply",
       "NeedsYouTray per-row Reply button uses calm secondary emphasis rather than stacked primary buttons");
@@ -16486,8 +16657,9 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.ok(dom.window.document.getElementById("highbay-needs-you-tray")?.textContent.includes("Reconnect to check for new requests."),
       "disconnected empty NeedsYouTray keeps actionable reconnect guidance");
 
-    // 5. Mounted ProjectChannel: inline Dismiss on the open question's post + focusMessageMode="reply" keeps composer focused.
+    // 5. Reading the original focuses its post. Its own Reply focuses the composer.
     const dismissedIDs = [];
+    const replyParents = [];
     const chanMsg = {
       id: "#shop:1", seq: 1, target: "#shop", sender: "highbay-1", sender_role: "service",
       text: "Confirm checkout hold window?", mentions: [],
@@ -16513,9 +16685,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         words: "",
         files: [],
         recipient: { to: "guide" },
-        focusSeq: 1,
         focusMessageID: "#shop:1",
-        focusMessageMode: "reply",
         focusMessageSeq: 1,
         waitingMessageKeys: new Set(["#shop:1:1700000001000"]),
         onDismissQuestion: (questionID) => dismissedIDs.push(questionID),
@@ -16525,8 +16695,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         disabled: false,
         message: null,
         readError: null,
-        replyTo: 1,
-        onReply: () => {},
+        replyTo: undefined,
+        onReply: (seq) => replyParents.push(seq),
         onRecipient: () => {},
         onRefresh: () => {},
         onTerminal: () => {},
@@ -16538,8 +16708,14 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     await React.act(async () => { flushRAF(); });
     const composerEl = host.querySelector('textarea[aria-label="Message the agents"]');
     assert.ok(composerEl !== null, "ProjectChannel composer rendered");
+    const originalQuestion = dom.window.document.getElementById("channel-message-#shop:1");
+    assert.equal(dom.window.document.activeElement, originalQuestion,
+      "opening the exact original focuses its channel row");
+    assert.deepEqual(replyParents, [], "opening a post does not start a reply");
+    await React.act(async () => originalQuestion.querySelector("button[aria-label^='Reply to']").click());
+    assert.deepEqual(replyParents, [1]);
     assert.equal(dom.window.document.activeElement, composerEl,
-      "Reply mode scrolls/highlights message without stealing focus from composer");
+      "the channel row's explicit Reply moves focus to the composer");
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
     const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');

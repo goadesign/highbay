@@ -47002,6 +47002,10 @@ components:
                     description: When the agent asked the question.
                     example: "2005-03-02T06:49:27Z"
                     format: date-time
+                context:
+                    type: string
+                    description: The saved Markdown background shown with the question in the asking agent’s Activity. Empty when the agent provided none.
+                    example: Vel inventore vel.
                 handle:
                     type: string
                     description: Chorus handle that asked the question.
@@ -47036,6 +47040,7 @@ components:
             description: One open question an agent asked the project owner with ask_person. Highbay shows it in Needs you until the person answers, dismisses, or the asker withdraws it.
             example:
                 asked_at: "2005-03-02T06:49:27Z"
+                context: Vel inventore vel.
                 handle: Eum ipsam.
                 message:
                     channel: '#O'
@@ -47055,6 +47060,7 @@ components:
                 - handle
                 - subject
                 - question
+                - context
                 - message
                 - asked_at
         PersonQuestionSubject:
