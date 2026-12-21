@@ -226,7 +226,9 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	require.NotNil(t, day2Snap.Agreement)
 	assert.Equal(t, "skeptic_running", day2Snap.Agreement.State)
 	assert.Empty(t, day2Snap.ProposalFlowKeys)
-	assert.Empty(t, changedFinishedFlowKeys(loadMetadataRecord(t, cp, day2Card.ChangeID).baselineEval, day2Eval))
+	assert.Empty(t, changedFinishedFlowKeys(
+		workflowOf(loadMetadataRecord(t, cp, day2Card.ChangeID).baselineEval), workflowOf(day2Eval),
+	))
 
 	_, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        day2Card.ChangeID,

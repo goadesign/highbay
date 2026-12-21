@@ -13,7 +13,6 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -223,20 +222,27 @@ func (build buildFile) checkedServiceKeys() []string {
 // The caller holds the card lock.
 func (c *ControlPlane) acceptedAgreementEvidence(agreements []buildAgreement) ([]verifyrun.AgreementEvidence, error) {
 	evidence := make([]verifyrun.AgreementEvidence, 0, len(agreements))
-	var previous *designeval.SystemEvaluation
+	var previous *evaluationWorkflow
 	for index, agreement := range agreements {
-		_, revision, err := c.agreementRevision(agreement)
+		record, revision, err := c.agreementMetadata(agreement)
 		if err != nil {
 			return nil, err
 		}
 		if index == 0 {
-			previous = revision.baselineEval
+			previous, err = c.cards.agreementWorkflow(revision.baselineEval, revision.baselineEvaluation)
+			if err != nil {
+				return nil, err
+			}
+		}
+		current, err := record.revisionWorkflow(revision)
+		if err != nil {
+			return nil, err
 		}
 		evidence = append(evidence, verifyrun.AgreementEvidence{
 			ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision,
-			Summary: revision.card.Summary, FlowKeys: changedFinishedFlowKeys(previous, revision.systemEval),
+			Summary: revision.card.Summary, FlowKeys: changedFinishedFlowKeys(previous, current),
 		})
-		previous = revision.systemEval
+		previous = current
 	}
 	return evidence, nil
 }
@@ -259,7 +265,7 @@ func (c *ControlPlane) agreementsChangeFinishedFlows(agreements []buildAgreement
 
 // changedFinishedFlowKeys uses the agreement checks' structural and example
 // comparisons. Removed flows follow added and edited flows in former design order.
-func changedFinishedFlowKeys(before, after *designeval.SystemEvaluation) []string {
+func changedFinishedFlowKeys(before, after *evaluationWorkflow) []string {
 	keys := []string{}
 	if after == nil {
 		return keys
