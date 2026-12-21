@@ -72,7 +72,7 @@ func (s *Server) checkIdle(ctx context.Context, window time.Duration) bool {
 	defer s.team.Unlock()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.check_idle")
 	defer span.End()
-	stopped, _, err := s.stopWhileIdle(ctx, func() bool { return s.commitIdleStop(ctx, window) })
+	stopped, _, err := s.shutdownWork.StopWhileIdle(ctx, func() bool { return s.commitIdleStop(ctx, window) })
 	if err != nil {
 		if ctx.Err() == nil {
 			span.RecordError(err)

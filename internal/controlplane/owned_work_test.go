@@ -1,24 +1,32 @@
-// These tests verify that each work owner can defer idle shutdown.
+// These tests verify that each work owner can defer idle shutdown or an
+// update's replacement of the server.
 package controlplane
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestStopWhileIdle consults each owner independently before allowing a stop.
+// TestStopWhileIdle consults each owner independently before allowing a stop
+// or a replacement by another build. Verification runs keep the server from
+// stopping but not from being replaced: they finish in their own processes.
 func TestStopWhileIdle(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name   string
-		work   ProjectWork
-		occupy func(*testing.T, *ControlPlane)
+		name string
+		work ProjectWork
+		// outlivesReplacement is work that a replacement does not interrupt.
+		outlivesReplacement bool
+		occupy              func(*testing.T, *ControlPlane)
 	}{
 		{name: "idle"},
 		{name: "check", work: "check", occupy: func(t *testing.T, cp *ControlPlane) {
@@ -44,11 +52,15 @@ func TestStopWhileIdle(t *testing.T) {
 		{name: "live prompt target", work: "live_target", occupy: func(_ *testing.T, cp *ControlPlane) {
 			cp.owned = &liveTarget{}
 		}},
-		{name: "verification supervisor", work: "verification", occupy: holdIdleTestRunLock},
+		{name: "live target starting", work: "live_target", occupy: func(t *testing.T, cp *ControlPlane) {
+			cp.liveMu.Lock()
+			t.Cleanup(cp.liveMu.Unlock)
+		}},
+		{name: "verification supervisor", work: "verification", outlivesReplacement: true, occupy: holdIdleTestRunLock},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cp := &ControlPlane{runsDir: t.TempDir()}
+			cp := idleTestControlPlane(t)
 			idle := tc.occupy == nil
 			if !idle {
 				tc.occupy(t, cp)
@@ -62,8 +74,88 @@ func TestStopWhileIdle(t *testing.T) {
 			assert.Equal(t, idle, called, "the host may attempt to stop only after every owner is idle")
 			assert.Equal(t, idle, stopped, "report whether the host stopped the server")
 			assert.Equal(t, tc.work, work)
+
+			interrupted := tc.work
+			if tc.outlivesReplacement {
+				interrupted = NoProjectWork
+			}
+			assert.Equal(t, interrupted, cp.InterruptedWork(), "an update reads the same work before installing")
+			called = false
+			replaced, work := cp.ReplaceWhileIdle(func() bool {
+				called = true
+				return true
+			})
+			free := interrupted == NoProjectWork
+			assert.Equal(t, free, called, "the host may start a replacement only when it interrupts nothing")
+			assert.Equal(t, free, replaced)
+			assert.Equal(t, interrupted, work)
+			assert.Equal(t, free, cp.serverCtx.Err() != nil, "a replacement ends admission of new work; a refusal keeps it")
 		})
 	}
+}
+
+// TestReplaceWhileIdleOrdersWorkAdmission shows the replacement decision and
+// work admission exclude each other: a request already inside the workspace
+// finishes before the replacement starts, every later one is refused as the
+// server shutting down, and a host that declines leaves admission open.
+func TestReplaceWhileIdleOrdersWorkAdmission(t *testing.T) {
+	t.Parallel()
+	t.Run("a request inside the workspace finishes first, later ones are refused", func(t *testing.T) {
+		cp := idleTestControlPlane(t)
+		// The request holds the workspace as a draft edit or a check admission does.
+		cp.workspaceMu.RLock()
+		var replacing atomic.Bool
+		done := make(chan bool)
+		go func() {
+			replaced, _ := cp.ReplaceWhileIdle(func() bool {
+				replacing.Store(true)
+				return true
+			})
+			done <- replaced
+		}()
+		// A waiting writer turns away new readers: the decision now waits for the request.
+		require.Eventually(t, func() bool {
+			if !cp.workspaceMu.TryRLock() {
+				return true
+			}
+			cp.workspaceMu.RUnlock()
+			return false
+		}, 10*time.Second, time.Millisecond, "the replacement does not wait for the workspace")
+		assert.False(t, replacing.Load(), "the replacement waits for the request in progress")
+		assert.NoError(t, cp.serverCtx.Err())
+		cp.workspaceMu.RUnlock()
+		assert.True(t, <-done)
+		assert.True(t, replacing.Load())
+
+		_, _, err := cp.admitBuildStart(t.Context())
+		assertRefusalSays(t, err, "unavailable", "the server is shutting down")
+		err = cp.withDraftSnapshot(t.Context(), "", 0, 0, func(*os.Root, *os.Root, madeFromRecord) error {
+			t.Fatal("a draft edit ran after the replacement began")
+			return nil
+		})
+		assertRefusalSays(t, err, "unavailable", "the control plane is shutting down")
+	})
+
+	t.Run("a host that declines leaves work admission open", func(t *testing.T) {
+		cp := idleTestControlPlane(t)
+		replaced, work := cp.ReplaceWhileIdle(func() bool { return false })
+		assert.False(t, replaced)
+		assert.Equal(t, NoProjectWork, work)
+		_, finish, err := cp.admitBuildStart(t.Context())
+		require.NoError(t, err, "nothing was closed")
+		finish()
+	})
+}
+
+// idleTestControlPlane is a control plane with only what the work owners
+// read: a server lifetime and an empty runs directory.
+func idleTestControlPlane(t *testing.T) *ControlPlane {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	cp := &ControlPlane{runsDir: t.TempDir()}
+	cp.serverCtx, cp.cancelServer = ctx, cancel
+	return cp
 }
 
 // holdIdleTestRunLock holds a verification supervisor's actual kernel lock in

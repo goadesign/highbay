@@ -251,6 +251,35 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 		assert.False(t, res.InputsCurrent, "a fresh card directory preserves historical access without a current match")
 	})
 
+	t.Run("a new control plane follows a run that continues past a restart to its result", func(t *testing.T) {
+		// The run's supervisor still holds the run, as one an updated server
+		// finds still running on the build that started it.
+		runID := writeRun(t, "")
+		dir := filepath.Join(cfg.RunsDir, runID)
+		lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR, 0)
+		require.NoError(t, err)
+		require.NoError(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "progress.json"), []byte(`{"stage":"suite","scenario_total":2}`), 0o600))
+		restarted := newControlPlane(t, Options{Verification: cfg})
+		res, err := restarted.GetVerification(alice, &genhighbay.GetVerificationPayload{RunID: runID})
+		if assert.NoError(t, err) {
+			_, running := res.State.AsRunning()
+			assert.True(t, running, "the run is still running")
+		}
+		report := failingReport(t, card.RequestRevision, commit, spec)
+		b, err := json.Marshal(report)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(cfg.Plan.ReportDir, report.Digest+".json"), b, 0o600))
+		result := `{"kind":"report","report_digest":"` + report.Digest + `"}`
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "result.json"), []byte(result), 0o600))
+		require.NoError(t, lock.Close())
+		res, err = restarted.GetVerification(alice, &genhighbay.GetVerificationPayload{RunID: runID})
+		require.NoError(t, err)
+		completed, ok := res.State.AsCompleted()
+		require.True(t, ok, "the new control plane reads the run's result")
+		assert.Equal(t, report.Digest, completed.Report.ReportDigest)
+	})
+
 	t.Run("unknown run", func(t *testing.T) {
 		_, err := cp.GetVerification(alice, &genhighbay.GetVerificationPayload{RunID: verifyrun.NewRunID()})
 		assert.ErrorContains(t, err, "unknown run_id")

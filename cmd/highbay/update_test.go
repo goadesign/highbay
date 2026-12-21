@@ -177,6 +177,27 @@ func TestUpdateServerStopsWhenSavedPortAnswersForAnotherProject(t *testing.T) {
 	assert.False(t, installLocally)
 }
 
+// TestUpdateServerRefusalNamesTheBusyWork shows that a server refusing the
+// update, for example while a check runs, stops the command before it
+// installs anything here, with the server's own reason.
+func TestUpdateServerRefusalNamesTheBusyWork(t *testing.T) {
+	state := &project.State{Record: project.Record{ID: "project"}}
+	identities := 0
+	client := &genproject.Client{
+		ApplyUpdateEndpoint: func(context.Context, any) (any, error) {
+			return nil, genproject.MakeConflict(errors.New("Highbay cannot update while a check or repair is running; update when it finishes"))
+		},
+		IdentityEndpoint: func(context.Context, any) (any, error) {
+			identities++
+			return &genproject.ProjectIdentity{ProjectID: "project"}, nil
+		},
+	}
+	installLocally, err := updateProjectServer(t.Context(), state, client, "1.1.0", io.Discard)
+	assert.ErrorContains(t, err, "update the project server to v1.1.0: Highbay cannot update while a check or repair is running")
+	assert.False(t, installLocally, "nothing is installed while the server refuses")
+	assert.Zero(t, identities, "the command does not wait for a restart that will not happen")
+}
+
 func TestUpdateUsesInstalledExecutableForSetup(t *testing.T) {
 	next := filepath.Join(t.TempDir(), "highbay")
 	script := "#!/bin/sh\nprintf '%s no_start=%s\\n' \"$*\" \"$HIGHBAY_NO_START\"\n"

@@ -12,6 +12,20 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// blockedWorkPhrases describe each managed agent activity, team operation and
+// control plane work that keeps a stop or an update from ending this process.
+var blockedWorkPhrases = map[string]string{
+	"agent_active":      "a managed agent is active",
+	"team_active":       "a team operation is running",
+	"check":             "a check or repair is running",
+	"build_preparation": "a build is being prepared",
+	"story_refresh":     "a Story refresh is running",
+	"test_report":       "a test report is being evaluated",
+	"initialization":    "the project is being initialized",
+	"live_target":       "a live target is running or starting",
+	"verification":      "verification is running",
+}
+
 // StopForUpgrade accepts a stop for the observed executable only while the
 // running server can establish that its work and managed agents are idle.
 func (s *Server) StopForUpgrade(ctx context.Context, payload *genproject.StopForUpgradePayload) error {
@@ -25,14 +39,14 @@ func (s *Server) StopForUpgrade(ctx context.Context, payload *genproject.StopFor
 		return upgradeStopRefused("team_active")
 	}
 	defer s.team.Unlock()
-	if s.stopWhileIdle == nil {
+	if s.shutdownWork == nil {
 		return upgradeStopRefused("work_state_unknown")
 	}
 
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.stop_for_upgrade")
 	defer span.End()
 	var refusal string
-	stopped, work, err := s.stopWhileIdle(ctx, func() bool {
+	stopped, work, err := s.shutdownWork.StopWhileIdle(ctx, func() bool {
 		refusal = s.commitUpgradeStop(ctx)
 		return refusal == ""
 	})
@@ -97,6 +111,14 @@ func ManagedTerminalRoleTitle(terminal hc.Terminal) string {
 		return roleTitle(role)
 	}
 	return "Managed agent"
+}
+
+// BlockedWorkPhrase completes a sentence such as "Highbay cannot restart
+// while …" for a refusal's cause: an agent activity, a team operation or a
+// controlplane.ProjectWork. The launcher's restart and the server's update
+// both use it. It returns "" for a cause it does not describe.
+func BlockedWorkPhrase(cause string) string {
+	return blockedWorkPhrases[cause]
 }
 
 // commitUpgradeStop holds terminal observation and request admission steady

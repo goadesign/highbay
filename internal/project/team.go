@@ -115,7 +115,7 @@ type (
 		architectTask func(context.Context) (controlplane.ArchitectTask, error)
 		// lastStopped is the successfully drained generation, held under the team lock.
 		lastStopped controlplane.BuildIdentity
-		// closed forbids new work once shutdown has begun.
+		// closed forbids new work once shutdown or an update's replacement has begun.
 		closed bool
 		// withTimeout privately injects the accepted-operation deadline; nil uses context.WithTimeout.
 		withTimeout func(context.Context, time.Duration) (context.Context, context.CancelFunc)
