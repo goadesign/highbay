@@ -50,6 +50,7 @@ interface ProposalViewProps {
   questionsToAnswer: ReadonlySet<string>;
   deferred: boolean;
   original: React.ReactNode;
+  feedback?: React.ReactNode;
   architectWork?: React.ReactNode;
   architectSummary?: React.ReactNode;
   updateNotice?: React.ReactNode;
@@ -194,7 +195,7 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
+  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
@@ -355,6 +356,8 @@ export function ProposalView({
     if (current === null) return undefined;
     return (
       <RowRequest
+        intent="request"
+        help="Agreement waits for a revised design or until you withdraw the request."
         words={current.words}
         saving={sendingNote}
         disabled={disabled}
@@ -722,6 +725,7 @@ export function ProposalView({
   const decision = <>
     {revision.revision_note === undefined ? null : <p className="proposal-revision-note">{revision.revision_note}</p>}
     {agreementBlock}
+    {feedback}
   </>;
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
 
@@ -819,6 +823,7 @@ export function ProposalView({
             </section>
           ) : null}
           {agreementLeads ? decision : null}
+          {agreementLeads ? null : feedback}
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}

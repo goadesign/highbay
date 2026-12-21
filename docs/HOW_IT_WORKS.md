@@ -314,8 +314,14 @@ agreement, use **View design checks** beside **Agree and build** to see why.
 When the proposal changes an unfinished flow, the agreement action links to
 that flow so you can see what Highbay will skip when it generates tests.
 The proposal groups examples from those flows under **Excluded from generated
-tests**. Use **Change what happens** to ask the Architect to finish the flow,
-or leave it unfinished when you agree to the proposal.
+tests**. Use **Request a change** to ask the Architect to finish the flow, or
+leave it unfinished when you agree to the proposal.
+
+From the proposal or its Walk, **Ask the Architect** sends a question linked
+to the design you are reading. Replies to that question appear with it.
+**Request a change** saves your words and the part of the proposal you chose.
+Agreement waits for a revised proposal or until you withdraw the request in
+**History**.
 
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.

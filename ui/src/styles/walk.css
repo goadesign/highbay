@@ -218,27 +218,6 @@
   font: 550 11.5px/1.3 var(--font);
 }
 
-.walk-note {
-  display: grid;
-  gap: 8px;
-  inline-size: 100%;
-  max-inline-size: 620px;
-  padding: 12px 15px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.walk-note label {
-  display: grid;
-  gap: 4px;
-  font: 600 14.5px/1.35 var(--font);
-}
-.walk-note label small {
-  font-weight: 450;
-  color: var(--muted);
-}
-
 .walk-flow-nav {
   padding-block-start: var(--s3);
   display: flex;

@@ -1734,6 +1734,13 @@ export interface SubmitBriefRequestBody {
   submission_key: string;
 }
 
+export interface SubmitDesignChangeRequestRequestBody {
+  idempotency_key: string;
+  request_revision: string;
+  subject: DesignChangeSubject;
+  text: string;
+}
+
 export interface SubmitDesignUpdateRequestBody {
   base: DesignTextOrigin;
   idempotency_key: string;
@@ -2519,6 +2526,8 @@ export type WriteBaselineLayoutRequest = Record<string, never>;
 
 export type SubmitDesignUpdateRequest = SubmitDesignUpdateRequestBody & { "change_id": string };
 
+export type SubmitDesignChangeRequestRequest = SubmitDesignChangeRequestRequestBody & { "change_id": string };
+
 export type OpenDesignDocumentRequest = OpenDesignDocumentRequestBody & { "change_id": string };
 
 export interface CancelDesignUpdateRequest {
@@ -2650,6 +2659,7 @@ export interface Operations {
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
   submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
+  submit_design_change_request: { request: SubmitDesignChangeRequestRequest; result: DesignUpdate; failure: ServerError };
   open_design_document: { request: OpenDesignDocumentRequest; result: EditableDesignDocument; failure: ServerError };
   cancel_design_update: { request: CancelDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
@@ -3087,6 +3097,11 @@ function encodeSubmitDesignUpdate(request: SubmitDesignUpdateRequest): EncodedRe
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates", body: JSON.stringify(payload) };
 }
 
+function encodeSubmitDesignChangeRequest(request: SubmitDesignChangeRequestRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-change-requests", body: JSON.stringify(payload) };
+}
+
 function encodeOpenDesignDocument(request: OpenDesignDocumentRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-document/open", body: JSON.stringify(payload) };
@@ -3502,6 +3517,10 @@ function decodeSubmitDesignUpdateFailure(_status: number, value: unknown): value
   return isServerError(value);
 }
 
+function decodeSubmitDesignChangeRequestFailure(_status: number, value: unknown): value is Operations["submit_design_change_request"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeOpenDesignDocumentFailure(_status: number, value: unknown): value is Operations["open_design_document"]["failure"] {
   return isServerError(value);
 }
@@ -3661,6 +3680,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
   submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
+  submit_design_change_request: { method: "POST", success: 202, encode: encodeSubmitDesignChangeRequest, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignChangeRequestFailure },
   open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
   cancel_design_update: { method: "POST", success: 200, encode: encodeCancelDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeCancelDesignUpdateFailure },
   resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeResolveDesignUpdateFailure },
@@ -13449,6 +13469,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "submission_key": {
         "type": "string",
         "format": "uuid"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SubmitDesignChangeRequestRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "subject",
+      "text",
+      "idempotency_key"
+    ],
+    "properties": {
+      "idempotency_key": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "subject": {
+        "$ref": "#/$defs/DesignChangeSubject"
+      },
+      "text": {
+        "type": "string"
       }
     },
     "additionalProperties": false

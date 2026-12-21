@@ -18,10 +18,18 @@ import (
 
 // TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
 // alternate branch through the real proposal and snapshot handlers. It keeps
-// the original branch when a revision arrives during reading or correction.
+// the original branch when a revision arrives during reading or while the
+// person writes a question.
 func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
+	team.send = func(_ context.Context, input *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+		post := fixtureTeamMessage(input.Text)
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		team.conversation.Messages = []*genhighbay.TeamMessage{post}
+		return post, nil
+	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	guide := asCaller(pageOwner, CallerGuide)
 	evaluation := baseStudioSystemEval()
@@ -67,6 +75,14 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
+	ps.act("answer-walk", func() {
+		reply := fixtureTeamMessage("The incident owner can renew the approval.")
+		reply.ID, reply.Seq, reply.SentAtMs = fixtureTeamChannel+":2", 2, 2
+		reply.Sender, reply.SenderRole, reply.ReplyTo = "architect", "guide", new(1)
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		team.conversation.Messages = append([]*genhighbay.TeamMessage{team.conversation.Messages[0]}, reply)
+	})
 	ps.act("revise-walk", func() {
 		nextEvaluation, nextFlow := *evaluation, *flow
 		nextFlow.Title = "Review the current deployment"
@@ -128,29 +144,32 @@ const updates = "GET /change-updates";
 await control(origin, "hold", { key: updates });
 const reopened = await openPage(origin, { search, storage });
 await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
-const correct = await until(() => reopened.$$("main button").find((entry) => entry.textContent === "Change what happens"),
-  "the saved branch did not offer a correction");
-correct.click();
-const textarea = await until(() => reopened.$(".walk-note textarea"), "the branch correction did not open");
+const ask = await until(() => reopened.$$("main button").find((entry) => entry.textContent === "Ask the Architect"),
+  "the saved branch did not offer a question");
+ask.click();
+const textarea = await until(() => reopened.$(".proposal-feedback textarea"), "the branch question did not open");
 const words = "Show who may renew this approval.\n".repeat(100).slice(0, 3000);
 reopened.type(textarea, words);
-expect(reopened.text(".walk-note small").includes(input.subject), "the correction did not show the selected branch subject");
+expect(reopened.text(".proposal-feedback .row-request-help").includes(input.subject), "the question did not show the selected branch subject");
 await control(origin, "wait-held", { key: updates });
 await control(origin, "act", { key: "revise-walk" });
-const send = reopened.$(".walk-note button[type=submit]");
+const send = reopened.$(".proposal-feedback button[type=submit]");
 expect(!send.disabled, "the stale browser already saw the newer proposal");
 send.click();
-await until(() => reopened.text("#highbay-workspace-status") === "Correction sent to the Architect.", "the stale correction was not sent");
+await until(() => reopened.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question on the original revision was not sent");
 const posted = reopened.sent("POST", "/team/messages");
 expect(posted.length === 1 && posted[0].body.to === "guide" && posted[0].body.text === words,
-  "the correction did not send the exact person's words once to the Architect");
+  "the question did not send the exact person's words once to the Architect");
 const note = posted[0].body.context;
 expect(note.type === "design_note" && note.value.quotation === input.subject,
-  "the correction lost the original branch subject after another proposal was saved");
+  "the question lost the original branch subject after another proposal was saved");
 const reference = new reopened.win.URL(note.value.reference.slice("Design in view: ".length), origin).searchParams;
 expect(reference.get("revision") === input.revision && reference.get("version") === "saved" &&
   reference.get("branch") === query.get("branch") && reference.get("flow") === query.get("flow"),
-  "the correction did not keep the reviewed revision and exact branch");
+  "the question did not keep the reviewed revision and exact branch");
+expect(reopened.sent("POST", "/changes/" + input.change + "/design-change-requests").length === 0,
+  "asking a question submitted a change request");
+await control(origin, "act", { key: "answer-walk" });
 await control(origin, "release", { key: updates });
 const savedAddress = new reopened.win.URLSearchParams(search);
 savedAddress.set("version", "saved");
@@ -165,15 +184,22 @@ expect(scrollRoot.scrollTop === 238, "Back did not restore the earlier branch sc
 expect(page.text("main").includes("Ask for another approval") && page.text("main").includes("Go to latest") &&
   !page.$("main [data-primary-action]"), "Back did not reopen the read-only earlier Walk");
 page.close();
-const earlier = await openPage(origin, { search: "?" + savedAddress, storage });
+const questionStorage = reopened.win.localStorage;
+reopened.close();
+const earlier = await openPage(origin, { search: "?" + reference.toString(), storage: questionStorage });
 await until(() => earlier.text("main").includes("Ask for another approval"), "the earlier link did not keep its branch");
 expect(earlier.text("main").includes("Go to latest") && !earlier.$("main [data-primary-action]"),
   "an earlier Walk must remain read-only");
 const savedBoundary = earlier.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
 expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === input.revision,
   "System boundary on an earlier Walk must keep the saved revision");
+await until(() => earlier.text(".proposal-feedback").includes("The incident owner can renew the approval."),
+  "reopening the exact branch lost the Architect's reply");
+expect(earlier.text(".proposal-feedback").includes("Show who may renew this approval."),
+  "the reply was shown without the original question");
+expect(!earlier.$$(".proposal-feedback button").some((entry) => entry.textContent === "Request a change"),
+  "the earlier proposal let the reader submit a change to that revision");
 earlier.close();
-reopened.close();
 const live = await openPage(origin, { search, storage });
 await until(() => live.text("main").includes("Review the current deployment"), "ordinary Walk navigation did not follow the latest proposal");
 const liveAddress = new live.win.URLSearchParams(live.win.location.search);

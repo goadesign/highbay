@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -127,7 +128,7 @@ expect(completed.textContent.includes("The canary rolls back.") && !completed.te
 const unfinished = page.$('section[aria-label="Excluded from generated tests"]');
 expect(unfinished?.textContent.includes("midnight") && !unfinished.textContent.includes("Archive the incident report"),
   "the excluded cases did not distinguish changed and unchanged flows");
-const correction = (section) => Array.from(section.querySelectorAll('button')).find((button) => button.textContent === "Change what happens");
+const correction = (section) => Array.from(section.querySelectorAll('button')).find((button) => button.textContent === "Request a change");
 const draftBox = (section) => section.querySelector('.row-request-slot textarea');
 const finishedWords = "Record the standby region before rollback.";
 const unfinishedWords = "Page the secondary responder if the primary is unavailable.";
@@ -165,7 +166,7 @@ showExcluded().click();
 await until(() => showExcluded().getAttribute('aria-expanded') === "true", "Walk did not show the other unfinished flow");
 expect(page.$('.proposal-agreement-coverage a[href*="flow=escalate_page"]') !== null &&
   page.$('.proposal-agreement-coverage a[href*="flow=notify_on_call"]') === null, "Walk linked back to the example already on screen");
-expect(page.$$('main button').some((button) => button.textContent === "Change what happens"), "the example lost its correction action");
+expect(page.$('.proposal-feedback textarea')?.value === unfinishedWords, "the Walk example lost its open change request draft");
 page.win.history.back();
 await until(() => page.$('section[aria-label="Excluded from generated tests"]'), "Back did not return to the proposal");
 const returned = page.$('section[aria-label="Excluded from generated tests"]');
@@ -190,7 +191,37 @@ expect(inspected.text('.fl-detail').includes("Highbay won’t generate a test fo
 expect(!inspected.$('.proposal-agreement'), "reading an older flow recreated the current agreement action");
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading test coverage agreed to the proposal");
 expect(page.sent("POST", "/team/messages").length === 0, "navigation sent an unsent correction draft");
+const requestWords = "Show who owns the day shift rollback.\nKeep the original alert.";
+const walkDayShift = () => page.$('section[aria-label="Cases to check"] a[href*="example=day_shift"]');
+walkDayShift().click();
+await until(() => page.text('.walk-case').includes("The day shift sees the rollback."), "the day shift did not reopen");
+page.$$('.proposal-feedback button').find((button) => button.textContent === "Request a change").click();
+const requestBox = await until(() => page.$('.proposal-feedback textarea'), "the change request editor did not open");
+expect(page.text('.proposal-feedback').includes("Agreement waits"), "the editor did not explain the effect on Agreement");
+page.type(requestBox, requestWords);
+page.$('.proposal-feedback button[type=submit]').click();
+await until(() => page.text('#highbay-workspace-status') === "Change request sent to the Architect.",
+  "the project did not accept the change request");
+const submitted = page.sent("POST", "/changes/" + input.change + "/design-change-requests");
+expect(submitted.length === 1 && submitted[0].body.text === requestWords &&
+  submitted[0].body.request_revision === input.revision && submitted[0].body.subject.target.kind === "example" &&
+  submitted[0].body.subject.target.example_key === "day_shift",
+  "the change request did not carry the exact revision, example and words");
+expect(page.sent("POST", "/team/messages").length === 0, "the change request also posted a chat message");
+await until(() => page.text('.proposal-agreement').includes("Available when the Architect finishes your design update."),
+  "Agreement did not show the accepted request's hold");
 inspected.close();
 page.close();
 `)
+	saved, err := cp.GetChange(asCaller(pageOwner, CallerUser), &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.NotNil(t, saved.DesignUpdates)
+	require.Len(t, saved.DesignUpdates.Items, 1)
+	request, ok := saved.DesignUpdates.Items[0].Input.AsChangeRequest()
+	require.True(t, ok)
+	target, ok := request.Subject.Target.AsExample()
+	require.True(t, ok)
+	assert.Equal(t, finished.Key, target.FlowKey)
+	assert.Equal(t, "day_shift", target.ExampleKey)
+	assert.Equal(t, "Show who owns the day shift rollback.\nKeep the original alert.", request.Text)
 }

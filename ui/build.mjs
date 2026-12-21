@@ -94,6 +94,7 @@ const PAGE_OPERATIONS = [
   "highbay#save_diagram_layout",
   "highbay#write_baseline_layout",
   "highbay#submit_design_update",
+  "highbay#submit_design_change_request",
   "highbay#open_design_document",
   "highbay#cancel_design_update",
   "highbay#resolve_design_update",

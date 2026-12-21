@@ -178,7 +178,7 @@ function openWorkspace(
     canAct,
     readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
-    openChannel: () => agents.openChannel(),
+    agents,
     getMergedDesign: () => currentDesign.state.snapshot,
     setMergedDesign: (next) => { currentDesign.state.snapshot = next; },
   });
@@ -273,7 +273,7 @@ function openWorkspace(
       currentDesign.observe(latest.current_design_source);
       if (workspace === null) { workspace = latest; render(); }
     }
-    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return false;
+    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, current)) return false;
 
     const openBuild = latest.open_build;
     const showsBuild = showsOpenBuild(current, openBuild);

@@ -9,6 +9,8 @@ import {
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
+import type { WorkspaceAddress } from "./domain/journey";
+import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
   isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
@@ -580,7 +582,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function refreshConversationIfNeeded(
-    team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal,
+    team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal, current?: WorkspaceAddress,
   ): Promise<boolean> {
     // Restore replies from the authenticated workspace even when the panel is closed.
     activityDrafts.restorePersonReplies(team);
@@ -593,7 +595,8 @@ export function createAgentsController(host: AgentsControllerHost) {
       return !team.recent_messages.some((item) => teamMessageRefMatches(item, ref)) &&
         !state.conversation?.messages.some((item) => teamMessageRefMatches(item, ref));
     });
-    if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage) return true;
+    const readingProposalQuestions = current?.kind === "change" && !current.discover && hasProposalQuestions(host.draftScope, team, current.id);
+    if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
       observed !== undefined && observed === state.readConversationVersion) {
       return true;
@@ -901,6 +904,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     hasUnsavedDraft,
     agentDraftWords,
     mergedMessages,
+    rememberAcceptedMessage,
     deliveryTracker,
     setNeedsYouOpen,
     hideArrivalToast,
