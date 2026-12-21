@@ -750,8 +750,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ?? placement.service_key,
       })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
-      prominent: target !== undefined || walk?.kind === "scope" ||
-        (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
       disabled: proposalDisabled || waitingForProposals,
       pending: proposalPending,
       blocker: currentDesign && updateBlocker !== undefined

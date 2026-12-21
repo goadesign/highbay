@@ -4923,7 +4923,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .proposal-decision {
     display: grid;
     gap: var(--s3);
-    padding: 20px var(--design-tab-inset) 0;
   }
   .proposal-decision .proposal-agreement-note {
     max-inline-size: 68ch;
@@ -126167,6 +126166,7 @@ qualifiers,
 isCorrectionOpen,
 onToggleCorrection,
 renderCorrectionBox,
+decision,
 metadata,
 boundary,
 architectWork,
@@ -126196,6 +126196,7 @@ minRatio: 0.34,
 maxRatio: 0.72,
 label: "Resize design overview and architecture panes",
 primary: /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-ready-main", children: [
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "proposal-decision", children: decision }),
 caseSections.filter((section2) => section2.flows.length > 0).map((section2) => /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "proposal-section", "aria-label": section2.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-section-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h2", { children: section2.title }),
@@ -127156,10 +127157,10 @@ designUpdatesAction
 if (readyToWalk && savedReceipt === null && stagedQuestion === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !0, proposalReadingKey: readingKey, children: [
 studioHeader,
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "proposal-decision", children: decision }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalPreview,
 {
+decision,
 snapshot,
 flows: walkFlows,
 questionsToAnswer,
@@ -134028,7 +134029,6 @@ newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
 })),
 state: currentDesign ? design.snapshot.agreement?.state : void 0,
-prominent: target !== void 0 || walk?.kind === "scope" || walk === void 0 && (walkFlows.length === 0 || design.snapshot.compared_with !== "none"),
 disabled: proposalDisabled || waitingForProposals,
 pending: proposalPending,
 blocker: currentDesign && updateBlocker !== void 0 ? { message: "Available when the Architect finishes your design update." } : void 0,

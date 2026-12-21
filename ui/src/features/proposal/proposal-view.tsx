@@ -753,8 +753,8 @@ export function ProposalView({
     return (
       <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
         {studioHeader}
-        <div className="proposal-decision">{decision}</div>
         <ProposalPreview
+          decision={decision}
           snapshot={snapshot}
           flows={walkFlows}
           questionsToAnswer={questionsToAnswer}

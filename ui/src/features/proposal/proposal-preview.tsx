@@ -1,6 +1,5 @@
-// The walk-ready proposal overview shows cases and flow rows beside
-// the architecture diagram, or beside the open reading detail in the
-// secondary pane.
+// The walk-ready proposal shows the decision and cases beside Architecture
+// or the reading detail the person opened.
 import React, { useState } from "react";
 import {
   Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, PillSwitch, returningProposalLink, SplitPane, WorkspaceLink,
@@ -15,8 +14,9 @@ import type { StudioFlow, StudioSnapshot } from "../../types";
 export function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, walkAddress, readingKey, designAddress, onNavigate,
   qualifiers, isCorrectionOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, boundary, architectWork, detailPane,
+  decision, metadata, boundary, architectWork, detailPane,
 }: {
+  decision: React.ReactNode;
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
   questionsToAnswer: ReadonlySet<string>;
@@ -71,6 +71,7 @@ export function ProposalPreview({
         label="Resize design overview and architecture panes"
         primary={
           <div className="walk-ready-main">
+          <div className="proposal-decision">{decision}</div>
         {caseSections.filter((section) => section.flows.length > 0).map((section) => (
           <section key={section.title} className="proposal-section" aria-label={section.title}>
             <div className="walk-section-head">

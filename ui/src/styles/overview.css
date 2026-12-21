@@ -27,7 +27,6 @@
 .proposal-decision {
   display: grid;
   gap: var(--s3);
-  padding: 20px var(--design-tab-inset) 0;
 }
 
 .proposal-decision .proposal-agreement-note {

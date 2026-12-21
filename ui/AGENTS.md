@@ -272,7 +272,9 @@ To review the real UI interactively without LLMs or Docker, run:
 | `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
 | `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
-| `returningProposalLink` | Recover the case link the reader opened from Design when they go Back, so the exact case is selected before restoring focus and scroll. |
+
+When Back reopens Design, `returningProposalLink` identifies the case the
+reader left. Select that case before restoring its focus and scroll position.
 
 A `DetailPane` with a reading footer keeps Close at the end of the footer
 while the evidence scrolls. The start holds Back to the immediate parent or a
