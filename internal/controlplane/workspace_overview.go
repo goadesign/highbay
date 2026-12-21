@@ -387,6 +387,7 @@ func (c *ControlPlane) appendProposalRequests(
 	}
 	if workflow != nil {
 		refreshState, diagnostics := effectiveWorkflowRefreshState(workflow, revision.designCommit != "", "", nil)
+		revision.evaluation.workflow = workflow
 		c.mu.RLock()
 		baseline, err := c.studioAgreementBaseline(ctx, record, revision, record.proposed != nil)
 		c.mu.RUnlock()
@@ -397,10 +398,7 @@ func (c *ControlPlane) appendProposalRequests(
 		if err != nil {
 			return err
 		}
-		affected := affectedAgreementServices(
-			baseline.state, workflow.Services.Keys(), workflow.Services.NewServiceCode, serviceChanges,
-		)
-		diagnostics = studioPersonDiagnostics(diagnostics, affected, uniqueUnfinishedFlowKeys(workflow.Flows))
+		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline.workflow, serviceChanges,
 			refreshState, diagnostics, revision.skepticStatus, nil,

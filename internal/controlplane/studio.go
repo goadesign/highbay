@@ -368,7 +368,7 @@ func (c *ControlPlane) SubmitDesignReview(
 		))
 	}
 	reviewedTargets, known := record.revisionTargets[p.ReviewedRevision]
-	if current && (latest.systemEval == nil || isCompleteStudioDraft(latest.systemEval)) {
+	if current && (latest.systemEval == nil || latest.reviewableForSkeptic()) {
 		reviewedTargets, known = allTargetFingerprints(latest.systemEval), true
 	}
 	if !known {
@@ -646,26 +646,6 @@ func applyRevisionStudioTransitions(
 		next.pendingOptionChecks = nil
 	}
 	next.systemEval = withOptionMismatchDiagnostics(next.systemEval, optionDiagnostics)
-
-	basisChanged := prior.card != nil && next.card != nil &&
-		!slices.Equal(changeRevisions(prior.card.BasedOn), changeRevisions(next.card.BasedOn))
-	switch {
-	case !isCompleteStudioDraft(next.systemEval):
-		next.skepticStatus = skepticStatusDidNotRun
-	case prior.skepticStatus == "" || !isCompleteStudioDraft(prior.systemEval) ||
-		refreshed && (basisChanged || skepticTriggerChanged(prior.systemEval, next.systemEval) ||
-			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
-				slices.ContainsFunc(next.skepticFindings, openDefect))):
-		next.skepticStatus = skepticStatusPending
-		next.skepticPass = savedSkepticPass{DraftSeq: next.draftSeq}
-	default:
-		next.skepticStatus = prior.skepticStatus
-		next.skepticPass = prior.skepticPass
-	}
-	if next.card != nil && next.skepticStatus != "" {
-		s := next.skepticStatus
-		next.card.SkepticStatus = &s
-	}
 }
 
 // studioCardVersionDigest hashes the Studio-specific fields of record for

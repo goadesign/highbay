@@ -676,13 +676,17 @@ or target key when known, and a plain-English fix:
 
 `refresh_story` and `get_story_refresh` keep `missing_service_doc` in the
 evaluation and omit it from the draft result. When `propose_change` or
-`revise_change` saves a fresh evaluation, the control plane keeps only the
-specification findings that apply under the
-[design document policy](POLICIES.md#agreeing-to-a-design). It uses
-the same baseline as Agreement. A new proposal compares with the design at
-the project commit the draft started from. An amendment normally compares
+`revise_change` saves a fresh evaluation, the control plane keeps every
+finding and applies the [design document policy](POLICIES.md#agreeing-to-a-design)
+to decide whether that revision can start Skeptic review. Agreement uses
+the same policy on its comparison. A new proposal compares with the design
+at the project commit the draft started from. An amendment normally compares
 with the agreed revision in force. When a baseline has authored design files
 that cannot be evaluated, the comparison uses the changed authored files.
+For a migration, the saved import review also identifies the services that
+need specifications. The original branch and reviewed commit must be
+checked out before Agreement counts those import repairs as work or accepts
+existing finished Flows as their evidence.
 
 The Architect uses the saved revision identifier returned by `propose_change`
 or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic

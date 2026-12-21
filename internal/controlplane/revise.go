@@ -427,10 +427,6 @@ func (c *ControlPlane) saveRevision(
 		if preparedBaseline != (preparedDesignCommit{}) {
 			next.baselineDesignCommit = preparedBaseline.commit
 		}
-		next.systemEval, err = c.scopeRevisionSpecifications(ctx, current, next, current.card.Status == StatusConfirmed)
-		if err != nil {
-			return storedChangeCard{}, fmt.Errorf("determine required service specifications: %w", err)
-		}
 		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{files: files, madeFrom: next.madeFrom}); err != nil {
 			return storedChangeCard{}, err
 		}
@@ -486,12 +482,6 @@ func (c *ControlPlane) saveRevision(
 	var revOrder []string
 	if next.systemEval != nil {
 		next.draftSeq = c.nextDraftSeqLocked()
-		if isCompleteStudioDraft(next.systemEval) {
-			if revTargets == nil {
-				revTargets = make(map[string]map[string]string, 1)
-			}
-			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
-		}
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	} else if len(current.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
@@ -507,6 +497,19 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	applyRevisionStudioTransitions(priorRev, &next, refreshed, appliedAnswers, optionDiagnostics)
+	if next.systemEval != nil {
+		reviewable, err := c.studioReviewable(ctx, current, next, current.card.Status == StatusConfirmed)
+		if err != nil {
+			return storedChangeCard{}, fmt.Errorf("determine required service specifications: %w", err)
+		}
+		applySkepticTransition(priorRev, &next, refreshed, reviewable)
+		if reviewable {
+			if revTargets == nil {
+				revTargets = make(map[string]map[string]string, 1)
+			}
+			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
+		}
+	}
 	if restoredAnswer != nil {
 		setRevisionDecision(&next, restoredAnswer, nil)
 	}

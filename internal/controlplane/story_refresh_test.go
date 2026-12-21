@@ -130,12 +130,18 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	})
 	require.NoError(t, err)
 	saved := loadMetadataRecord(t, cp, card.ChangeID)
-	assert.True(t, saved.evaluation.reviewable(saved.systemEval))
+	require.Len(t, saved.systemEval.Diagnostics, 1)
+	assert.True(t, isServiceSpecificationDiagnostic(saved.systemEval.Diagnostics[0]))
+	assert.Equal(t, "beta", derefStr(saved.systemEval.Diagnostics[0].TargetKey))
+	assert.False(t, saved.evaluation.reviewable(saved.systemEval), "the complete evaluation keeps the finding for Beta")
+	assert.True(t, saved.latest().reviewableForSkeptic(), "the proposal affects Alpha and can start review")
 	ready, err := cp.GetStudioSnapshot(guide, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, ready.Agreement)
+	assert.Equal(t, storyRefreshStateSucceeded, ready.RefreshState)
+	assert.Empty(t, ready.Diagnostics)
 	for _, blocker := range ready.Agreement.Blockers {
 		assert.NotEqual(t, "missing_specification", blocker.Kind)
 	}

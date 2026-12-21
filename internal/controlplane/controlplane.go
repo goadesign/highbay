@@ -1071,19 +1071,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		unlockLocks()
 		return nil, err
 	}
-	snapshot.systemEval, err = c.scopeRevisionSpecifications(ctx, storedChangeCard{}, storedRevision{
-		card:                 card,
-		designCommit:         design.commit,
-		systemEval:           snapshot.systemEval,
-		madeFrom:             snapshot.madeFrom,
-		baselineCommit:       baselineCommit,
-		baselineDesignCommit: baselineDesign.commit,
-		baselineEval:         baselineEval,
-	}, false)
-	if err != nil {
-		unlockLocks()
-		return nil, fmt.Errorf("determine required service specifications: %w", err)
-	}
 	if snapshot.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
 			unlockLocks()
@@ -1101,9 +1088,18 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, err
 	}
 	var skepticStatus string
+	var reviewable bool
 	if snapshot.systemEval != nil {
+		reviewable, err = c.studioReviewable(ctx, storedChangeCard{}, storedRevision{
+			card: card, designCommit: designCommit, systemEval: snapshot.systemEval, madeFrom: snapshot.madeFrom,
+			baselineCommit: baselineCommit, baselineDesignCommit: baselineDesignCommit, baselineEval: baselineEval,
+		}, false)
+		if err != nil {
+			unlockLocks()
+			return nil, fmt.Errorf("determine required service specifications: %w", err)
+		}
 		skepticStatus = skepticStatusDidNotRun
-		if isCompleteStudioDraft(snapshot.systemEval) {
+		if reviewable {
 			skepticStatus = skepticStatusPending
 		}
 		card.SkepticStatus = new(skepticStatus)
@@ -1124,11 +1120,9 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	var skepticPass savedSkepticPass
 	if snapshot.systemEval != nil {
 		draftSeq = c.nextDraftSeqLocked()
-		if skepticStatus == skepticStatusPending {
+		if reviewable {
 			skepticPass.DraftSeq = draftSeq
-			revTargets = map[string]map[string]string{
-				rev: allTargetFingerprints(snapshot.systemEval),
-			}
+			revTargets = map[string]map[string]string{rev: allTargetFingerprints(snapshot.systemEval)}
 		}
 		revOrder = []string{rev}
 	}

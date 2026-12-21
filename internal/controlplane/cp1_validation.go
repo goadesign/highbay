@@ -537,11 +537,12 @@ func (c *ControlPlane) confirm(
 	if blocker := record.agreedObligationBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
-	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
+	workflow, err := record.revisionWorkflow(base)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
-	workflow, err := record.revisionWorkflow(base)
+	base.evaluation.workflow = workflow
+	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}

@@ -3106,9 +3106,11 @@ A *system* is one repository, one Go module, that holds its services under
 together when the Architect refreshes the draft ([`refresh_story`](#refresh_story)),
 when a build starts or advances its base commit, and when
 [`get_studio_snapshot`](#get_studio_snapshot) returns the repository design's overview.
-A Change Card keeps the draft evaluation with specification requirements
-scoped to the saved proposal. The [Story language reference](../story/README.md)
-defines the Story and Pulse functions.
+A Change Card keeps the complete draft evaluation. Agreement shows the
+specification findings that apply to the proposal's comparison. A migration
+proposal also requires specifications for the services in its saved import
+review, even when the checkout is on another branch. The
+[Story language reference](../story/README.md) defines the Story and Pulse functions.
 
 Each Studio method exposure has its own key, so a caller can open the HTTP,
 gRPC, or MCP contract for a method with the same name on several transports.

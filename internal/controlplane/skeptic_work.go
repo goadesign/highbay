@@ -190,7 +190,7 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 			continue
 		}
 		latest := rec.latest()
-		if !latest.evaluation.reviewable(latest.systemEval) {
+		if !latest.reviewableForSkeptic() {
 			continue
 		}
 		if latest.skepticStatus != skepticStatusPending && latest.skepticStatus != skepticStatusRunning {
