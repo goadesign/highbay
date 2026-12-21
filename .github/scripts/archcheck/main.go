@@ -319,7 +319,9 @@ func allowAssignmentMarkerCopy(rel, fn, field string, rhs ast.Expr) bool {
 }
 
 // checkManagedSessionWriters restricts the CLI lifecycle writes to commands
-// that own the project start lock and wait for the card store to be idle.
+// that own the project start lock and wait for the card store to be idle:
+// project stop, down, and the restart of a server whose build cannot switch,
+// which records only the ends the person agreed to.
 func checkManagedSessionWriters(rel string, fset *token.FileSet, file *ast.File, findings *[]error) {
 	for _, declaration := range file.Decls {
 		var name string
@@ -328,6 +330,7 @@ func checkManagedSessionWriters(rel string, fset *token.FileSet, file *ast.File,
 		}
 		projectStop := rel == "cmd/highbay/project_stop.go" && name == "stopProjectAgents"
 		downCleanup := rel == "cmd/highbay/down.go" && name == "cleanStoppedProjectTerminals"
+		earlierRestart := rel == "cmd/highbay/project_upgrade.go" && name == "recordApprovedEnds"
 		ast.Inspect(declaration, func(node ast.Node) bool {
 			selector, ok := node.(*ast.SelectorExpr)
 			if !ok {
@@ -335,7 +338,7 @@ func checkManagedSessionWriters(rel string, fset *token.FileSet, file *ast.File,
 			}
 			switch selector.Sel.Name {
 			case "RecordStoppedManagedTerminals":
-				if projectStop || downCleanup {
+				if projectStop || downCleanup || earlierRestart {
 					return true
 				}
 			case "ReleaseUnavailableManagedBindings":
@@ -345,7 +348,7 @@ func checkManagedSessionWriters(rel string, fset *token.FileSet, file *ast.File,
 			default:
 				return true
 			}
-			*findings = append(*findings, fmt.Errorf("%s: only project stop and down may record CLI-managed terminal ends",
+			*findings = append(*findings, fmt.Errorf("%s: only project stop, down and an earlier server's restart may record CLI-managed terminal ends",
 				fset.Position(selector.Pos())))
 			return true
 		})
