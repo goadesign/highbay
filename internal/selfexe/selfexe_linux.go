@@ -27,7 +27,8 @@ type (
 		// processes the Image starts learn from installedVariable.
 		installed string
 		// file is an unlinked regular file opened read-only and close-on-exec.
-		// A child reaches it through /proc/self/fd until exec opens it.
+		// Become runs it through this process's descriptor, and a command
+		// through the descriptor Command passes it at.
 		file *os.File
 	}
 )
@@ -39,6 +40,9 @@ const (
 	// changes, so the installed path travels beside it. Only an Image sets
 	// the variable, and Adopt removes it, so no other program sees it.
 	installedVariable = "HIGHBAY_INSTALLED_PATH"
+	// childImagePath names, in a process Command starts, the Image's file:
+	// Command passes it as the only extra descriptor, which Go numbers 3.
+	childImagePath = "/proc/self/fd/3"
 )
 
 var (
@@ -144,12 +148,16 @@ func Bind(dir, installed string, file *os.File) (*Image, error) {
 
 // Command returns a command that runs args with the Image's file, in env,
 // which must hold the command's whole environment, plus the variable that
-// names the installed path. The command finds the file at its descriptor in
-// this process, which the child holds until its exec opens the file. Add no
-// ExtraFiles to it, which could take that descriptor's number, and keep the
-// Image open until the command started.
+// names the installed path. The child receives the file as its only extra
+// descriptor, number 3, and its exec opens the file there: Go places only the
+// descriptors a command passes, and may reuse the number of any other one
+// while it arranges the child's descriptors. The started program keeps that
+// read-only descriptor open, and so does anything it starts, so use Command
+// only for a program that starts nothing, as the version probe does. Leave
+// its ExtraFiles as they are, and keep the Image open until the command started.
 func (i *Image) Command(ctx context.Context, env []string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, i.program(), args...)
+	cmd := exec.CommandContext(ctx, childImagePath, args...)
+	cmd.ExtraFiles = []*os.File{i.file}
 	cmd.Env = withVariable(env, installedVariable, i.installed)
 	return cmd
 }
@@ -175,7 +183,8 @@ func (i *Image) Close() error {
 	return nil
 }
 
-// program names the Image's file through this process's descriptor.
+// program names the Image's file through this process's descriptor, where
+// Become runs it and Digest reads it.
 func (i *Image) program() string {
 	return descriptorPath(i.file)
 }
