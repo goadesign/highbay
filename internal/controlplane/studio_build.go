@@ -11,7 +11,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -161,98 +160,6 @@ func studioGoPackageName(serviceKey string, depsGen []byte) string {
 		return "service"
 	}
 	return b.String()
-}
-
-// commitStagedModuleTree replaces the selected module in baseCommit with the
-// staged files and creates a child commit using a private Git index. Git's
-// prefix ends in a slash or is empty at the root. The real index and working
-// tree stay untouched.
-func commitStagedModuleTree(
-	ctx context.Context,
-	repo, prefix, baseCommit, stageModuleDir, indexPath, message string,
-) (string, error) {
-	if _, err := runGitWithIndex(ctx, repo, indexPath, nil, "read-tree", baseCommit); err != nil {
-		return "", err
-	}
-	lsOut, err := runGitWithIndex(ctx, repo, indexPath, nil, "ls-files", "-z")
-	if err != nil {
-		return "", err
-	}
-	existing := make(map[string]bool)
-	for _, entry := range strings.Split(strings.TrimSuffix(lsOut, "\x00"), "\x00") {
-		if entry == "" {
-			continue
-		}
-		if strings.HasPrefix(entry, prefix) {
-			existing[entry] = true
-		}
-	}
-
-	present := make(map[string]bool)
-	walkErr := filepath.WalkDir(stageModuleDir, func(full string, d fs.DirEntry, wErr error) error {
-		if wErr != nil {
-			return wErr
-		}
-		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".highbay") || d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, rErr := filepath.Rel(stageModuleDir, full)
-		if rErr != nil {
-			return rErr
-		}
-		repoRel := prefix + filepath.ToSlash(rel)
-		switch {
-		case d.Type()&fs.ModeSymlink != 0:
-			target, lErr := os.Readlink(full)
-			if lErr != nil {
-				return lErr
-			}
-			present[repoRel] = true
-			blob, hErr := runGitWithIndex(ctx, repo, indexPath, []byte(target), "hash-object", "-w", "--stdin")
-			if hErr != nil {
-				return hErr
-			}
-			_, uErr := runGitWithIndex(ctx, repo, indexPath, nil, "update-index", "--add", "--cacheinfo", "120000,"+blob+","+repoRel)
-			return uErr
-		case d.Type().IsRegular():
-			info, iErr := d.Info()
-			if iErr != nil {
-				return iErr
-			}
-			mode := "100644"
-			if info.Mode()&0o111 != 0 {
-				mode = "100755"
-			}
-			present[repoRel] = true
-			blob, hErr := runGitWithIndex(ctx, repo, indexPath, nil, "hash-object", "-w", "--no-filters", "--", full)
-			if hErr != nil {
-				return hErr
-			}
-			_, uErr := runGitWithIndex(ctx, repo, indexPath, nil, "update-index", "--add", "--cacheinfo", mode+","+blob+","+repoRel)
-			return uErr
-		default:
-			return nil
-		}
-	})
-	if walkErr != nil {
-		return "", walkErr
-	}
-
-	for oldPath := range existing {
-		if !present[oldPath] {
-			if _, rmErr := runGitWithIndex(ctx, repo, indexPath, nil, "update-index", "--force-remove", "--", oldPath); rmErr != nil {
-				return "", rmErr
-			}
-		}
-	}
-	treeOID, err := runGitWithIndex(ctx, repo, indexPath, nil, "write-tree")
-	if err != nil {
-		return "", err
-	}
-	return runGitWithIndex(ctx, repo, indexPath, nil, "commit-tree", "--no-gpg-sign", treeOID, "-p", baseCommit, "-m", message)
 }
 
 // runGitWithIndex runs a git plumbing command against repo with an isolated GIT_INDEX_FILE.
