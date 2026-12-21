@@ -576,7 +576,8 @@ expect(choices.builder.yolo === undefined && choices.test_writer === undefined,
   "the build sent a permission or a role the person never changed");
 await until(() => build.status === 409, "the fixture did not refuse the build");
 try {
-  await until(() => page.text("main h1") === "The build could not start" && page.text("main").includes("Your agreement is saved."),
+  await until(() => page.$('main[data-view="proposal"]') && page.text("main").includes("Your agreement is saved.") &&
+    page.text("main").includes("Commit the project work before starting the build."),
     "a build refusal did not leave the saved early agreement available");
 } catch (error) {
   throw new Error(error.message + ". The page shows: " + page.text("main") + " Response: " + build.answer);
@@ -1372,6 +1373,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 		},
 		personQuestions: []*genhighbay.PersonQuestionRequest{{
 			QuestionID: "q-skeptic-1",
+			Context:    "The first deploy uses **two regions**.\n\nOn-call owns the rollback in both regions.",
 			Role:       "skeptic",
 			Handle:     "skeptic-1",
 			Subject:    &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
@@ -1387,6 +1389,15 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			ChorusStatus: "connected",
 			Messages:     messages,
 		},
+	}
+	nextSeq := len(messages) + 1
+	team.send = func(_ context.Context, p *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		message := fixtureTeamMessage(p.Text)
+		message.ID, message.Seq, message.ReplyTo = fmt.Sprintf("%s:%d", fixtureTeamChannel, nextSeq), nextSeq, p.ReplyTo
+		nextSeq++
+		return message, nil
 	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
 	guide := asCaller(pageOwner, CallerGuide)
@@ -1537,19 +1548,33 @@ expect(trayForReply.querySelector(".needs-you-tray-summary").textContent.include
 const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
 expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
 replyBtn.click();
-const replyComposer = await until(() => page.$(".workspace-channel textarea"),
-  "clicking Reply in Needs you tray did not open Project channel");
-await until(() => page.text(".channel-reply-draft").includes("Replying to Skeptic"),
-  "clicking Reply in Needs you tray did not pre-bind reply_to=3");
+const replyComposer = await until(() => page.$(".activity-panel-question textarea"),
+  "Needs you did not open the Skeptic's question in Activity");
+expect(page.win.document.activeElement === replyComposer.closest("[data-current-question]"),
+  "focus did not move to the start of the exact question");
+expect(page.$(".activity-panel-question .channel-body strong").textContent === "two regions",
+  "Activity did not show the complete saved Markdown context");
+expect(page.text(".activity-panel-question").includes("On-call owns the rollback in both regions."),
+  "Activity hid the second context paragraph");
+expect(page.$("#highbay-agents").dataset.tab === "activity", "Reply switched to Project channel");
 page.type(replyComposer, "Always require responder approval.");
+replyComposer.focus();
 replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Cmd+Enter did not submit the Skeptic reply");
 expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
   replyReq.body.text === "Always require responder approval.",
   "tray Reply did not preserve to:team and reply_to=3");
+await until(() => page.$("[data-activity-reply-sent]"), "submitting the reply did not show its receipt");
 
-// 4. Silent Dismiss inside Needs you tray calls POST /team/questions/q-skeptic-1/dismiss without posting to Chorus.
+// 4. Silent Dismiss preserves a draft when a question leaves the list.
 const messagesBeforeDismiss = page.sent("POST", "/team/messages").length;
+page.$("#highbay-needs-you-toggle").click();
+const nextReply = await until(() => page.$$('#highbay-needs-you-tray button').find(btn => btn.textContent.trim() === "Reply"),
+  "the unchanged fixture question was unavailable for a second draft");
+nextReply.click();
+const nextDraft = await until(() => page.$("[data-current-question] textarea"), "the reply field did not reopen");
+const unsentWords = "Keep the rollback window.\n\nNotify the responder before retrying.";
+page.type(nextDraft, unsentWords);
 page.$("#highbay-needs-you-toggle").click();
 const trayForDismiss = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not open for dismiss");
 const dismissBtn = trayForDismiss.querySelector('button[aria-label="Dismiss from Needs you"]');
@@ -1559,8 +1584,25 @@ await until(() => page.sent("POST", "/team/questions/q-skeptic-1/dismiss")[0],
   "clicking Dismiss did not call POST /team/questions/q-skeptic-1/dismiss");
 expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "silent Dismiss must never post a message to Chorus");
+const unsent = await until(() => page.$("[data-activity-unsent]"), "dismissing the question hid the unsent reply");
+expect(unsent.querySelector(".activity-panel-unsent-words")?.textContent === unsentWords,
+  "the closed question did not keep the exact unsent words");
+const reload = await openPage(origin, { search: page.win.location.search, storage: page.win.localStorage });
+await until(() => reload.$("#highbay-agents-toggle"), "the workspace did not reload");
+if (reload.$("#highbay-agents")?.dataset.state !== "open") reload.$("#highbay-agents-toggle").click();
+const restored = await until(() => reload.$("[data-activity-unsent]"), "Activity lost the draft after reloading without a selected role");
+expect(!reload.$(".activity-panel-selected") &&
+  restored.querySelector(".activity-panel-unsent-words")?.textContent === unsentWords,
+  "reloading chose a new destination or changed the draft words");
+Array.from(restored.querySelectorAll("button")).find(btn => btn.textContent.trim() === "Discard draft").click();
+await until(() => !reload.$("[data-activity-unsent]"), "the discarded reply still appears in Activity");
+expect(reload.sent("POST", "/team/messages").length === 0, "discarding an unsent reply posted to the team");
+reload.close();
 
 // Quick message restores the channel draft and lets the person cancel its reply.
+const channelTab = await until(() => page.$$('#highbay-agents [role="tab"]').find(el =>
+  el.textContent.trim() === "Project channel"), "Project channel tab was unavailable after answering");
+channelTab.dispatchEvent(new page.win.MouseEvent("mousedown", { button: 0, bubbles: true }));
 const replyAgain = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
   "the departed Builder reply action did not reappear");
 replyAgain.click();

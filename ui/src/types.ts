@@ -748,6 +748,7 @@ export interface OutsideServiceDesignPackages {
 
 export interface PersonQuestionRequest {
   asked_at: string;
+  context: string;
   handle: string;
   message: TeamMessageRef;
   question: string;
@@ -8352,6 +8353,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "handle",
       "subject",
       "question",
+      "context",
       "message",
       "asked_at"
     ],
@@ -8359,6 +8361,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "asked_at": {
         "type": "string",
         "format": "date-time"
+      },
+      "context": {
+        "type": "string"
       },
       "handle": {
         "type": "string"

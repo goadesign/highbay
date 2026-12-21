@@ -29962,7 +29962,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("eval_outcome")},
 		JSONType:    "string",
-		Description: "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
+		Description: "Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("snapshot_digest")},
@@ -30082,12 +30082,12 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+		Description: "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+		Description: "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
@@ -40445,7 +40445,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("eval_outcome")},
 		JSONType:    "string",
-		Description: "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
+		Description: "Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("snapshot_digest")},
@@ -40565,12 +40565,12 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
 		JSONType:    "array",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+		Description: "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+		Description: "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
@@ -72944,7 +72944,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "diagnostics":
 			if err := validateRefreshStoryResultRootDiagnosticsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+				typed[key], "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
 			); err != nil {
 				return err
 			}
@@ -72958,7 +72958,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "eval_outcome":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
+				typed[key], "Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.",
 			); err != nil {
 				return err
 			}

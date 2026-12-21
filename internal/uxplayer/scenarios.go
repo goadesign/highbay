@@ -410,7 +410,7 @@ func postArchitectQuestion(ctx context.Context, ws *workspace) error {
 		return fmt.Errorf("expected Architect question in Needs you")
 	}
 	ws.guideQuestion = result.Message.Seq
-	ws.run.summary = "Open Needs you, then reply to the Architect in Project channel."
+	ws.run.summary = "Open Needs you, then reply to the Architect in Activity."
 	return nil
 }
 

@@ -47002,6 +47002,10 @@ components:
                     description: When the agent asked the question.
                     example: "2005-03-02T06:49:27Z"
                     format: date-time
+                context:
+                    type: string
+                    description: The saved Markdown background shown with the question in the asking agent’s Activity. Empty when the agent provided none.
+                    example: Vel inventore vel.
                 handle:
                     type: string
                     description: Chorus handle that asked the question.
@@ -47036,6 +47040,7 @@ components:
             description: One open question an agent asked the project owner with ask_person. Highbay shows it in Needs you until the person answers, dismisses, or the asker withdraws it.
             example:
                 asked_at: "2005-03-02T06:49:27Z"
+                context: Vel inventore vel.
                 handle: Eum ipsam.
                 message:
                     channel: '#O'
@@ -47055,6 +47060,7 @@ components:
                 - handle
                 - subject
                 - question
+                - context
                 - message
                 - asked_at
         PersonQuestionSubject:
@@ -55806,7 +55812,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioDesignDiagnostic'
-                    description: Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.
+                    description: Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.
                     example:
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -55846,7 +55852,7 @@ components:
                     example: Dolor animi natus.
                 eval_outcome:
                     type: string
-                    description: 'System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.'
+                    description: Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.
                     example: succeeded
                     enum:
                         - succeeded

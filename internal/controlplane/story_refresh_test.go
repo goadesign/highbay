@@ -25,15 +25,56 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
+// TestStoryRefreshDefersSpecificationRequirements tests the unbound result
+// alongside the unchanged diagnostics the saved proposal will scope.
+func TestStoryRefreshDefersSpecificationRequirements(t *testing.T) {
+	t.Parallel()
+	spec := &genhighbay.StudioDesignDiagnostic{
+		Code: "missing_service_doc", TargetKey: new("orders"), Message: "Orders has no service specification.",
+	}
+	story := &genhighbay.StudioDesignDiagnostic{
+		Code: "unresolved_key", TargetKey: new("submit_order"), Message: "The Story refers to an unknown step.",
+	}
+
+	// A successful unbound refresh points the Architect to the saved revision
+	// for Agreement requirements. The original evidence remains available there.
+	eval := &designeval.SystemEvaluation{
+		Outcome: designeval.OutcomeSucceededWithDiagnostics, Diagnostics: []*genhighbay.StudioDesignDiagnostic{spec},
+	}
+	op := &storyRefreshOp{state: storyRefreshStateSucceeded, systemEval: eval, evalOutcome: eval.Outcome}
+	result := storyRefreshResultFromOp(op, t.TempDir())
+	assert.Empty(t, result.Diagnostics)
+	assert.Equal(t, new(designeval.OutcomeSucceeded), result.EvalOutcome)
+	assert.Contains(t, result.Message, "Open the saved revision")
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{spec}, eval.Diagnostics)
+
+	// Keep a real Story diagnostic visible both when evaluation completes
+	// and when that problem is the cause of a failed refresh.
+	eval.Diagnostics = append(eval.Diagnostics, story)
+	result = storyRefreshResultFromOp(op, t.TempDir())
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{story}, result.Diagnostics)
+	assert.Equal(t, new(designeval.OutcomeSucceededWithDiagnostics), result.EvalOutcome)
+
+	op.state, op.evalOutcome = storyRefreshStateFailed, designeval.OutcomeFailed
+	op.diagnostic = firstSystemFailure(eval)
+	result = storyRefreshResultFromOp(op, t.TempDir())
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{story}, result.Diagnostics)
+	assert.Equal(t, new(story.Message), result.Diagnostic)
+	assert.Equal(t, new(designeval.OutcomeFailed), result.EvalOutcome)
+}
+
 // TestStoryRefreshChecksCommittedServiceImports follows the Architect from
 // new service-design imports through correction in a later project commit.
 // One reaches a package that is not shared constants, the other a package of
 // another service, which Build would refuse after Agreement. A later syntax
 // error in a platform-specific file gives only the Architect its exact cause.
+// The committed sibling can still lack a specification when the proposal
+// changes only the service that owns the corrected imports.
 func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	t.Parallel()
 	repo := realTempDir(t)
 	files := studioTwoServiceModule(t)
+	delete(files, "docs/design/beta.md")
 	for _, key := range []string{"alpha", "beta"} {
 		files["services/"+key+"/service.go"] = "package " + key + "\nimport _ \"example.com/studiobuild/gen/" + key + "\"\n"
 	}
@@ -88,6 +129,22 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 		ChangeID: "read-status", StoryRefreshOpID: retried.OpID, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
+	saved := loadMetadataRecord(t, cp, card.ChangeID)
+	require.Len(t, saved.systemEval.Diagnostics, 1)
+	assert.True(t, isServiceSpecificationDiagnostic(saved.systemEval.Diagnostics[0]))
+	assert.Equal(t, "beta", derefStr(saved.systemEval.Diagnostics[0].TargetKey))
+	assert.False(t, saved.evaluation.reviewable(saved.systemEval), "the complete evaluation keeps the finding for Beta")
+	assert.True(t, saved.latest().reviewableForSkeptic(), "the proposal affects Alpha and can start review")
+	ready, err := cp.GetStudioSnapshot(guide, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, ready.Agreement)
+	assert.Equal(t, storyRefreshStateSucceeded, ready.RefreshState)
+	assert.Empty(t, ready.Diagnostics)
+	for _, blocker := range ready.Agreement.Blockers {
+		assert.NotEqual(t, "missing_specification", blocker.Kind)
+	}
 	const invalidSyntax = "rawSyntaxMarker"
 	writeWorkspaceFiles(t, repo, map[string]string{variant: "package status\nconst " + invalidSyntax + " = )\n"})
 	productionBuildGit(t, repo, "commit", "-m", "Break the platform variant", "--", variant)

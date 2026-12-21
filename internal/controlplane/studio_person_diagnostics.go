@@ -7,9 +7,66 @@
 package controlplane
 
 import (
+	"context"
+	"slices"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designeval/designdoc"
 )
+
+// studioReviewable determines whether the proposal can start a review at save.
+// It uses the same specification requirements as Agreement but keeps the raw
+// evaluation. Work reads publish only the review that was scheduled here.
+func (c *ControlPlane) studioReviewable(
+	ctx context.Context, record storedChangeCard, rev storedRevision, adopting bool,
+) (bool, error) {
+	if rev.evaluation.reviewable(rev.systemEval) {
+		return true, nil
+	}
+	workflow := agreementWorkflowOf(rev.systemEval)
+	if workflow == nil {
+		return false, nil
+	}
+	withoutSpecifications := slices.DeleteFunc(slices.Clone(workflow.Diagnostics), isServiceSpecificationDiagnostic)
+	if !studioEvaluationReviewable(workflow.Outcome, workflow.Flows, withoutSpecifications) {
+		return false, nil
+	}
+	baseline, err := c.studioComparisonBaseline(ctx, record, rev, adopting)
+	if err != nil {
+		return false, err
+	}
+	changes, err := c.authoredAgreementServiceChanges(ctx, baseline, rev, workflow)
+	if err != nil {
+		return false, err
+	}
+	diagnostics := agreementDesignDiagnostics(baseline, workflow, changes, workflow.Diagnostics)
+	return studioEvaluationReviewable(workflow.Outcome, workflow.Flows, diagnostics), nil
+}
+
+// agreementDesignDiagnostics selects the findings required by this comparison.
+// The evaluator's saved diagnostics remain available for any later scope.
+func agreementDesignDiagnostics(
+	baseline studioBaseline, workflow *evaluationWorkflow, changes []designeval.ServiceChange,
+	diagnostics []*genhighbay.StudioDesignDiagnostic,
+) []*genhighbay.StudioDesignDiagnostic {
+	if workflow == nil {
+		return diagnostics
+	}
+	affected := affectedAgreementServices(
+		baseline.state, workflow.Services.Keys(), workflow.Services.NewServiceCode, changes,
+	)
+	for _, service := range baseline.migration.services {
+		affected[service] = true
+	}
+	return studioPersonDiagnostics(diagnostics, affected, uniqueUnfinishedFlowKeys(workflow.Flows))
+}
+
+// isServiceSpecificationDiagnostic identifies a requirement for the saved
+// proposal's service specification or overview.
+func isServiceSpecificationDiagnostic(d *genhighbay.StudioDesignDiagnostic) bool {
+	return d != nil && d.Code == designdoc.CodeMissingServiceDoc
+}
 
 // studioPersonDiagnostics returns the diagnostics a person must act on for
 // one proposal. Documentation requirements are scoped to affected services
@@ -29,7 +86,7 @@ func studioPersonDiagnostics(
 			continue
 		}
 		switch diagnostic.Code {
-		case "missing_service_doc":
+		case designdoc.CodeMissingServiceDoc:
 			if studioDocDiagnosticApplies(diagnostic, affected) {
 				person = append(person, diagnostic)
 			}
@@ -60,26 +117,9 @@ func studioDocDiagnosticApplies(
 	return affected[target]
 }
 
-// affectedServiceKeys returns the service keys a proposal changes relative
-// to its baseline, following the baseline state fixed at construction: with
-// no committed design (a new project) every proposed service is affected;
-// with an evaluated or authored baseline exactly the changed services from
-// the comparison are affected, whatever their Flow state. The returned set
-// is never nil.
-func affectedServiceKeys(
-	baseline studioBaseline,
-	proposal *designeval.SystemEvaluation,
-	changes []designeval.ServiceChange,
-) map[string]bool {
-	var reserved []string
-	if proposal != nil {
-		reserved = proposal.NewServiceCode
-	}
-	return affectedAgreementServices(baseline.state, evaluatedServiceKeys(proposal), reserved, changes)
-}
-
-// affectedAgreementServices applies the same diagnostic scope to saved declaration
-// identities and live evaluation results.
+// affectedAgreementServices identifies the services changed by a proposal.
+// With no committed design every declared service counts as affected.
+// An authored baseline also needs specifications for reserved service keys.
 func affectedAgreementServices(
 	state studioBaselineState, services, reserved []string, changes []designeval.ServiceChange,
 ) map[string]bool {

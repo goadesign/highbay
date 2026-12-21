@@ -4368,6 +4368,9 @@ type PersonQuestionRequest struct {
 	// The exact question the agent asked, with none of its context: Needs you
 	// shows this text.
 	Question string
+	// The saved Markdown background shown with the question in the asking agent’s
+	// Activity. Empty when the agent provided none.
+	Context string
 	// Exact Project channel service post carrying the context and the question.
 	Message *TeamMessageRef
 	// When the agent asked the question.
@@ -6389,10 +6392,10 @@ type StoryRefresh struct {
 	OpID *string
 	// Current operation state: none, running, succeeded, or failed.
 	State string
-	// System evaluation outcome when state is succeeded or failed: succeeded when
-	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
-	// cross-layer diagnostics were reported in diagnostics, or failed when
-	// compilation failed.
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
 	EvalOutcome *string
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
@@ -6401,9 +6404,9 @@ type StoryRefresh struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummary
-	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors); empty
-	// when none exist.
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
 	Diagnostics []*StudioDesignDiagnostic
 	// Existing packages selected and locations reserved for new code, in service
 	// key order. Empty until the draft has resolved service locations.
@@ -18951,6 +18954,9 @@ type jsonPersonQuestionRequestTransport struct {
 	// The exact question the agent asked, with none of its context: Needs you
 	// shows this text.
 	Question *string `json:"question"`
+	// The saved Markdown background shown with the question in the asking agent’s
+	// Activity. Empty when the agent provided none.
+	Context *string `json:"context"`
 	// Exact Project channel service post carrying the context and the question.
 	Message *jsonTeamMessageRefTransport `json:"message"`
 	// When the agent asked the question.
@@ -18976,6 +18982,9 @@ func validatejsonPersonQuestionRequestTransport(value *jsonPersonQuestionRequest
 	}
 	if value.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -24483,10 +24492,10 @@ type jsonStoryRefreshTransport struct {
 	OpID *string `json:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State *string `json:"state"`
-	// System evaluation outcome when state is succeeded or failed: succeeded when
-	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
-	// cross-layer diagnostics were reported in diagnostics, or failed when
-	// compilation failed.
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
 	EvalOutcome *string `json:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
@@ -24495,9 +24504,9 @@ type jsonStoryRefreshTransport struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*jsonStorySummaryTransport `json:"stories"`
-	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors); empty
-	// when none exist.
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
 	Diagnostics []*jsonStudioDesignDiagnosticTransport `json:"diagnostics"`
 	// Existing packages selected and locations reserved for new code, in service
 	// key order. Empty until the draft has resolved service locations.
@@ -79839,6 +79848,7 @@ func EncodePersonQuestionRequest(in *PersonQuestionRequest) ([]byte, error) {
 			Handle:     &in.Handle,
 			ServiceKey: in.ServiceKey,
 			Question:   &in.Question,
+			Context:    &in.Context,
 			AskedAt:    &in.AskedAt,
 		}
 		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(in.Subject)
@@ -79877,6 +79887,7 @@ func ValidatePersonQuestionRequestValue(in *PersonQuestionRequest) error {
 			Handle:     &in.Handle,
 			ServiceKey: in.ServiceKey,
 			Question:   &in.Question,
+			Context:    &in.Context,
 			AskedAt:    &in.AskedAt,
 		}
 		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(in.Subject)
@@ -79919,6 +79930,7 @@ func DecodePersonQuestionRequest(data []byte) (out *PersonQuestionRequest, err e
 			Handle:     *body.Handle,
 			ServiceKey: body.ServiceKey,
 			Question:   *body.Question,
+			Context:    *body.Context,
 			AskedAt:    *body.AskedAt,
 		}
 		out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
@@ -116791,6 +116803,7 @@ func decodePersonQuestionRequestTransportToPersonQuestionRequest(v *jsonPersonQu
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
 		Question:   *v.Question,
+		Context:    *v.Context,
 		AskedAt:    *v.AskedAt,
 	}
 	res.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(v.Subject)
@@ -124506,6 +124519,7 @@ func encodePersonQuestionRequestToPersonQuestionRequestTransport(v *PersonQuesti
 		Handle:     &v.Handle,
 		ServiceKey: v.ServiceKey,
 		Question:   &v.Question,
+		Context:    &v.Context,
 		AskedAt:    &v.AskedAt,
 	}
 	res.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(v.Subject)
@@ -153978,6 +153992,13 @@ func validatePersonQuestionRequestJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
+		case "context":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The saved Markdown background shown with the question in the asking agent’s Activity. Empty when the agent provided none.",
+			); err != nil {
+				return err
+			}
 		case "handle":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -154030,6 +154051,7 @@ func validatePersonQuestionRequestJSONValue(path string, value any, description 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"asked_at",
+				"context",
 				"handle",
 				"message",
 				"question",
@@ -158325,7 +158347,7 @@ func validateStoryRefreshJSONValue(path string, value any, description string) e
 		case "diagnostics":
 			if err := validateStoryRefreshJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.",
+				typed[key], "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
 			); err != nil {
 				return err
 			}
@@ -158339,7 +158361,7 @@ func validateStoryRefreshJSONValue(path string, value any, description string) e
 		case "eval_outcome":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.",
+				typed[key], "Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.",
 			); err != nil {
 				return err
 			}
@@ -182206,6 +182228,9 @@ func checkPersonQuestionRequestPersonQuestionRequestValue(in *PersonQuestionRequ
 		}
 		if !utf8.ValidString(string(in.Question)) {
 			return generatedJSONChildPath("", "question", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Context)) {
+			return generatedJSONChildPath("", "context", false), fmt.Errorf("invalid UTF-8")
 		}
 		if suffix, err := checkAskPersonResultTeamMessageRefValue(in.Message, active); err != nil {
 			return generatedJSONChildPath("", "message", false) + suffix, err

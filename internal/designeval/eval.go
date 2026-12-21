@@ -57,6 +57,28 @@ type (
 		moduleEnv []string
 	}
 
+	// preparedProgram owns the staged inputs and current phase while the
+	// resolved harness is available. withPreparedHarness removes its files
+	// unless a child process still needs them.
+	preparedProgram struct {
+		// tmpDir owns the staged build, logs, and generated output.
+		tmpDir string
+		// buildDir and targetDir are the harness module and its staged project.
+		buildDir  string
+		targetDir string
+		// workDir and buildCacheDir belong to the evaluator and may be shared.
+		workDir       string
+		buildCacheDir string
+		// packageStage can load further inputs for generated client mocks.
+		packageStage *projectPackageStage
+		// toolchain identifies the Go installation and resolved module cache.
+		toolchain toolchainEnv
+		// modelPlugin records whether the harness loads the legacy Model plugin.
+		modelPlugin bool
+		// phase identifies the operation to report if preparation or use fails.
+		phase string
+	}
+
 	// programExecution supplies a harness's arguments and execution requirements.
 	programExecution struct {
 		// args names the compiler's operation and its result files in stateDir.
@@ -527,29 +549,35 @@ func evaluateWithMatrix(
 	return res, deps, err
 }
 
-// runProgram stages the module snapshot, compiles program (the main
-// package's files by name for the target's loaded module set, whose
-// {{DESIGN_IMPORT}} and {{GEN_IMPORT}} name the target's packages) with
-// candidate.BuildModule against the target's own dependency versions, and runs it
-// with candidate.Run, each in its own process group
-// (runInGroup). collect then reads the program's output from stateDir.
-// Everything happens in a temporary directory of its own, with workDir as the
-// build's TMPDIR and buildCacheDir as its package cache. releaseTemp removes
-// scratch, or keeps it after a stuck build or program. It returns the resolved
-// Studio design dependencies or the failed phase and original error.
+// runProgram prepares the resolved harness, compiles and runs it, and
+// collects its output. It returns the identities of its design dependencies.
 func runProgram(
 	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
-	program harnessProgram,
-	execution programExecution, collect func(programOutput) error,
+	program harnessProgram, execution programExecution, collect func(programOutput) error,
+) (map[string]string, error) {
+	return withPreparedHarness(ctx, snapshot, workDir, buildCacheDir, program, execution,
+		func(run *preparedProgram) error {
+			return run.execute(ctx, snapshot.Files, execution, collect)
+		},
+	)
+}
+
+// withPreparedHarness stages the selected files and resolves the harness
+// module with the target's dependency versions. It owns scratch and reports
+// the phase of any error from preparation, use, or cleanup. The caller can
+// use the resolved dependencies without compiling or running the harness.
+func withPreparedHarness(
+	ctx context.Context, snapshot ModuleSnapshot, workDir, buildCacheDir string,
+	program harnessProgram, execution programExecution, use func(*preparedProgram) error,
 ) (_ map[string]string, err error) {
 	files := snapshot.Files
 	if buildCacheDir == "" {
 		buildCacheDir = filepath.Join(workDir, "gocache")
 	}
-	phase := phaseCheckFiles
+	prepared := preparedProgram{phase: phaseCheckFiles}
 	defer func() {
 		if err != nil {
-			err = &phaseError{phase: phase, err: err}
+			err = &phaseError{phase: prepared.phase, err: err}
 		}
 	}()
 	input := harnessTarget{moduleDir: "target"}
@@ -573,7 +601,7 @@ func runProgram(
 		return nil, &snapshotValidationError{err: err}
 	}
 	input.module = target
-	phase = "preparing the design compiler"
+	prepared.phase = "preparing the design compiler"
 	evalMod, err := evaluatorGoMod()
 	if err != nil {
 		return nil, err
@@ -583,7 +611,7 @@ func runProgram(
 		return nil, err
 	}
 
-	phase = "preparing the temporary compiler files"
+	prepared.phase = "preparing the temporary compiler files"
 	tmpDir, err := os.MkdirTemp(filepath.Dir(workDir), "highbay-designeval-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir: %w", err)
@@ -593,15 +621,13 @@ func runProgram(
 		operationErr := err
 		err = releaseTemp(tmpDir, storeDir, err)
 		if operationErr == nil && err != nil {
-			phase = "removing the temporary compiler files"
+			prepared.phase = "removing the temporary compiler files"
 		}
 	}()
 
 	buildDir := filepath.Join(tmpDir, "build")
-	outDir := filepath.Join(tmpDir, "out")
-	stateDir := filepath.Join(tmpDir, "state")
 	logDir := filepath.Join(tmpDir, "logs")
-	for _, d := range []string{buildDir, outDir, storeDir, stateDir, logDir} {
+	for _, d := range []string{buildDir, storeDir, logDir} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
 			return nil, fmt.Errorf("mkdir %q: %w", d, err)
 		}
@@ -643,9 +669,9 @@ func runProgram(
 	}
 	input.packageStage = packageStage
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go"), modCache: tc.modCache}
-	phase = phaseLoadModules
+	prepared.phase = phaseLoadModules
 	execution.enter(SystemStepCompiling)
-	prepared, err := prepareHarnessModule(
+	harness, err := prepareHarnessModule(
 		ctx, gocmd, buildDir, logDir, input, evalMod, program, execution.requireSystemMatrix,
 	)
 	if err != nil {
@@ -663,14 +689,40 @@ func runProgram(
 	if err != nil {
 		return nil, fmt.Errorf("resolve compiler module cache: %w", err)
 	}
+	prepared.tmpDir = tmpDir
+	prepared.buildDir, prepared.targetDir = buildDir, targetDir
+	prepared.workDir, prepared.buildCacheDir = workDir, buildCacheDir
+	prepared.packageStage = packageStage
+	prepared.toolchain = tc
+	prepared.modelPlugin = harness.modelPlugin
+	return harness.designDeps, use(&prepared)
+}
+
+// execute compiles and runs the prepared harness in supervised process groups,
+// then collects its output before the staging files are released.
+func (run *preparedProgram) execute(
+	ctx context.Context, files map[string]string, execution programExecution,
+	collect func(programOutput) error,
+) error {
+	tmpDir, workDir, buildCacheDir := run.tmpDir, run.workDir, run.buildCacheDir
+	tc := run.toolchain
+	buildDir, targetDir := run.buildDir, run.targetDir
+	storeDir := filepath.Join(tmpDir, "store")
+	stateDir := filepath.Join(tmpDir, "state")
+	outDir := filepath.Join(tmpDir, "out")
+	run.phase = "preparing the temporary compiler files"
+	for _, dir := range []string{outDir, stateDir} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			return fmt.Errorf("mkdir %q: %w", dir, err)
+		}
+	}
 	paths := diagnosticPaths{
 		source: targetDir, temporary: tmpDir, work: workDir, buildCache: buildCacheDir,
 		goroot: tc.goroot, modCache: tc.modCache,
 	}
-
 	rawBin := filepath.Join(outDir, "designeval-bin")
 	buildLog := filepath.Join(tmpDir, "build.log")
-	phase = phaseCompile
+	run.phase = phaseCompile
 	if err := candidate.BuildModule(ctx, candidate.BuildSpec{
 		SourceDir:     buildDir,
 		ModuleDir:     buildDir,
@@ -684,31 +736,31 @@ func runProgram(
 	}, runInGroup); err != nil {
 		// A stuck build's processes may still be writing its log.
 		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
-			return nil, fmt.Errorf("compile Goa design: %w", err)
+			return fmt.Errorf("compile Goa design: %w", err)
 		}
 		logBytes, readErr := os.ReadFile(buildLog)
 		if readErr != nil {
-			return nil, fmt.Errorf("compile Goa design: %w", err)
+			return fmt.Errorf("compile Goa design: %w", err)
 		}
-		return nil, &commandOutputError{
+		return &commandOutputError{
 			err: fmt.Errorf("compile Goa design: %w", err), output: strings.TrimSpace(string(logBytes)), paths: paths,
 		}
 	}
 
-	phase = "starting the design generator"
+	run.phase = "starting the design generator"
 	execution.enter(SystemStepGenerating)
 	art, err := candidate.Pin(storeDir, rawBin)
 	if err != nil {
-		return nil, fmt.Errorf("pin design evaluator binary: %w", err)
+		return fmt.Errorf("pin design evaluator binary: %w", err)
 	}
 	logPath := filepath.Join(tmpDir, "designeval.log")
 	// Suite declaration evaluation runs the DSL without invoking Goa generators.
-	legacyValidation := prepared.modelPlugin && (execution.suiteBase == nil || execution.isGeneration)
+	legacyValidation := run.modelPlugin && (execution.suiteBase == nil || execution.isGeneration)
 	usesGo := execution.isGeneration || legacyValidation
 	// Run calls the runner only after admitting the artifact, so a failure
 	// before the program starts keeps the phase above.
 	evaluate := func(cmd *exec.Cmd) error {
-		phase = phaseEvaluateDSL
+		run.phase = phaseEvaluateDSL
 		if legacyValidation {
 			// The legacy validator resolves Model's import path relative to
 			// the staged module and runs Go inside this same process group.
@@ -736,13 +788,13 @@ func runProgram(
 	var stuck *stuckGroupError
 	if execution.isGeneration && ctx.Err() == nil && !errors.As(runErr, &stuck) &&
 		errors.As(runErr, &exit) && exit.ExitCode() == protobufRequiredExit {
-		phase = phaseBuildTools
+		run.phase = phaseBuildTools
 		if execution.resolveProtobuf == nil {
-			return nil, errors.New("gRPC generation requires Highbay's pinned protobuf tools; run highbay up -protobuf -yes, then retry")
+			return errors.New("gRPC generation requires Highbay's pinned protobuf tools; run highbay up -protobuf -yes, then retry")
 		}
 		protobufDir, err := execution.resolveProtobuf(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		spec.Args = append(spec.Args, "-protobuf")
 		spec.Env = generatorEnv(tc, buildCacheDir, protobufDir)
@@ -751,25 +803,25 @@ func runProgram(
 	if err := runErr; err != nil {
 		// A stuck program's processes may still be writing its log.
 		if stuck := (*stuckGroupError)(nil); errors.As(err, &stuck) {
-			return nil, fmt.Errorf("evaluate Goa design: %w", err)
+			return fmt.Errorf("evaluate Goa design: %w", err)
 		}
 		excerpt, _, exErr := candidate.ExcerptFile(logPath, 16<<10)
 		if exErr != nil {
-			return nil, fmt.Errorf("evaluate Goa design: %w", err)
+			return fmt.Errorf("evaluate Goa design: %w", err)
 		}
-		return nil, &commandOutputError{
+		return &commandOutputError{
 			err: fmt.Errorf("evaluate Goa design: %w", err), output: strings.TrimSpace(excerpt), paths: paths,
 		}
 	}
-	phase = "reading the generated output"
-	output := programOutput{stateDir: stateDir, targetDir: targetDir, packageStage: packageStage, targetFiles: files}
+	run.phase = "reading the generated output"
+	output := programOutput{stateDir: stateDir, targetDir: targetDir, packageStage: run.packageStage, targetFiles: files}
 	if execution.isGeneration {
 		output.moduleEnv = append(GoEnv(),
 			"PATH="+filepath.Join(tc.goroot, "bin"), "GOROOT="+tc.goroot,
 			"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
 		)
 	}
-	return prepared.designDeps, collect(output)
+	return collect(output)
 }
 
 // generatorEnv lets Goa locate the Go tool and the selected protobuf

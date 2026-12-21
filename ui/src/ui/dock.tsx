@@ -36,11 +36,11 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || `${dockHeight}px`;
     if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
       const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
-      const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
-      if (content && cards) {
-        // The list can overflow before its full content height is measured.
+      const cards = content?.querySelector<HTMLElement>(".activity-panel-content:not([hidden]) > .activity-panel-details");
+      if (cards) {
+        // Measure only the visible list and leave room for controls outside it.
         dock.style.setProperty(openingHeight, "auto");
-        const naturalHeight = dock.offsetHeight - content.clientHeight + cards.scrollHeight;
+        const naturalHeight = dock.offsetHeight - cards.clientHeight + cards.scrollHeight;
         initialHeight = `${Math.min(dockHeight, naturalHeight)}px`;
       }
     }

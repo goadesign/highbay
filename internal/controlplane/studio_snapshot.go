@@ -524,7 +524,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 
 	skepticStatus := targetRev.skepticStatus
 	if skepticStatus == "" {
-		if isCompleteStudioDraft(targetRev.systemEval) && subjectKind == "proposal" {
+		if targetRev.reviewableForSkeptic() && subjectKind == "proposal" {
 			skepticStatus = skepticStatusPending
 		} else {
 			skepticStatus = skepticStatusDidNotRun
@@ -561,10 +561,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if err != nil {
 		return nil, err
 	}
-	affected := affectedServiceKeys(baseline, targetRev.systemEval, serviceChanges)
-	res.Diagnostics = studioPersonDiagnostics(
-		res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
-	)
+	res.Diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, res.Diagnostics)
+	if refreshState == designeval.OutcomeSucceededWithDiagnostics && len(res.Diagnostics) == 0 &&
+		workflow != nil && !slices.ContainsFunc(workflow.Diagnostics, isDraftRefreshDiagnostic) {
+		res.RefreshState = storyRefreshStateSucceeded
+	}
 	if subjectKind == "proposal" && !historical {
 		res.Agreement = computeAgreementFromWorkflow(
 			targetRev,
@@ -572,7 +573,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			assessment,
 			baseline.workflow,
 			serviceChanges,
-			refreshState,
+			res.RefreshState,
 			res.Diagnostics,
 			skepticStatus,
 			cmp.Or(record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),

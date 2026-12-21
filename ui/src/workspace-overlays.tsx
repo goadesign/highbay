@@ -161,6 +161,13 @@ function ProposalArrivalFocus({ proposalArrival, workspace, selected }: {
   const focusedArrival = useRef<ProposalArrival | undefined>(undefined);
   useLayoutEffect(() => {
     if (focusedArrival.current === proposalArrival) return;
+    if (proposalArrival.kind === "build-admitted") {
+      const heading = document.querySelector<HTMLElement>('main[data-view="build"] h1');
+      if (heading === null) return;
+      focusedArrival.current = proposalArrival;
+      heading.focus({ preventScroll: true });
+      return;
+    }
     if (proposalArrival.kind === "agreement-comparison") {
       if (selected?.brief.change_id !== proposalArrival.changeID ||
           selected.design?.revision.request_revision !== proposalArrival.revision) return;
@@ -519,7 +526,7 @@ export function WorkspaceOverlays({
           dismissError={agentsState.dismissQuestionError}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onReply={(req) => agents.replyToPersonQuestion(req)}
+          onReply={(req) => agents.replyToPersonQuestion(team, req)}
           onDismiss={(questionID) => void agents.dismissQuestion(questionID,
             arrivalRequest?.message === undefined ? undefined : teamMessageRefKey(arrivalRequest.message))}
           onHide={agents.hideArrivalToast}
@@ -577,7 +584,6 @@ export function WorkspaceOverlays({
             files={agentsState.channelFiles}
             focusSeq={agentsState.focusComposerSeq}
             focusMessageID={agentsState.focusMessageID}
-            focusMessageMode={agentsState.focusMessageMode}
             focusMessageSeq={agentsState.focusMessageSeq}
             waitingMessageKeys={waitingMessageKeys}
             personQuestionMessageKeys={agentsState.personQuestionMessageKeys}
@@ -681,6 +687,7 @@ function WorkspaceTerminals({
 
 export interface WorkspaceNeedsYouTrayProps {
   workspace: WorkspaceOverview;
+  changes: readonly { change_id: string; summary: string }[];
   disconnected: boolean;
   disabled: boolean;
   showChannelLink: boolean;
@@ -694,7 +701,7 @@ export interface WorkspaceNeedsYouTrayProps {
 // WorkspaceNeedsYouTray binds the top-bar Needs you popover tray to the saved
 // workspace attention queue and AgentsController without duplicating wiring.
 export function WorkspaceNeedsYouTray({
-  workspace, disconnected, disabled, showChannelLink, serviceTitles, singleServiceKey,
+  workspace, changes, disconnected, disabled, showChannelLink, serviceTitles, singleServiceKey,
   agents, onNavigate, onRefresh,
 }: WorkspaceNeedsYouTrayProps) {
   const { team, waiting, unreadable } = workspace;
@@ -703,6 +710,7 @@ export function WorkspaceNeedsYouTray({
       open={agents.state.needsYouOpen}
       onOpenChange={agents.setNeedsYouOpen}
       waiting={waiting}
+      changes={changes}
       build={workspace.open_build}
       unreadable={unreadable}
       roles={team.roles}
@@ -723,7 +731,7 @@ export function WorkspaceNeedsYouTray({
       onOpenRecovery={agents.focusActivityRole}
       onOpenWorkingCopyReview={agents.focusWorkingCopyReview}
       onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
-      onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(req)}
+      onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(team, req)}
       onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
       onRetry={onRefresh}
     />

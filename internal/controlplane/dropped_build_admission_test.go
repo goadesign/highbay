@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,6 +37,10 @@ func TestDroppedBuildRecoveryChecksTheNewBase(t *testing.T) {
 			exerciseDroppedBuildSameRevisionRecovery(t, false, projectUpdate)
 		})
 	}
+	t.Run("changed beta needs its missing specification", func(t *testing.T) {
+		t.Parallel()
+		exerciseDroppedBuildSameRevisionRecovery(t, true, "beta specification newly required")
+	})
 }
 
 // TestDraftedBeforeDropMatchesOnlyAgreedProvenance covers the strict generation
@@ -82,6 +87,19 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	guide := asCaller(studioOwner, CallerGuide)
 	user := asCaller(studioOwner, CallerUser)
 	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
+	betaSpecificationMissing := projectUpdate == "beta specification newly required"
+	betaContractChanged := projectUpdate == "beta contract changed" || betaSpecificationMissing
+	if betaSpecificationMissing {
+		delete(files, "docs/design/beta.md")
+		_, sum := studioManifests(t)
+		var err error
+		evaluation, err = cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{
+			Authored: files, Manifests: map[string]string{"go.mod": goMod, "go.sum": sum},
+		})
+		require.NoError(t, err)
+		require.Len(t, evaluation.Diagnostics, 1)
+		dependencies = evaluation.DesignDeps
+	}
 	if existingDesign {
 		baseline := maps.Clone(files)
 		const storyFile = "design/stories/flows.go"
@@ -164,7 +182,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	stale := revise(nil)
 	if projectUpdate != "" {
 		published := maps.Clone(files)
-		if projectUpdate == "beta contract changed" {
+		if betaContractChanged {
 			const betaService = "services/beta/design/design.go"
 			published[betaService] = strings.Replace(published[betaService], "/beta/ping", "/beta/status", 1)
 		}
@@ -206,7 +224,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	assert.NotEqual(t, saved.designCommit, saved.proposed.designCommit, "the refresh includes a new go.sum snapshot")
 	assert.Equal(t, productionBuildGit(t, workspace, "rev-parse", "HEAD"), saved.proposed.baselineCommit)
 	assert.Equal(t, base, saved.baselineCommit)
-	if existingDesign {
+	if existingDesign && projectUpdate == "" {
 		// A reload shares the already evaluated baseline when both revisions
 		// name the same commit. A different commit was covered above.
 		require.NotNil(t, saved.baselineEval)
@@ -219,7 +237,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		assert.Equal(t, "base_commit", revSnap.ComparedWith)
 		require.NotNil(t, revSnap.BaseCommit)
 		assert.Equal(t, saved.proposed.baselineCommit, *revSnap.BaseCommit)
-		if projectUpdate == "beta contract changed" {
+		if betaContractChanged {
 			assert.Equal(t, "changed", indexChangesForTest(revSnap.Changes)["service:/beta"])
 		} else {
 			assert.Empty(t, revSnap.Changes)
@@ -227,8 +245,16 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 		_, err = confirm(revised)
 		assertRefused(t, err, "unprocessable")
 		want := "modifies no finished Flow, Flow Example, or service contract"
-		if projectUpdate == "beta contract changed" {
+		if betaContractChanged {
 			want = "Day-2 change modifies service \"beta\""
+		}
+		if betaSpecificationMissing {
+			require.NotEmpty(t, revSnap.Agreement.Blockers)
+			blocker := revSnap.Agreement.Blockers[0]
+			assert.Equal(t, "missing_specification", blocker.Kind)
+			assert.Equal(t, "beta", derefStr(blocker.TargetKey))
+			assert.Equal(t, skepticStatusDidNotRun, derefStr(revised.ProposedRevision.SkepticStatus))
+			want = blocker.Message
 		}
 		assert.ErrorContains(t, err, want)
 		stillWaiting, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})

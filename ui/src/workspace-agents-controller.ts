@@ -1,14 +1,15 @@
 // Docked Agents room controller: Project channel draft/messages, anchored Needs you
 // tray and arrival toast state, silent server-owned question dismissal, role
 // terminals, and immediate-save model choices.
+import { questionActivitySubject } from "./domain/activity";
 import { encodeAttachments } from "./domain/attachments";
 import {
   decodeRecipient, encodeRecipient, messageDeliveryStatus, replyRecipientForMessage,
-  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
+  teamMessageRefKey, teamMessageRefMatches,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
-import { restoreAgentMessage, type AgentMessageDraft } from "./features/agents/message-draft";
+import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
   isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
@@ -16,9 +17,8 @@ import {
 import type {
   ListTeamAgentOptionsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
-  WorkspaceAttention,
+  WorkspaceActivity, WorkspaceAttention,
 } from "./types";
-import type { Outcome } from "./transport";
 import {
   activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
@@ -46,6 +46,13 @@ export interface ChannelReadingPosition {
   followSeq?: number;
 }
 
+// AgentActivitySelection identifies the exact agent and work the person opened.
+export interface AgentActivitySelection {
+  role: Pick<TeamRoleState, "handle" | "role" | "service_key">;
+  subject: WorkspaceActivity["subject"];
+  question?: Pick<PersonQuestionRequest, "question_id" | "message"> & { postedReplyID?: string };
+}
+
 export interface AgentsControllerHost {
   draftScope: string;
   request: WorkspaceRequest;
@@ -58,14 +65,6 @@ export interface AgentsControllerHost {
 // A new composer lets the server choose the addressee.
 const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
 
-// postedFromSend returns the saved reply even if its answer was not recorded.
-function postedFromSend(outcome: Outcome<TeamMessage>): TeamMessage | undefined {
-  if (outcome.ok) return outcome.result;
-  const body = outcome.body;
-  if (body?.name === "answer_not_recorded" && "posted_message" in body) return body.posted_message;
-  return undefined;
-}
-
 export function createAgentsController(host: AgentsControllerHost) {
   const channelDraftKey = draftKey(host.draftScope, "channel-draft");
   const channelRecipientKey = draftKey(host.draftScope, "channel-recipient");
@@ -75,6 +74,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   };
   let quickMessageRestoreFrame: number | null = null;
   let quickMessageRestoreOpener: HTMLElement | null = null;
+  let agentActivityOpener: HTMLButtonElement | undefined;
   let terminalOpener: HTMLElement | undefined;
   let hasInitializedWaiting = false;
   const knownMessageKeys = new Set<string>();
@@ -95,6 +95,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     modelsOpener: null as HTMLButtonElement | null,
     needsYouOpen: false,
     activityFocusHandle: null as string | null,
+    selectedAgentActivity: undefined as AgentActivitySelection | undefined,
     arrivalToastKey: null as string | null,
     dismissingQuestionIDs: new Set<string>(),
     dismissQuestionError: null as string | null,
@@ -113,11 +114,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     readConversationVersion: undefined as string | undefined,
     channelDraft: restoreChannelDraft(),
     agentMessageDrafts: new Map<string, AgentMessageDraft>(),
-    agentComposerHandle: null as string | null,
+    agentComposerKey: null as string | null,
     channelFiles: [] as File[],
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
-    focusMessageMode: "read" as "read" | "reply",
     focusMessageSeq: 0,
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
@@ -212,6 +212,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.needsYouOpen = false;
     state.modelsOpener = null;
     state.activityFocusHandle = null;
+    state.selectedAgentActivity = undefined;
     state.terminal = null;
     state.terminalExpanded = false;
     state.focusTerminalHandle = null;
@@ -409,9 +410,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusChannelMessage(targetID);
   }
 
-  function focusChannelMessage(messageID: string | null, mode: "read" | "reply" = "read") {
+  function focusChannelMessage(messageID: string | null) {
     state.focusMessageID = messageID;
-    state.focusMessageMode = mode;
     state.focusMessageSeq++;
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
@@ -419,21 +419,20 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  function replyToPersonQuestion(request: PersonQuestionRequest) {
+  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
     state.dismissQuestionError = null;
-    const ref = request.message;
-    // A person question's post lives in Project channel, so the reply
-    // threads via { to: "team" } + reply_to; the server resolves the
-    // asker from the saved question and records the answer.
-    updateChannelDraft({
-      ...state.channelDraft,
-      recipient: { to: "team" },
-      replyTo: ref !== undefined && !ref.channel.startsWith("@") ? ref.seq : undefined,
-    });
-    state.focusComposerSeq++;
-    focusChannelMessage(ref === undefined ? null : teamMessageRefID(ref), "reply");
+    openAgentActivity({ role: question, subject: questionActivitySubject(question) });
+    openPersonReply(team, question);
+  }
+
+  function openPersonReply(team: TeamSnapshot, question: PersonQuestionRequest) {
+    const selected = state.selectedAgentActivity;
+    if (selected?.role.handle === question.handle) {
+      selected.question = { question_id: question.question_id, message: question.message };
+    }
+    activityDrafts.openPersonReply(team, question);
   }
 
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
@@ -470,6 +469,33 @@ export function createAgentsController(host: AgentsControllerHost) {
       if (state.open && state.tab === "activity") {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       }
+    });
+  }
+
+  // Open the agent's work in Activity while leaving the stage in place.
+  function openAgentActivity({ role: { handle, role, service_key }, subject }: AgentActivitySelection,
+    opener?: HTMLButtonElement,
+  ) {
+    // Keep unsent words in their draft when the person opens another card.
+    state.agentComposerKey = null;
+    state.selectedAgentActivity = { role: { handle, role, service_key }, subject };
+    agentActivityOpener = opener;
+    state.terminal = null;
+    state.terminalExpanded = false;
+    reveal("activity", opener);
+  }
+
+  function showAllActivity() {
+    const opener = agentActivityOpener;
+    state.agentComposerKey = null;
+    state.selectedAgentActivity = undefined;
+    agentActivityOpener = undefined;
+    host.render();
+    window.requestAnimationFrame(() => {
+      if (state.selectedAgentActivity !== undefined || !state.open || state.tab !== "activity") return;
+      const tab = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
+      const back = opener?.isConnected && opener.closest('#highbay-agents') !== null ? opener : tab;
+      back?.focus({ preventScroll: true });
     });
   }
 
@@ -556,6 +582,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function refreshConversationIfNeeded(
     team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal,
   ): Promise<boolean> {
+    // Restore replies from the authenticated workspace even when the panel is closed.
+    activityDrafts.restorePersonReplies(team);
     const observed = team.conversation_version;
     const needsMessage = waiting.some(({ request }) => {
       if (request.type !== "person_question" || request.value.message === undefined) {
@@ -687,83 +715,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     }
   }
 
-  function openAgentMessage(team: TeamSnapshot, role: TeamRoleState, message?: TeamMessage) {
-    const { handle } = role;
-    const storageKey = draftKey(host.draftScope, `agent-message.${JSON.stringify([team.team, handle])}`);
-    const saved = state.agentMessageDrafts.get(handle) ?? restoreAgentMessage(storageKey, team.channel);
-    const draft = saved !== undefined && saved.words !== "" ? saved : {
-      storageKey, words: "", parent: message === undefined ? undefined : teamMessageToRef(message), sending: false,
-    };
-    state.agentMessageDrafts.set(handle, draft);
-    state.agentComposerHandle = handle;
-    host.render();
-  }
-
-  function closeAgentMessage() {
-    const handle = state.agentComposerHandle;
-    const draft = handle === null ? undefined : state.agentMessageDrafts.get(handle);
-    if (handle !== null && draft !== undefined && !draft.sending) {
-      clearAgentMessage(handle, draft);
-    }
-    state.agentComposerHandle = null;
-    host.render();
-  }
-
-  // Store and compare both the words and the exact message being answered.
-  function storedAgentReply({ words, parent }: AgentMessageDraft) {
-    return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at_ms]);
-  }
-
-  // Closing or sending this message cannot remove another tab's next reply.
-  function clearAgentMessage(handle: string, draft: AgentMessageDraft) {
-    if (storedValue(draft.storageKey) === storedAgentReply(draft)) saveStoredValue(draft.storageKey, null);
-    state.agentMessageDrafts.delete(handle);
-  }
-
-  function setAgentMessageWords(handle: string, words: string) {
-    const draft = state.agentMessageDrafts.get(handle);
-    if (draft === undefined || draft.sending) return;
-    const next = { ...draft, words, error: undefined };
-    state.agentMessageDrafts.set(handle, next);
-    saveStoredValue(next.storageKey, storedAgentReply(next));
-    host.render();
-  }
-
-  async function sendAgentMessage(role: TeamRoleState) {
-    const { handle } = role;
-    const draft = state.agentMessageDrafts.get(handle);
-    if (draft === undefined || draft.sending || draft.words.trim() === "" || !host.canAct()) return;
-    const { parent, words } = draft;
-    // The conversation read is a window. Chorus can still thread a reply to
-    // the saved parent after that message leaves the window.
-    const pending = { ...draft, sending: true, error: undefined };
-    state.agentMessageDrafts.set(handle, pending);
-    host.render();
-    const to = isConfigurableAgentRole(role.role) ? role.role : "team";
-    const result = await host.request("send_team_message", {
-      to,
-      service_key: to === "builder" ? role.service_key : undefined,
-      text: to === "team" ? `@${handle} ${words}` : words,
-      reply_to: parent?.seq,
-    });
-    if (state.agentMessageDrafts.get(handle) !== pending) return;
-    const posted = postedFromSend(result);
-    if (posted !== undefined) {
-      rememberAcceptedMessage(posted);
-      clearAgentMessage(handle, draft);
-      if (state.agentComposerHandle === handle) state.agentComposerHandle = null;
-      if (!result.ok) {
-        state.channelError = result.message;
-        focusChannelMessage(posted.id);
-        return;
-      }
-      void host.refresh();
-    } else if (!result.ok) {
-      state.agentMessageDrafts.set(handle, { ...draft, error: result.message });
-    }
-    host.render();
-  }
-
   function openTerminal(role: TeamRoleState, opener?: HTMLElement) {
     const trigger = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
       ? document.activeElement : undefined);
@@ -811,6 +762,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   function focusActivityRole(handle: string) {
     state.focusTerminalHandle = null;
     state.activityFocusHandle = handle;
+    state.selectedAgentActivity = undefined;
     openActivity();
   }
 
@@ -921,8 +873,28 @@ export function createAgentsController(host: AgentsControllerHost) {
     void applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
   }
 
+  const activityDrafts = createActivityDraftActions(state, {
+    ...host,
+    acceptPosted(key, message, error) {
+      rememberAcceptedMessage(message);
+      const question = state.selectedAgentActivity?.question;
+      if (error === undefined && question !== undefined && key === personReplyKey(question) &&
+          message.target === question.message.channel && message.reply_to === question.message.seq) {
+        question.postedReplyID = message.id;
+      }
+      if (error !== undefined) {
+        state.channelError = error;
+        focusChannelMessage(message.id);
+        return;
+      }
+      void host.refresh();
+      host.render();
+    },
+  });
   return {
     state,
+    ...activityDrafts,
+    openPersonReply,
     resetSession,
     reconcileRoles,
     rememberChannelReading,
@@ -940,6 +912,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusChannelMessage,
     replyToPersonQuestion,
     openActivity,
+    openAgentActivity,
+    showAllActivity,
     openChannel,
     openModels,
     closeModels,
@@ -958,10 +932,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     setChannelRecipient,
     forceChannelRefresh,
     sendChannelMessage,
-    openAgentMessage,
-    closeAgentMessage,
-    setAgentMessageWords,
-    sendAgentMessage,
     openTerminal,
     toggleTerminalSize,
     returnToAgents,
