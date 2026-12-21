@@ -604,11 +604,11 @@ activity**, then **Restart Architect**. The replacement receives the request
 if it still needs to be opened. A tool call from the current agent also
 clears the notice.
 
-For a question an agent asks you, **Needs you** shows the question. Choose
-**Reply** to read the background and reply in the agent's Activity. You can
-also open the original post in **Project channel**. Highbay records your
-reply as the answer and wakes the asker. The question clears when you reply,
-when you dismiss it, or when the asker withdraws it.
+**Needs you** shows each question with the agent and the request it concerns.
+Choose **Reply** to open the question, its background, and a reply field in
+Activity. You can open the original post in **Project channel** while writing.
+Highbay records your reply as the answer and wakes the asker. The question
+clears when you reply, when you dismiss it, or when the asker withdraws it.
 
 ## Workspace reference
 

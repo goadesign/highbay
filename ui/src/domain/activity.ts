@@ -25,6 +25,16 @@ export function backgroundActivity(
   });
 }
 
+// describeActivitySubject labels the server's subject while keeping its identity as the display key.
+export function describeActivitySubject(subject: WorkspaceActivity["subject"], changes: readonly ChangeTitle[]) {
+  switch (subject.type) {
+    case "project": return { id: "project", title: "Project" };
+    case "change": return { id: "change:" + subject.value, title: changes.find((change) => change.change_id === subject.value)?.summary };
+    case "build": return { id: "build:" + subject.value, title: "Build" };
+    case "verification": return { id: "verification:" + subject.value.run_id, title: "Verification" };
+  }
+}
+
 // questionActivitySubject uses the subject saved with the question. A role
 // may be working on a different request when the person opens an older question.
 export function questionActivitySubject(question: PersonQuestionRequest): WorkspaceActivity["subject"] {

@@ -189,6 +189,7 @@ async function openTab(dt, browserContextId) {
     exceptions: [],
     lastWaitSince: "",
     sentMessageRequests: 0,
+    lastTeamReplyTo: undefined,
     decisionAnswerRequests: 0,
     terminalLineRequests: 0,
     allCSPViolations: [],
@@ -211,6 +212,7 @@ async function openTab(dt, browserContextId) {
           String(message.params.request.method || "").toUpperCase() === "POST"
         ) {
           tab.sentMessageRequests++;
+          tab.lastTeamReplyTo = JSON.parse(message.params.request.postData || "{}").reply_to;
         } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
           tab.decisionAnswerRequests++;
         } else if (u.pathname.startsWith("/team/agents/") && u.pathname.endsWith("/terminal-output")) {
@@ -233,7 +235,7 @@ async function openTab(dt, browserContextId) {
   });
   await dt.send("Page.enable", {}, sessionId);
   await dt.send("Page.addScriptToEvaluateOnNewDocument", { source: BOOTSTRAP_COLLECTORS }, sessionId);
-  await dt.send("Network.enable", {}, sessionId);
+  await dt.send("Network.enable", { maxPostDataSize: 16 * 1024 }, sessionId);
   await dt.send("Runtime.enable", {}, sessionId);
   await dt.send("Log.enable", {}, sessionId);
   return tab;
@@ -2068,8 +2070,8 @@ async function checkChannelMentions(tab, viewports, themes) {
 }
 
 // exerciseIdentityReply responds to an Architect @You question via either the
-// ArrivalToast Reply button or the anchored NeedsYouTray Reply button, proving
-// Project channel opens with reply_to pre-bound and composer focused immediately.
+// ArrivalToast or Needs you, checks keyboard access to the exact question's
+// composer, and compares the sent reply_to with the original channel post.
 async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   const prefer = opts.prefer || "needs_you";
   let opened = "";
@@ -2084,7 +2086,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
       throw new Error("identity-wake-spoof: Reply button missing on ArrivalToast");
     }
     await openWithoutOverlay(tab, `${reply}.click()`, "#highbay-arrival-toast",
-      "identity-wake-spoof: the arrival notice stayed over Project channel after Reply");
+      "identity-wake-spoof: the arrival notice stayed over Activity after Reply");
     opened = "arrival_toast";
   } else {
     const toggleClicked = await evaluate(
@@ -2111,7 +2113,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
       tab,
       `(() => {
         const items = Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item[data-kind='person_question']"));
-        const item = items.find((el) => /architect/i.test(el.textContent || ""));
+        const item = items.find((el) => el.querySelector(".needs-you-tray-summary")?.textContent.includes(${JSON.stringify(question)}));
         const btn = item?.querySelector("button[data-variant='secondary']");
         if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
         btn.click();
@@ -2124,111 +2126,67 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     opened = "needs_you";
   }
 
-  // Reply must pre-bind reply_to and focus the composer automatically without
-  // requiring a second Reply click inside the message list.
-  const replyingShown = await until(
-    tab,
-    "/replying to architect/i.test(document.querySelector('.workspace-channel-compose')?.textContent || '')",
-    8000
-  );
-  if (replyingShown.timed_out) {
-    throw new Error(`identity-wake-spoof: clicking Reply from ${opened} did not pre-bind reply_to in composer`);
-  }
-  const composerFocused = await until(
-    tab,
-    `(() => {
-      const ta = document.querySelector(".workspace-channel-compose textarea");
-      return Boolean(ta && document.activeElement === ta);
-    })()`,
-    3000
-  );
-  const messageLoaded = await until(
-    tab,
-    `Array.from(document.querySelectorAll(".channel-line")).some((line) =>
-      line.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)})
-    )`,
-    8000
-  );
-  if (messageLoaded.timed_out) {
-    throw new Error("identity-wake-spoof: Architect question did not load in Project channel");
-  }
-  await waitForPaint(tab);
+  const scope = '#highbay-agents[data-tab=activity] [data-current-question]';
+  const field = JSON.stringify(`${scope} textarea`);
+  const send = JSON.stringify(`${scope} button[type=submit]:not(:disabled)`);
+  const questionOpened = await until(tab, `(() => {
+    const section = document.querySelector(${JSON.stringify(scope)});
+    return section !== null && document.activeElement === section &&
+      section.querySelector(".activity-panel-question-text")?.textContent.includes(${JSON.stringify(question)});
+  })()`);
+  if (questionOpened.timed_out) throw new Error(`Reply from ${opened} did not focus the exact question in Activity`);
+  const tabKey = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...tabKey }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...tabKey }, tab.sessionId);
+  const composerFocused = await until(tab, `document.activeElement === document.querySelector(${field})`, 3000);
+  if (composerFocused.timed_out) throw new Error("Tab did not move from the question to its reply field");
 
   if (opts.captureDir && opts.capturePrefix && opts.viewports && opts.themes) {
     await measureAndCaptureViewports(
-      tab,
-      opts.captureDir,
-      opts.scenarioName,
-      opts.capturePrefix,
-      withCompactPhoneViewport(opts.viewports),
-      opts.themes
+      tab, opts.captureDir, opts.scenarioName, opts.capturePrefix, withCompactPhoneViewport(opts.viewports), opts.themes
     );
   }
 
-  const sender = await evaluate(
-    tab,
-    `(() => {
-      const row = Array.from(document.querySelectorAll(".channel-line")).find((line) =>
-        line.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)})
-      );
-      return row?.querySelector(".channel-from")?.textContent.trim() || "";
-    })()`
-  );
-  if (!sender) {
-    throw new Error("identity-wake-spoof: could not read Architect sender label in Project channel");
+  const original = await evaluate(tab, `(() => {
+    const section = document.querySelector(${JSON.stringify(scope)});
+    const link = Array.from(section?.querySelectorAll("button") ?? [])
+      .find(button => button.textContent.trim() === "Open in Project channel");
+    link?.click();
+    return link !== undefined;
+  })()`);
+  if (!original) throw new Error("The reply did not keep a link to the original question");
+  const source = await until(tab, `(() => {
+    const row = document.activeElement;
+    if (!row?.matches(".channel-line[data-highlighted]") ||
+        !row.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)})) return null;
+    return { sender: row.querySelector(".channel-from")?.textContent.trim(), seq: Number(row.id.split(":").at(-1)) };
+  })()`);
+  if (source.timed_out || !source.value.sender || !Number.isInteger(source.value.seq) || source.value.seq < 1) {
+    throw new Error("The reply's source link did not focus the exact question post");
   }
-  const typed = await evaluate(
-    tab,
-    `(() => {
-      const ta = document.querySelector(".workspace-channel-compose textarea");
-      if (!ta) return false;
-      ta.focus();
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-      setter.call(ta, ${JSON.stringify(answer)});
-      ta.dispatchEvent(new Event("input", { bubbles: true }));
-      return true;
-    })()`
-  );
-  if (!typed) {
-    throw new Error("identity-wake-spoof: could not type into reply textarea");
+  await selectDockTab(tab, "Activity");
+  const typed = await evaluate(tab, `(() => {
+    const ta = document.querySelector(${field});
+    if (!ta) return false;
+    ta.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    setter.call(ta, ${JSON.stringify(answer)});
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  if (!typed) throw new Error("Activity did not keep the reply field after reading the original post");
+  if ((await until(tab, `Boolean(document.querySelector(${send}))`, 3000)).timed_out) {
+    throw new Error("Send did not enable after typing the reply");
   }
-  const enabled = await until(
-    tab,
-    `Boolean(document.querySelector(".workspace-channel-compose button[type='submit']:not(:disabled)"))`,
-    3000
-  );
-  if (enabled.timed_out) {
-    throw new Error("identity-wake-spoof: Send button did not enable after typing reply");
+  await evaluate(tab, `document.querySelector(${send}).click()`);
+  const posted = await until(tab, `(() => {
+    const receipt = document.querySelector("[data-activity-reply-sent]");
+    return receipt?.textContent.startsWith("Reply sent") && document.querySelector(${field}) === null;
+  })()`);
+  if (posted.timed_out || tab.lastTeamReplyTo !== source.value.seq) {
+    throw new Error(`Activity did not post a reply to question ${source.value.seq} (sent ${tab.lastTeamReplyTo})`);
   }
-  const sent = await evaluate(
-    tab,
-    `(() => {
-      const send = document.querySelector(".workspace-channel-compose button[type='submit']:not(:disabled)");
-      if (send) { send.click(); return true; }
-      return false;
-    })()`
-  );
-  if (!sent) {
-    throw new Error("identity-wake-spoof: failed to click Send reply button");
-  }
-  const cleared = await until(
-    tab,
-    `(() => {
-      const ta = document.querySelector(".workspace-channel-compose textarea");
-      return ta !== null && ta.value === "";
-    })()`,
-    8000
-  );
-  if (cleared.timed_out) {
-    throw new Error("identity-wake-spoof: composer did not clear after sending reply");
-  }
-  return {
-    opened,
-    sender,
-    sent,
-    reply_prebound: !replyingShown.timed_out,
-    composer_focused: !composerFocused.timed_out,
-  };
+  return { opened, sender: source.value.sender, sent: true, reply_prebound: true, composer_focused: true };
 }
 
 // exploreFailedDesignSubtabs visits all five Design Studio tabs on a broken Goa
@@ -4864,16 +4822,17 @@ async function openActivityWithPointer(tab) {
   }
 }
 
-// checkActivityChannelPost opens the post shown beside a saved review and
-// returns to the same Activity control and scroll position.
+// checkActivityChannelPost opens the Skeptic's post from the selected role
+// and returns to the same Activity control and scroll position.
 async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
-  const card = '.activity-panel-role:has([data-milestone="review_submitted"])';
-  const action = `${card} .activity-panel-messages button`;
+  const review = '.activity-panel-role:has([data-milestone="review_submitted"])';
+  const card = `.activity-panel-selected ${review}`;
+  const action = `${card} .activity-panel-actions button:last-child`;
   const excerpt = "I reviewed the reservation design and recorded two findings for the Architect.";
   const dock = '#highbay-agents[data-state="open"]';
   const activityTab = `${dock}[data-tab="channel"] [role="tab"][aria-selected="false"]`;
   const viewportAndDock = `const dock = document.querySelector(${JSON.stringify(dock)});
-    const viewport = dock.querySelector(".activity-panel-details");`;
+    const viewport = dock.querySelector(".activity-panel-selected .activity-panel-details");`;
   const geometry = `(() => {
     ${viewportAndDock}
     const main = document.querySelector("#highbay-workspace-view > main");
@@ -4896,8 +4855,13 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
   }
 
   await setQuestionActivity(tab, true);
+  const openReview = `${review} .activity-panel-role-title button`;
+  if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(openReview)}))`)).timed_out) {
+    throw new Error("answer-receipt: the completed Skeptic card is missing");
+  }
+  await evaluate(tab, `document.querySelector(${JSON.stringify(openReview)}).click()`);
   if ((await until(tab, `Boolean(document.querySelector(${JSON.stringify(action)}))`)).timed_out) {
-    throw new Error("answer-receipt: the completed Skeptic card did not offer its channel post");
+    throw new Error("answer-receipt: the selected Skeptic card did not offer Project channel");
   }
   const widths = captureDir ? viewports : viewports.filter(({ name }) => ["wide", "laptop", "phone"].includes(name));
   for (const viewport of widths) {
@@ -4912,10 +4876,9 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       const heading = await evaluate(tab, `(() => {
         const card = document.querySelector(${JSON.stringify(card)});
         const action = document.querySelector(${JSON.stringify(action)});
-        const label = document.getElementById(action.getAttribute("aria-describedby"));
-        return action.textContent.trim() === "Message in Project channel" && label?.textContent === ${JSON.stringify(excerpt)} &&
+        return action.textContent.trim() === "Find Skeptic in Project channel" &&
           card.querySelector(".activity-panel-state") === null &&
-          action.getBoundingClientRect().bottom <= card.querySelector(".activity-panel-work").getBoundingClientRect().top;
+          !card.textContent.includes(${JSON.stringify(excerpt)});
       })()`);
       if (!heading) throw new Error("answer-receipt: the outcome and channel post are not distinct in Activity");
       if (captureDir) {
@@ -4951,7 +4914,7 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       await setViewportAndTheme(tab, viewport, themes[0]);
       const actionSelector = JSON.stringify(action);
       await evaluate(tab, `(() => {
-        const nodes = Array.from(document.querySelectorAll(".workspace-bar a, .workspace-bar button, .workspace-journey a, .ui-dock-tab, .activity-panel-role-title strong, .activity-panel-messages button, .activity-panel-messages span"));
+        const nodes = Array.from(document.querySelectorAll(".workspace-bar a, .workspace-bar button, .workspace-journey a, .ui-dock-tab, .activity-panel-role-title strong, .activity-panel-selected .activity-panel-actions button"));
         const fonts = nodes.map(node => ({ node, prior: node.style.fontSize, size: parseFloat(getComputedStyle(node).fontSize) }));
         window.__restoreActivityText = () => {
           for (const { node, prior } of fonts) node.style.fontSize = prior;
@@ -4976,6 +4939,7 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       }
     }
   }
+  await evaluate(tab, 'document.querySelector(".activity-panel-selected [data-activity-back]").click()');
   await setQuestionActivity(tab, false);
   await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
@@ -6668,7 +6632,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
     await setQuestionActivity(tab, true);
     const report = await until(tab, `(() => {
-      const role = document.querySelector('.activity-panel-role[aria-label="Architect"]');
+      const role = document.querySelector('.activity-panel-role[aria-label="Architect"][data-status="stopped"]');
       const status = role?.querySelector(".activity-panel-state");
       const history = status?.querySelector("span")?.textContent.trim() ?? "";
       return role?.getClientRects().length > 0 && status?.firstChild?.textContent.trim() === "Stopped" &&
@@ -6828,6 +6792,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         { prefer: "needs_you" }
       );
       replyAction.request_count = tab.sentMessageRequests - sentBefore;
+      await evaluate(tab, 'document.querySelector("[data-activity-reply-sent] button").click()');
+      const channel = await until(tab, 'document.querySelector("#highbay-agents[data-tab=channel] .channel-line[data-highlighted]")?.textContent.includes("Expire reservations after 24 hours.")');
+      if (channel.timed_out) throw new Error("The reopened project's reply receipt did not open the posted answer");
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-reply`);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "long-notice-posted" && dismissCheck === null) {
@@ -6850,6 +6817,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
+      await selectDockTab(tab, "Project channel");
       await checkChannelRecipientCloses(tab);
       await checkQuickMessageHandoff(tab);
       await checkChannelMentions(tab, viewports, themes);

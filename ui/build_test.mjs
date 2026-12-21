@@ -6419,21 +6419,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
-  const { ActivityDetails } = bundleModule("src/ui/activity-panel.tsx");
-  const panel = renderToStaticMarkup(React.createElement(ActivityDetails, {
-    cards: [{ subjectID: "proposal", role: {
-      handle: "guide-1", title: "Architect", steps: baseRole.progress.steps,
-      message: { id: "#team:7", text: "Please also check partial refunds", onOpen: () => {} },
-    } }],
-    active: true,
-    focusHandle: null,
-    onFocusHandled: () => {},
-  }));
-  assertAppearsBefore(panel, "Message in Project channel", "Write service contracts",
-    "Activity offers the channel action before the checklist");
-  assertAppearsBefore(panel, "Please also check partial refunds", "Write service contracts",
-    "The action's message excerpt appears beside it before the checklist");
-
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
@@ -6543,7 +6528,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
   } } }], [finishedSkeptic], true);
   assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
-  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished|Message in Project channel/,
+  assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished/,
     "A saved review supplies the completed card's outcome without implying a channel post");
   for (const { states, first, order } of [
     {
@@ -7297,9 +7282,20 @@ test("Build Activity reads and replies to the exact Architect question across tw
   });
   const ordersQuestion = question(orders, "q-orders", 1, "**Orders context.**\n\nA second paragraph.");
   const returnsQuestion = question(returns, "q-returns", 8, "Returns context.");
-  const observed = [{ subject: orders, work: [agentActivityFixture(architect.handle, "working", [], "Checking order eligibility")] }];
+  const secondOrdersQuestion = question(orders, "q-orders-two", 9, "Second orders question background.");
+  team.recent_messages = [ordersQuestion, returnsQuestion].map((item) => ({
+    id: `#demo:${item.message.seq}`, target: team.channel, seq: item.message.seq, sent_at_ms: item.message.sent_at_ms,
+    text: item.context, sender: architect.handle, sender_role: architect.role, mentions: [], recipient: { type: "none", value: {} },
+  }));
+  const observed = [
+    { subject: orders, work: [agentActivityFixture(architect.handle, "working", [], "Checking order eligibility")] },
+    { subject: { type: "project", value: {} }, work: [agentActivityFixture(builder.handle, "permission")] },
+  ];
   const workspace = {
-    activity: observed, team, waiting: [ordersQuestion, returnsQuestion].map((value) => ({ request: { type: "person_question", value } })),
+    activity: observed, team, waiting: [
+      ...[ordersQuestion, returnsQuestion, secondOrdersQuestion].map((value) => ({ request: { type: "person_question", value } })),
+      { request: { type: "agent", value: { role: "builder", handle: builder.handle, kind: "permission", summary: "Permission requested" } } },
+    ],
     open_build: { change_id: "returns", target_progress: { target: { id: "build-1", agreements: [
       { change_id: "orders", request_revision: "orders-r1" }, { change_id: "returns", request_revision: "returns-r2" },
     ] } } },
@@ -7311,7 +7307,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
       assert.equal(op, "send_team_message");
       sent.push(JSON.parse(JSON.stringify(payload)));
       return sent.length === 1 ? { ok: false, message: "Try again" } : { ok: true, result: {
-        id: "#demo:10", seq: 10, sent_at_ms: 10000, target: team.channel, sender: "you", sender_role: "you", text: payload.text,
+        id: "#demo:10", seq: 10, sent_at_ms: 10000, target: team.channel, sender: "you", sender_role: "you", text: payload.text, reply_to: payload.reply_to,
       } };
     },
   };
@@ -7322,11 +7318,26 @@ test("Build Activity reads and replies to the exact Architect question across tw
   }));
   const agents = createAgentsController(host);
   agents.setChannelWords("Unsent team message");
+  agents.openActivity();
+  const all = render(agents);
+  const orderCard = all.match(/<section[^>]*data-activity-subject="change:orders"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  const returnCard = all.match(/<section[^>]*data-activity-subject="change:returns"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  const terminalCard = all.match(/<section[^>]*data-activity-role="builder-1"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(orderCard, /Orders.*Open 2 questions/);
+  assert.match(returnCard, /Returns.*Open question/);
+  assert.doesNotMatch(all, /Returns context\.|Orders context\./, "the role's latest channel text cannot appear against a request");
+  assert.match(all, /3 questions<span[^>]*> · 1 in terminal/, "Activity counts both kinds of request from Needs you");
+  assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
+  assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
   agents.replyToPersonQuestion(team, ordersQuestion);
   const ordersView = render(agents);
   assert.match(ordersView, /activity-panel-selected/);
   assert.match(ordersView, /<strong>Orders context\.<\/strong>/);
   assert.match(ordersView, /A second paragraph\./);
+  assertAppearsBefore(ordersView, "Which window should apply?", "Write a reply", "the exact prompt is beside its composer");
+  assertAppearsBefore(ordersView, "Write a reply", "A second paragraph.", "reading long background is optional before writing");
+  assert.match(ordersView, /Open in Project channel/, "the original post remains reachable while composing");
+  assert.match(ordersView.match(/activity-panel-selected[\s\S]*/)?.[0] ?? "", /data-variant="ghost"[^>]*>Open terminal/);
   assert.match(ordersView, /Checking order eligibility/);
   assert.doesNotMatch(ordersView, /Returns context\./);
   agents.setAgentMessageWords(agents.state.agentComposerKey, "Use one day for orders.");
@@ -7342,6 +7353,9 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(reopened.state.agentMessageDrafts.get(reopened.state.agentComposerKey).words, "Use one day for orders.");
   await reopened.sendPersonReply(ordersQuestion);
   assert.deepEqual(sent, [1, 1].map((reply_to) => ({ to: "team", reply_to, text: "Use one day for orders." })));
+  assert.match(render(reopened), /Reply sent.*View reply in Project channel/);
+  assert.match(render(reopened), /Second orders question background/);
+  assert.doesNotMatch(render(reopened), /A second paragraph\.|Returns context\./);
   assert.equal(reopened.state.channelDraft.words, "Unsent team message");
 });
 
@@ -16479,7 +16493,15 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       root.render(React.createElement(attentionMod.NeedsYouTray, {
         open: true,
         onOpenChange: (next) => trayOpenChanges.push(next),
-        waiting: [{ request: { type: "person_question", value: longReq } }],
+        waiting: [
+          { request: { type: "person_question", value: { ...longReq,
+            subject: { subject: { type: "change_id", value: "orders" } },
+          } } },
+          { request: { ...w2.request, value: { ...w2.request.value, question: longReq.question,
+            subject: { subject: { type: "change_id", value: "returns" } },
+          } } },
+        ],
+        changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
         unreadable: [],
         roles: [guideRole],
         messages: [],
@@ -16503,6 +16525,9 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
     assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge'), null,
       "NeedsYouTray question rows omit redundant badges");
+    assert.deepEqual(Array.from(trayEl.querySelectorAll('[data-kind="person_question"]'), row =>
+      row.querySelector(".needs-you-tray-meta")?.textContent?.match(/Orders|Returns/)?.[0]), ["Orders", "Returns"],
+      "the subject distinguishes identical prompts from one Architect");
     const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] button[data-variant="secondary"]');
     assert.equal(trayReplyBtn?.textContent?.trim(), "Reply",
       "NeedsYouTray per-row Reply button uses calm secondary emphasis rather than stacked primary buttons");

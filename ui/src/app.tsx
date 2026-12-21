@@ -765,7 +765,7 @@ function openWorkspace(
           address={address}
           needsYouTray={
             <WorkspaceNeedsYouTray
-              workspace={workspace}
+              workspace={workspace} changes={changes}
               disconnected={disconnected}
               disabled={disabled}
               showChannelLink={showAgents}

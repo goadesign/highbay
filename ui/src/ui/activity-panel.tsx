@@ -29,6 +29,7 @@ export interface ActivityPanelRole {
   title: string;
   subject?: React.ReactNode;
   onOpen?: React.MouseEventHandler<HTMLButtonElement>;
+  onBack?: () => void;
   questions?: React.ReactNode;
   summary?: string;
   status?: ActivityPanelRow["tone"];
@@ -41,7 +42,6 @@ export interface ActivityPanelRole {
   error?: string | null;
   steps?: readonly ProgressStep[];
   milestones?: readonly ProgressMilestone[];
-  message?: { id: string; text: string; onOpen: () => void };
   composer?: React.ReactNode;
   primaryAction?: string;
   actions?: readonly (ActivityPanelAction & { id: string })[];
@@ -202,7 +202,6 @@ export function ActivityDetails({
   const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
   const scroll = useRef({ top: 0, left: 0 });
-  const messageOpener = useRef<HTMLButtonElement>(null);
 
   const measureWorkingRows = useCallback((viewport: HTMLDivElement) => {
     if (!window.matchMedia("(max-width: 600px)").matches) return;
@@ -233,25 +232,6 @@ export function ActivityDetails({
     viewport.scrollTop = scroll.current.top;
     viewport.scrollLeft = scroll.current.left;
   }, [active]);
-
-  useIsomorphicLayoutEffect(() => {
-    const viewport = list.current;
-    if (!active || viewport === null) return;
-    const opener = messageOpener.current;
-    messageOpener.current = null;
-    if (focusHandle !== null || opener === null || !viewport.contains(opener)) return;
-    // Radix selects the tab during mousedown. Wait for the browser to finish
-    // placing pointer focus, while keeping keyboard focus on the selected tab.
-    const frame = window.requestAnimationFrame(() => {
-      if (!viewport.contains(opener)) return;
-      const focus = document.activeElement;
-      if (focus === null || focus === document.body || focus.closest("[hidden], [inert]") !== null ||
-          focus.matches('[role="tab"]:not(:focus-visible)') && focus.closest(".ui-dock")?.contains(viewport)) {
-        opener.focus({ preventScroll: true });
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [active, focusHandle]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -331,8 +311,7 @@ export function ActivityDetails({
           measureWorkingRows(viewport);
         }}>
         {cards.length === 0 ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
-        {cards.map(card => <ActivityCard key={JSON.stringify([card.subjectID, card.role.handle])} {...card}
-          rememberMessageOpener={(opener) => { messageOpener.current = opener; }} />)}
+        {cards.map(card => <ActivityCard key={JSON.stringify([card.subjectID, card.role.handle])} {...card} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>
       {aboveLabel === undefined ? null : (
@@ -359,11 +338,7 @@ export function ActivityDetails({
 }
 
 // ActivityCard keeps the role and its recovery actions together when its subject changes.
-function ActivityCard({ subjectID, title, role, rememberMessageOpener }: ActivityPanelCard & {
-  rememberMessageOpener: (opener: HTMLButtonElement) => void;
-}) {
-  const excerptID = useId();
-  const message = role.message;
+function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
   const steps = role.steps ?? [];
   const milestones = role.milestones ?? [];
   const inProgress = steps.findIndex(step => step.status === "in_progress");
@@ -384,17 +359,8 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
           data-checklist-status={role.checklistStatus !== undefined || undefined}>
           {role.checklistStatus ?? `${inProgress >= 0 ? inProgress + 1 : done} of ${steps.length} steps`}
         </span>}
+        {role.onBack === undefined ? null : <LinkButton variant="text" data-activity-back="" onClick={role.onBack}>All activity</LinkButton>}
       </p>
-      {message === undefined ? null : (
-        <div className="activity-panel-messages">
-          <LinkButton key={message.id} variant="text" aria-describedby={message.text === "" ? undefined : excerptID}
-            onClick={(event) => {
-              rememberMessageOpener(event.currentTarget);
-              message.onOpen();
-            }}>Message in Project channel</LinkButton>
-          {message.text === "" ? null : <span id={excerptID}>{message.text}</span>}
-        </div>
-      )}
       {role.questions}
       <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
         {role.summary === undefined || besideChecklist ? null : (
@@ -405,7 +371,7 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
         )}
         {role.error ? <p className="workspace-error" role="alert">{role.error}</p> : null}
         {steps.length === 0 ? null : (
-          <ol className="activity-panel-checklist" data-reported="" data-compact={role.message !== undefined || steps.length > 6 || undefined}>
+          <ol className="activity-panel-checklist" data-reported="" data-compact={steps.length > 6 || undefined}>
             {steps.map((step, index) => (
               <li key={index} data-state={step.status} data-current={index === current || undefined}
                 data-near-current={index >= first && index < first + 3 || undefined}>
@@ -440,7 +406,7 @@ function ActivityCard({ subjectID, title, role, rememberMessageOpener }: Activit
       {role.actions === undefined || role.actions.length === 0 ? null : (
         <div className="activity-panel-actions" hidden={role.composer !== undefined}>
           {role.actions.map((action) => (
-            <Button key={action.id} variant={action.id === role.primaryAction ? "primary" : "secondary"}
+            <Button key={action.id} variant={action.id === role.primaryAction ? "primary" : action.id === "terminal" ? "ghost" : "secondary"}
               disabled={action.disabled} onClick={action.onClick} data-activity-compose={action.id === "message" ? "" : undefined}
               data-activity-recovery={action.id === role.primaryAction ? "" : undefined}>
               {action.label}

@@ -688,6 +688,7 @@ function WorkspaceTerminals({
 
 export interface WorkspaceNeedsYouTrayProps {
   workspace: WorkspaceOverview;
+  changes: readonly { change_id: string; summary: string }[];
   disconnected: boolean;
   disabled: boolean;
   showChannelLink: boolean;
@@ -701,7 +702,7 @@ export interface WorkspaceNeedsYouTrayProps {
 // WorkspaceNeedsYouTray binds the top-bar Needs you popover tray to the saved
 // workspace attention queue and AgentsController without duplicating wiring.
 export function WorkspaceNeedsYouTray({
-  workspace, disconnected, disabled, showChannelLink, serviceTitles, singleServiceKey,
+  workspace, changes, disconnected, disabled, showChannelLink, serviceTitles, singleServiceKey,
   agents, onNavigate, onRefresh,
 }: WorkspaceNeedsYouTrayProps) {
   const { team, waiting, unreadable } = workspace;
@@ -710,6 +711,7 @@ export function WorkspaceNeedsYouTray({
       open={agents.state.needsYouOpen}
       onOpenChange={agents.setNeedsYouOpen}
       waiting={waiting}
+      changes={changes}
       build={workspace.open_build}
       unreadable={unreadable}
       roles={team.roles}

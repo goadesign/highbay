@@ -36,7 +36,7 @@ export function restoreAgentMessage(storageKey: string, channel: string): AgentM
 }
 
 // personReplyKey keeps a saved question's reply apart from general messages.
-export function personReplyKey(question: PersonQuestionRequest): string {
+export function personReplyKey(question: Pick<PersonQuestionRequest, "question_id">): string {
   return `person-question:${question.question_id}`;
 }
 
@@ -58,7 +58,7 @@ interface ActivityDraftHost {
   request: WorkspaceRequest;
   canAct: () => boolean;
   render: () => void;
-  acceptPosted: (message: TeamMessage, error?: string) => void;
+  acceptPosted: (key: string, message: TeamMessage, error?: string) => void;
 }
 
 // createActivityDraftActions owns the inline drafts for a selected role or saved question.
@@ -143,7 +143,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     if (posted !== undefined) {
       clearAgentMessage(key, draft);
       if (state.agentComposerKey === key) state.agentComposerKey = null;
-      host.acceptPosted(posted, result.ok ? undefined : result.message);
+      host.acceptPosted(key, posted, result.ok ? undefined : result.message);
       return;
     } else if (!result.ok) {
       state.agentMessageDrafts.set(key, { ...draft, error: result.message });

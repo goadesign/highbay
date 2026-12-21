@@ -9,7 +9,7 @@ import {
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
-import { createActivityDraftActions, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
+import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import {
   isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
@@ -50,6 +50,7 @@ export interface ChannelReadingPosition {
 export interface AgentActivitySelection {
   role: Pick<TeamRoleState, "handle" | "role" | "service_key">;
   subject: WorkspaceActivity["subject"];
+  question?: Pick<PersonQuestionRequest, "question_id" | "message"> & { postedReplyID?: string };
 }
 
 export interface AgentsControllerHost {
@@ -425,6 +426,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.arrivalToastKey = null;
     state.dismissQuestionError = null;
     openAgentActivity({ role: question, subject: questionActivitySubject(question) });
+    openPersonReply(team, question);
+  }
+
+  function openPersonReply(team: TeamSnapshot, question: PersonQuestionRequest) {
+    const selected = state.selectedAgentActivity;
+    if (selected?.role.handle === question.handle) {
+      selected.question = { question_id: question.question_id, message: question.message };
+    }
     activityDrafts.openPersonReply(team, question);
   }
 
@@ -466,7 +475,9 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   // Open the agent's work in Activity while leaving the stage in place.
-  function openAgentActivity({ role: { handle, role, service_key }, subject }: AgentActivitySelection, opener?: HTMLButtonElement) {
+  function openAgentActivity({ role: { handle, role, service_key }, subject }: AgentActivitySelection,
+    opener?: HTMLButtonElement,
+  ) {
     state.selectedAgentActivity = { role: { handle, role, service_key }, subject };
     agentActivityOpener = opener;
     state.terminal = null;
@@ -861,8 +872,13 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   const activityDrafts = createActivityDraftActions(state, {
     ...host,
-    acceptPosted(message, error) {
+    acceptPosted(key, message, error) {
       rememberAcceptedMessage(message);
+      const question = state.selectedAgentActivity?.question;
+      if (error === undefined && question !== undefined && key === personReplyKey(question) &&
+          message.target === question.message.channel && message.reply_to === question.message.seq) {
+        question.postedReplyID = message.id;
+      }
       if (error !== undefined) {
         state.channelError = error;
         focusChannelMessage(message.id);
@@ -875,6 +891,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   return {
     state,
     ...activityDrafts,
+    openPersonReply,
     resetSession,
     reconcileRoles,
     rememberChannelReading,

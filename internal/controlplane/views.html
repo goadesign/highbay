@@ -3697,13 +3697,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     min-block-size: 0;
   }
-  .activity-panel-selection-header {
-    padding: var(--s2) var(--s4);
-    border-block-end: 1px solid var(--border);
-  }
   .activity-panel-question {
-    max-inline-size: 74ch;
-    margin-block: var(--s3);
+    display: grid;
+    gap: var(--s4);
+    margin-block: var(--s2) var(--s3);
     padding: var(--s3);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
@@ -3716,8 +3713,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-question-text {
     font-weight: 650;
   }
-  .activity-panel-question-text:not(:last-child) {
-    margin-block-end: var(--s2);
+  .activity-panel-question-main,
+  .activity-panel-question-context {
+    min-inline-size: 0;
+  }
+  .activity-panel-question-context {
+    padding-block-start: var(--s3);
+    border-block-start: 1px solid var(--border);
+  }
+  .activity-panel-question :is(p, ul, ol):first-child {
+    margin-block-start: 0;
+  }
+  .activity-panel-question :is(p, ul, ol):last-child {
+    margin-block-end: 0;
   }
   .activity-panel-question-actions {
     display: flex;
@@ -3740,6 +3748,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 600px) {
     .activity-panel-working [data-background-count] {
+      display: none;
+    }
+  }
+  @media (max-width: 360px) {
+    .activity-panel-working [data-activity-agent-count] {
       display: none;
     }
   }
@@ -3786,10 +3799,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-role-title > span {
     color: var(--muted);
   }
+  .activity-panel-role-title > [data-activity-back] {
+    flex: none;
+    margin-inline-start: auto;
+  }
   .activity-panel-role-title > .activity-panel-step-count {
     flex: none;
     margin-inline-start: auto;
     font-variant-numeric: tabular-nums;
+  }
+  .activity-panel-role-title:has([data-activity-back]) > .activity-panel-step-count {
+    margin-inline-start: 0;
   }
   .activity-panel-state {
     margin: 0;
@@ -3892,31 +3912,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-block-start: 2px;
     font-weight: 400;
   }
-  .activity-panel-messages {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--s2);
-    margin-block-end: 6px;
-    padding-inline: 8px;
-    border-inline-start: 2px solid var(--border-strong);
-    border-radius: 0 7px 7px 0;
-    background: var(--surface-2);
-  }
-  .activity-panel-messages .ui-link-button {
-    flex: none;
-    max-inline-size: 100%;
-    font: 500 12.5px/1.3 var(--font);
-  }
-  .activity-panel-messages span {
-    flex: 1 1 5ch;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    font: 400 12.5px/1.4 var(--font);
-  }
   .activity-panel-composer {
     margin-block-start: 8px;
   }
@@ -3984,6 +3979,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .activity-panel-checklist li {
       padding-block: 4px;
     }
+    .activity-panel-question:has(.activity-panel-question-context) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .activity-panel-question-context {
+      padding-block-start: 0;
+      padding-inline-start: var(--s4);
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--border);
+    }
   }
   @container activity-view (max-height: 270px) {
     .activity-panel-checklist[data-compact] > li:not([data-near-current]) {
@@ -3991,6 +3995,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
+    .activity-panel-question .activity-panel-reply-row {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .activity-panel-question .activity-panel-reply-row > .ui-textarea {
+      flex-basis: 100%;
+    }
     #highbay-workspace-view:has(> .workspace-activity-panel) {
       --workspace-activity-h: 54px;
     }
@@ -37965,6 +37976,18 @@ return displayed === void 0 || displayed.size === 0 ? observed : observed.flatMa
 let remaining = work.filter(({ actor }) => !displayed.has(actor));
 return remaining.length === 0 ? [] : [{ subject, work: remaining }];
 });
+}
+function describeActivitySubject(subject, changes) {
+switch (subject.type) {
+case "project":
+return { id: "project", title: "Project" };
+case "change":
+return { id: "change:" + subject.value, title: changes.find((change) => change.change_id === subject.value)?.summary };
+case "build":
+return { id: "build:" + subject.value, title: "Build" };
+case "verification":
+return { id: "verification:" + subject.value.run_id, title: "Verification" };
+}
 }
 function questionActivitySubject(question) {
 let subject = question.subject.subject;
@@ -93249,6 +93272,7 @@ function NeedsYouTray({
 open: open2,
 onOpenChange,
 waiting,
+changes,
 build,
 unreadable,
 roles,
@@ -93360,11 +93384,12 @@ count3 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span",
 ] }) }) }, itemKey);
 }
 if (request.type === "person_question") {
-let question = request.value, name = formatSenderName(question.role, question.service_key, serviceTitles, singleServiceKey), ref = question.message, loaded = ref === void 0 ? void 0 : messages.find((item2) => teamMessageRefMatches(item2, ref)), when = ref !== void 0 ? formatRelativeTime(ref.sent_at_ms) : "", dismissing = dismissingQuestionIDs?.has(question.question_id) === !0;
+let question = request.value, name = formatSenderName(question.role, question.service_key, serviceTitles, singleServiceKey), subject = describeActivitySubject(questionActivitySubject(question), changes).title, ref = question.message, loaded = ref === void 0 ? void 0 : messages.find((item2) => teamMessageRefMatches(item2, ref)), when = ref !== void 0 ? formatRelativeTime(ref.sent_at_ms) : "", dismissing = dismissingQuestionIDs?.has(question.question_id) === !0;
 return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("li", { className: "needs-you-tray-item", "data-kind": "person_question", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "needs-you-tray-meta", children: [
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(RoleAvatar, { role: question.role }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("strong", { children: name }),
+subject === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { children: subject }),
 when === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("time", { className: "needs-you-tray-when", children: when })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "needs-you-tray-summary", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { children: renderProseWithMentions(question.question, loaded?.mentions ?? [], serviceTitles, singleServiceKey) }) }),
@@ -116790,7 +116815,7 @@ focusSubjectID,
 onFocusHandled,
 terminalEntry
 }) {
-let details = (0, import_react27.useId)(), list2 = (0, import_react27.useRef)(null), overflowFooter = (0, import_react27.useRef)(null), moreWorkingButton = (0, import_react27.useRef)(null), arrivalAboveButton = (0, import_react27.useRef)(null), arrivalAbove = (0, import_react27.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react27.useState)(), [moreWorking, setMoreWorking] = (0, import_react27.useState)(null), rowPositions = (0, import_react27.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react27.useRef)({ top: 0, left: 0 }), messageOpener = (0, import_react27.useRef)(null), measureWorkingRows = (0, import_react27.useCallback)((viewport) => {
+let details = (0, import_react27.useId)(), list2 = (0, import_react27.useRef)(null), overflowFooter = (0, import_react27.useRef)(null), moreWorkingButton = (0, import_react27.useRef)(null), arrivalAboveButton = (0, import_react27.useRef)(null), arrivalAbove = (0, import_react27.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react27.useState)(), [moreWorking, setMoreWorking] = (0, import_react27.useState)(null), rowPositions = (0, import_react27.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react27.useRef)({ top: 0, left: 0 }), measureWorkingRows = (0, import_react27.useCallback)((viewport) => {
 if (!window.matchMedia("(max-width: 600px)").matches) return;
 let rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0), name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
 label === null && document.activeElement === moreWorkingButton.current && viewport.focus({ preventScroll: !0 }), setMoreWorking(label);
@@ -116801,17 +116826,6 @@ useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 !active || viewport === null || (viewport.scrollTop = scroll.current.top, viewport.scrollLeft = scroll.current.left);
 }, [active]), useIsomorphicLayoutEffect4(() => {
-let viewport = list2.current;
-if (!active || viewport === null) return;
-let opener = messageOpener.current;
-if (messageOpener.current = null, focusHandle !== null || opener === null || !viewport.contains(opener)) return;
-let frame = window.requestAnimationFrame(() => {
-if (!viewport.contains(opener)) return;
-let focus2 = document.activeElement;
-(focus2 === null || focus2 === document.body || focus2.closest("[hidden], [inert]") !== null || focus2.matches('[role="tab"]:not(:focus-visible)') && focus2.closest(".ui-dock")?.contains(viewport)) && opener.focus({ preventScroll: !0 });
-});
-return () => window.cancelAnimationFrame(frame);
-}, [active, focusHandle]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current, focus2 = document.activeElement;
 if (!active || aboveLabel === void 0 || viewport === null || focus2 === null || !viewport.contains(focus2)) return;
 let clipped = focus2.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom;
@@ -116866,16 +116880,7 @@ scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft }, measure
 },
 children: [
 cards.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { className: "activity-panel-empty", children: stageWorkMessage ?? "No activity to show." }) : null,
-cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
-ActivityCard,
-{
-...card,
-rememberMessageOpener: (opener) => {
-messageOpener.current = opener;
-}
-},
-JSON.stringify([card.subjectID, card.role.handle])
-)),
+cards.map((card) => /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(ActivityCard, { ...card }, JSON.stringify([card.subjectID, card.role.handle]))),
 terminalEntry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-terminal-entry", children: terminalEntry })
 ]
 }
@@ -116914,8 +116919,8 @@ moreWorking,
 ) })
 ] });
 }
-function ActivityCard({ subjectID, title, role, rememberMessageOpener }) {
-let excerptID = (0, import_react27.useId)(), message = role.message, steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0);
+function ActivityCard({ subjectID, title, role }) {
+let steps = role.steps ?? [], milestones = role.milestones ?? [], inProgress = steps.findIndex((step) => step.status === "in_progress"), done = steps.filter((step) => step.status === "done").length, current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1), first = Math.max(0, Math.min(current - 1, steps.length - 3)), besideChecklist = steps.length > 0 && (role.working || role.checklistStatus !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(
 "section",
 {
@@ -116946,22 +116951,8 @@ className: "activity-panel-step-count",
 "data-checklist-status": role.checklistStatus !== void 0 || void 0,
 children: role.checklistStatus ?? "".concat(inProgress >= 0 ? inProgress + 1 : done, " of ").concat(steps.length, " steps")
 }
-) : null
-] }),
-message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-messages", children: [
-/* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
-LinkButton,
-{
-variant: "text",
-"aria-describedby": message.text === "" ? void 0 : excerptID,
-onClick: (event) => {
-rememberMessageOpener(event.currentTarget), message.onOpen();
-},
-children: "Message in Project channel"
-},
-message.id
-),
-message.text === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { id: excerptID, children: message.text })
+) : null,
+role.onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(LinkButton, { variant: "text", "data-activity-back": "", onClick: role.onBack, children: "All activity" })
 ] }),
 role.questions,
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-work", "data-composing": role.composer !== void 0 || void 0, children: [
@@ -116970,7 +116961,7 @@ role.summary,
 role.stateDetail === void 0 || besideChecklist ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { children: role.stateDetail })
 ] }),
 role.error ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { className: "workspace-error", role: "alert", children: role.error }) : null,
-steps.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("ol", { className: "activity-panel-checklist", "data-reported": "", "data-compact": role.message !== void 0 || steps.length > 6 || void 0, children: steps.map((step, index2) => /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(
+steps.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("ol", { className: "activity-panel-checklist", "data-reported": "", "data-compact": steps.length > 6 || void 0, children: steps.map((step, index2) => /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(
 "li",
 {
 "data-state": step.status,
@@ -116999,7 +116990,7 @@ milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.js
 role.actions === void 0 || role.actions.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-actions", hidden: role.composer !== void 0, children: role.actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 Button,
 {
-variant: action.id === role.primaryAction ? "primary" : "secondary",
+variant: action.id === role.primaryAction ? "primary" : action.id === "terminal" ? "ghost" : "secondary",
 disabled: action.disabled,
 onClick: action.onClick,
 "data-activity-compose": action.id === "message" ? "" : void 0,
@@ -118944,7 +118935,7 @@ let result = await host.request("send_team_message", payload);
 if (state.agentMessageDrafts.get(key) !== pending) return;
 let posted = postedFromSend(result);
 if (posted !== void 0) {
-clearAgentMessage(key, draft), state.agentComposerKey === key && (state.agentComposerKey = null), host.acceptPosted(posted, result.ok ? void 0 : result.message);
+clearAgentMessage(key, draft), state.agentComposerKey === key && (state.agentComposerKey = null), host.acceptPosted(key, posted, result.ok ? void 0 : result.message);
 return;
 } else result.ok || state.agentMessageDrafts.set(key, { ...draft, error: result.message });
 host.render();
@@ -119682,7 +119673,11 @@ function focusChannelMessage(messageID, mode = "read") {
 state.focusMessageID = messageID, state.focusMessageMode = mode, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), reveal("channel");
 }
 function replyToPersonQuestion(team, question) {
-state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), activityDrafts.openPersonReply(team, question);
+state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), openPersonReply(team, question);
+}
+function openPersonReply(team, question) {
+let selected = state.selectedAgentActivity;
+selected?.role.handle === question.handle && (selected.question = { question_id: question.question_id, message: question.message }), activityDrafts.openPersonReply(team, question);
 }
 function reveal(tab, opener) {
 state.open || (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab === "channel" && (state.quickMessageOpen = !1, state.quickMessageOpener = null, state.arrivalToastKey = null, cancelQuickMessageRestore()), state.open = !0, state.tab = tab, host.render(), host.refresh();
@@ -119907,8 +119902,10 @@ applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit
 }
 let activityDrafts = createActivityDraftActions(state, {
 ...host,
-acceptPosted(message, error62) {
-if (rememberAcceptedMessage(message), error62 !== void 0) {
+acceptPosted(key, message, error62) {
+rememberAcceptedMessage(message);
+let question = state.selectedAgentActivity?.question;
+if (error62 === void 0 && question !== void 0 && key === personReplyKey(question) && message.target === question.message.channel && message.reply_to === question.message.seq && (question.postedReplyID = message.id), error62 !== void 0) {
 state.channelError = error62, focusChannelMessage(message.id);
 return;
 }
@@ -119918,6 +119915,7 @@ host.refresh(), host.render();
 return {
 state,
 ...activityDrafts,
+openPersonReply,
 resetSession,
 reconcileRoles,
 rememberChannelReading,
@@ -127502,17 +127500,30 @@ window.cancelAnimationFrame(frame), motion?.cancel();
 }, [props.answerHandoff]), (0, import_react55.useEffect)(() => {
 openRunID === void 0 || openedResult === openRunID || observed.some(({ subject, work }) => subject.type === "verification" && subject.value.run_id === openRunID && work.some(({ actor }) => actor.type === "highbay" && actor.value === "verification_passed")) && acknowledgeResult(openRunID);
 }, [observed, openedResult, openRunID]);
-let latestChat = /* @__PURE__ */ new Map();
-if (expanded)
-for (let message of agents.mergedMessages(workspace.team))
-message.target === workspace.team.channel && message.sender_role !== "service" && latestChat.set(message.sender, message);
-let questions = workspace.waiting.flatMap(({ request }) => request.type === "person_question" ? [request.value] : []), groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
-let { id, title } = describeSubject(subject, props.changes), onPage = id === visible || subject.type === "change" && subject.value === displayedChangeID;
+let questions = workspace.waiting.flatMap(({ request }) => request.type === "person_question" ? [request.value] : []), questionsByWork = /* @__PURE__ */ new Map();
+for (let question of questions) {
+let subject = questionActivitySubject(question), key = workKey(question.handle, subject), matches = questionsByWork.get(key);
+matches === void 0 ? questionsByWork.set(key, [question]) : matches.push(question);
+}
+let groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
+let { id, title } = describeActivitySubject(subject, props.changes), onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
 if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
 let presented = rows.flatMap((actor) => {
 if (actor.type === "agent") {
-let agent = describeAgent(props, subject, actor.role, actor.value, latestChat.get(actor.role.handle));
-if (agent.role.onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget), title !== void 0 && subject.type !== "project" && !onPage) {
+let agent = describeAgent(props, subject, actor.role, actor.value), onOpen = (event) => agents.openAgentActivity({ role: actor.role, subject }, event.currentTarget);
+agent.role.onOpen = onOpen;
+let count3 = questionsByWork.get(workKey(actor.role.handle, subject))?.length ?? 0;
+if (count3 > 0) {
+let label = questionActionLabel(count3);
+agent.role.actions = [{ id: "questions", label, onClick: onOpen }, ...agent.role.actions ?? []], agent.role.primaryAction === void 0 && (agent.role.primaryAction = "questions", agent.row = {
+...agent.row,
+detail: questionCountLabel(count3),
+tone: "you",
+announcement: "".concat(agent.role.title, ". ").concat(questionCountLabel(count3)),
+action: { label, onClick: onOpen }
+}), agent.role.settled = !1;
+}
+if (title !== void 0 && subject.type !== "project" && !onPage) {
 let destination = subject.type === "change" ? { kind: "change", id: subject.value } : subject.type === "build" ? { kind: "build" } : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
 agent.role.subject = /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(WorkspaceLink, { address: destination, title, variant: "quiet", onNavigate, children: title });
 }
@@ -127568,21 +127579,22 @@ return [describeOperation(actor.value, open2, run?.run_id)];
 return presented.length === 0 ? [] : [{ id, title: onPage ? void 0 : title, onPage, presented }];
 });
 for (let question of questions) {
-let subject = questionActivitySubject(question), { id, title } = describeSubject(subject, props.changes), group = groups.find((item) => item.id === id);
+let subject = questionActivitySubject(question), { id, title } = describeActivitySubject(subject, props.changes), group = groups.find((item) => item.id === id);
 if (group?.presented.some((item) => item.role.handle === question.handle)) continue;
 if (group === void 0) {
-let onPage = id === visible || subject.type === "change" && subject.value === displayedChangeID;
+let onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
 group = { id, title: onPage ? void 0 : title, onPage, presented: [] }, groups.push(group);
 }
-let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), detail = "Question for you";
+let name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey), count3 = questionsByWork.get(workKey(question.handle, subject))?.length ?? 0, detail = questionCountLabel(count3), onOpen = (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget);
 group.presented.push({
-row: { title: name, detail, tone: "you", announcement: "".concat(name, ". ").concat(detail) },
+row: { title: name, detail, tone: "you", announcement: "".concat(name, ". ").concat(detail), action: { label: questionActionLabel(count3), onClick: onOpen } },
 role: {
 handle: question.handle,
 title: name,
-summary: detail,
 status: "you",
-onOpen: (event) => agents.openAgentActivity({ role: question, subject }, event.currentTarget)
+onOpen,
+primaryAction: "questions",
+actions: [{ id: "questions", label: questionActionLabel(count3), onClick: onOpen }]
 }
 });
 }
@@ -127591,7 +127603,7 @@ visibleIndex > 0 && groups.unshift(...groups.splice(visibleIndex, 1));
 let deliveryOnly = !props.disconnected && delivery !== void 0 && !delivery.readByAgent && !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle)) ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
 handle: delivery.agent.handle,
 state: { type: "current", value: { status: "waiting_to_open", steps: [] } }
-}, latestChat.get(delivery.agent.handle)) : void 0;
+}) : void 0;
 deliveryOnly !== void 0 && groups.push({ id: "delivery", title: void 0, onPage: !1, presented: [deliveryOnly] });
 let requestedFocus = props.agents.state.activityFocusHandle, focusSubject = observed.find(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === requestedFocus))?.subject, focusHandle = focusSubject === void 0 ? null : requestedFocus;
 (0, import_react55.useEffect)(() => {
@@ -127613,7 +127625,7 @@ group === void 0 ? groupedRows.set(row2.id, [row2]) : group.push(row2);
 let activityRows = Array.from(groupedRows.values()).flat(), unfinished = groups.flatMap(({ id, title, onPage, presented }) => presented.filter(({ role }) => !role.settled).map((item) => ({ id, title, here: onPage || id === "project", item }))), summaryRows = expanded ? activityRows : [
 ...unfinished.filter(({ here }) => here).sort((a2, b3) => summaryRank(a2.item) - summaryRank(b3.item)),
 ...unfinished.filter(({ here }) => !here)
-], first = summaryRows[0]?.item, workingAgents = summaryRows.filter(({ item }) => item.role.working).length, waitingForPerson = summaryRows.filter(({ item }) => item.role.status === "you").length, row = first === void 0 ? void 0 : {
+], first = summaryRows[0]?.item, workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size, agentRequests = workspace.waiting.flatMap(({ request }) => request.type === "agent" ? [request.value] : []), hasRecovery = agentRequests.some(({ kind }) => kind === "error" || kind === "first_turn_without_tools"), hasAttention = questions.length > 0 || agentRequests.length > 0, row = first === void 0 ? void 0 : {
 ...first.row,
 detail: [
 address.kind === "project" && workingAgents > 1 && first.role.working ? "".concat(workingAgents, " agents working") : first.row.detail,
@@ -127641,7 +127653,7 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.message && !summaryRole.actions?.length;
+let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length;
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
@@ -127668,16 +127680,21 @@ label: /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragm
 "span",
 {
 className: "activity-panel-dot",
-"data-working": workingAgents > 0 && waitingForPerson === 0 || void 0,
-"data-needs-you": waitingForPerson > 0 || void 0,
+"data-working": workingAgents > 0 && !hasAttention || void 0,
+"data-needs-you": hasAttention || void 0,
 "aria-hidden": "true"
 }
 ),
 "Activity",
-workingAgents === 0 && waitingForPerson === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { className: "activity-panel-working", children: [
-waitingForPerson > 0 ? "".concat(waitingForPerson, " needs you") : null,
-workingAgents === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { "data-background-count": waitingForPerson > 0 || void 0, children: [
-waitingForPerson > 0 ? " \xB7 " : "",
+workingAgents === 0 && !hasAttention ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { className: "activity-panel-working", children: [
+questions.length === 0 ? null : questionCountLabel(questions.length),
+agentRequests.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { "data-activity-agent-count": questions.length > 0 || void 0, children: [
+questions.length > 0 ? " \xB7 " : "",
+agentRequests.length,
+hasRecovery ? agentRequests.length === 1 ? " session alert" : " session alerts" : " in terminal"
+] }),
+workingAgents === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("span", { "data-background-count": hasAttention || void 0, children: [
+hasAttention ? " \xB7 " : "",
 workingAgents,
 " working"
 ] })
@@ -127692,7 +127709,7 @@ active: expanded && !keyboard && tab === "activity" && !terminalSelected && !sho
 cards: details,
 stageWorkMessage,
 focusHandle,
-focusSubjectID: focusSubject === void 0 ? void 0 : describeSubject(focusSubject, props.changes).id,
+focusSubjectID: focusSubject === void 0 ? void 0 : describeActivitySubject(focusSubject, props.changes).id,
 onFocusHandled: agents.consumeActivityFocus,
 terminalEntry: terminalEntry === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(
 Button,
@@ -127738,24 +127755,23 @@ viewport.removeEventListener("resize", update), window.removeEventListener("focu
 };
 }, []), visible;
 }
-function describeSubject(subject, changes) {
-switch (subject.type) {
-case "project":
-return { id: "project", title: "Project" };
-case "change":
-return { id: "change:" + subject.value, title: changes.find((change) => change.change_id === subject.value)?.summary };
-case "build":
-return { id: "build:" + subject.value, title: "Build" };
-case "verification":
-return { id: "verification:" + subject.value.run_id, title: "Verification" };
+function workKey(handle, subject) {
+return JSON.stringify([handle, describeActivitySubject(subject, []).id]);
 }
+function questionCountLabel(count3) {
+return count3 === 1 ? "1 question" : "".concat(count3, " questions");
+}
+function questionActionLabel(count3) {
+return count3 === 1 ? "Open question" : "Open ".concat(questionCountLabel(count3));
 }
 function SelectedAgentActivity({ selection, props, questions, active }) {
-let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeSubject(subject, changes), panel = (0, import_react55.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeSubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], scopedQuestions = questions.filter((question) => {
-if (question.handle !== identity.handle) return !1;
+let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react55.useRef)(null), channelOpener = (0, import_react55.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, postedReplyID = openedQuestion?.postedReplyID, scopedQuestions = questions.filter((question) => {
+if (question.handle !== identity.handle || postedReplyID !== void 0 && question.question_id === openedQuestion?.question_id) return !1;
 let saved = questionActivitySubject(question);
-return describeSubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
-}), observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, subject, role, work.value, void 0).role : void 0, replying = scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = replying ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [{
+return describeActivitySubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
+}), openedIndex = scopedQuestions.findIndex(({ question_id }) => question_id === openedQuestion?.question_id);
+openedIndex > 0 && scopedQuestions.unshift(...scopedQuestions.splice(openedIndex, 1));
+let observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, subject, role, work.value).role : void 0, replying = scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = replying ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [{
 id: "terminal",
 label: "Open terminal",
 disabled,
@@ -127768,35 +127784,56 @@ handle: identity.handle,
 title: name,
 ...observed,
 primaryAction,
-actions: [...actions, { id: "channel", label: "Project channel", onClick: () => {
-role === void 0 ? agents.openChannel() : agents.focusAgentInChannel(role, void 0, workspace.team.recent_messages);
-} }],
-questions: scopedQuestions.map((question) => /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+onBack: agents.showAllActivity,
+actions: scopedQuestions.length > 0 || postedReplyID !== void 0 ? actions : [...actions, {
+id: "channel",
+label: role === void 0 ? "Project channel" : "Find ".concat(name, " in Project channel"),
+onClick: (event) => {
+channelOpener.current = event.currentTarget, role === void 0 ? agents.openChannel() : agents.focusAgentInChannel(role, void 0, workspace.team.recent_messages);
+}
+}],
+questions: /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(import_jsx_runtime82.Fragment, { children: [
+postedReplyID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-actions", tabIndex: -1, "data-activity-reply-sent": "", children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("strong", { children: "Reply sent" }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: (event) => openQuestionPost(event, postedReplyID), children: "View reply in Project channel" })
+] }),
+scopedQuestions.map((question) => /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 AgentQuestion,
 {
 name,
 question,
 props,
 primary: !replying && primaryAction === void 0 && scopedQuestions.length === 1,
-subjectTitle: subject.type === "build" ? describeSubject(questionActivitySubject(question), changes).title : void 0
+onRead: openQuestionPost,
+subjectTitle: subject.type === "build" ? describeActivitySubject(questionActivitySubject(question), changes).title : void 0
 },
 question.question_id
 ))
+] })
 }
 };
+function openQuestionPost(event, id2) {
+channelOpener.current = event.currentTarget, agents.focusChannelMessage(id2);
+}
 return (0, import_react55.useEffect)(() => {
-let exact = panel.current?.querySelector("[data-current-question]"), card2 = panel.current?.querySelector("[data-activity-role]"), viewport = exact?.closest(".activity-panel-details");
+if (!active || channelOpener.current === null) return;
+let opener = channelOpener.current;
+channelOpener.current = null;
+let frame = window.requestAnimationFrame(() => {
+let focus2 = document.activeElement;
+opener.isConnected && (focus2 === document.body || focus2?.closest("[hidden], [inert]") != null || focus2?.matches('[role="tab"]:not(:focus-visible)')) && opener.focus({ preventScroll: !0 });
+});
+return () => window.cancelAnimationFrame(frame);
+}, [active]), (0, import_react55.useEffect)(() => {
+let exact = panel.current?.querySelector("[data-current-question]") ?? panel.current?.querySelector("[data-activity-panel-question]"), card2 = panel.current?.querySelector("[data-activity-role]"), viewport = exact?.closest(".activity-panel-details");
 if (exact && viewport) {
 let top = exact.getBoundingClientRect().top, frame = viewport.getBoundingClientRect();
 (top < frame.top || top >= frame.bottom) && (viewport.scrollTop += top - frame.top);
 }
 (exact ?? card2)?.focus({ preventScroll: !0 });
-}, [selection]), /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("header", { className: "activity-panel-selection-header", children: /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: agents.showAllActivity, children: "All activity" }) }),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus })
-] });
+}, [selection]), /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus }) });
 }
-function AgentQuestion({ name, question, subjectTitle, primary, props }) {
+function AgentQuestion({ name, question, subjectTitle, primary, props, onRead }) {
 let { agents, workspace, disabled } = props, key = personReplyKey(question), titleID = (0, import_react55.useId)(), replyOpenedHere = (0, import_react55.useRef)(!1), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(
 "section",
@@ -127804,28 +127841,13 @@ return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(
 className: "activity-panel-question",
 tabIndex: -1,
 "aria-labelledby": titleID,
+"data-activity-panel-question": "",
 "data-current-question": draft !== void 0 || void 0,
 children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-main", children: [
 subjectTitle === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("h3", { children: subjectTitle }),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "channel-body", children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "activity-panel-question-text", id: titleID, children: renderMessageMarkdown(question.question) }),
-question.context === "" ? null : renderMessageMarkdown(question.context)
-] }),
-draft === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
-Button,
-{
-variant: primary ? "primary" : "secondary",
-"data-activity-compose": "",
-disabled: unavailable,
-onClick: () => {
-replyOpenedHere.current = !0, agents.openPersonReply(workspace.team, question);
-},
-children: "Reply"
-}
-),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(question.message)), children: "Open in Project channel" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "channel-body activity-panel-question-text", id: titleID, children: renderMessageMarkdown(question.question) }),
+draft === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 ActivityMessageComposer,
 {
 name,
@@ -127837,12 +127859,32 @@ focusOnOpen: replyOpenedHere.current,
 disabled: unavailable,
 send: () => agents.sendPersonReply(question)
 }
-)
+),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-actions", children: [
+draft !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
+Button,
+{
+variant: primary ? "primary" : "secondary",
+"data-activity-compose": "",
+disabled: unavailable,
+onClick: () => {
+replyOpenedHere.current = !0, agents.openPersonReply(workspace.team, question);
+},
+children: "Reply"
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: (event) => onRead(event, teamMessageRefID(question.message)), children: "Open in Project channel" })
+] })
+] }),
+question.context === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-context", children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("h3", { children: "Background" }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "channel-body", children: renderMessageMarkdown(question.context) })
+] })
 ]
 }
 );
 }
-function describeAgent(props, subject, role, work, latest) {
+function describeAgent(props, subject, role, work) {
 let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? {
 id: "terminal",
 label: "Open terminal",
@@ -127889,15 +127931,11 @@ case "offline":
 receipt = delivery.agent.availability === "stopped" ? "Agent not running" : "No read receipt";
 break;
 }
-let step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, message = latest === void 0 ? void 0 : {
-id: latest.id,
-text: rewriteTeamMentions(channelMessageContent(latest.text).prose, latest.mentions, serviceTitles, singleServiceKey),
-onOpen: () => agents.focusChannelMessage(latest.id)
-}, compose = {
+let step = state.type === "current" ? agentReportStep(state.value) : void 0, pendingStep = tone === "working" || step?.title === void 0 ? void 0 : step.count === void 0 ? step.title : "Step ".concat(step.count, " \xB7 ").concat(step.title), steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : [], checklistStatus = steps.length === 0 ? void 0 : state.type === "reported" ? agentReportHeading(state.value.last_report, subject, !0, props.changes, serviceTitles) : state.type === "current" && state.value.status === "between_steps" ? detail : void 0, compose = {
 id: "message",
-label: message === void 0 ? "Message" : "Reply",
+label: "Message",
 disabled,
-onClick: () => agents.openAgentMessage(workspace.team, role, latest)
+onClick: () => agents.openAgentMessage(workspace.team, role)
 }, draft = agents.state.agentComposerKey === role.handle ? agents.state.agentMessageDrafts.get(role.handle) : void 0, roleView = {
 handle: role.handle,
 title: name,
@@ -127907,7 +127945,6 @@ stateDetail: state.type === "stopped" ? agentReportHistoryLine(state, subject, p
 checklistStatus,
 steps,
 milestones: role.milestones,
-message,
 working: tone === "working",
 error: startError ?? restartError,
 actions: [recovery, tone === "you" ? terminal : void 0, compose, tone !== "you" ? terminal : void 0].filter((item) => item !== void 0),
@@ -127918,7 +127955,6 @@ ActivityMessageComposer,
 name,
 agents,
 draftKey: role.handle,
-latest,
 showParentLink: !0,
 draft,
 disabled: disabled || workspace.team.chorus_status === "unavailable",
@@ -127942,7 +127978,7 @@ announcement: tone === "working" ? "".concat(name, " has work in progress") : de
 role: { ...roleView, settled: state.type === "idle" && roleView.error == null }
 };
 }
-function ActivityMessageComposer({ name, draftKey: draftKey3, agents, latest, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, send: send2 }) {
+function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, send: send2 }) {
 let field = (0, import_react55.useRef)(null), form = (0, import_react55.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react55.useEffect)(() => {
 focusOnOpen && field.current?.focus();
@@ -127950,7 +127986,7 @@ focusOnOpen && field.current?.focus();
 function afterClose() {
 let scope = form.current?.closest(".activity-panel-question, [data-activity-role]"), selection = scope?.closest(".activity-panel-selected");
 return () => window.requestAnimationFrame(() => {
-let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-role]");
+let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-reply-sent]") ?? selection?.querySelector("[data-activity-role]");
 document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]") && action.focus({ preventScroll: !0 });
 });
 }
@@ -127962,8 +127998,8 @@ await send2(), agents.state.agentMessageDrafts.has(draftKey3) || restoreFocus();
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("form", { className: "activity-panel-composer", ref: form, onSubmit: (event) => {
 event.preventDefault(), submit();
 }, children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { children: parent === void 0 ? "Message to ".concat(name) : "Replying to ".concat(name) }),
-!showParentLink || parent === void 0 || latest !== void 0 && teamMessageRefMatches(latest, parent) ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(parent)), children: "Earlier message you\u2019re replying to" }),
+showParentLink ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { children: parent === void 0 ? "Message to ".concat(name) : "Replying to ".concat(name) }) : null,
+!showParentLink || parent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: () => agents.focusChannelMessage(teamMessageRefID(parent)), children: "Earlier message you\u2019re replying to" }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-reply-row", children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
 Textarea,
@@ -128666,6 +128702,7 @@ terminalRole.handle
 }
 function WorkspaceNeedsYouTray({
 workspace,
+changes,
 disconnected,
 disabled,
 showChannelLink,
@@ -128682,6 +128719,7 @@ NeedsYouTray,
 open: agents.state.needsYouOpen,
 onOpenChange: agents.setNeedsYouOpen,
 waiting,
+changes,
 build: workspace.open_build,
 unreadable,
 roles: team.roles,
@@ -134992,6 +135030,7 @@ needsYouTray: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 WorkspaceNeedsYouTray,
 {
 workspace,
+changes,
 disconnected,
 disabled,
 showChannelLink: showAgents,

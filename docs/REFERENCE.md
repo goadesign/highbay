@@ -2188,10 +2188,9 @@ question is about, or the project), the typed `question` text, and its
 Markdown `context`, which is empty if the asker provided none. **Needs you**
 shows the question alone. The agent's Activity shows both. The result also
 includes `asked_at` and the saved Project channel post identity in `message`
-(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). The question leaves
-**Needs you** when you reply to its
-post in Project channel — the reply is recorded as the answer and wakes the
-asker — when you dismiss it with **Dismiss** via
+(`TeamMessageRef` with `channel`, `seq`, and `sent_at_ms`). A reply in Activity
+or in Project channel records the answer, wakes the asker, and clears the
+question from **Needs you**. It also clears when you choose **Dismiss** via
 [`dismiss_person_question`](#dismiss_person_question), or when the asker
 withdraws it with [`withdraw_question`](#withdraw_question). Automatically
 restarting workers and paused build workers stay quiet across `get_workspace`,
@@ -5188,9 +5187,9 @@ without mentioning the asking agent. **Needs you** shows only the
 post fails, nothing is saved.
 The person can answer in the agent's Activity or reply directly to the
 post in Project channel. Both use the exact saved post. When Chorus confirms
-the reply through Highbay, Highbay saves the answer for the asker. A reply posted outside Highbay, such as from the
-Chorus dashboard, remains a channel message. Highbay removes a saved
-answer when it commits delivery in a work read (`get_builder_assignment`,
+the reply through Highbay, Highbay saves the answer for the asker. A reply
+posted outside Highbay, such as from the Chorus dashboard, remains a channel
+message. Highbay removes a saved answer when it commits delivery in a work read (`get_builder_assignment`,
 `get_test_writer_assignment`, `get_skeptic_assignment`, `take_design_update`),
 `ask_person`, or [`withdraw_question`](#withdraw_question) result. If the
 caller cancels before delivery commits, the next live read can deliver the

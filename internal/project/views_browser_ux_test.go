@@ -637,14 +637,14 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.Equal(t, "arrival_toast", sc.ReplyAction.Opened, "first Architect question reply opens from ArrivalToast")
 				assert.Equal(t, "Architect", sc.ReplyAction.Sender, "the question post shows its asker as its author")
 				assert.True(t, sc.ReplyAction.ReplyPrebound, "Reply must pre-bind reply_to automatically")
-				assert.True(t, sc.ReplyAction.ComposerFocused, "Reply must focus the Project channel composer immediately")
+				assert.True(t, sc.ReplyAction.ComposerFocused, "Reply must focus the Activity question and Tab must enter its composer")
 				assert.True(t, sc.ReplyAction.Sent, "Architect question reply must be sent via the UI")
 
 				require.NotNil(t, sc.ReplacementReply)
 				assert.Equal(t, "needs_you", sc.ReplacementReply.Opened)
 				assert.Equal(t, "Architect", sc.ReplacementReply.Sender, "the restarted Architect's question still shows the Architect as its author")
 				assert.True(t, sc.ReplacementReply.ReplyPrebound, "NeedsYouTray Reply must pre-bind reply_to automatically")
-				assert.True(t, sc.ReplacementReply.ComposerFocused, "NeedsYouTray Reply must focus the Project channel composer immediately")
+				assert.True(t, sc.ReplacementReply.ComposerFocused, "NeedsYouTray Reply must focus the Activity question and Tab must enter its composer")
 				assert.True(t, sc.ReplacementReply.Sent, "the restarted Architect receives a reply to its own question")
 				assert.Regexp(t, `^@[^\s]+$`, sc.LookalikeSender, "an unassigned peer keeps its own channel label")
 
