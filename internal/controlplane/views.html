@@ -4633,7 +4633,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-design-diagram-stage g[class~=group]:not([class~=sequence-band]) > rect {
     stroke: var(--border-strong);
   }
-  .ui-design-diagram-stage [class~=mdl-viewer]:focus-visible {
+  .ui-design-diagram-stage [class~=mdl-viewer]:focus-visible,
+  .ui-diagram-scroll:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
@@ -91283,7 +91284,7 @@ let frame = stage.getBoundingClientRect(), x2 = target.left + target.width / 2 -
 return x2 >= 0 && x2 <= stage.clientWidth - insetRight && y2 >= 0 && y2 <= stage.clientHeight ? { x: x2, y: y2, source: "reading" } : void 0;
 }
 function computeDiagramFit(params) {
-let { box, width, height, sequence, fitWhole = !1, insetRight = 0, sequenceStart: sequenceStart2 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 1) : 1 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, participants = sequenceStart2?.participants, start = participants !== void 0 && participants.width * scale + 8 <= fitWidth ? participants : sequenceStart2, startX = sequence ? start === void 0 ? 0 : tx + (start.x + start.width / 2) * scale - fitWidth / 2 : width < 640 ? 0 : (canvasWidth - width) / 2 + insetRight / 2, scrollLeft = scrollX ? clampScroll(startX, canvasWidth - width) : 0;
+let { box, width, height, sequence, fitWhole = !1, insetRight = 0, sequenceStart: sequenceStart2 } = params, fitWidth = fitWhole && insetRight < width ? width - insetRight : width, padding = Math.min(36, fitWidth / 4, height / 4), widthScale = (fitWidth - 2 * padding) / box.width, heightScale = (height - 2 * padding) / box.height, wholeScale = Math.min(widthScale, heightScale), scale = sequence ? fitWhole ? Math.min(wholeScale, 0.75) : 0.75 : Math.min(fitWhole ? wholeScale : Math.max(wholeScale, 0.62), 0.78), scaledWidth = box.width * scale, scaledHeight = box.height * scale, scrollX = scaledWidth > width - 2 * padding + 1, scrollY = scaledHeight > height - 2 * padding + 1, canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width, canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height, tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale, ty = scrollY ? padding - box.y * scale : height / 2 - (box.y + box.height / 2) * scale, participants = sequenceStart2?.participants, start = participants !== void 0 && participants.width * scale + 8 <= fitWidth ? participants : sequenceStart2, startX = sequence ? start === void 0 ? 0 : tx + (start.x + start.width / 2) * scale - fitWidth / 2 : width < 640 ? 0 : (canvasWidth - width) / 2 + insetRight / 2, scrollLeft = scrollX ? clampScroll(startX, canvasWidth - width) : 0;
 return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop: 0 };
 }
 function computeResizedDiagramState(params) {
@@ -91355,7 +91356,7 @@ if (!(box.width <= 0 || box.height <= 0 || width <= 0 || height <= 0))
 return { svg, drawing, box, width, height };
 }
 function applyDiagramLayout(stage, scroller, svg, drawing, layout) {
-drawing.setAttribute("transform", "translate(".concat(layout.tx, ", ").concat(layout.ty, ") scale(").concat(layout.scale, ")")), svg.setAttribute("width", String(layout.canvasWidth)), svg.setAttribute("height", String(layout.canvasHeight)), layout.scrollX ? (stage.dataset.scrollX = "true", stage.style.setProperty("--diagram-scroll-width", "".concat(layout.canvasWidth, "px"))) : (delete stage.dataset.scrollX, stage.style.removeProperty("--diagram-scroll-width")), layout.scrollY ? (stage.dataset.scrollY = "true", stage.style.setProperty("--diagram-scroll-height", "".concat(layout.canvasHeight, "px"))) : (delete stage.dataset.scrollY, stage.style.removeProperty("--diagram-scroll-height")), scroller !== null && (scroller.scrollLeft = layout.scrollLeft, scroller.scrollTop = layout.scrollTop);
+drawing.setAttribute("transform", "translate(".concat(layout.tx, ", ").concat(layout.ty, ") scale(").concat(layout.scale, ")")), svg.setAttribute("width", String(layout.canvasWidth)), svg.setAttribute("height", String(layout.canvasHeight)), layout.scrollX ? (stage.dataset.scrollX = "true", stage.style.setProperty("--diagram-scroll-width", "".concat(layout.canvasWidth, "px"))) : (delete stage.dataset.scrollX, stage.style.removeProperty("--diagram-scroll-width")), layout.scrollY ? (stage.dataset.scrollY = "true", stage.style.setProperty("--diagram-scroll-height", "".concat(layout.canvasHeight, "px"))) : (delete stage.dataset.scrollY, stage.style.removeProperty("--diagram-scroll-height")), scroller !== null && (stage.dataset.diagramPresentation === "sequence" && (layout.scrollX || layout.scrollY ? scroller.tabIndex = 0 : scroller.removeAttribute("tabindex")), scroller.scrollLeft = layout.scrollLeft, scroller.scrollTop = layout.scrollTop);
 }
 function readCurrentTransform(drawing) {
 let raw = drawing.getAttribute("transform") ?? "", scaleMatch = raw.match(/scale\(([^)]+)\)/), transMatch = raw.match(/translate\(([^,]+),\s*([^)]+)\)/);
@@ -91605,7 +91606,7 @@ let drawing = stage.querySelector("svg g.zoom");
 if (drawing instanceof SVGGraphicsElement)
 try {
 let box = drawing.getBBox();
-box.height > 0 && box.width > 0 && (stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence && stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 1), "px")));
+box.height > 0 && box.width > 0 && (stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence && stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 0.75), "px")));
 } catch {
 }
 fitDiagramCentered(stage, scroller.current, diagram, {
@@ -91784,7 +91785,14 @@ ref: host,
 "data-diagram-full": fullDiagram ? "true" : void 0,
 "data-diagram-presentation": props.presentation,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "ui-diagram-scroll", ref: scroller, children: /* @__PURE__ */ (0, import_react17.createElement)(
+/* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+"div",
+{
+className: "ui-diagram-scroll",
+ref: scroller,
+role: sequence ? "region" : void 0,
+"aria-label": sequence ? "Scroll sequence" : void 0,
+children: /* @__PURE__ */ (0, import_react17.createElement)(
 Ae,
 {
 ...props,
@@ -91802,7 +91810,9 @@ onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
 captureArrangement(view, JSON.stringify(layout));
 }
 }
-) }),
+)
+}
+),
 effectiveEmbedded ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "ui-diagram-expand", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
 Button,
 {

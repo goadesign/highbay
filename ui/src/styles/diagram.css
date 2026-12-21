@@ -229,7 +229,8 @@
   stroke: var(--border-strong);
 }
 
-.ui-design-diagram-stage [class~="mdl-viewer"]:focus-visible {
+.ui-design-diagram-stage [class~="mdl-viewer"]:focus-visible,
+.ui-diagram-scroll:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

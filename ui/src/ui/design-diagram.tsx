@@ -662,7 +662,8 @@ function FittedDiagram({
             data-diagram-full={fullDiagram ? "true" : undefined}
             data-diagram-presentation={props.presentation}
           >
-            <div className="ui-diagram-scroll" ref={scroller}>
+            <div className="ui-diagram-scroll" ref={scroller}
+              role={sequence ? "region" : undefined} aria-label={sequence ? "Scroll sequence" : undefined}>
               <ModelViewer {...props} modelJson={snapshot.model_json} key={compact ? "names" : "details"} ref={viewer} icons={false} nameOnly={compact}
                 selectedKey={selectedKey ?? null} onSelect={(key) => select(key ?? undefined)}
                 minimumTextSize={embeddedSpatial ? READABLE_TEXT_FLOOR : undefined} minimumMarkedStrokeWidth={1.5}

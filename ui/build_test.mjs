@@ -13814,14 +13814,14 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     sequence: true,
     sequenceStart: { x: 310, width: 230, participants: { x: 270, width: 300 } },
   });
-  assert.equal(narrowSeqDesktop.scale, 1, "short sequence keeps the authored label scale");
+  assert.equal(narrowSeqDesktop.scale, 0.75, "short sequence keeps the shared reading scale");
   assert.equal(wideSeqPhone.scale, narrowSeqDesktop.scale, "wide phone sequence keeps the same label scale");
   assert.equal(wideSeqPhone.scrollX, true, "wide phone sequence scrolls horizontally inside its frame");
   assert.ok(wideSeqPhone.canvasWidth > 358, "wide phone sequence expands internal SVG canvas width");
-  const firstExchangeLeft = wideSeqPhone.tx + 310 - wideSeqPhone.scrollLeft;
-  assert.ok(firstExchangeLeft >= 0 && firstExchangeLeft + 230 <= 358, "the phone starts on the whole first exchange");
-  const participantLeft = wideSeqPhone.tx + 270 - wideSeqPhone.scrollLeft;
-  assert.ok(participantLeft >= 0 && participantLeft + 300 <= 358, "the first exchange shows its participant names when they fit");
+  const firstExchangeLeft = wideSeqPhone.tx + 310 * wideSeqPhone.scale - wideSeqPhone.scrollLeft;
+  assert.ok(firstExchangeLeft >= 0 && firstExchangeLeft + 230 * wideSeqPhone.scale <= 358, "the phone starts on the whole first exchange");
+  const participantLeft = wideSeqPhone.tx + 270 * wideSeqPhone.scale - wideSeqPhone.scrollLeft;
+  assert.ok(participantLeft >= 0 && participantLeft + 300 * wideSeqPhone.scale <= 358, "the first exchange shows its participant names when they fit");
   const expandedSeqPhone = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 780,
     prevWidth: 358, prevHeight: 360, curScale: wideSeqPhone.scale, curTx: wideSeqPhone.tx, curTy: wideSeqPhone.ty,
@@ -13831,12 +13831,12 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   assert.equal(expandedSeqPhone.scale, wideSeqPhone.scale, "a taller viewport keeps the reading scale");
   assert.ok(expandedSeqPhone.scrollX, "a larger frame does not silently switch to Fit");
   const scrolledSeqPhone = layoutMod.computeResizedDiagramState({
-    box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 400,
+    box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 300,
     prevWidth: 358, prevHeight: 360, curScale: wideSeqPhone.scale, curTx: wideSeqPhone.tx, curTy: wideSeqPhone.ty,
-    curScrollLeft: 500, curScrollTop: 110, userZoomed: false, hasPanned: false, sequence: true,
+    curScrollLeft: 250, curScrollTop: 40, userZoomed: false, hasPanned: false, sequence: true,
     sequenceStart: { x: 310, width: 230 },
   });
-  assert.ok(Math.abs(scrolledSeqPhone.scrollLeft + 390 / 2 - (500 + 358 / 2)) <= 1,
+  assert.ok(Math.abs(scrolledSeqPhone.scrollLeft + 390 / 2 - (250 + 358 / 2)) <= 1,
     "the viewport stays with the exchange the reader scrolled to");
   assert.ok(scrolledSeqPhone.scrollTop > 0, "reading a later step does not scroll back to the start on resize");
 

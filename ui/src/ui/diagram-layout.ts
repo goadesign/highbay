@@ -1,7 +1,7 @@
 // Diagram viewport fitting, label measurement, and resize/zoom geometry.
 import type { ModelViewerHandle } from "@goadesign/model-viewer";
 
-export const SEQUENCE_READING_SCALE = 1;
+export const SEQUENCE_READING_SCALE = 0.75;
 export const C4_MIN_READABLE_SCALE = 0.62;
 export const C4_MAX_SCALE = 0.78;
 
@@ -327,6 +327,12 @@ function applyDiagramLayout(
     stage.style.removeProperty("--diagram-scroll-height");
   }
   if (scroller !== null) {
+    // Model's keyboard selects diagram elements. The enclosing scroll area
+    // gives keyboard users the same viewport movement as a touch swipe.
+    if (stage.dataset.diagramPresentation === "sequence") {
+      if (layout.scrollX || layout.scrollY) scroller.tabIndex = 0;
+      else scroller.removeAttribute("tabindex");
+    }
     scroller.scrollLeft = layout.scrollLeft;
     scroller.scrollTop = layout.scrollTop;
   }
