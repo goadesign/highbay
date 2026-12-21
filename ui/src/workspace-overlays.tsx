@@ -15,7 +15,7 @@ import { ProjectChannel } from "./features/agents/project-channel";
 import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
-import { ProposalVersionNotice } from "./features/proposal/proposal-view";
+import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";

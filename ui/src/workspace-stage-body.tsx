@@ -17,7 +17,9 @@ import {
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
+import type { UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
+import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
+import { ProposalView } from "./features/proposal/proposal-view";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
 import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
@@ -110,8 +112,8 @@ export interface WorkspaceStageBodyProps {
   proposalPending: boolean;
   currentChangeID: string | null;
   questionDraft: StoredProposalAnswer;
-  unsentAnswer: string;
-  onDraftAnswer: (draft: QuestionDraft, question: string) => void;
+  unsentAnswers: readonly UnsentProposalAnswer[];
+  onDraftAnswer: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
   historyButton: React.ReactNode;
   exportAgreed: AgreedDiagramExport;
   request: Transport;
@@ -165,7 +167,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
-    currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
+    currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
@@ -981,7 +983,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   return (
-    <ProposalReadFallback error={subjectError} answer={receiptUpdate === undefined ? unsentAnswer : ""} notice={revisionNotice}
+    <ProposalReadFallback error={subjectError} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
         <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}

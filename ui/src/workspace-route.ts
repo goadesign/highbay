@@ -213,7 +213,7 @@ export function proposalAnswerKey(draftScope: string, address: WorkspaceAddress)
 
 // readProposalRevisionDrafts scans stored unfinished answers for (changeID, revision)
 // so inline DecisionStepper drafts survive background revisions and reload recovery.
-function readProposalRevisionDrafts(
+export function readProposalRevisionDrafts(
   draftScope: string,
   changeID: string,
   revision: string | undefined,
@@ -235,16 +235,30 @@ export interface ProposalAnswerDraft extends StoredProposalAnswer {
 export interface StoredProposalAnswer extends QuestionDraft {
   question?: string;
   stored?: string;
+  // earlier stays with an in-memory edit until it can replace the earlier draft.
+  earlier?: SubmittedAnswerDraft;
 }
 
 // SubmittedAnswerDraft identifies the value before the person acted on it.
 export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
 
-// saveProposalAnswer saves the answer under the revision the person is editing.
-export function saveProposalAnswer(key: string, answer: QuestionDraft, question?: string): StoredProposalAnswer {
+// saveProposalAnswer saves an edit to the proposal on screen. Moving an
+// earlier draft requires a free destination and a successful write. Clearing
+// the borrowed words removes only the exact earlier value the person saw.
+export function saveProposalAnswer(
+  key: string, answer: QuestionDraft, question?: string, earlier?: SubmittedAnswerDraft,
+): StoredProposalAnswer {
   const { choice, words } = answer;
-  const stored = words === "" ? undefined : JSON.stringify({ choice, words, question });
-  saveStoredValue(key, stored ?? null);
+  if (words === "") {
+    if (earlier === undefined) saveStoredValue(key, null);
+    else clearProposalAnswer(earlier);
+    return { choice, words, question };
+  }
+  const stored = JSON.stringify({ choice, words, question });
+  if ((earlier !== undefined && storedValue(key) !== null) || !saveStoredValue(key, stored)) {
+    return { choice, words, question, earlier };
+  }
+  if (earlier !== undefined) clearProposalAnswer(earlier);
   return { choice, words, question, stored };
 }
 
@@ -297,28 +311,6 @@ export function hasUnsentProposalDraft(
   return address.kind === "change" && address.proposal !== undefined &&
     readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
       address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
-}
-
-// unsentProposalDraftText reads answers for the focused question or the exact
-// proposal revision the person was reading when a new one arrived.
-export function unsentProposalDraftText(
-  draftScope: string,
-  address: WorkspaceAddress,
-  inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
-): string {
-  const key = proposalAnswerKey(draftScope, address);
-  if (key !== null) {
-    const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    if (draft.choice.startsWith("option:")) return draft.choice.slice("option:".length);
-    if (draft.words !== "") return draft.words;
-  }
-  if (address.kind !== "change") return "";
-  const receipt = address.proposal?.receipt;
-  return readProposalRevisionDrafts(draftScope, address.id, address.proposal?.revision,
-    receipt?.kind === "update" ? receipt.updateID : undefined)
-    .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
-    .filter(Boolean)
-    .join("\n");
 }
 
 // reviseAnswersMessage builds the send_team_message payload for legacy ambiguity answers.

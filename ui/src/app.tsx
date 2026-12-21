@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
+import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
   Button, ChangeHeader, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
@@ -39,7 +40,7 @@ import {
   clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
   selectedDesignRevisionFor,
   sessionKey, showsOpenBuild, stageScrollKey,
-  unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
+  verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
@@ -507,7 +508,8 @@ function openWorkspace(
     proposalPending = false;
     if (result.ok && submittedDraft !== undefined) {
       clearProposalAnswer(submittedDraft);
-      if (answerDraft === submittedAnswer && answerDraft?.key === submittedDraft.key) answerDraft = null;
+      if (answerDraft === submittedAnswer && (answerDraft?.key === submittedDraft.key ||
+        answerDraft?.value.earlier?.key === submittedDraft.key)) answerDraft = null;
     }
     if (address !== before) {
       render();
@@ -599,12 +601,13 @@ function openWorkspace(
     const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
     const answerKey = proposalAnswerKey(draftScope, address);
     const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
-    const unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft);
+    const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
+    const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
     const channelFiles = agents.state.channelFiles;
     notices.render(
       <WorkspaceNotices
         sessionStatus={sessionStatus}
-        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
+        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswerText, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
         readError={workspace === null && !readError?.workspaceReplaced ? null : readError}
         otherProject={sessionState.otherProject?.session.project_name}
@@ -867,10 +870,10 @@ function openWorkspace(
           proposalPending={proposalPending}
           currentChangeID={current}
           questionDraft={questionDraft}
-          unsentAnswer={unsentAnswer}
-          onDraftAnswer={(nextDraft, question) => {
+          unsentAnswers={unsentAnswers}
+          onDraftAnswer={(nextDraft, question, earlier) => {
             if (answerKey === null) return;
-            answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question) };
+            answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question, earlier) };
             render();
           }}
           historyButton={historyButton}
