@@ -68,7 +68,7 @@ func studioWorkerCount(affectedCount, limit int) int {
 // Examples changed from beforeEval using the same structural and example
 // comparison predicates enforced by ConfirmIntent.
 func studioFlowsOrExamplesChanged(beforeEval, afterEval *designeval.SystemEvaluation) bool {
-	return beforeEval == nil || len(changedFinishedFlowKeys(beforeEval, afterEval)) > 0
+	return beforeEval == nil || len(changedFinishedFlowKeys(workflowOf(beforeEval), workflowOf(afterEval))) > 0
 }
 
 // teamIDSuffix extracts the 12-char project ID suffix from an existing role handle
@@ -530,6 +530,11 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		result, err := c.evaluator.EvaluateSystem(ctx, designeval.SystemSnapshot{
 			Authored: previous, Manifests: previousManifests, Source: designeval.SourceFromRoot(root),
 		})
+		if contextErr := ctx.Err(); contextErr != nil {
+			return "", nil, fmt.Errorf(
+				"evaluate the previous design at the build base: %w", errors.Join(err, contextErr),
+			)
+		}
 		if err == nil && result.Outcome != designeval.OutcomeFailed {
 			previousEval = result
 		}
