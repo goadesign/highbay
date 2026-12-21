@@ -316,56 +316,50 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       {embedded || (views.length < 2 && editor === undefined && selectableServices.length < 2) ? null : (
         <div className="arch-toolbar">
           {views.length < 2 ? null : (
-            <label className="arch-control">
-              <span>View</span>
-              <Select
-                size="sm"
-                aria-label="Architecture view"
-                value={view?.view_key ?? ""}
-                options={views.map((entry) => ({ value: entry.view_key, label: entry.title }))}
-                onValueChange={(nextKey) => {
-                  if (nextKey !== "") {
-                    returnFocusToFindRef.current = false;
-                    setFocusSelectionToken(0);
-                    onNavigate(address({ kind: "architecture", viewKey: nextKey }));
-                  }
-                }}
-              />
-            </label>
+            <Select
+              size="sm"
+              aria-label="Architecture view"
+              value={view?.view_key ?? ""}
+              options={views.map((entry) => ({ value: entry.view_key, label: entry.title }))}
+              onValueChange={(nextKey) => {
+                if (nextKey !== "") {
+                  returnFocusToFindRef.current = false;
+                  setFocusSelectionToken(0);
+                  onNavigate(address({ kind: "architecture", viewKey: nextKey }));
+                }
+              }}
+            />
           )}
           {selectableServices.length < 2 || view === undefined ? null : (
-            <label className="arch-control">
-              <span>Find a service</span>
-              <Select
-                triggerRef={findServiceRef}
-                size="sm"
-                aria-label="Find a service"
-                value={selectableServices.some((item) => item.container_key === key) ? key ?? "" : ""}
-                options={[
-                  { value: "", label: "Jump to service…" },
-                  ...selectableServices.map((item) => ({ value: item.container_key ?? item.service_key, label: item.title })),
-                ]}
-                onCloseAutoFocus={(event) => {
-                  if (suppressFindCloseFocusRef.current) {
-                    suppressFindCloseFocusRef.current = false;
-                    event.preventDefault();
-                  }
-                }}
-                onValueChange={(nextSelection) => {
-                  if (nextSelection !== "") {
-                    suppressFindCloseFocusRef.current = true;
-                    returnFocusToFindRef.current = true;
-                    setFocusSelectionToken((count) => count + 1);
-                  } else {
-                    returnFocusToFindRef.current = false;
-                  }
-                  const targetView = nextSelection === ""
-                    ? view.view_key
-                    : findContainingViewKey(snapshot.model_json, view.view_key, views.map((entry) => entry.view_key), nextSelection);
-                  onNavigate(address({ kind: "architecture", viewKey: targetView, selection: nextSelection || undefined }));
-                }}
-              />
-            </label>
+            <Select
+              triggerRef={findServiceRef}
+              size="sm"
+              aria-label="Find a service"
+              value={selectableServices.some((item) => item.container_key === key) ? key ?? "" : ""}
+              options={[
+                { value: "", label: "Find a service…" },
+                ...selectableServices.map((item) => ({ value: item.container_key ?? item.service_key, label: item.title })),
+              ]}
+              onCloseAutoFocus={(event) => {
+                if (suppressFindCloseFocusRef.current) {
+                  suppressFindCloseFocusRef.current = false;
+                  event.preventDefault();
+                }
+              }}
+              onValueChange={(nextSelection) => {
+                if (nextSelection !== "") {
+                  suppressFindCloseFocusRef.current = true;
+                  returnFocusToFindRef.current = true;
+                  setFocusSelectionToken((count) => count + 1);
+                } else {
+                  returnFocusToFindRef.current = false;
+                }
+                const targetView = nextSelection === ""
+                  ? view.view_key
+                  : findContainingViewKey(snapshot.model_json, view.view_key, views.map((entry) => entry.view_key), nextSelection);
+                onNavigate(address({ kind: "architecture", viewKey: targetView, selection: nextSelection || undefined }));
+              }}
+            />
           )}
           {view === undefined || editor === undefined ? null : (
             <div className="workspace-actions">

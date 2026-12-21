@@ -5536,7 +5536,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     address: addr,
     onNavigate: () => {},
   }));
-  assert.ok(embeddedHtml.includes('data-model-compact="true"'), "embedded diagram must set data-model-compact for non-bold titles");
+  assert.equal(embeddedHtml.includes('data-model-compact="true"'), false, "embedded spatial diagram starts with full details");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
   assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
 
@@ -13804,6 +13804,27 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM(`<div id="stage"><div id="scroll"><svg><g class="zoom">
+    <g class="edges">
+      <g class="edge" id="g1-internal" data-from="catalog" data-to="loans" data-box="60 525 180 150">
+        <text data-field="label" data-box="80 560 120 24">Reads loan status</text></g>
+      <g class="edge" id="g1-entry" data-from="member" data-to="intake" data-box="30 65 180 165">
+        <text data-field="label" data-box="70 145 120 24">Finds a book</text></g>
+      <g class="edge" id="g1-pickup-call" data-from="pickup" data-to="desk" data-box="680 675 180 150">
+        <text data-field="label" data-box="710 720 120 24">Confirms pickup</text></g>
+    </g>
+    <g class="nodes">
+      <g class="node" id="g1-catalog" data-box="58 488 135 95"><text data-field="name" data-box="70 515 100 24">Catalog</text></g>
+      <g class="node" id="g1-loans" data-box="58 625 135 96"><text data-field="name" data-box="70 655 100 24">Loans</text></g>
+      <g class="node" id="g1-member" data-box="40 20 130 95"><text data-field="name" data-box="50 55 100 24">Member</text></g>
+      <g class="node" id="g1-intake" data-box="37 180 132 100"><text data-field="name" data-box="50 210 100 24">Intake</text></g>
+      <g class="node" id="g1-pickup" data-box="680 580 150 155"><text data-field="name" data-box="690 665 100 24">Pickup</text></g>
+      <g class="node" id="g1-desk" data-box="676 776 142 81"><text data-field="name" data-box="690 805 100 24">Desk</text></g>
+    </g><g class="mdl-overlays">
+        <g class="mdl-diff-mark" id="g1-pickup-badge" data-node="pickup" data-box="685 554 105 30">
+          <text>Changed</text></g>
+      </g></g></svg></div></div>`);
   const bundleModule = (entry) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
@@ -13821,6 +13842,9 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       URLSearchParams,
       Intl,
       TextEncoder,
+      CSS: { escape: (key) => key },
+      SVGSVGElement: window.SVGSVGElement,
+      SVGGraphicsElement: window.SVGElement,
       navigator: { platform: "MacIntel" },
       require(name) {
         if (name === "react") return React;
@@ -13836,6 +13860,70 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   // 1. Diagram viewport math keeps fixed sequence scale, clamps C4 into readable bounds,
   //    enables horizontal scroll for wide phone diagrams, and preserves user zoom on resize.
   const layoutMod = bundleModule("src/ui/diagram-layout.ts");
+  const stage = window.document.getElementById("stage");
+  const scroller = window.document.getElementById("scroll");
+  const drawing = stage.querySelector("g.zoom");
+  Object.defineProperties(stage, { clientWidth: { value: 356 }, clientHeight: { value: 260 } });
+  drawing.getBBox = () => ({ x: 0, y: 0, width: 1100, height: 950 });
+  drawing.getScreenCTM = () => ({ a: 1, d: 1, e: 0, f: 0 });
+  for (const item of stage.querySelectorAll("[data-box]")) {
+    const [left, top, width, height] = item.getAttribute("data-box").split(" ").map(Number);
+    item.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
+  }
+  const node = (key) => stage.querySelector(`#g1-${key}`);
+  const expectOpening = (keys, reason, wholeNodes = []) => {
+    layoutMod.fitDiagramCentered(stage, scroller, { fit: () => assert.fail("fixture must use the scrollable SVG") },
+      { sequence: false, fitWhole: false });
+    const [tx, ty, scale] = drawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+    for (const key of keys) {
+      const part = node(key);
+      const useWholePart = part.classList.contains("mdl-diff-mark") || wholeNodes.includes(key);
+      const b = (useWholePart ? part : part.querySelector("text")).getBoundingClientRect();
+      assert.ok(tx + b.left * scale >= scroller.scrollLeft &&
+        tx + b.right * scale <= scroller.scrollLeft + stage.clientWidth &&
+        ty + b.top * scale >= scroller.scrollTop &&
+        ty + b.bottom * scale <= scroller.scrollTop + stage.clientHeight, `${reason}: ${key}`);
+    }
+  };
+  expectOpening(["member", "entry", "intake"], "an unmarked diagram starts at its entry, even when that edge is listed second");
+  node("entry").setAttribute("data-to", "catalog");
+  node("pickup-call").setAttribute("data-from", "loans");
+  expectOpening(["member", "entry"], "an entry with one intact endpoint outranks a middle call with two", ["member"]);
+  node("entry").setAttribute("data-to", "intake");
+  node("pickup-call").setAttribute("data-from", "pickup");
+  for (const [key, mark] of [["pickup", "mdl-diff-added"], ["pickup", "mdl-proposed"],
+    ["pickup-call", "mdl-diff-changed"], ["pickup-call", "mdl-diff-removed"]]) {
+    node(key).classList.add(mark);
+    expectOpening(["pickup", "pickup-call", "desk", "pickup-badge"], `the ${mark} exchange and status badge stay together`, ["pickup"]);
+    node(key).classList.remove(mark);
+  }
+  node("pickup").classList.add("mdl-diff-added");
+  node("member").classList.add("mdl-highlighted");
+  node("pickup-call").classList.add("mdl-highlighted", "mdl-diff-changed");
+  expectOpening(["pickup", "pickup-call", "desk"], "a marked call takes precedence over a call to a marked node");
+  node("pickup-call").classList.remove("mdl-highlighted", "mdl-diff-changed");
+  node("member").classList.remove("mdl-highlighted");
+  node("entry").classList.add("mdl-highlighted");
+  expectOpening(["member", "entry", "intake"], "an explicitly traced path takes precedence over a diff");
+  node("loans").classList.add("selected");
+  expectOpening(["loans", "internal"], "an explicit selection takes precedence over the traced path");
+  const selectedMarks = layoutMod.diagramInteractionMarks(stage);
+  node("loans").classList.remove("selected");
+  const tracedMarks = layoutMod.diagramInteractionMarks(stage);
+  assert.equal(layoutMod.newDiagramInteractionMark(tracedMarks, selectedMarks), undefined,
+    "closing a selection does not reopen an existing highlighted path");
+  node("entry").classList.remove("mdl-highlighted");
+  const diffOnly = layoutMod.diagramInteractionMarks(stage);
+  assert.equal(layoutMod.newDiagramInteractionMark(diffOnly, tracedMarks), undefined,
+    "clearing a path does not reopen a proposed change underneath it");
+  node("pickup").classList.add("selected");
+  assert.equal(layoutMod.newDiagramInteractionMark(layoutMod.diagramInteractionMarks(stage), diffOnly), node("pickup"),
+    "selecting an already marked change still reveals that service");
+  window.close();
+  const firstSequenceExchange = {
+    focus: { x: 310, y: 75, width: 230, height: 38 },
+    context: { x: 270, y: 0, width: 300, height: 113 },
+  };
   const narrowSeqDesktop = layoutMod.computeDiagramFit({
     box: { x: 0, y: 0, width: 420, height: 320 },
     width: 760,
@@ -13847,7 +13935,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     width: 358,
     height: 360,
     sequence: true,
-    sequenceStart: { x: 310, width: 230, participants: { x: 270, width: 300 } },
+    readingStart: firstSequenceExchange,
   });
   assert.equal(narrowSeqDesktop.scale, 0.75, "short sequence keeps the shared reading scale");
   assert.equal(wideSeqPhone.scale, narrowSeqDesktop.scale, "wide phone sequence keeps the same label scale");
@@ -13861,7 +13949,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 780,
     prevWidth: 358, prevHeight: 360, curScale: wideSeqPhone.scale, curTx: wideSeqPhone.tx, curTy: wideSeqPhone.ty,
     curScrollLeft: wideSeqPhone.scrollLeft, userZoomed: false, hasPanned: false, sequence: true,
-    sequenceStart: { x: 310, width: 230, participants: { x: 270, width: 300 } },
+    readingStart: firstSequenceExchange,
   });
   assert.equal(expandedSeqPhone.scale, wideSeqPhone.scale, "a taller viewport keeps the reading scale");
   assert.ok(expandedSeqPhone.scrollX, "a larger frame does not silently switch to Fit");
@@ -13869,7 +13957,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 300,
     prevWidth: 358, prevHeight: 360, curScale: wideSeqPhone.scale, curTx: wideSeqPhone.tx, curTy: wideSeqPhone.ty,
     curScrollLeft: 250, curScrollTop: 40, userZoomed: false, hasPanned: false, sequence: true,
-    sequenceStart: { x: 310, width: 230 },
+    readingStart: firstSequenceExchange,
   });
   assert.ok(Math.abs(scrolledSeqPhone.scrollLeft + 390 / 2 - (250 + 358 / 2)) <= 1,
     "the viewport stays with the exchange the reader scrolled to");
@@ -13881,10 +13969,20 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     height: 350,
     sequence: false,
   });
-  assert.equal(c4Phone.scale, 0.62, "narrow C4 diagram floors at readable 0.62x scale (>= 12px titles)");
+  assert.equal(c4Phone.scale, 0.78, "narrow C4 diagram keeps reading scale");
   assert.equal(c4Phone.scrollX, true, "wide phone C4 scrolls horizontally inside its frame");
   assert.equal(c4Phone.scrollY, true, "tall phone C4 scrolls vertically inside its frame instead of clipping bottom nodes");
   assert.equal(c4Phone.scrollLeft, 0, "wide phone C4 starts flush left so left actors are not sliced on initial load");
+  const connectedScope = { x: 660, y: 400, width: 390, height: 200 };
+  const c4Scope = layoutMod.computeDiagramFit({
+    box: { x: 0, y: 0, width: 1200, height: 900 }, width: 390, height: 450, sequence: false,
+    readingStart: { focus: { x: 790, y: 450, width: 100, height: 40 }, context: connectedScope },
+  });
+  const scopeLeft = c4Scope.tx + connectedScope.x * c4Scope.scale - c4Scope.scrollLeft;
+  const scopeTop = c4Scope.ty + connectedScope.y * c4Scope.scale - c4Scope.scrollTop;
+  assert.ok(scopeLeft >= 0 && scopeLeft + connectedScope.width * c4Scope.scale <= 390 &&
+    scopeTop >= 0 && scopeTop + connectedScope.height * c4Scope.scale <= 450,
+  "a cropped architecture opens on the connected scope when it fits");
 
   const resizedAuto = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 520 },
@@ -13900,7 +13998,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     userZoomed: false,
     hasPanned: false,
   });
-  assert.equal(resizedAuto.scale, 0.62, "unzoomed desktop->phone resize re-fits cleanly for phone");
+  assert.equal(resizedAuto.scale, 0.78, "unzoomed desktop->phone resize keeps reading scale");
   const resizedWhole = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 900 },
     width: 358, height: 350, prevWidth: 1360, prevHeight: 530,
