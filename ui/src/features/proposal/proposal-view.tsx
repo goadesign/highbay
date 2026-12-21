@@ -9,7 +9,7 @@ import {
 import { saveStoredValue } from "../../browser-storage";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
-import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
+import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
@@ -25,7 +25,7 @@ import {
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { ProposalFlow, ProposalPreview } from "./proposal-preview";
+import { ProposalFlow, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
 
@@ -238,7 +238,6 @@ export function ProposalView({
     </LinkButton>
   );
   const canAgree = snapshot.agreement?.state === "ready";
-  const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
   const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
   const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
@@ -714,10 +713,8 @@ export function ProposalView({
         : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
-        <WorkspaceLink address={walkAddress(startFlow(walkFlows[0]))} onNavigate={onNavigate} variant="accent" proposalLink>
-          {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
-          <Icon name="arrow" />
-        </WorkspaceLink>
+        <ProposalWalkLink flows={walkFlows} comparison={snapshot.compared_with}
+          walkAddress={walkAddress} onNavigate={onNavigate} />
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
         {questionCard === null ? reviewLater : null}

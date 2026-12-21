@@ -476,17 +476,30 @@ func TestViewsPageRestoresArchivedQuestionContext(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "question": question}, `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&decision=undeliverable_receipts";
+const words = "Keep them available for five days.";
 const page = await openPage(origin, { link: input.link, search });
 await until(() => page.text(".ui-question-card h2") === input.question, "the question did not open");
 const answer = await until(() => page.$(".ui-question-card textarea"), "the answer field did not open");
-page.type(answer, "Keep them available for five days.");
+page.type(answer, words);
+const overviewSearch = "?change=" + input.change;
+const reader = await openPage(origin, { search: overviewSearch, storage: page.win.localStorage });
+const designDoc = await until(() => reader.$$('main a[data-proposal-link]')
+  .find(link => link.textContent.trim() === "Design doc"), "the bare overview did not offer its design document");
+designDoc.click();
+await until(() => reader.$('main[data-view="inspect"][data-section="document"]'), "the design document did not open");
 await control(origin, "act", { key: "remove-question" });
+reader.win.history.back();
+await until(() => reader.text("main").includes("New proposal available"), "Back did not offer the new proposal");
+expect(reader.win.location.search === overviewSearch, "Back moved the unsent answer off its original address");
+expect(reader.$('textarea[aria-label="Unsent answer"]')?.value === words, "Back hid the original unsent answer");
+expect(reader.sent("POST", "/changes/" + input.change + "/decisions/answers").length === 0, "Back sent the unsent answer");
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });
 await until(() => reopened.text("main").includes("New proposal available"), "reload did not offer the new proposal");
-expect(reopened.text("main h1") === input.question && reopened.$('textarea[aria-label="Unsent answer"]')?.value === answer.value,
+expect(reopened.text("main h1") === input.question && reopened.$('textarea[aria-label="Unsent answer"]')?.value === words,
   "reload did not preserve the saved question and its unsent answer");
 expect(reopened.win.location.search === search, "reload moved the draft to the new proposal");
 reopened.close();
+reader.close();
 page.close();
 `)
 }

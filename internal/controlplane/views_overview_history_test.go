@@ -10,7 +10,7 @@ import (
 )
 
 // TestViewsPageRestoresOverviewAfterPublication returns the reader to the exact
-// case or document link even when that flow disappears from the latest design.
+// Walk or document link even when the selected flow disappears from the latest design.
 func TestViewsPageRestoresOverviewAfterPublication(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
@@ -67,10 +67,30 @@ rootOf(docPage).scrollTop = 135;
 docLink.click();
 await until(() => docPage.$('main[data-view="inspect"][data-section="document"]'), "Design doc did not open");
 
+// The overview launcher and the first flow title open the same address. Each
+// source link must get its own focus back when the reader returns.
+const mainWalk = page => page.$('main .proposal-decision a[data-proposal-link][href*="walk="]');
+const flowTitle = page => page.$('main .overview-lanes a[data-proposal-link][href*="walk="]');
+const walkPage = await openPage(origin, { search, storage: casePage.win.localStorage });
+const flowPage = await openPage(origin, { search, storage: casePage.win.localStorage });
+const mainWalkLink = await until(() => mainWalk(walkPage), "the proposal did not show the main Walk link");
+const flowTitleLink = await until(() => flowTitle(flowPage), "the proposal did not show its first flow title link");
+expect(mainWalkLink.href === flowTitleLink.href, "the two Walk links do not share an address");
+mainWalkLink.click();
+flowTitleLink.click();
+for (const page of [walkPage, flowPage]) {
+  await until(() => page.$('main[data-view="walk"]'), "the design did not open in Walk");
+}
+
 await control(origin, "act", { key: "publish-without-read-flow" });
 casePage.win.history.back();
 docPage.win.history.back();
-for (const [page, link, scroll] of [[casePage, dayShift, 173], [docPage, doc, 135]]) {
+walkPage.win.history.back();
+flowPage.win.history.back();
+for (const [page, link, scroll] of [
+  [walkPage, () => mainWalk(walkPage), 0], [flowPage, () => flowTitle(flowPage), 0],
+  [casePage, dayShift, 173], [docPage, doc, 135],
+]) {
   await until(() => link() && page.win.document.activeElement === link(),
     "Back did not restore the exact Overview link after publication");
   const address = new URL(page.win.location.href).searchParams;
@@ -87,6 +107,38 @@ for (const [page, link, scroll] of [[casePage, dayShift, 173], [docPage, doc, 13
     "the earlier Overview offered an edit or approval");
 }
 
+const savedOverview = new URL(walkPage.win.location.href);
+const trackVersion = async (view, walk) => {
+  const requested = new URL(savedOverview);
+  if (view !== undefined) requested.searchParams.set("view", view);
+  if (walk !== undefined) {
+    const endpoint = new URL(walk);
+    for (const [key, value] of endpoint.searchParams) requested.searchParams.set(key, value);
+    requested.searchParams.set("version", "saved");
+  }
+  const earlier = await openPage(origin, { search: requested.search, storage: casePage.win.localStorage });
+  await until(() => earlier.$('main[data-view]'), "the explicit earlier design did not open");
+  const latest = earlier.$$('a').filter(link => link.textContent.includes("Go to latest"));
+  expect(latest.length === 1 && latest[0].closest(".workspace-bar"),
+    "the earlier design did not keep one latest link in the workspace bar");
+  expect(earlier.text(".workspace-earlier-name") !== "" && earlier.text(".workspace-earlier-action") === "Earlier version Go to latest",
+    "the workspace bar did not identify the change and its earlier version");
+  const latestAddress = new URL(latest[0].href).searchParams;
+  expect(latestAddress.get("version") === null && latestAddress.get("view") === (view ?? null),
+    "Go to latest did not open the same design tab on the latest version");
+  if (walk !== undefined) {
+    const design = earlier.$(".walk-bar a");
+    expect(design?.textContent.trim() === "‹ Design" && new URL(design.href).searchParams.get("version") === "saved",
+      "the Walk design link did not return to the saved proposal");
+  }
+  earlier.close();
+};
+await trackVersion();
+await trackVersion("architecture");
+await trackVersion("contracts");
+await trackVersion("document");
+await trackVersion(undefined, mainWalkLink.href);
+
 const current = await openPage(origin, { search, storage: casePage.win.localStorage });
 await until(() => current.text("main").includes("Record the incident"), "ordinary navigation did not follow publication");
 expect(new URL(current.win.location.href).searchParams.get("version") !== "saved",
@@ -102,5 +154,7 @@ expect(!casePage.$$(".workspace-bar a").some(link => link.textContent.includes("
 current.close();
 casePage.close();
 docPage.close();
+walkPage.close();
+flowPage.close();
 `)
 }

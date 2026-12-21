@@ -14,7 +14,7 @@ export type WorkspaceBarStage = typeof stages[number];
 export interface WorkspaceBarProps {
   project: string;
   subject?: string;
-  earlierOverviewLatest?: WorkspaceAddress;
+  earlierProposalLatest?: WorkspaceAddress;
   agreed?: boolean;
   merged?: boolean;
   needsYouTray?: React.ReactNode;
@@ -42,7 +42,7 @@ export interface WorkspaceBarProps {
 // positions across live updates: cross-scope build status lives in the left
 // context rail, and the Agents toggle uses a fixed-width status beacon.
 export function WorkspaceBar({
-  project, subject, earlierOverviewLatest, agreed, merged = false, needsYouTray, disconnected, address,
+  project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
   onPauseBuild, pauseBuildDisabled, pausedBuild,
   showAgents, agentsAttention, agentsWorking = false, agentsOpen, onAgents,
@@ -50,7 +50,7 @@ export function WorkspaceBar({
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
-  const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierOverviewLatest !== undefined);
+  const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
@@ -63,16 +63,18 @@ export function WorkspaceBar({
         {!showLocation ? null : (
           <>
             <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
-            {earlierOverviewLatest === undefined ? (
+            {earlierProposalLatest === undefined ? (
               <>
                 <span className="workspace-subject" title={subject}>{subject}</span>
                 {merged ? <span className="workspace-agreed">Merged</span> : agreed ? <span className="workspace-agreed">Agreed</span> : null}
               </>
             ) : (
               <span className="workspace-subject" data-earlier-version title={subject}>
-                <WorkspaceLink variant="accent" address={earlierOverviewLatest} onNavigate={onNavigate}>
-                  <span>Earlier version</span>
-                  <span>Go to latest</span>
+                <WorkspaceLink variant="accent" address={earlierProposalLatest} onNavigate={onNavigate}>
+                  {subject === undefined ? null : <span className="workspace-earlier-name">{subject}</span>}
+                  <span className="workspace-earlier-action">
+                    <span>Earlier version</span>{" "}<span>Go to latest</span>
+                  </span>
                 </WorkspaceLink>
               </span>
             )}

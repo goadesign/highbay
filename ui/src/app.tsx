@@ -46,7 +46,7 @@ import {
   type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
-import { createWorkspaceNavigation, latestFromEarlierOverview, replaceFollowedProposalAddress } from "./workspace-navigation";
+import { createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -603,7 +603,7 @@ function openWorkspace(
     const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
     const answerKey = proposalAnswerKey(draftScope, address);
     const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
-    const unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft);
+    const unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft, selected);
     const channelFiles = agents.state.channelFiles;
     notices.render(
       <WorkspaceNotices
@@ -759,7 +759,7 @@ function openWorkspace(
         <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
-          subject={subject} earlierOverviewLatest={latestFromEarlierOverview(address, selected)}
+          subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
           agreed={agreedSubject}
           merged={mergedSubject}
           address={address}
@@ -865,7 +865,7 @@ function openWorkspace(
           onSelectVerdictSetAside={(selection) => { verdictSetAside = selection; render(); }}
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
-          selected={selected}
+          selected={selected} changeTitle={subject}
           subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError}
           proposalError={proposalError}
           proposalPending={proposalPending}

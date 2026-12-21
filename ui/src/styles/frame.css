@@ -82,16 +82,26 @@
 
 .workspace-subject[data-earlier-version] { overflow: visible; }
 .workspace-subject[data-earlier-version] > .workspace-link {
-  display: inline-grid;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   gap: 0;
   min-block-size: 36px;
   font-size: inherit;
 }
-.workspace-subject[data-earlier-version] > .workspace-link > :first-child {
+.workspace-earlier-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
-  font-weight: 500;
 }
+.workspace-earlier-action {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .5em;
+  font-size: .9em;
+  line-height: 1.2;
+}
+.workspace-earlier-action > :first-child { color: var(--muted); }
 
 .workspace-agreed {
   flex: none;
@@ -679,7 +689,7 @@ body {
   .workspace-bar { padding: 6px 10px; gap: 6px; }
   .workspace-bar:has(.workspace-run, [data-earlier-version]) { flex-wrap: wrap; row-gap: 6px; }
   .workspace-bar:has(.workspace-run) .workspace-where { flex: 1 1 0; }
-  .workspace-where:has([data-earlier-version]) { min-inline-size: min-content; }
+  .workspace-where:has([data-earlier-version]) { flex: 1 1 0; min-inline-size: min-content; }
   .workspace-run { order: 10; flex: 1 0 100%; justify-content: space-between; border-radius: var(--r-md); padding: 2px 4px; }
   .workspace-run > .workspace-link { flex: 1 1 auto; min-inline-size: 0; }
   .workspace-run-label { max-inline-size: none; }

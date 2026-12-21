@@ -303,12 +303,13 @@ export function hasUnsentProposalDraft(
       address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
 }
 
-// unsentProposalDraftText returns the focused question's draft text or any
-// staged inline stepper answers for the current change revision.
+// unsentProposalDraftText reads answers for the focused question or the exact
+// proposal revision the person was reading when a new one arrived.
 export function unsentProposalDraftText(
   draftScope: string,
   address: WorkspaceAddress,
   inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
+  selected: SelectedChangeContent | null,
 ): string {
   const key = proposalAnswerKey(draftScope, address);
   if (key !== null) {
@@ -316,9 +317,11 @@ export function unsentProposalDraftText(
     if (draft.choice.startsWith("option:")) return draft.choice.slice("option:".length);
     if (draft.words !== "") return draft.words;
   }
-  if (address.kind !== "change" || address.proposal === undefined) return "";
-  return readProposalRevisionDrafts(draftScope, address.id, address.proposal.revision,
-    address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined)
+  if (address.kind !== "change") return "";
+  const receipt = address.proposal?.receipt;
+  const returnedRevision = selected?.newerProposal === undefined ? undefined : selected.earlierDesign?.request_revision;
+  return readProposalRevisionDrafts(draftScope, address.id, address.proposal?.revision ?? returnedRevision,
+    receipt?.kind === "update" ? receipt.updateID : undefined)
     .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
     .filter(Boolean)
     .join("\n");

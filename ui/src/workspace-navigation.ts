@@ -47,15 +47,22 @@ export function replaceFollowedProposalAddress(address: WorkspaceAddress) {
   window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 
-// latestFromEarlierOverview opens the current proposal from a saved earlier Overview.
-export function latestFromEarlierOverview(
+// latestFromEarlierProposal opens the latest version from a saved proposal.
+// A design tab keeps its topic without carrying a saved repository address.
+export function latestFromEarlierProposal(
   address: WorkspaceAddress, selected: SelectedChangeContent | null,
 ): WorkspaceAddress | undefined {
-  if (address.kind !== "change" || address.proposal?.saved !== true || !isProposalOverview(address.proposal) ||
+  if (address.kind !== "change" || address.proposal?.saved !== true ||
       selected?.brief.change_id !== address.id || selected.newerProposal !== undefined ||
       selected.earlierDesign?.request_revision !== address.proposal.revision ||
       selected.earlierDesign.subject_kind !== "proposal") return undefined;
-  return { kind: "change", id: address.id };
+  const latest: WorkspaceAddress = { kind: "change", id: address.id };
+  const design = address.proposal.design;
+  const revision = selected.card?.proposed_revision?.request_revision ?? selected.card?.request_revision;
+  if (design === undefined || isProposalOverview(address.proposal) || revision === undefined) return latest;
+  return { ...latest, proposal: {
+    revision, design: design.kind === "document" && design.repositoryCommit !== undefined ? { kind: "document" } : design,
+  } };
 }
 
 // createWorkspaceNavigation builds the address-change functions for one

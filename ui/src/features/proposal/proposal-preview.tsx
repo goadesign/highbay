@@ -212,13 +212,31 @@ export function ProposalPreview({
   );
 }
 
-// SavedProposalOverview keeps the original case launchers and design tabs
+// ProposalWalkLink opens the first changed flow from either proposal Overview.
+export function ProposalWalkLink({ flows, comparison, walkAddress, onNavigate }: {
+  flows: readonly StudioFlow[];
+  comparison: StudioSnapshot["compared_with"];
+  walkAddress: (position: WalkPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const first = flows[0];
+  if (first === undefined) return null;
+  return (
+    <WorkspaceLink address={walkAddress(startFlow(first))} onNavigate={onNavigate} variant="accent" proposalLink>
+      {comparison === "none" ? "Walk the design" : "Walk what changed"} · {flows.length} {flows.length === 1 ? "flow" : "flows"}
+      <Icon name="arrow" />
+    </WorkspaceLink>
+  );
+}
+
+// SavedProposalOverview keeps the original Walk launchers, cases, and design tabs
 // available when Back returns to a proposal replaced by a newer revision.
 export function SavedProposalOverview({
-  changeID, revision, snapshot, historyAction, onNavigate,
+  changeID, revision, title, snapshot, historyAction, onNavigate,
 }: {
   changeID: string;
   revision: string;
+  title: string;
   snapshot: StudioSnapshot;
   historyAction?: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -233,13 +251,18 @@ export function SavedProposalOverview({
   });
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision });
   const flowKeys = new Set(snapshot.proposal_flow_keys);
+  const flows = snapshot.flows.filter((flow) => flowKeys.has(flow.key));
   const boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
   return (
     <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
-      <DesignStudioHeader title="Earlier design" proposalArrival={`review:${readingKey}`}
+      <DesignStudioHeader title={title} proposalArrival={`review:${readingKey}`}
         activeTab="overview" showChanges={hasDesignComparison(snapshot)} overviewAddress={overviewAddress}
         designAddress={designAddress} onNavigate={onNavigate} actions={historyAction} />
-      <ProposalPreview snapshot={snapshot} flows={snapshot.flows.filter((flow) => flowKeys.has(flow.key))}
+      <ProposalPreview snapshot={snapshot} flows={flows}
+        decision={flows.length === 0 ? undefined : (
+          <ProposalWalkLink flows={flows} comparison={snapshot.compared_with}
+            walkAddress={walkAddress} onNavigate={onNavigate} />
+        )}
         walkAddress={walkAddress} readingKey={readingKey} designAddress={designAddress}
         onNavigate={onNavigate} qualifiers={flowTitleQualifiers(snapshot.flows, (flow) => flow.key)}
         boundary={boundary === undefined ? undefined : (

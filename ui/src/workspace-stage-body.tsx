@@ -38,7 +38,7 @@ import {
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
-import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
+import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
 import type {
@@ -50,7 +50,7 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
-import { latestFromEarlierOverview, type WorkspaceNavigationOptions } from "./workspace-navigation";
+import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
@@ -104,6 +104,7 @@ export interface WorkspaceStageBodyProps {
   ) => void;
   onCheckTargetAgain: (targetID: string, before: VerdictAddress) => void;
   selected: SelectedChangeContent | null;
+  changeTitle?: string;
   subjectError: string | null;
   proposalError: string | null;
   proposalPending: boolean;
@@ -163,7 +164,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
-    onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
+    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
@@ -550,18 +551,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (revisionNotice === undefined && address.kind === "change" &&
     address.proposal !== undefined && selected?.earlierDesign !== undefined) {
     const position = address.proposal.design ?? { kind: "overview" };
+    const earlierProposal = latestFromEarlierProposal(address, selected) !== undefined;
+    const title = (earlierProposal ? changeTitle : undefined) ?? "Earlier design";
     if (address.proposal.walk !== undefined) {
       const earlierDesign = selected.earlierDesign;
       const revision = address.proposal.revision;
-      return <WalkView changeID={address.id} revision={revision} saved earlier
+      return <WalkView changeID={address.id} revision={revision} saved earlier={!earlierProposal}
         position={address.proposal.walk} flows={earlierDesign.flows} snapshot={earlierDesign}
         disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
         feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
-    if (latestFromEarlierOverview(address, selected) !== undefined) {
+    if (earlierProposal && isProposalOverview(address.proposal)) {
       return (
-        <SavedProposalOverview changeID={address.id} revision={address.proposal.revision}
+        <SavedProposalOverview changeID={address.id} revision={address.proposal.revision} title={title}
           snapshot={selected.earlierDesign} historyAction={historyButton}
           onNavigate={(next) => onNavigate(next, selected)} />
       );
@@ -571,9 +574,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         request={request} onRefresh={onRefresh}
         snapshot={selected.earlierDesign}
         position={position}
-        historical
+        historical={!earlierProposal}
         exportAgreed={exportAgreed}
-        subject={{ title: "Earlier design", changeID: address.id, revision: address.proposal.revision, latestRevision: newerRevision }}
+        subject={{ title, changeID: address.id, revision: address.proposal.revision, saved: true, latestRevision: newerRevision }}
         onNavigate={(next) => onNavigate(next, selected)}
         documentHistory={historyButton}
       />
