@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,6 +29,11 @@ type fakeUpdates struct {
 	manual string
 	// installErr and prepareErr fail those steps.
 	installErr, prepareErr error
+	// busy is the control plane work running before the release is
+	// installed, and busyAtReplace the work running once it is set up.
+	busy, busyAtReplace controlplane.ProjectWork
+	// teamBusy and teamBusyAtReplace hold the team lock at those two points.
+	teamBusy, teamBusyAtReplace bool
 	// calls records the steps in order.
 	calls []string
 }
@@ -36,6 +43,15 @@ type fakeUpdates struct {
 type fakeRelease struct {
 	// updates is the stand-in that installed it.
 	updates *fakeUpdates
+}
+
+// updateWork stands in for the control plane's work as an update reads it:
+// the work its fakeUpdates says is running at each point.
+type updateWork struct {
+	// updates says which work is running.
+	updates *fakeUpdates
+	// server is the server whose team lock a running team operation holds.
+	server *Server
 }
 
 // bind gives server the stand-ins, reporting version.
@@ -55,6 +71,7 @@ func (f *fakeUpdates) bind(server *Server, version string) {
 			return fakeRelease{updates: f}, nil
 		},
 	})
+	server.BindShutdownWork(updateWork{updates: f, server: server})
 }
 
 // Prepare records the setup and fails it as the stand-in says.
@@ -72,6 +89,30 @@ func (r fakeRelease) Replace() {
 func (r fakeRelease) Close() error {
 	r.updates.calls = append(r.updates.calls, "close")
 	return nil
+}
+
+// StopWhileIdle is not part of an update.
+func (updateWork) StopWhileIdle(context.Context, func() bool) (bool, controlplane.ProjectWork, error) {
+	return false, controlplane.NoProjectWork, errors.New("an update does not stop the server while idle")
+}
+
+// InterruptedWork reports the work running before the release is installed.
+func (w updateWork) InterruptedWork() controlplane.ProjectWork {
+	return w.updates.busy
+}
+
+// ReplaceWhileIdle refuses for the work running once the release is set up,
+// and otherwise lets the server decide, holding the team lock when a team
+// operation runs.
+func (w updateWork) ReplaceWhileIdle(replace func() bool) (bool, controlplane.ProjectWork) {
+	if w.updates.busyAtReplace != controlplane.NoProjectWork {
+		return false, w.updates.busyAtReplace
+	}
+	if w.updates.teamBusyAtReplace {
+		w.server.team.Lock()
+		defer w.server.team.Unlock()
+	}
+	return replace(), controlplane.NoProjectWork
 }
 
 // callerOf returns a context for one kind of caller of the project's owner.
@@ -184,6 +225,10 @@ func TestApplyUpdate(t *testing.T) {
 		t.Helper()
 		server, _ := teamServer(t)
 		updates.bind(server, running)
+		if updates.teamBusy {
+			server.team.Lock()
+			defer server.team.Unlock()
+		}
 		return server.ApplyUpdate(callerOf(server.state, kind), &genproject.ApplyUpdatePayload{Version: version})
 	}
 
@@ -197,6 +242,17 @@ func TestApplyUpdate(t *testing.T) {
 				"the release is kept, with the installer's lock, for the replacement")
 		})
 	}
+
+	t.Run("keeps open pages signed in while it is replaced", func(t *testing.T) {
+		server, _ := teamServer(t)
+		(&fakeUpdates{}).bind(server, "v0.5.0")
+		_, err := server.ApplyUpdate(userContext(server.state), &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		require.NoError(t, err)
+		request := httptest.NewRequest(http.MethodGet, server.state.Origin()+"/project/identity", nil)
+		request.Header.Set("Authorization", "Bearer "+server.management)
+		_, err = server.Authenticate(request)
+		assert.NoError(t, err, "a request during the replacement is not refused as a sign-out")
+	})
 
 	t.Run("accepts the version without its prefix", func(t *testing.T) {
 		updates := &fakeUpdates{}
@@ -254,6 +310,24 @@ func TestApplyUpdate(t *testing.T) {
 			updates: fakeUpdates{prepareErr: errors.New("/private-path up --yes did not finish")},
 			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"}, says: "highbay up",
 		},
+		{
+			name: "a check is running", updates: fakeUpdates{busy: "check"},
+			version: "v0.5.1", want: "conflict", says: "cannot update while a check or repair is running",
+		},
+		{
+			name: "a team operation is running", updates: fakeUpdates{teamBusy: true},
+			version: "v0.5.1", want: "conflict", says: "cannot update while a team operation is running",
+		},
+		{
+			name: "a build starts preparing while the release is set up", updates: fakeUpdates{busyAtReplace: "build_preparation"},
+			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"},
+			says: "Highbay v0.5.1 is installed, but this server still runs v0.5.0 because a build is being prepared",
+		},
+		{
+			name: "a team operation starts while the release is set up", updates: fakeUpdates{teamBusyAtReplace: true},
+			version: "v0.5.1", want: "conflict", calls: []string{"install 0.5.1", "prepare", "close"},
+			says: "still runs v0.5.0 because a team operation is running",
+		},
 	} {
 		t.Run("refused: "+refused.name, func(t *testing.T) {
 			_, err := apply(t, &refused.updates, "v0.5.0", refused.version, controlplane.CallerUser)
@@ -264,6 +338,17 @@ func TestApplyUpdate(t *testing.T) {
 			assert.Equal(t, refused.calls, refused.updates.calls, "a refused update gives the release up and does not replace the server")
 		})
 	}
+
+	t.Run("refused: a server that cannot read its work", func(t *testing.T) {
+		server, _ := teamServer(t)
+		updates := &fakeUpdates{}
+		updates.bind(server, "v0.5.0")
+		server.BindShutdownWork(nil)
+		_, err := server.ApplyUpdate(userContext(server.state), &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		assert.Equal(t, "conflict", errorName(err))
+		assert.ErrorContains(t, err, "cannot confirm what work it is running")
+		assert.Empty(t, updates.calls, "nothing is installed")
+	})
 
 	for _, kind := range []controlplane.CallerKind{controlplane.CallerGuide, controlplane.CallerBuilder, controlplane.CallerTestWriter} {
 		t.Run("refused for "+string(kind), func(t *testing.T) {

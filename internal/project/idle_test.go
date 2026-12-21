@@ -20,6 +20,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// stopDecision stands in for the control plane's work in tests of the stop
+// decisions: StopWhileIdle runs the case's decision, and a replacement finds
+// no work to interrupt.
+type stopDecision func(ctx context.Context, stop func() bool) (bool, controlplane.ProjectWork, error)
+
 // TestIdleStopWaitsForAuthenticatedRequests admits an actual HTTP request
 // during the first idle check and keeps the server until the handler has
 // returned and the project has been quiet for the whole window.
@@ -47,7 +52,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 		}))
 		probing, releaseProbe := make(chan struct{}), make(chan struct{})
 		const window = time.Minute
-		server.BindShutdownWork(func(ctx context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+		server.BindShutdownWork(stopDecision(func(ctx context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
 			select {
 			case <-probing:
 			default:
@@ -59,7 +64,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 				}
 			}
 			return decide(), controlplane.NoProjectWork, nil
-		})
+		}))
 		go server.StopWhenIdle(ctx, window)
 
 		// Admit the request while the first idle check is reading its work owners.
@@ -106,9 +111,9 @@ func TestVisibleWorkspaceWaitDefersIdleStop(t *testing.T) {
 		require.NoError(t, err)
 		server.team.observed.applyTerminals(hc.Snapshot{}, state.Record.ID)
 		server.sessions["workspace-session"] = "user-test"
-		server.BindShutdownWork(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
 			return decide(), controlplane.NoProjectWork, nil
-		})
+		}))
 		const window = time.Minute
 		go server.StopWhenIdle(ctx, window)
 
@@ -162,9 +167,9 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 		server, err := NewServer(state, stop, fixtureTeamDependencies(state))
 		require.NoError(t, err)
 		const window = time.Minute
-		server.BindShutdownWork(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+		server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
 			return decide(), controlplane.NoProjectWork, nil
-		})
+		}))
 		go server.StopWhenIdle(ctx, window)
 		time.Sleep(window + idleWorkRecheck)
 		synctest.Wait()
@@ -189,4 +194,21 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 		synctest.Wait()
 		assert.ErrorIs(t, ctx.Err(), context.Canceled, "an idle shell and a user-attached terminal allow idle stop")
 	})
+}
+
+// StopWhileIdle runs the case's decision.
+func (decide stopDecision) StopWhileIdle(
+	ctx context.Context, stop func() bool,
+) (bool, controlplane.ProjectWork, error) {
+	return decide(ctx, stop)
+}
+
+// InterruptedWork reports no work.
+func (stopDecision) InterruptedWork() controlplane.ProjectWork {
+	return controlplane.NoProjectWork
+}
+
+// ReplaceWhileIdle lets the host decide.
+func (stopDecision) ReplaceWhileIdle(replace func() bool) (bool, controlplane.ProjectWork) {
+	return replace(), controlplane.NoProjectWork
 }

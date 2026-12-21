@@ -7,6 +7,7 @@ package project
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"go.opentelemetry.io/otel"
@@ -100,15 +101,23 @@ func (s *Server) GetUpdateStatus(ctx context.Context) (*genproject.UpdateStatusR
 // server replace itself with it, keeping open pages signed in. It answers
 // "up_to_date" when this server already runs that version, and
 // "restarting" once the new executable is installed and prepared; the
-// server then finishes the requests in progress, shuts down in order and
-// becomes the new version on the same address.
+// server then refuses new work, finishes the requests in progress, shuts
+// down in order and becomes the new version on the same address.
+//
+// The update never interrupts work this process owns: a check or repair, a
+// build being prepared, a Story refresh, a test report being evaluated, the
+// project's initialization, a live target or a team operation. It refuses
+// before installing while such work runs, and checks again when the
+// replacement starts, since work can start while the release is installed
+// and set up. Verification runs continue in their own processes on their
+// original build and do not block it.
 //
 // It returns unprocessable for a version that is not three numbers,
 // conflict while another update is in progress, when this installation
-// cannot be updated in place, or when the installed executable is already
-// newer, and release_unavailable when the release cannot be fetched or
-// verified. Once accepted, the installation continues if the caller
-// disconnects.
+// cannot be updated in place, when the installed executable is already
+// newer, or while work the replacement would interrupt runs, and
+// release_unavailable when the release cannot be fetched or verified. Once
+// accepted, the installation continues if the caller disconnects.
 func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePayload) (*genproject.ApplyUpdateResult, error) {
 	if err := operationOnly(ctx, "apply_update"); err != nil {
 		return nil, err
@@ -146,6 +155,14 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 	if can, manual := updates.CanAutoUpdate(); !can {
 		return refuse(genproject.MakeConflict(errors.New("this installation cannot update itself; update it with: "+manual)), "manual")
 	}
+	if s.shutdownWork == nil {
+		return refuse(genproject.MakeConflict(errors.New("this Highbay server cannot confirm what work it is running; restart Highbay, then update")), "work_state_unknown")
+	}
+	// Nothing is installed while work the replacement would interrupt runs.
+	if work := s.updateBlocker(); work != "" {
+		span.SetAttributes(attribute.String("highbay.update.blocked_by", work))
+		return refuse(genproject.MakeConflict(fmt.Errorf("Highbay cannot update while %s; update when it finishes", BlockedWorkPhrase(work))), "busy")
+	}
 	installed, err := updates.Install(ctx, target)
 	switch {
 	case errors.Is(err, selfupdate.ErrReleaseUnavailable):
@@ -166,10 +183,42 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 		}
 		return refuse(genproject.MakeConflict(errors.New("Highbay v"+target+" is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again")), "prepare_failed")
 	}
+	// Work may have started while the release was installed and set up: the
+	// control plane decides again while it holds the locks that admit work.
+	replaced, work := s.shutdownWork.ReplaceWhileIdle(func() bool {
+		if !s.team.TryLock() {
+			return false
+		}
+		defer s.team.Unlock()
+		installed.Replace()
+		return true
+	})
+	if !replaced {
+		if closeErr := installed.Close(); closeErr != nil {
+			span.RecordError(errors.New("give up the installed release"))
+		}
+		blocker := string(work)
+		if work == controlplane.NoProjectWork {
+			// The callback refuses only for a running team operation.
+			blocker = "team_active"
+		}
+		span.SetAttributes(attribute.String("highbay.update.blocked_by", blocker))
+		return refuse(genproject.MakeConflict(fmt.Errorf("Highbay v%s is installed, but this server still runs %s because %s; update again when it finishes", target, s.version(), BlockedWorkPhrase(blocker))), "busy")
+	}
 	replacing = true
 	span.SetAttributes(attribute.String("highbay.update.outcome", "restarting"))
-	installed.Replace()
 	return &genproject.ApplyUpdateResult{Status: "restarting", Version: "v" + target}, nil
+}
+
+// updateBlocker names the team operation or control plane work that
+// replacing this process now would interrupt, reading it without waiting for
+// that work or keeping any from starting.
+func (s *Server) updateBlocker() string {
+	if !s.team.TryLock() {
+		return "team_active"
+	}
+	s.team.Unlock()
+	return string(s.shutdownWork.InterruptedWork())
 }
 
 // operationOnly admits the caller kinds the one role table allows for

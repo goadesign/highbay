@@ -110,7 +110,7 @@ func TestUpgradeStopAdmission(t *testing.T) {
 				req.Header.Set("Content-Type", "application/json")
 				return req
 			}
-			server.BindShutdownWork(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+			server.BindShutdownWork(stopDecision(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
 				if test.work != controlplane.NoProjectWork {
 					return false, test.work, nil
 				}
@@ -127,7 +127,7 @@ func TestUpgradeStopAdmission(t *testing.T) {
 					}
 				}
 				return decide(), controlplane.NoProjectWork, nil
-			})
+			}))
 			build := server.build
 			if test.otherBuild {
 				build = strings.Repeat("0", 64)

@@ -293,17 +293,7 @@ func upgradeBlockedError(cause string) error {
 	case "requests_active":
 		return errors.New("Highbay is handling another project request. Run highbay again when it finishes")
 	}
-	work := map[string]string{
-		"agent_active":      "a managed agent is active",
-		"team_active":       "a team operation is running",
-		"check":             "a check or repair is running",
-		"build_preparation": "a build is being prepared",
-		"story_refresh":     "a Story refresh is running",
-		"test_report":       "a test report is being evaluated",
-		"initialization":    "the project is being initialized",
-		"live_target":       "a live target is running or starting",
-		"verification":      "verification is running",
-	}[cause]
+	work := project.BlockedWorkPhrase(cause)
 	if work == "" {
 		return errors.New("Highbay could not confirm an idle project. Check its current work and run highbay again")
 	}
