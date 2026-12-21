@@ -28,6 +28,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// canceledClose is the answer to a close question about one agent that the
+// person did not answer with close.
+const canceledClose = "This build wasn't started, and no terminal was closed. When it's waiting for you, run this same command again and type close"
+
 // upgradeTestCore can observe a new terminal on a read after an agent ends.
 type upgradeTestCore struct {
 	*fakeHerdrDownClient
@@ -47,8 +51,10 @@ func (c upgradeTestCore) Get(ctx context.Context, address string) (hc.Terminal, 
 
 // TestInteractiveUpgradeSilentAgents drives consent and changed conditions
 // through the ordinary launcher against a project server's management API.
-// An idle agent that reports its status keeps its terminal and its saved
-// binding in every case: the launcher never reads, stops or removes it.
+// Both questions wait with the start lock free, and only the typed word
+// close closes a terminal. An idle agent that reports its status keeps its
+// terminal and its saved binding in every case: the launcher never reads,
+// stops or removes it.
 func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 	for _, test := range []struct {
 		name             string
@@ -60,31 +66,35 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 		replaceBeforeEnd bool
 		reportBeforeEnd  bool
 		startDuringRetry bool
+		serverChanges    bool
 		nextRefusals     []string
 		wantPrompt       bool
 		wantKill         bool
 		wantError        string
 	}{
-		{name: "yes and a delayed terminal event", tty: true, answer: "yes\n",
+		{name: "close and a delayed terminal event", tty: true, answer: "close\n",
 			nextRefusals: []string{"agent_state_unknown", "agent_state_unknown"},
 			wantPrompt:   true, wantKill: true},
-		{name: "no", tty: true, answer: "n\n", wantPrompt: true, wantError: "answer y"},
-		{name: "EOF", tty: true, answer: "y", wantPrompt: true, wantError: "answer y"},
+		{name: "Enter", tty: true, answer: "\n", wantPrompt: true, wantError: canceledClose},
+		{name: "y does not close a terminal", tty: true, answer: "y\n", wantPrompt: true, wantError: canceledClose},
+		{name: "EOF", tty: true, answer: "close", wantPrompt: true, wantError: canceledClose},
 		{name: "piped stdin", answer: "yes\n", wantError: "This build wasn't started. The project is still running."},
 		{name: "another agent is working", tty: true, active: true, wantError: "a managed agent is active"},
 		{name: "agent is starting", tty: true, young: true, wantError: "could not confirm"},
-		{name: "names three roles including a service-scoped Builder", tty: true, answer: "n\n", addTeamRoles: true,
-			wantPrompt: true, wantError: "answer y"},
-		{name: "a different process has the same terminal address", tty: true, answer: "y\n",
-			replaceBeforeEnd: true, wantPrompt: true, wantError: "An agent changed while you were deciding. Highbay ended no agents. Run this same command again."},
-		{name: "the agent reports after the list check", tty: true, answer: "y\n",
+		{name: "names three roles including a service-scoped Builder", tty: true, answer: "\n", addTeamRoles: true,
+			wantPrompt: true, wantError: "This build wasn't started, and no terminal was closed. When they're waiting for you"},
+		{name: "a different process has the same terminal address", tty: true, answer: "close\n",
+			replaceBeforeEnd: true, wantPrompt: true, wantError: "An agent changed while you were deciding. Highbay closed no terminals. Run this same command again."},
+		{name: "the server restarts while the person decides", tty: true, answer: "close\n",
+			serverChanges: true, wantPrompt: true, wantError: errServerChanged.Error()},
+		{name: "the agent reports after the list check", tty: true, answer: "close\n",
 			reportBeforeEnd: true, wantPrompt: true, wantError: "The Architect (Cursor) changed after you confirmed. Highbay left it running. Run this same command again."},
-		{name: "the second check finds work", tty: true, answer: "y\n",
+		{name: "the second check finds work", tty: true, answer: "close\n",
 			nextRefusals: []string{"verification"}, wantPrompt: true, wantError: "verification is running"},
-		{name: "the retry finds work after ending the approved agent", tty: true, answer: "y\n",
+		{name: "the retry finds work after closing the approved terminal", tty: true, answer: "close\n",
 			nextRefusals: []string{"agent_state_unknown", "verification"},
-			wantPrompt:   true, wantKill: true, wantError: "Ended the Architect (Cursor) as you asked."},
-		{name: "a role starts during retry", tty: true, answer: "y\n", startDuringRetry: true,
+			wantPrompt:   true, wantKill: true, wantError: "Closed the terminal of the Architect (Cursor) as you asked."},
+		{name: "a role starts during retry", tty: true, answer: "close\n", startDuringRetry: true,
 			nextRefusals: []string{"agent_state_unknown", "agent_state_unknown"},
 			wantPrompt:   true, wantKill: true, wantError: "could not confirm"},
 	} {
@@ -108,15 +118,6 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 				runtime = testProjectRuntimeAt(t.TempDir())
 				runtime.preflight = func(bool) error { return nil }
 			}
-			var questions int
-			runtime.consoleInput = func() (io.Reader, bool) {
-				questions++
-				if questions == 1 && test.tty {
-					// The restart of a server without replace_build asks first.
-					return strings.NewReader("yes\n"), true
-				}
-				return strings.NewReader(test.answer), test.tty
-			}
 			state, err := runtime.admitAndDiscover(t.Context(), ".")
 			require.NoError(t, err)
 			lock, err := state.StartLock(t.Context())
@@ -125,6 +126,14 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			require.NoError(t, lock.Close())
 			require.NoError(t, initErr)
 			saveUpgradeBindings(t, state)
+			runtime.consoleInput = func() (io.Reader, bool) {
+				// The restart of a server without replace_build asks first.
+				return &consoleLines{t: t, state: state, lines: []string{"yes\n", test.answer}, beforeLine: func(line int) {
+					if line == 1 && test.serverChanges {
+						require.NoError(t, state.SaveRunning(project.Running{PID: 99, ManagementCredential: strings.Repeat("a", 64)}))
+					}
+				}}, test.tty
+			}
 			causes := append([]string{"agent_state_unknown"}, test.nextRefusals...)
 			var refusals []*genproject.UpgradeStopRefusal
 			for _, cause := range causes {
@@ -195,7 +204,7 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 
 			var output bytes.Buffer
 			err = runWithRuntime(nil, &output, runtime)
-			assert.Equal(t, test.wantPrompt, strings.Contains(output.String(), "restart Highbay on the new build? [y/N] "))
+			assert.Equal(t, test.wantPrompt, strings.Contains(output.String(), " and restart Highbay, or press Enter to cancel: "))
 			if test.wantPrompt {
 				who := "The Architect runs in Cursor"
 				if test.addTeamRoles {
@@ -231,7 +240,7 @@ func TestInteractiveUpgradeSilentAgents(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Contains(t, output.String(),
-				"Restarted Highbay with the current build. Ended the Architect (Cursor) as you asked.\n")
+				"Restarted Highbay with the current build. Closed the terminal of the Architect (Cursor) as you asked.\n")
 			assert.Equal(t, []string{"", "t4"}, handoff,
 				"the end the person agreed to is recorded once the earlier server stopped, and the idle agent keeps its terminal")
 			select {
@@ -279,7 +288,7 @@ func TestInteractiveUpgradeStartsNewBuild(t *testing.T) {
 	require.NoError(t, runWithRuntime(nil, &output, runtime))
 	assert.Contains(t, output.String(), "The running project server can't switch to this build while it runs. "+
 		"Restarting it on this build signs out open Highbay pages and forgets a model chosen on the page and "+
-		"model settings from other shells. Your saved project is kept, and Highbay ends no agent without asking. Restart now? [y/N] ")
+		"model settings from other shells. Your saved project is kept, and Highbay closes no agent's terminal without asking. Restart now? [y/N] ")
 	assert.Contains(t, output.String(), "Restarted Highbay with the current build.\n")
 	assert.Contains(t, output.String(), "ANTHROPIC_API_KEY (from this shell)")
 	assert.NotContains(t, output.String(), "test-model-setting")

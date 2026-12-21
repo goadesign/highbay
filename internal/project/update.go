@@ -214,9 +214,8 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 		return refuse(genproject.MakeConflict(errors.New("the installed Highbay is already newer than v"+target+"; restart Highbay to run it")), "would_downgrade")
 	case errors.Is(err, selfexe.ErrExecuteDenied) || errors.Is(err, selfexe.ErrExecuteCheckUnavailable):
 		// The release is installed, but this system will not let this
-		// server run it in place.
-		span.RecordError(errors.New("bind the installed release"))
-		span.SetStatus(codes.Error, "bind the installed release")
+		// server run it in place: a refusal the span records as its
+		// outcome, not a failure of this server.
 		return refuse(genproject.MakeConflict(errors.New(executeAccessRefusal(target, s.version(), err))), "execute_access")
 	case err != nil:
 		// The installer's error may name paths and command output.

@@ -1,4 +1,5 @@
-// This file reads consent to end silent agents and names the terminals it covers.
+// This file asks the restart questions and names the agents whose terminals
+// they cover.
 package main
 
 import (
@@ -61,50 +62,46 @@ func nameUpgradeAgents(
 	return agents
 }
 
-// confirmSilentAgentUpgrade reads a full affirmative answer. A pipe, a
-// decline, or EOF returns the same manual recovery guidance.
-func confirmSilentAgentUpgrade(
-	in io.Reader, out io.Writer, interactive bool, agents []upgradeAgent,
-) error {
+// closeAnswer is the word the person types to close the terminals of agents
+// that never reported whether they are busy. A y or yes, as the restart
+// question takes, never closes a terminal.
+const closeAnswer = "close"
+
+// confirmSilentAgentClose asks whether to close the terminals of the named
+// agents and restart. Only the typed word closeAnswer agrees; Enter, any
+// other answer, or EOF cancels, closing nothing.
+func confirmSilentAgentClose(in *bufio.Reader, out io.Writer, agents []upgradeAgent) error {
 	describe, pronoun := describeSilentAgents(agents)
-	subject, verb := "it", "is"
+	object, subject := "its terminal", "it's"
 	if pronoun == "them" {
-		subject, verb = "they", "are"
+		object, subject = "their terminals", "they're"
 	}
-	refusal := fmt.Errorf("%s When %s %s waiting for you, run this same command again and answer y, or run highbay stop, then run this same command again",
-		describe, subject, verb)
-	if !interactive {
-		return refusal
-	}
-	if _, err := fmt.Fprintf(out, "%s End %s and restart Highbay on the new build? [y/N] ", describe, pronoun); err != nil {
+	if _, err := fmt.Fprintf(out, "%s Type %s to close %s and restart Highbay, or press Enter to cancel: ",
+		describe, closeAnswer, object); err != nil {
 		return err
 	}
-	line, err := bufio.NewReader(in).ReadString('\n')
-	if errors.Is(err, io.EOF) {
-		return refusal
-	}
-	if err != nil {
+	line, err := in.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("read Highbay restart confirmation: %w", err)
 	}
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
+	if err == nil && strings.EqualFold(strings.TrimSpace(line), closeAnswer) {
 		return nil
-	default:
-		return refusal
 	}
+	return fmt.Errorf("This build wasn't started, and no terminal was closed. When %s waiting for you, run this same command again and type %s",
+		subject, closeAnswer)
 }
 
 // confirmEarlierServerRestart asks once to restart a server whose build
 // cannot switch builds while it runs, naming what the restart loses. A
 // decline or EOF leaves everything running.
-func confirmEarlierServerRestart(in io.Reader, out io.Writer) error {
+func confirmEarlierServerRestart(in *bufio.Reader, out io.Writer) error {
 	if _, err := fmt.Fprint(out, "The running project server can't switch to this build while it runs. "+
 		"Restarting it on this build signs out open Highbay pages and forgets a model chosen on the page "+
 		"and model settings from other shells. Your saved project is kept, "+
-		"and Highbay ends no agent without asking. Restart now? [y/N] "); err != nil {
+		"and Highbay closes no agent's terminal without asking. Restart now? [y/N] "); err != nil {
 		return err
 	}
-	line, err := bufio.NewReader(in).ReadString('\n')
+	line, err := in.ReadString('\n')
 	if errors.Is(err, io.EOF) {
 		return errEarlierServerKept
 	}
@@ -147,14 +144,18 @@ func describeSilentAgents(agents []upgradeAgent) (sentence, object string) {
 	return "The " + joinAgentNames(names) + " don't report whether they're busy.", "them"
 }
 
-// approvedAgentNotice reports only terminals the launcher ended with consent.
+// approvedAgentNotice reports only terminals the launcher closed with consent.
 func approvedAgentNotice(agents []upgradeAgent) string {
 	names := make([]string, len(agents))
 	for i, agent := range agents {
 		names[i] = agent.displayName()
 	}
 	slices.Sort(names)
-	return "Ended the " + joinAgentNames(names) + " as you asked."
+	terminals := "terminal"
+	if len(agents) > 1 {
+		terminals = "terminals"
+	}
+	return "Closed the " + terminals + " of the " + joinAgentNames(names) + " as you asked."
 }
 
 // joinAgentNames renders the final conjunction for one or more named roles.

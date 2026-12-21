@@ -73,17 +73,19 @@ func (s *Server) ReplaceBuild(ctx context.Context, p *genproject.ReplaceBuildPay
 	}
 	build, digest, err := s.updates.BindInstalled()
 	if err != nil {
-		span.RecordError(errors.New("bind the installed build"))
-		span.SetStatus(codes.Error, "bind the installed build")
 		if closeErr := start.Close(); closeErr != nil {
 			span.RecordError(errors.New("release the project start lock"))
 		}
+		// This system refusing to run the installed build is a refusal the
+		// span records as its outcome, not a failure of this server.
 		switch {
 		case errors.Is(err, selfexe.ErrExecuteCheckUnavailable):
 			return refuse("execute_check_unavailable")
 		case errors.Is(err, selfexe.ErrExecuteDenied):
 			return refuse("execute_denied")
 		}
+		span.RecordError(errors.New("bind the installed build"))
+		span.SetStatus(codes.Error, "bind the installed build")
 		return errors.New("this Highbay server could not read the build at its installed path")
 	}
 	// The bound bytes are the ones the replacing server runs, so an

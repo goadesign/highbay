@@ -109,9 +109,10 @@ func TestReplaceRunningBuild(t *testing.T) {
 }
 
 // TestEarlierServerRestartAsksFirst checks that the restart of a server whose
-// build cannot switch asks before anything stops, and that a decline or a
-// server that restarted while the person answered stops nothing. The question
-// reads no agent terminal: agents keep theirs.
+// build cannot switch asks before anything stops, without holding the start
+// lock while it waits, and that a decline or a server that restarted while
+// the person answered stops nothing. The question reads no agent terminal:
+// agents keep theirs.
 func TestEarlierServerRestartAsksFirst(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -131,13 +132,11 @@ func TestEarlierServerRestartAsksFirst(t *testing.T) {
 			runtime := testProjectRuntime()
 			runtime.preflight = func(bool) error { return nil }
 			runtime.consoleInput = func() (io.Reader, bool) {
-				answer := &changeOnRead{answer: strings.NewReader(tc.answer)}
-				if tc.restart {
-					answer.change = func() {
+				return &consoleLines{t: t, state: state, lines: []string{tc.answer}, beforeLine: func(int) {
+					if tc.restart {
 						require.NoError(t, state.SaveRunning(project.Running{PID: 99, ManagementCredential: strings.Repeat("a", 64)}))
 					}
-				}
-				return answer, true
+				}}, true
 			}
 			runtime.stopHerdr = func(context.Context) (herdrDownClient, error) {
 				t.Error("the question reads no agent terminal")
@@ -147,7 +146,7 @@ func TestEarlierServerRestartAsksFirst(t *testing.T) {
 			var output bytes.Buffer
 			err = runWithRuntime(nil, &output, runtime)
 			require.EqualError(t, err, tc.wantErr)
-			assert.Contains(t, output.String(), "Your saved project is kept, and Highbay ends no agent without asking. Restart now? [y/N] ")
+			assert.Contains(t, output.String(), "Your saved project is kept, and Highbay closes no agent's terminal without asking. Restart now? [y/N] ")
 			assert.Zero(t, attempts.Load(), "the launcher asked the server to stop")
 			select {
 			case <-stopped:
@@ -158,20 +157,34 @@ func TestEarlierServerRestartAsksFirst(t *testing.T) {
 	}
 }
 
-// changeOnRead runs change when the person starts answering: after the
-// launcher has checked the server and printed its question.
-type changeOnRead struct {
-	change func()
-	answer io.Reader
+// consoleLines answers the launcher's questions as a person at a terminal
+// does: each read returns one line, as a terminal in line mode returns it.
+// Before each line it checks that the project's start lock is free, since
+// the person may take any time to answer, then runs beforeLine, when set,
+// with the line's index: after the launcher printed the question.
+type consoleLines struct {
+	t          *testing.T
+	state      *project.State
+	lines      []string
+	beforeLine func(int)
+	read       int
 }
 
-// Read runs change once, then reads the answer.
-func (r *changeOnRead) Read(p []byte) (int, error) {
-	if r.change != nil {
-		r.change()
-		r.change = nil
+// Read returns the next line, or io.EOF once every line was read.
+func (c *consoleLines) Read(p []byte) (int, error) {
+	if c.read == len(c.lines) {
+		return 0, io.EOF
 	}
-	return r.answer.Read(p)
+	free, err := c.state.TryStartLock()
+	if assert.NoError(c.t, err) && assert.NotNil(c.t, free, "a question waits for its answer holding the start lock") {
+		assert.NoError(c.t, free.Close())
+	}
+	if c.beforeLine != nil {
+		c.beforeLine(c.read)
+	}
+	n := copy(p, c.lines[c.read])
+	c.read++
+	return n, nil
 }
 
 // serveReplacementFixture serves the project as a server of another build
