@@ -79,6 +79,9 @@ const (
 	// checkHelperGoUnavailableEnv makes TestMain's check-run role fail to
 	// read the Go settings, as a machine without Go does, when set.
 	checkHelperGoUnavailableEnv = "CONTROLPLANE_TEST_GO_UNAVAILABLE"
+	// checkHelperExitReportEnv names the killed-host fixture's report
+	// directory. Its lock lives until the orphaned test helper exits.
+	checkHelperExitReportEnv = "CONTROLPLANE_TEST_HELD_HELPER_REPORTS"
 )
 
 // TestCheckHelperFinishesTheOperationWhenItsServerIsKilled verifies that the
@@ -102,7 +105,9 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	require.NoError(t, cp.Close())
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitTimeout)
 	defer cancel()
+	reports := checkHelperRaceReports(t)
 	host := exec.CommandContext(ctx, self, "check-host", cards, workspace, checkToolProject)
+	host.Env = append(os.Environ(), "GORACE="+checkRaceOptions(reports), checkHelperExitReportEnv+"="+reports)
 	var hostLog bytes.Buffer
 	host.Stdout, host.Stderr = &hostLog, &hostLog
 	require.NoError(t, host.Start())
@@ -110,6 +115,7 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 	go func() { done <- host.Wait() }()
 	select {
 	case <-started:
+		// The helper acquired the report lock before it started Go.
 	case err := <-done:
 		t.Fatalf("the check host exited before testing: %v\n%s", err, hostLog.String())
 	case <-ctx.Done():
@@ -123,6 +129,7 @@ func TestCheckHelperFinishesTheOperationWhenItsServerIsKilled(t *testing.T) {
 		t.Fatal("the Go command outlived its check helper")
 	}
 	dir := onlyOperationDir(t, cards)
+	waitForUnlock(t, ctx, reports)
 	waitForUnlock(t, ctx, dir)
 	assert.NoDirExists(t, filepath.Join(dir, "src"))
 	commands := checkGo.recorded()
@@ -383,6 +390,12 @@ func readExportedSpans(t *testing.T, path string) []exportedSpan {
 // failing to read the Go settings for checkHelperGoUnavailableEnv, when they
 // are set.
 func runTestCheckHelper() int {
+	if dir := os.Getenv(checkHelperExitReportEnv); dir != "" {
+		if err := holdCheckHelperExitReport(dir); err != nil {
+			fmt.Fprintln(os.Stderr, "hold check helper exit report:", err)
+			return 1
+		}
+	}
 	var tp trace.TracerProvider = noop.NewTracerProvider()
 	if path := os.Getenv(checkHelperSpansEnv); path != "" {
 		tp = sdktrace.NewTracerProvider(sdktrace.WithSyncer(spanFileExporter{path: path}))
@@ -436,7 +449,7 @@ func checkHost(cardsDir, workspace, tool string) int {
 	cp, err := newControlPlaneFixture(Options{
 		Team:     testTeamBinding(),
 		CardsDir: cardsDir, WorkspaceDir: workspace,
-		CheckHelper:  func() *exec.Cmd { return checkRunCommand(self) },
+		CheckHelper:  func() *exec.Cmd { return checkRunCommand(self, raceOptionsWithoutExitPause()) },
 		CheckTimeout: time.Minute,
 	})
 	if err != nil {
@@ -452,6 +465,19 @@ func checkHost(cardsDir, workspace, tool string) int {
 	}
 	fmt.Println("result:", errors.Join(err, cp.Close()))
 	return 0
+}
+
+// holdCheckHelperExitReport keeps a test-owned lock until process exit
+// closes the descriptor. The operation retains its normal production lock.
+func holdCheckHelperExitReport(dir string) error {
+	fd, err := unix.Open(dir, openDirFlags, 0)
+	if err != nil {
+		return err
+	}
+	if err := unix.Flock(fd, unix.LOCK_EX); err != nil {
+		return errors.Join(err, unix.Close(fd))
+	}
+	return nil
 }
 
 // ExportSpans appends spans to e.path, one JSON line each.

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -218,24 +219,55 @@ func testCheckHelper(t testing.TB) CheckHelper {
 	t.Helper()
 	self, err := os.Executable()
 	require.NoError(t, err)
-	return func() *exec.Cmd { return checkRunCommand(self) }
+	reports := checkHelperRaceReports(t)
+	return func() *exec.Cmd { return checkRunCommand(self, checkRaceOptions(reports)) }
 }
 
 // checkRunCommand starts the test binary at self in TestMain's check-run role.
 // The helper writes its result and finishes its cleanup before it exits, and
 // the server waits for that exit, so the helper skips the race detector's
 // pause after a successful exit.
-func checkRunCommand(self string) *exec.Cmd {
+func checkRunCommand(self, raceOptions string) *exec.Cmd {
 	cmd := exec.Command(self, "check-run")
-	cmd.Env = append(os.Environ(), "GORACE="+raceOptionsWithoutExitPause())
+	cmd.Env = append(os.Environ(), "GORACE="+raceOptions)
 	return cmd
+}
+
+// checkHelperRaceReports gives the launching test its own diagnostic
+// directory. Go writes a report there even if the helper returns a result
+// that the project server can use.
+func checkHelperRaceReports(t testing.TB) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Cleanup(func() {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			t.Errorf("read check helper race directory: %v", err)
+			return
+		}
+		for _, file := range files {
+			report, err := os.ReadFile(filepath.Join(dir, file.Name()))
+			if err != nil {
+				t.Errorf("read check helper race report %s: %v", file.Name(), err)
+				continue
+			}
+			t.Errorf("check helper race report %s:\n%s", file.Name(), report)
+		}
+	})
+	return dir
+}
+
+// checkRaceOptions keeps the caller's settings and puts the check child's
+// race output in the launching test's directory.
+func checkRaceOptions(dir string) string {
+	return raceOptionsWithoutExitPause() + " log_path=" + strconv.Quote(filepath.Join(dir, "race"))
 }
 
 // raceOptionsWithoutExitPause returns the test's GORACE options with
 // atexit_sleep_ms=0 added, for test-binary children that finish their work
 // before exiting. A race-built binary otherwise sleeps one second when it
-// exits with status 0. A detected race is still reported when it happens and
-// still makes the child exit with status 66.
+// exits with status 0. A detected race is still reported with the caller's
+// configured exit behavior.
 func raceOptionsWithoutExitPause() string {
 	return strings.TrimSpace(os.Getenv("GORACE") + " atexit_sleep_ms=0")
 }
