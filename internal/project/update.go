@@ -101,8 +101,9 @@ func (s *Server) GetUpdateStatus(ctx context.Context) (*genproject.UpdateStatusR
 // server replace itself with it, keeping open pages signed in. It answers
 // "up_to_date" when this server already runs that version, and
 // "restarting" once the new executable is installed and prepared; the
-// server then refuses new work, finishes the requests in progress, shuts
-// down in order and becomes the new version on the same address.
+// server then refuses new work and team operations, including one already
+// waiting for the team, finishes the requests in progress, shuts down in
+// order and becomes the new version on the same address.
 //
 // The update never interrupts work this process owns: a check or repair, a
 // build being prepared, a Story refresh, a test report being evaluated, the
@@ -185,11 +186,14 @@ func (s *Server) ApplyUpdate(ctx context.Context, p *genproject.ApplyUpdatePaylo
 	}
 	// Work may have started while the release was installed and set up: the
 	// control plane decides again while it holds the locks that admit work.
+	// Team operations are admitted under the team lock, so closing the team
+	// in the same step refuses one that was waiting for this decision.
 	replaced, work := s.shutdownWork.ReplaceWhileIdle(func() bool {
 		if !s.team.TryLock() {
 			return false
 		}
 		defer s.team.Unlock()
+		s.team.closed = true
 		installed.Replace()
 		return true
 	})

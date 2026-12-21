@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/selfupdate"
@@ -34,6 +35,9 @@ type fakeUpdates struct {
 	busy, busyAtReplace controlplane.ProjectWork
 	// teamBusy and teamBusyAtReplace hold the team lock at those two points.
 	teamBusy, teamBusyAtReplace bool
+	// duringReplace runs inside the replacement, while the server holds the
+	// team lock to decide it.
+	duringReplace func()
 	// calls records the steps in order.
 	calls []string
 }
@@ -80,9 +84,12 @@ func (r fakeRelease) Prepare(context.Context) error {
 	return r.updates.prepareErr
 }
 
-// Replace records the replacement.
+// Replace records the replacement and runs the case's step inside it.
 func (r fakeRelease) Replace() {
 	r.updates.calls = append(r.updates.calls, "replace")
+	if r.updates.duringReplace != nil {
+		r.updates.duringReplace()
+	}
 }
 
 // Close records that the server gave the release up.
@@ -252,6 +259,37 @@ func TestApplyUpdate(t *testing.T) {
 		request.Header.Set("Authorization", "Bearer "+server.management)
 		_, err = server.Authenticate(request)
 		assert.NoError(t, err, "a request during the replacement is not refused as a sign-out")
+	})
+
+	t.Run("refuses team work that waited for the replacement", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		user := userContext(server.state)
+		selected := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
+		require.NoError(t, server.SetAgentPermissions(user, "builder", selected, false))
+		buildTeam(t, server)
+		_, err := server.StartAgents(user, nil)
+		require.NoError(t, err)
+		kills, removes, runs := len(fakes.core.kills), len(fakes.core.removes), len(fakes.core.runs)
+		waited := make(chan error, 2)
+		updates := &fakeUpdates{duringReplace: func() {
+			// Each request starts while the decision holds the team lock, so
+			// it takes the lock only after the update committed, with a
+			// request context that stays live through the drain.
+			go func() { waited <- server.RestartRole(user, "builder", nil) }()
+			go func() { waited <- server.SetAgentPermissions(user, "builder", selected, true) }()
+		}}
+		updates.bind(server, "v0.5.0")
+		result, err := server.ApplyUpdate(user, &genproject.ApplyUpdatePayload{Version: "0.5.1"})
+		require.NoError(t, err)
+		assert.Equal(t, "restarting", result.Status)
+		for range 2 {
+			assert.Equal(t, "team_unavailable", errorName(<-waited), "the team takes no new work once the update commits")
+		}
+		assert.Len(t, fakes.core.kills, kills, "no agent is ended")
+		assert.Len(t, fakes.core.removes, removes)
+		assert.Len(t, fakes.core.runs, runs, "and none is started")
+		assert.Equal(t, &rolePermissions{}, server.state.Record.SavedChoices["builder"].Permissions,
+			"the permission edit is not saved")
 	})
 
 	t.Run("accepts the version without its prefix", func(t *testing.T) {
