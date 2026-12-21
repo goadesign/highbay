@@ -126235,6 +126235,7 @@ children: "Change what happens"
 WorkspaceLink,
 {
 label: "Walk this flow: ".concat(row.subject),
+variant: "accent",
 proposalLink: !0,
 address: walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } }),
 onNavigate,
@@ -126263,7 +126264,7 @@ FlowStepLane,
 flow: item,
 snapshot,
 openDecisionKeys: questionsToAnswer,
-heading: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(WorkspaceLink, { address: walkAddress(startFlow(item)), onNavigate, proposalLink: !0, children: row.subject }),
+heading: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(WorkspaceLink, { address: walkAddress(startFlow(item)), onNavigate, variant: "accent", proposalLink: !0, children: row.subject }),
 contractAddress: (serviceKey) => designAddress({ kind: "contracts", serviceKey }),
 correction: {
 label: "Correct " + row.subject,
@@ -127099,12 +127100,13 @@ ProposalAgreement,
 prominent: !0,
 blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
 reassurance: agreementReassurance,
-walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceLink, { address: walkAddress(startFlow(walkFlows[0])), onNavigate, proposalLink: !0, children: [
+walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceLink, { address: walkAddress(startFlow(walkFlows[0])), onNavigate, variant: "accent", proposalLink: !0, children: [
 firstWalk ? "Walk the design" : "Walk what changed",
 " \xB7 ",
 walkFlows.length,
 " ",
-walkFlows.length === 1 ? "flow" : "flows"
+walkFlows.length === 1 ? "flow" : "flows",
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Icon, { name: "arrow" })
 ] }) : void 0,
 moreActions: (reviewLater === void 0 || questionCard !== null) && !canDecline ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
 questionCard === null ? reviewLater : null,

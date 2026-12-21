@@ -700,8 +700,9 @@ export function ProposalView({
         : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
-        <WorkspaceLink address={walkAddress(startFlow(walkFlows[0]))} onNavigate={onNavigate} proposalLink>
+        <WorkspaceLink address={walkAddress(startFlow(walkFlows[0]))} onNavigate={onNavigate} variant="accent" proposalLink>
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
+          <Icon name="arrow" />
         </WorkspaceLink>
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>

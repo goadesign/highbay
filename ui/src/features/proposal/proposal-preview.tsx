@@ -118,7 +118,7 @@ export function ProposalPreview({
                       >
                         Change what happens
                       </LinkButton>
-                      <WorkspaceLink label={`Walk this flow: ${row.subject}`} proposalLink
+                      <WorkspaceLink label={`Walk this flow: ${row.subject}`} variant="accent" proposalLink
                         address={walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}
                         onNavigate={onNavigate}>
                         Walk this flow <Icon name="arrow" />
@@ -144,7 +144,7 @@ export function ProposalPreview({
                   flow={item}
                   snapshot={snapshot}
                   openDecisionKeys={questionsToAnswer}
-                  heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} proposalLink>{row.subject}</WorkspaceLink>}
+                  heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} variant="accent" proposalLink>{row.subject}</WorkspaceLink>}
                   contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
                   correction={{
                     label: "Correct " + row.subject,
