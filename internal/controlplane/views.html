@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
-  <meta name="highbay-model-viewer" content="v1.17.0 b192a221c63e6431779eaa7f414d1b124489653c6be242356eddceb1fd6f72ee" />
+  <meta name="highbay-model-viewer" content="v1.17.1 5b176f4656a589d97fc057c2b577022f76dd119f0bc0cf3337dc9b421a044ecc" />
   <!-- ELK license from the pinned Model viewer
 # Eclipse Public License - v 2.0
 
@@ -47654,9 +47654,9 @@ function Je3() {
 }
 function Be3() {
 }
-function Fe2() {
+function Fe3() {
 }
-function Ge() {
+function Ge2() {
 }
 function Ue2() {
 }
@@ -76558,11 +76558,11 @@ t11.Ug();
 }, PF(zOn, "PartitionPostprocessor", 1603), Ybn(1604, 1, AOn, $e3), kTn.If = function(n10, t10) {
 (function(n11, t11) {
 var e10;
-t11.Tg("Partition preprocessing", 1), e10 = mR(JW(jU(new z_(null, new Vz(n11.a, 16)), new Fe2()), RY(new K3(), new z4(), new V2(), p5(xk(qHn, 1), xjn, 130, 0, [(o8(), RHn)]))), 16), vS(mR(JW(jU(E1(jU(new z_(null, new Vz(n11.a, 16)), new Ge()), new Ue2()), new fw(e10)), RY(new K3(), new z4(), new V2(), p5(xk(qHn, 1), xjn, 130, 0, [RHn]))), 16).Mc(), new He2()), t11.Ug();
+t11.Tg("Partition preprocessing", 1), e10 = mR(JW(jU(new z_(null, new Vz(n11.a, 16)), new Fe3()), RY(new K3(), new z4(), new V2(), p5(xk(qHn, 1), xjn, 130, 0, [(o8(), RHn)]))), 16), vS(mR(JW(jU(E1(jU(new z_(null, new Vz(n11.a, 16)), new Ge2()), new Ue2()), new fw(e10)), RY(new K3(), new z4(), new V2(), p5(xk(qHn, 1), xjn, 130, 0, [RHn]))), 16).Mc(), new He2()), t11.Ug();
 })(mR(n10, 36), t10);
-}, PF(zOn, "PartitionPreprocessor", 1604), Ybn(1605, 1, Cjn, Fe2), kTn.Mb = function(n10) {
+}, PF(zOn, "PartitionPreprocessor", 1604), Ybn(1605, 1, Cjn, Fe3), kTn.Mb = function(n10) {
 return UC(mR(n10, 9), (ZSn(), Y4n));
-}, PF(zOn, "PartitionPreprocessor/lambda$0$Type", 1605), Ybn(1606, 1, Cjn, Ge), kTn.Mb = function(n10) {
+}, PF(zOn, "PartitionPreprocessor/lambda$0$Type", 1605), Ybn(1606, 1, Cjn, Ge2), kTn.Mb = function(n10) {
 return UC(mR(n10, 9), (ZSn(), Y4n));
 }, PF(zOn, "PartitionPreprocessor/lambda$1$Type", 1606), Ybn(1607, 1, {}, Ue2), kTn.Kb = function(n10) {
 return new z_(null, new DF(new QJ(C$(Knn(mR(n10, 9)).a.Jc(), new f2()))));
@@ -87985,62 +87985,62 @@ if (typeof window == "object") return window;
 }(), l.o = (n2, t2) => Object.prototype.hasOwnProperty.call(n2, t2), l.r = (n2) => {
 Symbol.toStringTag && Object.defineProperty(n2, Symbol.toStringTag, { value: "Module" }), Object.defineProperty(n2, "__esModule", { value: !0 });
 };
-var b = l(719), d = { thickness: 2, color: "#64748b", opacity: 1, fontSize: 18, width: 200, dashed: !0 }, w = { "stroke-width": 1.5 }, g = { "font-family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", stroke: "none" }, p = { "font-family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", stroke: "none" }, m = { fill: "none", stroke: "none" }, v = { fill: "none", stroke: "#8492a6", "stroke-width": 1.5, "stroke-dasharray": "6 4" }, y = { fill: "#475569", "font-size": 20, "font-weight": "600", "font-family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", cursor: "default" }, k = (n2, t2) => {
+var b = l(719), d = { thickness: 2, color: "var(--mdl-neutral, #64748b)", opacity: 1, fontSize: 18, width: 200, dashed: !0 }, w = { width: 280, height: 180, background: "#ffffff", color: "#334155", opacity: 1, stroke: "#8492a6", fontSize: 22, shape: "Box", metadata: !0, description: !0 }, g = { "stroke-width": 1.5 }, p = { "font-family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", stroke: "none" }, m = { "font-family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", stroke: "none" }, v = { fill: "none", stroke: "none" }, y = { fill: "none", stroke: "#8492a6", "stroke-width": 1.5, "stroke-dasharray": "6 4" }, k = { fill: "#475569", "font-size": 20, "font-weight": "600", "font-family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", cursor: "default" }, E = (n2, t2) => {
 Object.entries(t2).forEach(([t3, e2]) => {
 n2.setAttribute(t3, String(e2));
 });
-}, E = (n2, t2) => Math.sqrt((t2.x - n2.x) * (t2.x - n2.x) + (t2.y - n2.y) * (t2.y - n2.y));
-function M(n2, t2) {
+}, M = (n2, t2) => Math.sqrt((t2.x - n2.x) * (t2.x - n2.x) + (t2.y - n2.y) * (t2.y - n2.y));
+function S(n2, t2) {
 return t2 === d.thickness ? "".concat(n2, "arrow") : "".concat(n2, "arrow-").concat(t2);
 }
-var S = /* @__PURE__ */ new Map(), T;
-function j(n2, t2) {
+var T = /* @__PURE__ */ new Map(), j;
+function A(n2, t2) {
 let e2 = function(n3, t3) {
 let e3 = Object.entries(t3).sort(([n4], [t4]) => n4.localeCompare(t4));
 return JSON.stringify([n3, e3]);
-}(n2, t2), i2 = S.get(e2);
+}(n2, t2), i2 = T.get(e2);
 if (i2) return i2;
 let r2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
 r2.setAttribute("x", "0"), r2.setAttribute("y", "0");
 for (let [n3, e3] of Object.entries(t2)) r2.setAttribute(n3, e3);
-r2.textContent = n2, (T?.isConnected || (T = document.createElementNS("http://www.w3.org/2000/svg", "svg"), T.setAttribute("aria-hidden", "true"), T.style.position = "absolute", T.style.visibility = "hidden", T.style.pointerEvents = "none", document.body.appendChild(T)), T).appendChild(r2);
+r2.textContent = n2, (j?.isConnected || (j = document.createElementNS("http://www.w3.org/2000/svg", "svg"), j.setAttribute("aria-hidden", "true"), j.style.position = "absolute", j.style.visibility = "hidden", j.style.pointerEvents = "none", document.body.appendChild(j)), j).appendChild(r2);
 let c2 = r2.getBBox();
 r2.remove();
 let a2 = { width: c2.width, height: c2.height };
-return S.set(e2, a2), a2;
+return T.set(e2, a2), a2;
 }
-function A(n2, t2, e2) {
+function I(n2, t2, e2) {
 let i2 = n2.trim().split("\n").flatMap((n3) => {
 let i3 = [], r3 = [];
 for (let c2 of n3.trim().split(/\s+/)) {
-if (j(c2, e2).width > t2) {
+if (A(c2, e2).width > t2) {
 r3.length > 0 && (i3.push(r3.join(" ")), r3 = []);
-let n5 = I(c2, t2, e2);
+let n5 = x(c2, t2, e2);
 for (let t3 of n5.slice(0, -1)) i3.push(t3);
 r3 = n5.slice(-1);
 continue;
 }
 let n4 = [...r3, c2];
-j(n4.join(" "), e2).width > t2 && r3.length > 0 ? (i3.push(r3.join(" ")), r3 = [c2]) : r3 = n4;
+A(n4.join(" "), e2).width > t2 && r3.length > 0 ? (i3.push(r3.join(" ")), r3 = [c2]) : r3 = n4;
 }
 return r3.length > 0 && i3.push(r3.join(" ")), i3;
-}), r2 = i2.reduce((n3, t3) => Math.max(n3, j(t3, e2).width), 0);
+}), r2 = i2.reduce((n3, t3) => Math.max(n3, A(t3, e2).width), 0);
 return { lines: i2, maxW: r2 };
 }
-function I(n2, t2, e2) {
+function x(n2, t2, e2) {
 let i2 = [], r2 = "", c2 = n2.match(/[_-]*[^_-]+[_-]*|[_-]+/gu) ?? [];
 for (let n3 of c2) {
 let c3 = r2 + n3;
-if (j(c3, e2).width <= t2) r2 = c3;
-else if (r2 && !/^[_-]+$/u.test(r2) && (i2.push(r2), r2 = ""), !r2 && j(n3, e2).width <= t2) r2 = n3;
+if (A(c3, e2).width <= t2) r2 = c3;
+else if (r2 && !/^[_-]+$/u.test(r2) && (i2.push(r2), r2 = ""), !r2 && A(n3, e2).width <= t2) r2 = n3;
 else for (let c4 of n3) {
 let n4 = r2 + c4;
-r2 && j(n4, e2).width > t2 ? (i2.push(r2), r2 = c4) : r2 = n4;
+r2 && A(n4, e2).width > t2 ? (i2.push(r2), r2 = c4) : r2 = n4;
 }
 }
 return r2.length > 0 && i2.push(r2), i2;
 }
-var x = { element(n2, t2 = {}, e2) {
+var O = { element(n2, t2 = {}, e2) {
 let i2 = document.createElementNS("http://www.w3.org/2000/svg", n2);
 return Object.entries(t2).forEach(([n3, t3]) => i2.setAttribute(n3, String(t3))), e2 && i2.classList.add(e2), i2;
 }, use(n2, t2 = {}) {
@@ -88052,7 +88052,7 @@ return this.element("path", { ...t2, d: n2 }, e2);
 let e2 = this.element("text", t2);
 return n2 && (e2.textContent = n2), e2;
 }, textArea(n2, t2, e2, i2, r2 = 0, c2 = 0, a2 = "") {
-let o3 = { "font-family": p["font-family"], "font-size": "".concat(e2, "px"), "font-weight": i2 ? "bold" : "normal" }, { lines: u2, maxW: s16 } = A(n2, t2, o3), h3 = this.text("", { x: 0, y: c2, "text-anchor": a2 || void 0 });
+let o3 = { "font-family": m["font-family"], "font-size": "".concat(e2, "px"), "font-weight": i2 ? "bold" : "normal" }, { lines: u2, maxW: s16 } = I(n2, t2, o3), h3 = this.text("", { x: 0, y: c2, "text-anchor": a2 || void 0 });
 return u2.forEach((n3, t3) => {
 let i3 = this.element("tspan", { x: r2, dy: "".concat(e2 + 2, "px"), ...o3 });
 i3.textContent = n3, h3.append(i3);
@@ -88065,14 +88065,14 @@ return this.use(n2, { x: t2, y: e2 });
 let i2 = this.element("g", { transform: "translate(".concat(n2, ",").concat(t2, ")") }, "expand");
 return i2.append(this.rect(19, 19, 0, 0, 1), this.text(e2 ? "-" : "+", { x: 10, y: 14, "text-anchor": "middle" })), i2;
 } };
-function O(n2, t2, e2) {
+function P(n2, t2, e2) {
 n2.setAttribute("transform", "translate(".concat(t2, ",").concat(e2, ")"));
 }
-function P(n2, t2, e2 = !0) {
+function $(n2, t2, e2 = !0) {
 return e2 ? n2.x > t2.x - t2.width / 2 && n2.x < t2.x + t2.width / 2 && n2.y > t2.y - t2.height / 2 && n2.y < t2.y + t2.height / 2 : n2.x > t2.x && n2.x < t2.x + t2.width && n2.y > t2.y && n2.y < t2.y + t2.height;
 }
-function $(n2, t2) {
-return P(t2, n2) ? { x: n2.x, y: n2.y } : function(n3, t3, e2) {
+function C(n2, t2) {
+return $(t2, n2) ? { x: n2.x, y: n2.y } : function(n3, t3, e2) {
 let i2 = e2.width / 2, r2 = e2.height / 2;
 return [{ p: { x: e2.x - i2, y: e2.y - r2 }, q: { x: e2.x - i2, y: e2.y + r2 } }, { p: { x: e2.x - i2, y: e2.y - r2 }, q: { x: e2.x + i2, y: e2.y - r2 } }, { p: { x: e2.x + i2, y: e2.y - r2 }, q: { x: e2.x + i2, y: e2.y + r2 } }, { p: { x: e2.x - i2, y: e2.y + r2 }, q: { x: e2.x + i2, y: e2.y + r2 } }].map((e3) => function(n4, t4, e4, i3) {
 let r3, c2, a2, o3, u2, s16 = { x: null, y: null, onLine1: !1, onLine2: !1 };
@@ -88080,26 +88080,26 @@ return r3 = (i3.y - e4.y) * (t4.x - n4.x) - (i3.x - e4.x) * (t4.y - n4.y), r3 ==
 }(n3, t3, e3.p, e3.q)).filter((n4) => n4.onLine1 && n4.onLine2);
 }(n2, t2, n2)[0] || { x: n2.x, y: n2.y };
 }
-function C(n2, t2, e2, i2, r2) {
+function L(n2, t2, e2, i2, r2) {
 let c2 = { x: r2.x - n2.x, y: r2.y - n2.y }, a2 = i2.x - n2.x, o3 = i2.y - n2.y;
 a2 == c2.x && (c2.x += 1e-7);
 let u2 = (o3 - c2.y) / (a2 - c2.x), s16 = o3 - u2 * a2, h3 = e2 * e2 + t2 * t2 * u2 * u2, f2 = 2 * t2 * t2 * s16 * u2, l2 = t2 * t2 * s16 * s16 - t2 * t2 * e2 * e2, b3 = Math.sqrt(f2 * f2 - 4 * h3 * l2), d2 = c2.x > a2 ? (-f2 + b3) / (2 * h3) : (-f2 - b3) / (2 * h3), w2 = { x: d2, y: u2 * d2 + s16 };
 return w2.x += n2.x, w2.y += n2.y, w2;
 }
-function L(n2, t2, e2) {
+function N(n2, t2, e2) {
 let i2 = e2.x - t2.x, r2 = e2.y - t2.y, c2 = i2 * i2 + r2 * r2, a2 = (n2.x - t2.x) * i2 + (n2.y - t2.y) * r2, o3 = Math.min(1, Math.max(0, a2 / c2));
 return { x: t2.x + i2 * o3, y: t2.y + r2 * o3 };
 }
-function N(n2, t2) {
+function D(n2, t2) {
 return Math.abs(t2.x - n2.x) + Math.abs(t2.y - n2.y);
 }
-function D(n2) {
+function R(n2) {
 return n2 / 2 / (5.5 + n2 / 70);
 }
-function R(n2, t2, e2) {
+function _(n2, t2, e2) {
 switch (n2.toLowerCase()) {
 case "cylinder":
-return 2 * D(t2);
+return 2 * R(t2);
 case "person":
 return 0.4 * e2;
 case "folder":
@@ -88112,7 +88112,7 @@ default:
 return 0;
 }
 }
-var _ = class __ {
+var J = class _J {
 constructor(n2) {
 __publicField(this, "_el");
 this._el = n2;
@@ -88125,69 +88125,69 @@ return this._el.setAttribute(n2, String(t2)), this;
 }
 insert(n2, t2) {
 let e2 = document.createElementNS("http://www.w3.org/2000/svg", n2), i2 = this._el.insertBefore(e2, this._el.querySelector(t2));
-return new __(i2);
+return new _J(i2);
 }
 };
-function J(n2, t2, e2, i2 = !1) {
+function B(n2, t2, e2, i2 = !1) {
 let r2 = n2.insert("rect", ":first-child").attr("rx", i2 ? e2.width / 8 : 3).attr("ry", i2 ? e2.width / 8 : 3).attr("x", -t2.width / 2).attr("y", -t2.height / 2).attr("width", t2.width).attr("height", t2.height);
 return e2.intersect = function(n3) {
-return $(e2, n3);
+return C(e2, n3);
 }, r2;
 }
-function B(n2, t2, e2, i2, r2) {
+function F(n2, t2, e2, i2, r2) {
 let c2 = n2.insert("ellipse", ":first-child").attr("cx", 0).attr("cy", 0).attr("rx", i2).attr("ry", r2).attr("width", e2.width).attr("height", e2.height);
 return e2.intersect = function(n3) {
-return C(e2, i2, r2, e2, n3);
+return L(e2, i2, r2, e2, n3);
 }, c2;
 }
-function F(n2, t2, e2) {
+function G(n2, t2, e2) {
 let i2 = e2.width / 8, r2 = e2.width / 14, c2 = n2.insert("g", ":first-child");
 return c2.insert("path", ":first-child").attr("d", "M".concat(-e2.width / 2, ",").concat(-e2.height / 2, " l").concat(e2.width, ",0 M").concat(-e2.width / 2, ",").concat(e2.height / 2, " l").concat(e2.width, ",0")), c2.insert("circle", ":first-child").attr("cx", 0).attr("cy", e2.height / 2 + i2 / 2).attr("r", 0.4 * r2), c2.insert("rect", ":first-child").attr("x", -r2).attr("y", -e2.height / 2 - i2 / 2 - 0.2 * r2).attr("width", 2 * r2).attr("height", 0.4 * r2), c2.insert("rect", ":first-child").attr("rx", r2).attr("ry", r2).attr("x", -t2.width / 2).attr("y", -t2.height / 2 - i2).attr("width", t2.width).attr("height", t2.height + 2 * i2), e2.intersect = function(n3) {
-return $({ x: e2.x, y: e2.y, width: e2.width, height: e2.height + 2 * i2 }, n3);
+return C({ x: e2.x, y: e2.y, width: e2.width, height: e2.height + 2 * i2 }, n3);
 }, c2;
 }
-var G = { box: (n2, t2) => J(new _(n2), t2, t2).node(), roundedbox: (n2, t2) => J(new _(n2), t2, t2, !0).node(), component: (n2, t2) => function(n3, t3, e2) {
+var U = { box: (n2, t2) => B(new J(n2), t2, t2).node(), roundedbox: (n2, t2) => B(new J(n2), t2, t2, !0).node(), component: (n2, t2) => function(n3, t3, e2) {
 let i2 = e2.width / 10, r2 = n3.insert("g", ":first-child");
 return r2.insert("rect", ":first-child").attr("rx", 3).attr("ry", 3).attr("x", -e2.width / 2 - i2).attr("y", -e2.height / 2 + i2).attr("width", 2 * i2).attr("height", i2), r2.insert("rect", ":first-child").attr("rx", 3).attr("ry", 3).attr("x", -e2.width / 2 - i2).attr("y", -e2.height / 2 + 2.5 * i2).attr("width", 2 * i2).attr("height", i2), r2.insert("rect", ":first-child").attr("rx", 3).attr("ry", 3).attr("x", -e2.width / 2).attr("y", -e2.height / 2).attr("width", e2.width).attr("height", e2.height), e2.intersect = function(n4) {
-return $({ x: e2.x - i2 / 2, y: e2.y, width: e2.width + i2, height: e2.height }, n4);
+return C({ x: e2.x - i2 / 2, y: e2.y, width: e2.width + i2, height: e2.height }, n4);
 }, r2;
-}(new _(n2), 0, t2).node(), cylinder: (n2, t2) => function(n3, t3, e2) {
-let i2 = t3.width, r2 = i2 / 2, c2 = D(i2), a2 = t3.height, o3 = "M 0,".concat(c2, " a").concat(r2, ",").concat(c2, " 0,0,0 ").concat(i2, " 0 a ").concat(r2, ",").concat(c2, " 0,0,0 ").concat(-i2, " 0 l 0,").concat(a2 - 2 * c2, " a ").concat(r2, ",").concat(c2, " 0,0,0 ").concat(i2, " 0 l 0,").concat(2 * c2 - a2), u2 = n3.attr("label-offset-y", R("cylinder", i2, a2)).insert("path", ":first-child").attr("d", o3).attr("transform", "translate(" + -i2 / 2 + "," + -a2 / 2 + ")");
+}(new J(n2), 0, t2).node(), cylinder: (n2, t2) => function(n3, t3, e2) {
+let i2 = t3.width, r2 = i2 / 2, c2 = R(i2), a2 = t3.height, o3 = "M 0,".concat(c2, " a").concat(r2, ",").concat(c2, " 0,0,0 ").concat(i2, " 0 a ").concat(r2, ",").concat(c2, " 0,0,0 ").concat(-i2, " 0 l 0,").concat(a2 - 2 * c2, " a ").concat(r2, ",").concat(c2, " 0,0,0 ").concat(i2, " 0 l 0,").concat(2 * c2 - a2), u2 = n3.attr("label-offset-y", _("cylinder", i2, a2)).insert("path", ":first-child").attr("d", o3).attr("transform", "translate(" + -i2 / 2 + "," + -a2 / 2 + ")");
 return e2.intersect = function(n4) {
-let t4 = $(e2, n4), i3 = e2.y + e2.height / 2 - c2;
-return t4.y > i3 ? C({ x: e2.x, y: i3 }, r2, c2, e2, n4) : (i3 = e2.y - e2.height / 2 + c2, t4.y < i3 ? C({ x: e2.x, y: i3 }, r2, c2, e2, n4) : t4);
+let t4 = C(e2, n4), i3 = e2.y + e2.height / 2 - c2;
+return t4.y > i3 ? L({ x: e2.x, y: i3 }, r2, c2, e2, n4) : (i3 = e2.y - e2.height / 2 + c2, t4.y < i3 ? L({ x: e2.x, y: i3 }, r2, c2, e2, n4) : t4);
 }, u2;
-}(new _(n2), t2, t2).node(), person: (n2, t2) => function(n3, t3, e2) {
-let i2 = t3.width, r2 = t3.height, c2 = "M ".concat(0.38 * i2, ",").concat(r2 / 3, " A").concat(i2 / 2, ",").concat(r2 / 2, " 0,0,0 0 ").concat(r2 / 2, "\n		L").concat(i2 / 11, ",").concat(r2, " L").concat(i2 - i2 / 11, ",").concat(r2, " L").concat(i2, ",").concat(r2 / 2, "\n		A").concat(i2 / 2, ",").concat(r2 / 2, " 0,0,0 ").concat(i2 - 0.38 * i2, " ").concat(r2 / 3, " \n		A").concat(i2 / 6, ",").concat(i2 / 6, " 0,1,0 ").concat(0.38 * i2, " ").concat(r2 / 3), a2 = n3.attr("label-offset-y", R("person", i2, r2)).insert("path", ":first-child").attr("d", c2).attr("transform", "translate(" + -i2 / 2 + "," + -r2 / 2 + ")");
+}(new J(n2), t2, t2).node(), person: (n2, t2) => function(n3, t3, e2) {
+let i2 = t3.width, r2 = t3.height, c2 = "M ".concat(0.38 * i2, ",").concat(r2 / 3, " A").concat(i2 / 2, ",").concat(r2 / 2, " 0,0,0 0 ").concat(r2 / 2, "\n		L").concat(i2 / 11, ",").concat(r2, " L").concat(i2 - i2 / 11, ",").concat(r2, " L").concat(i2, ",").concat(r2 / 2, "\n		A").concat(i2 / 2, ",").concat(r2 / 2, " 0,0,0 ").concat(i2 - 0.38 * i2, " ").concat(r2 / 3, " \n		A").concat(i2 / 6, ",").concat(i2 / 6, " 0,1,0 ").concat(0.38 * i2, " ").concat(r2 / 3), a2 = n3.attr("label-offset-y", _("person", i2, r2)).insert("path", ":first-child").attr("d", c2).attr("transform", "translate(" + -i2 / 2 + "," + -r2 / 2 + ")");
 return e2.intersect = function(n4) {
-return $(e2, n4);
+return C(e2, n4);
 }, a2;
-}(new _(n2), t2, t2).node(), circle: (n2, t2) => function(n3, t3, e2) {
-return B(n3, 0, e2, e2.width / 2, e2.width / 2);
-}(new _(n2), 0, t2).node(), ellipse: (n2, t2) => function(n3, t3, e2) {
-return B(n3, 0, e2, 0.55 * e2.width, 0.45 * e2.width);
-}(new _(n2), 0, t2).node(), hexagon: (n2, t2) => function(n3, t3, e2) {
+}(new J(n2), t2, t2).node(), circle: (n2, t2) => function(n3, t3, e2) {
+return F(n3, 0, e2, e2.width / 2, e2.width / 2);
+}(new J(n2), 0, t2).node(), ellipse: (n2, t2) => function(n3, t3, e2) {
+return F(n3, 0, e2, 0.55 * e2.width, 0.45 * e2.width);
+}(new J(n2), 0, t2).node(), hexagon: (n2, t2) => function(n3, t3, e2) {
 let i2 = e2.width / 2, r2 = n3.insert("polygon", ":first-child").attr("points", [0.5, 0.866, 1, 0, 0.5, -0.866, -0.5, -0.866, -1, -0, -0.5, 0.866, 0.5, 0.866].map((n4) => n4 * i2).join(",")).attr("width", e2.width).attr("height", e2.height);
 return e2.intersect = function(n4) {
-return C(e2, e2.width / 2, e2.width / 2, e2, n4);
+return L(e2, e2.width / 2, e2.width / 2, e2, n4);
 }, r2;
-}(new _(n2), 0, t2).node(), folder: (n2, t2) => function(n3, t3, e2) {
-let i2 = e2.width / 20, r2 = n3.attr("label-offset-y", R("folder", e2.width, e2.height)).insert("g", ":first-child");
+}(new J(n2), 0, t2).node(), folder: (n2, t2) => function(n3, t3, e2) {
+let i2 = e2.width / 20, r2 = n3.attr("label-offset-y", _("folder", e2.width, e2.height)).insert("g", ":first-child");
 return r2.insert("rect", ":first-child").attr("rx", 3).attr("ry", 3).attr("x", -e2.width / 2).attr("y", -e2.height / 2 + 2 * i2).attr("width", e2.width).attr("height", e2.height - 2 * i2), r2.insert("path", ":first-child").attr("d", "M0,".concat(-e2.height / 2 + 2 * i2, " l").concat(i2, ",").concat(-2 * i2, " h").concat(e2.width / 2 - 2 * i2, " v").concat(2 * i2)), e2.intersect = function(n4) {
-return $({ x: e2.x, y: e2.y + i2 / 2, width: e2.width, height: e2.height + i2 }, n4);
+return C({ x: e2.x, y: e2.y + i2 / 2, width: e2.width, height: e2.height + i2 }, n4);
 }, r2;
-}(new _(n2), 0, t2).node(), mobiledevicelandscape: (n2, t2) => function(n3, t3, e2) {
+}(new J(n2), 0, t2).node(), mobiledevicelandscape: (n2, t2) => function(n3, t3, e2) {
 let i2 = e2.width / 8, r2 = e2.width / 14, c2 = n3.insert("g", ":first-child");
 return c2.insert("path", ":first-child").attr("d", "M".concat(-e2.width / 2, ",").concat(-e2.height / 2, " l0,").concat(e2.height, " M").concat(e2.width / 2, ",").concat(-e2.height / 2, " l0,").concat(e2.height)), c2.insert("circle", ":first-child").attr("cx", -e2.width / 2 - i2 / 2).attr("cy", 0).attr("r", 0.4 * r2), c2.insert("rect", ":first-child").attr("x", e2.width / 2 + i2 / 2 - 0.2 * r2).attr("y", -r2).attr("width", 0.4 * r2).attr("height", 2 * r2), c2.insert("rect", ":first-child").attr("rx", r2).attr("ry", r2).attr("x", -t3.width / 2 - i2).attr("y", -t3.height / 2).attr("width", t3.width + 2 * i2).attr("height", t3.height), e2.intersect = function(n4) {
-return $({ x: e2.x, y: e2.y, width: e2.width + 2 * i2, height: e2.height }, n4);
+return C({ x: e2.x, y: e2.y, width: e2.width + 2 * i2, height: e2.height }, n4);
 }, c2;
-}(new _(n2), t2, t2).node(), mobiledeviceportrait: (n2, t2) => F(new _(n2), t2, t2).node(), mobiledevice: (n2, t2) => F(new _(n2), t2, t2).node(), pipe: (n2, t2) => function(n3, t3, e2) {
+}(new J(n2), t2, t2).node(), mobiledeviceportrait: (n2, t2) => G(new J(n2), t2, t2).node(), mobiledevice: (n2, t2) => G(new J(n2), t2, t2).node(), pipe: (n2, t2) => function(n3, t3, e2) {
 let i2 = e2.width, r2 = e2.height, c2 = r2 / 2, a2 = c2 / (2.5 + i2 / 70), o3 = "M".concat(-a2, ",0\n		a").concat(a2, ",").concat(c2, " 0,0,1 0,").concat(r2, "\n		a").concat(a2, ",").concat(c2, " 0,0,1 0,").concat(-r2, "\n		l").concat(i2, ",0\n		a").concat(a2, ",").concat(c2, " 0,0,1 0,").concat(r2, "\n		l").concat(-i2, ",0"), u2 = n3.insert("path", ":first-child").attr("d", o3).attr("transform", "translate(" + -i2 / 2 + "," + -r2 / 2 + ")");
 return e2.intersect = function(n4) {
-return $({ x: e2.x - a2, y: e2.y, width: e2.width + 2 * a2, height: e2.height }, n4);
+return C({ x: e2.x - a2, y: e2.y, width: e2.width + 2 * a2, height: e2.height }, n4);
 }, u2;
-}(new _(n2), 0, t2).node(), robot: (n2, t2) => function(n3, t3, e2) {
-let i2 = e2.width, r2 = e2.height, c2 = Math.min(0.28 * i2, 0.25 * r2), a2 = 0.2 * c2, o3 = 0.25 * c2, u2 = 0.08 * c2, s16 = 0.12 * c2, h3 = 0.22 * c2, f2 = 0.12 * c2, l2 = 0.3 * c2, b3 = i2, d2 = -r2 / 2 + o3 + c2, w2 = r2 - o3 - c2, g2 = n3.attr("label-offset-y", R("robot", i2, r2)).insert("g", ":first-child");
+}(new J(n2), 0, t2).node(), robot: (n2, t2) => function(n3, t3, e2) {
+let i2 = e2.width, r2 = e2.height, c2 = Math.min(0.28 * i2, 0.25 * r2), a2 = 0.2 * c2, o3 = 0.25 * c2, u2 = 0.08 * c2, s16 = 0.12 * c2, h3 = 0.22 * c2, f2 = 0.12 * c2, l2 = 0.3 * c2, b3 = i2, d2 = -r2 / 2 + o3 + c2, w2 = r2 - o3 - c2, g2 = n3.attr("label-offset-y", _("robot", i2, r2)).insert("g", ":first-child");
 g2.insert("rect", ":first-child").attr("rx", 3).attr("ry", 3).attr("x", -b3 / 2).attr("y", d2).attr("width", b3).attr("height", w2);
 let p2 = -r2 / 2 + o3;
 g2.insert("rect", ":first-child").attr("rx", a2).attr("ry", a2).attr("x", -c2 / 2).attr("y", p2).attr("width", c2).attr("height", c2), g2.insert("line", ":first-child").attr("class", "robot-antenna").attr("x1", 0).attr("y1", p2).attr("x2", 0).attr("y2", -r2 / 2 + 2 * u2).attr("stroke-width", 0.6 * u2).attr("stroke-linecap", "round"), g2.insert("circle", ":first-child").attr("class", "robot-antenna-ball").attr("cx", 0).attr("cy", -r2 / 2 + 2 * u2).attr("r", 1.2 * u2);
@@ -88195,112 +88195,112 @@ let m2 = p2 + 0.4 * c2;
 g2.insert("circle", ":first-child").attr("class", "robot-eye").attr("cx", -h3).attr("cy", m2).attr("r", s16), g2.insert("circle", ":first-child").attr("class", "robot-eye").attr("cx", h3).attr("cy", m2).attr("r", s16);
 let v3 = p2 + 0.7 * c2, y2 = 0.28 * c2;
 return g2.insert("path", ":first-child").attr("class", "robot-mouth").attr("d", "M".concat(-y2 / 2, ",").concat(v3, " Q0,").concat(v3 + 0.3 * y2, " ").concat(y2 / 2, ",").concat(v3)).attr("fill", "none").attr("stroke-width", 0.5 * u2).attr("stroke-linecap", "round"), g2.insert("rect", ":first-child").attr("rx", 0.25 * f2).attr("ry", 0.25 * f2).attr("x", -c2 / 2 - f2 - 1).attr("y", m2 - l2 / 2).attr("width", f2).attr("height", l2), g2.insert("rect", ":first-child").attr("rx", 0.25 * f2).attr("ry", 0.25 * f2).attr("x", c2 / 2 + 1).attr("y", m2 - l2 / 2).attr("width", f2).attr("height", l2), e2.intersect = function(n4) {
-return $(e2, n4);
+return C(e2, n4);
 }, g2;
-}(new _(n2), 0, t2).node(), webbrowser: (n2, t2) => function(n3, t3, e2) {
-let i2 = e2.height / 8, r2 = n3.attr("label-offset-y", R("webbrowser", e2.width, e2.height)).insert("g", ":first-child");
+}(new J(n2), 0, t2).node(), webbrowser: (n2, t2) => function(n3, t3, e2) {
+let i2 = e2.height / 8, r2 = n3.attr("label-offset-y", _("webbrowser", e2.width, e2.height)).insert("g", ":first-child");
 return r2.insert("path", ":first-child").attr("d", "\n			M".concat(-e2.width / 2, ",").concat(-e2.height / 2 + i2, " h").concat(e2.width, "\n			M").concat(-e2.width / 2 + i2 / 4, ",").concat(-e2.height / 2 + i2 / 4, " h").concat(i2 / 2, " v").concat(i2 / 2, " h").concat(-i2 / 2, " z\n			M").concat(-e2.width / 2 + i2, ",").concat(-e2.height / 2 + i2 / 4, " h").concat(e2.width - i2 - i2 / 4, " v").concat(i2 / 2, " h").concat(-e2.width + i2 + i2 / 4, " z\n		")), r2.insert("rect", ":first-child").attr("rx", 3).attr("ry", 3).attr("x", -e2.width / 2).attr("y", -e2.height / 2).attr("width", e2.width).attr("height", e2.height), e2.intersect = function(n4) {
-return $(e2, n4);
+return C(e2, n4);
 }, r2;
-}(new _(n2), 0, t2).node() };
+}(new J(n2), 0, t2).node() };
 Symbol("ValidatedLayout");
-var U = class extends Error {
+var H = class extends Error {
 constructor(n2) {
 super(n2.map((n3) => n3.message).join("\n"));
 __publicField(this, "issues");
 this.name = "GeometryValidationError", this.issues = n2;
 }
 };
-function H(n2, t2) {
+function q(n2, t2) {
 let e2 = [];
-n2.id !== t2.diagramId && e2.push(sn("missing_element", [n2.id, t2.diagramId], "layout ".concat(t2.diagramId, " does not resolve measured diagram ").concat(n2.id))), q("measured node", n2.nodes.map((n3) => n3.id), e2), q("measured group", n2.groups.map((n3) => n3.id), e2), q("measured edge", n2.edges.map((n3) => n3.id), e2), q("resolved node", t2.nodes.map((n3) => n3.id), e2), q("resolved group", t2.groups.map((n3) => n3.id), e2), q("resolved edge", t2.edges.map((n3) => n3.id), e2), z2("node", n2.nodes.map((n3) => n3.id), t2.nodes.map((n3) => n3.id), e2), z2("group", n2.groups.map((n3) => n3.id), t2.groups.map((n3) => n3.id), e2), z2("edge", n2.edges.map((n3) => n3.id), t2.edges.map((n3) => n3.id), e2);
+n2.id !== t2.diagramId && e2.push(hn("missing_element", [n2.id, t2.diagramId], "layout ".concat(t2.diagramId, " does not resolve measured diagram ").concat(n2.id))), z2("measured node", n2.nodes.map((n3) => n3.id), e2), z2("measured group", n2.groups.map((n3) => n3.id), e2), z2("measured edge", n2.edges.map((n3) => n3.id), e2), z2("resolved node", t2.nodes.map((n3) => n3.id), e2), z2("resolved group", t2.groups.map((n3) => n3.id), e2), z2("resolved edge", t2.edges.map((n3) => n3.id), e2), K("node", n2.nodes.map((n3) => n3.id), t2.nodes.map((n3) => n3.id), e2), K("group", n2.groups.map((n3) => n3.id), t2.groups.map((n3) => n3.id), e2), K("edge", n2.edges.map((n3) => n3.id), t2.edges.map((n3) => n3.id), e2);
 let i2 = new Map(n2.nodes.map((n3) => [n3.id, n3])), r2 = new Map(n2.groups.map((n3) => [n3.id, n3])), c2 = new Map(t2.nodes.map((n3) => [n3.id, n3])), a2 = new Map(t2.groups.map((n3) => [n3.id, n3]));
-K("diagram", t2.diagramId, t2.bounds, e2);
+X("diagram", t2.diagramId, t2.bounds, e2);
 for (let n3 of t2.nodes) {
-K("node", n3.id, n3.bounds, e2);
+X("node", n3.id, n3.bounds, e2);
 let r3 = i2.get(n3.id);
-!r3 || on(r3.size.width, n3.bounds.width) && on(r3.size.height, n3.bounds.height) || e2.push(sn("size_mismatch", [n3.id], "node ".concat(n3.id, " size changed after measurement"))), r3 && (r3.contentSize.width > n3.bounds.width || r3.contentSize.height > n3.bounds.height) && e2.push(sn("content_overflow", [n3.id], "node ".concat(n3.id, " content exceeds its resolved bounds"))), X("node", n3.id, n3.bounds, t2.bounds, e2);
+!r3 || un(r3.size.width, n3.bounds.width) && un(r3.size.height, n3.bounds.height) || e2.push(hn("size_mismatch", [n3.id], "node ".concat(n3.id, " size changed after measurement"))), r3 && (r3.contentSize.width > n3.bounds.width || r3.contentSize.height > n3.bounds.height) && e2.push(hn("content_overflow", [n3.id], "node ".concat(n3.id, " content exceeds its resolved bounds"))), W("node", n3.id, n3.bounds, t2.bounds, e2);
 }
 for (let n3 of t2.groups) {
-K("group", n3.id, n3.bounds, e2), K("group title", n3.id, n3.titleBounds, e2), X("group", n3.id, n3.bounds, t2.bounds, e2), nn(n3.bounds, n3.titleBounds) || e2.push(sn("false_containment", [n3.id], "group ".concat(n3.id, " does not contain its title")));
+X("group", n3.id, n3.bounds, e2), X("group title", n3.id, n3.titleBounds, e2), W("group", n3.id, n3.bounds, t2.bounds, e2), tn(n3.bounds, n3.titleBounds) || e2.push(hn("false_containment", [n3.id], "group ".concat(n3.id, " does not contain its title")));
 let i3 = r2.get(n3.id);
-!i3 || on(i3.titleSize.width, n3.titleBounds.width) && on(i3.titleSize.height, n3.titleBounds.height) || e2.push(sn("size_mismatch", [n3.id], "group ".concat(n3.id, " title size changed after measurement")));
+!i3 || un(i3.titleSize.width, n3.titleBounds.width) && un(i3.titleSize.height, n3.titleBounds.height) || e2.push(hn("size_mismatch", [n3.id], "group ".concat(n3.id, " title size changed after measurement")));
 }
 if (function(n3, t3) {
-un(n3, (n4, e3) => {
-Z(n4.bounds, e3.bounds) && t3.push(sn("node_overlap", [n4.id, e3.id], "nodes ".concat(n4.id, " and ").concat(e3.id, " overlap")));
+sn(n3, (n4, e3) => {
+nn(n4.bounds, e3.bounds) && t3.push(hn("node_overlap", [n4.id, e3.id], "nodes ".concat(n4.id, " and ").concat(e3.id, " overlap")));
 });
 }(t2.nodes, e2), function(n3, t3) {
-un(n3, (n4, e3) => {
-!Z(n4.bounds, e3.bounds) || nn(n4.bounds, e3.bounds) || nn(e3.bounds, n4.bounds) || t3.push(sn("group_overlap", [n4.id, e3.id], "groups ".concat(n4.id, " and ").concat(e3.id, " partially overlap")));
+sn(n3, (n4, e3) => {
+!nn(n4.bounds, e3.bounds) || tn(n4.bounds, e3.bounds) || tn(e3.bounds, n4.bounds) || t3.push(hn("group_overlap", [n4.id, e3.id], "groups ".concat(n4.id, " and ").concat(e3.id, " partially overlap")));
 });
 }(t2.groups, e2), function(n3, t3, e3, i3, r3) {
 for (let t4 of n3) {
 let n4 = e3.get(t4.id);
-if (n4 && n4.parentId !== t4.parentId && r3.push(sn("false_containment", [t4.id], "node ".concat(t4.id, " has the wrong parent ID"))), !t4.parentId) continue;
+if (n4 && n4.parentId !== t4.parentId && r3.push(hn("false_containment", [t4.id], "node ".concat(t4.id, " has the wrong parent ID"))), !t4.parentId) continue;
 let c3 = i3.get(t4.parentId);
-n4 && c3 && !nn(c3.bounds, n4.bounds) && r3.push(sn("false_containment", [t4.id, t4.parentId], "node ".concat(t4.id, " lies outside owning group ").concat(t4.parentId)));
+n4 && c3 && !tn(c3.bounds, n4.bounds) && r3.push(hn("false_containment", [t4.id, t4.parentId], "node ".concat(t4.id, " lies outside owning group ").concat(t4.parentId)));
 }
 for (let n4 of t3) {
 let t4 = i3.get(n4.id);
-if (t4 && t4.parentId !== n4.parentId && r3.push(sn("false_containment", [n4.id], "group ".concat(n4.id, " has the wrong parent ID"))), !n4.parentId) continue;
+if (t4 && t4.parentId !== n4.parentId && r3.push(hn("false_containment", [n4.id], "group ".concat(n4.id, " has the wrong parent ID"))), !n4.parentId) continue;
 let e4 = i3.get(n4.parentId);
-t4 && e4 && !nn(e4.bounds, t4.bounds) && r3.push(sn("false_containment", [n4.id, n4.parentId], "group ".concat(n4.id, " lies outside owning group ").concat(n4.parentId)));
+t4 && e4 && !tn(e4.bounds, t4.bounds) && r3.push(hn("false_containment", [n4.id, n4.parentId], "group ".concat(n4.id, " lies outside owning group ").concat(n4.parentId)));
 }
 }(n2.nodes, n2.groups, c2, a2, e2), function(n3, t3, e3, i3, r3, c3, a3) {
 let o3 = new Map(n3.edges.map((n4) => [n4.id, n4])), u2 = [];
 for (let n4 of t3.edges) {
 let s16 = o3.get(n4.id);
-if (s16) if (n4.sourceId === s16.sourceId && n4.targetId === s16.targetId || a3.push(sn("disconnected_edge", [n4.id, n4.sourceId, n4.targetId], "edge ".concat(n4.id, " endpoints do not match its measured contract"))), n4.sections.length === 0 || n4.sections.some((n5) => n5.length < 2)) a3.push(sn("disconnected_edge", [n4.id], "edge ".concat(n4.id, " has no complete route section")));
+if (s16) if (n4.sourceId === s16.sourceId && n4.targetId === s16.targetId || a3.push(hn("disconnected_edge", [n4.id, n4.sourceId, n4.targetId], "edge ".concat(n4.id, " endpoints do not match its measured contract"))), n4.sections.length === 0 || n4.sections.some((n5) => n5.length < 2)) a3.push(hn("disconnected_edge", [n4.id], "edge ".concat(n4.id, " has no complete route section")));
 else {
-W(n4, e3, a3);
-for (let e4 of n4.sections) for (let i4 of e4) if (!rn(i4) || !tn(i4, t3.bounds, !0)) {
-a3.push(sn("out_of_bounds", [n4.id], "edge ".concat(n4.id, " has a route point outside the resolved view")));
+V(n4, e3, a3);
+for (let e4 of n4.sections) for (let i4 of e4) if (!cn(i4) || !en(i4, t3.bounds, !0)) {
+a3.push(hn("out_of_bounds", [n4.id], "edge ".concat(n4.id, " has a route point outside the resolved view")));
 break;
 }
-for (let t4 of e3.values()) t4.id !== n4.sourceId && t4.id !== n4.targetId && Y(n4.sections, en(t4.bounds, 0.5)) && a3.push(sn("edge_through_node", [n4.id, t4.id], "edge ".concat(n4.id, " crosses unrelated node ").concat(t4.id)));
+for (let t4 of e3.values()) t4.id !== n4.sourceId && t4.id !== n4.targetId && Z(n4.sections, rn(t4.bounds, 0.5)) && a3.push(hn("edge_through_node", [n4.id, t4.id], "edge ".concat(n4.id, " crosses unrelated node ").concat(t4.id)));
 for (let t4 of i3.values()) {
-let e4 = V(n4.sourceId, t4.id, r3, c3);
-e4 === V(n4.targetId, t4.id, r3, c3) && Q(n4.sections, t4.bounds, e4) && a3.push(sn("edge_through_group", [n4.id, t4.id], "edge ".concat(n4.id, " violates group ").concat(t4.id, " boundary")));
+let e4 = Q(n4.sourceId, t4.id, r3, c3);
+e4 === Q(n4.targetId, t4.id, r3, c3) && Y(n4.sections, t4.bounds, e4) && a3.push(hn("edge_through_group", [n4.id, t4.id], "edge ".concat(n4.id, " violates group ").concat(t4.id, " boundary")));
 }
 if (n4.labelBounds) {
-K("edge label", n4.id, n4.labelBounds, a3), X("edge label", n4.id, n4.labelBounds, t3.bounds, a3), !s16.labelSize || on(s16.labelSize.width, n4.labelBounds.width) && on(s16.labelSize.height, n4.labelBounds.height) || a3.push(sn("size_mismatch", [n4.id], "edge ".concat(n4.id, " label size changed after measurement")));
-for (let t4 of e3.values()) Z(n4.labelBounds, t4.bounds) && a3.push(sn("label_node_overlap", [n4.id, t4.id], "edge ".concat(n4.id, " label overlaps node ").concat(t4.id)));
-for (let t4 of i3.values()) Z(n4.labelBounds, t4.titleBounds) && a3.push(sn("label_title_overlap", [n4.id, t4.id], "edge ".concat(n4.id, " label overlaps group ").concat(t4.id, " title")));
+X("edge label", n4.id, n4.labelBounds, a3), W("edge label", n4.id, n4.labelBounds, t3.bounds, a3), !s16.labelSize || un(s16.labelSize.width, n4.labelBounds.width) && un(s16.labelSize.height, n4.labelBounds.height) || a3.push(hn("size_mismatch", [n4.id], "edge ".concat(n4.id, " label size changed after measurement")));
+for (let t4 of e3.values()) nn(n4.labelBounds, t4.bounds) && a3.push(hn("label_node_overlap", [n4.id, t4.id], "edge ".concat(n4.id, " label overlaps node ").concat(t4.id)));
+for (let t4 of i3.values()) nn(n4.labelBounds, t4.titleBounds) && a3.push(hn("label_title_overlap", [n4.id, t4.id], "edge ".concat(n4.id, " label overlaps group ").concat(t4.id, " title")));
 u2.push({ id: n4.id, bounds: n4.labelBounds });
-} else s16.labelSize && a3.push(sn("missing_element", [n4.id], "edge ".concat(n4.id, " is missing its measured label")));
+} else s16.labelSize && a3.push(hn("missing_element", [n4.id], "edge ".concat(n4.id, " is missing its measured label")));
 }
 }
-un(u2, (n4, t4) => {
-Z(n4.bounds, t4.bounds) && a3.push(sn("label_label_overlap", [n4.id, t4.id], "edge labels ".concat(n4.id, " and ").concat(t4.id, " overlap")));
+sn(u2, (n4, t4) => {
+nn(n4.bounds, t4.bounds) && a3.push(hn("label_label_overlap", [n4.id, t4.id], "edge labels ".concat(n4.id, " and ").concat(t4.id, " overlap")));
 });
-for (let n4 of u2) for (let e4 of t3.edges) Y(e4.sections, en(n4.bounds, 0.5)) && a3.push(sn("label_edge_overlap", [n4.id, e4.id], "edge ".concat(e4.id, " crosses label ").concat(n4.id)));
-}(n2, t2, c2, a2, i2, r2, e2), e2.length > 0) throw new U(e2);
+for (let n4 of u2) for (let e4 of t3.edges) Z(e4.sections, rn(n4.bounds, 0.5)) && a3.push(hn("label_edge_overlap", [n4.id, e4.id], "edge ".concat(e4.id, " crosses label ").concat(n4.id)));
+}(n2, t2, c2, a2, i2, r2, e2), e2.length > 0) throw new H(e2);
 return t2;
 }
-function q(n2, t2, e2) {
+function z2(n2, t2, e2) {
 let i2 = /* @__PURE__ */ new Set();
-for (let r2 of t2) i2.has(r2) && e2.push(sn("duplicate_id", [r2], "".concat(n2, " ").concat(r2, " is duplicated"))), i2.add(r2);
-}
-function z2(n2, t2, e2, i2) {
-let r2 = new Set(t2), c2 = new Set(e2);
-for (let t3 of r2) c2.has(t3) || i2.push(sn("missing_element", [t3], "".concat(n2, " ").concat(t3, " is missing from resolved layout")));
-for (let t3 of c2) r2.has(t3) || i2.push(sn("unexpected_element", [t3], "".concat(n2, " ").concat(t3, " is not in the measured diagram")));
+for (let r2 of t2) i2.has(r2) && e2.push(hn("duplicate_id", [r2], "".concat(n2, " ").concat(r2, " is duplicated"))), i2.add(r2);
 }
 function K(n2, t2, e2, i2) {
+let r2 = new Set(t2), c2 = new Set(e2);
+for (let t3 of r2) c2.has(t3) || i2.push(hn("missing_element", [t3], "".concat(n2, " ").concat(t3, " is missing from resolved layout")));
+for (let t3 of c2) r2.has(t3) || i2.push(hn("unexpected_element", [t3], "".concat(n2, " ").concat(t3, " is not in the measured diagram")));
+}
+function X(n2, t2, e2, i2) {
 (!function(n3) {
-return rn(n3) && Number.isFinite(n3.width) && Number.isFinite(n3.height);
-}(e2) || e2.width < 0 || e2.height < 0) && i2.push(sn("non_finite", [t2], "".concat(n2, " ").concat(t2, " has invalid geometry")));
+return cn(n3) && Number.isFinite(n3.width) && Number.isFinite(n3.height);
+}(e2) || e2.width < 0 || e2.height < 0) && i2.push(hn("non_finite", [t2], "".concat(n2, " ").concat(t2, " has invalid geometry")));
 }
-function X(n2, t2, e2, i2, r2) {
-nn(i2, e2) || r2.push(sn("out_of_bounds", [t2], "".concat(n2, " ").concat(t2, " lies outside the resolved view bounds")));
+function W(n2, t2, e2, i2, r2) {
+tn(i2, e2) || r2.push(hn("out_of_bounds", [t2], "".concat(n2, " ").concat(t2, " lies outside the resolved view bounds")));
 }
-function W(n2, t2, e2) {
-for (let t3 = 1; t3 < n2.sections.length; t3++) if (!cn(n2.sections[t3 - 1].slice(-1)[0], n2.sections[t3][0])) return void e2.push(sn("disconnected_edge", [n2.id], "edge ".concat(n2.id, " has disconnected route sections")));
+function V(n2, t2, e2) {
+for (let t3 = 1; t3 < n2.sections.length; t3++) if (!an(n2.sections[t3 - 1].slice(-1)[0], n2.sections[t3][0])) return void e2.push(hn("disconnected_edge", [n2.id], "edge ".concat(n2.id, " has disconnected route sections")));
 let i2 = t2.get(n2.sourceId), r2 = t2.get(n2.targetId), c2 = n2.sections[0][0], a2 = n2.sections.slice(-1)[0].slice(-1)[0];
-i2 && r2 && an(c2, i2.bounds) && an(a2, r2.bounds) || e2.push(sn("disconnected_edge", [n2.id, n2.sourceId, n2.targetId], "edge ".concat(n2.id, " does not connect both node borders")));
+i2 && r2 && on(c2, i2.bounds) && on(a2, r2.bounds) || e2.push(hn("disconnected_edge", [n2.id, n2.sourceId, n2.targetId], "edge ".concat(n2.id, " does not connect both node borders")));
 }
-function V(n2, t2, e2, i2) {
+function Q(n2, t2, e2, i2) {
 let r2 = e2.get(n2)?.parentId;
 for (; r2; ) {
 if (r2 === t2) return !0;
@@ -88308,11 +88308,11 @@ r2 = i2.get(r2)?.parentId;
 }
 return !1;
 }
-function Q(n2, t2, e2) {
-for (let i2 of n2) for (let n3 = 1; n3 < i2.length; n3++) if (tn({ x: (i2[n3 - 1].x + i2[n3].x) / 2, y: (i2[n3 - 1].y + i2[n3].y) / 2 }, t2, !1) !== e2) return !0;
+function Y(n2, t2, e2) {
+for (let i2 of n2) for (let n3 = 1; n3 < i2.length; n3++) if (en({ x: (i2[n3 - 1].x + i2[n3].x) / 2, y: (i2[n3 - 1].y + i2[n3].y) / 2 }, t2, !1) !== e2) return !0;
 return !1;
 }
-function Y(n2, t2) {
+function Z(n2, t2) {
 return n2.some((n3) => n3.some((e2, i2) => i2 > 0 && function(n4, t3, e3) {
 let i3 = t3.x - n4.x, r2 = t3.y - n4.y, c2 = 0, a2 = 1;
 for (let [t4, o3, u2, s16] of [[n4.x, i3, e3.x, e3.x + e3.width], [n4.y, r2, e3.y, e3.y + e3.height]]) {
@@ -88326,42 +88326,42 @@ if (c2 = Math.max(c2, Math.min(n5, e4)), a2 = Math.min(a2, Math.max(n5, e4)), c2
 return a2 > 0 && c2 < 1;
 }(n3[i2 - 1], e2, t2)));
 }
-function Z(n2, t2) {
+function nn(n2, t2) {
 return n2.x < t2.x + t2.width && t2.x < n2.x + n2.width && n2.y < t2.y + t2.height && t2.y < n2.y + n2.height;
 }
-function nn(n2, t2) {
+function tn(n2, t2) {
 return n2.x <= t2.x && n2.y <= t2.y && n2.x + n2.width >= t2.x + t2.width && n2.y + n2.height >= t2.y + t2.height;
 }
-function tn(n2, t2, e2) {
+function en(n2, t2, e2) {
 return e2 ? n2.x >= t2.x && n2.y >= t2.y && n2.x <= t2.x + t2.width && n2.y <= t2.y + t2.height : n2.x > t2.x && n2.y > t2.y && n2.x < t2.x + t2.width && n2.y < t2.y + t2.height;
 }
-function en(n2, t2) {
+function rn(n2, t2) {
 return { x: n2.x + t2, y: n2.y + t2, width: Math.max(0, n2.width - 2 * t2), height: Math.max(0, n2.height - 2 * t2) };
 }
-function rn(n2) {
+function cn(n2) {
 return Number.isFinite(n2.x) && Number.isFinite(n2.y);
 }
-function cn(n2, t2) {
-return on(n2.x, t2.x) && on(n2.y, t2.y);
-}
 function an(n2, t2) {
-let e2 = n2.x >= t2.x - 0.1 && n2.x <= t2.x + t2.width + 0.1, i2 = n2.y >= t2.y - 0.1 && n2.y <= t2.y + t2.height + 0.1, r2 = on(n2.x, t2.x) || on(n2.x, t2.x + t2.width), c2 = on(n2.y, t2.y) || on(n2.y, t2.y + t2.height);
-return i2 && r2 || e2 && c2;
+return un(n2.x, t2.x) && un(n2.y, t2.y);
 }
 function on(n2, t2) {
-return Math.abs(n2 - t2) <= 0.1;
+let e2 = n2.x >= t2.x - 0.1 && n2.x <= t2.x + t2.width + 0.1, i2 = n2.y >= t2.y - 0.1 && n2.y <= t2.y + t2.height + 0.1, r2 = un(n2.x, t2.x) || un(n2.x, t2.x + t2.width), c2 = un(n2.y, t2.y) || un(n2.y, t2.y + t2.height);
+return i2 && r2 || e2 && c2;
 }
 function un(n2, t2) {
+return Math.abs(n2 - t2) <= 0.1;
+}
+function sn(n2, t2) {
 for (let e2 = 0; e2 < n2.length; e2++) for (let i2 = e2 + 1; i2 < n2.length; i2++) t2(n2[e2], n2[i2]);
 }
-function sn(n2, t2, e2) {
+function hn(n2, t2, e2) {
 return { code: n2, elementIds: t2, message: e2 };
 }
-var hn = 16 / 9;
-function fn({ bounds: n2 }) {
-return Math.min(hn / n2.width, 1 / n2.height);
+var fn = 16 / 9;
+function ln({ bounds: n2 }) {
+return Math.min(fn / n2.width, 1 / n2.height);
 }
-function ln(n2) {
+function bn(n2) {
 let t2 = 0;
 for (let { sections: e2 } of n2.edges) for (let n3 of e2) for (let e3 = 1; e3 < n3.length; e3++) {
 let i2 = n3[e3 - 1], r2 = n3[e3];
@@ -88369,7 +88369,7 @@ t2 += Math.abs(r2.x - i2.x) + Math.abs(r2.y - i2.y);
 }
 return t2;
 }
-function bn(n2, t2, e2, i2) {
+function dn(n2, t2, e2, i2) {
 let r2 = new Map(n2.nodes.map((n3) => [n3.id, n3])), c2 = new Map(n2.groups.map((n3) => [n3.id, n3]));
 (function(n3, t3, e3) {
 for (let t4 of n3.nodes) if (t4.parentId && !e3.has(t4.parentId)) throw new Error("node ".concat(t4.id, " has missing parent group ").concat(t4.parentId));
@@ -88379,102 +88379,102 @@ for (let e4 of n3.edges) if (!t3.has(e4.sourceId) || !t3.has(e4.targetId)) throw
 let a2 = /* @__PURE__ */ new Set(), o3 = /* @__PURE__ */ new Set();
 if (e2) for (let { id: t3, sourceId: e3, targetId: i3 } of n2.edges) a2.add(e3), a2.add(i3), o3.add(t3);
 let u2 = /* @__PURE__ */ new Map();
-for (let t3 of n2.nodes) An(u2, t3.parentId, t3);
+for (let t3 of n2.nodes) In(u2, t3.parentId, t3);
 let s16 = /* @__PURE__ */ new Map();
-for (let t3 of n2.groups) An(s16, t3.parentId, t3);
+for (let t3 of n2.groups) In(s16, t3.parentId, t3);
 let h3 = /* @__PURE__ */ new Map(), f2 = /* @__PURE__ */ new Set(), l2 = 0, b3 = (i3) => {
 let h4 = (s16.get(i3) ?? []).map(d2), b4 = u2.get(i3) ?? [], w3 = e2 ? b4.filter((n3) => !a2.has(n3.id)) : [];
-if (w3.length < 2) return [...h4, ...b4.map(dn)];
+if (w3.length < 2) return [...h4, ...b4.map(wn)];
 let g2;
 do
 g2 = "isolated-pack-" + l2++;
 while (g2 === n2.id || r2.has(g2) || c2.has(g2) || o3.has(g2));
 f2.add(g2);
-let p2 = { id: g2, children: w3.map(dn), layoutOptions: { "elk.algorithm": "rectpacking", "elk.hierarchyHandling": "SEPARATE_CHILDREN", "elk.expandNodes": "false", "elk.spacing.nodeNode": String(t2.nodeSpacing), "elk.padding": "[top=0,left=0,bottom=0,right=0]", "elk.layered.layering.layerConstraint": "LAST" } }, m2 = b4.filter((n3) => a2.has(n3.id));
-return [...h4, ...m2.map(dn), p2];
+let p2 = { id: g2, children: w3.map(wn), layoutOptions: { "elk.algorithm": "rectpacking", "elk.hierarchyHandling": "SEPARATE_CHILDREN", "elk.expandNodes": "false", "elk.spacing.nodeNode": String(t2.nodeSpacing), "elk.padding": "[top=0,left=0,bottom=0,right=0]", "elk.layered.layering.layerConstraint": "LAST" } }, m2 = b4.filter((n3) => a2.has(n3.id));
+return [...h4, ...m2.map(wn), p2];
 }, d2 = (n3) => {
-let e3 = { id: n3.id, children: b3(n3.id), edges: [], labels: [{ text: n3.id, width: n3.titleSize.width, height: n3.titleSize.height }], layoutOptions: pn(t2, n3.titleSize.height) };
+let e3 = { id: n3.id, children: b3(n3.id), edges: [], labels: [{ text: n3.id, width: n3.titleSize.width, height: n3.titleSize.height }], layoutOptions: mn(t2, n3.titleSize.height) };
 return h3.set(n3.id, e3), e3;
-}, w2 = { id: n2.id, children: b3(void 0), edges: [], layoutOptions: gn(t2) };
+}, w2 = { id: n2.id, children: b3(void 0), edges: [], layoutOptions: pn(t2) };
 for (let t3 of n2.edges) {
-let n3 = mn(t3, r2, c2), e3 = n3 ? h3.get(n3) : w2;
+let n3 = vn(t3, r2, c2), e3 = n3 ? h3.get(n3) : w2;
 if (!e3) throw new Error("edge ".concat(t3.id, " has missing layout group ").concat(n3));
-e3.edges?.push(wn(t3, i2?.has(t3.id) ?? !1));
+e3.edges?.push(gn(t3, i2?.has(t3.id) ?? !1));
 }
 return { graph: w2, packingGroupIDs: f2 };
 }
-function dn(n2) {
+function wn(n2) {
 return { id: n2.id, width: n2.size.width, height: n2.size.height, layoutOptions: { "elk.nodeSize.constraints": "FIXED_SIZE", "elk.portConstraints": "FREE" } };
 }
-function wn(n2, t2) {
+function gn(n2, t2) {
 return { id: n2.id, sources: [t2 ? n2.targetId : n2.sourceId], targets: [t2 ? n2.sourceId : n2.targetId], labels: n2.labelSize ? [{ text: n2.id, width: n2.labelSize.width, height: n2.labelSize.height, layoutOptions: { "elk.edgeLabels.inline": "false", "elk.edgeLabels.placement": "CENTER" } }] : [] };
 }
-function gn(n2) {
+function pn(n2) {
 return { "elk.algorithm": "layered", "elk.direction": n2.direction, "elk.edgeRouting": "ORTHOGONAL", "elk.hierarchyHandling": "INCLUDE_CHILDREN", "elk.padding": "[top=40,left=40,bottom=40,right=40]", "elk.spacing.nodeNode": String(n2.nodeSpacing), "elk.spacing.componentComponent": String(n2.nodeSpacing), "elk.layered.spacing.nodeNodeBetweenLayers": String(n2.layerSpacing), "elk.layered.spacing.edgeNodeBetweenLayers": "30", "elk.layered.spacing.edgeEdgeBetweenLayers": String(n2.edgeSpacing ?? 20), ...n2.edgeSpacing === void 0 ? {} : { "elk.spacing.edgeEdge": String(n2.edgeSpacing) }, "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX", "elk.layered.nodePlacement.favorStraightEdges": "true", "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP", "elk.layered.unnecessaryBendpoints": "true", "elk.edgeLabels.inline": "false", "elk.edgeLabels.avoidOverlap": "true", "elk.layered.edgeLabels.sideSelection": "SMART_DOWN", "elk.spacing.edgeLabel": "12" };
 }
-function pn(n2, t2) {
-return { ...gn(n2), "elk.padding": "[top=".concat(t2 + 30, ",left=30,bottom=30,right=30]"), "elk.nodeLabels.placement": "[H_LEFT,V_TOP,INSIDE]", "elk.spacing.labelNode": "10" };
+function mn(n2, t2) {
+return { ...pn(n2), "elk.padding": "[top=".concat(t2 + 30, ",left=30,bottom=30,right=30]"), "elk.nodeLabels.placement": "[H_LEFT,V_TOP,INSIDE]", "elk.spacing.labelNode": "10" };
 }
-function mn(n2, t2, e2) {
-let i2 = vn(t2.get(n2.sourceId)?.parentId, e2), r2 = new Set(vn(t2.get(n2.targetId)?.parentId, e2));
+function vn(n2, t2, e2) {
+let i2 = yn(t2.get(n2.sourceId)?.parentId, e2), r2 = new Set(yn(t2.get(n2.targetId)?.parentId, e2));
 return i2.find((n3) => r2.has(n3));
 }
-function vn(n2, t2) {
+function yn(n2, t2) {
 let e2 = [], i2 = n2;
 for (; i2; ) e2.push(i2), i2 = t2.get(i2)?.parentId;
 return e2;
 }
-function yn(n2, t2, e2, i2) {
+function kn(n2, t2, e2, i2) {
 if (t2.width === void 0 || t2.height === void 0) throw new Error("ELK did not size diagram ".concat(n2.id));
 let r2 = [], c2 = [], a2 = [];
-kn(t2, 0, 0, new Map(n2.nodes.map((n3) => [n3.id, n3])), new Map(n2.groups.map((n3) => [n3.id, n3])), e2, r2, c2, a2);
+En(t2, 0, 0, new Map(n2.nodes.map((n3) => [n3.id, n3])), new Map(n2.groups.map((n3) => [n3.id, n3])), e2, r2, c2, a2);
 for (let n3 of a2) if (i2?.has(n3.id)) {
 [n3.sourceId, n3.targetId] = [n3.targetId, n3.sourceId], n3.sections.reverse();
 for (let t3 of n3.sections) t3.reverse();
 }
 return { diagramId: n2.id, bounds: { x: 0, y: 0, width: t2.width, height: t2.height }, nodes: r2, groups: c2, edges: a2 };
 }
-function kn(n2, t2, e2, i2, r2, c2, a2, o3, u2) {
+function En(n2, t2, e2, i2, r2, c2, a2, o3, u2) {
 let s16 = t2 + (n2.x ?? 0), h3 = e2 + (n2.y ?? 0);
 for (let t3 of n2.children ?? []) {
-let n3 = s16 + Sn(t3.x, t3.id, "x"), e3 = h3 + Sn(t3.y, t3.id, "y"), f2 = Sn(t3.width, t3.id, "width"), l2 = Sn(t3.height, t3.id, "height"), b3 = i2.get(t3.id);
+let n3 = s16 + Tn(t3.x, t3.id, "x"), e3 = h3 + Tn(t3.y, t3.id, "y"), f2 = Tn(t3.width, t3.id, "width"), l2 = Tn(t3.height, t3.id, "height"), b3 = i2.get(t3.id);
 if (b3) {
 a2.push({ id: t3.id, parentId: b3.parentId, bounds: { x: n3, y: e3, width: f2, height: l2 } });
 continue;
 }
 let d2 = r2.get(t3.id);
 if (d2) {
-let i3 = jn(t3.labels?.[0], t3.id);
-o3.push({ id: t3.id, parentId: d2.parentId, bounds: { x: n3, y: e3, width: f2, height: l2 }, titleBounds: { x: n3 + Sn(i3.x, t3.id, "title x"), y: e3 + Sn(i3.y, t3.id, "title y"), width: Sn(i3.width, t3.id, "title width"), height: Sn(i3.height, t3.id, "title height") } });
+let i3 = An(t3.labels?.[0], t3.id);
+o3.push({ id: t3.id, parentId: d2.parentId, bounds: { x: n3, y: e3, width: f2, height: l2 }, titleBounds: { x: n3 + Tn(i3.x, t3.id, "title x"), y: e3 + Tn(i3.y, t3.id, "title y"), width: Tn(i3.width, t3.id, "title width"), height: Tn(i3.height, t3.id, "title height") } });
 } else if (!c2.has(t3.id)) throw new Error("ELK returned unknown node ".concat(t3.id));
-kn(t3, s16, h3, i2, r2, c2, a2, o3, u2);
+En(t3, s16, h3, i2, r2, c2, a2, o3, u2);
 }
-for (let t3 of n2.edges ?? []) u2.push(En(t3, s16, h3));
-}
-function En(n2, t2, e2) {
-let i2 = (n2.sections ?? []).map((n3) => [Mn(n3.startPoint, t2, e2), ...(n3.bendPoints ?? []).map((n4) => Mn(n4, t2, e2)), Mn(n3.endPoint, t2, e2)]), r2 = n2.labels?.[0];
-return { id: n2.id, sourceId: Tn(n2.sources, n2.id, "source"), targetId: Tn(n2.targets, n2.id, "target"), sections: i2, labelBounds: r2 ? { x: t2 + Sn(r2.x, n2.id, "label x"), y: e2 + Sn(r2.y, n2.id, "label y"), width: Sn(r2.width, n2.id, "label width"), height: Sn(r2.height, n2.id, "label height") } : void 0 };
+for (let t3 of n2.edges ?? []) u2.push(Mn(t3, s16, h3));
 }
 function Mn(n2, t2, e2) {
-return { x: t2 + n2.x, y: e2 + n2.y };
+let i2 = (n2.sections ?? []).map((n3) => [Sn(n3.startPoint, t2, e2), ...(n3.bendPoints ?? []).map((n4) => Sn(n4, t2, e2)), Sn(n3.endPoint, t2, e2)]), r2 = n2.labels?.[0];
+return { id: n2.id, sourceId: jn(n2.sources, n2.id, "source"), targetId: jn(n2.targets, n2.id, "target"), sections: i2, labelBounds: r2 ? { x: t2 + Tn(r2.x, n2.id, "label x"), y: e2 + Tn(r2.y, n2.id, "label y"), width: Tn(r2.width, n2.id, "label width"), height: Tn(r2.height, n2.id, "label height") } : void 0 };
 }
 function Sn(n2, t2, e2) {
+return { x: t2 + n2.x, y: e2 + n2.y };
+}
+function Tn(n2, t2, e2) {
 if (n2 === void 0) throw new Error("ELK omitted ".concat(e2, " for ").concat(t2));
 return n2;
 }
-function Tn(n2, t2, e2) {
+function jn(n2, t2, e2) {
 if (n2.length !== 1) throw new Error("ELK returned ".concat(n2.length, " ").concat(e2, "s for edge ").concat(t2));
 return n2[0];
 }
-function jn(n2, t2) {
+function An(n2, t2) {
 if (!n2) throw new Error("ELK omitted title for group ".concat(t2));
 return n2;
 }
-function An(n2, t2, e2) {
+function In(n2, t2, e2) {
 let i2 = n2.get(t2) ?? [];
 i2.push(e2), n2.set(t2, i2);
 }
-function In(n2) {
+function xn(n2) {
 let t2 = n2.from, e2 = n2.to, i2 = n2.vertices ? n2.vertices.concat() : [];
 i2.unshift(t2), i2.push(e2);
 let r2 = i2.slice(1, -1), c2 = r2.find((n3) => !n3.label) ?? e2, a2 = t2;
@@ -88485,8 +88485,8 @@ break;
 if (!t2.intersect || !e2.intersect) throw new Error("edge ".concat(n2.id, " nodes must be drawn before routing"));
 return i2[0] = t2.intersect(c2), i2[i2.length - 1] = e2.intersect(a2), i2;
 }
-function xn(n2) {
-let t2 = On(n2), e2 = new Map(t2.nodes.map((n3) => [n3.id, n3])), i2 = n2.nodes().map((n3) => {
+function On(n2) {
+let t2 = Pn(n2), e2 = new Map(t2.nodes.map((n3) => [n3.id, n3])), i2 = n2.nodes().map((n3) => {
 let t3 = e2.get(n3.id);
 if (!t3) throw new Error("measured diagram omitted node ".concat(n3.id));
 return { id: n3.id, parentId: t3.parentId, bounds: { x: n3.x - t3.centerOffset.x, y: n3.y - t3.centerOffset.y, ...t3.size } };
@@ -88494,22 +88494,22 @@ return { id: n3.id, parentId: t3.parentId, bounds: { x: n3.x - t3.centerOffset.x
 if (!n3.ref?.isConnected) throw new Error("group ".concat(n3.id, " must be drawn before saving"));
 let e3 = n3.ref.querySelector("rect"), i3 = n3.ref.querySelector("text");
 if (!(e3 instanceof SVGGraphicsElement && i3 instanceof SVGGraphicsElement)) throw new Error("group ".concat(n3.id, " is missing its boundary or title"));
-return { id: n3.id, parentId: t2.groups.find((t3) => t3.id === n3.id)?.parentId, bounds: Ln(e3.getBBox()), titleBounds: Ln(i3.getBBox()) };
+return { id: n3.id, parentId: t2.groups.find((t3) => t3.id === n3.id)?.parentId, bounds: Nn(e3.getBBox()), titleBounds: Nn(i3.getBBox()) };
 }), c2 = n2.edges.map((n3) => {
-let t3 = n3.layoutSections ?? [In(n3)], e3 = n3.layoutLabelBounds ?? n3.labelBounds;
+let t3 = n3.layoutSections ?? [xn(n3)], e3 = n3.layoutLabelBounds ?? n3.labelBounds;
 if (n3.label.trim().length > 0 && !e3) throw new Error("edge ".concat(n3.id, " is missing its label position"));
 return { id: n3.id, sourceId: n3.from.id, targetId: n3.to.id, sections: t3, labelBounds: e3 ? { ...e3 } : void 0 };
-}), a2 = { diagramId: n2.id, bounds: Cn(i2.map((n3) => n3.bounds), r2, c2), nodes: i2, groups: r2, edges: c2 };
+}), a2 = { diagramId: n2.id, bounds: Ln(i2.map((n3) => n3.bounds), r2, c2), nodes: i2, groups: r2, edges: c2 };
 return function(n3, t3) {
-return H(n3, t3);
+return q(n3, t3);
 }(t2, a2);
 }
-function On(n2) {
+function Pn(n2) {
 let { nodeParents: t2, groupParents: e2 } = function(n3) {
 let t3 = /* @__PURE__ */ new Map(), e3 = /* @__PURE__ */ new Map();
 for (let i2 of n3.groupsMap.values()) for (let n4 of i2.nodes) {
-let r2 = Nn(n4) ? e3 : t3, c2 = r2.get(n4.id);
-if (c2 && c2 !== i2.id) throw new Error("".concat(Nn(n4) ? "group" : "node", " ").concat(n4.id, " belongs to both ").concat(c2, " and ").concat(i2.id));
+let r2 = Dn(n4) ? e3 : t3, c2 = r2.get(n4.id);
+if (c2 && c2 !== i2.id) throw new Error("".concat(Dn(n4) ? "group" : "node", " ").concat(n4.id, " belongs to both ").concat(c2, " and ").concat(i2.id));
 r2.set(n4.id, i2.id);
 }
 return { nodeParents: t3, groupParents: e3 };
@@ -88517,108 +88517,108 @@ return { nodeParents: t3, groupParents: e3 };
 return { id: n2.id, nodes: n2.nodes().map((n3) => function(n4, t3) {
 if (!n4.ref?.isConnected) throw new Error("node ".concat(n4.id, " must be drawn before layout"));
 let e3 = n4.ref.getBBox();
-return $n(n4.id, e3), { id: n4.id, parentId: t3, size: { width: e3.width, height: e3.height }, contentSize: { width: e3.width, height: e3.height }, centerOffset: { x: -e3.x, y: -e3.y }, shape: n4.style.shape ?? "Box" };
+return Cn(n4.id, e3), { id: n4.id, parentId: t3, size: { width: e3.width, height: e3.height }, contentSize: { width: e3.width, height: e3.height }, centerOffset: { x: -e3.x, y: -e3.y }, shape: n4.style.shape ?? "Box" };
 }(n3, t2.get(n3.id))), groups: Array.from(n2.groupsMap.values()).map((n3) => function(n4, t3) {
 if (!n4.ref?.isConnected) throw new Error("group ".concat(n4.id, " must be drawn before layout"));
 let e3 = n4.ref.querySelector("text");
 if (!(e3 instanceof SVGGraphicsElement)) throw new Error("group ".concat(n4.id, " is missing its drawn title"));
 let i2 = e3.getBBox();
-return $n(n4.id, i2), { id: n4.id, parentId: t3, titleSize: { width: i2.width, height: i2.height } };
-}(n3, e2.get(n3.id))), edges: n2.edges.map(Pn) };
+return Cn(n4.id, i2), { id: n4.id, parentId: t3, titleSize: { width: i2.width, height: i2.height } };
+}(n3, e2.get(n3.id))), edges: n2.edges.map($n) };
 }
-function Pn(n2) {
+function $n(n2) {
 let t2 = n2.label.trim().length > 0;
 if (t2 && !n2.labelBounds) throw new Error("edge ".concat(n2.id, " must be drawn before layout"));
 return { id: n2.id, sourceId: n2.from.id, targetId: n2.to.id, labelSize: t2 ? { width: n2.labelBounds?.width ?? 0, height: n2.labelBounds?.height ?? 0 } : void 0 };
 }
-function $n(n2, t2) {
+function Cn(n2, t2) {
 if (!Number.isFinite(t2.x) || !Number.isFinite(t2.y) || !Number.isFinite(t2.width) || !Number.isFinite(t2.height) || t2.width <= 0 || t2.height <= 0) throw new Error("browser returned invalid measured box for ".concat(n2));
 }
-function Cn(n2, t2, e2) {
+function Ln(n2, t2, e2) {
 let i2 = [...n2, ...t2.flatMap((n3) => [n3.bounds, n3.titleBounds]), ...e2.flatMap((n3) => n3.labelBounds ? [n3.labelBounds] : [])], r2 = e2.flatMap((n3) => n3.sections.flat());
 if (i2.length === 0 && r2.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
 let c2 = Math.min(...i2.map((n3) => n3.x), ...r2.map((n3) => n3.x)), a2 = Math.min(...i2.map((n3) => n3.y), ...r2.map((n3) => n3.y));
 return { x: c2, y: a2, width: Math.max(...i2.map((n3) => n3.x + n3.width), ...r2.map((n3) => n3.x)) - c2, height: Math.max(...i2.map((n3) => n3.y + n3.height), ...r2.map((n3) => n3.y)) - a2 };
 }
-function Ln(n2) {
+function Nn(n2) {
 return { x: n2.x, y: n2.y, width: n2.width, height: n2.height };
 }
-function Nn(n2) {
+function Dn(n2) {
 return "nodes" in n2;
 }
-var Dn = "data-mdl-live-view", Rn = "data-mdl-text-size", _n = "data-mdl-text-name", Jn = "data-mdl-marked-strokes", Bn = "mdl-marked-source", Fn = "mdl-marked-outline", Gn = ["g.nodes > g.node text", "g.edges > g.edge > text", "g.edges > g.sequence-note > text", "g.edges g.sequence-step-badge > text", "g.groups > g.group > text", "g.mdl-overlays text"].join(", ");
-function Un(n2) {
-if (n2.hasAttribute(Dn)) {
-n2.removeAttribute(Dn), n2.removeAttribute(Jn), n2.querySelectorAll(".".concat(Fn)).forEach((n3) => n3.remove()), n2.querySelectorAll(".".concat(Bn)).forEach((n3) => n3.classList.remove(Bn)), n2.querySelectorAll("[".concat(Rn, "]")).forEach((n3) => n3.removeAttribute(Rn));
-for (let t2 of n2.querySelectorAll("[".concat(_n, "]"))) t2.removeAttribute(_n), t2.removeAttribute("role"), t2.removeAttribute("aria-label"), t2.querySelector(":scope > title.mdl-accessible-title")?.remove();
+var Rn = "data-mdl-live-view", _n = "data-mdl-text-size", Jn = "data-mdl-text-name", Bn = "data-mdl-marked-strokes", Fn = "mdl-marked-source", Gn = "mdl-marked-outline", Un = ["g.nodes > g.node text", "g.edges > g.edge > text", "g.edges > g.sequence-note > text", "g.edges g.sequence-step-badge > text", "g.groups > g.group > text", "g.mdl-overlays text"].join(", ");
+function Hn(n2) {
+if (n2.hasAttribute(Rn)) {
+n2.removeAttribute(Rn), n2.removeAttribute(Bn), n2.querySelectorAll(".".concat(Gn)).forEach((n3) => n3.remove()), n2.querySelectorAll(".".concat(Fn)).forEach((n3) => n3.classList.remove(Fn)), n2.querySelectorAll("[".concat(_n, "]")).forEach((n3) => n3.removeAttribute(_n));
+for (let t2 of n2.querySelectorAll("[".concat(Jn, "]"))) t2.removeAttribute(Jn), t2.removeAttribute("role"), t2.removeAttribute("aria-label"), t2.querySelector(":scope > title.mdl-accessible-title")?.remove();
 }
 }
-var Hn = String(g["font-family"]);
-function qn(n2) {
+var qn = String(p["font-family"]);
+function zn(n2) {
 return n2.kind === "note" ? n2.id : n2.edge.id;
 }
-function zn(n2) {
-return n2.kind === "note" ? [n2.node] : nt(n2);
-}
-function Kn(n2, t2, e2, i2) {
-let [r2, c2] = nt(n2), a2 = r2.x, o3 = c2.x, u2 = r2 === c2, s16 = u2 ? a2 + 208 - 24 : o3, h3 = Math.abs(s16 - a2), f2 = n2.edge.style.fontSize ?? 18, l2 = n2.edge.style.color ?? "#64748b", b3 = (a2 + s16) / 2, d2 = (n2.order ?? "").trim(), w2 = (n2.text ?? "").trim(), g2 = [d2, w2].filter(Boolean).join(" "), p2 = d2 ? Wn(d2, f2) : void 0, m2 = Math.max(72, Math.min(216, h3 - 24)), v3, y2, k2 = 0, E2 = Math.min(a2, s16), S3 = Math.max(a2, s16);
-if (w2 && p2) {
-let t3 = Qn(w2, Math.max(60, m2 - p2.width - 8), f2), e3 = p2.width + 8 + t3.width, r3 = b3 - e3 / 2;
-v3 = Vn(d2, p2, n2.response, r3, i2), y2 = Yn(t3.lines, f2, l2, r3 + p2.width + 8, i2, "start"), k2 = Math.max(p2.height, t3.height), E2 = Math.min(E2, r3), S3 = Math.max(S3, r3 + e3);
-} else if (w2) {
-let n3 = Qn(w2, m2, f2);
-y2 = Yn(n3.lines, f2, l2, b3, i2, "middle"), k2 = n3.height, E2 = Math.min(E2, b3 - n3.width / 2), S3 = Math.max(S3, b3 + n3.width / 2);
-} else if (p2) {
-let t3 = b3 - p2.width / 2;
-v3 = Vn(d2, p2, n2.response, t3, i2), k2 = p2.height, E2 = Math.min(E2, t3), S3 = Math.max(S3, t3 + p2.width);
-}
-let T2 = i2 + k2 + 8, j3 = u2 ? "M".concat(a2, ",").concat(T2, " H").concat(s16, " v12 H").concat(a2) : "M".concat(a2, ",").concat(T2, " H").concat(o3), A2 = n2.edge.style.thickness, I2 = x.path(j3, { fill: "none", stroke: l2, "stroke-width": A2, "marker-end": "url(#".concat(M(t2, A2), ")"), ...n2.asynchronous || n2.response ? { "stroke-dasharray": "8" } : {}, ...n2.response ? { opacity: 0.65 } : {} }, "edge"), O2 = x.element("g", { id: t2 + n2.edge.id, "data-from": r2.id, "data-to": c2.id }, "edge"), P2 = x.element("title");
-return P2.textContent = g2, v3 && O2.append(v3), y2 && O2.append(y2), O2.append(I2, P2), n2.edge.ref = O2, e2.append(O2), { left: E2, right: S3, bottom: T2 + (u2 ? 16 : 4), height: k2 + 26 + (u2 ? 12 : 0) };
+function Kn(n2) {
+return n2.kind === "note" ? [n2.node] : tt(n2);
 }
 function Xn(n2, t2, e2, i2) {
-let r2 = (n2.order ?? "").trim(), c2 = (n2.text ?? "").trim(), a2 = [r2, c2].filter(Boolean).join(" "), o3 = n2.node.x, u2 = r2 ? Wn(r2, 18) : void 0, s16 = c2 ? Qn(c2, 184, 18) : void 0, h3 = (u2 ? u2.width : 0) + (u2 && s16 ? 8 : 0) + (s16 ? s16.width : 0) + 28, f2 = o3 - h3 / 2, l2 = Math.max(u2 ? u2.height : 0, s16 ? s16.height : 0) + 20, b3 = x.rect(h3, l2, f2, i2, 10, "sequence-note-border");
+let [r2, c2] = tt(n2), a2 = r2.x, o3 = c2.x, u2 = r2 === c2, s16 = u2 ? a2 + 208 - 24 : o3, h3 = Math.abs(s16 - a2), f2 = n2.edge.style.fontSize ?? 18, l2 = n2.edge.style.color ?? "#64748b", b3 = (a2 + s16) / 2, d2 = (n2.order ?? "").trim(), w2 = (n2.text ?? "").trim(), g2 = [d2, w2].filter(Boolean).join(" "), p2 = d2 ? Vn(d2, f2) : void 0, m2 = Math.max(72, Math.min(216, h3 - 24)), v3, y2, k2 = 0, E2 = Math.min(a2, s16), M3 = Math.max(a2, s16);
+if (w2 && p2) {
+let t3 = Yn(w2, Math.max(60, m2 - p2.width - 8), f2), e3 = p2.width + 8 + t3.width, r3 = b3 - e3 / 2;
+v3 = Qn(d2, p2, n2.response, r3, i2), y2 = Zn(t3.lines, f2, l2, r3 + p2.width + 8, i2, "start"), k2 = Math.max(p2.height, t3.height), E2 = Math.min(E2, r3), M3 = Math.max(M3, r3 + e3);
+} else if (w2) {
+let n3 = Yn(w2, m2, f2);
+y2 = Zn(n3.lines, f2, l2, b3, i2, "middle"), k2 = n3.height, E2 = Math.min(E2, b3 - n3.width / 2), M3 = Math.max(M3, b3 + n3.width / 2);
+} else if (p2) {
+let t3 = b3 - p2.width / 2;
+v3 = Qn(d2, p2, n2.response, t3, i2), k2 = p2.height, E2 = Math.min(E2, t3), M3 = Math.max(M3, t3 + p2.width);
+}
+let T2 = i2 + k2 + 8, j3 = u2 ? "M".concat(a2, ",").concat(T2, " H").concat(s16, " v12 H").concat(a2) : "M".concat(a2, ",").concat(T2, " H").concat(o3), A2 = n2.edge.style.thickness, I2 = O.path(j3, { fill: "none", stroke: l2, "stroke-width": A2, "marker-end": "url(#".concat(S(t2, A2), ")"), ...n2.asynchronous || n2.response ? { "stroke-dasharray": "8" } : {}, ...n2.response ? { opacity: 0.65 } : {} }, "edge"), x2 = O.element("g", { id: t2 + n2.edge.id, "data-from": r2.id, "data-to": c2.id }, "edge"), P2 = O.element("title");
+return P2.textContent = g2, v3 && x2.append(v3), y2 && x2.append(y2), x2.append(I2, P2), n2.edge.ref = x2, e2.append(x2), { left: E2, right: M3, bottom: T2 + (u2 ? 16 : 4), height: k2 + 26 + (u2 ? 12 : 0) };
+}
+function Wn(n2, t2, e2, i2) {
+let r2 = (n2.order ?? "").trim(), c2 = (n2.text ?? "").trim(), a2 = [r2, c2].filter(Boolean).join(" "), o3 = n2.node.x, u2 = r2 ? Vn(r2, 18) : void 0, s16 = c2 ? Yn(c2, 184, 18) : void 0, h3 = (u2 ? u2.width : 0) + (u2 && s16 ? 8 : 0) + (s16 ? s16.width : 0) + 28, f2 = o3 - h3 / 2, l2 = Math.max(u2 ? u2.height : 0, s16 ? s16.height : 0) + 20, b3 = O.rect(h3, l2, f2, i2, 10, "sequence-note-border");
 b3.setAttribute("fill", "var(--mdl-surface, #ffffff)"), b3.setAttribute("stroke", "var(--mdl-neutral, #8492a6)"), b3.setAttribute("stroke-width", "1.5");
-let d2 = x.element("g", { id: t2 + n2.id, role: "img", "aria-label": a2 }, "sequence-note"), w2 = x.element("title");
-if (w2.textContent = a2, d2.append(b3), u2 && d2.append(Vn(r2, u2, !1, f2 + 14, i2 + 10)), s16) {
+let d2 = O.element("g", { id: t2 + n2.id, role: "img", "aria-label": a2 }, "sequence-note"), w2 = O.element("title");
+if (w2.textContent = a2, d2.append(b3), u2 && d2.append(Qn(r2, u2, !1, f2 + 14, i2 + 10)), s16) {
 let n3 = u2 ? f2 + 14 + u2.width + 8 : o3, t3 = u2 ? "start" : "middle";
-d2.append(Yn(s16.lines, 18, "var(--mdl-text, #334155)", n3, i2 + 10, t3));
+d2.append(Zn(s16.lines, 18, "var(--mdl-text, #334155)", n3, i2 + 10, t3));
 }
 return d2.append(w2), n2.ref = d2, e2.append(d2), { left: f2, right: f2 + h3, bottom: i2 + l2, height: l2 + 12 };
 }
-function Wn(n2, t2) {
-let e2 = Math.max(20, t2 + 4), i2 = Math.max(12, Math.round(0.72 * t2)), r2 = j(n2, { "font-family": Hn, "font-size": String(i2), "font-weight": "600" });
+function Vn(n2, t2) {
+let e2 = Math.max(20, t2 + 4), i2 = Math.max(12, Math.round(0.72 * t2)), r2 = A(n2, { "font-family": qn, "font-size": String(i2), "font-weight": "600" });
 return { width: Math.max(e2, Math.ceil(r2.width) + 12), height: e2, fontSize: i2 };
 }
-function Vn(n2, t2, e2, i2, r2) {
-let c2 = x.element("g", {}, "sequence-step-badge"), a2 = t2.height / 2, o3 = x.rect(t2.width, t2.height, i2, r2, a2);
+function Qn(n2, t2, e2, i2, r2) {
+let c2 = O.element("g", {}, "sequence-step-badge"), a2 = t2.height / 2, o3 = O.rect(t2.width, t2.height, i2, r2, a2);
 o3.setAttribute("fill", e2 ? "var(--mdl-neutral, #475569)" : "var(--mdl-accent, #2563eb)");
-let u2 = x.element("text", { x: i2 + t2.width / 2, y: r2 + t2.height / 2, "text-anchor": "middle", "dominant-baseline": "central", "font-family": Hn, "font-size": t2.fontSize, "font-weight": "600", fill: "var(--mdl-surface, #ffffff)", "data-field": "order" });
+let u2 = O.element("text", { x: i2 + t2.width / 2, y: r2 + t2.height / 2, "text-anchor": "middle", "dominant-baseline": "central", "font-family": qn, "font-size": t2.fontSize, "font-weight": "600", fill: "var(--mdl-surface, #ffffff)", "data-field": "order" });
 return u2.textContent = n2, c2.append(o3, u2), c2;
 }
-function Qn(n2, t2, e2) {
-let { lines: i2, maxW: r2 } = A(n2, t2, { "font-family": Hn, "font-size": String(e2) }), c2 = e2 + 4;
+function Yn(n2, t2, e2) {
+let { lines: i2, maxW: r2 } = I(n2, t2, { "font-family": qn, "font-size": String(e2) }), c2 = e2 + 4;
 return { lines: i2, width: r2, height: i2.length * c2 };
 }
-function Yn(n2, t2, e2, i2, r2, c2) {
-let a2 = x.element("text", { "text-anchor": c2, "font-family": Hn, "font-size": t2, fill: e2, "data-field": "label" }), o3 = t2 + 4;
+function Zn(n2, t2, e2, i2, r2, c2) {
+let a2 = O.element("text", { "text-anchor": c2, "font-family": qn, "font-size": t2, fill: e2, "data-field": "label" }), o3 = t2 + 4;
 for (let [e3, c3] of n2.entries()) {
-let n3 = x.element("tspan", { x: i2, y: r2 + t2 + e3 * o3 });
+let n3 = O.element("tspan", { x: i2, y: r2 + t2 + e3 * o3 });
 n3.textContent = c3, a2.append(n3);
 }
 return a2;
 }
-function Zn(n2, t2, e2, i2, r2, c2) {
-let a2 = e2 - 14, o3 = x.element("g", {}, "group");
+function nt(n2, t2, e2, i2, r2, c2) {
+let a2 = e2 - 14, o3 = O.element("g", {}, "group");
 o3.classList.add("sequence-band");
-let u2 = x.element("text", { x: a2 + 12, y: r2 + 20, "font-family": Hn, "font-size": 16, fill: "var(--mdl-neutral, #475569)" });
+let u2 = O.element("text", { x: a2 + 12, y: r2 + 20, "font-family": qn, "font-size": 16, fill: "var(--mdl-neutral, #475569)" });
 u2.textContent = "".concat(n2, " \xB7 At the same time");
-let s16 = x.rect(Math.max(190, i2 - a2 + 14), c2 - r2, a2, r2, 8);
+let s16 = O.rect(Math.max(190, i2 - a2 + 14), c2 - r2, a2, r2, 8);
 s16.setAttribute("fill", "var(--mdl-surface, #f8fafc)"), s16.setAttribute("fill-opacity", "0.45"), s16.setAttribute("stroke", "var(--mdl-neutral, #94a3b8)"), s16.setAttribute("stroke-opacity", "0.5"), s16.setAttribute("stroke-width", "1"), o3.append(s16, u2), t2.append(o3);
 }
-function nt({ edge: n2, response: t2 }) {
+function tt({ edge: n2, response: t2 }) {
 return t2 ? [n2.to, n2.from] : [n2.from, n2.to];
 }
-function tt(n2, t2) {
+function et(n2, t2) {
 let e2 = n2.order, i2 = t2.order;
 if (e2 && i2) {
 for (let n3 = 0; n3 < Math.min(e2.length, i2.length); n3++) if (e2[n3] !== i2[n3]) return e2[n3] < i2[n3] ? -1 : 1;
@@ -88627,7 +88627,7 @@ if (e2.length !== i2.length) return e2.length - i2.length;
 let r2 = n2.step.order, c2 = t2.step.order;
 return r2 < c2 ? -1 : r2 > c2 ? 1 : 0;
 }
-var et = class {
+var it = class {
 constructor(n2, t2, e2) {
 __publicField(this, "versions", []);
 __publicField(this, "pos", 0);
@@ -88679,7 +88679,7 @@ return this.pos !== this.lastSavedPos;
 setSaved() {
 this.lastSavedPos = this.pos;
 }
-}, it = "add-vertex", rt = "add-label-vertex", ct = "del-vertex", at2 = "zoom-in", ot = "zoom-out", ut = "zoom-fit", st = "zoom-100", ht = "select-all", ft = "deselect", lt = [{ name: "Help", list: [{ id: "help", help: "Show/hide this help", combinations: [{ key: "?", shift: !0 }, { key: "F1", shift: !0 }] }] }, { name: "File", list: [{ id: "save", help: "Save", combinations: [{ key: "s", ctrl: !0 }] }] }, { name: "History", list: [{ id: "undo", help: "Undo", combinations: [{ ctrl: !0, key: "z" }] }, { id: "redo", help: "Redo", combinations: [{ ctrl: !0, shift: !0, key: "z" }, { ctrl: !0, key: "y" }] }] }, { name: "Relationship editing", list: [{ id: it, help: "Add relationship vertex", combinations: [{ alt: !0, click: !0 }] }, { id: rt, help: "Add label anchor relationship vertex", combinations: [{ alt: !0, shift: !0, click: !0 }] }, { id: ct, help: "Remove relationship vertex", combinations: [{ key: "DELETE" }, { key: "BACKSPACE" }] }] }, { name: "Zoom", list: [{ id: at2, help: "Zoom in", combinations: [{ ctrl: !0, key: "=" }] }, { id: ot, help: "Zoom out", combinations: [{ ctrl: !0, key: "-" }] }, { id: ut, help: "Zoom - fit", combinations: [{ ctrl: !0, key: "9" }] }, { id: st, help: "Zoom 100%", combinations: [{ ctrl: !0, key: "0" }] }, { id: "wheel_zoom", help: "Zoom in/out with mouse wheel", combinations: [{ wheel: !0 }] }] }, { name: "Mouse Interactions", list: [{ id: "pan-view", help: "Pan view (drag empty space)", combinations: [{ click: !0 }] }, { id: "select-element", help: "Select element", combinations: [{ click: !0 }] }, { id: "multi-select", help: "Add/remove from selection", combinations: [{ shift: !0, click: !0 }] }, { id: "box-select", help: "Box selection (drag empty space)", combinations: [{ shift: !0, click: !0 }] }, { id: "move-elements", help: "Move selected elements", combinations: [{ click: !0 }] }] }, { name: "Select", list: [{ id: ht, help: "Select All", combinations: [{ ctrl: !0, key: "a" }] }, { id: ft, help: "Deselect", combinations: [{ key: "ESC" }] }] }, { name: "Move", list: [{ id: "move-up", help: "Move up (grid increment)", combinations: [{ key: "UP" }] }, { id: "move-up-fine", help: "Move up (1 pixel)", combinations: [{ key: "UP", shift: !0 }] }, { id: "move-right", help: "Move right (grid increment)", combinations: [{ key: "RIGHT" }] }, { id: "move-right-fine", help: "Move right (1 pixel)", combinations: [{ key: "RIGHT", shift: !0 }] }, { id: "move-down", help: "Move down (grid increment)", combinations: [{ key: "DOWN" }] }, { id: "move-down-fine", help: "Move down (1 pixel)", combinations: [{ key: "DOWN", shift: !0 }] }, { id: "move-left", help: "Move left (grid increment)", combinations: [{ key: "LEFT" }] }, { id: "move-left-fine", help: "Move left (1 pixel)", combinations: [{ key: "LEFT", shift: !0 }] }] }, { name: "View", list: [{ id: "toggle_drag_mode", help: "Toggle between pan and select mode", combinations: [{ key: "t" }] }, { id: "reset_position", help: "Reset position and view", combinations: [{ key: "Home", ctrl: !0 }] }] }, { name: "Alignment", list: [{ id: "align_horizontal", help: "Align selected elements horizontally", combinations: [{ key: "h", ctrl: !0, shift: !0 }] }, { id: "align_vertical", help: "Align selected elements vertically", combinations: [{ key: "a", ctrl: !0, shift: !0 }] }, { id: "distribute_horizontal", help: "Distribute selected elements horizontally", combinations: [{ key: "h", ctrl: !0, alt: !0 }] }, { id: "distribute_vertical", help: "Distribute selected elements vertically", combinations: [{ key: "v", ctrl: !0, alt: !0 }] }] }, { name: "Layout", list: [{ id: "auto_layout", help: "Auto layout all elements", combinations: [{ key: "l", ctrl: !0 }] }] }, { name: "Grid", list: [{ id: "toggle_grid", help: "Toggle grid visibility", combinations: [{ key: "g", ctrl: !0 }] }, { id: "toggle_snap_to_grid", help: "Toggle snap to grid", combinations: [{ key: "g", ctrl: !0, shift: !0 }] }, { id: "snap_all_to_grid", help: "Snap all elements to grid", combinations: [{ key: "g", ctrl: !0, alt: !0 }] }] }].reduce((n2, t2) => n2.concat(t2.list), []).reduce((n2, t2) => (n2[t2.id] = t2, n2), {}), bt = (n2, t2, e2, i2) => t2.combinations.some((t3) => {
+}, rt = "add-vertex", ct = "add-label-vertex", at2 = "del-vertex", ot = "zoom-in", ut = "zoom-out", st = "zoom-fit", ht = "zoom-100", ft = "select-all", lt = "deselect", bt = [{ name: "Help", list: [{ id: "help", help: "Show/hide this help", combinations: [{ key: "?", shift: !0 }, { key: "F1", shift: !0 }] }] }, { name: "File", list: [{ id: "save", help: "Save", combinations: [{ key: "s", ctrl: !0 }] }] }, { name: "History", list: [{ id: "undo", help: "Undo", combinations: [{ ctrl: !0, key: "z" }] }, { id: "redo", help: "Redo", combinations: [{ ctrl: !0, shift: !0, key: "z" }, { ctrl: !0, key: "y" }] }] }, { name: "Relationship editing", list: [{ id: rt, help: "Add relationship vertex", combinations: [{ alt: !0, click: !0 }] }, { id: ct, help: "Add label anchor relationship vertex", combinations: [{ alt: !0, shift: !0, click: !0 }] }, { id: at2, help: "Remove relationship vertex", combinations: [{ key: "DELETE" }, { key: "BACKSPACE" }] }] }, { name: "Zoom", list: [{ id: ot, help: "Zoom in", combinations: [{ ctrl: !0, key: "=" }] }, { id: ut, help: "Zoom out", combinations: [{ ctrl: !0, key: "-" }] }, { id: st, help: "Zoom - fit", combinations: [{ ctrl: !0, key: "9" }] }, { id: ht, help: "Zoom 100%", combinations: [{ ctrl: !0, key: "0" }] }, { id: "wheel_zoom", help: "Zoom in/out with mouse wheel", combinations: [{ wheel: !0 }] }] }, { name: "Mouse Interactions", list: [{ id: "pan-view", help: "Pan view (drag empty space)", combinations: [{ click: !0 }] }, { id: "select-element", help: "Select element", combinations: [{ click: !0 }] }, { id: "multi-select", help: "Add/remove from selection", combinations: [{ shift: !0, click: !0 }] }, { id: "box-select", help: "Box selection (drag empty space)", combinations: [{ shift: !0, click: !0 }] }, { id: "move-elements", help: "Move selected elements", combinations: [{ click: !0 }] }] }, { name: "Select", list: [{ id: ft, help: "Select All", combinations: [{ ctrl: !0, key: "a" }] }, { id: lt, help: "Deselect", combinations: [{ key: "ESC" }] }] }, { name: "Move", list: [{ id: "move-up", help: "Move up (grid increment)", combinations: [{ key: "UP" }] }, { id: "move-up-fine", help: "Move up (1 pixel)", combinations: [{ key: "UP", shift: !0 }] }, { id: "move-right", help: "Move right (grid increment)", combinations: [{ key: "RIGHT" }] }, { id: "move-right-fine", help: "Move right (1 pixel)", combinations: [{ key: "RIGHT", shift: !0 }] }, { id: "move-down", help: "Move down (grid increment)", combinations: [{ key: "DOWN" }] }, { id: "move-down-fine", help: "Move down (1 pixel)", combinations: [{ key: "DOWN", shift: !0 }] }, { id: "move-left", help: "Move left (grid increment)", combinations: [{ key: "LEFT" }] }, { id: "move-left-fine", help: "Move left (1 pixel)", combinations: [{ key: "LEFT", shift: !0 }] }] }, { name: "View", list: [{ id: "toggle_drag_mode", help: "Toggle between pan and select mode", combinations: [{ key: "t" }] }, { id: "reset_position", help: "Reset position and view", combinations: [{ key: "Home", ctrl: !0 }] }] }, { name: "Alignment", list: [{ id: "align_horizontal", help: "Align selected elements horizontally", combinations: [{ key: "h", ctrl: !0, shift: !0 }] }, { id: "align_vertical", help: "Align selected elements vertically", combinations: [{ key: "a", ctrl: !0, shift: !0 }] }, { id: "distribute_horizontal", help: "Distribute selected elements horizontally", combinations: [{ key: "h", ctrl: !0, alt: !0 }] }, { id: "distribute_vertical", help: "Distribute selected elements vertically", combinations: [{ key: "v", ctrl: !0, alt: !0 }] }] }, { name: "Layout", list: [{ id: "auto_layout", help: "Auto layout all elements", combinations: [{ key: "l", ctrl: !0 }] }] }, { name: "Grid", list: [{ id: "toggle_grid", help: "Toggle grid visibility", combinations: [{ key: "g", ctrl: !0 }] }, { id: "toggle_snap_to_grid", help: "Toggle snap to grid", combinations: [{ key: "g", ctrl: !0, shift: !0 }] }, { id: "snap_all_to_grid", help: "Snap all elements to grid", combinations: [{ key: "g", ctrl: !0, alt: !0 }] }] }].reduce((n2, t2) => n2.concat(t2.list), []).reduce((n2, t2) => (n2[t2.id] = t2, n2), {}), dt = (n2, t2, e2, i2) => t2.combinations.some((t3) => {
 if (!!t3.shift != n2.shiftKey || t3.ctrl && (r2 = n2, !((() => {
 if (typeof navigator > "u") return !1;
 if ("userAgentData" in navigator && navigator.userAgentData) {
@@ -88707,70 +88707,70 @@ let e3 = n2;
 return t3.key == "DELETE" ? e3.key == "Delete" : t3.key == "BACKSPACE" ? e3.key == "Backspace" : t3.key == "ESC" ? e3.key == "Escape" : t3.key == "UP" ? e3.key == "ArrowUp" : t3.key == "DOWN" ? e3.key == "ArrowDown" : t3.key == "LEFT" ? e3.key == "ArrowLeft" : t3.key == "RIGHT" ? e3.key == "ArrowRight" : t3.key && e3.key && t3.key.toLowerCase() == e3.key.toLowerCase();
 }
 return !1;
-}), dt = (n2, t2 = !1, e2 = !1) => {
-let i2 = Object.keys(lt).filter((i3) => bt(n2, lt[i3], t2, e2));
+}), wt = (n2, t2 = !1, e2 = !1) => {
+let i2 = Object.keys(bt).filter((i3) => dt(n2, bt[i3], t2, e2));
 if (i2.length !== 0) return i2.length === 1 ? i2[0] : i2.sort((n3, t3) => {
-let e3 = lt[n3], i3 = lt[t3], r2 = e3.combinations[0], c2 = i3.combinations[0], a2 = (r2.shift ? 1 : 0) + (r2.ctrl ? 1 : 0) + (r2.alt ? 1 : 0);
+let e3 = bt[n3], i3 = bt[t3], r2 = e3.combinations[0], c2 = i3.combinations[0], a2 = (r2.shift ? 1 : 0) + (r2.ctrl ? 1 : 0) + (r2.alt ? 1 : 0);
 return (c2.shift ? 1 : 0) + (c2.ctrl ? 1 : 0) + (c2.alt ? 1 : 0) - a2;
 })[0];
 };
-function wt(n2, t2, e2, i2, r2, c2) {
-let a2 = A(n2, t2, { "font-family": String(g["font-family"]), "font-size": "".concat(e2, "px"), "font-weight": i2 ? "bold" : "normal" });
+function gt(n2, t2, e2, i2, r2, c2) {
+let a2 = I(n2, t2, { "font-family": String(p["font-family"]), "font-size": "".concat(e2, "px"), "font-weight": i2 ? "bold" : "normal" });
 return { lines: a2.lines.length > 0 ? a2.lines : [""], width: a2.maxW, fontSize: e2, lineHeight: e2 + 2, bold: i2, field: c2, gapAfter: r2 };
 }
-function gt(n2, t2, e2, i2, r2, c2) {
-let a2 = Math.max(i2 - 36, 80), o3 = [wt(n2, a2, r2, !0, 6, "name")];
-c2.metadata !== !1 && t2 && o3.push(wt("[".concat(t2, "]"), a2, 0.7 * r2, !1, 10)), c2.description !== !1 && e2 && o3.push(wt(e2, a2, Math.min(0.8 * r2, 16), !1, 0, "description")), o3[o3.length - 1].gapAfter = 0;
+function pt(n2, t2, e2, i2, r2, c2) {
+let a2 = Math.max(i2 - 36, 80), o3 = [gt(n2, a2, r2, !0, 6, "name")];
+c2.metadata !== !1 && t2 && o3.push(gt("[".concat(t2, "]"), a2, 0.7 * r2, !1, 10)), c2.description !== !1 && e2 && o3.push(gt(e2, a2, Math.min(0.8 * r2, 16), !1, 0, "description")), o3[o3.length - 1].gapAfter = 0;
 let u2 = o3.reduce((n3, t3) => n3 + t3.lines.length * t3.lineHeight + t3.gapAfter, 0);
 return { blocks: o3, minimumWidth: Math.ceil(Math.max(80, ...o3.map((n3) => n3.width))) + 36, textHeight: u2, minimumHeight: u2 + 36 + (c2.icon ? 44 : 0), icon: c2.icon };
 }
-var pt = "e-", mt = "-deleted";
-function vt(n2, t2) {
+var mt = "e-", vt = "-deleted";
+function yt(n2, t2) {
 return Object.prototype.hasOwnProperty.call(n2, t2) ? n2[t2] : void 0;
 }
-function yt(n2) {
+function kt(n2) {
 return typeof n2 == "object" && n2 !== null && Number.isFinite(n2.x) && Number.isFinite(n2.y);
 }
-function kt(n2) {
+function Et(n2) {
 return n2.key || n2.id;
 }
-function Et(n2, t2) {
+function Mt(n2, t2) {
 let e2 = { ...n2 ?? {} }, i2 = {}, r2 = (n3) => {
 let t3 = e2[n3];
 return delete e2[n3], t3;
 }, c2 = (n3) => [n3.key, n3.id].filter(Boolean), a2 = (n3) => n3.legacyIds ?? [], o3 = /* @__PURE__ */ new Set();
 for (let n3 of [c2, a2]) for (let c3 of t2.nodes) {
 if (o3.has(c3.id)) continue;
-let t3 = n3(c3).find((n4) => yt(e2[n4]));
+let t3 = n3(c3).find((n4) => kt(e2[n4]));
 t3 !== void 0 && (i2[c3.id] = r2(t3), o3.add(c3.id));
 }
 let u2 = /* @__PURE__ */ new Set();
 for (let n3 of [c2, a2]) for (let c3 of t2.edges) {
 if (u2.has(c3.id)) continue;
-let t3 = (n4) => Array.isArray(e2[pt + n4]), a3 = (n4) => e2[pt + n4 + mt] === !0, o4 = n3(c3).find((n4) => t3(n4) || a3(n4));
-o4 !== void 0 && (u2.add(c3.id), t3(o4) && (i2[pt + c3.id] = r2(pt + o4)), a3(o4) && (i2[pt + c3.id + mt] = r2(pt + o4 + mt)));
+let t3 = (n4) => Array.isArray(e2[mt + n4]), a3 = (n4) => e2[mt + n4 + vt] === !0, o4 = n3(c3).find((n4) => t3(n4) || a3(n4));
+o4 !== void 0 && (u2.add(c3.id), t3(o4) && (i2[mt + c3.id] = r2(mt + o4)), a3(o4) && (i2[mt + c3.id + vt] = r2(mt + o4 + vt)));
 }
 return { layout: i2, missing: t2.nodes.map((n3) => n3.id).filter((n3) => !o3.has(n3)), unmatched: e2 };
 }
-function Mt(n2, t2) {
-let e2 = new Map(t2.nodes.map((n3) => [n3.id, kt(n3)])), i2 = new Map(t2.edges.map((n3) => [n3.id, kt(n3)]));
+function St(n2, t2) {
+let e2 = new Map(t2.nodes.map((n3) => [n3.id, Et(n3)])), i2 = new Map(t2.edges.map((n3) => [n3.id, Et(n3)]));
 return Object.fromEntries(Object.entries(n2).map(([n3, t3]) => {
 let r2 = e2.get(n3);
 if (r2 !== void 0) return [r2, t3];
-if (n3.startsWith(pt)) {
-let e3 = n3.endsWith(mt) && !i2.has(n3.slice(2)), r3 = e3 ? n3.slice(2, -8) : n3.slice(2), c2 = i2.get(r3);
-if (c2 !== void 0) return [pt + c2 + (e3 ? mt : ""), t3];
+if (n3.startsWith(mt)) {
+let e3 = n3.endsWith(vt) && !i2.has(n3.slice(2)), r3 = e3 ? n3.slice(2, -8) : n3.slice(2), c2 = i2.get(r3);
+if (c2 !== void 0) return [mt + c2 + (e3 ? vt : ""), t3];
 }
 return [n3, t3];
 }));
 }
-function St(n2, t2) {
+function Tt(n2, t2) {
 return [...t2].filter((t3) => {
-let e2 = n2[pt + t3];
+let e2 = n2[mt + t3];
 return Array.isArray(e2) && e2.length === 1 && e2[0]?.auto === !0;
 });
 }
-var Tt = d, jt = { width: 280, height: 180, background: "#ffffff", color: "#334155", opacity: 1, stroke: "#8492a6", fontSize: 22, shape: "Box", metadata: !0, description: !0 }, At = 0.1, It = 0, xt = class {
+var jt = d, At = w, It = 0.1, xt = 0, Ot = class {
 constructor(n2, t2, e2 = !1) {
 __publicField(this, "id");
 __publicField(this, "name");
@@ -88794,16 +88794,16 @@ __publicField(this, "_gridVisible", !1);
 __publicField(this, "_snapToGrid", !0);
 __publicField(this, "_gridSize", 25);
 __publicField(this, "_skipAutoFit", !1);
-this.id = n2, this.name = t2, this.nameOnly = e2, e2 && (this.layoutOptions = { nodeSpacing: 24, layerSpacing: 24, edgeSpacing: 12 }), this.edges = [], this.edgeVertices = /* @__PURE__ */ new Map(), this.nodesMap = /* @__PURE__ */ new Map(), this.groupsMap = /* @__PURE__ */ new Map(), this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), this.idPrefix = "g".concat(++It, "-"), this._undo = new et(this.id, () => this.exportLayout(!0), (n3) => this.importLayout(n3, !0));
+this.id = n2, this.name = t2, this.nameOnly = e2, e2 && (this.layoutOptions = { nodeSpacing: 24, layerSpacing: 24, edgeSpacing: 12 }), this.edges = [], this.edgeVertices = /* @__PURE__ */ new Map(), this.nodesMap = /* @__PURE__ */ new Map(), this.groupsMap = /* @__PURE__ */ new Map(), this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), this.idPrefix = "g".concat(++xt, "-"), this._undo = new it(this.id, () => this.exportLayout(!0), (n3) => this.importLayout(n3, !0));
 }
 init(n2) {
-n2 && this.importLayout(n2), this._undo = new et(this.id, () => this.exportLayout(!0), (n3) => this.importLayout(n3, !0)), this._undo.length() && this.importLayout(this._undo.currentState()), this._undo.beforeChange(), this._undo.change();
+n2 && this.importLayout(n2), this._undo = new it(this.id, () => this.exportLayout(!0), (n3) => this.importLayout(n3, !0)), this._undo.length() && this.importLayout(this._undo.currentState()), this._undo.beforeChange(), this._undo.change();
 }
 addNode(n2, t2, e2, i2, r2, c2) {
 if (this.nodesMap.has(n2)) throw Error("duplicate node: " + n2);
-let a2 = { ...jt, ...r2 }, o3 = (a2.shape || "Box").toLowerCase(), u2 = o3 === "person" ? 240 : 180, s16 = this.nameOnly ? 280 : Math.max(280, a2.width || 0), h3 = a2.fontSize || 22, f2 = this.nameOnly ? gt(t2, "", "", s16, h3, { ...a2, icon: void 0 }) : gt(t2, e2, i2, s16, h3, a2), l2 = this.nameOnly ? f2.minimumWidth : s16, b3 = this.nameOnly ? f2.minimumHeight : Math.max(u2, a2.height || 0, f2.minimumHeight);
+let a2 = { ...At, ...r2 }, o3 = (a2.shape || "Box").toLowerCase(), u2 = o3 === "person" ? 240 : 180, s16 = this.nameOnly ? 280 : Math.max(280, a2.width || 0), h3 = a2.fontSize || 22, f2 = this.nameOnly ? pt(t2, "", "", s16, h3, { ...a2, icon: void 0 }) : pt(t2, e2, i2, s16, h3, a2), l2 = this.nameOnly ? f2.minimumWidth : s16, b3 = this.nameOnly ? f2.minimumHeight : Math.max(u2, a2.height || 0, f2.minimumHeight);
 for (let n3 = 0; n3 < 20; n3++) {
-let n4 = f2.minimumHeight + Math.abs(R(o3, l2, b3));
+let n4 = f2.minimumHeight + Math.abs(_(o3, l2, b3));
 if (n4 <= b3 + 0.1) break;
 b3 = n4;
 }
@@ -88818,7 +88818,7 @@ r2 && r2.forEach((t3, e3) => {
 let i3 = t3;
 i3.id = "v-".concat(n2, "-").concat(e3), this.edgeVertices.set(i3.id, i3);
 });
-let a2 = { id: n2, from: this.nodesMap.get(t2), to: this.nodesMap.get(e2), label: this.nameOnly ? "" : i2, vertices: null, style: { ...Tt, ...c2 }, initVertex: (n3) => {
+let a2 = { id: n2, from: this.nodesMap.get(t2), to: this.nodesMap.get(e2), label: this.nameOnly ? "" : i2, vertices: null, style: { ...jt, ...c2 }, initVertex: (n3) => {
 let t3 = n3;
 return t3.id || (t3.id = ((n4, t4) => "v-".concat(n4, "-a-").concat(((n5) => {
 let t5 = 2166136261;
@@ -88857,7 +88857,7 @@ if (this._snapToGrid && !i2) {
 let n3 = this.snapToGrid(t2, e2);
 t2 = n3.x, e2 = n3.y;
 }
-n2.x == t2 && n2.y == e2 || (r2 || this._undo.beforeChange(), this.clearResolvedLayout(), n2.x = t2, n2.y = e2, O(n2.ref, t2, e2), this.redrawEdges(n2), this.redrawGroups(n2), r2 || this._undo.change());
+n2.x == t2 && n2.y == e2 || (r2 || this._undo.beforeChange(), this.clearResolvedLayout(), n2.x = t2, n2.y = e2, P(n2.ref, t2, e2), this.redrawEdges(n2), this.redrawGroups(n2), r2 || this._undo.change());
 }
 }
 moveEdgeVertex(n2, t2, e2, i2 = !1, r2 = !1) {
@@ -88898,36 +88898,36 @@ this.moveEdgeVertex(n3, n3.x + t2, n3.y + e2, !0, !0);
 }), this._undo.change();
 }
 resetPanTransform() {
-let n2 = Jt(this), t2 = this.svg.querySelector("g.zoom");
+let n2 = Bt(this), t2 = this.svg.querySelector("g.zoom");
 t2 && (t2.setAttribute("transform", "scale(".concat(n2, ") translate(0, 0)")), function(n3) {
-let t3 = n3.svg, e2 = n3.calculateContentBounds(), i2 = Jt(n3), r2 = Math.max(t3.parentElement.clientWidth / i2, e2.x + e2.width + 20), c2 = Math.max(t3.parentElement.clientHeight / i2, e2.y + e2.height + 20);
+let t3 = n3.svg, e2 = n3.calculateContentBounds(), i2 = Bt(n3), r2 = Math.max(t3.parentElement.clientWidth / i2, e2.x + e2.width + 20), c2 = Math.max(t3.parentElement.clientHeight / i2, e2.y + e2.height + 20);
 t3.setAttribute("width", String(r2 * i2)), t3.setAttribute("height", String(c2 * i2));
-}(this)), Xt(this), this._skipAutoFit = !1;
+}(this)), Wt(this), this._skipAutoFit = !1;
 }
 shouldSkipAutoFit() {
 return this._skipAutoFit;
 }
 resetView() {
 let n2 = this.svg.querySelector("g.zoom");
-n2 && (n2.setAttribute("transform", "scale(1) translate(0, 0)"), Gt(this)), Xt(this);
+n2 && (n2.setAttribute("transform", "scale(1) translate(0, 0)"), Ut(this)), Wt(this);
 }
 redrawEdges(n2) {
 this.edges.forEach((t2) => (n2 == t2.from || n2 == t2.to) && this.redrawEdge(t2)), this.updateEdgesSel();
 }
 redrawEdge(n2) {
 let t2 = n2.ref.parentElement;
-t2.removeChild(n2.ref), n2.ref = Lt(n2, this), t2.append(n2.ref);
+t2.removeChild(n2.ref), n2.ref = Nt(n2, this), t2.append(n2.ref);
 }
 redrawGroups(n2) {
 this.groupsMap.forEach((n3) => {
 let t2 = n3.ref.parentElement;
-t2.removeChild(n3.ref), Dt(n3), t2.append(n3.ref);
+t2.removeChild(n3.ref), Rt(n3), t2.append(n3.ref);
 });
 }
 exportSVG() {
-this.sequence || this.validatedLayout || (this.validatedLayout = xn(this));
+this.sequence || this.validatedLayout || (this.validatedLayout = On(this));
 let n2 = this.svg, t2 = (n2.querySelector("rect.elastic"), n2.cloneNode(!0));
-Un(t2);
+Hn(t2);
 let e2 = Array.from(t2.attributes);
 e2.forEach((n3) => t2.removeAttributeNode(n3)), t2.setAttribute("id", "graph"), e2.forEach((n3) => t2.setAttributeNode(n3)), this.removeIdPrefix(t2), t2.querySelectorAll("a.nodeLink[data-export-href]").forEach((n3) => {
 n3.setAttribute("href", n3.getAttribute("data-export-href") || ""), n3.removeAttribute("data-export-href");
@@ -88937,7 +88937,7 @@ i2 && i2.remove();
 let r2 = this.sequence ? this.calculateContentBounds() : this.validatedLayout.bounds, c2 = r2.width + 100, a2 = r2.height + 100, o3 = 50 - r2.x, u2 = 50 - r2.y, s16 = t2.querySelector("g.zoom");
 s16 && s16.setAttribute("transform", "scale(1) translate(".concat(o3, ", ").concat(u2, ")")), t2.setAttribute("viewBox", "0 0 ".concat(c2, " ").concat(a2)), t2.setAttribute("width", String(c2)), t2.setAttribute("height", String(a2)), t2.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 let h3 = document.createElement("script");
-return h3.setAttribute("type", "application/json"), this.nameOnly || this.sequence || (this.metadata.layout = Mt(this.exportLayout(), this.identities)), h3.append("<![CDATA[" + JSON.stringify(this.metadata, null, 2).replace(/]]>/g, "]]]>]><![CDATA[") + "]]>"), t2.insertBefore(h3, t2.firstChild), t2.outerHTML;
+return h3.setAttribute("type", "application/json"), this.nameOnly || this.sequence || (this.metadata.layout = St(this.exportLayout(), this.identities)), h3.append("<![CDATA[" + JSON.stringify(this.metadata, null, 2).replace(/]]>/g, "]]]>]><![CDATA[") + "]]>"), t2.insertBefore(h3, t2.firstChild), t2.outerHTML;
 }
 removeIdPrefix(n2) {
 let t2 = this.idPrefix, e2 = "url(#".concat(t2);
@@ -88981,22 +88981,22 @@ this.clearResolvedLayout();
 for (let [t3, e2] of Object.entries(n2)) {
 let n3 = this.nodesMap.get(t3);
 if (n3) {
-let i2 = Pt(t3, e2);
+let i2 = $t(t3, e2);
 n3.x = i2.x, n3.y = i2.y;
 continue;
 }
-if (t3.endsWith("-deleted") && !yt(e2)) {
+if (t3.endsWith("-deleted") && !kt(e2)) {
 let n4 = t3.slice(2, -8), i2 = this.edges.find((t4) => t4.id === n4);
 if (!i2 || e2 !== !0) throw new Error("invalid deleted-edge layout entry ".concat(t3));
 i2.userDeletedVertices = !0;
 continue;
 }
-if (t3.startsWith("e-") && !yt(e2)) {
+if (t3.startsWith("e-") && !kt(e2)) {
 let n4 = this.edges.find((n5) => n5.id === t3.slice(2));
 if (!n4 || !Array.isArray(e2)) throw new Error("invalid edge layout entry ".concat(t3));
 for (let t4 of n4.vertices ?? []) this.edgeVertices.delete(t4.id);
 n4.vertices = e2.map((e3, i2) => {
-let r2 = Pt("".concat(t3, "[").concat(i2, "]"), e3), c2 = n4.initVertex(r2);
+let r2 = $t("".concat(t3, "[").concat(i2, "]"), e3), c2 = n4.initVertex(r2);
 return c2.label = e3.label, c2.auto = e3.auto, c2;
 });
 continue;
@@ -89004,14 +89004,14 @@ continue;
 throw new Error("layout contains unknown element ".concat(t3));
 }
 for (let t3 of this.nodes()) if (!(t3.id in n2)) throw new Error("layout is missing node ".concat(t3.id));
-t2 && (this.nodes().forEach((n3) => O(n3.ref, n3.x, n3.y)), this.edges.forEach((n3) => this.redrawEdge(n3)), this.updateEdgesSel(), this.redrawGroups(null));
+t2 && (this.nodes().forEach((n3) => P(n3.ref, n3.x, n3.y)), this.edges.forEach((n3) => this.redrawEdge(n3)), this.updateEdgesSel(), this.redrawGroups(null));
 }
 async autoLayout(n2) {
 let t2 = await async function(n3, t3 = {}) {
 await document.fonts.ready;
-let e2 = On(n3), i2 = t3.compactLayout ? { nodeSpacing: 56, layerSpacing: 56 } : n3.layoutOptions, r2 = H(e2, await async function(n4, t4 = {}) {
-let e3 = { direction: t4.direction ?? "DOWN", nodeSpacing: t4.nodeSpacing ?? 80, layerSpacing: t4.layerSpacing ?? 80, edgeSpacing: t4.edgeSpacing }, i3 = bn(n4, e3, !0), r3 = new (await Promise.resolve().then(l.t.bind(l, 862, 23)).then((n5) => n5.default))(), c3 = async ({ graph: t5, packingGroupIDs: i4 }) => {
-let c4 = yn(n4, await r3.layout(t5), i4), a3 = function(n5, t6) {
+let e2 = Pn(n3), i2 = t3.compactLayout ? { nodeSpacing: 56, layerSpacing: 56 } : n3.layoutOptions, r2 = q(e2, await async function(n4, t4 = {}) {
+let e3 = { direction: t4.direction ?? "DOWN", nodeSpacing: t4.nodeSpacing ?? 80, layerSpacing: t4.layerSpacing ?? 80, edgeSpacing: t4.edgeSpacing }, i3 = dn(n4, e3, !0), r3 = new (await Promise.resolve().then(l.t.bind(l, 862, 23)).then((n5) => n5.default))(), c3 = async ({ graph: t5, packingGroupIDs: i4 }) => {
+let c4 = kn(n4, await r3.layout(t5), i4), a3 = function(n5, t6) {
 let e4 = t6 === "LEFT" || t6 === "RIGHT", i5 = t6 === "LEFT" || t6 === "UP" ? -1 : 1, r4 = new Map(n5.nodes.map(({ id: n6, bounds: t7, parentId: r5 }) => {
 let c6 = e4 ? t7.x + t7.width / 2 : t7.y + t7.height / 2;
 return [n6, { parentId: r5, position: i5 * c6 }];
@@ -89028,12 +89028,12 @@ for (let { id: t7, sourceId: e5, targetId: i6 } of n5.edges) c5.get(i6)?.has(e5)
 return a4;
 }(c4, e3.direction);
 if (a3.size === 0) return c4;
-let o4 = bn(n4, e3, i4.size > 0, a3), u2 = yn(n4, await r3.layout(o4.graph), o4.packingGroupIDs, a3);
-return ln(u2) < ln(c4) ? u2 : c4;
+let o4 = dn(n4, e3, i4.size > 0, a3), u2 = kn(n4, await r3.layout(o4.graph), o4.packingGroupIDs, a3);
+return bn(u2) < bn(c4) ? u2 : c4;
 }, a2 = await c3(i3);
 if (i3.packingGroupIDs.size === 0) return a2;
-let o3 = await c3(bn(n4, e3, !1));
-return fn(a2) > fn(o3) ? a2 : o3;
+let o3 = await c3(dn(n4, e3, !1));
+return ln(a2) > ln(o3) ? a2 : o3;
 }(e2, { direction: t3.direction ?? n3.layoutOptions.direction, nodeSpacing: t3.nodeSpacing ?? i2.nodeSpacing, layerSpacing: t3.layerSpacing ?? i2.layerSpacing, edgeSpacing: t3.edgeSpacing ?? i2.edgeSpacing })), c2 = new Map(e2.nodes.map((n4) => [n4.id, n4]));
 return { validated: r2, nodes: r2.nodes.map((n4) => {
 let t4 = c2.get(n4.id);
@@ -89045,7 +89045,7 @@ this._undo.beforeChange();
 for (let n3 of t2.nodes) {
 let t3 = this.nodesMap.get(n3.id);
 if (!t3) throw new Error("layout contains unknown node ".concat(n3.id));
-t3.x = n3.x, t3.y = n3.y, O(t3.ref, t3.x, t3.y);
+t3.x = n3.x, t3.y = n3.y, P(t3.ref, t3.x, t3.y);
 }
 for (let n3 of t2.groups) {
 let t3 = this.groupsMap.get(n3.id);
@@ -89056,7 +89056,7 @@ for (let n3 of t2.edges) {
 let t3 = this.edges.find((t4) => t4.id === n3.id);
 if (!t3) throw new Error("layout contains unknown edge ".concat(n3.id));
 for (let n4 of t3.vertices ?? []) this.edgeVertices.delete(n4.id);
-t3.layoutSections = n3.sections, t3.layoutLabelBounds = n3.labelBounds, t3.vertices = Ot(n3.sections).map((n4) => {
+t3.layoutSections = n3.sections, t3.layoutLabelBounds = n3.labelBounds, t3.vertices = Pt(n3.sections).map((n4) => {
 let e2 = t3.initVertex(n4);
 return e2.auto = !0, e2;
 }), t3.userDeletedVertices = !1;
@@ -89103,13 +89103,13 @@ setEdgeSelected(n2, t2) {
 t2 && (this.setNodeSelected(n2.from, !0), this.setNodeSelected(n2.to, !0)), this.updateEdgesSel();
 }
 resize() {
-Gt(this);
+Ut(this);
 }
 fitToView(n2 = 0.1) {
-let { bounds: t2, width: e2, height: i2, padding: r2, scale: c2 } = Ht(this);
+let { bounds: t2, width: e2, height: i2, padding: r2, scale: c2 } = qt(this);
 if (t2.width === 0 || t2.height === 0) return;
 let a2 = Math.max(Math.min(c2, 2), n2), o3 = t2.x + t2.width / 2, u2 = t2.y + t2.height / 2, s16 = e2 / 2, h3 = i2 / 2, f2 = Math.max(s16 - o3 * a2, r2 - t2.x * a2), l2 = Math.max(h3 - u2 * a2, r2 - t2.y * a2), b3 = this.svg.querySelector("g.zoom");
-b3 && b3.setAttribute("transform", "translate(".concat(f2, ", ").concat(l2, ") scale(").concat(a2, ")")), Gt(this), Kt(this);
+b3 && b3.setAttribute("transform", "translate(".concat(f2, ", ").concat(l2, ") scale(").concat(a2, ")")), Ut(this), Xt(this);
 }
 saveLayoutState() {
 return this.exportLayout(!0);
@@ -89158,7 +89158,7 @@ let o3 = n2.querySelector("g.zoom");
 o3 && o3.insertBefore(a2, o3.firstChild);
 }
 };
-function Ot(n2) {
+function Pt(n2) {
 let t2 = [];
 for (let e2 of n2) for (let n3 of e2) {
 let e3 = t2[t2.length - 1];
@@ -89166,15 +89166,15 @@ e3 && e3.x === n3.x && e3.y === n3.y || t2.push(n3);
 }
 return t2.slice(1, -1);
 }
-function Pt(n2, t2) {
+function $t(n2, t2) {
 if (typeof t2 != "object" || Array.isArray(t2) || !Number.isFinite(t2.x) || !Number.isFinite(t2.y)) throw new Error("layout entry ".concat(n2, " must contain valid x and y coordinates"));
 return t2;
 }
-var $t = (n2, t2, e2, i2) => {
+var Ct = (n2, t2, e2, i2) => {
 let r2 = n2.svg;
-r2.setAttribute("width", "100%"), r2.setAttribute("height", "100%"), document.body.append(r2), n2.selectListener = t2, Ct(n2);
-let c2 = x.rect(300, 300, 50, 50, 0, "elastic");
-return r2.append(c2), n2.updateGridDisplay(), function(n3, t3, e3 = (n4, t4) => Math.max(At, Math.min(5, n4 - 0.1 * t4))) {
+r2.setAttribute("width", "100%"), r2.setAttribute("height", "100%"), document.body.append(r2), n2.selectListener = t2, Lt(n2);
+let c2 = O.rect(300, 300, 50, 50, 0, "elastic");
+return r2.append(c2), n2.updateGridDisplay(), function(n3, t3, e3 = (n4, t4) => Math.max(It, Math.min(5, n4 - 0.1 * t4))) {
 let i3 = n3.svg, r3 = i3.__cursorInteractionCleanup;
 r3 && r3();
 let c3 = [], a2 = (t4) => {
@@ -89188,16 +89188,16 @@ t4.selected ? r4.classList.add("selected") : r4.classList.remove("selected");
 window.addEventListener("beforeunload", a2), c3.push({ element: window, event: "beforeunload", handler: a2 });
 let u2 = (t4) => {
 if (n3.sequence || !t4.altKey) return;
-let e4 = Rt(n3, _t(n3, t4));
+let e4 = _t(n3, Jt(n3, t4));
 if (e4) {
 let { prj: t5 } = e4, r4 = i3.querySelector("g.edges"), c4 = r4.querySelector("#".concat(n3.idPrefix, "prj"));
-c4 || (c4 = x.element("circle", { id: "".concat(n3.idPrefix, "prj"), cx: t5.x, cy: t5.y, r: 7 }, "prj"), r4.append(c4)), c4.setAttribute("cx", String(t5.x)), c4.setAttribute("cy", String(t5.y));
+c4 || (c4 = O.element("circle", { id: "".concat(n3.idPrefix, "prj"), cx: t5.x, cy: t5.y, r: 7 }, "prj"), r4.append(c4)), c4.setAttribute("cx", String(t5.x)), c4.setAttribute("cy", String(t5.y));
 } else h3();
 };
 i3.addEventListener("mousemove", u2), c3.push({ element: i3, event: "mousemove", handler: u2 });
 let s16 = (n4) => {
-let t4 = dt(n4, !0);
-t4 != it && t4 != rt && h3();
+let t4 = wt(n4, !0);
+t4 != rt && t4 != ct && h3();
 };
 function h3() {
 let t4 = i3.querySelector("g.edges #".concat(n3.idPrefix, "prj"));
@@ -89206,27 +89206,27 @@ t4 && t4.parentElement.removeChild(t4);
 window.addEventListener("keyup", s16), c3.push({ element: window, event: "keyup", handler: s16 });
 let f2 = (t4) => {
 if (n3.sequence) return;
-let e4 = dt(t4, !0);
-if (e4 != rt && e4 != it) return;
-let i4 = Rt(n3, _t(n3, t4));
+let e4 = wt(t4, !0);
+if (e4 != ct && e4 != rt) return;
+let i4 = _t(n3, Jt(n3, t4));
 if (i4) {
 let { edge: t5, pos: r4, prj: c4 } = i4;
-n3.insertEdgeVertex(t5, c4, r4, e4 == rt), h3();
+n3.insertEdgeVertex(t5, c4, r4, e4 == ct), h3();
 }
 };
 i3.addEventListener("click", f2), c3.push({ element: i3, event: "click", handler: f2 });
 let l2 = (t4) => {
-let r4 = Jt(n3), c4 = e3(r4, Math.sign(t4.deltaY));
+let r4 = Bt(n3), c4 = e3(r4, Math.sign(t4.deltaY));
 if (c4 !== r4) {
 let e4 = i3.getBoundingClientRect(), r5 = t4.clientX - e4.left, a3 = t4.clientY - e4.top;
-Bt(n3, c4, r5, a3), t4.preventDefault(), Kt(n3);
+Ft(n3, c4, r5, a3), t4.preventDefault(), Xt(n3);
 }
 };
 i3.addEventListener("wheel", l2), c3.push({ element: i3, event: "wheel", handler: l2 });
 let b3 = (t4) => {
-let e4 = dt(t4);
+let e4 = wt(t4);
 switch (e4 && t4.preventDefault(), e4) {
-case ct:
+case at2:
 Array.from(n3.edgeVertices.values()).filter((n4) => n4.selected).forEach((t6) => {
 n3.deleteEdgeVertex(t6);
 });
@@ -89237,24 +89237,24 @@ break;
 case "redo":
 n3.redo();
 break;
-case at2:
-let t5 = Math.min(5, 1.2 * Jt(n3));
-Bt(n3, t5), Kt(n3);
-break;
 case ot:
-let e5 = Math.max(0.1, Jt(n3) / 1.2);
-Bt(n3, e5), Kt(n3);
-break;
-case st:
-Bt(n3, 1), Kt(n3);
+let t5 = Math.min(5, 1.2 * Bt(n3));
+Ft(n3, t5), Xt(n3);
 break;
 case ut:
-n3.fitToView();
+let e5 = Math.max(0.1, Bt(n3) / 1.2);
+Ft(n3, e5), Xt(n3);
 break;
 case ht:
-n3.nodes().forEach((t6) => n3.setNodeSelected(t6, !0)), n3.edgeVertices.forEach((n4) => o3(n4, !0));
+Ft(n3, 1), Xt(n3);
+break;
+case st:
+n3.fitToView();
 break;
 case ft:
+n3.nodes().forEach((t6) => n3.setNodeSelected(t6, !0)), n3.edgeVertices.forEach((n4) => o3(n4, !0));
+break;
+case lt:
 n3.nodes().forEach((t6) => n3.setNodeSelected(t6, !1)), n3.edgeVertices.forEach((n4) => o3(n4, !1));
 }
 };
@@ -89289,13 +89289,13 @@ return t5 ? { x: parseFloat(t5[1]) || 0, y: parseFloat(t5[2]) || 0 } : { x: 0, y
 }(), r4 = [], t4.setSelection([])) : (a3 = !1, c4 = /* @__PURE__ */ function() {
 let t5 = 0, e5 = 0, r5 = null;
 return { ini(c5) {
-let a4 = _t(n4, c5);
+let a4 = Jt(n4, c5);
 t5 = a4.x, e5 = a4.y, r5 = document.createElementNS("http://www.w3.org/2000/svg", "rect"), r5.setAttribute("fill", "rgba(0, 100, 255, 0.1)"), r5.setAttribute("stroke", "rgba(0, 100, 255, 0.5)"), r5.setAttribute("stroke-width", "1"), r5.setAttribute("stroke-dasharray", "3,3"), r5.setAttribute("x", String(t5)), r5.setAttribute("y", String(e5)), r5.setAttribute("width", "0"), r5.setAttribute("height", "0");
 let o5 = i4.querySelector("g.zoom");
 o5 ? o5.appendChild(r5) : i4.appendChild(r5);
 }, update(i5) {
 if (!r5) return;
-let c5 = _t(n4, i5), a4 = c5.x, o5 = c5.y, u4 = Math.min(t5, a4), s18 = Math.min(e5, o5), h5 = Math.abs(a4 - t5), f4 = Math.abs(o5 - e5);
+let c5 = Jt(n4, i5), a4 = c5.x, o5 = c5.y, u4 = Math.min(t5, a4), s18 = Math.min(e5, o5), h5 = Math.abs(a4 - t5), f4 = Math.abs(o5 - e5);
 r5.setAttribute("x", String(u4)), r5.setAttribute("y", String(s18)), r5.setAttribute("width", String(h5)), r5.setAttribute("height", String(f4));
 }, end() {
 if (!r5) return null;
@@ -89312,7 +89312,7 @@ n5.length = 0, n5.push(h4.node), t4.setSelection(n5), r4 = [{ x: h4.node.x, y: h
 if (a3) (function(t5, e6) {
 let r5 = i4.querySelector("g.zoom");
 if (!r5) return;
-let c5 = Jt(n4);
+let c5 = Bt(n4);
 r5.setAttribute("transform", "translate(".concat(t5, ", ").concat(e6, ") scale(").concat(c5, ")"));
 })(s17.x + o5, s17.y + u4);
 else if (r4.length > 0 && l3) {
@@ -89350,7 +89350,7 @@ if (c4) {
 let n5 = c4.end();
 n5 ? t4.boxSelection(n5, e7.shiftKey) : r4.length || t4.setSelection([]), c4 = null;
 }
-a3 && l3 && Kt(n4), h4 = null, f3 = null, l3 = !1, a3 = !1, t4.updatePanning(), i6 && (window.location.href = i6);
+a3 && l3 && Xt(n4), h4 = null, f3 = null, l3 = !1, a3 = !1, t4.updatePanning(), i6 && (window.location.href = i6);
 }(o5(e6)), i5 = null;
 }
 function m3(n5) {
@@ -89374,16 +89374,16 @@ n3.nodes().forEach((e4) => n3.setNodeSelected(e4, t4.some((n4) => n4.id == e4.id
 }, isSelected: (n4) => n4.selected, getSelection() {
 let t4 = n3.nodes().filter((n4) => n4.selected);
 return n3.edgeVertices.forEach((n4) => n4.selected && t4.push(n4)), t4;
-}, getZoom: () => Jt(n3), moveNode(t4, e4, i4) {
+}, getZoom: () => Bt(n3), moveNode(t4, e4, i4) {
 n3.nodesMap.has(t4.id) ? n3.moveNode(t4, e4, i4) : (t4.auto = !1, n3.moveEdgeVertex(t4, e4, i4));
 }, boxSelection(t4, e4) {
 n3.sequence || (n3.nodesMap.forEach((i4) => {
 var r4, c4, a3;
 (r4 = { x: (a3 = i4).x - a3.width / 2, y: a3.y - a3.height / 2, width: a3.width, height: a3.height }).x < (c4 = t4).x + c4.width && r4.y < c4.y + c4.height && r4.x + r4.width > c4.x && r4.y + r4.height > c4.y ? n3.setNodeSelected(i4, !i4.selected) : e4 || n3.setNodeSelected(i4, !1);
 }), n3.edgeVertices.forEach((n4) => {
-P(n4, t4, !1) ? o3(n4, !n4.selected) : e4 || o3(n4, !1);
+$(n4, t4, !1) ? o3(n4, !n4.selected) : e4 || o3(n4, !1);
 }), n3.selectListener(n3.nodes().find((n4) => n4.selected)));
-}, updatePanning: () => Gt(n3) }, t3);
+}, updatePanning: () => Ut(n3) }, t3);
 i3.__cursorInteractionCleanup = () => {
 c3.forEach(({ element: n4, event: t4, handler: e4 }) => {
 n4.removeEventListener(t4, e4);
@@ -89392,16 +89392,16 @@ n4.removeEventListener(t4, e4);
 }(n2, e2, i2), { svg: r2, setZoom: (t3) => function(n3, t4) {
 let e3 = n3.svg.querySelector("g.zoom");
 if (!e3) return;
-let i3 = Ft(n3);
-e3.setAttribute("transform", "translate(".concat(i3.x, ", ").concat(i3.y, ") scale(").concat(t4, ")")), Gt(n3);
+let i3 = Gt(n3);
+e3.setAttribute("transform", "translate(".concat(i3.x, ", ").concat(i3.y, ") scale(").concat(t4, ")")), Ut(n3);
 }(n2, t3) };
-}, Ct = (n2) => {
+}, Lt = (n2) => {
 var t2, e2;
 n2.svg.innerHTML = (t2 = n2.idPrefix, e2 = n2.edges.map((n3) => n3.style.thickness), "\n<defs>".concat(Array.from(new Set(e2), (n3) => function(n4, t3) {
 let e3 = 8 * t3;
-return '\n	<marker id="'.concat(M(n4, t3), '" viewBox="0 0 10 10" refX="9" refY="5"\n		markerWidth="').concat(e3, '" markerHeight="').concat(e3, '" orient="auto" markerUnits="userSpaceOnUse">\n		<path fill="context-stroke" stroke="none" d="M0,0 L10,5 L0,10 Z" class="arrowHead"/>\n	</marker>');
+return '\n	<marker id="'.concat(S(n4, t3), '" viewBox="0 0 10 10" refX="9" refY="5"\n		markerWidth="').concat(e3, '" markerHeight="').concat(e3, '" orient="auto" markerUnits="userSpaceOnUse">\n		<path fill="context-stroke" stroke="none" d="M0,0 L10,5 L0,10 Z" class="arrowHead"/>\n	</marker>');
 }(t2, n3)).join(""), '\n	<g id="').concat(t2, 'icon-circle" transform="translate(0,-12)" class="icon">\n		<circle cx="7" cy="7" r="7"/>\n	</g>\n	<g id="').concat(t2, 'icon-cube" transform="translate(0, -14)" class="icon">\n		<path d="M 5 0 h 10 v 10 l -5 5 h -10 v -10 l 5 -5 M 0 5 h 10 v 10 M 15 0 l -5 5"/>\n	</g>\n</defs>'));
-let i2 = x.element("g", {}, "zoom"), r2 = x.element("g", {}, "nodes"), c2 = x.element("g", {}, "edges"), a2 = x.element("g", {}, "groups");
+let i2 = O.element("g", {}, "zoom"), r2 = O.element("g", {}, "nodes"), c2 = O.element("g", {}, "edges"), a2 = O.element("g", {}, "groups");
 if (i2.append(a2, c2, r2), n2.sequence) return function(n3, t3, e3, i3, r3, c3, a3) {
 let o3 = 0;
 for (let [n4, e4] of t3.entries()) {
@@ -89416,31 +89416,31 @@ let a4 = i4 - f2 > 1, o4 = s16;
 a4 && (s16 += 28);
 let u3 = 1 / 0, l3 = -1 / 0, b3 = o4;
 for (let t5 of n3.slice(f2, i4)) {
-let n4 = t5.kind === "note" ? Xn(t5, e3, r3, s16) : Kn(t5, e3, r3, s16);
+let n4 = t5.kind === "note" ? Wn(t5, e3, r3, s16) : Xn(t5, e3, r3, s16);
 u3 = Math.min(u3, n4.left), l3 = Math.max(l3, n4.right), b3 = Math.max(b3, n4.bottom), h3 = Math.max(h3, n4.bottom), s16 += n4.height;
 }
 if (a4) {
 let n4 = b3 + 8;
-Zn(t4, c3, u3, l3, o4, n4), h3 = Math.max(h3, n4), s16 = Math.max(s16, n4 + 10);
+nt(t4, c3, u3, l3, o4, n4), h3 = Math.max(h3, n4), s16 = Math.max(s16, n4 + 10);
 }
 f2 = i4;
 }
-let l2 = x.element("g", { "aria-hidden": "true", "pointer-events": "none" });
-for (let n4 of t3) l2.append(x.element("line", { x1: n4.x, x2: n4.x, y1: n4.height, y2: h3, stroke: "var(--mdl-neutral, #64748b)", "stroke-width": 1, opacity: 0.5, "vector-effect": "non-scaling-stroke" }, "sequence-lifeline")), i3.append(a3(n4));
+let l2 = O.element("g", { "aria-hidden": "true", "pointer-events": "none" });
+for (let n4 of t3) l2.append(O.element("line", { x1: n4.x, x2: n4.x, y1: n4.height, y2: h3, stroke: "var(--mdl-neutral, #64748b)", "stroke-width": 1, opacity: 0.5, "vector-effect": "non-scaling-stroke" }, "sequence-lifeline")), i3.append(a3(n4));
 c3.prepend(l2);
-}(n2.sequence, n2.nodes(), n2.idPrefix, r2, c2, a2, (t3) => Nt(t3, n2)), void n2.svg.append(i2);
+}(n2.sequence, n2.nodes(), n2.idPrefix, r2, c2, a2, (t3) => Dt(t3, n2)), void n2.svg.append(i2);
 n2.nodesMap.forEach((t3) => {
-Nt(t3, n2), r2.append(t3.ref);
+Dt(t3, n2), r2.append(t3.ref);
 }), n2.edges.forEach((n3) => {
 n3.labelBounds = void 0;
 }), n2.edges.forEach((t3) => {
-Lt(t3, n2), c2.append(t3.ref);
+Nt(t3, n2), c2.append(t3.ref);
 }), n2.groupsMap.forEach((n3) => {
-Dt(n3), a2.append(n3.ref);
+Rt(n3), a2.append(n3.ref);
 }), n2.svg.append(i2);
 };
-function Lt(n2, t2) {
-let e2 = n2.from, i2 = x.element("g", {}, "edge");
+function Nt(n2, t2) {
+let e2 = n2.from, i2 = O.element("g", {}, "edge");
 i2.setAttribute("id", t2.idPrefix + n2.id), i2.setAttribute("data-from", n2.from.id), i2.setAttribute("data-to", n2.to.id);
 let r2 = n2.layoutSections ? function(n3) {
 let t3 = [];
@@ -89449,33 +89449,33 @@ let e4 = t3[t3.length - 1];
 e4 && e4.x === n4.x && e4.y === n4.y || t3.push(n4);
 }
 return t3;
-}(n2.layoutSections) : In(n2);
+}(n2.layoutSections) : xn(n2);
 if (!t2.nameOnly) {
 let t3 = (n2.style.position || 50) / 100, { bg: c3, txt: a3 } = n2.layoutLabelBounds ? function(n3, t4) {
-let e3 = n3.x + n3.width / 2, { txt: i3 } = (n3.y, n3.height, x.textArea(t4.label, t4.style.width, t4.style.fontSize, !1, e3, n3.y, "middle"));
-k(i3, p), i3.setAttribute("stroke", "none"), i3.setAttribute("font-size", String(t4.style.fontSize)), i3.setAttribute("fill", t4.style.color), i3.setAttribute("data-field", "label");
-let r3 = x.rect(n3.width, n3.height, n3.x, n3.y);
-return k(r3, m), { bg: r3, txt: i3 };
+let e3 = n3.x + n3.width / 2, { txt: i3 } = (n3.y, n3.height, O.textArea(t4.label, t4.style.width, t4.style.fontSize, !1, e3, n3.y, "middle"));
+E(i3, m), i3.setAttribute("stroke", "none"), i3.setAttribute("font-size", String(t4.style.fontSize)), i3.setAttribute("fill", t4.style.color), i3.setAttribute("data-field", "label");
+let r3 = O.rect(n3.width, n3.height, n3.x, n3.y);
+return E(r3, v), { bg: r3, txt: i3 };
 }(n2.layoutLabelBounds, n2) : function(n3, t4) {
-let e3 = t4.style.fontSize, { txt: i3, dy: r3, maxW: c4 } = x.textArea(t4.label, t4.style.width, e3, !1, n3.x, n3.y, "middle");
+let e3 = t4.style.fontSize, { txt: i3, dy: r3, maxW: c4 } = O.textArea(t4.label, t4.style.width, e3, !1, n3.x, n3.y, "middle");
 r3 -= e3 / 2, c4 += e3;
 let a4 = n3.orientation === "vertical" ? n3.x + c4 / 2 + 12 : n3.x, o4 = n3.orientation === "vertical" ? n3.y : n3.y - r3 / 2 - 12, u2 = { x: a4 - c4 / 2, y: o4 - r3 / 2, width: c4, height: r3 };
 i3.querySelectorAll("tspan").forEach((n4) => {
 n4.setAttribute("x", String(a4));
-}), i3.setAttribute("y", String(o4 - r3 / 2)), k(i3, p), i3.setAttribute("stroke", "none"), i3.setAttribute("font-size", String(t4.style.fontSize)), i3.setAttribute("fill", t4.style.color);
-let s16 = x.rect(u2.width, u2.height, u2.x, u2.y);
-return k(s16, m), i3.setAttribute("data-field", "label"), t4.labelBounds = u2, { bg: s16, txt: i3 };
+}), i3.setAttribute("y", String(o4 - r3 / 2)), E(i3, m), i3.setAttribute("stroke", "none"), i3.setAttribute("font-size", String(t4.style.fontSize)), i3.setAttribute("fill", t4.style.color);
+let s16 = O.rect(u2.width, u2.height, u2.x, u2.y);
+return E(s16, v), i3.setAttribute("data-field", "label"), t4.labelBounds = u2, { bg: s16, txt: i3 };
 }(function(n3, t4, e3) {
 let i3, r3 = { x: e3.x, y: e3.y }, c4 = n3.findIndex((n4) => n4.label), a4 = !0;
 if (c4 >= 0) {
 let t5 = n3[c4];
 r3 = t5, a4 = t5.auto === !0;
 let e4 = [];
-c4 > 0 && e4.push({ p: n3[c4 - 1], q: r3 }), c4 < n3.length - 1 && e4.push({ p: r3, q: n3[c4 + 1] }), i3 = e4.reduce((n4, t6) => n4 ? E(t6.p, t6.q) > E(n4.p, n4.q) ? t6 : n4 : t6, void 0);
+c4 > 0 && e4.push({ p: n3[c4 - 1], q: r3 }), c4 < n3.length - 1 && e4.push({ p: r3, q: n3[c4 + 1] }), i3 = e4.reduce((n4, t6) => n4 ? M(t6.p, t6.q) > M(n4.p, n4.q) ? t6 : n4 : t6, void 0);
 } else {
-let e4 = n3.slice(1).reduce((t5, e5, i4) => t5 + E(n3[i4], e5), 0) * t4, c5 = 0;
+let e4 = n3.slice(1).reduce((t5, e5, i4) => t5 + M(n3[i4], e5), 0) * t4, c5 = 0;
 for (let t5 = 1; t5 < n3.length; t5++) {
-let a5 = { p: n3[t5 - 1], q: n3[t5] }, o5 = E(a5.p, a5.q);
+let a5 = { p: n3[t5 - 1], q: n3[t5] }, o5 = M(a5.p, a5.q);
 if (o5 > 0 && c5 + o5 >= e4) {
 let n4 = (e4 - c5) / o5;
 r3 = { x: a5.p.x + (a5.q.x - a5.p.x) * n4, y: a5.p.y + (a5.q.y - a5.p.y) * n4 }, i3 = a5;
@@ -89492,41 +89492,41 @@ i2.append(c3, a3);
 let c2 = function(n3) {
 if (n3.length < 2) throw new Error("edge route must contain at least two points");
 return n3.slice(1).reduce((n4, t3) => "".concat(n4, " L").concat(t3.x, ",").concat(t3.y), "M".concat(n3[0].x, ",").concat(n3[0].y));
-}(r2), a2 = M(t2.idPrefix, n2.style.thickness), o3 = x.path(c2, { "marker-end": "url(#".concat(a2, ")") }, "edge");
+}(r2), a2 = S(t2.idPrefix, n2.style.thickness), o3 = O.path(c2, { "marker-end": "url(#".concat(a2, ")") }, "edge");
 o3.setAttribute("fill", "none"), o3.setAttribute("stroke", n2.style.color), o3.setAttribute("stroke-width", String(n2.style.thickness)), o3.setAttribute("stroke-linecap", "round"), n2.style.dashed && o3.setAttribute("stroke-dasharray", "8"), i2.append(o3);
 for (let e3 of n2.vertices ?? []) {
 let n3 = e3;
-n3.ref = x.element("circle", { id: t2.idPrefix + n3.id, cx: e3.x, cy: e3.y, r: 7, fill: "none" }, "v-dot"), n3.selected && n3.ref.classList.add("selected"), n3.auto && n3.ref.classList.add("auto"), i2.append(n3.ref);
+n3.ref = O.element("circle", { id: t2.idPrefix + n3.id, cx: e3.x, cy: e3.y, r: 7, fill: "none" }, "v-dot"), n3.selected && n3.ref.classList.add("selected"), n3.auto && n3.ref.classList.add("auto"), i2.append(n3.ref);
 }
 return n2.ref = i2, i2;
 }
-function Nt(n2, t2) {
-let e2 = x.element("g", {}, "node");
-e2.setAttribute("id", t2.idPrefix + n2.id), n2.selected && e2.classList.add("selected"), O(e2, n2.x, n2.y);
-let i2 = n2.link ? x.element("a", { href: n2.link.href, "data-export-href": n2.link.exportHref, "aria-label": "Open ".concat(n2.title) }, "nodeLink") : null, r2 = i2 || e2;
+function Dt(n2, t2) {
+let e2 = O.element("g", {}, "node");
+e2.setAttribute("id", t2.idPrefix + n2.id), n2.selected && e2.classList.add("selected"), P(e2, n2.x, n2.y);
+let i2 = n2.link ? O.element("a", { href: n2.link.href, "data-export-href": n2.link.exportHref, "aria-label": "Open ".concat(n2.title) }, "nodeLink") : null, r2 = i2 || e2;
 i2 && (e2.classList.add("linked"), e2.append(i2));
-let c2 = n2.style.shape || "Box", a2 = (G[c2.toLowerCase()] || G.box)(r2, n2);
-a2.classList.add("nodeBorder"), k(a2, w), a2.setAttribute("fill", n2.style.background), a2.setAttribute("stroke", n2.style.stroke), a2.setAttribute("opacity", String(n2.style.opacity)), qt(a2, n2.style.border);
+let c2 = n2.style.shape || "Box", a2 = (U[c2.toLowerCase()] || U.box)(r2, n2);
+a2.classList.add("nodeBorder"), E(a2, g), a2.setAttribute("fill", n2.style.background), a2.setAttribute("stroke", n2.style.stroke), a2.setAttribute("opacity", String(n2.style.opacity)), zt(a2, n2.style.border);
 let o3 = function(n3, t3) {
-let e3 = x.element("g"), i3 = n3.icon ? 44 : 0, r3 = -(n3.textHeight + i3) / 2;
-return n3.icon && (e3.append(x.element("image", { href: n3.icon, x: -16, y: r3, width: 32, height: 32, preserveAspectRatio: "xMidYMid meet" }, "nodeIcon")), r3 += i3), n3.blocks.forEach((n4) => {
-let i4 = x.text("", { "text-anchor": "middle" });
-k(i4, g), t3 && i4.setAttribute("fill", t3), n4.field && i4.setAttribute("data-field", n4.field), n4.lines.forEach((t4, e4) => {
-let c3 = x.element("tspan", { x: 0, y: r3 + n4.fontSize + e4 * n4.lineHeight, "font-size": "".concat(n4.fontSize, "px"), "font-weight": n4.bold ? "bold" : "normal" });
+let e3 = O.element("g"), i3 = n3.icon ? 44 : 0, r3 = -(n3.textHeight + i3) / 2;
+return n3.icon && (e3.append(O.element("image", { href: n3.icon, x: -16, y: r3, width: 32, height: 32, preserveAspectRatio: "xMidYMid meet" }, "nodeIcon")), r3 += i3), n3.blocks.forEach((n4) => {
+let i4 = O.text("", { "text-anchor": "middle" });
+E(i4, p), t3 && i4.setAttribute("fill", t3), n4.field && i4.setAttribute("data-field", n4.field), n4.lines.forEach((t4, e4) => {
+let c3 = O.element("tspan", { x: 0, y: r3 + n4.fontSize + e4 * n4.lineHeight, "font-size": "".concat(n4.fontSize, "px"), "font-weight": n4.bold ? "bold" : "normal" });
 c3.textContent = t4, i4.append(c3);
 }), e3.append(i4), r3 += n4.lines.length * n4.lineHeight + n4.gapAfter;
 }), e3;
 }(n2.contentLayout, n2.style.color);
-return O(o3, 0, (Number(r2.getAttribute("label-offset-y")) || 0) / 2), r2.append(o3), e2.__data = n2, n2.ref = e2, e2;
+return P(o3, 0, (Number(r2.getAttribute("label-offset-y")) || 0) / 2), r2.append(o3), e2.__data = n2, n2.ref = e2, e2;
 }
-function Dt(n2) {
+function Rt(n2) {
 if (n2.nodes.length == 0) return;
-let t2 = x.element("g", {}, "group");
+let t2 = O.element("g", {}, "group");
 if (n2.layoutBounds && n2.layoutTitleBounds) {
-let e3 = n2.layoutBounds, i3 = n2.layoutTitleBounds, r3 = x.rect(e3.width, e3.height, e3.x, e3.y);
-k(r3, v), n2.style.stroke && r3.setAttribute("stroke", n2.style.stroke), n2.style.background && r3.setAttribute("fill", n2.style.background);
-let c3 = x.text(n2.name, { x: i3.x, y: i3.y, "dominant-baseline": "hanging" });
-return k(c3, y), n2.style.color && c3.setAttribute("fill", n2.style.color), t2.append(r3, c3), void (n2.ref = t2);
+let e3 = n2.layoutBounds, i3 = n2.layoutTitleBounds, r3 = O.rect(e3.width, e3.height, e3.x, e3.y);
+E(r3, y), n2.style.stroke && r3.setAttribute("stroke", n2.style.stroke), n2.style.background && r3.setAttribute("fill", n2.style.background);
+let c3 = O.text(n2.name, { x: i3.x, y: i3.y, "dominant-baseline": "hanging" });
+return E(c3, k), n2.style.color && c3.setAttribute("fill", n2.style.color), t2.append(r3, c3), void (n2.ref = t2);
 }
 let e2 = { x: 1e100, y: 1e100 }, i2 = { x: 0, y: 0 };
 n2.nodes.forEach((n3) => {
@@ -89541,74 +89541,74 @@ r3 = t4, c3 = t4;
 let a3 = { x: n3.x - n3.width / 2, y: n3.y - r3, width: n3.width, height: r3 + c3 };
 e2.x = Math.min(e2.x, a3.x), e2.y = Math.min(e2.y, a3.y), i2.x = Math.max(i2.x, a3.x + a3.width), i2.y = Math.max(i2.y, a3.y + a3.height);
 });
-let r2 = Math.max(i2.x - e2.x, 200), c2 = i2.y - e2.y, a2 = { x: e2.x - 25, y: e2.y - 25, width: r2 + 50, height: c2 + 50 + 30 }, o3 = x.rect(a2.width, a2.height, a2.x, a2.y);
-n2.x = a2.x + a2.width / 2, n2.y = a2.y + a2.height / 2, n2.width = a2.width, n2.height = a2.height, k(o3, v), n2.style.stroke && o3.setAttribute("stroke", n2.style.stroke), n2.style.background && o3.setAttribute("fill", n2.style.background);
-let u2 = x.text(n2.name, { x: e2.x, y: a2.y + a2.height - y["font-size"] });
-k(u2, y), n2.style.color && u2.setAttribute("fill", n2.style.color), t2.append(o3, u2), n2.ref = t2;
+let r2 = Math.max(i2.x - e2.x, 200), c2 = i2.y - e2.y, a2 = { x: e2.x - 25, y: e2.y - 25, width: r2 + 50, height: c2 + 50 + 30 }, o3 = O.rect(a2.width, a2.height, a2.x, a2.y);
+n2.x = a2.x + a2.width / 2, n2.y = a2.y + a2.height / 2, n2.width = a2.width, n2.height = a2.height, E(o3, y), n2.style.stroke && o3.setAttribute("stroke", n2.style.stroke), n2.style.background && o3.setAttribute("fill", n2.style.background);
+let u2 = O.text(n2.name, { x: e2.x, y: a2.y + a2.height - k["font-size"] });
+E(u2, k), n2.style.color && u2.setAttribute("fill", n2.style.color), t2.append(o3, u2), n2.ref = t2;
 }
-function Rt(n2, t2) {
+function _t(n2, t2) {
 let e2 = { dst: Number.POSITIVE_INFINITY, pos: -1, edge: null, prj: null };
 return n2.edges.forEach((n3) => {
 let i2 = n3.vertices || [], r2 = [n3.from, ...i2, n3.to];
 for (let i3 = 1; i3 < r2.length; i3++) {
-let c2 = L(t2, r2[i3 - 1], r2[i3]), a2 = N(t2, c2);
+let c2 = N(t2, r2[i3 - 1], r2[i3]), a2 = D(t2, c2);
 a2 > 50 || a2 < e2.dst && (e2 = { dst: a2, pos: i3, prj: c2, edge: n3 });
 }
 }), e2.edge ? e2 : null;
 }
-function _t(n2, t2) {
-let e2 = n2.svg.getBoundingClientRect(), i2 = Jt(n2), r2 = Ft(n2);
+function Jt(n2, t2) {
+let e2 = n2.svg.getBoundingClientRect(), i2 = Bt(n2), r2 = Gt(n2);
 return { x: (t2.clientX - e2.x - r2.x) / i2, y: (t2.clientY - e2.y - r2.y) / i2 };
 }
-function Jt(n2) {
+function Bt(n2) {
 let t2 = n2.svg.querySelector("g.zoom");
 if (!t2) return 1;
 let e2 = (t2.getAttribute("transform") || "").match(/scale\(([^)]+)\)/);
 return e2 && parseFloat(e2[1]) || 1;
 }
-function Bt(n2, t2, e2, i2) {
-let r2 = n2.svg, c2 = r2.querySelector("g.zoom"), a2 = Jt(n2);
+function Ft(n2, t2, e2, i2) {
+let r2 = n2.svg, c2 = r2.querySelector("g.zoom"), a2 = Bt(n2);
 if (e2 === void 0 || i2 === void 0) {
 let n3 = r2.parentElement;
 n3 ? (e2 = n3.clientWidth / 2, i2 = n3.clientHeight / 2) : (e2 = r2.clientWidth / 2, i2 = r2.clientHeight / 2);
 }
-let o3 = Ft(n2), u2 = e2 - (e2 - o3.x) / a2 * t2, s16 = i2 - (i2 - o3.y) / a2 * t2;
-c2.setAttribute("transform", "translate(".concat(u2, ", ").concat(s16, ") scale(").concat(t2, ")")), Gt(n2);
+let o3 = Gt(n2), u2 = e2 - (e2 - o3.x) / a2 * t2, s16 = i2 - (i2 - o3.y) / a2 * t2;
+c2.setAttribute("transform", "translate(".concat(u2, ", ").concat(s16, ") scale(").concat(t2, ")")), Ut(n2);
 }
-function Ft(n2) {
+function Gt(n2) {
 let t2 = n2.svg.querySelector("g.zoom");
 if (!t2) return { x: 0, y: 0 };
 let e2 = (t2.getAttribute("transform") || "").match(/translate\(([^,]+),([^)]+)\)/);
 return e2 ? { x: parseFloat(e2[1]) || 0, y: parseFloat(e2[2]) || 0 } : { x: 0, y: 0 };
 }
-function Gt(n2) {
+function Ut(n2) {
 let t2 = n2.svg, e2 = t2.querySelector("g.zoom");
 if (!e2) return;
-let i2 = e2.getBBox(), r2 = Jt(n2);
+let i2 = e2.getBBox(), r2 = Bt(n2);
 if (!t2.parentElement) return;
 let c2 = Math.max(t2.parentElement.clientWidth / r2, i2.x + i2.width + 20), a2 = Math.max(t2.parentElement.clientHeight / r2, i2.y + i2.height + 20);
 t2.setAttribute("width", String(c2 * r2)), t2.setAttribute("height", String(a2 * r2));
 }
-function Ut(n2, t2, e2) {
-let i2 = t2 < At ? Math.min(At, e2, Ht(n2).scale) : At;
+function Ht(n2, t2, e2) {
+let i2 = t2 < It ? Math.min(It, e2, qt(n2).scale) : It;
 return Math.min(5, Math.max(i2, t2));
 }
-function Ht(n2) {
+function qt(n2) {
 let t2 = n2.calculateContentBounds(), e2 = n2.svg.parentElement?.clientWidth || 800, i2 = n2.svg.parentElement?.clientHeight || 600, r2 = Math.min(40, e2 / 4, i2 / 4);
 return { bounds: t2, width: e2, height: i2, padding: r2, scale: Math.min((e2 - 2 * r2) / t2.width, (i2 - 2 * r2) / t2.height) };
 }
-var qt = (n2, t2) => {
+var zt = (n2, t2) => {
 t2 == "Dashed" ? n2.setAttribute("stroke-dasharray", "4") : t2 == "Dotted" && n2.setAttribute("stroke-dasharray", "2");
-}, zt = /* @__PURE__ */ new Map();
-function Kt(n2) {
-if (n2.sequence) return;
-let t2 = Jt(n2), e2 = Ft(n2), i2 = { zoom: t2, transform: { x: e2.x, y: e2.y } };
-zt.set(n2.id, i2);
-}
+}, Kt = /* @__PURE__ */ new Map();
 function Xt(n2) {
-zt.delete(n2.id);
+if (n2.sequence) return;
+let t2 = Bt(n2), e2 = Gt(n2), i2 = { zoom: t2, transform: { x: e2.x, y: e2.y } };
+Kt.set(n2.id, i2);
 }
-function Wt(n2, t2) {
+function Wt(n2) {
+Kt.delete(n2.id);
+}
+function Vt(n2, t2) {
 return function(n3, t3) {
 let e2 = /* @__PURE__ */ new Map();
 for (let i3 of n3) {
@@ -89628,19 +89628,27 @@ i2.set(t4.id, { x: (c2.x + a2.x) / 2 + u2.x * r3, y: (c2.y + a2.y) / 2 + u2.y * 
 return i2;
 }(n2.edges.map((n3) => ({ id: n3.id, from: n3.from.id, to: n3.to.id })), t2);
 }
-var Vt = { TopBottom: "DOWN", BottomTop: "UP", LeftRight: "RIGHT", RightLeft: "LEFT" };
-function Qt(n2, t2) {
+var Qt = { TopBottom: "DOWN", BottomTop: "UP", LeftRight: "RIGHT", RightLeft: "LEFT" };
+function Yt(n2, t2, e2 = w) {
+let i2 = {}, { background: r2, color: c2 } = e2;
+for (let e3 of t2) {
+let t3 = n2.views.styles?.elements?.find((n3) => n3.tag === e3);
+t3 && (Object.assign(i2, t3), (t3.background || t3.color) && (r2 = t3.background || r2, c2 = t3.color || c2, i2.background = ne(e3, "bg", r2), i2.color = ne(e3, "color", c2)), t3.stroke && (i2.stroke = ne(e3, "stroke", t3.stroke)));
+}
+return i2;
+}
+function Zt(n2, t2) {
 let e2 = {};
 for (let i2 of t2) {
-let t3 = n2.views.styles?.elements?.find((n3) => n3.tag === i2);
-t3 && (Object.assign(e2, t3), t3.background && (e2.background = Yt(i2, "bg", t3.background)), t3.stroke && (e2.stroke = Yt(i2, "stroke", t3.stroke)), t3.color && (e2.color = Yt(i2, "color", t3.color)));
+let t3 = n2.views.styles?.relationships?.find((n3) => n3.tag === i2);
+t3 && (Object.assign(e2, t3), t3.color && i2 && (e2.color = ne("rel-".concat(i2), "color", t3.color)));
 }
 return e2;
 }
-function Yt(n2, t2, e2) {
+function ne(n2, t2, e2) {
 return n2 ? "var(--mdl-".concat(n2.toLowerCase().replace(/[^a-z0-9-]/g, "-"), "-").concat(t2, ", ").concat(e2, ")") : e2;
 }
-var Zt = (n2, t2, e2, i2, r2 = "") => {
+var te = (n2, t2, e2, i2, r2 = "") => {
 let c2 = /* @__PURE__ */ new Map(), a2 = /* @__PURE__ */ new Map(), o3 = (n3) => {
 Array.isArray(n3.relationships) && n3.relationships.forEach((n4) => {
 a2.set(n4.id, n4);
@@ -89676,7 +89684,7 @@ if (n4.key == t3) return e3 = n4, i3 = r3, !0;
 if (!u2) return null;
 let h3 = i2 === "sequence";
 if (h3 && s16 !== "dynamicViews") throw new Error('Sequence presentation requires a dynamic view. "'.concat(e2, '" is not dynamic.'));
-let f2 = new xt(u2.key, u2.title || u2.key, i2 !== void 0), l2 = h3 ? [] : void 0, b3 = /* @__PURE__ */ new Set();
+let f2 = new Ot(u2.key, u2.title || u2.key, i2 !== void 0), l2 = h3 ? [] : void 0, b3 = /* @__PURE__ */ new Set();
 if (h3) {
 for (let n3 of u2.relationships ?? []) {
 if (!n3.order) continue;
@@ -89693,7 +89701,7 @@ if (b3.size === 0) throw new Error('Dynamic view "'.concat(e2, '" has no ordered
 let d2 = u2.automaticLayout;
 if (d2) {
 let { rankDirection: t3, rankSeparation: e3, nodeSeparation: i3, edgeSeparation: r3 } = d2, c3 = n2.layoutSpacingOverrides?.[u2.key];
-f2.layoutOptions = { direction: t3 ? Vt[t3] : void 0, layerSpacing: c3?.rank ? e3 : f2.layoutOptions.layerSpacing, nodeSpacing: c3?.node ? i3 : f2.layoutOptions.nodeSpacing, edgeSpacing: c3?.edge ? r3 : f2.layoutOptions.edgeSpacing };
+f2.layoutOptions = { direction: t3 ? Qt[t3] : void 0, layerSpacing: c3?.rank ? e3 : f2.layoutOptions.layerSpacing, nodeSpacing: c3?.node ? i3 : f2.layoutOptions.nodeSpacing, edgeSpacing: c3?.edge ? r3 : f2.layoutOptions.edgeSpacing };
 }
 let w2 = { name: f2.name, description: u2.description, version: n2.version, elements: [] };
 f2.metadata = w2;
@@ -89713,7 +89721,6 @@ else if (s16 == "systemLandscapeViews") {
 let t3 = { id: "__enterprise__", ...n2.model.enterprise };
 c2.set(t3.id, t3), n2.model.people && n2.model.people.filter((n3) => n3.location != "External").forEach((n3) => n3.parent = t3), n2.model.softwareSystems && n2.model.softwareSystems.filter((n3) => n3.location != "External").forEach((n3) => n3.parent = t3), p2[t3.id] = !0;
 }
-let m2 = n2.views.styles;
 g2.forEach((t3) => {
 if (p2[t3.id]) return;
 let e3 = c2.get(t3.id), i3 = e3 ? function(n3, t4) {
@@ -89721,7 +89728,7 @@ return n3.views.containerViews?.find((n4) => n4.softwareSystemId == t4)?.key;
 }(n2, e3.id) : void 0, a3 = "", o4 = {};
 if (e3) {
 let t4 = e3.tags.split(",");
-a3 = t4[t4.length - 1], e3.technology && (a3 += ": " + e3.technology), o4 = Qt(n2, t4);
+a3 = t4[t4.length - 1], e3.technology && (a3 += ": " + e3.technology), o4 = Yt(n2, t4);
 }
 f2.addNode(t3.id, e3 && e3.name || t3.id, a3, e3 && e3.description ? e3.description : "", o4, function(n3, t4, e4) {
 if (t4) {
@@ -89731,62 +89738,59 @@ return { href: "?id=".concat(n4), exportHref: "".concat(e4).concat(n4, ".svg") }
 if (n3?.url) return { href: n3.url, exportHref: n3.url };
 }(e3, i3, r2)), e3 && w2.elements.push({ id: e3.id, tags: e3.tags, location: e3.location, properties: e3.properties, elementViewKey: i3, technology: e3.technology, url: e3.url });
 });
-let v3 = [];
+let m2 = [];
 if (Array.isArray(u2.relationships)) {
-let n3 = /* @__PURE__ */ new Map(), t3 = /* @__PURE__ */ new Map();
-if (s16 === "dynamicViews") for (let { id: t4 } of u2.relationships) n3.set(t4, (n3.get(t4) ?? 0) + 1);
-u2.relationships.forEach((e3) => {
-if (h3 && !e3.order) return;
-let i3 = a2.get(e3.id);
-if (!i3) return;
-if (!f2.nodesMap.has(i3.sourceId)) {
-if (c2.has(i3.sourceId)) {
-let n4 = c2.get(i3.sourceId);
-console.warn("Element not found in this view: ", n4.id, n4.name);
-} else console.warn("Element not found: ", i3.sourceId);
+let t3 = /* @__PURE__ */ new Map(), e3 = /* @__PURE__ */ new Map();
+if (s16 === "dynamicViews") for (let { id: n3 } of u2.relationships) t3.set(n3, (t3.get(n3) ?? 0) + 1);
+u2.relationships.forEach((i3) => {
+if (h3 && !i3.order) return;
+let r3 = a2.get(i3.id);
+if (!r3) return;
+if (!f2.nodesMap.has(r3.sourceId)) {
+if (c2.has(r3.sourceId)) {
+let n3 = c2.get(r3.sourceId);
+console.warn("Element not found in this view: ", n3.id, n3.name);
+} else console.warn("Element not found: ", r3.sourceId);
 return;
 }
-if (!f2.nodesMap.has(i3.destinationId)) {
-if (c2.has(i3.destinationId)) {
-let n4 = c2.get(i3.destinationId);
-console.warn("Element not found in this view: ", n4.id, n4.name);
-} else console.warn("Element not found: ", i3.destinationId);
+if (!f2.nodesMap.has(r3.destinationId)) {
+if (c2.has(r3.destinationId)) {
+let n3 = c2.get(r3.destinationId);
+console.warn("Element not found in this view: ", n3.id, n3.name);
+} else console.warn("Element not found: ", r3.destinationId);
 return;
 }
-let r3 = {};
-i3.tags.split(",").forEach((n4) => {
-let t4 = m2?.relationships?.find((t5) => t5.tag === n4);
-t4 && (Object.assign(r3, t4), t4.color && n4 && (r3.color = Yt("rel-".concat(n4), "color", t4.color)));
-}), e3.routing && (r3.routing = e3.routing);
-let o4 = i3.description;
-s16 === "dynamicViews" && (o4 = e3.description || o4, e3.order && (o4 = o4 ? "".concat(e3.order, ". ").concat(o4) : e3.order));
-let u3 = i3.technology ? "".concat(o4, "\n[").concat(i3.technology, "]") : o4, b4 = ne(i3.id, i3), d3 = b4;
-if (n3.get(i3.id) > 1) {
-let n4 = e3.order ?? "", r4 = JSON.stringify([i3.id, n4]), c3 = (t3.get(r4) ?? 0) + 1;
-t3.set(r4, c3), d3 = function(n5, t4, e4) {
-let i4 = "".concat(encodeURIComponent(t4), ":").concat(e4), r5 = (n6) => "step:".concat(encodeURIComponent(n6), ":").concat(i4);
-return { id: r5(n5.id), key: n5.key && r5(n5.key), legacyIds: n5.legacyIds?.map(r5), relationship: n5 };
-}(b4, n4, c3);
+let o4 = Zt(n2, r3.tags.split(","));
+i3.routing && (o4.routing = i3.routing);
+let u3 = r3.description;
+s16 === "dynamicViews" && (u3 = i3.description || u3, i3.order && (u3 = u3 ? "".concat(i3.order, ". ").concat(u3) : i3.order));
+let b4 = r3.technology ? "".concat(u3, "\n[").concat(r3.technology, "]") : u3, d3 = ee(r3.id, r3), w3 = d3;
+if (t3.get(r3.id) > 1) {
+let n3 = i3.order ?? "", t4 = JSON.stringify([r3.id, n3]), c3 = (e3.get(t4) ?? 0) + 1;
+e3.set(t4, c3), w3 = function(n4, t5, e4) {
+let i4 = "".concat(encodeURIComponent(t5), ":").concat(e4), r4 = (n5) => "step:".concat(encodeURIComponent(n5), ":").concat(i4);
+return { id: r4(n4.id), key: n4.key && r4(n4.key), legacyIds: n4.legacyIds?.map(r4), relationship: n4 };
+}(d3, n3, c3);
 }
-v3.push(d3);
-let w3 = f2.addEdge(d3.id, i3.sourceId, i3.destinationId, u3, h3 ? void 0 : e3.vertices, r3);
-l2 && l2.push({ kind: "link", edge: w3, order: e3.order, text: [e3.description || i3.description, i3.technology && "[".concat(i3.technology, "]")].filter(Boolean).join(" "), asynchronous: i3.interactionStyle === "Asynchronous", response: e3.response === !0 });
+m2.push(w3);
+let g3 = f2.addEdge(w3.id, r3.sourceId, r3.destinationId, b4, h3 ? void 0 : i3.vertices, o4);
+l2 && l2.push({ kind: "link", edge: g3, order: i3.order, text: [i3.description || r3.description, r3.technology && "[".concat(r3.technology, "]")].filter(Boolean).join(" "), asynchronous: r3.interactionStyle === "Asynchronous", response: i3.response === !0 });
 });
 }
-let y2 = (n3) => {
+let v3 = (n3) => {
 let t3 = 0;
 for (let e3 = n3.parent; e3; e3 = e3.parent) t3++;
 return t3;
 };
-if (Object.keys(p2).map((n3) => c2.get(n3)).sort((n3, t3) => y2(n3) > y2(t3) ? -1 : 1).forEach((t3) => {
+if (Object.keys(p2).map((n3) => c2.get(n3)).sort((n3, t3) => v3(n3) > v3(t3) ? -1 : 1).forEach((t3) => {
 let e3 = {};
 if (s16 == "deploymentViews") {
 let i4 = c2.get(t3.id);
-e3 = Qt(n2, i4.tags.split(","));
+e3 = Yt(n2, i4.tags.split(","), { background: "none", color: k.fill });
 }
 let i3 = u2.elements.map((n3) => c2.get(n3.id)).filter((n3) => !(!n3 || n3.parent !== t3 || s16 === "systemLandscapeViews" && t3.id === "__enterprise__" && n3.location === "External")).map((n3) => n3.id);
 i3.length > 0 && f2.addGroup(t3.id, t3.name, i3, e3);
-}), f2.identities = { nodes: f2.nodes().map((n3) => ne(n3.id, c2.get(n3.id))), edges: v3 }, l2) {
+}), f2.identities = { nodes: f2.nodes().map((n3) => ee(n3.id, c2.get(n3.id))), edges: m2 }, l2) {
 let n3 = /* @__PURE__ */ new Map();
 for (let { elementId: t3, order: e3, text: i3 } of u2.notes ?? []) {
 let r3 = c2.get(t3), a3 = "".concat(encodeURIComponent(r3.key || t3), ":").concat(encodeURIComponent(e3)), o4 = (n3.get(a3) ?? 0) + 1;
@@ -89796,47 +89800,47 @@ return f2.sequence = function(n4) {
 return n4.map((n5) => {
 return { step: n5, order: (t3 = n5.order, /^\d+(\.\d+)*$/.test(t3) ? t3.split(".").map(BigInt) : void 0) };
 var t3;
-}).sort(tt).map(({ step: n5 }) => n5);
-}(l2), f2.edges = f2.sequence.flatMap((n4) => n4.kind === "link" ? [n4.edge] : []), f2.nodesMap = new Map(f2.sequence.flatMap(zn).map((n4) => [n4.id, n4])), f2;
+}).sort(et).map(({ step: n5 }) => n5);
+}(l2), f2.edges = f2.sequence.flatMap((n4) => n4.kind === "link" ? [n4.edge] : []), f2.nodesMap = new Map(f2.sequence.flatMap(Kn).map((n4) => [n4.id, n4])), f2;
 }
-let k2 = vt(t2, f2.id);
-if (k2) {
-let n3 = Et(k2, f2.identities);
+let y2 = yt(t2, f2.id);
+if (y2) {
+let n3 = Mt(y2, f2.identities);
 f2.init({ ...n3.layout, ...n3.unmatched });
 } else f2.init();
 return f2;
 };
-function ne(n2, t2) {
+function ee(n2, t2) {
 return { id: n2, key: t2?.key, legacyIds: t2?.legacyIds };
 }
-var te = { added: "+ Added", changed: "~ Changed", removed: "\u2212 Removed" }, ee = Object.keys(te).map((n2) => "mdl-diff-".concat(n2)), ie = "mdl-overlays";
-function re(n2, t2) {
-let e2 = le(n2);
-de(e2, "g.mdl-badge");
+var ie = { added: "+ Added", changed: "~ Changed", removed: "\u2212 Removed" }, re = Object.keys(ie).map((n2) => "mdl-diff-".concat(n2)), ce = "mdl-overlays";
+function ae(n2, t2) {
+let e2 = de(n2);
+ge(e2, "g.mdl-badge");
 for (let i2 of n2.nodes()) {
 let n3 = t2.get(i2.id);
 if (!n3) continue;
-let r2 = be(n3.label, i2.id, "right", "mdl-badge", "mdl-tone-".concat(n3.tone));
+let r2 = we(n3.label, i2.id, "right", "mdl-badge", "mdl-tone-".concat(n3.tone));
 if (n3.detail) {
-let t3 = x.element("title");
+let t3 = O.element("title");
 t3.textContent = n3.detail, r2.append(t3);
 }
 e2.append(r2);
 }
-ae(n2);
+ue(n2);
 }
-function ce(n2, t2) {
-let e2 = le(n2);
-de(e2, "g.mdl-diff-mark");
+function oe(n2, t2) {
+let e2 = de(n2);
+ge(e2, "g.mdl-diff-mark");
 for (let i2 of n2.nodes()) {
-i2.ref.classList.remove(...ee);
+i2.ref.classList.remove(...re);
 let n3 = t2.get(i2.id);
-n3 && (i2.ref.classList.add("mdl-diff-".concat(n3)), e2.append(be(te[n3], i2.id, "left", "mdl-diff-mark", "mdl-diff-mark-".concat(n3))));
+n3 && (i2.ref.classList.add("mdl-diff-".concat(n3)), e2.append(we(ie[n3], i2.id, "left", "mdl-diff-mark", "mdl-diff-mark-".concat(n3))));
 }
-ae(n2);
+ue(n2);
 }
-function ae(n2) {
-let t2 = n2.svg.querySelector("g.".concat(ie));
+function ue(n2) {
+let t2 = n2.svg.querySelector("g.".concat(ce));
 if (t2) for (let e2 of t2.querySelectorAll("g[data-node]")) {
 let t3 = n2.nodesMap.get(e2.dataset.node);
 if (!t3) {
@@ -89847,62 +89851,62 @@ let i2 = t3.width / 2 - Number(e2.dataset.width) / 2 - 8, r2 = t3.x + (e2.datase
 e2.setAttribute("transform", "translate(".concat(r2, ", ").concat(t3.y - t3.height / 2, ")"));
 }
 }
-function oe(n2, t2, e2 = !1) {
+function se(n2, t2, e2 = !1) {
 n2.svg.classList.toggle("mdl-dim-unhighlighted", e2 && t2.size > 0);
 for (let e3 of n2.nodes()) e3.ref.classList.toggle("mdl-highlighted", t2.has(e3.id));
 }
-function ue(n2, t2) {
-let e2 = n2.svg.hasAttribute(Jn);
+function he(n2, t2) {
+let e2 = n2.svg.hasAttribute(Bn);
 for (let i2 of n2.nodes()) if (!!i2.selected != (i2.id === t2) && n2.setNodeSelected(i2, i2.id === t2), e2) {
-let n3 = !!i2.selected || i2.ref.classList.contains("mdl-highlighted") || ee.some((n4) => i2.ref.classList.contains(n4));
-fe(i2.ref.querySelector(".nodeBorder"), n3);
+let n3 = !!i2.selected || i2.ref.classList.contains("mdl-highlighted") || re.some((n4) => i2.ref.classList.contains(n4));
+be(i2.ref.querySelector(".nodeBorder"), n3);
 }
 }
-function se(n2, t2) {
+function fe(n2, t2) {
 for (let e2 of n2.nodes()) e2.ref.classList.toggle("mdl-proposed", t2.has(e2.id));
 }
-function he(n2, t2) {
-let e2 = n2.svg.hasAttribute(Jn), i2 = (n3, i3, r2) => {
+function le(n2, t2) {
+let e2 = n2.svg.hasAttribute(Bn), i2 = (n3, i3, r2) => {
 let c2 = n3.classList, a2 = t2.highlighted.has(i3), o3 = t2.selected?.has(i3) ?? !1;
 c2.toggle("mdl-proposed", t2.proposed.has(i3)), c2.toggle("mdl-highlighted", a2), c2.toggle("mdl-selected", o3);
 let u2 = t2.marks.get(i3);
-if (c2.remove(...ee), de(n3, "title.mdl-diff-title"), u2) {
+if (c2.remove(...re), ge(n3, "title.mdl-diff-title"), u2) {
 c2.add("mdl-diff-".concat(u2));
-let t3 = x.element("title", {}, "mdl-diff-title");
-t3.textContent = te[u2], n3.append(t3);
+let t3 = O.element("title", {}, "mdl-diff-title");
+t3.textContent = ie[u2], n3.append(t3);
 }
-e2 && fe(n3.querySelector(r2), !!u2 || a2 || o3);
+e2 && be(n3.querySelector(r2), !!u2 || a2 || o3);
 };
 for (let t3 of n2.edges) i2(t3.ref, t3.id, "path.edge");
 for (let t3 of n2.sequence ?? []) t3.kind === "note" && i2(t3.ref, t3.id, "rect.sequence-note-border");
 }
-function fe(n2, t2) {
-let e2 = n2.nextElementSibling, i2 = e2?.classList.contains(Fn) ? e2 : null;
-if (n2.classList.toggle(Bn, t2), !t2) return void i2?.remove();
+function be(n2, t2) {
+let e2 = n2.nextElementSibling, i2 = e2?.classList.contains(Gn) ? e2 : null;
+if (n2.classList.toggle(Fn, t2), !t2) return void i2?.remove();
 if (i2) return;
 let r2 = n2.cloneNode(!1);
-r2.setAttribute("class", Fn), r2.setAttribute("aria-hidden", "true"), r2.removeAttribute("id"), r2.removeAttribute("marker-end"), n2.after(r2);
+r2.setAttribute("class", Gn), r2.setAttribute("aria-hidden", "true"), r2.removeAttribute("id"), r2.removeAttribute("marker-end"), n2.after(r2);
 }
-function le(n2) {
-let t2 = n2.svg.querySelector("g.zoom"), e2 = t2.querySelector(":scope > g.".concat(ie));
-return e2 || (e2 = x.element("g", {}, ie), t2.append(e2)), e2;
+function de(n2) {
+let t2 = n2.svg.querySelector("g.zoom"), e2 = t2.querySelector(":scope > g.".concat(ce));
+return e2 || (e2 = O.element("g", {}, ce), t2.append(e2)), e2;
 }
-function be(n2, t2, e2, ...i2) {
-let r2 = x.element("g");
+function we(n2, t2, e2, ...i2) {
+let r2 = O.element("g");
 r2.classList.add(...i2);
-let c2 = x.element("text", { "font-size": "14", "font-weight": "600", "dominant-baseline": "central", "text-anchor": "middle" });
+let c2 = O.element("text", { "font-size": "14", "font-weight": "600", "dominant-baseline": "central", "text-anchor": "middle" });
 c2.textContent = n2;
-let a2 = x.element("svg", { width: "0", height: "0" });
+let a2 = O.element("svg", { width: "0", height: "0" });
 a2.append(c2), document.body.append(a2);
 let o3 = Math.ceil(c2.getBBox().width) + 20;
 a2.remove();
-let u2 = x.element("rect", { x: String(-o3 / 2), y: String(-13), width: String(o3), height: String(26), rx: String(13) });
+let u2 = O.element("rect", { x: String(-o3 / 2), y: String(-13), width: String(o3), height: String(26), rx: String(13) });
 return r2.append(u2, c2), r2.dataset.node = t2, r2.dataset.side = e2, r2.dataset.width = String(o3), r2;
 }
-function de(n2, t2) {
+function ge(n2, t2) {
 n2.querySelectorAll(t2).forEach((n3) => n3.remove());
 }
-var we = 1.2, ge = "mdl-viewer-styles", pe = "var(--mdl-accent, #2563eb)", me = "var(--mdl-success, #15803d)", ve = "var(--mdl-warning, #b45309)", ye = "var(--mdl-danger, #b91c1c)", ke = "var(--mdl-selection, #7e22ce)", Ee = "var(--mdl-surface, #ffffff)", Me = "var(--mdl-text, #0f172a)", Se = "\n.mdl-viewer {\n	position: relative;\n	/* The menu and the zoom buttons stack within the viewer, under what the\n	   page draws over it. */\n	isolation: isolate;\n	width: 100%;\n	height: 100%;\n	overflow: hidden;\n\n	".concat(b.A, "\n\n	&:focus-visible { outline: 2px solid ").concat(pe, "; outline-offset: -2px; }\n	& > svg { position: absolute; inset: 0; user-select: none; }\n\n	.mdl-overlays { cursor: default; }\n	.mdl-badge rect, .mdl-diff-mark rect { stroke: ").concat(Ee, "; stroke-width: 2; }\n	/* A page that darkens the surface lightens the tones: the text of a pill\n	   takes the surface color to stay in contrast with them. */\n	.mdl-badge text, .mdl-diff-mark text { fill: ").concat(Ee, "; pointer-events: none; }\n	.mdl-tone-neutral rect { fill: var(--mdl-neutral, #475569); }\n	.mdl-tone-accent rect { fill: ").concat(pe, "; }\n	.mdl-tone-success rect { fill: ").concat(me, "; }\n	.mdl-tone-warning rect { fill: ").concat(ve, "; }\n	.mdl-tone-danger rect { fill: ").concat(ye, "; }\n	.mdl-diff-mark-added rect { fill: ").concat(me, "; }\n	.mdl-diff-mark-changed rect { fill: ").concat(ve, "; }\n	.mdl-diff-mark-removed rect { fill: ").concat(ye, "; }\n\n	.node.mdl-diff-added .nodeBorder { stroke: ").concat(me, "; stroke-width: 4; }\n	.node.mdl-diff-changed .nodeBorder { stroke: ").concat(ve, "; stroke-width: 4; stroke-dasharray: 12 4; }\n	.node.mdl-diff-removed .nodeBorder { stroke: ").concat(ye, "; stroke-width: 4; stroke-dasharray: 3 5; }\n	.node.mdl-diff-removed { opacity: 0.6; }\n	.edge.mdl-diff-added path.edge { stroke: ").concat(me, "; stroke-width: 4; }\n	.edge.mdl-diff-changed path.edge { stroke: ").concat(ve, "; stroke-width: 4; stroke-dasharray: 12 4; }\n	.edge.mdl-diff-removed path.edge { stroke: ").concat(ye, "; stroke-width: 3; stroke-dasharray: 3 5; }\n\n	.node.mdl-highlighted .nodeBorder { stroke: ").concat(pe, "; stroke-width: 6; }\n	.edge.mdl-highlighted path.edge { stroke: ").concat(pe, "; stroke-width: 5; }\n\n	.node.mdl-proposed { opacity: 0.6; }\n	.node.mdl-proposed .nodeBorder { stroke-dasharray: 10 6; }\n	.edge.mdl-proposed { opacity: 0.6; }\n	.edge.mdl-proposed path.edge { stroke-dasharray: 10 6; }\n\n	.node.selected .nodeBorder { stroke: ").concat(ke, "; stroke-width: 5; }\n	.edge.selected path, .edge.selected > rect { stroke: ").concat(ke, "; }\n	.edge.mdl-selected path.edge { stroke: ").concat(ke, "; stroke-width: 5; }\n\n	.sequence-note.mdl-diff-added .sequence-note-border { stroke: ").concat(me, "; stroke-width: 4; }\n	.sequence-note.mdl-diff-changed .sequence-note-border {\n		stroke: ").concat(ve, "; stroke-width: 4; stroke-dasharray: 12 4;\n	}\n	.sequence-note.mdl-diff-removed .sequence-note-border {\n		stroke: ").concat(ye, "; stroke-width: 3; stroke-dasharray: 3 5;\n	}\n	.sequence-note.mdl-highlighted .sequence-note-border { stroke: ").concat(pe, "; stroke-width: 5; }\n	.sequence-note.mdl-selected .sequence-note-border { stroke: ").concat(ke, "; stroke-width: 5; }\n\n	/* The host opts in to this paint. The original strokes above still size\n	   arrowheads and handle pointer input. */\n	svg[").concat(Jn, "] {\n		.").concat(Bn, " { stroke-opacity: 0; }\n		.").concat(Fn, " {\n			fill: none;\n			pointer-events: none;\n			--mdl-outline-floor: var(--mdl-stroke-floor);\n			stroke-width: max(var(--mdl-outline-width), var(--mdl-outline-floor));\n		}\n		.mdl-diff-added .").concat(Fn, " {\n			stroke: ").concat(me, ";\n			--mdl-outline-width: 4px;\n		}\n		.mdl-diff-changed .").concat(Fn, " {\n			stroke: ").concat(ve, ";\n			--mdl-outline-width: 4px;\n			stroke-dasharray: max(12px, calc(var(--mdl-outline-floor) * 3))\n				max(4px, calc(var(--mdl-outline-floor) * 1.5));\n		}\n		.mdl-diff-removed .").concat(Fn, " {\n			stroke: ").concat(ye, ";\n			--mdl-outline-width: 4px;\n			stroke-dasharray: max(3px, var(--mdl-outline-floor))\n				max(5px, calc(var(--mdl-outline-floor) * 3));\n		}\n		:where(.edge, .sequence-note).mdl-diff-removed .").concat(Fn, " { --mdl-outline-width: 3px; }\n		.mdl-highlighted .").concat(Fn, " {\n			stroke: ").concat(pe, ";\n			--mdl-outline-width: 6px;\n			--mdl-outline-floor: calc(var(--mdl-stroke-floor) * 5 / 6);\n		}\n		:where(.edge, .sequence-note).mdl-highlighted .").concat(Fn, " { --mdl-outline-width: 5px; }\n		.mdl-proposed .").concat(Fn, " {\n			stroke-dasharray: max(10px, calc(var(--mdl-outline-floor) * 3))\n				max(6px, calc(var(--mdl-outline-floor) * 1.5));\n		}\n		.node.selected .").concat(Fn, ", :is(.edge, .sequence-note).mdl-selected .").concat(Fn, " {\n			stroke: ").concat(ke, ";\n			--mdl-outline-width: 5px;\n			--mdl-outline-floor: calc(var(--mdl-stroke-floor) * 5 / 3);\n			stroke-dasharray: none;\n		}\n	}\n\n	.mdl-dim-unhighlighted :is(g.node, g.edge, g.sequence-note):not(.mdl-highlighted, .selected, .mdl-selected, :hover) {\n		opacity: 0.35;\n	}\n\n	.mdl-error { margin: 0; padding: 16px; color: ").concat(ye, "; font: 14px/1.4 system-ui, sans-serif; }\n\n	.mdl-menu {\n		position: absolute;\n		z-index: 1;\n		margin: 0;\n		padding: 4px;\n		min-width: 180px;\n		list-style: none;\n		background: ").concat(Ee, ";\n		color: ").concat(Me, ";\n		border: 1px solid color-mix(in srgb, ").concat(Me, " 16%, transparent);\n		border-radius: 8px;\n		box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);\n		font: 14px/1.4 system-ui, sans-serif;\n	}\n	.mdl-menu button {\n		display: block;\n		width: 100%;\n		padding: 6px 10px;\n		border: 0;\n		border-radius: 4px;\n		background: none;\n		color: inherit;\n		font: inherit;\n		text-align: left;\n		cursor: pointer;\n	}\n	.mdl-menu button:hover:not(:disabled), .mdl-menu button:focus-visible {\n		background: color-mix(in srgb, ").concat(pe, " 12%, transparent);\n	}\n	.mdl-menu button:focus-visible { outline: 2px solid ").concat(pe, "; outline-offset: -2px; }\n	.mdl-menu button:disabled { opacity: 0.5; cursor: default; }\n\n	.mdl-zoom {\n		position: absolute;\n		right: 12px;\n		bottom: 12px;\n		z-index: 1;\n		display: flex;\n		flex-direction: column;\n		background: ").concat(Ee, ";\n		border: 1px solid color-mix(in srgb, ").concat(Me, " 16%, transparent);\n		border-radius: 8px;\n		box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);\n		overflow: hidden;\n	}\n	.mdl-zoom button {\n		position: relative;\n		width: 32px;\n		height: 32px;\n		margin: 0;\n		padding: 0;\n		border: 0;\n		background: none;\n		color: ").concat(Me, ";\n		cursor: pointer;\n	}\n	.mdl-zoom button + button { border-top: 1px solid color-mix(in srgb, ").concat(Me, " 16%, transparent); }\n	.mdl-zoom button:hover { background: color-mix(in srgb, ").concat(pe, " 12%, transparent); }\n	.mdl-zoom button:focus-visible { outline: 2px solid ").concat(pe, '; outline-offset: -2px; }\n	/* The icons are drawn with borders in the text color, so that they\n	   follow the page\'s colors and forced colors without loading anything. */\n	.mdl-zoom button::before, .mdl-zoom button::after {\n		content: "";\n		position: absolute;\n		inset: 0;\n		margin: auto;\n		box-sizing: border-box;\n	}\n	.mdl-zoom-in::before, .mdl-zoom-out::before { width: 12px; height: 2px; border-top: 2px solid; }\n	.mdl-zoom-in::after { width: 2px; height: 12px; border-left: 2px solid; }\n	/* Four corners: a square without the middle of its sides. */\n	.mdl-zoom-whole::before {\n		width: 14px;\n		height: 14px;\n		border: 2px solid;\n		clip-path: path(evenodd, "M0 0H14V14H0Z M5 0H9V14H5Z M0 5H14V9H0Z");\n	}\n}\n'), Te = (0, import_react14.forwardRef)(function(n2, r2) {
+var pe = 1.2, me = "mdl-viewer-styles", ve = "var(--mdl-accent, #2563eb)", ye = "var(--mdl-success, #15803d)", ke = "var(--mdl-warning, #b45309)", Ee = "var(--mdl-danger, #b91c1c)", Me = "var(--mdl-selection, #7e22ce)", Se = "var(--mdl-surface, #ffffff)", Te = "var(--mdl-text, #0f172a)", je = "\n.mdl-viewer {\n	position: relative;\n	/* The menu and the zoom buttons stack within the viewer, under what the\n	   page draws over it. */\n	isolation: isolate;\n	width: 100%;\n	height: 100%;\n	overflow: hidden;\n\n	".concat(b.A, "\n\n	&:focus-visible { outline: 2px solid ").concat(ve, "; outline-offset: -2px; }\n	& > svg { position: absolute; inset: 0; user-select: none; }\n\n	.mdl-overlays { cursor: default; }\n	.mdl-badge rect, .mdl-diff-mark rect { stroke: ").concat(Se, "; stroke-width: 2; }\n	/* A page that darkens the surface lightens the tones: the text of a pill\n	   takes the surface color to stay in contrast with them. */\n	.mdl-badge text, .mdl-diff-mark text { fill: ").concat(Se, "; pointer-events: none; }\n	.mdl-tone-neutral rect { fill: var(--mdl-neutral, #475569); }\n	.mdl-tone-accent rect { fill: ").concat(ve, "; }\n	.mdl-tone-success rect { fill: ").concat(ye, "; }\n	.mdl-tone-warning rect { fill: ").concat(ke, "; }\n	.mdl-tone-danger rect { fill: ").concat(Ee, "; }\n	.mdl-diff-mark-added rect { fill: ").concat(ye, "; }\n	.mdl-diff-mark-changed rect { fill: ").concat(ke, "; }\n	.mdl-diff-mark-removed rect { fill: ").concat(Ee, "; }\n\n	.node.mdl-diff-added .nodeBorder { stroke: ").concat(ye, "; stroke-width: 4; }\n	.node.mdl-diff-changed .nodeBorder { stroke: ").concat(ke, "; stroke-width: 4; stroke-dasharray: 12 4; }\n	.node.mdl-diff-removed .nodeBorder { stroke: ").concat(Ee, "; stroke-width: 4; stroke-dasharray: 3 5; }\n	.edge.mdl-diff-added path.edge { stroke: ").concat(ye, "; stroke-width: 4; }\n	.edge.mdl-diff-changed path.edge { stroke: ").concat(ke, "; stroke-width: 4; stroke-dasharray: 12 4; }\n	.edge.mdl-diff-removed path.edge { stroke: ").concat(Ee, "; stroke-width: 3; stroke-dasharray: 3 5; }\n\n	.node.mdl-highlighted .nodeBorder { stroke: ").concat(ve, "; stroke-width: 6; }\n	.edge.mdl-highlighted path.edge { stroke: ").concat(ve, "; stroke-width: 5; }\n\n	.node.mdl-proposed .nodeBorder { stroke-dasharray: 10 6; }\n	.edge.mdl-proposed path.edge { stroke-dasharray: 10 6; }\n\n	.node.selected .nodeBorder { stroke: ").concat(Me, "; stroke-width: 5; }\n	.edge.selected path, .edge.selected > rect { stroke: ").concat(Me, "; }\n	.edge.mdl-selected path.edge { stroke: ").concat(Me, "; stroke-width: 5; }\n\n	.sequence-note.mdl-diff-added .sequence-note-border { stroke: ").concat(ye, "; stroke-width: 4; }\n	.sequence-note.mdl-diff-changed .sequence-note-border {\n		stroke: ").concat(ke, "; stroke-width: 4; stroke-dasharray: 12 4;\n	}\n	.sequence-note.mdl-diff-removed .sequence-note-border {\n		stroke: ").concat(Ee, "; stroke-width: 3; stroke-dasharray: 3 5;\n	}\n	.sequence-note.mdl-highlighted .sequence-note-border { stroke: ").concat(ve, "; stroke-width: 5; }\n	.sequence-note.mdl-selected .sequence-note-border { stroke: ").concat(Me, "; stroke-width: 5; }\n\n	/* The host opts in to this paint. The original strokes above still size\n	   arrowheads and handle pointer input. */\n	svg[").concat(Bn, "] {\n		.").concat(Fn, " { stroke-opacity: 0; }\n		.").concat(Gn, " {\n			fill: none;\n			pointer-events: none;\n			--mdl-outline-floor: var(--mdl-stroke-floor);\n			stroke-width: max(var(--mdl-outline-width), var(--mdl-outline-floor));\n		}\n		.mdl-diff-added .").concat(Gn, " {\n			stroke: ").concat(ye, ";\n			--mdl-outline-width: 4px;\n		}\n		.mdl-diff-changed .").concat(Gn, " {\n			stroke: ").concat(ke, ";\n			--mdl-outline-width: 4px;\n			stroke-dasharray: max(12px, calc(var(--mdl-outline-floor) * 3))\n				max(4px, calc(var(--mdl-outline-floor) * 1.5));\n		}\n		.mdl-diff-removed .").concat(Gn, " {\n			stroke: ").concat(Ee, ";\n			--mdl-outline-width: 4px;\n			stroke-dasharray: max(3px, var(--mdl-outline-floor))\n				max(5px, calc(var(--mdl-outline-floor) * 3));\n		}\n		:where(.edge, .sequence-note).mdl-diff-removed .").concat(Gn, " { --mdl-outline-width: 3px; }\n		.mdl-highlighted .").concat(Gn, " {\n			stroke: ").concat(ve, ";\n			--mdl-outline-width: 6px;\n			--mdl-outline-floor: calc(var(--mdl-stroke-floor) * 5 / 6);\n		}\n		:where(.edge, .sequence-note).mdl-highlighted .").concat(Gn, " { --mdl-outline-width: 5px; }\n		.mdl-proposed .").concat(Gn, " {\n			stroke-dasharray: max(10px, calc(var(--mdl-outline-floor) * 3))\n				max(6px, calc(var(--mdl-outline-floor) * 1.5));\n		}\n		.node.selected .").concat(Gn, ", :is(.edge, .sequence-note).mdl-selected .").concat(Gn, " {\n			stroke: ").concat(Me, ";\n			--mdl-outline-width: 5px;\n			--mdl-outline-floor: calc(var(--mdl-stroke-floor) * 5 / 3);\n		}\n		/* Selection is drawn solid, except on a proposal: its dashes are\n		   what tell it from the model's own items. */\n		:is(.node.selected, :is(.edge, .sequence-note).mdl-selected):not(.mdl-proposed) .").concat(Gn, " {\n			stroke-dasharray: none;\n		}\n	}\n\n	.mdl-dim-unhighlighted :is(g.node, g.edge, g.sequence-note):not(.mdl-highlighted, .selected, .mdl-selected, :hover) {\n		opacity: 0.35;\n	}\n\n	.mdl-error { margin: 0; padding: 16px; color: ").concat(Ee, "; font: 14px/1.4 system-ui, sans-serif; }\n\n	.mdl-menu {\n		position: absolute;\n		z-index: 1;\n		margin: 0;\n		padding: 4px;\n		min-width: 180px;\n		list-style: none;\n		background: ").concat(Se, ";\n		color: ").concat(Te, ";\n		border: 1px solid color-mix(in srgb, ").concat(Te, " 16%, transparent);\n		border-radius: 8px;\n		box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);\n		font: 14px/1.4 system-ui, sans-serif;\n	}\n	.mdl-menu button {\n		display: block;\n		width: 100%;\n		padding: 6px 10px;\n		border: 0;\n		border-radius: 4px;\n		background: none;\n		color: inherit;\n		font: inherit;\n		text-align: left;\n		cursor: pointer;\n	}\n	.mdl-menu button:hover:not(:disabled), .mdl-menu button:focus-visible {\n		background: color-mix(in srgb, ").concat(ve, " 12%, transparent);\n	}\n	.mdl-menu button:focus-visible { outline: 2px solid ").concat(ve, "; outline-offset: -2px; }\n	.mdl-menu button:disabled { opacity: 0.5; cursor: default; }\n\n	.mdl-zoom {\n		position: absolute;\n		right: 12px;\n		bottom: 12px;\n		z-index: 1;\n		display: flex;\n		flex-direction: column;\n		background: ").concat(Se, ";\n		border: 1px solid color-mix(in srgb, ").concat(Te, " 16%, transparent);\n		border-radius: 8px;\n		box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);\n		overflow: hidden;\n	}\n	.mdl-zoom button {\n		position: relative;\n		width: 32px;\n		height: 32px;\n		margin: 0;\n		padding: 0;\n		border: 0;\n		background: none;\n		color: ").concat(Te, ";\n		cursor: pointer;\n	}\n	.mdl-zoom button + button { border-top: 1px solid color-mix(in srgb, ").concat(Te, " 16%, transparent); }\n	.mdl-zoom button:hover { background: color-mix(in srgb, ").concat(ve, " 12%, transparent); }\n	.mdl-zoom button:focus-visible { outline: 2px solid ").concat(ve, '; outline-offset: -2px; }\n	/* The icons are drawn with borders in the text color, so that they\n	   follow the page\'s colors and forced colors without loading anything. */\n	.mdl-zoom button::before, .mdl-zoom button::after {\n		content: "";\n		position: absolute;\n		inset: 0;\n		margin: auto;\n		box-sizing: border-box;\n	}\n	.mdl-zoom-in::before, .mdl-zoom-out::before { width: 12px; height: 2px; border-top: 2px solid; }\n	.mdl-zoom-in::after { width: 2px; height: 12px; border-left: 2px solid; }\n	/* Four corners: a square without the middle of its sides. */\n	.mdl-zoom-whole::before {\n		width: 14px;\n		height: 14px;\n		border: 2px solid;\n		clip-path: path(evenodd, "M0 0H14V14H0Z M5 0H9V14H5Z M0 5H14V9H0Z");\n	}\n}\n'), Ae = (0, import_react14.forwardRef)(function(n2, r2) {
 let { modelJson: h3, layoutJson: f2, viewKey: l2, badges: b3, diffMarks: d2, proposed: w2, highlightedKeys: g2, dimUnhighlighted: p2, selectedKey: m2, minimumTextSize: v3, minimumMarkedStrokeWidth: y2, nameOnly: k2, presentation: E2 } = n2, M3 = E2 === "sequence" ? "sequence" : k2 ? "name-only" : void 0, S3 = n2.icons !== !1, T2 = (0, import_react14.useRef)(null), j3 = (0, import_react14.useRef)(null), [A2, I2] = (0, import_react14.useState)(null), [x2, O2] = (0, import_react14.useState)(null), [P2, $3] = (0, import_react14.useState)(0), [C3, L3] = (0, import_react14.useState)(!1), N2 = (0, import_react14.useRef)(n2);
 N2.current = n2;
 let D3 = (0, import_react14.useRef)(m2 ?? null), R2 = (0, import_react14.useRef)(/* @__PURE__ */ new Map()), { layouts: _3, error: J3 } = (0, import_react14.useMemo)(() => function(n3) {
@@ -89917,38 +89921,38 @@ let e2 = (n4) => typeof n4 == "object" && n4 !== null && !Array.isArray(n4);
 if (!e2(t2)) return { layouts: {}, error: "The layout must be an object holding the layout of each view by view key." };
 for (let [n4, i2] of Object.entries(t2)) if (!e2(i2)) return { layouts: {}, error: 'The layout of view "'.concat(n4, '" must be an object holding the position of each node.') };
 return { layouts: t2 };
-}(M3 === "sequence" ? void 0 : f2), [f2, M3]), B3 = vt(_3, l2), F3 = J3 ?? (M3 === "name-only" && B3 !== void 0 ? 'Name-only view "'.concat(l2, '" uses automatic layout. Remove its saved layout or show the detailed view.') : void 0), G3 = (0, import_react14.useRef)({ viewKey: l2, presentation: M3, incoming: B3, layout: B3, revision: 0 });
+}(M3 === "sequence" ? void 0 : f2), [f2, M3]), B3 = yt(_3, l2), F3 = J3 ?? (M3 === "name-only" && B3 !== void 0 ? 'Name-only view "'.concat(l2, '" uses automatic layout. Remove its saved layout or show the detailed view.') : void 0), G3 = (0, import_react14.useRef)({ viewKey: l2, presentation: M3, incoming: B3, layout: B3, revision: 0 });
 if (G3.current.viewKey !== l2 || G3.current.presentation !== M3) G3.current = { viewKey: l2, presentation: M3, incoming: B3, layout: B3, revision: G3.current.revision + 1 };
 else if (G3.current.incoming !== B3) {
 G3.current.incoming = B3, G3.current.layout = B3;
 let n3 = j3.current;
 n3 && n3.viewKey === l2 && function(n4, t2) {
-return !(!n4 || t2.identities.nodes.length === 0) && Oe(Et(n4, t2.identities).layout) === Oe(De(t2));
+return !(!n4 || t2.identities.nodes.length === 0) && $e(Mt(n4, t2.identities).layout) === $e(_e(t2));
 }(B3, n3) || (G3.current.revision += 1);
 }
 let U3 = G3.current.revision, H3 = (0, import_react14.useMemo)(() => JSON.stringify(M3 === "sequence" ? null : w2 ?? null), [w2, M3]), q3 = (0, import_react14.useCallback)(() => {
 let n3 = j3.current;
-n3 && he(n3.graph, function(n4, t2, e2) {
-return { proposed: n4.proposedIDs, marks: Be(n4, t2.diffMarks), highlighted: new Set([...t2.highlightedKeys ?? []].flatMap((t3) => Je(n4, t3))), selected: e2 === null ? void 0 : new Set(Je(n4, e2)) };
+n3 && le(n3.graph, function(n4, t2, e2) {
+return { proposed: n4.proposedIDs, marks: Ge(n4, t2.diffMarks), highlighted: new Set([...t2.highlightedKeys ?? []].flatMap((t3) => Fe(n4, t3))), selected: e2 === null ? void 0 : new Set(Fe(n4, e2)) };
 }(n3, N2.current, D3.current));
 }, []), z4 = (0, import_react14.useCallback)(() => {
 let n3 = j3.current;
 if (!n3 || n3.graph.sequence || (function(n4) {
-let t3 = n4.graph, e3 = t3.exportLayout(), i2 = St(e3, n4.bent);
+let t3 = n4.graph, e3 = t3.exportLayout(), i2 = Tt(e3, n4.bent);
 if (i2.length === 0) return;
-let r3 = new Map(t3.nodes().map((n5) => [n5.id, { x: n5.x, y: n5.y }])), c2 = Wt(t3, r3), a2 = !1;
+let r3 = new Map(t3.nodes().map((n5) => [n5.id, { x: n5.x, y: n5.y }])), c2 = Vt(t3, r3), a2 = !1;
 for (let n5 of i2) {
 let t4 = c2.get(n5), [i3] = e3["e-" + n5];
 !t4 || i3.x === t4.x && i3.y === t4.y || (e3["e-" + n5] = [{ ...t4, auto: !0 }], a2 = !0);
 }
 a2 && t3.importLayout(e3, !0);
 }(n3), q3(), n3.graph.nameOnly || G3.current.presentation !== void 0)) return;
-let t2 = Ne(n3), e2 = JSON.stringify(t2);
+let t2 = Re(n3), e2 = JSON.stringify(t2);
 e2 !== n3.saved && (n3.saved = e2, G3.current.viewKey === n3.viewKey && (G3.current.layout = t2), N2.current.onSaveLayout?.(n3.viewKey, t2));
 }, [q3]), K3 = (0, import_react14.useCallback)((n3) => {
 D3.current = n3;
 let t2 = j3.current;
-t2 && N2.current.selectedKey === void 0 && (ue(t2.graph, n3 === null ? void 0 : t2.ids.get(n3)), q3()), N2.current.onSelect?.(n3);
+t2 && N2.current.selectedKey === void 0 && (he(t2.graph, n3 === null ? void 0 : t2.ids.get(n3)), q3()), N2.current.onSelect?.(n3);
 }, [q3]), X3 = (0, import_react14.useCallback)((n3, t2, e2) => {
 let i2 = N2.current.contextActions?.(n3) ?? [];
 return i2.length === 0 ? (O2(null), !1) : (O2({ x: t2, y: e2, actions: i2 }), !0);
@@ -89957,21 +89961,21 @@ return (0, import_react14.useEffect)(() => {
 let n3 = T2.current;
 if (!n3) return;
 if (function() {
-if (document.getElementById(ge)) return;
+if (document.getElementById(me)) return;
 let n4 = document.createElement("style");
-n4.id = ge, n4.textContent = Se, document.head.append(n4);
+n4.id = me, n4.textContent = je, document.head.append(n4);
 }(), F3) return I2(F3), void L3(!1);
 let t2 = new AbortController(), e2 = () => {
 }, i2 = JSON.stringify([l2, M3]);
 return async function(n4, t3, e3, i3, r3, c2, a2, o3) {
 a2 !== void 0 && await document.fonts.ready, o3.throwIfAborted();
-let u2 = Ie(t3, c2), s16 = Zt(u2, {}, e3, a2);
+let u2 = Oe(t3, c2), s16 = te(u2, {}, e3, a2);
 if (!s16) throw new Error('The model has no view with key "'.concat(e3, '".'));
 s16.confirmLeave = !1, s16.pageShortcuts = !1;
 for (let n5 of s16.nodes()) n5.link = void 0;
 let h4 = s16.identities, f3 = /* @__PURE__ */ new Map(), l3 = /* @__PURE__ */ new Map(), b4 = /* @__PURE__ */ new Map();
-for (let n5 of [...h4.nodes, ...h4.edges]) f3.set(kt(n5), n5.id), f3.has(n5.id) || f3.set(n5.id, n5.id), l3.set(n5.id, kt(n5));
-for (let n5 of h4.edges) if (n5.relationship) for (let t4 of /* @__PURE__ */ new Set([n5.relationship.id, kt(n5.relationship)])) {
+for (let n5 of [...h4.nodes, ...h4.edges]) f3.set(Et(n5), n5.id), f3.has(n5.id) || f3.set(n5.id, n5.id), l3.set(n5.id, Et(n5));
+for (let n5 of h4.edges) if (n5.relationship) for (let t4 of /* @__PURE__ */ new Set([n5.relationship.id, Et(n5.relationship)])) {
 let e4 = b4.get(t4) ?? [];
 e4.push(n5.id), b4.set(t4, e4);
 }
@@ -89984,19 +89988,19 @@ let c3 = /* @__PURE__ */ new Set(), a3 = [...n5.nodesMap.keys(), ...n5.edges.map
 for (; a3.some((n6) => n6.startsWith(o4)); ) o4 += "_";
 for (let a4 of e4?.elements ?? []) {
 if (i4.has(a4.key)) continue;
-let e5 = o4 + a4.key, u3 = a4.tags ?? [], s17 = [a4.kind ?? u3[u3.length - 1], a4.technology].filter(Boolean).join(": "), h5 = Qt(t4, ["Element", ...a4.kind ? [a4.kind] : [], ...u3]);
+let e5 = o4 + a4.key, u3 = a4.tags ?? [], s17 = [a4.kind ?? u3[u3.length - 1], a4.technology].filter(Boolean).join(": "), h5 = Yt(t4, ["Element", ...a4.kind ? [a4.kind] : [], ...u3]);
 n5.addNode(e5, a4.name, s17, a4.description ?? "", h5), (a4.parentKey === void 0 ? void 0 : n5.groupsMap.get(i4.get(a4.parentKey)))?.nodes.push(n5.nodesMap.get(e5)), i4.set(a4.key, e5), r4.set(e5, a4.key), c3.add(e5);
 }
-for (let t5 of e4?.relationships ?? []) {
-let e5 = i4.get(t5.sourceKey), a4 = i4.get(t5.destinationKey);
-if (i4.has(t5.key) || !n5.nodesMap.has(e5) || !n5.nodesMap.has(a4)) continue;
-let u3 = o4 + t5.key, s17 = t5.description ?? "", h5 = t5.technology ? "".concat(s17, "\n[").concat(t5.technology, "]") : s17;
-n5.addEdge(u3, e5, a4, h5, void 0, {}), i4.set(t5.key, u3), r4.set(u3, t5.key), c3.add(u3);
+for (let a4 of e4?.relationships ?? []) {
+let e5 = i4.get(a4.sourceKey), u3 = i4.get(a4.destinationKey);
+if (i4.has(a4.key) || !n5.nodesMap.has(e5) || !n5.nodesMap.has(u3)) continue;
+let s17 = o4 + a4.key, h5 = a4.description ?? "", f4 = a4.technology ? "".concat(h5, "\n[").concat(a4.technology, "]") : h5;
+n5.addEdge(s17, e5, u3, f4, void 0, Zt(t4, ["Relationship"])), i4.set(a4.key, s17), r4.set(s17, a4.key), c3.add(s17);
 }
 return c3;
 }(s16, u2, r3, f3, l3), w3 = function(n5, t4, e4 = n5.layoutOptions.direction ?? "DOWN") {
 if (n5.sequence || t4 === void 0) return;
-let i4 = Et(t4, n5.identities), r4 = new Set(n5.identities.nodes.map((n6) => n6.id).filter((n6) => !i4.missing.includes(n6)));
+let i4 = Mt(t4, n5.identities), r4 = new Set(n5.identities.nodes.map((n6) => n6.id).filter((n6) => !i4.missing.includes(n6)));
 if (r4.size === 0) return;
 let c3 = { ...i4.layout }, a3 = Array.from(r4, (t5) => {
 let e5 = n5.nodesMap.get(t5), r5 = i4.layout[t5];
@@ -90029,17 +90033,17 @@ r5.set(n8.id, h5 ? { x: g4, y: p4 } : { x: p4, y: g4 });
 return r5;
 }(a3, o4, e4, 80)) c3[n6] = t5;
 let u3 = /* @__PURE__ */ new Set(), s17 = new Map(n5.nodes().map((n6) => [n6.id, c3[n6.id]]));
-for (let [t5, e5] of Wt(n5, s17)) "e-" + t5 in c3 || "e-" + t5 + "-deleted" in c3 || (c3["e-" + t5] = [{ ...e5, auto: !0 }], u3.add(t5));
+for (let [t5, e5] of Vt(n5, s17)) "e-" + t5 in c3 || "e-" + t5 + "-deleted" in c3 || (c3["e-" + t5] = [{ ...e5, auto: !0 }], u3.add(t5));
 return n5.importLayout(c3), u3;
-}(s16, i3), g3 = w3 ?? /* @__PURE__ */ new Set(), p3 = $t(s16, () => {
-}, "pan", (n5, t4) => Ut(s16, n5 * we ** -t4, n5)), m3 = () => {
+}(s16, i3), g3 = w3 ?? /* @__PURE__ */ new Set(), p3 = Ct(s16, () => {
+}, "pan", (n5, t4) => Ht(s16, n5 * pe ** -t4, n5)), m3 = () => {
 p3.svg.__cursorInteractionCleanup?.(), p3.svg.remove();
 };
 o3.addEventListener("abort", m3, { once: !0 });
 try {
-n4.prepend(p3.svg), se(s16, d3), !s16.sequence && w3 === void 0 && s16.nodes().length > 0 && (await s16.autoLayout(), o3.throwIfAborted());
+n4.prepend(p3.svg), fe(s16, d3), !s16.sequence && w3 === void 0 && s16.nodes().length > 0 && (await s16.autoLayout(), o3.throwIfAborted());
 let t4 = { viewKey: e3, graph: s16, identities: h4, ids: f3, relationshipUses: b4, tokens: l3, proposedIDs: d3, bent: g3, saved: "" };
-return s16.nameOnly || (t4.saved = JSON.stringify(Ne(t4))), { drawing: t4, dispose: m3 };
+return s16.nameOnly || (t4.saved = JSON.stringify(Re(t4))), { drawing: t4, dispose: m3 };
 } catch (n5) {
 throw o3.aborted || m3(), n5;
 } finally {
@@ -90048,9 +90052,9 @@ o3.removeEventListener("abort", m3);
 }(n3, h3, l2, G3.current.layout, JSON.parse(H3) ?? void 0, S3, M3, t2.signal).then((n4) => {
 if (t2.signal.aborted) return void n4.dispose();
 let r3 = n4.drawing.graph, c2 = R2.current.get(i2);
-c2?.placement !== xe(r3) ? $e(n4.drawing, r3.sequence ? "whole" : "readable") : c2.fitted?.transform === c2.transform ? $e(n4.drawing, c2.fitted.fit) : (r3.svg.querySelector("g.zoom")?.setAttribute("transform", c2.transform), r3.resize()), Ce(n4.drawing, N2.current.minimumTextSize, N2.current.minimumMarkedStrokeWidth), j3.current = n4.drawing, e2 = () => {
-let t3 = Pe(r3);
-t3 && R2.current.set(i2, { placement: xe(r3), transform: t3, fitted: n4.drawing.fitted }), n4.drawing.stopViewportPresentation?.(), n4.dispose();
+c2?.placement !== Pe(r3) ? Le(n4.drawing, r3.sequence ? "whole" : "readable") : c2.fitted?.transform === c2.transform ? Le(n4.drawing, c2.fitted.fit) : (r3.svg.querySelector("g.zoom")?.setAttribute("transform", c2.transform), r3.resize()), Ne(n4.drawing, N2.current.minimumTextSize, N2.current.minimumMarkedStrokeWidth), j3.current = n4.drawing, e2 = () => {
+let t3 = Ce(r3);
+t3 && R2.current.set(i2, { placement: Pe(r3), transform: t3, fitted: n4.drawing.fitted }), n4.drawing.stopViewportPresentation?.(), n4.dispose();
 }, I2(null), L3(r3.nodes().length > 0), $3((n5) => n5 + 1);
 }, (n4) => {
 t2.signal.aborted || (j3.current = null, I2(n4 instanceof Error ? n4.message : String(n4)), L3(!1));
@@ -90058,16 +90062,16 @@ t2.signal.aborted || (j3.current = null, I2(n4 instanceof Error ? n4.message : S
 t2.abort(), j3.current = null, O2(null), e2();
 };
 }, [h3, l2, U3, H3, F3, S3, M3]), (0, import_react14.useEffect)(() => {
-j3.current && Ce(j3.current, v3, y2);
+j3.current && Ne(j3.current, v3, y2);
 }, [v3, y2]), (0, import_react14.useEffect)(() => {
 let n3 = j3.current;
-n3 && (se(n3.graph, n3.proposedIDs), re(n3.graph, Be(n3, b3)), ce(n3.graph, Be(n3, d2)), oe(n3.graph, new Set([...g2 ?? []].flatMap((t2) => Je(n3, t2))), p2), m2 !== void 0 && (D3.current = m2 === null ? null : n3.tokens.get(n3.ids.get(m2) ?? "") ?? m2), ue(n3.graph, D3.current === null ? void 0 : n3.ids.get(D3.current)), q3());
+n3 && (fe(n3.graph, n3.proposedIDs), ae(n3.graph, Ge(n3, b3)), oe(n3.graph, Ge(n3, d2)), se(n3.graph, new Set([...g2 ?? []].flatMap((t2) => Fe(n3, t2))), p2), m2 !== void 0 && (D3.current = m2 === null ? null : n3.tokens.get(n3.ids.get(m2) ?? "") ?? m2), he(n3.graph, D3.current === null ? void 0 : n3.ids.get(D3.current)), q3());
 }, [P2, b3, d2, g2, p2, m2, v3, y2, q3]), (0, import_react14.useEffect)(() => {
 let n3 = T2.current;
 if (!n3 || typeof ResizeObserver > "u") return;
 let t2 = { width: n3.clientWidth, height: n3.clientHeight }, e2 = new ResizeObserver(() => {
 let e3 = j3.current, i2 = { width: n3.clientWidth, height: n3.clientHeight };
-e3 && i2.width > 0 && i2.height > 0 && (t2.width === 0 || t2.height === 0 || Pe(e3.graph) === e3.fitted?.transform ? $e(e3, e3.fitted?.fit ?? "readable") : e3.graph.resize()), t2 = i2;
+e3 && i2.width > 0 && i2.height > 0 && (t2.width === 0 || t2.height === 0 || Ce(e3.graph) === e3.fitted?.transform ? Le(e3, e3.fitted?.fit ?? "readable") : e3.graph.resize()), t2 = i2;
 });
 return e2.observe(n3), () => e2.disconnect();
 }, []), (0, import_react14.useEffect)(() => {
@@ -90077,10 +90081,10 @@ let t2, e2 = !1, i2 = (i3) => {
 t2 = { x: i3.clientX, y: i3.clientY }, e2 = !0, i3.target instanceof Element && i3.target.closest("svg") && n3.focus({ preventScroll: !0 });
 }, r3 = (n4) => {
 if (n4.target instanceof Element && n4.target.closest(".mdl-menu, .mdl-zoom") || (O2(null), t2 && Math.hypot(n4.clientX - t2.x, n4.clientY - t2.y) > 4)) return;
-let e3 = _e(j3.current, n4.target);
+let e3 = Be(j3.current, n4.target);
 K3(e3 ? e3.key : null);
 }, c2 = (t3) => {
-let e3 = _e(j3.current, t3.target);
+let e3 = Be(j3.current, t3.target);
 if (!e3 || e3.kind === "note") return void O2(null);
 let i3 = n3.getBoundingClientRect();
 X3(e3, t3.clientX - i3.left, t3.clientY - i3.top) && (t3.preventDefault(), K3(e3.key));
@@ -90092,7 +90096,7 @@ case "ArrowRight":
 case "ArrowDown":
 case "ArrowLeft":
 case "ArrowUp": {
-let { graph: n4 } = e3, i4 = n4.sequence?.map(qn) ?? n4.edges.map((n5) => n5.id), r4 = [...n4.nodes().map((n5) => n5.id), ...i4].map((n5) => e3.tokens.get(n5));
+let { graph: n4 } = e3, i4 = n4.sequence?.map(zn) ?? n4.edges.map((n5) => n5.id), r4 = [...n4.nodes().map((n5) => n5.id), ...i4].map((n5) => e3.tokens.get(n5));
 if (r4.length === 0) return;
 let c3 = t3.key === "ArrowRight" || t3.key === "ArrowDown" ? 1 : -1, a3 = D3.current === null ? -1 : r4.indexOf(D3.current), o4 = a3 < 0 ? c3 > 0 ? 0 : r4.length - 1 : (a3 + c3 + r4.length) % r4.length;
 K3(r4[o4]);
@@ -90114,13 +90118,13 @@ K3(null);
 break;
 case "+":
 case "=":
-Le(e3, we);
+De(e3, pe);
 break;
 case "-":
-Le(e3, 1 / we);
+De(e3, 1 / pe);
 break;
 case "0":
-$e(e3, "whole");
+Le(e3, "whole");
 break;
 default:
 return;
@@ -90129,7 +90133,7 @@ t3.preventDefault();
 }
 }, o3 = 0, u2 = () => {
 e2 && (cancelAnimationFrame(o3), o3 = requestAnimationFrame(() => {
-j3.current && (ae(j3.current.graph), q3());
+j3.current && (ue(j3.current.graph), q3());
 }));
 }, s16 = 0, h4 = () => {
 e2 && (u2(), e2 = !1, clearTimeout(s16), s16 = window.setTimeout(z4, 0));
@@ -90142,19 +90146,19 @@ let n3 = j3.current;
 if (!n3) throw new Error("the viewer has no diagram to export");
 let t2;
 if (n3.proposedIDs.size > 0) {
-let e3 = Mt(Re(n3), n3.identities);
+let e3 = St(Je(n3), n3.identities);
 t2 = function(n4, t3, e4, i2, r3) {
-let c2 = Zt(Ie(n4, i2), { [t3]: e4 }, t3, r3 ? "name-only" : void 0), a2 = document.createElement("div");
+let c2 = te(Oe(n4, i2), { [t3]: e4 }, t3, r3 ? "name-only" : void 0), a2 = document.createElement("div");
 a2.style.cssText = "position:absolute;left:-100000px;top:0;width:10px;height:10px;overflow:hidden;visibility:hidden", document.body.append(a2);
 try {
-return a2.append((Ct(o3 = c2), o3.svg)), c2.exportSVG();
+return a2.append((Lt(o3 = c2), o3.svg)), c2.exportSVG();
 } finally {
 a2.remove();
 }
 var o3;
 }(N2.current.modelJson, n3.viewKey, e3, N2.current.icons !== !1, n3.graph.nameOnly);
 } else {
-re(n3.graph, /* @__PURE__ */ new Map()), ce(n3.graph, /* @__PURE__ */ new Map()), oe(n3.graph, /* @__PURE__ */ new Set()), ue(n3.graph, void 0), he(n3.graph, { proposed: /* @__PURE__ */ new Set(), marks: /* @__PURE__ */ new Map(), highlighted: /* @__PURE__ */ new Set() }), e2 = n3.graph, e2.svg.querySelector("g.".concat(ie))?.remove();
+ae(n3.graph, /* @__PURE__ */ new Map()), oe(n3.graph, /* @__PURE__ */ new Map()), se(n3.graph, /* @__PURE__ */ new Set()), he(n3.graph, void 0), le(n3.graph, { proposed: /* @__PURE__ */ new Set(), marks: /* @__PURE__ */ new Map(), highlighted: /* @__PURE__ */ new Set() }), e2 = n3.graph, e2.svg.querySelector("g.".concat(ce))?.remove();
 try {
 t2 = n3.graph.exportSVG();
 } finally {
@@ -90165,18 +90169,18 @@ var e2;
 return t2;
 }, async resetLayout() {
 let n3 = j3.current;
-n3 && (n3.graph.sequence ? $e(n3, "whole") : (await n3.graph.autoLayout(), j3.current === n3 && (n3.bent.clear(), $e(n3, "readable"), ae(n3.graph), z4())));
+n3 && (n3.graph.sequence ? Le(n3, "whole") : (await n3.graph.autoLayout(), j3.current === n3 && (n3.bent.clear(), Le(n3, "readable"), ue(n3.graph), z4())));
 }, fit() {
-j3.current && $e(j3.current, "whole");
-} }), [z4]), (0, import_jsx_runtime33.jsxs)("div", { className: "mdl-viewer", ref: T2, tabIndex: 0, role: "group", "aria-label": "Diagram ".concat(l2), children: [A2 && (0, import_jsx_runtime33.jsx)("p", { className: "mdl-error", role: "alert", children: A2 }), C3 && (0, import_jsx_runtime33.jsx)(Ae, { onZoom: (n3) => {
-j3.current && Le(j3.current, n3);
+j3.current && Le(j3.current, "whole");
+} }), [z4]), (0, import_jsx_runtime33.jsxs)("div", { className: "mdl-viewer", ref: T2, tabIndex: 0, role: "group", "aria-label": "Diagram ".concat(l2), children: [A2 && (0, import_jsx_runtime33.jsx)("p", { className: "mdl-error", role: "alert", children: A2 }), C3 && (0, import_jsx_runtime33.jsx)(xe, { onZoom: (n3) => {
+j3.current && De(j3.current, n3);
 }, onShowWhole: () => {
-j3.current && $e(j3.current, "whole");
-} }), x2 && (0, import_jsx_runtime33.jsx)(je, { menu: x2, host: T2.current, onClose: (n3) => {
+j3.current && Le(j3.current, "whole");
+} }), x2 && (0, import_jsx_runtime33.jsx)(Ie, { menu: x2, host: T2.current, onClose: (n3) => {
 O2(null), n3 && T2.current?.focus({ preventScroll: !0 });
 } })] });
 });
-function je({ menu: n2, host: t2, onClose: i2 }) {
+function Ie({ menu: n2, host: t2, onClose: i2 }) {
 let c2 = (0, import_react14.useRef)(null), [s16, h3] = (0, import_react14.useState)({ left: n2.x, top: n2.y }), f2 = (0, import_react14.useRef)(i2);
 return f2.current = i2, (0, import_react14.useLayoutEffect)(() => {
 let e2 = c2.current;
@@ -90199,10 +90203,10 @@ n3.preventDefault(), n3.stopPropagation();
 i2(!0), n3.onSelect();
 }, children: n3.label }) }, t3)) });
 }
-function Ae({ onZoom: n2, onShowWhole: t2 }) {
-return (0, import_jsx_runtime33.jsxs)("div", { className: "mdl-zoom", role: "group", "aria-label": "Zoom", children: [(0, import_jsx_runtime33.jsx)("button", { type: "button", className: "mdl-zoom-in", "aria-label": "Zoom in", title: "Zoom in", onClick: () => n2(we) }), (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "mdl-zoom-out", "aria-label": "Zoom out", title: "Zoom out", onClick: () => n2(1 / we) }), (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "mdl-zoom-whole", "aria-label": "Show the whole diagram", title: "Show the whole diagram", onClick: t2 })] });
+function xe({ onZoom: n2, onShowWhole: t2 }) {
+return (0, import_jsx_runtime33.jsxs)("div", { className: "mdl-zoom", role: "group", "aria-label": "Zoom", children: [(0, import_jsx_runtime33.jsx)("button", { type: "button", className: "mdl-zoom-in", "aria-label": "Zoom in", title: "Zoom in", onClick: () => n2(pe) }), (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "mdl-zoom-out", "aria-label": "Zoom out", title: "Zoom out", onClick: () => n2(1 / pe) }), (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "mdl-zoom-whole", "aria-label": "Show the whole diagram", title: "Show the whole diagram", onClick: t2 })] });
 }
-function Ie(n2, t2) {
+function Oe(n2, t2) {
 let e2;
 try {
 e2 = JSON.parse(n2);
@@ -90212,34 +90216,34 @@ throw new Error("The model is not valid JSON: ".concat(n3 instanceof Error ? n3.
 if (!t2) for (let n3 of e2?.views?.styles?.elements ?? []) delete n3.icon;
 return e2;
 }
-function xe(n2) {
+function Pe(n2) {
 return n2.nodes().map((n3) => "".concat(n3.id, " ").concat(n3.x, " ").concat(n3.y)).join("\n");
 }
-function Oe(n2) {
+function $e(n2) {
 return JSON.stringify(n2, (n3, t2) => t2 && typeof t2 == "object" && !Array.isArray(t2) ? Object.fromEntries(Object.entries(t2).sort(([n4], [t3]) => n4 < t3 ? -1 : n4 > t3 ? 1 : 0)) : t2);
 }
-function Pe(n2) {
+function Ce(n2) {
 return n2.svg.querySelector("g.zoom")?.getAttribute("transform") ?? void 0;
 }
-function $e(n2, t2) {
-n2.graph.fitToView(t2 === "readable" ? 0.6 : 0), n2.fitted = { fit: t2, transform: Pe(n2.graph) };
+function Le(n2, t2) {
+n2.graph.fitToView(t2 === "readable" ? 0.6 : 0), n2.fitted = { fit: t2, transform: Ce(n2.graph) };
 }
-function Ce(n2, t2, e2) {
+function Ne(n2, t2, e2) {
 n2.stopViewportPresentation?.();
 let i2 = Number.isFinite(e2) && e2 > 0 ? e2 : void 0;
 n2.stopViewportPresentation = t2 === void 0 && i2 === void 0 ? void 0 : function(n3, t3, e3) {
-let { svg: i3, idPrefix: r2 } = n3, c2 = document.createElement("style"), a2 = "svg[".concat(Dn, '="').concat(r2, '"]');
-i3.setAttribute(Dn, r2), e3 !== void 0 && i3.setAttribute(Jn, ""), i3.after(c2);
+let { svg: i3, idPrefix: r2 } = n3, c2 = document.createElement("style"), a2 = "svg[".concat(Rn, '="').concat(r2, '"]');
+i3.setAttribute(Rn, r2), e3 !== void 0 && i3.setAttribute(Bn, ""), i3.after(c2);
 let o3 = /* @__PURE__ */ new Set(), u2 = () => {
 o3.clear();
-for (let n4 of i3.querySelectorAll(Gn)) {
+for (let n4 of i3.querySelectorAll(Un)) {
 let t4 = Number.parseFloat(getComputedStyle(n4.firstElementChild ?? n4).fontSize);
-o3.add(t4), (n4.closest("g.mdl-overlays > g, g.sequence-step-badge") ?? n4).setAttribute(Rn, String(t4)), n4.matches("g.edges > g.edge > text") && n4.previousElementSibling?.localName === "rect" && n4.previousElementSibling.setAttribute(Rn, String(t4));
+o3.add(t4), (n4.closest("g.mdl-overlays > g, g.sequence-step-badge") ?? n4).setAttribute(_n, String(t4)), n4.matches("g.edges > g.edge > text") && n4.previousElementSibling?.localName === "rect" && n4.previousElementSibling.setAttribute(_n, String(t4));
 }
 for (let t4 of n3.nodes()) {
-if (t4.ref.hasAttribute(_n)) continue;
+if (t4.ref.hasAttribute(Jn)) continue;
 let n4 = document.createElementNS(i3.namespaceURI, "title");
-n4.textContent = t4.title, n4.classList.add("mdl-accessible-title"), t4.ref.prepend(n4), t4.ref.setAttribute("role", "img"), t4.ref.setAttribute("aria-label", t4.title), t4.ref.setAttribute(_n, "");
+n4.textContent = t4.title, n4.classList.add("mdl-accessible-title"), t4.ref.prepend(n4), t4.ref.setAttribute("role", "img"), t4.ref.setAttribute("aria-label", t4.title), t4.ref.setAttribute(Jn, "");
 }
 }, s16 = () => {
 let n4 = i3.querySelector("g.zoom")?.getScreenCTM();
@@ -90248,7 +90252,7 @@ let r3 = Math.hypot(n4.c, n4.d), u3 = [];
 if (t3 !== void 0) {
 let n5 = [...o3].filter((n6) => n6 * r3 < t3);
 if (n5.length > 0) {
-let t4 = n5.map((n6) => "".concat(a2, " [").concat(Rn, '="').concat(n6, '"]')).join(", ");
+let t4 = n5.map((n6) => "".concat(a2, " [").concat(_n, '="').concat(n6, '"]')).join(", ");
 u3.push("".concat(t4, " { visibility: hidden; }"));
 }
 }
@@ -90258,43 +90262,43 @@ c2.textContent !== s17 && (c2.textContent = s17);
 };
 t3 !== void 0 && u2(), s16();
 let h3 = new MutationObserver((n4) => {
-let e4 = t3 !== void 0 && n4.some((n5) => n5.type === "childList" && [...n5.addedNodes, ...n5.removedNodes].some((n6) => n6 instanceof SVGElement && n6.localName !== "title" && !n6.classList.contains(Fn)));
+let e4 = t3 !== void 0 && n4.some((n5) => n5.type === "childList" && [...n5.addedNodes, ...n5.removedNodes].some((n6) => n6 instanceof SVGElement && n6.localName !== "title" && !n6.classList.contains(Gn)));
 e4 && u2();
 let r3 = n4.some(({ target: n5, type: t4 }) => t4 === "attributes" && (n5 === i3 || n5 instanceof SVGElement && n5.matches("g.zoom")));
 (e4 || r3) && s16();
 });
 return h3.observe(i3, { subtree: !0, childList: t3 !== void 0, attributes: !0, attributeFilter: ["transform", "width", "height"] }), () => {
-h3.disconnect(), c2.remove(), Un(i3);
+h3.disconnect(), c2.remove(), Hn(i3);
 };
 }(n2.graph, t2, i2);
 }
-function Le(n2, t2) {
-let e2 = n2.graph, i2 = Jt(e2);
-Bt(e2, Ut(e2, i2 * t2, i2));
-}
-function Ne(n2) {
-return Mt(De(n2), n2.identities);
-}
-function De(n2) {
-let t2 = Re(n2);
-for (let e2 of St(t2, n2.bent)) delete t2["e-" + e2];
-return t2;
+function De(n2, t2) {
+let e2 = n2.graph, i2 = Bt(e2);
+Ft(e2, Ht(e2, i2 * t2, i2));
 }
 function Re(n2) {
+return St(_e(n2), n2.identities);
+}
+function _e(n2) {
+let t2 = Je(n2);
+for (let e2 of Tt(t2, n2.bent)) delete t2["e-" + e2];
+return t2;
+}
+function Je(n2) {
 let t2 = n2.graph.exportLayout();
 for (let e2 of n2.proposedIDs) delete t2[e2], delete t2["e-" + e2], delete t2["e-" + e2 + "-deleted"];
 return t2;
 }
-function _e(n2, t2) {
+function Be(n2, t2) {
 if (!(n2 && t2 instanceof Element)) return;
 let e2 = t2.closest("g[data-node]"), i2 = e2 ? null : t2.closest("g.node, g.edge, g.sequence-note"), r2 = e2 ? e2.dataset.node : i2?.id.slice(n2.graph.idPrefix.length), c2 = r2 === void 0 ? void 0 : n2.tokens.get(r2);
 return c2 !== void 0 ? e2 || i2.classList.contains("node") ? { kind: "element", key: c2 } : { kind: i2.classList.contains("sequence-note") ? "note" : "relationship", key: c2 } : void 0;
 }
-function Je(n2, t2) {
+function Fe(n2, t2) {
 let e2 = n2.ids.get(t2);
 return e2 === void 0 ? n2.relationshipUses.get(t2) ?? [] : [e2];
 }
-function Be(n2, t2) {
+function Ge(n2, t2) {
 let e2 = /* @__PURE__ */ new Map(), i2 = Object.entries(t2 ?? {});
 for (let [t3, r2] of i2) for (let i3 of n2.relationshipUses.get(t3) ?? []) e2.set(i3, r2);
 for (let [t3, r2] of i2) {
@@ -91500,7 +91504,7 @@ ref: host,
 "data-diagram-presentation": props.presentation,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "ui-diagram-scroll", ref: scroller, children: /* @__PURE__ */ (0, import_react17.createElement)(
-Te,
+Ae,
 {
 ...props,
 modelJson: snapshot.model_json,
@@ -95083,7 +95087,7 @@ vo = !0;
 } else typeof navigator == "object" && !ra ? ($e2 = navigator.userAgent, yr = $e2.indexOf("Windows") >= 0, xr = $e2.indexOf("Macintosh") >= 0, Ql = ($e2.indexOf("Macintosh") >= 0 || $e2.indexOf("iPad") >= 0 || $e2.indexOf("iPhone") >= 0) && !!navigator.maxTouchPoints && navigator.maxTouchPoints > 0, Ii = $e2.indexOf("Linux") >= 0, ta = $e2?.indexOf("Mobi") >= 0, go = !0, Ir = globalThis._VSCODE_NLS_LANGUAGE || Nt2, Tr = navigator.language.toLowerCase(), bo = Tr) : console.error("Unable to resolve platform.");
 var Xn2 = 0;
 xr ? Xn2 = 1 : yr ? Xn2 = 3 : Ii && (Xn2 = 2);
-var wr = yr, Te2 = xr, Zn2 = Ii, Dr = vo, na = go && typeof Ve.importScripts == "function", xu = na ? Ve.origin : void 0, Fe = $e2, st2 = Ir, sa;
+var wr = yr, Te2 = xr, Zn2 = Ii, Dr = vo, na = go && typeof Ve.importScripts == "function", xu = na ? Ve.origin : void 0, Fe2 = $e2, st2 = Ir, sa;
 ((i2) => {
 function s16() {
 return st2;
@@ -95117,7 +95121,7 @@ s16.push({ id: i2, callback: e2 }), Ve.postMessage({ vscodeScheduleAsyncWork: i2
 };
 }
 return (s16) => setTimeout(s16);
-})(), la = !!(Fe && Fe.indexOf("Chrome") >= 0), wu = !!(Fe && Fe.indexOf("Firefox") >= 0), Du = !!(!la && Fe && Fe.indexOf("Safari") >= 0), Ru = !!(Fe && Fe.indexOf("Edg/") >= 0), Lu = !!(Fe && Fe.indexOf("Android") >= 0), ot2 = typeof navigator == "object" ? navigator : {}, aa = { clipboard: { writeText: Dr || document.queryCommandSupported && document.queryCommandSupported("copy") || !!(ot2 && ot2.clipboard && ot2.clipboard.writeText), readText: Dr || !!(ot2 && ot2.clipboard && ot2.clipboard.readText) }, keyboard: Dr || _o() ? 0 : ot2.keyboard || Sr ? 1 : 2, touch: "ontouchstart" in fe2 || ot2.maxTouchPoints > 0, pointerEvents: fe2.PointerEvent && ("ontouchstart" in fe2 || navigator.maxTouchPoints > 0) }, yi = class {
+})(), la = !!(Fe2 && Fe2.indexOf("Chrome") >= 0), wu = !!(Fe2 && Fe2.indexOf("Firefox") >= 0), Du = !!(!la && Fe2 && Fe2.indexOf("Safari") >= 0), Ru = !!(Fe2 && Fe2.indexOf("Edg/") >= 0), Lu = !!(Fe2 && Fe2.indexOf("Android") >= 0), ot2 = typeof navigator == "object" ? navigator : {}, aa = { clipboard: { writeText: Dr || document.queryCommandSupported && document.queryCommandSupported("copy") || !!(ot2 && ot2.clipboard && ot2.clipboard.writeText), readText: Dr || !!(ot2 && ot2.clipboard && ot2.clipboard.readText) }, keyboard: Dr || _o() ? 0 : ot2.keyboard || Sr ? 1 : 2, touch: "ontouchstart" in fe2 || ot2.maxTouchPoints > 0, pointerEvents: fe2.PointerEvent && ("ontouchstart" in fe2 || navigator.maxTouchPoints > 0) }, yi = class {
 constructor() {
 this._keyCodeToStr = [], this._strToKeyCode = /* @__PURE__ */ Object.create(null);
 }

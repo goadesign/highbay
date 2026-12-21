@@ -15,7 +15,7 @@ require (
 	goa.design/clue v1.3.0
 	goa.design/goa-ai v0.92.10
 	goa.design/goa/v3 v3.38.0
-	goa.design/model v1.17.0
+	goa.design/model v1.17.1
 	goa.design/pulse v1.11.2
 	golang.org/x/sync v0.25.0
 	google.golang.org/grpc v1.86.0
