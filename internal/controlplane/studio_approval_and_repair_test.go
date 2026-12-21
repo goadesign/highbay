@@ -944,7 +944,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 
 	// A pre-update passing run lacking attempt_id/base_generation must NOT be
 	// treated as a merged pass by projectChangeStage.
-	stage, _, stageErr := cp.projectChangeStage(t.Context(), rec, &build)
+	stage, _, stageErr := cp.projectChangeStage(t.Context(), projectStatusSelection{record: rec, build: &build})
 	require.NoError(t, stageErr)
 	assert.NotEqual(t, "merged", stage, "projectChangeStage must ignore pre-update Studio passes lacking attempt_id/base_generation")
 }
