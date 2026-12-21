@@ -8,7 +8,7 @@ export { EditorSuggestions, Popover } from "./popover";
 export { AgentChoiceFields, CheckInstalledAgentsButton, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { headingIDs, resolveDocumentSection } from "./document-sections";
-export { documentReadingPlace, isReturningToDocument, restoreDocumentReadingPlace, setDocumentReadingReturn } from "./document-reading-place";
+export { documentReadingPlace, isReturningToDocument, restoreDocumentReadingPlace, returningProposalLink, setDocumentReadingReturn } from "./document-reading-place";
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";

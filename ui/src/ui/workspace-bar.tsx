@@ -192,7 +192,7 @@ export function ChangeHeader({ stage, stageAddresses, build, merged = false, onN
   );
 }
 
-export function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink }: {
+export function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink, proposalLink }: {
   address: WorkspaceAddress;
   current?: boolean | "step";
   muted?: boolean;
@@ -203,16 +203,18 @@ export function WorkspaceLink({ address, current, muted, attention, label, title
   children: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
   documentLink?: boolean;
+  proposalLink?: boolean;
 }) {
   return (
     <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
       data-document-link={documentLink || undefined}
+      data-proposal-link={proposalLink || undefined}
       data-muted={muted || undefined} data-attention={attention || undefined} title={title}
       aria-current={current === true ? "page" : current || undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (documentLink) event.currentTarget.focus({ preventScroll: true });
+        if (documentLink || proposalLink) event.currentTarget.focus({ preventScroll: true });
         onNavigate(address);
       }}>
       {children}

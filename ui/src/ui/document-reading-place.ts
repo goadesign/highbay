@@ -1,74 +1,83 @@
-// The browser history entry for a document link holds the reader's place.
-interface DocumentReadingPlace {
-  file: string;
+// The browser history entry for a design reference holds the reader's place.
+type ReadingPlace = ({ file: string; proposal?: never } | { file?: never; proposal: string }) & {
   href: string;
   occurrence: number;
   scroll: number[];
   pageTop: number;
-}
+};
 
-let returning: DocumentReadingPlace | undefined;
+let returning: ReadingPlace | undefined;
 
 // documentReadingPlace records the activated link and its visible reading position.
-export function documentReadingPlace(destination: string): DocumentReadingPlace | undefined {
+export function documentReadingPlace(destination: string): ReadingPlace | undefined {
   const link = document.activeElement;
-  if (!(link instanceof HTMLAnchorElement) || !link.hasAttribute("data-document-link")) return undefined;
+  if (!(link instanceof HTMLAnchorElement)) return undefined;
+  const proposalLink = link.hasAttribute("data-proposal-link");
+  if (!proposalLink && !link.hasAttribute("data-document-link")) return undefined;
   if (link.href !== new URL(destination, window.location.href).href) return undefined;
-  const region = link.closest<HTMLElement>("[data-document-reading-file]");
-  const file = region?.dataset.documentReadingFile;
-  if (region === null || file === undefined) return undefined;
+  const region = link.closest<HTMLElement>(proposalLink ? "[data-proposal-reading]" : "[data-document-reading-file]");
+  if (region === null) return undefined;
+  const key = proposalLink ? region.dataset.proposalReading : region.dataset.documentReadingFile;
+  if (key === undefined) return undefined;
   const href = readingDestination(link.href);
-  const links = linksTo(region, href);
+  const links = linksTo(region, href, proposalLink);
   return {
-    file, href, occurrence: links.indexOf(link),
+    ...(proposalLink ? { proposal: key } : { file: key }), href, occurrence: links.indexOf(link),
     scroll: scrollingParents(link).map((element) => element.scrollTop),
-    pageTop: document.scrollingElement?.scrollTop ?? 0,
+    pageTop: (document.scrollingElement ?? document.documentElement).scrollTop,
   };
 }
 
-// setDocumentReadingReturn selects the place to restore once Back or Forward mounts the document.
+// setDocumentReadingReturn selects the place to restore on Back or Forward.
 export function setDocumentReadingReturn(state?: unknown) {
   returning = undefined;
   if (typeof state !== "object" || state === null || !("documentReadingPlace" in state)) return;
   const place = state.documentReadingPlace;
   if (typeof place !== "object" || place === null ||
-    !("file" in place) || typeof place.file !== "string" ||
     !("href" in place) || typeof place.href !== "string" ||
     !("occurrence" in place) || typeof place.occurrence !== "number" ||
     !("pageTop" in place) || typeof place.pageTop !== "number" ||
     !("scroll" in place) || !Array.isArray(place.scroll)) return;
   const scroll: unknown[] = place.scroll;
   if (!scroll.every((value): value is number => typeof value === "number")) return;
-  returning = { file: place.file, href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
+  const position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
+  if ("file" in place && typeof place.file === "string") returning = { ...position, file: place.file };
+  else if ("proposal" in place && typeof place.proposal === "string") returning = { ...position, proposal: place.proposal };
 }
 
 // isReturningToDocument reports whether Back or Forward has a place to reopen.
 export function isReturningToDocument(): boolean {
-  return returning !== undefined;
+  return returning?.file !== undefined;
+}
+
+// returningProposalLink lets the overview reveal the exact case link before restoring focus.
+export function returningProposalLink(proposal: string): string | undefined {
+  return returning?.proposal === proposal ? returning.href : undefined;
 }
 
 // restoreDocumentReadingPlace returns focus and scroll to the link that opened
 // the reference. Keep the place pending while its saved document is still loading.
 export function restoreDocumentReadingPlace(region: HTMLElement | null): boolean {
   const place = returning;
-  if (place === undefined || region === null || region.dataset.documentReadingFile !== place.file) return false;
-  const link = linksTo(region, place.href)[place.occurrence];
+  if (place === undefined || region === null ||
+    region.dataset.documentReadingFile !== place.file || region.dataset.proposalReading !== place.proposal) return false;
+  const link = linksTo(region, place.href, place.proposal !== undefined)[place.occurrence];
   if (link === undefined) return false;
   returning = undefined;
   link.focus({ preventScroll: true });
   const parents = scrollingParents(link);
   if (parents.length === place.scroll.length) {
     parents.forEach((element, index) => { element.scrollTop = place.scroll[index]; });
-    if (document.scrollingElement !== null) document.scrollingElement.scrollTop = place.pageTop;
+    (document.scrollingElement ?? document.documentElement).scrollTop = place.pageTop;
   } else {
-    link.scrollIntoView({ block: "nearest" });
+    link.scrollIntoView?.({ block: "nearest" });
   }
   return true;
 }
 
 // linksTo finds occurrences of one resolved destination inside the same document.
-function linksTo(region: HTMLElement, href: string): HTMLAnchorElement[] {
-  return Array.from(region.querySelectorAll<HTMLAnchorElement>("a[data-document-link]"))
+function linksTo(region: HTMLElement, href: string, proposal: boolean): HTMLAnchorElement[] {
+  return Array.from(region.querySelectorAll<HTMLAnchorElement>(proposal ? "a[data-proposal-link]" : "a[data-document-link]"))
     .filter((anchor) => readingDestination(anchor.href) === href);
 }
 
@@ -85,7 +94,8 @@ function readingDestination(href: string): string {
 // scrollingParents walks the active reading surface from the link outwards.
 function scrollingParents(link: HTMLElement): HTMLElement[] {
   const parents: HTMLElement[] = [];
-  for (let parent = link.parentElement; parent !== null && parent !== document.scrollingElement; parent = parent.parentElement) {
+  const page = document.scrollingElement ?? document.documentElement;
+  for (let parent = link.parentElement; parent !== null && parent !== page; parent = parent.parentElement) {
     if (/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY)) parents.push(parent);
   }
   return parents;

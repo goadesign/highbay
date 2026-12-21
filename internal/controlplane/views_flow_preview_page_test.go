@@ -78,6 +78,9 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	finished.Examples = []*genhighbay.StudioFlowExample{{
 		Key: "after_hours", Title: "After-hours response", Input: "The responder confirms a rollback.",
 		Expect: "The canary rolls back.", VerificationKind: "deterministic", StepValues: map[string]string{},
+	}, {
+		Key: "day_shift", Title: "Day shift response", Input: "The incident lead confirms a rollback.",
+		Expect: "The day shift sees the rollback.", VerificationKind: "deterministic", StepValues: map[string]string{},
 	}}
 	older := &genhighbay.StudioFlow{Key: "archive_report", Title: "Archive the incident report", Story: finished.Story}
 	draft := &genhighbay.StudioFlow{Key: "notify_on_call", Title: finished.Title, Story: finished.Story}
@@ -116,6 +119,9 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 const search = "?change=" + input.change + "&revision=" + input.revision;
 const page = await openPage(origin, { link: input.link, search });
 const completed = await until(() => page.$('section[aria-label="Cases to check"]'), "the finished case did not open");
+const decision = page.$('.proposal-agreement');
+expect(decision && (decision.compareDocumentPosition(completed) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
+  "the detailed cases still preceded the agreement and its consequences");
 expect(completed.textContent.includes("The canary rolls back.") && !completed.textContent.includes("midnight"),
   "the unfinished notification was presented as a case Highbay will check");
 const unfinished = page.$('section[aria-label="Excluded from generated tests"]');
@@ -170,6 +176,14 @@ const returnedCompleted = page.$('section[aria-label="Cases to check"]');
 correction(returnedCompleted).click();
 expect((await until(() => draftBox(returnedCompleted), "the finished draft did not reopen")).value === finishedWords,
   "the unfinished example draft replaced the finished example draft");
+const dayShift = () => page.$('section[aria-label="Cases to check"] a[href*="example=day_shift"]');
+const dayShiftOption = page.$$('section[aria-label="Cases to check"] button').find((button) => button.textContent === "Day shift response");
+dayShiftOption.click();
+(await until(dayShift, "the selected case did not expose its exact Walk link")).click();
+await until(() => page.text('.walk-case').includes("The day shift sees the rollback."), "the second case did not open");
+page.win.history.back();
+await until(() => dayShift() && page.win.document.activeElement === dayShift(),
+  "Back did not restore the selected case and its Walk link");
 const inspected = await openPage(origin, { search: search + "&version=saved&view=overview&flow=archive_report", storage: page.win.localStorage });
 await until(() => inspected.text('.fl-detail').includes("Archive the incident report"), "the older flow did not open in Inspect");
 expect(inspected.text('.fl-detail').includes("Highbay won’t generate a test for this unfinished flow"), "the older flow lost its own unfinished status");

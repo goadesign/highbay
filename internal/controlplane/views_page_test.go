@@ -407,8 +407,8 @@ expect(page.sent("POST", path).length === 1, "reviewing sent the answer again");
 const reopened = await openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
 await until(() => hasDraft(reopened), "reopening the new proposal lost the answer");
 if (!input.keep) {
-  expect(current.$(".walk-ready-main .proposal-agreement") !== null,
-    "agreement actions fell outside the design overview's content column");
+  expect(current.$$(".proposal-agreement").length === 1 && current.$(".proposal-decision .proposal-agreement") !== null,
+    "the proposal did not keep its agreement action in the leading decision");
   const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
     .find((button) => button.textContent === label);
   answerButton(reopened, "Send as a message").click();
@@ -513,9 +513,23 @@ func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
 	ps := startPageServer(t, cp)
 	runPageScript(t, ps, map[string]any{"change": change.ChangeID, "revision": change.RequestRevision}, `
 const page = await openPage(origin, { link: input.link });
-const link = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the proposal was not listed");
+const tray = await until(() => page.$('#highbay-needs-you-toggle'), "the proposal did not reach Needs you");
+tray.click();
+const link = await until(() => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
+  "Needs you did not open the exact proposal under review");
+expect(link.textContent.includes("Review proposal") && !link.textContent.includes("Ready to agree"),
+  "Needs you implied that the independent review was finished");
 link.click();
 await until(() => page.text("main").includes("The carrier reports arrivals."), "the selected proposal's boundary report did not open");
+const heading = page.$('main h1');
+await until(() => page.win.document.activeElement === heading, "opening Needs you did not focus the proposal decision");
+expect(!page.$('#highbay-needs-you-tray'), "the tray remained over the decision");
+const designDoc = () => page.$$('nav[aria-label="Design studio"] a').find((entry) => entry.textContent === "Design doc");
+designDoc().click();
+await until(() => page.win.location.search.includes("view=document") && page.$("main[data-layout=inspect]"), "Design doc did not open");
+page.win.history.back();
+await until(() => designDoc() && page.win.document.activeElement === designDoc(),
+  "Back did not restore focus to the Design doc link on the decision");
 const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree before the review finishes"),
   "the proposal did not offer early agreement");
 early.click();

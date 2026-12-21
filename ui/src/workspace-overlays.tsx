@@ -30,6 +30,7 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
+import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   stageKeyFor,
   type ProposalArrival, type SelectedChangeContent, type SessionStatus,
@@ -693,7 +694,7 @@ export interface WorkspaceNeedsYouTrayProps {
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
   agents: AgentsController;
-  onNavigate: (next: WorkspaceAddress) => void;
+  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null, options?: WorkspaceNavigationOptions) => void;
   onRefresh: () => void;
 }
 
@@ -721,7 +722,9 @@ export function WorkspaceNeedsYouTray({
       singleServiceKey={singleServiceKey}
       dismissingQuestionIDs={agents.state.dismissingQuestionIDs}
       dismissQuestionError={agents.state.dismissQuestionError}
-      onNavigate={onNavigate}
+      onNavigate={(next, proposal) => onNavigate(next, null, proposal === undefined ? undefined : {
+        arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision },
+      })}
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}
