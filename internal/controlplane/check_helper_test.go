@@ -436,7 +436,7 @@ func checkHost(cardsDir, workspace, tool string) int {
 	cp, err := newControlPlaneFixture(Options{
 		Team:     testTeamBinding(),
 		CardsDir: cardsDir, WorkspaceDir: workspace,
-		CheckHelper:  func() *exec.Cmd { return exec.Command(self, "check-run") },
+		CheckHelper:  func() *exec.Cmd { return checkRunCommand(self) },
 		CheckTimeout: time.Minute,
 	})
 	if err != nil {

@@ -80,9 +80,10 @@ func newFakeCheckGo(t *testing.T) *fakeCheckGo {
 	require.NoError(t, err)
 	path := filepath.Join(t.TempDir(), "check-go")
 	shellQuote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
-	// The fake command completes its response and output before exiting. Keep
-	// race detection without its default exit delay for each invocation.
-	script := "#!/bin/sh\nGORACE=\"${GORACE:+$GORACE }atexit_sleep_ms=0\" exec " +
+	// The fake command completes its response and output before exiting. The
+	// helper runs Go with its own environment, so the script sets the race
+	// options itself.
+	script := "#!/bin/sh\nGORACE=" + shellQuote(raceOptionsWithoutExitPause()) + " exec " +
 		shellQuote(self) + " check-go " + shellQuote(srv.URL) + " \"$@\"\n"
 	require.NoError(t, os.WriteFile(path, []byte(script), 0o700))
 	t.Setenv(testGoExecutableEnv, path)
@@ -217,7 +218,26 @@ func testCheckHelper(t testing.TB) CheckHelper {
 	t.Helper()
 	self, err := os.Executable()
 	require.NoError(t, err)
-	return func() *exec.Cmd { return exec.Command(self, "check-run") }
+	return func() *exec.Cmd { return checkRunCommand(self) }
+}
+
+// checkRunCommand starts the test binary at self in TestMain's check-run role.
+// The helper writes its result and finishes its cleanup before it exits, and
+// the server waits for that exit, so the helper skips the race detector's
+// pause after a successful exit.
+func checkRunCommand(self string) *exec.Cmd {
+	cmd := exec.Command(self, "check-run")
+	cmd.Env = append(os.Environ(), "GORACE="+raceOptionsWithoutExitPause())
+	return cmd
+}
+
+// raceOptionsWithoutExitPause returns the test's GORACE options with
+// atexit_sleep_ms=0 added, for test-binary children that finish their work
+// before exiting. A race-built binary otherwise sleeps one second when it
+// exits with status 0. A detected race is still reported when it happens and
+// still makes the child exit with status 66.
+func raceOptionsWithoutExitPause() string {
+	return strings.TrimSpace(os.Getenv("GORACE") + " atexit_sleep_ms=0")
 }
 
 // newCheckTestServer mounts NewHTTPHandler with the check helper and bearer auth.
