@@ -15,7 +15,7 @@ import { ProjectChannel } from "./features/agents/project-channel";
 import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
-import { ProposalVersionNotice } from "./features/proposal/proposal-view";
+import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -209,6 +209,16 @@ function ProposalArrivalFocus({ proposalArrival, workspace, selected }: {
   return null;
 }
 
+// announceProposalUpdate tells the person about a publication that arrived while
+// the same design stayed open. Opening or reloading a saved design is silent.
+export function announceProposalUpdate(previous: SelectedChangeContent | null, next: SelectedChangeContent | undefined) {
+  if (next?.newerProposal === undefined || previous?.design === undefined ||
+    previous.design !== next.design || previous.newerProposal === next.newerProposal) return;
+  const status = document.querySelector("#workspace-design-note[open] #proposal-update-dialog-status") ??
+    document.getElementById("proposal-update-status");
+  if (status !== null) status.textContent = "A new proposal is available. Use Review updated proposal to open it.";
+}
+
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival,
@@ -278,6 +288,7 @@ export function WorkspaceOverlays({
 
   return (
     <>
+      <span id="proposal-update-status" className="highbay-visually-hidden" role="status" />
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival}
         workspace={workspace} selected={selected} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
@@ -427,6 +438,7 @@ export function WorkspaceOverlays({
               "Your question and this contract reference will appear in Project channel."}</p>
             <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
               aria-label={designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}>{designNote.subject}</blockquote>
+            <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />
             {newerProposal === undefined ? null : (
               <ProposalVersionNotice onReview={() => {
                 companion.closeDesignNote();

@@ -34,6 +34,13 @@ type ProposalAddress = { revision: string; saved?: true } & (
   { design: DesignPosition; decision?: never; walk?: never; receipt?: never }
 );
 
+// isProposalOverview identifies the proposal itself, with no focused reply,
+// Walk position, or inspection tab.
+export function isProposalOverview(proposal: ProposalAddress): boolean {
+  return proposal.decision === undefined && proposal.receipt === undefined &&
+    proposal.walk === undefined && proposal.design === undefined;
+}
+
 // VerdictTab names the three inline sections inside Validate.
 export type VerdictTab = "overview" | "try" | "evidence";
 

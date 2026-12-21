@@ -5952,10 +5952,12 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
 
   // 3b. A choice sends the active question and identifies the next unanswered one.
   const recordedAnswers = [];
+  const draftAnswer = { choice: "custom", words: "Notify the requester." };
+  const storedAnswer = JSON.stringify({ ...draftAnswer, question: "First question?" });
   capturedQuestionCards.length = 0;
   const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
-    draft: { choice: "custom", words: "Notify the requester." },
+    draft: { ...draftAnswer, stored: storedAnswer },
     decisionKey: "q1",
     onAnswer: (...args) => recordedAnswers.push(args),
   }));
@@ -5964,7 +5966,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "Yes" });
   assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0].slice(1))), [
     { type: "selected_option", value: "Yes" }, "q2",
-    { key: 'highbay.orders.proposal-answer:["chg-1","rev-1","q1"]', words: "Notify the requester." },
+    { key: 'highbay.orders.proposal-answer:["chg-1","rev-1","q1"]', stored: storedAnswer },
   ]);
   assert.equal(recordedAnswers[0][0].key, "q1");
 
@@ -5978,7 +5980,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
   assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1].slice(1))), [
     { type: "selected_option", value: "No" }, "q1",
-    { key: 'highbay.orders.proposal-answer:["chg-1","rev-1","q2"]', words: "" },
+    { key: 'highbay.orders.proposal-answer:["chg-1","rev-1","q2"]' },
   ]);
   assert.equal(recordedAnswers[1][0].key, "q2");
 
@@ -8545,9 +8547,11 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
   };
 
   const noop = () => {};
+  const overviewAddress = { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } };
   const scopeHtml = renderToStaticMarkup(React.createElement(WalkView, {
     changeID: "chg-orders",
     revision: "rev-1",
+    overviewAddress,
     position: { kind: "scope" },
     flows: snapshot.flows,
     snapshot,
@@ -8580,6 +8584,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
   const renderWalk = (markdownFiles, position, agreement) => renderToStaticMarkup(React.createElement(WalkView, {
     changeID: "chg-orders",
     revision: "rev-1",
+    overviewAddress,
     position,
     flows: snapshot.flows,
     snapshot: {
@@ -10541,6 +10546,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const walkProps = {
     changeID: "chg-orders",
     revision: "rev-1",
+    overviewAddress: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     position: { kind: "flow", flowKey: "checkout" },
     flows: [simpleFlow],
     snapshot: {

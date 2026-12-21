@@ -3,10 +3,10 @@
 // Current design landing's history replace, and Back/Forward handling.
 // The app shell owns the mutable page state; the host callbacks below are
 // the bridge to it, so this module holds no page state of its own.
-import { addressFromURL, workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import { addressFromURL, isProposalOverview, workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
 import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
-import { documentReadingPlace, setDocumentReadingReturn } from "./ui";
+import { documentReadingPlace, returningOverviewRevision, setDocumentReadingReturn } from "./ui";
 
 // WorkspaceNavigationHost bridges navigation to the app shell state:
 // the current address and selected change content, the loaded merged
@@ -47,6 +47,40 @@ export function replaceFollowedProposalAddress(address: WorkspaceAddress) {
   window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 
+// addressFromReadingEntry restores an Overview on startup. A directly opened
+// document instead focuses the section in its URL.
+export function addressFromReadingEntry(): WorkspaceAddress {
+  const address = addressFromURL(window.location.search);
+  const overview = address.kind === "change" && !address.discover &&
+    (address.proposal === undefined || isProposalOverview(address.proposal));
+  setDocumentReadingReturn(overview ? window.history.state : undefined);
+  return readingOverviewAddress(address);
+}
+
+// readingOverviewAddress recovers the revision behind a bare Overview entry
+// before the workspace can select a later Build or Verdict for that change.
+function readingOverviewAddress(address: WorkspaceAddress): WorkspaceAddress {
+  if (address.kind !== "change" || address.discover || address.proposal !== undefined) return address;
+  const revision = returningOverviewRevision(address.id);
+  return revision === undefined ? address : { ...address, proposal: { revision } };
+}
+
+// latestFromEarlierProposal opens the latest version from a saved proposal.
+// A design tab opens at its default position on the new version.
+export function latestFromEarlierProposal(
+  address: WorkspaceAddress, selected: SelectedChangeContent | null,
+): WorkspaceAddress | undefined {
+  if (address.kind !== "change" || address.proposal?.saved !== true ||
+      selected?.brief.change_id !== address.id || selected.newerProposal !== undefined ||
+      selected.earlierDesign?.request_revision !== address.proposal.revision ||
+      selected.earlierDesign.subject_kind !== "proposal") return undefined;
+  const latest: WorkspaceAddress = { kind: "change", id: address.id };
+  const design = address.proposal.design;
+  const revision = selected.card?.proposed_revision?.request_revision ?? selected.card?.request_revision;
+  if (design === undefined || isProposalOverview(address.proposal) || revision === undefined) return latest;
+  return { ...latest, proposal: { revision, design: { kind: design.kind } } };
+}
+
 // createWorkspaceNavigation builds the address-change functions for one
 // views page instance from its host bridge.
 export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
@@ -73,8 +107,6 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== undefined) {
-      // The live proposal address may omit its revision. Record the exact
-      // comparison on that entry without changing which address Back reopens.
       const place = documentReadingPlace(workspaceURL(next));
       if (comparisonRevision !== undefined || place !== undefined || designUpdateReturn !== undefined || window.history.state !== null) {
         window.history.replaceState(comparisonRevision === undefined && place === undefined && designUpdateReturn === undefined
@@ -114,9 +146,9 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // clearing the selected content and read errors before refreshing.
   function onPopState() {
     const previous = host.getAddress();
-    const next = addressFromURL(window.location.search);
     const state: unknown = window.history.state;
     setDocumentReadingReturn(state);
+    const next = readingOverviewAddress(addressFromURL(window.location.search));
     const revision = typeof state === "object" && state !== null && "comparisonRevision" in state
       ? state.comparisonRevision : undefined;
     host.setAddress(next);

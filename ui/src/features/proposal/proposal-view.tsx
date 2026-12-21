@@ -2,14 +2,13 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useId, useRef, useState } from "react";
 import {
-  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
+  Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
-import { saveStoredValue } from "../../browser-storage";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
-import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
+import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
@@ -17,15 +16,16 @@ import type {
 } from "../../types";
 import type { Outcome } from "../../transport";
 import {
-  proposalDecisionStorageKey, readProposalAnswer, readProposalRevisionDrafts, savedUpdateAnswers,
-  type DesignNoteDraft, type SubmittedAnswerDraft,
+  proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, saveProposalAnswer,
+  type DesignNoteDraft, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, proposalQuestions, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { ProposalFlow, ProposalPreview } from "./proposal-preview";
+import { ProposalFlow, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
+import { proposalAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
 
@@ -37,6 +37,7 @@ interface OpenDesignAction {
 
 interface ProposalViewProps {
   draftScope: string;
+  showEarlierDrafts: boolean;
   changeID: string;
   revision: ChangeCard | ProposedRevision;
   snapshot: StudioSnapshot;
@@ -60,10 +61,10 @@ interface ProposalViewProps {
   privateSources?: React.ReactNode;
   disabled: boolean;
   error: string | null;
-  draft: QuestionDraft;
+  draft: StoredProposalAnswer;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
-  onDraft: (draft: QuestionDraft, question: string) => void;
+  onDraft: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
   onSendUnsentAnswer: (question: string | undefined, words: string) => Promise<boolean>;
   openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
@@ -195,7 +196,7 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
+  draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
@@ -225,7 +226,7 @@ export function ProposalView({
     onToggleReview();
   };
   const [flowKey, setFlowKey] = useState<string>();
-  const [inlineDrafts, setInlineDrafts] = useState<Record<string, QuestionDraft>>({});
+  const [inlineDrafts, setInlineDrafts] = useState<Record<string, StoredProposalAnswer>>({});
   const [answerEdit, setAnswerEdit] = useState<{
     scope: string; key: string; later?: DecisionSubmission; error?: string;
   }>();
@@ -238,7 +239,6 @@ export function ProposalView({
     </LinkButton>
   );
   const canAgree = snapshot.agreement?.state === "ready";
-  const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
   const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
   const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
@@ -263,11 +263,10 @@ export function ProposalView({
   const earlier = questions.filter((item) => item.earlier !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
   const receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot);
-  const removedAnswers = readProposalRevisionDrafts(draftScope, changeID, revision.request_revision)
-    .filter((draft) => !questions.some((item) => item.key === draft.decisionKey));
+  const { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions);
   const stagedQuestion = questions.find((item) => {
     const key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key);
-    const saved = inlineDrafts[key] ?? readProposalAnswer(key);
+    const saved = inlineDrafts[key] ?? carried.get(item.key) ?? readProposalAnswer(key);
     return saved.choice !== "" || saved.words !== "";
   });
 
@@ -389,11 +388,11 @@ export function ProposalView({
   function finishEdit() {
     setAnswerEdit((current) => current?.scope === editScope ? undefined : current);
   }
-  function draftChoice(key: string, nextDraft: QuestionDraft, updateID?: string) {
+  function draftChoice(key: string, nextDraft: QuestionDraft, updateID?: string, earlier?: SubmittedAnswerDraft) {
     const storage = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, key, updateID);
     const question = questions.find((item) => item.key === key)?.text;
-    saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question }));
-    setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
+    const saved = saveProposalAnswer(storage, nextDraft, question, earlier);
+    setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
   }
   // The workspace clears the submitted storage value. Forget only the
   // matching local editor, so reopening can read another tab's newer answer.
@@ -407,9 +406,9 @@ export function ProposalView({
     finishEdit();
   }
   function submittedDraft(question: ProposalQuestionItem): SubmittedAnswerDraft {
-    return {
+    return carriedDraft ?? exactDraft.earlier ?? {
       key: activeDraftKey ?? proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, question.key),
-      words: activeDraft.words,
+      stored: activeDraft.stored,
     };
   }
   async function sendAnswer(question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) {
@@ -464,7 +463,11 @@ export function ProposalView({
     ? { ...question, answer: savedChoice.answer, answerStatus: undefined } : question);
   const activeDraftKey = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
     ? undefined : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate);
-  const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
+  const exactDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
+  const carriedDraft = activeQuestionKey === undefined || editingAnswer !== undefined ||
+    exactDraft.choice !== "" || exactDraft.words !== "" || (activeDraftKey !== undefined && activeDraftKey in inlineDrafts)
+    ? undefined : carried.get(activeQuestionKey);
+  const activeDraft = carriedDraft ?? exactDraft;
   const deferNoteID = useId();
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
     : onDefer === undefined ? undefined : (
@@ -479,13 +482,15 @@ export function ProposalView({
     <DecisionStepper
       questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
+      draftSource={carriedDraft === undefined ? undefined : { changeId: changeID, revision: carriedDraft.revision }}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
       reviewLater={reviewLater}
       onDraft={(nextDraft) => {
+        const earlier = carriedDraft ?? exactDraft.earlier;
         if (decisionKey === activeQuestionKey && editingAnswer === undefined && activeQuestion !== undefined) {
-          onDraft(nextDraft, activeQuestion.text);
+          onDraft(nextDraft, activeQuestion.text, earlier);
         } else {
-          draftChoice(activeQuestionKey, nextDraft, editingUpdate);
+          draftChoice(activeQuestionKey, nextDraft, editingUpdate, earlier);
         }
       }} onAnswer={(question, answer) => void sendAnswer(question, answer)} onNavigate={onNavigate}
       onSkip={decisionKey === undefined || editingAnswer !== undefined ? undefined : skipQuestion}
@@ -642,7 +647,9 @@ export function ProposalView({
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />
-    {removedAnswers.map((draft) => <UnsentAnswer key={draft.key} draft={draft} disabled={disabled} onSend={onSendUnsentAnswer} />)}
+    {unplaced.map(({ draft, removed }) => <UnsentAnswer key={draft.key} draft={draft}
+      removed={removed} currentRevision={revision.request_revision} changeID={changeID}
+      disabled={disabled} onNavigate={onNavigate} onSend={onSendUnsentAnswer} />)}
     {openCurrent === undefined && readAgreed === undefined && focusedReview === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
@@ -714,10 +721,8 @@ export function ProposalView({
         : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
-        <WorkspaceLink address={walkAddress(startFlow(walkFlows[0]))} onNavigate={onNavigate} variant="accent" proposalLink>
-          {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
-          <Icon name="arrow" />
-        </WorkspaceLink>
+        <ProposalWalkLink flows={walkFlows} comparison={snapshot.compared_with}
+          walkAddress={walkAddress} onNavigate={onNavigate} />
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
         {questionCard === null ? reviewLater : null}
@@ -765,15 +770,17 @@ export function ProposalView({
           snapshot={snapshot}
           flows={walkFlows}
           questionsToAnswer={questionsToAnswer}
-          disabled={disabled}
           walkAddress={walkAddress}
           readingKey={readingKey}
           designAddress={designAddress}
           onNavigate={onNavigate}
           qualifiers={qualifiers}
-          isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
-          onToggleCorrection={toggleCorrection}
-          renderCorrectionBox={renderCorrectionBox}
+          correction={{
+            disabled,
+            isOpen: (target) => rowCorrection(activeNote, changeID, version, target) !== null,
+            onToggle: toggleCorrection,
+            render: renderCorrectionBox,
+          }}
           metadata={metadataItems}
           boundary={boundary}
           architectWork={architectWork}
@@ -915,64 +922,6 @@ export function ProposalView({
     </WorkspaceStage>
   );
 }
-
-// ProposalVersionNotice gives a person editing an older proposal a way to open the new one.
-export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
-  return (
-    <div className="workspace-actions proposal-version-notice">
-      <Button variant="primary" onClick={onReview}>Review updated proposal</Button>
-      <p className="proposal-agreement-note" role="status">New proposal available</p>
-    </div>
-  );
-}
-
-// ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
-export function ProposalReadFallback({
-  error, answer, notice, receipt, earlierDesign, decisionKey, onRetry, openCurrent, onAsk,
-}: {
-  error: string | null;
-  answer: string;
-  notice?: React.ReactNode;
-  receipt?: React.ReactNode;
-  earlierDesign?: StudioSnapshot;
-  decisionKey?: string;
-  onRetry?: () => void;
-  openCurrent?: OpenDesignAction;
-  onAsk?: () => void;
-}) {
-  const question = earlierDesign?.decisions.find((item) => item.key === decisionKey);
-  const flow = question === undefined ? undefined : earlierDesign?.flows.find((item) => item.key === question.flow_key);
-  return (
-    <WorkspaceStage layout={flow === undefined ? "solo" : "split"}>
-      <StageLead>
-        {notice !== undefined ? (
-          <h1>{question?.prompt ?? (answer === "" ? "Review the new proposal" : "Your unsent answer")}</h1>
-        ) : error === null ? <p>Opening request…</p> : (
-          <>
-            <h1>Could not read the design for this request.</h1>
-            <p role="alert">{error}</p>
-          </>
-        )}
-        {receipt}
-        {answer === "" ? null : <Textarea aria-label="Unsent answer" value={answer} readOnly rows={3} />}
-        {notice}
-        {onRetry === undefined ? null : (
-          <div className="workspace-actions">
-            <Button variant="primary" onClick={onRetry}>Retry</Button>
-            {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
-            {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask Architect to repair</Button>}
-          </div>
-        )}
-      </StageLead>
-      {flow === undefined ? null : (
-        <StageRail title="This is about">
-          <FlowTimeline flow={flow} activeStepKey={question?.step_key} />
-        </StageRail>
-      )}
-    </WorkspaceStage>
-  );
-}
-
 
 // nextUnansweredDecisionKey selects the next unanswered question to open after
 // answering currentKey, wrapping to an earlier unanswered question when the

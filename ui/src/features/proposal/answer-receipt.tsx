@@ -5,9 +5,11 @@ import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journe
 import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
-import { saveStoredValue } from "../../browser-storage";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, type SubmittedAnswerDraft } from "../../workspace-route";
+import {
+  decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, saveProposalAnswer,
+  type StoredProposalAnswer, type SubmittedAnswerDraft,
+} from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;
@@ -107,7 +109,8 @@ export function AnswerReceipt({
 }: AnswerReceiptProps) {
   const narrow = useNarrowViewport();
   const [draft, setDraft] = useState<{
-    storage: string; choice: ReceiptChoice; words: string; loading: boolean; sending: boolean; revision?: string; error?: string;
+    storage: string; choice: ReceiptChoice; words: string; stored?: string;
+    loading: boolean; sending: boolean; revision?: string; error?: string;
   }>();
   const status = update?.status;
   const applied = status?.state === "applied" ? status : undefined;
@@ -122,8 +125,8 @@ export function AnswerReceipt({
   const failedChoices = failure === undefined ? [] : choices.filter((choice) => choice.updateID === update?.update_id);
   const singleFailure = failedChoices.length === 1 ? failedChoices[0] : undefined;
 
-  async function openDraft(choice: ReceiptChoice, storage: string, words: string) {
-    const opened = { choice, storage, words, loading: draftActions !== undefined, sending: false };
+  async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer) {
+    const opened = { choice, storage, words: saved.words, stored: saved.stored, loading: draftActions !== undefined, sending: false };
     setDraft(opened);
     const current = await draftActions?.readCurrent();
     if (current === undefined) return;
@@ -143,7 +146,7 @@ export function AnswerReceipt({
     const result = await draftActions.send(draft.revision, {
       decision_key: draft.choice.key,
       answer: { type: "custom_answer", value: draft.words },
-    }, { key: draft.storage, words: draft.words });
+    }, { key: draft.storage, stored: draft.stored });
     if (result?.ok) {
       setDraft((value) => value === sending ? undefined : value);
     } else {
@@ -167,7 +170,8 @@ export function AnswerReceipt({
       <ul>
         {choices.map((choice) => {
           const storage = proposalDecisionStorageKey(draftScope, changeID, choice.seenRevision, choice.key, choice.updateID);
-          const words = choice.updateID === undefined || choice.removal ? "" : readProposalAnswer(storage).words;
+          const saved = readProposalAnswer(choice.updateID === undefined || choice.removal ? null : storage);
+          const { words } = saved;
           const reserveAction = !compact && choice.updateID !== undefined &&
             (waiting || applied !== undefined) && words === "";
           return (
@@ -182,7 +186,7 @@ export function AnswerReceipt({
                   aria-haspopup={applied === undefined ? undefined : "dialog"}
                   aria-expanded={applied === undefined ? editing === choice.key : undefined}
                   aria-label={choice.question === undefined ? undefined : "Unsent change · Open for " + choice.question}
-                  onClick={() => applied === undefined ? onChange(choice.key) : void openDraft(choice, storage, words)}>
+                  onClick={() => applied === undefined ? onChange(choice.key) : void openDraft(choice, storage, saved)}>
                   Unsent change · Open
                 </Button>
               ) : canChange || choice.updateID === undefined || (failedChoices.length > 1 && failedChoices.includes(choice)) ? (
@@ -246,8 +250,8 @@ export function AnswerReceipt({
           <Textarea aria-label="Unsent answer" value={draft.words} rows={3} readOnly={draft.revision === undefined || draft.sending}
             onChange={(event) => {
               const words = event.currentTarget.value;
-              saveStoredValue(draft.storage, words === "" ? null : JSON.stringify({ choice: "", words }));
-              setDraft({ ...draft, words });
+              const saved = saveProposalAnswer(draft.storage, { choice: "", words });
+              setDraft({ ...draft, words, stored: saved.stored });
             }} />
           {draft.error !== undefined ? <p role="alert">{draft.error}</p> : draft.loading ? <p role="status">Checking the current proposal…</p>
             : draft.revision === undefined ? <p>The current proposal has changed this question. Your words are still saved here.</p>

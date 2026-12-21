@@ -1,5 +1,7 @@
 // The browser history entry for a design reference holds the reader's place.
-type ReadingPlace = ({ file: string; proposal?: never } | { file?: never; proposal: string }) & {
+import { addressFromURL, changeRevisionKey } from "../domain/journey";
+
+type ReadingPlace = ({ file: string; proposal?: never } | { file?: never; proposal: string; linkTop?: number }) & {
   href: string;
   occurrence: number;
   scroll: number[];
@@ -22,7 +24,8 @@ export function documentReadingPlace(destination: string): ReadingPlace | undefi
   const href = readingDestination(link.href);
   const links = linksTo(region, href, proposalLink);
   return {
-    ...(proposalLink ? { proposal: key } : { file: key }), href, occurrence: links.indexOf(link),
+    ...(proposalLink ? { proposal: key, linkTop: link.getBoundingClientRect().top } : { file: key }),
+    href, occurrence: links.indexOf(link),
     scroll: scrollingParents(link).map((element) => element.scrollTop),
     pageTop: (document.scrollingElement ?? document.documentElement).scrollTop,
   };
@@ -42,13 +45,30 @@ export function setDocumentReadingReturn(state?: unknown) {
   if (!scroll.every((value): value is number => typeof value === "number")) return;
   const position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
   if ("file" in place && typeof place.file === "string") returning = { ...position, file: place.file };
-  else if ("proposal" in place && typeof place.proposal === "string") returning = { ...position, proposal: place.proposal };
+  else if ("proposal" in place && typeof place.proposal === "string") returning = {
+    ...position, proposal: place.proposal,
+    linkTop: "linkTop" in place && typeof place.linkTop === "number" ? place.linkTop : undefined,
+  };
 }
 
-// isReturningToDesignReading identifies an open document or the matching Walk
-// history entry before the workspace decides which proposal revision to load.
-export function isReturningToDesignReading(walk?: string): boolean {
-  return returning?.file !== undefined || (walk !== undefined && returning?.proposal === walk);
+// isReturningToDesignReading identifies an open document or the matching
+// proposal reading place before the workspace chooses a revision to load.
+export function isReturningToDesignReading(readingKey?: string): boolean {
+  return returning?.file !== undefined || (readingKey !== undefined && returning?.proposal === readingKey);
+}
+
+// returningOverviewRevision finds the source of a reading link left from a
+// bare change address. Links to a different saved revision, such as an
+// agreement comparison, do not identify the Overview that held them.
+export function returningOverviewRevision(changeID: string): string | undefined {
+  if (returning?.proposal === undefined) return undefined;
+  const url = new URL(returning.href);
+  if (url.origin !== window.location.origin || url.pathname !== "/views") return undefined;
+  const destination = addressFromURL(url.search);
+  if (destination.kind !== "change" || destination.id !== changeID || destination.proposal === undefined) return undefined;
+  const revision = destination.proposal.revision;
+  return returning.proposal === changeRevisionKey({ change_id: changeID, request_revision: revision })
+    ? revision : undefined;
 }
 
 // returningProposalLink lets the overview reveal the exact case link before restoring focus.
@@ -69,7 +89,14 @@ export function restoreDocumentReadingPlace(region: HTMLElement | null): boolean
   const parents = scrollingParents(link);
   if (parents.length === place.scroll.length) {
     parents.forEach((element, index) => { element.scrollTop = place.scroll[index]; });
-    (document.scrollingElement ?? document.documentElement).scrollTop = place.pageTop;
+    const page = document.scrollingElement ?? document.documentElement;
+    page.scrollTop = place.pageTop;
+    // The earlier Overview's title takes a different amount of space. Keep the
+    // focused link where the reader saw it even when the content above changes.
+    if (place.proposal !== undefined && place.linkTop !== undefined) {
+      const scroller = parents[0] ?? page;
+      scroller.scrollTop += link.getBoundingClientRect().top - place.linkTop;
+    }
   } else {
     link.scrollIntoView?.({ block: "nearest" });
   }

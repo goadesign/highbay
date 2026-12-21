@@ -2,14 +2,14 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { saveStoredValue } from "./browser-storage";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
+import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
   Button, ChangeHeader, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
-  type AgreedDiagramExport, type QuestionDraft,
+  type AgreedDiagramExport,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
@@ -18,7 +18,7 @@ import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  addressFromURL, changeRevisionKey, workspaceURL,
+  changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
@@ -31,22 +31,22 @@ import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
-import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
+import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
   completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
-  proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
+  clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
   selectedDesignRevisionFor,
   sessionKey, showsOpenBuild, stageScrollKey,
-  unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
+  verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation,
-  type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
-import { createWorkspaceNavigation, replaceFollowedProposalAddress } from "./workspace-navigation";
+import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -96,7 +96,7 @@ function openWorkspace(
   sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
   status: HTMLElement, viewRoot: ReturnType<typeof createRoot>, notices: ReturnType<typeof createRoot>,
 ): SessionControllerHost {
-  let address = addressFromURL(window.location.search);
+  let address = addressFromReadingEntry();
   let visit = 0;
   const review = createReviewOpenState(render);
   let lastScrollKey: string | null = null;
@@ -124,7 +124,7 @@ function openWorkspace(
   let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
   let answerHandoff: AnswerHandoff | undefined;
   let proposalArrival: ProposalArrival | undefined;
-  let answerDraft: { key: string; value: QuestionDraft } | null = null;
+  let answerDraft: { key: string; value: StoredProposalAnswer } | null = null;
   let reconnecting = false;
   let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean> } | null = null;
   let followRequest: AbortController | null = null;
@@ -300,8 +300,7 @@ function openWorkspace(
       if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
       if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit) {
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
-          draftScope,
-          editingProposal: () => editingProposal(current),
+          editingProposal,
           returningToDesignReading: isReturningToDesignReading,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
@@ -318,8 +317,8 @@ function openWorkspace(
           navigate({ kind: "verdict", id: read.changeID, runID: read.runID });
           return false;
         }
+        announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) selected = read.selected;
-        if (answerDraft !== null && read.carriedDrafts?.has(answerDraft.key)) answerDraft = null;
         subjectError = read.subjectError;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
@@ -509,9 +508,9 @@ function openWorkspace(
     const result = await request(operation, payload);
     proposalPending = false;
     if (result.ok && submittedDraft !== undefined) {
-      const { key, words } = submittedDraft;
-      if (readProposalAnswer(key).words === words) saveStoredValue(key, null);
-      if (answerDraft === submittedAnswer && answerDraft?.key === key) answerDraft = null;
+      clearProposalAnswer(submittedDraft);
+      if (answerDraft === submittedAnswer && (answerDraft?.key === submittedDraft.key ||
+        answerDraft?.value.earlier?.key === submittedDraft.key)) answerDraft = null;
     }
     if (address !== before) {
       render();
@@ -603,12 +602,13 @@ function openWorkspace(
     const disabled = sessionStatus !== "active" || reconnecting || sessionCtrl.isUpdating();
     const answerKey = proposalAnswerKey(draftScope, address);
     const questionDraft = answerDraft?.key === answerKey ? answerDraft.value : readProposalAnswer(answerKey);
-    const unsentAnswer = unsentProposalDraftText(draftScope, address, answerDraft);
+    const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
+    const unsentAnswerText = unsentAnswers.map(({ words }) => words).join("\n");
     const channelFiles = agents.state.channelFiles;
     notices.render(
       <WorkspaceNotices
         sessionStatus={sessionStatus}
-        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
+        unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, ...agents.agentDraftWords(), companion.state.designNote?.words ?? "", unsentAnswerText, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
         readError={workspace === null && !readError?.workspaceReplaced ? null : readError}
         otherProject={sessionState.otherProject?.session.project_name}
@@ -759,7 +759,7 @@ function openWorkspace(
         <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
-          subject={subject}
+          subject={subject} earlierProposalLatest={latestFromEarlierProposal(address, selected)}
           agreed={agreedSubject}
           merged={mergedSubject}
           address={address}
@@ -865,17 +865,16 @@ function openWorkspace(
           onSelectVerdictSetAside={(selection) => { verdictSetAside = selection; render(); }}
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
-          selected={selected}
+          selected={selected} changeTitle={subject}
           subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError}
           proposalError={proposalError}
           proposalPending={proposalPending}
           currentChangeID={current}
           questionDraft={questionDraft}
-          unsentAnswer={unsentAnswer}
-          onDraftAnswer={(nextDraft, question) => {
+          unsentAnswers={unsentAnswers}
+          onDraftAnswer={(nextDraft, question, earlier) => {
             if (answerKey === null) return;
-            answerDraft = { key: answerKey, value: nextDraft };
-            saveStoredValue(answerKey, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question }));
+            answerDraft = { key: answerKey, value: saveProposalAnswer(answerKey, nextDraft, question, earlier) };
             render();
           }}
           historyButton={historyButton}
