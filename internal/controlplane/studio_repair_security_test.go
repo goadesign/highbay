@@ -435,7 +435,7 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	failed, err := cp.latestCurrentStudioFailedRun(t.Context(), build, rec, "alice@example.com")
 	require.NoError(t, err)
 	assert.Nil(t, failed)
-	stage, _, err := cp.projectChangeStage(t.Context(), rec, &build)
+	stage, _, err := cp.projectChangeStage(t.Context(), projectStatusSelection{record: rec, build: &build})
 	require.NoError(t, err)
 	assert.Equal(t, "build", stage)
 
