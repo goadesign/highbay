@@ -155,7 +155,7 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTes
 export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate }: {
   flows: readonly { id: string; story?: string; title: string; address: WorkspaceAddress }[];
   allFlows: WorkspaceAddress;
-  walk: WorkspaceAddress;
+  walk?: WorkspaceAddress;
   document: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
@@ -181,7 +181,9 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
     <div className="section-heading">
       <h3>Agreed design</h3>
       <div className="agreed-design-links">
-        <WorkspaceLink variant="quiet" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
+        {walk === undefined ? null : (
+          <WorkspaceLink variant="quiet" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
+        )}
         <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
       </div>
     </div>

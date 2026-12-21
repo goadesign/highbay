@@ -240,7 +240,6 @@
 }
 
 .walk-flow-nav {
-  margin-block-start: auto;
   padding-block-start: var(--s3);
   display: flex;
   align-items: flex-start;

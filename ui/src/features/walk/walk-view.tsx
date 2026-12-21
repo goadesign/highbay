@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
-import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
   Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, Textarea, WorkspaceLink, WorkspaceStage,
@@ -18,7 +18,7 @@ interface WalkViewProps {
   position: WalkPosition;
   flows: StudioFlow[];
   snapshot: StudioSnapshot;
-  agreement: (closing: boolean) => React.ReactNode;
+  agreement?: (closing: boolean) => React.ReactNode;
   agreementDescribesFlow?: boolean;
   note?: React.ReactNode;
   disabled: boolean;
@@ -50,9 +50,7 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
   const previousIndex = position.kind === "scope" ? flows.length - 1 : flowIndex - 1;
   const boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
   const index = snapshot.design_docs.markdown_files["docs/design/index.md"];
-  const hasScope = boundary !== undefined || index !== undefined;
   const nextFlow = flow === undefined ? undefined : flows[flowIndex + 1];
-  const next = flow === undefined ? undefined : nextFlow !== undefined ? startFlow(nextFlow) : hasScope ? scope : undefined;
   const prevFlow = previousIndex >= 0 ? flows[previousIndex] : undefined;
   const directFlows = flows.length <= 4;
   const goFromFlowList = (address: WorkspaceAddress) => {
@@ -60,96 +58,54 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
     onNavigate(address);
   };
   return (
-    <WorkspaceStage layout="walk" view="walk">
+    <WorkspaceStage layout="walk" view="walk"
+      proposalReadingKey={workspaceURL({ kind: "change", id: changeID, proposal: { revision, walk: position } })}>
       <nav className="walk-bar" aria-label="Walk the design">
         <WorkspaceLink variant="quiet" address={proposal} onNavigate={onNavigate}>
           {earlier ? "Earlier version · Go to latest" : "‹ Design"}
         </WorkspaceLink>
-        {flows.length > 1 || hasScope ? (
+        {flows.length > 1 ? (
           <div className="walk-step-pills" role="group" aria-label="Flows">
-            {flows.length > 1 ? (
-              <Popover label={directFlows ? "Flows" : flow === undefined ? "Flows · Scope & doc" : `Flows · ${flowIndex + 1} of ${flows.length}`}
-                open={flowListOpen} onOpenChange={setFlowListOpen} onOpenAutoFocus={(event) => {
-                  const current = flowList.current?.querySelector<HTMLAnchorElement>("[aria-current]");
-                  if (current === null || current === undefined) return;
-                  event.preventDefault();
-                  current.focus({ preventScroll: true });
-                  // The popover gains its scrollable height when it positions.
-                  window.requestAnimationFrame(() => {
-                    if (document.activeElement === current) current.scrollIntoView({ block: "nearest", inline: "nearest" });
-                  });
-                }}>
-                <div ref={flowList} className="walk-flow-list">
-                  <Ledger label="Flows">
-                    {flows.map((item, ordinal) => (
-                      <LedgerRow key={item.key}>
-                        <WorkspaceLink address={walkAddress(startFlow(item))} current={ordinal === flowIndex ? "step" : undefined}
-                          onNavigate={goFromFlowList}>{ordinal + 1} · {flowName(item)}</WorkspaceLink>
-                      </LedgerRow>
-                    ))}
-                    {hasScope ? (
-                      <LedgerRow>
-                        <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope" ? "step" : undefined}
-                          onNavigate={goFromFlowList}>Scope &amp; doc</WorkspaceLink>
-                      </LedgerRow>
-                    ) : null}
-                  </Ledger>
-                </div>
-              </Popover>
-            ) : null}
-            {directFlows && flows.length > 1 ? flows.map((item, ordinal) => (
+            <Popover label={directFlows || flow === undefined ? "Flows" : `Flows · ${flowIndex + 1} of ${flows.length}`}
+              open={flowListOpen} onOpenChange={setFlowListOpen} onOpenAutoFocus={(event) => {
+                const current = flowList.current?.querySelector<HTMLAnchorElement>("[aria-current]");
+                if (current === null || current === undefined) return;
+                event.preventDefault();
+                current.focus({ preventScroll: true });
+                // The popover gains its scrollable height when it positions.
+                window.requestAnimationFrame(() => {
+                  if (document.activeElement === current) current.scrollIntoView({ block: "nearest", inline: "nearest" });
+                });
+              }}>
+              <div ref={flowList} className="walk-flow-list">
+                <Ledger label="Flows">
+                  {flows.map((item, ordinal) => (
+                    <LedgerRow key={item.key}>
+                      <WorkspaceLink address={walkAddress(startFlow(item))} current={ordinal === flowIndex ? "step" : undefined}
+                        onNavigate={goFromFlowList}>{ordinal + 1} · {flowName(item)}</WorkspaceLink>
+                    </LedgerRow>
+                  ))}
+                </Ledger>
+              </div>
+            </Popover>
+            {directFlows ? flows.map((item, ordinal) => (
               <WorkspaceLink key={item.key} address={walkAddress(startFlow(item))}
                 label={`Flow ${ordinal + 1} · ${flowName(item)}`}
                 current={ordinal === flowIndex ? "step" : undefined} onNavigate={onNavigate}>{ordinal + 1}</WorkspaceLink>
             )) : null}
-            {directFlows && hasScope ? <WorkspaceLink address={walkAddress(scope)} current={position.kind === "scope" ? "step" : undefined}
-              onNavigate={onNavigate}>Scope &amp; doc</WorkspaceLink> : null}
           </div>
         ) : null}
-        <div className="walk-bar-end">
-          {index === undefined ? null : <WorkspaceLink variant="quiet" address={designAddress({ kind: "document" })}
-            onNavigate={onNavigate}>Design doc section →</WorkspaceLink>}
-          {agreement(position.kind === "scope" || (flow !== undefined && next === undefined))}
-        </div>
+        {agreement === undefined || (position.kind !== "scope" && nextFlow === undefined) ? null : (
+          <div className="walk-bar-end">{agreement(position.kind === "scope")}</div>
+        )}
       </nav>
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
       {position.kind === "scope" ? (
-        <SplitPane
-          storageKey="highbay:walk-split"
-          label="Resize scope and design doc panes"
-          primary={
-            <section className="walk-story">
-              <h1>Scope and design doc</h1>
-              {boundary === undefined ? hasScope ? null : <p>This proposal has no scope document.</p> : (
-                <div className="surface-card walk-boundary-card">
-                  <DesignMarkdown
-                    markdown={boundary}
-                    file="docs/design/boundary/report.md"
-                    snapshot={snapshot}
-                    address={designAddress}
-                    flowAddress={walkAddress}
-                    onNavigate={onNavigate}
-                    surface="card"
-                  />
-                </div>
-              )}
-              {prevFlow === undefined ? null : (
-                <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} label={`Previous flow · ${flowName(prevFlow)}`}
-                  onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
-              )}
-            </section>
-          }
-          secondary={index === undefined ? undefined : (
-            <section className="walk-architecture walk-doc-pane" aria-label="Design doc">
-              <DesignMarkdown
-                markdown={index}
-                file="docs/design/index.md"
-                snapshot={snapshot}
-                address={designAddress}
-                flowAddress={walkAddress}
-                onNavigate={onNavigate}
-              />
-            </section>
+        <WalkReading boundary={boundary} index={index} snapshot={snapshot}
+          address={designAddress} flowAddress={walkAddress} onNavigate={onNavigate}
+          previous={prevFlow === undefined ? undefined : (
+            <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} label={`Previous flow · ${flowName(prevFlow)}`}
+              onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
           )}
         />
       ) : flow !== undefined ? (
@@ -157,26 +113,90 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
           agreementDescribesFlow={agreementDescribesFlow}
           designAddress={designAddress} onNavigate={onNavigate}
           onPosition={(walk) => onNavigate(walkAddress(walk))} onCorrect={onCorrect}
-          navigation={previousIndex < 0 && next === undefined ? undefined : <nav className="walk-flow-nav" aria-label="Neighboring flows">
-            {prevFlow === undefined ? <span /> : (
-              <div className="walk-nav-item">
-                <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} label={`Previous flow · ${flowName(prevFlow)}`}
-                  onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
-                <small>{flowName(prevFlow)}</small>
+          navigation={<>
+            {prevFlow === undefined && nextFlow === undefined ? null : (
+              <nav className="walk-flow-nav" aria-label="Neighboring flows">
+                {prevFlow === undefined ? <span /> : (
+                  <div className="walk-nav-item">
+                    <WorkspaceLink variant="quiet" address={walkAddress(startFlow(prevFlow))} label={`Previous flow · ${flowName(prevFlow)}`}
+                      onNavigate={onNavigate}>‹ Previous flow</WorkspaceLink>
+                    <small>{flowName(prevFlow)}</small>
+                  </div>
+                )}
+                {nextFlow === undefined ? null : (
+                  <div className="walk-nav-item" data-end="true">
+                    <Button variant="primary" aria-label={`Next flow · ${flowName(nextFlow)}`}
+                      onClick={() => onNavigate(walkAddress(startFlow(nextFlow)))}>
+                      Next flow →
+                    </Button>
+                    <small>{flowName(nextFlow)}</small>
+                  </div>
+                )}
+              </nav>
+            )}
+            {nextFlow === undefined ? agreement?.(true) : null}
+            {boundary === undefined && index === undefined ? null : (
+              <div className="workspace-actions">
+                {boundary === undefined ? null : (
+                  <WorkspaceLink variant="accent" address={walkAddress(scope)} proposalLink onNavigate={onNavigate}>
+                    System boundary
+                  </WorkspaceLink>
+                )}
+                {index === undefined ? null : (
+                  <WorkspaceLink variant="accent" address={designAddress({ kind: "document" })} proposalLink onNavigate={onNavigate}>
+                    Design doc
+                  </WorkspaceLink>
+                )}
               </div>
             )}
-            {next === undefined ? null : (
-              <div className="walk-nav-item" data-end="true">
-                <Button variant="primary" aria-label={nextFlow === undefined ? undefined : `Next flow · ${flowName(nextFlow)}`}
-                  onClick={() => onNavigate(walkAddress(next))}>
-                  {next.kind === "scope" ? "Scope & doc" : "Next flow"} →
-                </Button>
-                {nextFlow === undefined ? null : <small>{flowName(nextFlow)}</small>}
-              </div>
-            )}
-          </nav>} />
+          </>} />
       ) : <p className="walk-status">This flow is unavailable in the selected proposal.</p>}
     </WorkspaceStage>
+  );
+}
+
+// WalkReading serves saved scope bookmarks, including designs with just an index.
+function WalkReading({ boundary, index, snapshot, address, flowAddress, onNavigate, previous }: {
+  boundary?: string;
+  index?: string;
+  snapshot: StudioSnapshot;
+  address: (position: DesignPosition) => WorkspaceAddress;
+  flowAddress: (position: WalkPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+  previous?: React.ReactNode;
+}) {
+  const indexReading = index === undefined ? undefined : (
+    <section className="walk-architecture walk-doc-pane" aria-label="Design doc">
+      <DesignMarkdown markdown={index} file="docs/design/index.md" snapshot={snapshot}
+        address={address} flowAddress={flowAddress} onNavigate={onNavigate} />
+      {boundary === undefined ? previous : null}
+    </section>
+  );
+  if (boundary === undefined) return indexReading ?? (
+    <section className="walk-story">
+      <h1>Design documents</h1>
+      <p>This revision has no System boundary or Design doc.</p>
+      {previous}
+    </section>
+  );
+  return (
+    <SplitPane storageKey="highbay:walk-split" label="Resize System boundary and Design doc panes"
+      primary={
+        <section className="walk-story" aria-label="System boundary">
+          <p>See which services own the work and what the system depends on.</p>
+          <div className="surface-card walk-boundary-card">
+            <DesignMarkdown markdown={boundary} file="docs/design/boundary/report.md" snapshot={snapshot}
+              address={address} flowAddress={flowAddress} onNavigate={onNavigate} surface="card" />
+          </div>
+          {index === undefined ? null : (
+            <WorkspaceLink variant="accent" address={address({ kind: "document" })} proposalLink onNavigate={onNavigate}>
+              Design doc
+            </WorkspaceLink>
+          )}
+          {previous}
+        </section>
+      }
+      secondary={indexReading} />
   );
 }
 

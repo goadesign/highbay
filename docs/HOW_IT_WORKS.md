@@ -427,9 +427,10 @@ It shows the proposal and what agreement means for the build above the
 cases. Use **Walk the design** or open a specific case to see its expected
 outcome, the steps that run together, and the steps that wait for them.
 A named branch is readable even when the Architect has written no example
-for it. Use your browser's Back button to return to the case link or Design
-doc link you opened from the overview. Select **Agree and build** when you
-want to start.
+for it. From a flow, open **System boundary** to see what the project owns,
+or **Design doc** to read more about the design. Back returns to the link you
+opened and its place on the same revision. On the last flow of the current
+proposal, use the Agreement controls to decide what to build.
 
 Use **Download SVG** to export the selected diagram from an agreed design.
 Architecture exports use the arrangement saved with that version.

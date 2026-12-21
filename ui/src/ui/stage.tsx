@@ -84,7 +84,8 @@ export function WorkspaceStage({
 
   if (layout === "walk") {
     return (
-      <main ref={frame} className="walk-page" data-layout={layout} data-view={view} data-section={section}>
+      <main ref={frame} className="walk-page" data-layout={layout} data-view={view} data-section={section}
+        data-proposal-reading={proposalReadingKey}>
         {children}
       </main>
     );

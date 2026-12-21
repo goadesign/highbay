@@ -45,9 +45,10 @@ export function setDocumentReadingReturn(state?: unknown) {
   else if ("proposal" in place && typeof place.proposal === "string") returning = { ...position, proposal: place.proposal };
 }
 
-// isReturningToDocument reports whether Back or Forward has a place to reopen.
-export function isReturningToDocument(): boolean {
-  return returning?.file !== undefined;
+// isReturningToDesignReading identifies an open document or the matching Walk
+// history entry before the workspace decides which proposal revision to load.
+export function isReturningToDesignReading(walk?: string): boolean {
+  return returning?.file !== undefined || (walk !== undefined && returning?.proposal === walk);
 }
 
 // returningProposalLink lets the overview reveal the exact case link before restoring focus.

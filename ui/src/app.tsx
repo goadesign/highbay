@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, WorkspaceBar, isReturningToDocument, resetWorkspaceScroll,
+  Button, ChangeHeader, WorkspaceBar, isReturningToDesignReading, resetWorkspaceScroll,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -302,7 +302,7 @@ function openWorkspace(
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
           draftScope,
           editingProposal: () => editingProposal(current),
-          returningToDocument: isReturningToDocument,
+          returningToDesignReading: isReturningToDesignReading,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
         if (read.kind === "aborted" || read.kind === "outdated") return false;

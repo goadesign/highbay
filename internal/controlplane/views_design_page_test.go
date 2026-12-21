@@ -17,8 +17,8 @@ import (
 )
 
 // TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
-// alternate branch through the real proposal and snapshot handlers. It sends
-// a correction on the selected branch while a newer proposal is still unseen.
+// alternate branch through the real proposal and snapshot handlers. It keeps
+// the original branch when a revision arrives during reading or correction.
 func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -55,7 +55,12 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 		tick(0, nil, caseKey, first), tick(1, nil, caseKey, &inspectLogs, &inspectDeploy), tick(2, nil, caseKey, finished),
 		tick(0, refused.BranchLabel, nil, first), tick(1, refused.BranchLabel, nil, &refused),
 	}
-	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "walk", evaluation)
+	authored := map[string]string{
+		"design/stories/incidents.go":    "package stories // walk\n",
+		"docs/design/boundary/report.md": "# System boundary\n\nThe responder decides whether to roll back.",
+		"docs/design/index.md":           "# Rollback design\n\nThe first step checks the latest deployment.",
+	}
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "walk", evaluation, authored)
 	card, err := proposeWithBriefFixture(t, cp, guide, "Check two signals before rolling back.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "walk-rollback",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
@@ -95,8 +100,30 @@ const search = page.win.location.search;
 const query = new page.win.URLSearchParams(search);
 expect(query.get("revision") === input.revision && query.get("branch") === "Approval expired", "the walk lost its exact address");
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading the walk agreed to a proposal");
+const boundaryLink = page.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
+expect(boundaryLink?.dataset.proposalLink === "true", "System boundary did not offer a return to the exact branch");
+const scrollRoot = page.win.document.scrollingElement ?? page.win.document.documentElement;
+scrollRoot.scrollTop = 185;
+boundaryLink.click();
+await until(() => page.text("main").includes("The responder decides whether to roll back."), "Walk did not open the System boundary");
+expect(page.$$("main a[data-proposal-link]").filter(link => link.textContent.trim() === "Design doc").length === 1,
+  "the boundary should offer one Design doc link");
+const doc = page.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "Design doc");
+doc.click();
+await until(() => page.$('main[data-view="inspect"][data-section="document"]'), "the saved Design doc did not open");
+page.win.history.back();
+await until(() => page.win.document.activeElement?.textContent.trim() === "Design doc",
+  "Back from Design doc did not return focus to its launching link");
+page.win.history.back();
+await until(() => page.win.document.activeElement?.textContent.trim() === "System boundary",
+  "Back from System boundary did not return focus to its launching link");
+expect(page.win.location.search === search && scrollRoot.scrollTop === 185,
+  "Back did not restore the branch address and reading position");
 const storage = page.win.localStorage;
-page.close();
+const returnLink = page.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "Design doc");
+scrollRoot.scrollTop = 238;
+returnLink.click();
+await until(() => page.$('main[data-view="inspect"][data-section="document"]'), "the Walk Design doc did not open");
 const updates = "GET /change-updates";
 await control(origin, "hold", { key: updates });
 const reopened = await openPage(origin, { search, storage });
@@ -125,7 +152,34 @@ expect(reference.get("revision") === input.revision && reference.get("version") 
   reference.get("branch") === query.get("branch") && reference.get("flow") === query.get("flow"),
   "the correction did not keep the reviewed revision and exact branch");
 await control(origin, "release", { key: updates });
+const savedAddress = new reopened.win.URLSearchParams(search);
+savedAddress.set("version", "saved");
+page.win.history.back();
+await until(() => page.win.document.activeElement?.textContent.trim() === "Design doc",
+  "Back after a revision did not restore the original Walk link");
+const returnedAddress = new page.win.URLSearchParams(page.win.location.search);
+returnedAddress.sort();
+savedAddress.sort();
+expect(returnedAddress.toString() === savedAddress.toString(), "Back did not pin the earlier branch address");
+expect(scrollRoot.scrollTop === 238, "Back did not restore the earlier branch scroll");
+expect(page.text("main").includes("Ask for another approval") && page.text("main").includes("Go to latest") &&
+  !page.$("main [data-primary-action]"), "Back did not reopen the read-only earlier Walk");
+page.close();
+const earlier = await openPage(origin, { search: "?" + savedAddress, storage });
+await until(() => earlier.text("main").includes("Ask for another approval"), "the earlier link did not keep its branch");
+expect(earlier.text("main").includes("Go to latest") && !earlier.$("main [data-primary-action]"),
+  "an earlier Walk must remain read-only");
+const savedBoundary = earlier.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "System boundary");
+expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === input.revision,
+  "System boundary on an earlier Walk must keep the saved revision");
+earlier.close();
 reopened.close();
+const live = await openPage(origin, { search, storage });
+await until(() => live.text("main").includes("Review the current deployment"), "ordinary Walk navigation did not follow the latest proposal");
+const liveAddress = new live.win.URLSearchParams(live.win.location.search);
+expect(liveAddress.get("revision") !== input.revision && !liveAddress.has("version"),
+  "a live Walk link was incorrectly pinned to the earlier proposal");
+live.close();
 `)
 }
 
