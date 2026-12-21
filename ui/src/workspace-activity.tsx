@@ -1,5 +1,5 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   questionActivitySubject, selectActivityRows,
@@ -453,7 +453,7 @@ function SelectedAgentActivity({ selection, props, questions, active }: {
   const { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props;
   const { subject, role: identity } = selection;
   const { id, title } = describeSubject(subject, changes);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const role = workspace.team.roles.find(({ handle }) => handle === identity.handle);
   const name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey);
   const work = workspace.activity.find((entry) => describeSubject(entry.subject, changes).id === id)
@@ -490,15 +490,20 @@ function SelectedAgentActivity({ selection, props, questions, active }: {
     },
   };
   useEffect(() => {
-    if (!replying) {
-      heading.current?.focus({ preventScroll: true });
+    const exact = panel.current?.querySelector<HTMLElement>("[data-current-question]");
+    const card = panel.current?.querySelector<HTMLElement>("[data-activity-role]");
+    const viewport = exact?.closest<HTMLElement>(".activity-panel-details");
+    if (exact && viewport) {
+      const top = exact.getBoundingClientRect().top;
+      const frame = viewport.getBoundingClientRect();
+      if (top < frame.top || top >= frame.bottom) viewport.scrollTop += top - frame.top;
     }
+    (exact ?? card)?.focus({ preventScroll: true });
   }, [selection]);
 
-  return <section className="activity-panel-selected" aria-label={`${name} activity`}>
+  return <section className="activity-panel-selected" aria-label={`${name} activity`} ref={panel}>
     <header className="activity-panel-selection-header">
       <LinkButton variant="text" onClick={agents.showAllActivity}>All activity</LinkButton>
-      <h2 className="highbay-visually-hidden" data-activity-heading="" ref={heading} tabIndex={-1}>{name}{title === undefined ? "" : ` · ${title}`}</h2>
     </header>
     <ActivityDetails active={active} hidden={false} cards={[card]} focusHandle={null} onFocusHandled={agents.consumeActivityFocus} />
   </section>;
@@ -514,25 +519,31 @@ function AgentQuestion({ name, question, subjectTitle, primary, props }: {
 }) {
   const { agents, workspace, disabled } = props;
   const key = personReplyKey(question);
+  const titleID = useId();
+  const replyOpenedHere = useRef(false);
   const draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : undefined;
   const unavailable = disabled || workspace.team.chorus_status === "unavailable";
-  return <div className="activity-panel-question">
+  return <section className="activity-panel-question" tabIndex={-1} aria-labelledby={titleID}
+    data-current-question={draft !== undefined || undefined}>
     {subjectTitle === undefined ? null : <h3>{subjectTitle}</h3>}
     <div className="channel-body">
       {question.context === "" ? null : renderMessageMarkdown(question.context)}
-      <div className="activity-panel-question-text">{renderMessageMarkdown(question.question)}</div>
+      <div className="activity-panel-question-text" id={titleID}>{renderMessageMarkdown(question.question)}</div>
     </div>
     {draft === undefined ? <div className="activity-panel-question-actions">
       <Button variant={primary ? "primary" : "secondary"} data-activity-compose="" disabled={unavailable}
-        onClick={() => agents.openPersonReply(workspace.team, question)}>Reply</Button>
+        onClick={() => {
+          replyOpenedHere.current = true;
+          agents.openPersonReply(workspace.team, question);
+        }}>Reply</Button>
       <LinkButton variant="text" onClick={() => agents.focusChannelMessage(teamMessageRefID(question.message))}>
         Open in Project channel
       </LinkButton>
     </div> : (
       <ActivityMessageComposer name={name} draft={draft} draftKey={key} agents={agents} maxLength={3500}
-        disabled={unavailable} send={() => agents.sendPersonReply(question)} />
+        focusOnOpen={replyOpenedHere.current} disabled={unavailable} send={() => agents.sendPersonReply(question)} />
     )}
-  </div>;
+  </section>;
 }
 
 // describeAgent renders the agent's observed work and attaches controls for that role.
@@ -668,7 +679,7 @@ function describeAgent(
 }
 
 // ActivityMessageComposer keeps a reply connected to the message it opened on.
-function ActivityMessageComposer({ name, draftKey, agents, latest, showParentLink, draft, disabled, maxLength, send }: {
+function ActivityMessageComposer({ name, draftKey, agents, latest, showParentLink, draft, disabled, maxLength, focusOnOpen = true, send }: {
   name: string;
   draftKey: string;
   agents: AgentsController;
@@ -677,20 +688,21 @@ function ActivityMessageComposer({ name, draftKey, agents, latest, showParentLin
   draft: AgentMessageDraft;
   disabled: boolean;
   maxLength: number;
+  focusOnOpen?: boolean;
   send: () => Promise<void>;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const canSend = !disabled && !draft.sending && draft.words.trim() !== "";
   const parent = draft.parent;
-  useEffect(() => { field.current?.focus(); }, []);
+  useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
 
   function afterClose() {
     const scope = form.current?.closest(".activity-panel-question, [data-activity-role]");
     const selection = scope?.closest(".activity-panel-selected");
     return () => window.requestAnimationFrame(() => {
       const action = scope?.isConnected ? scope.querySelector<HTMLElement>("[data-activity-compose]")
-        : selection?.querySelector<HTMLElement>("[data-activity-heading]");
+        : selection?.querySelector<HTMLElement>("[data-activity-role]");
       if (document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]")) {
         action.focus({ preventScroll: true });
       }

@@ -1540,7 +1540,8 @@ expect(replyBtn !== undefined, "Needs you tray message item had no Reply button"
 replyBtn.click();
 const replyComposer = await until(() => page.$(".activity-panel-question textarea"),
   "Needs you did not open the Skeptic's question in Activity");
-expect(page.win.document.activeElement === replyComposer, "focus did not move to the exact reply");
+expect(page.win.document.activeElement === replyComposer.closest("[data-current-question]"),
+  "focus did not move to the start of the exact question");
 expect(page.$(".activity-panel-question .channel-body strong").textContent === "two regions",
   "Activity did not show the complete saved Markdown context");
 expect(page.text(".activity-panel-question").includes("On-call owns the rollback in both regions."),

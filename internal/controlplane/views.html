@@ -1984,7 +1984,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock[hidden] {
     display: none;
   }
-  .ui-dock[data-state=open][data-tab=channel]:not([data-terminal], [data-expanded=true], [data-dragging]) {
+  .ui-dock[data-state=open]:is([data-tab=channel], [data-tab=activity]:has(.activity-panel-selected)):not([data-terminal], [data-expanded=true], [data-dragging]) {
     block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-default-height)), var(--dock-resize-minimum));
   }
   .ui-dock[data-terminal] {
@@ -45120,10 +45120,10 @@ let style = window.getComputedStyle(dock), normalPanel = dock.dataset.state === 
 if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
 let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || "".concat(dockHeight, "px");
 if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
-let content = dock.querySelector(".ui-dock-content:not([hidden])"), cards = content?.querySelector(".activity-panel-details");
-if (content && cards) {
+let cards = dock.querySelector(".ui-dock-content:not([hidden])")?.querySelector(".activity-panel-content:not([hidden]) > .activity-panel-details");
+if (cards) {
 dock.style.setProperty(openingHeight, "auto");
-let naturalHeight = dock.offsetHeight - content.clientHeight + cards.scrollHeight;
+let naturalHeight = dock.offsetHeight - cards.clientHeight + cards.scrollHeight;
 initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 }
 }
@@ -127688,7 +127688,7 @@ return { id: "verification:" + subject.value.run_id, title: "Verification" };
 }
 }
 function SelectedAgentActivity({ selection, props, questions, active }) {
-let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeSubject(subject, changes), heading = (0, import_react55.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeSubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], scopedQuestions = questions.filter((question) => {
+let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeSubject(subject, changes), panel = (0, import_react55.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeSubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], scopedQuestions = questions.filter((question) => {
 if (question.handle !== identity.handle) return !1;
 let saved = questionActivitySubject(question);
 return describeSubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
@@ -127722,25 +127722,31 @@ question.question_id
 }
 };
 return (0, import_react55.useEffect)(() => {
-replying || heading.current?.focus({ preventScroll: !0 });
-}, [selection]), /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("header", { className: "activity-panel-selection-header", children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: agents.showAllActivity, children: "All activity" }),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("h2", { className: "highbay-visually-hidden", "data-activity-heading": "", ref: heading, tabIndex: -1, children: [
-name,
-title === void 0 ? "" : " \xB7 ".concat(title)
-] })
-] }),
+let exact = panel.current?.querySelector("[data-current-question]"), card2 = panel.current?.querySelector("[data-activity-role]"), viewport = exact?.closest(".activity-panel-details");
+if (exact && viewport) {
+let top = exact.getBoundingClientRect().top, frame = viewport.getBoundingClientRect();
+(top < frame.top || top >= frame.bottom) && (viewport.scrollTop += top - frame.top);
+}
+(exact ?? card2)?.focus({ preventScroll: !0 });
+}, [selection]), /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("header", { className: "activity-panel-selection-header", children: /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(LinkButton, { variant: "text", onClick: agents.showAllActivity, children: "All activity" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus })
 ] });
 }
 function AgentQuestion({ name, question, subjectTitle, primary, props }) {
-let { agents, workspace, disabled } = props, key = personReplyKey(question), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
-return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question", children: [
+let { agents, workspace, disabled } = props, key = personReplyKey(question), titleID = (0, import_react55.useId)(), replyOpenedHere = (0, import_react55.useRef)(!1), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
+return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(
+"section",
+{
+className: "activity-panel-question",
+tabIndex: -1,
+"aria-labelledby": titleID,
+"data-current-question": draft !== void 0 || void 0,
+children: [
 subjectTitle === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("h3", { children: subjectTitle }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "channel-body", children: [
 question.context === "" ? null : renderMessageMarkdown(question.context),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "activity-panel-question-text", children: renderMessageMarkdown(question.question) })
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)("div", { className: "activity-panel-question-text", id: titleID, children: renderMessageMarkdown(question.question) })
 ] }),
 draft === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "activity-panel-question-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
@@ -127749,7 +127755,9 @@ Button,
 variant: primary ? "primary" : "secondary",
 "data-activity-compose": "",
 disabled: unavailable,
-onClick: () => agents.openPersonReply(workspace.team, question),
+onClick: () => {
+replyOpenedHere.current = !0, agents.openPersonReply(workspace.team, question);
+},
 children: "Reply"
 }
 ),
@@ -127762,11 +127770,14 @@ draft,
 draftKey: key,
 agents,
 maxLength: 3500,
+focusOnOpen: replyOpenedHere.current,
 disabled: unavailable,
 send: () => agents.sendPersonReply(question)
 }
 )
-] });
+]
+}
+);
 }
 function describeAgent(props, subject, role, work, latest) {
 let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? {
@@ -127868,15 +127879,15 @@ announcement: tone === "working" ? "".concat(name, " has work in progress") : de
 role: { ...roleView, settled: state.type === "idle" && roleView.error == null }
 };
 }
-function ActivityMessageComposer({ name, draftKey: draftKey3, agents, latest, showParentLink, draft, disabled, maxLength, send: send2 }) {
+function ActivityMessageComposer({ name, draftKey: draftKey3, agents, latest, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, send: send2 }) {
 let field = (0, import_react55.useRef)(null), form = (0, import_react55.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react55.useEffect)(() => {
-field.current?.focus();
-}, []);
+focusOnOpen && field.current?.focus();
+}, [focusOnOpen]);
 function afterClose() {
 let scope = form.current?.closest(".activity-panel-question, [data-activity-role]"), selection = scope?.closest(".activity-panel-selected");
 return () => window.requestAnimationFrame(() => {
-let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-heading]");
+let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-role]");
 document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]") && action.focus({ preventScroll: !0 });
 });
 }
