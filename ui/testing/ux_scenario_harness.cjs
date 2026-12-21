@@ -2178,13 +2178,16 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
   if ((await until(tab, `Boolean(document.querySelector(${send}))`, 3000)).timed_out) {
     throw new Error("Send did not enable after typing the reply");
   }
-  await evaluate(tab, `document.querySelector(${send}).click()`);
+  const submitKey = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 2 };
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...submitKey }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...submitKey }, tab.sessionId);
   const posted = await until(tab, `(() => {
     const receipt = document.querySelector("[data-activity-reply-sent]");
-    return receipt?.textContent.startsWith("Reply sent") && document.querySelector(${field}) === null;
+    return receipt?.textContent.startsWith("Reply sent") && document.activeElement === receipt &&
+      document.querySelector(${field}) === null;
   })()`);
   if (posted.timed_out || tab.lastTeamReplyTo !== source.value.seq) {
-    throw new Error(`Activity did not post a reply to question ${source.value.seq} (sent ${tab.lastTeamReplyTo})`);
+    throw new Error(`Activity did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo})`);
   }
   return { opened, sender: source.value.sender, sent: true, reply_prebound: true, composer_focused: true };
 }

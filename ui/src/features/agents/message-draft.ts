@@ -1,6 +1,6 @@
 // An agent card keeps unsent words and their original channel reply together.
-import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
-import { teamMessageRefKey, teamMessageToRef } from "../../domain/conversation";
+import { draftKey, saveStoredValue, storedKeys, storedValue } from "../../browser-storage";
+import { teamMessageRefKey } from "../../domain/conversation";
 import { isConfigurableAgentRole } from "../../domain/roles";
 import type { Outcome } from "../../transport";
 import type { Operations, PersonQuestionRequest, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
@@ -13,6 +13,8 @@ export interface AgentMessageDraft {
   readonly sending: boolean;
   readonly error?: string;
 }
+
+const personReplyPrefix = "person-question:";
 
 // restoreAgentMessage validates the stored words and reply identity before reuse.
 export function restoreAgentMessage(storageKey: string, channel: string): AgentMessageDraft | undefined {
@@ -37,7 +39,20 @@ export function restoreAgentMessage(storageKey: string, channel: string): AgentM
 
 // personReplyKey keeps a saved question's reply apart from general messages.
 export function personReplyKey(question: Pick<PersonQuestionRequest, "question_id">): string {
-  return `person-question:${question.question_id}`;
+  return personReplyPrefix + question.question_id;
+}
+
+// unavailablePersonReplies returns drafts whose exact question is absent from
+// the saved workspace list. An unavailable transcript does not close a question.
+export function unavailablePersonReplies(
+  drafts: ReadonlyMap<string, AgentMessageDraft>, questions: readonly PersonQuestionRequest[],
+) {
+  const open = new Map(questions.map((question) => [personReplyKey(question), teamMessageRefKey(question.message)]));
+  return Array.from(drafts).flatMap(([key, draft]) => {
+    if (!key.startsWith(personReplyPrefix) || draft.words === "" || draft.sending || draft.parent === undefined ||
+        open.get(key) === teamMessageRefKey(draft.parent)) return [];
+    return [{ key, draft, parent: draft.parent }];
+  });
 }
 
 // postedFromSend returns the saved reply even if its answer was not recorded.
@@ -63,8 +78,31 @@ interface ActivityDraftHost {
 
 // createActivityDraftActions owns the inline drafts for a selected role or saved question.
 export function createActivityDraftActions(state: ActivityDraftState, host: ActivityDraftHost) {
-  function openAgentMessage(team: TeamSnapshot, role: TeamRoleState, message?: TeamMessage) {
-    openMessageDraft(team, role.handle, message === undefined ? undefined : teamMessageToRef(message));
+  const prefix = draftKey(host.draftScope, "agent-message.");
+  let restoredTeam: string | undefined;
+
+  // Restore question replies on the first team read, before a role is opened.
+  // Keep the existing format so a reply written by an earlier page reappears.
+  function restorePersonReplies(team: TeamSnapshot) {
+    if (team.team === restoredTeam) return;
+    restoredTeam = team.team;
+    for (const storageKey of storedKeys(prefix)) {
+      try {
+        const identity: unknown = JSON.parse(storageKey.slice(prefix.length));
+        if (!Array.isArray(identity)) continue;
+        const [teamName, key]: readonly unknown[] = identity;
+        if (teamName !== team.team || typeof key !== "string" ||
+            !key.startsWith(personReplyPrefix) || state.agentMessageDrafts.has(key)) continue;
+        const draft = restoreAgentMessage(storageKey, team.channel);
+        if (draft?.parent !== undefined && draft.words !== "") state.agentMessageDrafts.set(key, draft);
+      } catch {
+        // A malformed key cannot describe a reply in this project.
+      }
+    }
+  }
+
+  function openAgentMessage(team: TeamSnapshot, role: TeamRoleState) {
+    openMessageDraft(team, role.handle);
   }
 
   // An answer has its own draft, independent of a message to the same role.
@@ -73,7 +111,7 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   }
 
   function openMessageDraft(team: TeamSnapshot, key: string, parent?: TeamMessageRef) {
-    const storageKey = draftKey(host.draftScope, `agent-message.${JSON.stringify([team.team, key])}`);
+    const storageKey = prefix + JSON.stringify([team.team, key]);
     const saved = state.agentMessageDrafts.get(key) ?? restoreAgentMessage(storageKey, team.channel);
     const draft = saved !== undefined && saved.words !== "" ? saved : { storageKey, words: "", parent, sending: false };
     state.agentMessageDrafts.set(key, draft);
@@ -82,12 +120,15 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
   }
 
   function closeAgentMessage() {
-    const key = state.agentComposerKey;
-    const draft = key === null ? undefined : state.agentMessageDrafts.get(key);
-    if (key !== null && draft !== undefined && !draft.sending) {
-      clearAgentMessage(key, draft);
-    }
-    state.agentComposerKey = null;
+    if (state.agentComposerKey !== null) discardAgentMessage(state.agentComposerKey);
+  }
+
+  // Discard only the chosen draft, including a reply whose question closed.
+  function discardAgentMessage(key: string) {
+    const draft = state.agentMessageDrafts.get(key);
+    if (draft === undefined || draft.sending) return;
+    clearAgentMessage(key, draft);
+    if (state.agentComposerKey === key) state.agentComposerKey = null;
     host.render();
   }
 
@@ -151,5 +192,8 @@ export function createActivityDraftActions(state: ActivityDraftState, host: Acti
     host.render();
   }
 
-  return { openAgentMessage, openPersonReply, closeAgentMessage, setAgentMessageWords, sendAgentMessage, sendPersonReply };
+  return {
+    restorePersonReplies, openAgentMessage, openPersonReply, closeAgentMessage, discardAgentMessage,
+    setAgentMessageWords, sendAgentMessage, sendPersonReply,
+  };
 }

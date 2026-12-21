@@ -18,7 +18,7 @@ export interface ActivityPanelRow {
   updateID?: string;
   detail: string;
   count?: string;
-  tone: "working" | "queued" | "you" | "stopped" | "done";
+  tone: "working" | "queued" | "you" | "stopped" | "done" | "idle";
   announcement: string;
   action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
 }
@@ -51,6 +51,8 @@ export interface ActivityPanelCard {
   subjectID: string;
   title?: string;
   role: ActivityPanelRole;
+  // Unset for a standalone card. The activity list can emphasize one card's action.
+  emphasize?: boolean;
 }
 
 // workingRowsBelow returns the working roles whose names are below the
@@ -181,11 +183,12 @@ export function ActivitySummary({
 // ActivityDetails remains mounted across tab switches, preserving the reading
 // position and the exact role action a person used to open a message.
 export function ActivityDetails({
-  active, hidden, cards, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry,
+  active, hidden, cards, intro, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry,
 }: {
   active: boolean;
   hidden: boolean;
   cards: readonly ActivityPanelCard[];
+  intro?: React.ReactNode;
   stageWorkMessage?: string;
   focusHandle: string | null;
   focusSubjectID?: string;
@@ -310,7 +313,9 @@ export function ActivityDetails({
           scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
           measureWorkingRows(viewport);
         }}>
-        {cards.length === 0 ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
+        {intro}
+        {cards.length === 0 && intro === undefined
+          ? <p className="activity-panel-empty">{stageWorkMessage ?? "No activity to show."}</p> : null}
         {cards.map(card => <ActivityCard key={JSON.stringify([card.subjectID, card.role.handle])} {...card} />)}
         {terminalEntry === undefined ? null : <div className="activity-panel-terminal-entry">{terminalEntry}</div>}
       </div>
@@ -338,7 +343,7 @@ export function ActivityDetails({
 }
 
 // ActivityCard keeps the role and its recovery actions together when its subject changes.
-function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
+function ActivityCard({ subjectID, title, role, emphasize = true }: ActivityPanelCard) {
   const steps = role.steps ?? [];
   const milestones = role.milestones ?? [];
   const inProgress = steps.findIndex(step => step.status === "in_progress");
@@ -406,7 +411,8 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
       {role.actions === undefined || role.actions.length === 0 ? null : (
         <div className="activity-panel-actions" hidden={role.composer !== undefined}>
           {role.actions.map((action) => (
-            <Button key={action.id} variant={action.id === role.primaryAction ? "primary" : action.id === "terminal" ? "ghost" : "secondary"}
+            <Button key={action.id} variant={emphasize && action.id === role.primaryAction
+              ? "primary" : action.id === "terminal" ? "ghost" : "secondary"}
               disabled={action.disabled} onClick={action.onClick} data-activity-compose={action.id === "message" ? "" : undefined}
               data-activity-recovery={action.id === role.primaryAction ? "" : undefined}>
               {action.label}

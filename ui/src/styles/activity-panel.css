@@ -225,6 +225,19 @@
   margin-block-start: var(--s2);
 }
 
+.activity-panel-unsent {
+  margin-inline: var(--s3);
+}
+
+.activity-panel-role .activity-panel-unsent {
+  margin-inline: 0;
+}
+
+.activity-panel-unsent-words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .activity-panel-empty {
   margin: 12px 16px;
   color: var(--muted);

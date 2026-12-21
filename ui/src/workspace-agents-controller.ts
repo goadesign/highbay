@@ -118,7 +118,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelFiles: [] as File[],
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
-    focusMessageMode: "read" as "read" | "reply",
     focusMessageSeq: 0,
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
@@ -411,9 +410,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusChannelMessage(targetID);
   }
 
-  function focusChannelMessage(messageID: string | null, mode: "read" | "reply" = "read") {
+  function focusChannelMessage(messageID: string | null) {
     state.focusMessageID = messageID;
-    state.focusMessageMode = mode;
     state.focusMessageSeq++;
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
@@ -581,6 +579,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function refreshConversationIfNeeded(
     team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal,
   ): Promise<boolean> {
+    // Restore replies from the authenticated workspace even when the panel is closed.
+    activityDrafts.restorePersonReplies(team);
     const observed = team.conversation_version;
     const needsMessage = waiting.some(({ request }) => {
       if (request.type !== "person_question" || request.value.message === undefined) {

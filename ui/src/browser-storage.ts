@@ -10,6 +10,21 @@ export function storedValue(key: string): string | null {
   }
 }
 
+/** storedKeys lists keys under the caller's storage prefix, when available. */
+export function storedKeys(prefix: string): string[] {
+  try {
+    const storage = window.localStorage;
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
 /** saveStoredValue writes a string or removes the key for a null value. */
 export function saveStoredValue(key: string, value: string | null): void {
   try {

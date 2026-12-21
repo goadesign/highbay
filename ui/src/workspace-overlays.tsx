@@ -584,7 +584,6 @@ export function WorkspaceOverlays({
             files={agentsState.channelFiles}
             focusSeq={agentsState.focusComposerSeq}
             focusMessageID={agentsState.focusMessageID}
-            focusMessageMode={agentsState.focusMessageMode}
             focusMessageSeq={agentsState.focusMessageSeq}
             waitingMessageKeys={waitingMessageKeys}
             personQuestionMessageKeys={agentsState.personQuestionMessageKeys}

@@ -109,10 +109,13 @@ happening, whether they need to do anything, and what they can do if they want t
      Design, Build, and Validate. Keep tabs and reading positions fixed while
      activity changes. Put a reason the person cannot act beside that action.
    - **Agents** opens one bottom panel with Activity and Project channel.
-     Activity shows work outside the current stage. Each agent card shows the
-     agent's state, checklist, and open questions for that request. A selected
-     card can open the agent in Project channel. A reply keeps its original
-     message as new posts arrive.
+     Activity shows work outside the current stage. An agent's card shows their
+     state and checklist and opens the questions for their request. Open the
+     original question in Project channel from the selected card. Without
+     an open question, the card can find the agent in Project channel.
+     A reply keeps its original message as new posts arrive. If the question
+     closes while the person writes, Activity keeps the unsent words available
+     to copy or discard.
      Open terminal shows the selected role's session inside the panel with a
      switcher and All agents to go back. Models opens from the panel header.
      The stage keeps its width and scrolls above the panel. On phones the

@@ -609,6 +609,9 @@ Choose **Reply** to open the question, its background, and a reply field in
 Activity. You can open the original post in **Project channel** while writing.
 Highbay records your reply as the answer and wakes the asker. The question
 clears when you reply, when you dismiss it, or when the asker withdraws it.
+If the question closes while you are writing, find **Unsent reply** in
+**Activity** to copy or discard your draft. You can open the original post
+in **Project channel** when that post is still available.
 
 ## Workspace reference
 
