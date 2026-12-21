@@ -3,7 +3,7 @@
 // Current design landing's history replace, and Back/Forward handling.
 // The app shell owns the mutable page state; the host callbacks below are
 // the bridge to it, so this module holds no page state of its own.
-import { addressFromURL, workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import { addressFromURL, changeRevisionKey, isProposalOverview, workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
 import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
 import { documentReadingPlace, setDocumentReadingReturn } from "./ui";
@@ -47,6 +47,17 @@ export function replaceFollowedProposalAddress(address: WorkspaceAddress) {
   window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 
+// latestFromEarlierOverview opens the current proposal from a saved earlier Overview.
+export function latestFromEarlierOverview(
+  address: WorkspaceAddress, selected: SelectedChangeContent | null,
+): WorkspaceAddress | undefined {
+  if (address.kind !== "change" || address.proposal?.saved !== true || !isProposalOverview(address.proposal) ||
+      selected?.brief.change_id !== address.id || selected.newerProposal !== undefined ||
+      selected.earlierDesign?.request_revision !== address.proposal.revision ||
+      selected.earlierDesign.subject_kind !== "proposal") return undefined;
+  return { kind: "change", id: address.id };
+}
+
 // createWorkspaceNavigation builds the address-change functions for one
 // views page instance from its host bridge.
 export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
@@ -73,12 +84,17 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     const sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" &&
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== undefined) {
-      // The live proposal address may omit its revision. Record the exact
-      // comparison on that entry without changing which address Back reopens.
       const place = documentReadingPlace(workspaceURL(next));
+      // A reader can open Overview from a change link with no revision.
+      // Record the displayed revision when a reading link leaves that entry.
+      const readingRevision = address.kind === "change" && address.proposal === undefined &&
+        content?.brief.change_id === address.id ? content.design?.revision.request_revision : undefined;
+      const readingAddress = address.kind === "change" && readingRevision !== undefined &&
+        place?.proposal === changeRevisionKey({ change_id: address.id, request_revision: readingRevision })
+        ? workspaceURL({ kind: "change", id: address.id, proposal: { revision: readingRevision } }) : undefined;
       if (comparisonRevision !== undefined || place !== undefined || designUpdateReturn !== undefined || window.history.state !== null) {
         window.history.replaceState(comparisonRevision === undefined && place === undefined && designUpdateReturn === undefined
-          ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "");
+          ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "", readingAddress);
       }
       window.history.pushState(null, "", workspaceURL(next));
       setDocumentReadingReturn();

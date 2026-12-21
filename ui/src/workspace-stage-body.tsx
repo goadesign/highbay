@@ -18,6 +18,7 @@ import { ProjectHome, type ProjectMergeNotice } from "./features/project/project
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
+import { SavedProposalOverview } from "./features/proposal/proposal-preview";
 import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
@@ -49,7 +50,7 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
-import type { WorkspaceNavigationOptions } from "./workspace-navigation";
+import { latestFromEarlierOverview, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
@@ -558,6 +559,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
+    if (latestFromEarlierOverview(address, selected) !== undefined) {
+      return (
+        <SavedProposalOverview changeID={address.id} revision={address.proposal.revision}
+          snapshot={selected.earlierDesign} historyAction={historyButton}
+          onNavigate={(next) => onNavigate(next, selected)} />
+      );
+    }
     return (
       <InspectView
         request={request} onRefresh={onRefresh}

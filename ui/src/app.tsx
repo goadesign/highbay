@@ -46,7 +46,7 @@ import {
   type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
-import { createWorkspaceNavigation, replaceFollowedProposalAddress } from "./workspace-navigation";
+import { createWorkspaceNavigation, latestFromEarlierOverview, replaceFollowedProposalAddress } from "./workspace-navigation";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import type { AnswerHandoff } from "./workspace-activity";
 
@@ -759,7 +759,7 @@ function openWorkspace(
         <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
-          subject={subject}
+          subject={subject} earlierOverviewLatest={latestFromEarlierOverview(address, selected)}
           agreed={agreedSubject}
           merged={mergedSubject}
           address={address}

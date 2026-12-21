@@ -14,6 +14,7 @@ export type WorkspaceBarStage = typeof stages[number];
 export interface WorkspaceBarProps {
   project: string;
   subject?: string;
+  earlierOverviewLatest?: WorkspaceAddress;
   agreed?: boolean;
   merged?: boolean;
   needsYouTray?: React.ReactNode;
@@ -41,7 +42,7 @@ export interface WorkspaceBarProps {
 // positions across live updates: cross-scope build status lives in the left
 // context rail, and the Agents toggle uses a fixed-width status beacon.
 export function WorkspaceBar({
-  project, subject, agreed, merged = false, needsYouTray, disconnected, address,
+  project, subject, earlierOverviewLatest, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
   onPauseBuild, pauseBuildDisabled, pausedBuild,
   showAgents, agentsAttention, agentsWorking = false, agentsOpen, onAgents,
@@ -49,21 +50,32 @@ export function WorkspaceBar({
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
-  const showBackChevron = address.kind !== "project-design" && subject !== undefined;
+  const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierOverviewLatest !== undefined);
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
           current={address.kind === "project"} onNavigate={onNavigate}>
-          {showBackChevron ? <span className="workspace-back" aria-hidden="true"><Icon name="chevron" /></span> : null}
+          {showLocation ? <span className="workspace-back" aria-hidden="true"><Icon name="chevron" /></span> : null}
           <span className="workspace-mark" aria-hidden="true">H</span>
           <span className="workspace-project-name">{project}</span>
         </WorkspaceLink>
-        {address.kind === "project-design" || subject === undefined ? null : (
+        {!showLocation ? null : (
           <>
             <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
-            <span className="workspace-subject" title={subject}>{subject}</span>
-            {merged ? <span className="workspace-agreed">Merged</span> : agreed ? <span className="workspace-agreed">Agreed</span> : null}
+            {earlierOverviewLatest === undefined ? (
+              <>
+                <span className="workspace-subject" title={subject}>{subject}</span>
+                {merged ? <span className="workspace-agreed">Merged</span> : agreed ? <span className="workspace-agreed">Agreed</span> : null}
+              </>
+            ) : (
+              <span className="workspace-subject" data-earlier-version title={subject}>
+                <WorkspaceLink variant="accent" address={earlierOverviewLatest} onNavigate={onNavigate}>
+                  <span>Earlier version</span>
+                  <span>Go to latest</span>
+                </WorkspaceLink>
+              </span>
+            )}
           </>
         )}
       </nav>

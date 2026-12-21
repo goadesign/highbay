@@ -2,34 +2,37 @@
 // or the reading detail the person opened.
 import React, { useState } from "react";
 import {
-  Button, DesignDiagram, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, PillSwitch, returningProposalLink, SplitPane, WorkspaceLink,
+  Button, DesignDiagram, DesignMarkdown, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton,
+  PillSwitch, returningProposalLink, SplitPane, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
-import { designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
+import { designPath, diagramChanges, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
-import { addressFromURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
+import { flowTitleQualifiers } from "../../domain/flow-titles";
+import { addressFromURL, changeRevisionKey, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
 // ProposalPreview distinguishes which examples can become generated tests.
 export function ProposalPreview({
-  snapshot, flows, questionsToAnswer, disabled, walkAddress, readingKey, designAddress, onNavigate,
-  qualifiers, isCorrectionOpen, onToggleCorrection, renderCorrectionBox,
-  decision, metadata, boundary, architectWork, detailPane,
+  snapshot, flows, questionsToAnswer, walkAddress, readingKey, designAddress, onNavigate,
+  qualifiers, correction, decision, metadata = [], boundary, architectWork, detailPane,
 }: {
-  decision: React.ReactNode;
+  decision?: React.ReactNode;
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
-  questionsToAnswer: ReadonlySet<string>;
-  disabled: boolean;
+  questionsToAnswer?: ReadonlySet<string>;
   walkAddress: (position: WalkPosition) => WorkspaceAddress;
   readingKey: string;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   qualifiers: ReadonlyMap<StudioFlow, string>;
-  isCorrectionOpen: (target: CorrectionTarget) => boolean;
-  onToggleCorrection: (row: CorrectionRow) => void;
-  renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
-  metadata: readonly React.ReactNode[];
+  correction?: {
+    disabled: boolean;
+    isOpen: (target: CorrectionTarget) => boolean;
+    onToggle: (row: CorrectionRow) => void;
+    render: (target: CorrectionTarget) => React.ReactNode;
+  };
+  metadata?: readonly React.ReactNode[];
   boundary?: React.ReactNode;
   architectWork?: React.ReactNode;
   detailPane?: React.ReactNode;
@@ -72,7 +75,7 @@ export function ProposalPreview({
         label="Resize design overview and architecture panes"
         primary={
           <div className="walk-ready-main">
-          <div className="proposal-decision">{decision}</div>
+          {decision === undefined ? null : <div className="proposal-decision">{decision}</div>}
         {caseSections.filter((section) => section.flows.length > 0).map((section) => (
           <section key={section.title} className="proposal-section" aria-label={section.title}>
             <div className="walk-section-head">
@@ -90,7 +93,7 @@ export function ProposalPreview({
                 const row: CorrectionRow = {
                   target: ["example", item.key, show.key], subject: `${name} · ${exampleName(show)}`,
                 };
-                const caseBox = renderCorrectionBox(row.target);
+                const caseBox = correction?.render(row.target);
                 return (
                   <article key={item.key} className="walk-case-card" data-lit={item.key === activeFlow?.key || undefined}>
                     <div className="walk-case-head">
@@ -111,15 +114,15 @@ export function ProposalPreview({
                       <p className="walk-assumed"><strong>Assumed:</strong> {flowAssumptions[0]}</p>
                     )}
                     <div className="walk-card-actions">
-                      <LinkButton
+                      {correction === undefined ? null : <LinkButton
                         variant="text"
                         aria-label={`Request a change to ${row.subject}`}
-                        aria-expanded={isCorrectionOpen(row.target)}
-                        disabled={disabled}
-                        onClick={() => onToggleCorrection(row)}
+                        aria-expanded={correction.isOpen(row.target)}
+                        disabled={correction.disabled}
+                        onClick={() => correction.onToggle(row)}
                       >
                         Request a change
-                      </LinkButton>
+                      </LinkButton>}
                       <WorkspaceLink label={`Walk this flow: ${row.subject}`} variant="accent" proposalLink
                         address={walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}
                         onNavigate={onNavigate}>
@@ -148,13 +151,13 @@ export function ProposalPreview({
                   openDecisionKeys={questionsToAnswer}
                   heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} variant="accent" proposalLink>{row.subject}</WorkspaceLink>}
                   contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
-                  correction={{
+                  correction={correction === undefined ? undefined : {
                     label: "Correct " + row.subject,
-                    expanded: isCorrectionOpen(row.target),
-                    disabled,
-                    onClick: () => onToggleCorrection(row),
+                    expanded: correction.isOpen(row.target),
+                    disabled: correction.disabled,
+                    onClick: () => correction.onToggle(row),
                   }}
-                  request={renderCorrectionBox(row.target)}
+                  request={correction?.render(row.target)}
                   onNavigate={onNavigate}
                 />
               );
@@ -206,6 +209,44 @@ export function ProposalPreview({
         }
       />
     </div>
+  );
+}
+
+// SavedProposalOverview keeps the original case launchers and design tabs
+// available when Back returns to a proposal replaced by a newer revision.
+export function SavedProposalOverview({
+  changeID, revision, snapshot, historyAction, onNavigate,
+}: {
+  changeID: string;
+  revision: string;
+  snapshot: StudioSnapshot;
+  historyAction?: React.ReactNode;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const version = { revision, saved: true } as const;
+  const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: version };
+  const walkAddress = (walk: WalkPosition): WorkspaceAddress => ({
+    kind: "change", id: changeID, proposal: { ...version, walk },
+  });
+  const designAddress = (design: DesignPosition): WorkspaceAddress => ({
+    kind: "change", id: changeID, proposal: { ...version, design },
+  });
+  const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision });
+  const flowKeys = new Set(snapshot.proposal_flow_keys);
+  const boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
+  return (
+    <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
+      <DesignStudioHeader title="Earlier design" proposalArrival={`review:${readingKey}`}
+        activeTab="overview" showChanges={hasDesignComparison(snapshot)} overviewAddress={overviewAddress}
+        designAddress={designAddress} onNavigate={onNavigate} actions={historyAction} />
+      <ProposalPreview snapshot={snapshot} flows={snapshot.flows.filter((flow) => flowKeys.has(flow.key))}
+        walkAddress={walkAddress} readingKey={readingKey} designAddress={designAddress}
+        onNavigate={onNavigate} qualifiers={flowTitleQualifiers(snapshot.flows, (flow) => flow.key)}
+        boundary={boundary === undefined ? undefined : (
+          <DesignMarkdown markdown={boundary} file="docs/design/boundary/report.md" snapshot={snapshot}
+            address={designAddress} flowAddress={walkAddress} onNavigate={onNavigate} baseHeadingLevel={3} surface="card" />
+        )} />
+    </WorkspaceStage>
   );
 }
 

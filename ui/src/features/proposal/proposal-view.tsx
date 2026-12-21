@@ -765,15 +765,17 @@ export function ProposalView({
           snapshot={snapshot}
           flows={walkFlows}
           questionsToAnswer={questionsToAnswer}
-          disabled={disabled}
           walkAddress={walkAddress}
           readingKey={readingKey}
           designAddress={designAddress}
           onNavigate={onNavigate}
           qualifiers={qualifiers}
-          isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
-          onToggleCorrection={toggleCorrection}
-          renderCorrectionBox={renderCorrectionBox}
+          correction={{
+            disabled,
+            isOpen: (target) => rowCorrection(activeNote, changeID, version, target) !== null,
+            onToggle: toggleCorrection,
+            render: renderCorrectionBox,
+          }}
           metadata={metadataItems}
           boundary={boundary}
           architectWork={architectWork}

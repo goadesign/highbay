@@ -3,7 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
-import { changeRevisionKey, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
@@ -756,7 +756,7 @@ export async function readSelectedChange(
   options: {
     draftScope: string;
     editingProposal: () => boolean;
-    returningToDesignReading?: (walk?: string) => boolean;
+    returningToDesignReading?: (readingKey?: string) => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
 ): Promise<
@@ -815,13 +815,18 @@ export async function readSelectedChange(
   }
   const published = savedProposal ?? card;
   const changed = opened !== undefined && opened.revision !== published.request_revision;
-  // Keep the original revision when a newer proposal arrives while the reader
-  // is inspecting a reference or returning to the Walk that opened it.
+  // When returning from a reading link, keep the revision that held the link.
+  // An earlier Overview with unsent work still follows the draft recovery path.
   const openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== undefined;
   const walkReading = opened?.walk === undefined ? undefined : workspaceURL({
     kind: "change", id: current.id, proposal: { revision: opened.revision, walk: opened.walk },
   });
-  const pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === true);
+  const returningToOverview = opened !== undefined && isProposalOverview(opened) &&
+    options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === true;
+  const pinEarlierDesign = changed && !opened.saved && (
+    openedReference || options.returningToDesignReading?.(walkReading) === true ||
+    (returningToOverview && !options.editingProposal())
+  );
   const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal();
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;

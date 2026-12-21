@@ -2381,6 +2381,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-weight: 600;
     color: var(--text);
   }
+  .workspace-subject[data-earlier-version] {
+    overflow: visible;
+  }
+  .workspace-subject[data-earlier-version] > .workspace-link {
+    display: inline-grid;
+    align-content: center;
+    gap: 0;
+    min-block-size: 36px;
+    font-size: inherit;
+  }
+  .workspace-subject[data-earlier-version] > .workspace-link > :first-child {
+    color: var(--text);
+    font-weight: 500;
+  }
   .workspace-agreed {
     flex: none;
     padding: 1px 9px;
@@ -2957,12 +2971,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding: 6px 10px;
       gap: 6px;
     }
-    .workspace-bar:has(.workspace-run) {
+    .workspace-bar:has(.workspace-run, [data-earlier-version]) {
       flex-wrap: wrap;
       row-gap: 6px;
     }
     .workspace-bar:has(.workspace-run) .workspace-where {
       flex: 1 1 0;
+    }
+    .workspace-where:has([data-earlier-version]) {
+      min-inline-size: min-content;
     }
     .workspace-run {
       order: 10;
@@ -3051,6 +3068,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       min-height: 44px;
     }
     .workspace-where > :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
+      min-block-size: 44px;
+    }
+    .workspace-subject[data-earlier-version] > .workspace-link {
       min-block-size: 44px;
     }
     .workspace-help {
@@ -44997,7 +45017,7 @@ let key = proposalLink ? region.dataset.proposalReading : region.dataset.documen
 if (key === void 0) return;
 let href = readingDestination(link.href), links = linksTo(region, href, proposalLink);
 return {
-...proposalLink ? { proposal: key } : { file: key },
+...proposalLink ? { proposal: key, linkTop: link.getBoundingClientRect().top } : { file: key },
 href,
 occurrence: links.indexOf(link),
 scroll: scrollingParents(link).map((element) => element.scrollTop),
@@ -45011,10 +45031,14 @@ if (typeof place != "object" || place === null || !("href" in place) || typeof p
 let scroll = place.scroll;
 if (!scroll.every((value) => typeof value == "number")) return;
 let position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
-"file" in place && typeof place.file == "string" ? returning = { ...position, file: place.file } : "proposal" in place && typeof place.proposal == "string" && (returning = { ...position, proposal: place.proposal });
+"file" in place && typeof place.file == "string" ? returning = { ...position, file: place.file } : "proposal" in place && typeof place.proposal == "string" && (returning = {
+...position,
+proposal: place.proposal,
+linkTop: "linkTop" in place && typeof place.linkTop == "number" ? place.linkTop : void 0
+});
 }
-function isReturningToDesignReading(walk) {
-return returning?.file !== void 0 || walk !== void 0 && returning?.proposal === walk;
+function isReturningToDesignReading(readingKey) {
+return returning?.file !== void 0 || readingKey !== void 0 && returning?.proposal === readingKey;
 }
 function returningProposalLink(proposal) {
 return returning?.proposal === proposal ? returning.href : void 0;
@@ -45026,9 +45050,18 @@ let link = linksTo(region, place.href, place.proposal !== void 0)[place.occurren
 if (link === void 0) return !1;
 returning = void 0, link.focus({ preventScroll: !0 });
 let parents = scrollingParents(link);
-return parents.length === place.scroll.length ? (parents.forEach((element, index2) => {
+if (parents.length === place.scroll.length) {
+parents.forEach((element, index2) => {
 element.scrollTop = place.scroll[index2];
-}), (document.scrollingElement ?? document.documentElement).scrollTop = place.pageTop) : link.scrollIntoView?.({ block: "nearest" }), !0;
+});
+let page = document.scrollingElement ?? document.documentElement;
+if (page.scrollTop = place.pageTop, place.proposal !== void 0 && place.linkTop !== void 0) {
+let scroller = parents[0] ?? page;
+scroller.scrollTop += link.getBoundingClientRect().top - place.linkTop;
+}
+} else
+link.scrollIntoView?.({ block: "nearest" });
+return !0;
 }
 function linksTo(region, href, proposal) {
 return Array.from(region.querySelectorAll(proposal ? "a[data-proposal-link]" : "a[data-document-link]")).filter((anchor2) => readingDestination(anchor2.href) === href);
@@ -46856,6 +46889,9 @@ var import_react13 = __toESM(require_react());
 function changeRevisionKey(revision) {
 return JSON.stringify([revision.change_id, revision.request_revision]);
 }
+function isProposalOverview(proposal) {
+return proposal.decision === void 0 && proposal.receipt === void 0 && proposal.walk === void 0 && proposal.design === void 0;
+}
 function workspaceURL(address) {
 if (address.kind === "verdict") {
 let query = new URLSearchParams({ change: address.id, verdict: address.runID });
@@ -47000,6 +47036,7 @@ var import_jsx_runtime31 = __toESM(require_jsx_runtime()), stages = ["Discover",
 function WorkspaceBar({
 project,
 subject,
+earlierOverviewLatest,
 agreed,
 merged = !1,
 needsYouTray,
@@ -47022,7 +47059,7 @@ onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react13.useRef)(void 0), crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle", showBackChevron = address.kind !== "project-design" && subject !== void 0;
+let pendingOption = (0, import_react13.useRef)(void 0), crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierOverviewLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(
@@ -47033,17 +47070,22 @@ title: "Go to ".concat(project),
 current: address.kind === "project",
 onNavigate,
 children: [
-showBackChevron ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-back", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Icon, { name: "chevron" }) }) : null,
+showLocation ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-back", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Icon, { name: "chevron" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-mark", "aria-hidden": "true", children: "H" }),
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-project-name", children: project })
 ]
 }
 ),
-address.kind === "project-design" || subject === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
+showLocation ? /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-separator", "data-location": "true", "aria-hidden": "true", children: "/" }),
+earlierOverviewLatest === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-subject", title: subject, children: subject }),
 merged ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-agreed", children: "Merged" }) : agreed ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-agreed", children: "Agreed" }) : null
-] })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-subject", "data-earlier-version": !0, title: subject, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(WorkspaceLink, { variant: "accent", address: earlierOverviewLatest, onNavigate, children: [
+/* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "Earlier version" }),
+/* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "Go to latest" })
+] }) })
+] }) : null
 ] }),
 buildStatus !== void 0 && buildAddress !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("span", { className: "workspace-run", "data-attention": buildStatusAttention || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(WorkspaceLink, { address: buildAddress, onNavigate, title: "Open active build", children: [
@@ -119782,7 +119824,7 @@ let published = savedProposal ?? card, changed = opened !== void 0 && opened.rev
 kind: "change",
 id: current.id,
 proposal: { revision: opened.revision, walk: opened.walk }
-}), pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || returningToOverview && !options.editingProposal()), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
 if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
@@ -126790,17 +126832,14 @@ function ProposalPreview({
 snapshot,
 flows,
 questionsToAnswer,
-disabled,
 walkAddress,
 readingKey,
 designAddress,
 onNavigate,
 qualifiers,
-isCorrectionOpen,
-onToggleCorrection,
-renderCorrectionBox,
+correction,
 decision,
-metadata,
+metadata = [],
 boundary,
 architectWork,
 detailPane
@@ -126829,7 +126868,7 @@ minRatio: 0.34,
 maxRatio: 0.72,
 label: "Resize design overview and architecture panes",
 primary: /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-ready-main", children: [
-/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "proposal-decision", children: decision }),
+decision === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "proposal-decision", children: decision }),
 caseSections.filter((section2) => section2.flows.length > 0).map((section2) => /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("section", { className: "proposal-section", "aria-label": section2.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-section-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h2", { children: section2.title }),
@@ -126841,7 +126880,7 @@ if (show === void 0) return null;
 let flowAssumptions = item.steps.flatMap((step) => step.assumptions), name = flowName(item), exampleName = (example) => item.examples.filter(({ title }) => title === example.title).length > 1 ? "".concat(example.title, " \xB7 ").concat(example.key) : example.title, row = {
 target: ["example", item.key, show.key],
 subject: "".concat(name, " \xB7 ").concat(exampleName(show))
-}, caseBox = renderCorrectionBox(row.target);
+}, caseBox = correction?.render(row.target);
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("article", { className: "walk-case-card", "data-lit": item.key === activeFlow?.key || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-case-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h3", { children: name }),
@@ -126867,14 +126906,14 @@ flowAssumptions.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.j
 flowAssumptions[0]
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "walk-card-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
+correction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 LinkButton,
 {
 variant: "text",
 "aria-label": "Request a change to ".concat(row.subject),
-"aria-expanded": isCorrectionOpen(row.target),
-disabled,
-onClick: () => onToggleCorrection(row),
+"aria-expanded": correction.isOpen(row.target),
+disabled: correction.disabled,
+onClick: () => correction.onToggle(row),
 children: "Request a change"
 }
 ),
@@ -126913,13 +126952,13 @@ snapshot,
 openDecisionKeys: questionsToAnswer,
 heading: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(WorkspaceLink, { address: walkAddress(startFlow(item)), onNavigate, variant: "accent", proposalLink: !0, children: row.subject }),
 contractAddress: (serviceKey) => designAddress({ kind: "contracts", serviceKey }),
-correction: {
+correction: correction === void 0 ? void 0 : {
 label: "Correct " + row.subject,
-expanded: isCorrectionOpen(row.target),
-disabled,
-onClick: () => onToggleCorrection(row)
+expanded: correction.isOpen(row.target),
+disabled: correction.disabled,
+onClick: () => correction.onToggle(row)
 },
-request: renderCorrectionBox(row.target),
+request: correction?.render(row.target),
 onNavigate
 },
 item.key
@@ -126979,6 +127018,63 @@ architectWork
 ] })
 }
 ) });
+}
+function SavedProposalOverview({
+changeID,
+revision,
+snapshot,
+historyAction,
+onNavigate
+}) {
+let version2 = { revision, saved: !0 }, overviewAddress = { kind: "change", id: changeID, proposal: version2 }, walkAddress = (walk) => ({
+kind: "change",
+id: changeID,
+proposal: { ...version2, walk }
+}), designAddress = (design) => ({
+kind: "change",
+id: changeID,
+proposal: { ...version2, design }
+}), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision }), flowKeys = new Set(snapshot.proposal_flow_keys), boundary = snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
+return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !0, proposalReadingKey: readingKey, children: [
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
+DesignStudioHeader,
+{
+title: "Earlier design",
+proposalArrival: "review:".concat(readingKey),
+activeTab: "overview",
+showChanges: hasDesignComparison(snapshot),
+overviewAddress,
+designAddress,
+onNavigate,
+actions: historyAction
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
+ProposalPreview,
+{
+snapshot,
+flows: snapshot.flows.filter((flow) => flowKeys.has(flow.key)),
+walkAddress,
+readingKey,
+designAddress,
+onNavigate,
+qualifiers: flowTitleQualifiers(snapshot.flows, (flow) => flow.key),
+boundary: boundary === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
+DesignMarkdown,
+{
+markdown: boundary,
+file: "docs/design/boundary/report.md",
+snapshot,
+address: designAddress,
+flowAddress: walkAddress,
+onNavigate,
+baseHeadingLevel: 3,
+surface: "card"
+}
+)
+}
+)
+] });
 }
 function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }) {
 let stepNames = new Map(flow.steps.map((step) => [step.key, step.summary]));
@@ -127800,15 +127896,17 @@ decision,
 snapshot,
 flows: walkFlows,
 questionsToAnswer,
-disabled,
 walkAddress,
 readingKey,
 designAddress,
 onNavigate,
 qualifiers,
-isCorrectionOpen: (target) => rowCorrection(activeNote, changeID, version2, target) !== null,
-onToggleCorrection: toggleCorrection,
-renderCorrectionBox,
+correction: {
+disabled,
+isOpen: (target) => rowCorrection(activeNote, changeID, version2, target) !== null,
+onToggle: toggleCorrection,
+render: renderCorrectionBox
+},
 metadata: metadataItems,
 boundary,
 architectWork,
@@ -129497,13 +129595,17 @@ function replaceFollowedProposalAddress(address) {
 let saved = address.kind === "change" && address.proposal?.saved === !0;
 window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
+function latestFromEarlierOverview(address, selected) {
+if (!(address.kind !== "change" || address.proposal?.saved !== !0 || !isProposalOverview(address.proposal) || selected?.brief.change_id !== address.id || selected.newerProposal !== void 0 || selected.earlierDesign?.request_revision !== address.proposal.revision || selected.earlierDesign.subject_kind !== "proposal"))
+return { kind: "change", id: address.id };
+}
 function createWorkspaceNavigation(host) {
 function navigate(next, content = null, { arrival, comparisonRevision, designUpdateReturn } = {}) {
 host.clearAnswerHandoff(), host.setProposalArrival(arrival);
 let address = host.getAddress(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && sameRevision, sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
 if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== void 0) {
-let place = documentReadingPlace(workspaceURL(next));
-(comparisonRevision !== void 0 || place !== void 0 || designUpdateReturn !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 && designUpdateReturn === void 0 ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, ""), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
+let place = documentReadingPlace(workspaceURL(next)), readingRevision = address.kind === "change" && address.proposal === void 0 && content?.brief.change_id === address.id ? content.design?.revision.request_revision : void 0, readingAddress = address.kind === "change" && readingRevision !== void 0 && place?.proposal === changeRevisionKey({ change_id: address.id, request_revision: readingRevision }) ? workspaceURL({ kind: "change", id: address.id, proposal: { revision: readingRevision } }) : void 0;
+(comparisonRevision !== void 0 || place !== void 0 || designUpdateReturn !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 && designUpdateReturn === void 0 ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "", readingAddress), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
 }
 host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
 }
@@ -134899,7 +135001,16 @@ feedback: (row, position2, branch) => renderProposalFeedback(address.id, revisio
 );
 }
 let newerRevision = successor?.request_revision ?? card?.request_revision;
-return /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
+return latestFromEarlierOverview(address, selected) !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
+SavedProposalOverview,
+{
+changeID: address.id,
+revision: address.proposal.revision,
+snapshot: selected.earlierDesign,
+historyAction: historyButton,
+onNavigate: (next) => onNavigate(next, selected)
+}
+) : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
 InspectView,
 {
 request,
@@ -135696,6 +135807,7 @@ WorkspaceBar,
 {
 project: projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption) ? session.project_name : "Highbay",
 subject,
+earlierOverviewLatest: latestFromEarlierOverview(address, selected),
 agreed: agreedSubject,
 merged: mergedSubject,
 address,
