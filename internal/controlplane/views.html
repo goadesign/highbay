@@ -45867,7 +45867,7 @@ return roles.find((role) => sameHandle(role.handle, recipient.value));
 function sameHandle(a2, b3) {
 return a2.toLowerCase() === b3.toLowerCase();
 }
-function messageDeliveryStatus(messages, roles, channel, roleAttention = /* @__PURE__ */ new Map()) {
+function messageDeliveryStatus(messages, roles, channel, roleAttention = /* @__PURE__ */ new Map(), activity = []) {
 if (roles.length === 0 || messages.length === 0) return;
 let channelMessages = channel === void 0 ? messages.filter((item) => !item.target.startsWith("@")) : messages.filter((item) => item.target === channel);
 if (channelMessages.length === 0) return;
@@ -45898,7 +45898,12 @@ if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle))
 return;
 }
 let blockedReason = roleAttentionKind(agent, roleAttention);
-return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 } : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
+if (!readByAgent)
+return blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
+if (blockedReason !== void 0)
+return { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason };
+let finished = !workingAgentHandles(activity).has(agent.handle) && activity.some(({ work }) => work.some(({ actor }) => actor.type === "agent" && actor.value.handle === agent.handle && (actor.value.state.type === "idle" || actor.value.state.type === "reported")));
+return { phase: agent.state === "working" && !finished ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 };
 }
 function contextualQuickPrompts(stage, hasWorkingAgent) {
 switch (stage) {
@@ -120130,10 +120135,10 @@ hasOffscreenLatest: !1,
 followSeq: (state.channelReading.followSeq ?? 0) + 1
 };
 }
-function deliveryTracker(team, roleAttention = /* @__PURE__ */ new Map()) {
+function deliveryTracker(team, roleAttention = /* @__PURE__ */ new Map(), activity = []) {
 if (team === void 0) return;
 let source = mergedMessages(team);
-return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention);
+return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention, activity);
 }
 function setNeedsYouOpen(open2) {
 state.needsYouOpen !== open2 && (state.needsYouOpen = open2, open2 && (state.arrivalToastKey = null, state.dismissQuestionError = null, host.refresh()), host.render());
@@ -126927,7 +126932,7 @@ companion,
 onNavigate,
 onRender
 }) {
-let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
+let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention, workspace.activity), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
 questionID: request.value.question_id,
 askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey)
 }]] : [])), quickReply = agentsState.quickMessageOpen ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey) : void 0, arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(

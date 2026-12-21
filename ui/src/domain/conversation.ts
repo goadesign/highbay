@@ -2,9 +2,10 @@
 // formats server-resolved role mentions into plain product role labels, and
 // tracks which sent messages the addressed agent has read or answered.
 
-import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
+import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState, WorkspaceActivity } from "../types";
 import {
-  formatMessageSender, formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
+  formatMessageSender, formatSenderName, roleAttentionKind, workingAgentHandles, type RoleAttentionMap,
+  type ServerRoleAttentionKind,
 } from "./roles";
 
 interface ChannelAttachment {
@@ -197,7 +198,7 @@ function sameHandle(a: string, b: string): boolean {
 
 // messageDeliveryStatus computes the truthful delivery state of the user's
 // newest unanswered message in channel using Chorus Channel.Positions
-// (channel_read_seq) and observed role state. Once the addressed agent posts a
+// (channel_read_seq) and the workspace's observed work. Once the addressed agent posts a
 // reply after sent.seq, tracking clears cleanly; if the agent reads the message
 // and returns to waiting without posting, it settles to "read" rather than
 // spinning indefinitely.
@@ -206,6 +207,7 @@ export function messageDeliveryStatus(
   roles: readonly TeamRoleState[],
   channel?: string,
   roleAttention: RoleAttentionMap = new Map(),
+  activity: readonly WorkspaceActivity[] = [],
 ): MessageDeliveryTracker | undefined {
   if (roles.length === 0 || messages.length === 0) return undefined;
   const channelMessages = channel === undefined
@@ -271,7 +273,10 @@ export function messageDeliveryStatus(
   if (blockedReason !== undefined) {
     return { phase: "blocked", sent, agent, queuedCount, readByAgent: true, blockedReason };
   }
-  return { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: true };
+  const finished = !workingAgentHandles(activity).has(agent.handle) && activity.some(({ work }) => work.some(({ actor }) =>
+    actor.type === "agent" && actor.value.handle === agent.handle &&
+    (actor.value.state.type === "idle" || actor.value.state.type === "reported")));
+  return { phase: agent.state === "working" && !finished ? "working" : "read", sent, agent, queuedCount, readByAgent: true };
 }
 
 // QuickPromptSuggestion is a contextual starter chip shown in the quick-message

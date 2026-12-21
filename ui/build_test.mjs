@@ -6352,6 +6352,20 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(working?.phase, "working");
   assert.equal(working?.readByAgent, true);
 
+  const readWhileTerminalRuns = { ...baseRole, channel_read_seq: 6 };
+  const recipientActivity = (change, state) => [{
+    subject: { type: "change", value: change },
+    work: [{ actor: { type: "agent", value: { handle: baseRole.handle, state } } }],
+  }];
+  const finishedWork = recipientActivity("chg-1", { type: "idle", value: {} });
+  const otherWork = recipientActivity("chg-2", { type: "current", value: { status: "working", steps: [] } });
+  assert.equal(conv.messageDeliveryStatus([userMsg2], [readWhileTerminalRuns], "#team", undefined, finishedWork)?.phase, "read",
+    "a terminal can be working after Highbay shows its assigned work has finished");
+  assert.equal(conv.messageDeliveryStatus([userMsg2], [readWhileTerminalRuns], "#team", undefined, otherWork)?.phase, "working");
+  assert.equal(conv.messageDeliveryStatus([userMsg2], [readWhileTerminalRuns], "#team", undefined, [...finishedWork, ...otherWork])?.phase, "working",
+    "an older completion does not hide current work");
+  assert.equal(conv.messageDeliveryStatus([userMsg2], [baseRole], "#team", undefined, finishedWork)?.phase, "unread");
+
   // 3. Read watermark advances and role goes idle without replying -> calm "read" (no infinite spinner).
   const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined }], "#team");
   assert.equal(read?.phase, "read");

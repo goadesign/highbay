@@ -133,13 +133,13 @@ func TestWorkspaceActivityShowsALastReportAsHistory(t *testing.T) {
 	}
 	for _, state := range []string{"unknown", "waiting"} {
 		repair.State = state
-		work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{LastReport: report}, nil, nil, "")
+		work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{LastReport: report}, nil, nil, "", false)
 		require.NotNil(t, work, state)
 		reported, ok := work.State.AsReported()
 		require.True(t, ok, state)
 		assert.Same(t, report, reported.LastReport, state)
 	}
-	work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "")
+	work, _ := selectAgentActivity(repair, ObservedWorkspaceWork{}, nil, nil, "", false)
 	assert.Nil(t, work)
 }
 
@@ -520,11 +520,8 @@ func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
 	}, id
 }
 
-// TestMilestoneOnlyEntryCarriesNoStatus proves an entry that remains only
-// for its derived milestone rows carries no live status: a role that is not
-// working reads idle (no status at all), while a working terminal keeps its
-// current entry even when its assignment is complete. Without derived rows
-// the same idle roles produce no entry at all.
+// TestMilestoneOnlyEntryCarriesNoStatus separates saved milestones from
+// current work, including a submitted review with a still-open terminal turn.
 func TestMilestoneOnlyEntryCarriesNoStatus(t *testing.T) {
 	t.Parallel()
 	rows := []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
@@ -546,8 +543,20 @@ func TestMilestoneOnlyEntryCarriesNoStatus(t *testing.T) {
 			Assignment: "nothing_owed", Milestones: rows,
 		}, "idle"},
 		{"skeptic working, assignment complete, with a row", &genhighbay.TeamRoleState{
-			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working",
-			Assignment: "no_work", Milestones: rows,
+			Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "working",
+			Assignment: "no_work", Milestones: rows, HasTerminal: true, TerminalManaged: true,
+		}, "idle"},
+		{"skeptic working on another review after submitting one", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "working",
+			Assignment: "nothing_owed", Milestones: rows,
+		}, "working"},
+		{"skeptic working on a newly assigned recheck", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "working",
+			Assignment: "unread", Milestones: rows,
+		}, "working"},
+		{"skeptic working while its assignment read is unavailable", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "working",
+			Assignment: "unknown", Milestones: rows,
 		}, "working"},
 		{"skeptic waiting without a row", &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting",
@@ -561,7 +570,7 @@ func TestMilestoneOnlyEntryCarriesNoStatus(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			work, _ := selectAgentActivity(tt.role, ObservedWorkspaceWork{}, nil, nil, "")
+			work, _ := selectAgentActivity(tt.role, ObservedWorkspaceWork{}, nil, nil, "", false)
 			if tt.want == "" {
 				assert.Nil(t, work)
 				return
@@ -569,7 +578,7 @@ func TestMilestoneOnlyEntryCarriesNoStatus(t *testing.T) {
 			require.NotNil(t, work)
 			if tt.want == "idle" {
 				_, ok := work.State.AsIdle()
-				assert.True(t, ok, "a not-working entry surviving on rows must be idle, with no status")
+				assert.True(t, ok, "work visible only through a milestone carries no current status")
 				return
 			}
 			current, ok := work.State.AsCurrent()

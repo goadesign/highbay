@@ -76,8 +76,8 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	// The Skeptic reviewed a second change whose proposal still awaits the
 	// person's confirmation. Its last saved report predates the submission
 	// (one step still in progress); the completed review retires that
-	// checklist in the workspace read, leaving the derived row beside the
-	// observed activity label.
+	// checklist in the workspace read. The terminal still reports a live
+	// turn after submission, while the workspace shows the completed review.
 	reviewChange := saveProposedCardFixture(t, cp, "alice@example.com", "chg-review",
 		"Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
 	reviewChangeID := reviewChange.ChangeID
@@ -95,7 +95,12 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	}
 	team.snapshot.Roles = []*genhighbay.TeamRoleState{
 		{Role: "guide", Handle: "guide-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work"},
-		{Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting", Attention: "none", Assignment: "no_work", ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, Progress: skepticProgress},
+		{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "working",
+			Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true,
+			ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, ObservedActivity: new("Working"),
+			Progress: skepticProgress,
+		},
 		{Role: "builder", Handle: "builder-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed", Activity: &builderActivity},
 		{Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed"},
 	}

@@ -1251,14 +1251,11 @@ async function runMilestonesScenario(dt, input, facts) {
     slice_check_passed: initialText.includes("Slice check passed"),
     verification_running: initialText.includes("Running"),
     review_submitted: initialText.includes("Review submitted"),
-    skeptic_no_status: !/Skeptic\s*(Working|Done)\b/.test(await evaluate(tab,
-      `(() => { const panel = ${panel};
-         if (panel === null) return "";
-         const hidden = Array.from(panel.querySelectorAll(".highbay-visually-hidden"));
-         hidden.forEach((el) => { el.style.display = "none"; });
-         const text = panel.innerText || "";
-         hidden.forEach((el) => { el.style.display = ""; });
-         return text; })()`)),
+    skeptic_no_status: await evaluate(tab, `(() => {
+      const row = (${panel})?.querySelector('[data-activity-role="skeptic-1"]');
+      return row?.dataset.status === "done" && !row.hasAttribute("data-activity-working") &&
+        row.querySelector(".activity-panel-state") === null;
+    })()`),
   };
   await captureBriefScreens(tab, input.capture_directory, "milestones", expandPanel);
 

@@ -45,6 +45,8 @@ type milestoneContext struct {
 	// set. It stays separate from records: the full set must never widen
 	// the bound-ID facts other roles' milestone rows derive from.
 	skepticRecords map[string]storedChangeCard
+	// pendingActivities identifies the role's unfinished Highbay operation.
+	pendingActivities map[string]bool
 }
 
 // derivedProgressMilestones maps one exact assignment to its recorded
@@ -294,6 +296,14 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 		changeID := boundProgressChangeID(role)
 		if role.Role == string(CallerSkeptic) {
 			changeID = skepticBoundChangeID(role, facts.skepticRecords)
+			// A completion row belongs to the previous review. Do not
+			// attach it to a different change's live work or attention.
+			if role.ActiveChangeID != nil && *role.ActiveChangeID != changeID &&
+				(facts.pendingActivities[RoleActivityKey(role.Role, role.Handle)] ||
+					role.Assignment == "unread" || role.Assignment == "nothing_owed" || role.State == "needs_you") {
+				role.Milestones = nil
+				continue
+			}
 		}
 		rows := c.derivedProgressMilestones(role.Role, role.Handle, changeID, nil, facts)
 		if len(rows) == 0 {
@@ -360,7 +370,7 @@ func boundProgressChangeID(role *genhighbay.TeamRoleState) string {
 // span and leaves the snapshot unchanged, matching the settled-work retire
 // helper's isolation so live team reads stay available.
 func (c *ControlPlane) composeProgressMilestonesForSnapshot(
-	ctx context.Context, snapshot *genhighbay.TeamSnapshot,
+	ctx context.Context, snapshot *genhighbay.TeamSnapshot, pendingActivities map[string]bool,
 ) {
 	if snapshot == nil {
 		return
@@ -382,6 +392,7 @@ func (c *ControlPlane) composeProgressMilestonesForSnapshot(
 		}
 	}
 	facts := c.progressMilestoneFacts(ctx, build, found, bound...)
+	facts.pendingActivities = pendingActivities
 	// A Skeptic role with no saved checklist binds to the change of its
 	// latest complete review, selected from every saved card. Load that
 	// full set only for the binding, into skepticRecords, so other

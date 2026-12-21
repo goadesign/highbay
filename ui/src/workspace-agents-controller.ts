@@ -285,10 +285,11 @@ export function createAgentsController(host: AgentsControllerHost) {
   function deliveryTracker(
     team: TeamSnapshot | undefined,
     roleAttention: RoleAttentionMap = new Map(),
+    activity: readonly WorkspaceActivity[] = [],
   ): MessageDeliveryTracker | undefined {
     if (team === undefined) return undefined;
     const source = mergedMessages(team);
-    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention);
+    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention, activity);
   }
 
   function setNeedsYouOpen(open: boolean) {
