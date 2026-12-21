@@ -152,6 +152,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s1);
   min-inline-size: 0;
+  /* Message markdown puts bare inline text in quotes and tight list items,
+     with no <p> to carry the break-word rule above. Inherited anywhere lets
+     a long unbroken token (a hash, a long URL segment) wrap inside the
+     message column instead of overflowing it. Fenced code keeps its own
+     internal scrolling: white-space: pre offers no soft wrap points. */
+  overflow-wrap: anywhere;
   color: var(--text);
 }
 
