@@ -22,10 +22,9 @@ import (
 
 const maxHandwrittenGoLines = 1000
 
-// legacyLineCeilings caps the 9 pre-existing handwritten files above 1,000 lines
+// legacyLineCeilings caps the 8 pre-existing handwritten files above 1,000 lines
 // so they can only shrink as responsibilities are extracted, never grow.
 var legacyLineCeilings = map[string]int{
-	"cmd/highbay/project_server.go":          1225,
 	"cmd/highbay/setup.go":                   1025,
 	"design/design.go":                       1255,
 	"internal/controlplane/check_project.go": 1100,
