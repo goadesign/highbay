@@ -197,7 +197,8 @@ export function ProposalPreview({
               {previewViewKey === undefined ? null : <aside className="overview-pane" aria-label="Architecture">
                 <div className="overview-pane-head">
                   <h2>Architecture</h2>
-                  <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
+                  <WorkspaceLink variant="accent" address={designAddress({ kind: "architecture" })}
+                    onNavigate={onNavigate} proposalLink>Open architecture <Icon name="arrow" /></WorkspaceLink>
                 </div>
                 <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
                   address={designAddress} onNavigate={onNavigate}

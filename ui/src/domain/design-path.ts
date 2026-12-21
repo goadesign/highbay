@@ -8,6 +8,14 @@ export function startFlow(flow: StudioFlow): Extract<WalkPosition, { kind: "flow
   return { kind: "flow", flowKey: flow.key };
 }
 
+// proposalWalkFlows lists the changed flows, or all flows when the reader
+// explicitly opened an unchanged flow from the proposal.
+export function proposalWalkFlows(snapshot: StudioSnapshot, walk: WalkPosition): StudioFlow[] {
+  const changed = new Set(snapshot.proposal_flow_keys);
+  return walk.kind === "flow" && !changed.has(walk.flowKey)
+    ? snapshot.flows : snapshot.flows.filter(flow => changed.has(flow.key));
+}
+
 // designPath reads a flow's main trace or an exact authored case or branch.
 // A link without a path starts on the evaluated main path, then the first
 // evaluated example or branch in authored order.

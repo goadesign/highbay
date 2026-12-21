@@ -40,7 +40,7 @@ import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domai
 import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
-import { designChangePosition } from "./domain/design-path";
+import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -55,7 +55,7 @@ import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation,
-  type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
@@ -109,7 +109,7 @@ export interface WorkspaceStageBodyProps {
   proposalError: string | null;
   proposalPending: boolean;
   currentChangeID: string | null;
-  questionDraft: QuestionDraft;
+  questionDraft: StoredProposalAnswer;
   unsentAnswer: string;
   onDraftAnswer: (draft: QuestionDraft, question: string) => void;
   historyButton: React.ReactNode;
@@ -553,11 +553,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const position = address.proposal.design ?? { kind: "overview" };
     const earlierProposal = latestFromEarlierProposal(address, selected) !== undefined;
     const title = (earlierProposal ? changeTitle : undefined) ?? "Earlier design";
-    if (address.proposal.walk !== undefined) {
+    const walk = address.proposal.walk;
+    if (walk !== undefined) {
       const earlierDesign = selected.earlierDesign;
       const revision = address.proposal.revision;
       return <WalkView changeID={address.id} revision={revision} saved earlier={!earlierProposal}
-        position={address.proposal.walk} flows={earlierDesign.flows} snapshot={earlierDesign}
+        overviewAddress={{ kind: "change", id: address.id, proposal: earlierProposal ? { revision, saved: true } : undefined }}
+        position={walk} flows={earlierProposal ? proposalWalkFlows(earlierDesign, walk) : earlierDesign.flows} snapshot={earlierDesign}
         disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
         feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
     }
@@ -801,16 +803,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       );
     }
     if (walk !== undefined) {
+      const earlier = shownVersion.saved === true && !currentDesign;
+      const overviewAddress: WorkspaceAddress = earlier ? { kind: "change", id: changeID }
+        : shownVersion.saved ? { ...next, proposal: { ...shownVersion, design: { kind: "overview" } } } : next;
       return (
         <WalkView
           key={changeID}
           changeID={changeID}
           revision={requestRevision}
           saved={address.proposal?.saved}
-          earlier={address.proposal?.saved === true && !currentDesign}
+          earlier={earlier}
+          overviewAddress={overviewAddress}
           position={walk}
           exportAgreed={exportAgreed}
-          flows={walk.kind === "flow" && !walkFlowKeys.has(walk.flowKey) ? design.snapshot.flows : walkFlows}
+          flows={proposalWalkFlows(design.snapshot, walk)}
           snapshot={design.snapshot}
           agreement={!currentDesign || shownVersion.saved ? undefined :
             (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
@@ -825,6 +831,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <ProposalView
         draftScope={draftScope}
+        showEarlierDrafts={currentDesign && !shownVersion.saved && selected.newerProposal === undefined}
         key={changeID}
         changeID={changeID}
         revision={design.revision}

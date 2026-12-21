@@ -213,7 +213,7 @@ export function proposalAnswerKey(draftScope: string, address: WorkspaceAddress)
 
 // readProposalRevisionDrafts scans stored unfinished answers for (changeID, revision)
 // so inline DecisionStepper drafts survive background revisions and reload recovery.
-export function readProposalRevisionDrafts(
+function readProposalRevisionDrafts(
   draftScope: string,
   changeID: string,
   revision: string | undefined,
@@ -224,41 +224,37 @@ export function readProposalRevisionDrafts(
 }
 
 // ProposalAnswerDraft keeps the question a person was answering with the draft's storage identity.
-export interface ProposalAnswerDraft extends QuestionDraft {
+export interface ProposalAnswerDraft extends StoredProposalAnswer {
   key: string;
   revision: string;
   decisionKey: string;
   updateID?: string;
-  question?: string;
 }
 
-// SubmittedAnswerDraft identifies the words this tab was editing when the
-// person answered. Another tab may already have changed the shared value.
-export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "words">;
+// StoredProposalAnswer retains the exact value the reader was shown or saved.
+export interface StoredProposalAnswer extends QuestionDraft {
+  question?: string;
+  stored?: string;
+}
 
-// carryProposalDrafts opens earlier unsent answers on the latest proposal.
-// If the person has distinct drafts for one question, keep each in its own version.
-function carryProposalDrafts(draftScope: string, changeID: string, revision: string): Set<string> {
-  const drafts = readProposalDrafts(draftScope, changeID).filter((draft) => draft.updateID === undefined);
-  const moved = new Set<string>();
-  const counts = new Map<string, number>();
-  for (const { decisionKey } of drafts) counts.set(decisionKey, (counts.get(decisionKey) ?? 0) + 1);
-  for (const draft of drafts) {
-    if (draft.revision === revision || counts.get(draft.decisionKey) !== 1) continue;
-    const nextKey = proposalDecisionStorageKey(draftScope, changeID, revision, draft.decisionKey);
-    const stored = storedValue(draft.key);
-    if (stored === null || storedValue(nextKey) !== null) continue;
-    saveStoredValue(nextKey, stored);
-    if (storedValue(nextKey) === stored && storedValue(draft.key) === stored) {
-      saveStoredValue(draft.key, null);
-      moved.add(draft.key);
-    }
-  }
-  return moved;
+// SubmittedAnswerDraft identifies the value before the person acted on it.
+export type SubmittedAnswerDraft = Pick<ProposalAnswerDraft, "key" | "stored">;
+
+// saveProposalAnswer saves the answer under the revision the person is editing.
+export function saveProposalAnswer(key: string, answer: QuestionDraft, question?: string): StoredProposalAnswer {
+  const { choice, words } = answer;
+  const stored = words === "" ? undefined : JSON.stringify({ choice, words, question });
+  saveStoredValue(key, stored ?? null);
+  return { choice, words, question, stored };
+}
+
+// clearProposalAnswer clears the acted-on value if it still matches the editor.
+export function clearProposalAnswer({ key, stored }: SubmittedAnswerDraft) {
+  if (stored !== undefined && storedValue(key) === stored) saveStoredValue(key, null);
 }
 
 // readProposalDrafts verifies cached question addresses before exposing their words.
-function readProposalDrafts(draftScope: string, changeID: string, revision?: string): ProposalAnswerDraft[] {
+export function readProposalDrafts(draftScope: string, changeID: string, revision?: string): ProposalAnswerDraft[] {
   const scope = revision === undefined ? [changeID] : [changeID, revision];
   const answers = draftKey(draftScope, "proposal-answer:");
   const prefix = answers + JSON.stringify(scope).slice(0, -1) + ",";
@@ -309,7 +305,6 @@ export function unsentProposalDraftText(
   draftScope: string,
   address: WorkspaceAddress,
   inMemoryDraft: { key: string; value: { choice: string; words: string } } | null,
-  selected: SelectedChangeContent | null,
 ): string {
   const key = proposalAnswerKey(draftScope, address);
   if (key !== null) {
@@ -319,8 +314,7 @@ export function unsentProposalDraftText(
   }
   if (address.kind !== "change") return "";
   const receipt = address.proposal?.receipt;
-  const returnedRevision = selected?.newerProposal === undefined ? undefined : selected.earlierDesign?.request_revision;
-  return readProposalRevisionDrafts(draftScope, address.id, address.proposal?.revision ?? returnedRevision,
+  return readProposalRevisionDrafts(draftScope, address.id, address.proposal?.revision,
     receipt?.kind === "update" ? receipt.updateID : undefined)
     .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
     .filter(Boolean)
@@ -357,7 +351,7 @@ export function confirmationFor(
 }
 
 // readProposalAnswer validates the browser's saved draft before using it in the question.
-export function readProposalAnswer(key: string | null): QuestionDraft & { question?: string } {
+export function readProposalAnswer(key: string | null): StoredProposalAnswer {
   const stored = key === null ? null : storedValue(key);
   if (stored !== null) {
     try {
@@ -373,6 +367,7 @@ export function readProposalAnswer(key: string | null): QuestionDraft & { questi
         return {
           choice: draft.choice, words: draft.words,
           question: "question" in draft && typeof draft.question === "string" ? draft.question : undefined,
+          stored,
         };
       }
     } catch {
@@ -757,9 +752,7 @@ export async function readSelectedChange(
   signal: AbortSignal,
   request: WorkspaceRequest,
   options: {
-    draftScope: string;
     editingProposal: (address: WorkspaceAddress) => boolean;
-    returnedOverviewRevision?: string;
     returningToDesignReading?: (readingKey?: string) => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
@@ -770,14 +763,13 @@ export async function readSelectedChange(
   | { kind: "verdict"; changeID: string; runID: string }
   | {
     kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
-    followAddress?: WorkspaceAddress; carriedDrafts?: ReadonlySet<string>;
+    followAddress?: WorkspaceAddress;
   }
 > {
   if (latest.unreadable.some((item) => item.change_id === current.id)) {
     return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
   }
-  const returnedRevision = options.returnedOverviewRevision;
-  const opened: typeof current.proposal = current.proposal ?? (returnedRevision === undefined ? undefined : { revision: returnedRevision });
+  const opened = current.proposal;
   const hasProposal = opened !== undefined ||
     latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
     latest.merged.some((item) => item.change_id === current.id) ||
@@ -828,13 +820,11 @@ export async function readSelectedChange(
   });
   const returningToOverview = opened !== undefined && isProposalOverview(opened) &&
     options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === true;
-  const readingAddress = current.proposal === undefined && opened !== undefined
-    ? { ...current, proposal: opened } : current;
   const pinEarlierDesign = changed && !opened.saved && (
     openedReference || options.returningToDesignReading?.(walkReading) === true ||
-    (returningToOverview && !options.editingProposal(readingAddress))
+    (returningToOverview && !options.editingProposal(current))
   );
-  const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(readingAddress);
+  const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(current);
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;
   if (keepDraft() && retain !== null) {
@@ -886,9 +876,7 @@ export async function readSelectedChange(
   const followAddress = pinEarlierDesign
     ? { ...current, proposal: { ...opened, saved: true } } satisfies WorkspaceAddress
     : changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
-  const carriedDrafts = requested === published.request_revision && !opened?.saved &&
-    existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(options.draftScope, current.id, requested) : undefined;
-  return { kind: "ok", selected: nextSelected, subjectError: null, followAddress, carriedDrafts };
+  return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
 
 // agreementRowFor formats a confirmed agreement into a row linked to its saved overview.

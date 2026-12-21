@@ -6,7 +6,7 @@
 import { addressFromURL, isProposalOverview, workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
 import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
-import { documentReadingPlace, setDocumentReadingReturn } from "./ui";
+import { documentReadingPlace, returningOverviewRevision, setDocumentReadingReturn } from "./ui";
 
 // WorkspaceNavigationHost bridges navigation to the app shell state:
 // the current address and selected change content, the loaded merged
@@ -47,8 +47,18 @@ export function replaceFollowedProposalAddress(address: WorkspaceAddress) {
   window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 
+// addressFromReadingEntry recovers the revision behind a bare Overview entry
+// before the workspace can select a later Build or Verdict for that change.
+export function addressFromReadingEntry(): WorkspaceAddress {
+  setDocumentReadingReturn(window.history.state);
+  const address = addressFromURL(window.location.search);
+  if (address.kind !== "change" || address.discover || address.proposal !== undefined) return address;
+  const revision = returningOverviewRevision(address.id);
+  return revision === undefined ? address : { ...address, proposal: { revision } };
+}
+
 // latestFromEarlierProposal opens the latest version from a saved proposal.
-// A design tab keeps its topic without carrying a saved repository address.
+// A design tab opens at its default position on the new version.
 export function latestFromEarlierProposal(
   address: WorkspaceAddress, selected: SelectedChangeContent | null,
 ): WorkspaceAddress | undefined {
@@ -60,9 +70,7 @@ export function latestFromEarlierProposal(
   const design = address.proposal.design;
   const revision = selected.card?.proposed_revision?.request_revision ?? selected.card?.request_revision;
   if (design === undefined || isProposalOverview(address.proposal) || revision === undefined) return latest;
-  return { ...latest, proposal: {
-    revision, design: design.kind === "document" && design.repositoryCommit !== undefined ? { kind: "document" } : design,
-  } };
+  return { ...latest, proposal: { revision, design: { kind: design.kind } } };
 }
 
 // createWorkspaceNavigation builds the address-change functions for one
@@ -130,9 +138,8 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // clearing the selected content and read errors before refreshing.
   function onPopState() {
     const previous = host.getAddress();
-    const next = addressFromURL(window.location.search);
+    const next = addressFromReadingEntry();
     const state: unknown = window.history.state;
-    setDocumentReadingReturn(state);
     const revision = typeof state === "object" && state !== null && "comparisonRevision" in state
       ? state.comparisonRevision : undefined;
     host.setAddress(next);
