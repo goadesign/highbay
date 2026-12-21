@@ -188,6 +188,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
           resolve_example_review: "Earlier example",
           resolve_preserved_review: "Earlier preserved behavior",
           document_edit: "Document edit",
+          change_request: "Requested change",
           undo: "Undo",
           restore: "Restore",
         }[kind];

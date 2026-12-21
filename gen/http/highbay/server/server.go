@@ -46,6 +46,7 @@ type Server struct {
 	ReadCheckOutput               http.Handler
 	ListTraces                    http.Handler
 	RefreshStory                  http.Handler
+	RefreshDesignUpdate           http.Handler
 	GetStoryRefresh               http.Handler
 	UpdateDraft                   http.Handler
 	GetTeam                       http.Handler
@@ -140,6 +141,7 @@ type Server struct {
 	RecordDissentResponse         http.Handler
 	SaveDiagramLayout             http.Handler
 	WriteBaselineLayout           http.Handler
+	SubmitDesignChangeRequest     http.Handler
 	SubmitDesignUpdate            http.Handler
 	OpenDesignDocument            http.Handler
 	CancelDesignUpdate            http.Handler
@@ -209,6 +211,7 @@ func New(
 			{"ReadCheckOutput", "POST", "/workspace/check/output"},
 			{"ListTraces", "GET", "/traces"},
 			{"RefreshStory", "POST", "/workspace/story/refresh"},
+			{"RefreshDesignUpdate", "POST", "/changes/{change_id}/design-updates/{update_id}/refresh"},
 			{"GetStoryRefresh", "GET", "/workspace/story/refresh"},
 			{"UpdateDraft", "POST", "/workspace/draft/update"},
 			{"GetTeam", "GET", "/team"},
@@ -303,6 +306,7 @@ func New(
 			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
 			{"WriteBaselineLayout", "POST", "/studio/layout/write"},
+			{"SubmitDesignChangeRequest", "POST", "/changes/{change_id}/design-change-requests"},
 			{"SubmitDesignUpdate", "POST", "/changes/{change_id}/design-updates"},
 			{"OpenDesignDocument", "POST", "/changes/{change_id}/design-document/open"},
 			{"CancelDesignUpdate", "POST", "/changes/{change_id}/design-updates/{update_id}/cancel"},
@@ -339,6 +343,7 @@ func New(
 		ReadCheckOutput:               NewReadCheckOutputHandler(e.ReadCheckOutput, mux, decoder, encoder, errhandler, formatter),
 		ListTraces:                    NewListTracesHandler(e.ListTraces, mux, decoder, encoder, errhandler, formatter),
 		RefreshStory:                  NewRefreshStoryHandler(e.RefreshStory, mux, decoder, encoder, errhandler, formatter),
+		RefreshDesignUpdate:           NewRefreshDesignUpdateHandler(e.RefreshDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		GetStoryRefresh:               NewGetStoryRefreshHandler(e.GetStoryRefresh, mux, decoder, encoder, errhandler, formatter),
 		UpdateDraft:                   NewUpdateDraftHandler(e.UpdateDraft, mux, decoder, encoder, errhandler, formatter),
 		GetTeam:                       NewGetTeamHandler(e.GetTeam, mux, decoder, encoder, errhandler, formatter),
@@ -433,6 +438,7 @@ func New(
 		RecordDissentResponse:         NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:             NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
 		WriteBaselineLayout:           NewWriteBaselineLayoutHandler(e.WriteBaselineLayout, mux, decoder, encoder, errhandler, formatter),
+		SubmitDesignChangeRequest:     NewSubmitDesignChangeRequestHandler(e.SubmitDesignChangeRequest, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignUpdate:            NewSubmitDesignUpdateHandler(e.SubmitDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		OpenDesignDocument:            NewOpenDesignDocumentHandler(e.OpenDesignDocument, mux, decoder, encoder, errhandler, formatter),
 		CancelDesignUpdate:            NewCancelDesignUpdateHandler(e.CancelDesignUpdate, mux, decoder, encoder, errhandler, formatter),
@@ -476,6 +482,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ReadCheckOutput = m(s.ReadCheckOutput)
 	s.ListTraces = m(s.ListTraces)
 	s.RefreshStory = m(s.RefreshStory)
+	s.RefreshDesignUpdate = m(s.RefreshDesignUpdate)
 	s.GetStoryRefresh = m(s.GetStoryRefresh)
 	s.UpdateDraft = m(s.UpdateDraft)
 	s.GetTeam = m(s.GetTeam)
@@ -570,6 +577,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
 	s.WriteBaselineLayout = m(s.WriteBaselineLayout)
+	s.SubmitDesignChangeRequest = m(s.SubmitDesignChangeRequest)
 	s.SubmitDesignUpdate = m(s.SubmitDesignUpdate)
 	s.OpenDesignDocument = m(s.OpenDesignDocument)
 	s.CancelDesignUpdate = m(s.CancelDesignUpdate)
@@ -612,6 +620,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountReadCheckOutputHandler(mux, h.ReadCheckOutput)
 	MountListTracesHandler(mux, h.ListTraces)
 	MountRefreshStoryHandler(mux, h.RefreshStory)
+	MountRefreshDesignUpdateHandler(mux, h.RefreshDesignUpdate)
 	MountGetStoryRefreshHandler(mux, h.GetStoryRefresh)
 	MountUpdateDraftHandler(mux, h.UpdateDraft)
 	MountGetTeamHandler(mux, h.GetTeam)
@@ -706,6 +715,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
 	MountWriteBaselineLayoutHandler(mux, h.WriteBaselineLayout)
+	MountSubmitDesignChangeRequestHandler(mux, h.SubmitDesignChangeRequest)
 	MountSubmitDesignUpdateHandler(mux, h.SubmitDesignUpdate)
 	MountOpenDesignDocumentHandler(mux, h.OpenDesignDocument)
 	MountCancelDesignUpdateHandler(mux, h.CancelDesignUpdate)
@@ -2089,6 +2099,59 @@ func NewRefreshStoryHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRefreshDesignUpdateHandler configures the mux to serve the "highbay"
+// service "refresh_design_update" endpoint.
+func MountRefreshDesignUpdateHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/design-updates/{update_id}/refresh", f)
+}
+
+// NewRefreshDesignUpdateHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "refresh_design_update" endpoint.
+func NewRefreshDesignUpdateHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRefreshDesignUpdateRequest(mux, decoder)
+		encodeResponse = EncodeRefreshDesignUpdateResponse(encoder)
+		encodeError    = EncodeRefreshDesignUpdateError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "refresh_design_update")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)
@@ -6994,6 +7057,60 @@ func NewWriteBaselineLayoutHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSubmitDesignChangeRequestHandler configures the mux to serve the
+// "highbay" service "submit_design_change_request" endpoint.
+func MountSubmitDesignChangeRequestHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/design-change-requests", f)
+}
+
+// NewSubmitDesignChangeRequestHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "submit_design_change_request"
+// endpoint.
+func NewSubmitDesignChangeRequestHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSubmitDesignChangeRequestRequest(mux, decoder)
+		encodeResponse = EncodeSubmitDesignChangeRequestResponse(encoder)
+		encodeError    = EncodeSubmitDesignChangeRequestError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_change_request")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

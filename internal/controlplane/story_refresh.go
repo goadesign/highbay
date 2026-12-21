@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -26,7 +27,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
-	goa "goa.design/goa/v3/pkg"
 )
 
 type (
@@ -48,6 +48,9 @@ type (
 		madeFrom *madeFromSnapshot
 		// revisions is the saved design order observed when evaluating the draft.
 		revisions []draftDesignRevision
+		// assignment binds an isolated evaluation to the current request and
+		// its admitted operation so only that claim can publish the snapshot.
+		assignment *designUpdateRefreshWitness
 	}
 	// storyRefreshKey identifies the owner's current Story refresh slot for a
 	// verified bound workspace directory identity.
@@ -60,6 +63,8 @@ type (
 		workspaceDev uint64
 		// workspaceIno is the inode number of workspaceDir.
 		workspaceIno uint64
+		// update selects an assigned source when this is a Design change request.
+		update designUpdateRefreshTarget
 	}
 
 	// storyEvaluationVersion is what the change list's version covers of the
@@ -91,6 +96,9 @@ type (
 	storyRefreshOp struct {
 		// id is the 32-character lowercase hex operation identifier.
 		id string
+		// assignedSource identifies the opened source of a Design change
+		// request so a replacement folder cannot reuse the operation.
+		assignedSource os.FileInfo
 		// state is storyRefreshStateRunning, storyRefreshStateSucceeded, or
 		// storyRefreshStateFailed.
 		state string
@@ -164,6 +172,14 @@ const (
 // RefreshStory reads the guide draft and provenance together, then starts
 // or reuses the owner's evaluation without holding the draft lock.
 func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefresh, error) {
+	return c.refreshStory(ctx, designUpdateRefreshTarget{})
+}
+
+// refreshStory captures the selected input before starting or reusing the
+// server-owned evaluator for it.
+func (c *ControlPlane) refreshStory(
+	ctx context.Context, update designUpdateRefreshTarget,
+) (_ *genhighbay.StoryRefresh, retErr error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -177,6 +193,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		workspaceDir: wsDir,
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
+		update:       update,
 	}
 
 	// The project shows the check reading the draft while this call prepares
@@ -193,7 +210,21 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 			c.storyRefreshMu.Unlock()
 		}
 	}()
-	files, madeFrom, prepared, err := c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
+	var files map[string]string
+	var madeFrom madeFromRecord
+	var prepared preparedDesignCommit
+	var assignedSource os.FileInfo
+	var err error
+	if update.updateID == "" {
+		files, madeFrom, prepared, err = c.readDraftSnapshot(ctx, wsDir, wsDev, wsIno)
+	} else {
+		var source *os.Root
+		files, madeFrom, prepared, source, err = c.readAssignedStorySnapshot(ctx, key)
+		if err == nil {
+			defer func() { retErr = errors.Join(retErr, source.Close()) }()
+			assignedSource, err = source.Stat(".")
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -219,13 +250,16 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	// Keep the saved-revision check and operation installation in the same
 	// card-read interval. A concurrent save clears an already-installed note.
 	c.mu.RLock()
-	showDropNote, err := c.draftDropNote(madeFrom.Start)
-	if err != nil {
-		c.mu.RUnlock()
-		c.workspaceMu.RUnlock()
-		return nil, err
+	var showDropNote bool
+	var order []draftDesignRevision
+	if assignedSource == nil {
+		showDropNote, err = c.draftDropNote(madeFrom.Start)
+		if err == nil {
+			order, err = c.draftRevisionOrder(ctx, principal.ID, madeFrom)
+		}
+	} else {
+		order, err = c.assignedStoryOrder(key, assignedSource)
 	}
-	order, err := c.draftRevisionOrder(ctx, principal.ID, madeFrom)
 	if err != nil {
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
@@ -234,6 +268,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	c.storyRefreshMu.Lock()
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
+		(assignedSource == nil || os.SameFile(assignedSource, current.assignedSource)) &&
 		slices.Equal(current.revisions, order) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
@@ -259,6 +294,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 	snapshot := madeFrom.snapshot()
 	op := &storyRefreshOp{
 		id:             opID,
+		assignedSource: assignedSource,
 		state:          storyRefreshStateRunning,
 		step:           designCheckReadingDraft,
 		snapshotDigest: digest,
@@ -560,10 +596,24 @@ func (c *ControlPlane) adoptStoryRefresh(
 	principal Principal,
 	rawOpID string,
 ) (refreshedSnapshot, error) {
+	return c.adoptStoryRefreshFrom(principal, rawOpID, designUpdateRefreshTarget{})
+}
+
+// adoptStoryRefreshFrom reads the succeeded operation for an exact source.
+// A request never adopts the ordinary workspace refresh or another claim.
+func (c *ControlPlane) adoptStoryRefreshFrom(
+	principal Principal, rawOpID string, target designUpdateRefreshTarget,
+) (refreshedSnapshot, error) {
 	opID := strings.TrimSpace(rawOpID)
+	tool := "refresh_story"
+	operation := "Story refresh operation for this project and workspace"
+	if target.updateID != "" {
+		tool = "refresh_design_update"
+		operation = "evaluation of this Design change request"
+	}
 	if opID == "" {
-		return refreshedSnapshot{}, genhighbay.MakeUnprocessable(errors.New(
-			"story_refresh_op_id must name a succeeded refresh_story operation; call refresh_story and pass its op_id",
+		return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"story_refresh_op_id must name a succeeded %s operation; call %s and pass its op_id", tool, tool,
 		))
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
@@ -574,6 +624,7 @@ func (c *ControlPlane) adoptStoryRefresh(
 		workspaceDir: wsDir,
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
+		update:       target,
 	}
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()
@@ -581,17 +632,23 @@ func (c *ControlPlane) adoptStoryRefresh(
 	if c.activeWorkspaceDir != wsDir || c.boundWorkspaceDev != wsDev ||
 		c.boundWorkspaceIno != wsIno || op == nil || op.id != opID {
 		return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
-			"story_refresh_op_id %q is not the current Story refresh operation for this project and workspace; call refresh_story and pass the latest succeeded op_id",
-			opID,
+			"story_refresh_op_id %q is not the current %s; call %s and pass the latest succeeded op_id",
+			opID, operation, tool,
 		))
 	}
 	if op.state != storyRefreshStateSucceeded {
+		if target.updateID != "" {
+			return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
+				"story_refresh_op_id %q has state %q; call refresh_design_update for the current assignment",
+				opID, op.state,
+			))
+		}
 		return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
 			"story_refresh_op_id %q has state %q, not succeeded; wait for get_story_refresh to report succeeded or call refresh_story again",
 			opID, op.state,
 		))
 	}
-	return refreshedSnapshot{
+	result := refreshedSnapshot{
 		files:        op.files,
 		prepared:     op.prepared,
 		designDeps:   maps.Clone(op.designDeps),
@@ -600,7 +657,11 @@ func (c *ControlPlane) adoptStoryRefresh(
 		systemEval:   op.systemEval,
 		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
 		revisions:    slices.Clone(op.revisions),
-	}, nil
+	}
+	if target.updateID != "" {
+		result.assignment = &designUpdateRefreshWitness{key: key, opID: opID, source: op.assignedSource}
+	}
+	return result, nil
 }
 
 // splitAuthoredAndManifests separates ReadDraft's combined snapshot into
@@ -657,97 +718,6 @@ func (c *ControlPlane) requireRefreshForModule() error {
 	return genhighbay.MakeUnprocessable(errors.New(
 		"story_refresh_op_id is required for a Go module; call refresh_story, wait for succeeded, and pass its op_id",
 	))
-}
-
-// cloneMadeFromSnapshot lets a revision own its history independently of the
-// retained operation and later list writes. An unevaluated intent has no snapshot.
-func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
-	if saved == nil {
-		return nil
-	}
-	cloned := &madeFromSnapshot{
-		Embedded:      maps.Clone(saved.Embedded),
-		Start:         saved.Start,
-		ProjectCommit: saved.ProjectCommit,
-		Entries:       maps.Clone(saved.Entries),
-	}
-	cloned.Start.FolderVersions = maps.Clone(saved.Start.FolderVersions)
-	for file, versions := range cloned.Entries {
-		cloned.Entries[file] = slices.Clone(versions)
-	}
-	if saved.Start.Dropped != nil {
-		dropped := *saved.Start.Dropped
-		dropped.BranchTips = maps.Clone(dropped.BranchTips)
-		cloned.Start.Dropped = &dropped
-	}
-	return cloned
-}
-
-// recordRefreshedSnapshot checks Drop at the card-save boundary and enters only
-// this evaluated design's versions. The live list retains intervening work; the
-// card keeps the operation's history plus its own saved versions at this write.
-// draftMu and c.mu are held, in that order. Blobs and list precede the card.
-func (c *ControlPlane) recordRefreshedSnapshot(
-	span trace.Span, snapshot refreshedSnapshot,
-) (err error) {
-	defer func() {
-		if err == nil {
-			return
-		}
-		var refusal *goa.ServiceError
-		if errors.As(err, &refusal) {
-			span.SetAttributes(attribute.String("highbay.public_summary",
-				"The selected Story refresh cannot be saved; call refresh_story and retry with its succeeded op_id."))
-			return
-		}
-		span.SetAttributes(attribute.String("highbay.public_summary", "Could not record the evaluated design snapshot."))
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "record evaluated design snapshot")
-	}()
-	current, exists, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return err
-	}
-	if !exists {
-		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance is missing; call refresh_story again"))
-	}
-	if snapshot.madeFrom.Start.Write < current.Start.Write && current.Start.Dropped != nil {
-		return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
-			"the user dropped change %q after that Story refresh; call refresh_story to remake and evaluate the draft",
-			current.Start.Dropped.ChangeID,
-		))
-	}
-	if snapshot.madeFrom.Start.Write != current.Start.Write {
-		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance no longer matches the draft start; call refresh_story again"))
-	}
-	design, _ := splitAuthoredAndManifests(snapshot.files)
-	paths := map[string]bool{}
-	for file := range snapshot.madeFrom.Entries {
-		paths[file] = true
-	}
-	for file := range design {
-		paths[file] = true
-	}
-	current.Write++
-	if current.Entries == nil {
-		current.Entries = map[string][]madeFromVersion{}
-	}
-	if snapshot.madeFrom.Entries == nil {
-		snapshot.madeFrom.Entries = map[string][]madeFromVersion{}
-	}
-	for _, file := range slices.Sorted(maps.Keys(paths)) {
-		version, err := c.enterDraftVersion(&current, file, design)
-		if err != nil {
-			return err
-		}
-		// A later unrelated version may be in current, but never enters this
-		// frozen card's history. Re-entry moves only this design's own version.
-		versions := slices.DeleteFunc(snapshot.madeFrom.Entries[file], func(v madeFromVersion) bool {
-			return v.Version == version
-		})
-		snapshot.madeFrom.Entries[file] = append(versions, madeFromVersion{Version: version, Entered: current.Write})
-	}
-	return c.cards.saveMadeFrom(current)
 }
 
 // draftDropNote checks once when a refresh is installed, so restarting the
@@ -904,10 +874,18 @@ func (c *ControlPlane) readStoryRefreshResult(
 	key storyRefreshKey, op *storyRefreshOp,
 ) (*genhighbay.StoryRefresh, error) {
 	c.storyRefreshMu.Lock()
+	if key.update.updateID != "" && c.storyRefreshes[key] != op {
+		c.storyRefreshMu.Unlock()
+		return nil, genhighbay.MakeConflict(errors.New("the Design change request evaluation was withdrawn or replaced"))
+	}
 	if op == nil {
 		op = c.storyRefreshes[key]
 	}
 	result := storyRefreshResultFromOp(op, key.workspaceDir)
+	if key.update.updateID != "" {
+		path := c.cards.designUpdateInputPath(key.update.changeID, key.update.updateID, key.update.revision)
+		result.DraftFolder = filepath.Join(path, "source")
+	}
 	var revisions []draftDesignRevision
 	var evaluation *designeval.SystemEvaluation
 	if op != nil && op.state == storyRefreshStateSucceeded && op.systemEval != nil {

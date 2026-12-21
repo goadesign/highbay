@@ -1,11 +1,12 @@
 // Walk the evaluated design one flow at a time, including parallel steps and joins.
 import React, { useEffect, useRef, useState } from "react";
-import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
+import type { CorrectionRow } from "../../domain/corrections";
+import { designPath, designPathForStep, highlightedPath, startFlow } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
-  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, Textarea, WorkspaceLink, WorkspaceStage,
+  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport,
 } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
@@ -24,11 +25,13 @@ interface WalkViewProps {
   disabled: boolean;
   exportAgreed: AgreedDiagramExport;
   onNavigate: (address: WorkspaceAddress) => void;
-  onCorrect?: (subject: string) => void;
+  feedback?: WalkFeedback;
 }
 
+type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
+
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, onCorrect }: WalkViewProps) {
+export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
   const proposal: WorkspaceAddress = {
     kind: "change", id: changeID,
     proposal: earlier ? undefined : saved ? { revision, saved, design: { kind: "overview" } } : { revision },
@@ -112,7 +115,7 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
         <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note} exportAgreed={exportAgreed}
           agreementDescribesFlow={agreementDescribesFlow}
           designAddress={designAddress} onNavigate={onNavigate}
-          onPosition={(walk) => onNavigate(walkAddress(walk))} onCorrect={onCorrect}
+          onPosition={(walk) => onNavigate(walkAddress(walk))} feedback={feedback}
           navigation={<>
             {prevFlow === undefined && nextFlow === undefined ? null : (
               <nav className="walk-flow-nav" aria-label="Neighboring flows">
@@ -201,7 +204,7 @@ function WalkReading({ boundary, index, snapshot, address, flowAddress, onNaviga
 }
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
-function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, onCorrect }: {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
   flow: StudioFlow;
   name: string;
   position: Extract<WalkPosition, { kind: "flow" }>;
@@ -214,15 +217,22 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
-  onCorrect?: (subject: string) => void;
+  feedback?: WalkFeedback;
 }) {
-  const path = designPath(flow, snapshot.trace_ticks, position.path);
+  const original = position.stepKey === undefined ? undefined :
+    designPathForStep(flow, snapshot.trace_ticks, position.stepKey, position.path);
+  const path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path);
   const architecture = snapshot.services_views[0];
   const sequenceAvailable = path?.viewKey !== undefined;
   const sequence = sequenceAvailable && (position.diagram !== "system" || architecture === undefined);
   const viewKey = sequence ? path?.viewKey : architecture?.view_key;
   const diagramChoice = useRef<HTMLButtonElement>(null);
+  const originalStep = useRef<HTMLElement>(null);
+  const setOriginalStep = (element: HTMLElement | null) => { originalStep.current = element; };
   const restoreDiagramFocus = useRef(false);
+  useEffect(() => {
+    originalStep.current?.focus();
+  }, [flow.key, position.stepKey]);
   useEffect(() => {
     if (!restoreDiagramFocus.current) return;
     restoreDiagramFocus.current = false;
@@ -234,15 +244,27 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
     restoreDiagramFocus.current = true;
     onPosition({ ...position, diagram });
   };
-  const choose = (selection: typeof position.path) => onPosition({ ...position, path: selection, tick: undefined });
-  const activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick);
-  const highlighted = path === undefined ? undefined : highlightedPath(flow, activeTick === undefined ? path.ticks : [activeTick]);
+  const choose = (selection: typeof position.path) => onPosition({ ...position, path: selection, tick: undefined, stepKey: undefined });
+  const activeTick = original?.tick ?? path?.ticks.find((tick) => tick.tick_index === position.tick);
+  const shownTicks = activeTick === undefined ? path?.ticks : [
+    original === undefined ? activeTick : { ...activeTick, steps: activeTick.steps.filter((step) => step.step_key === original.step.key) },
+  ];
+  const highlighted = shownTicks === undefined ? undefined : highlightedPath(flow, shownTicks);
   const standaloneBranches = flow.branches.filter((branch) =>
     (path?.branch === branch.label && path.example === undefined) ||
     !flow.examples.some((example) => example.branch_label === branch.label),
   );
-  const formattedBranch = path?.branch === undefined ? undefined : formatBranchLabel(path.branch);
-  const subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" · ");
+  const selectedCue = activeTick?.steps.length === 1 ? activeTick.steps[0] : undefined;
+  const selectedStep = original?.step ?? flow.steps.find((step) => step.key === selectedCue?.step_key);
+  const row: CorrectionRow = selectedStep !== undefined ? {
+    subject: selectedStep.summary || selectedStep.key, target: ["step", flow.key, selectedStep.key],
+  } : path?.example !== undefined ? {
+    subject: `${name} · ${path.example.title}`, target: ["example", flow.key, path.example.key],
+  } : { subject: name, target: ["flow", flow.key] };
+  const shownPath = path?.example !== undefined ? { kind: "example" as const, key: path.example.key }
+    : path?.branch !== undefined ? { kind: "branch" as const, key: path.branch } : undefined;
+  const branch = row.target[0] === "flow" && shownPath?.kind === "branch" ? formatBranchLabel(shownPath.key) : undefined;
+  const feedbackPosition = { ...position, path: shownPath, stepKey: selectedStep?.key };
   const caseOptions = [
     ...(path?.hasMainTrace ? [{
       key: "__main__",
@@ -283,21 +305,32 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
           <p><strong>Should happen:</strong> {path.example.expect}</p>
         </div>
       )}
+      {note}
+      {path === undefined || selectedStep !== undefined ? null : feedback?.(row, feedbackPosition, branch)}
       {flow.complete || agreementDescribesFlow ? null : <p>Highbay won’t generate a test for this unfinished flow.</p>}
+      {original === undefined || original.tick !== undefined ? null : (
+        <div className="walk-status" ref={setOriginalStep} tabIndex={-1} data-requested-step={original.step.key}>
+          <strong>{original.step.summary || original.step.key}</strong>
+          {original.step.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
+          {feedback?.(row, feedbackPosition)}
+        </div>
+      )}
       {path === undefined ? null : path.ticks.length === 0 ?
         flow.complete ? <p>This path has no evaluated steps yet.</p> : null : (
         <ol className="walk-steps" role="list" aria-label="Flow steps">
           {path.ticks.map((tick, index) => (
             <li key={tick.tick_index} className="walk-tick" data-active={activeTick === tick || undefined}>
               <Button variant="step" aria-pressed={activeTick === tick}
-                onClick={() => onPosition({ ...position, tick: activeTick === tick ? undefined : tick.tick_index })}>
+                onClick={() => onPosition({ ...position, stepKey: undefined, tick: activeTick === tick ? undefined : tick.tick_index })}>
                 {tick.tick_index + 1}{tick.steps.length > 1 ? " · In parallel" : ""}
               </Button>
               <ul aria-label={tick.steps.length > 1 ? "Steps that run in parallel" : undefined}>
                 {tick.steps.map((cue) => {
                   const step = flow.steps.find((item) => item.key === cue.step_key);
                   const area = snapshot.areas.find((item) => item.key === cue.area_key);
-                  return <li key={cue.step_key}>
+                  const exact = original !== undefined && tick === original.tick && cue.step_key === original.step.key;
+                  return <li key={cue.step_key} ref={exact ? setOriginalStep : undefined} tabIndex={exact ? -1 : undefined}
+                    aria-current={exact ? "step" : undefined} data-requested-step={exact ? cue.step_key : undefined}>
                     <strong>{step?.summary || cue.step_key}</strong>
                     <div className="walk-step-meta">
                       {area === undefined ? null : <span className="walk-tag">{area.title}</span>}
@@ -307,6 +340,11 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
                       {cue.value_summary === undefined ? null : <span>{cue.value_summary}</span>}
                     </div>
                     {step?.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
+                    {selectedStep?.key === cue.step_key && tick === activeTick ? feedback?.(row, feedbackPosition) : null}
+                    {feedback === undefined || disabled || tick !== activeTick || tick.steps.length < 2 || original !== undefined || step === undefined ? null : (
+                      <LinkButton variant="text" aria-label={`Give feedback on ${step.summary || step.key}`}
+                        onClick={() => onPosition({ ...feedbackPosition, tick: undefined, stepKey: step.key })}>Give feedback on this step</LinkButton>
+                    )}
                   </li>;
                 })}
               </ul>
@@ -314,8 +352,6 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
           ))}
         </ol>
       )}
-      {note ?? (path === undefined || onCorrect === undefined ? null :
-        <Button variant="secondary" disabled={disabled} onClick={() => onCorrect(subject)}>Change what happens</Button>)}
       {navigation}
     </section>
   );
@@ -350,74 +386,6 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
       }
     />
   );
-}
-
-// WalkCorrection lets the reader send a case-specific correction without leaving the diagram.
-export function WalkCorrection({ subject, words, saving, disabled, error, onWords, onCancel, onSend }: {
-  subject: string;
-  words: string;
-  saving: boolean;
-  disabled: boolean;
-  error: string | null;
-  onWords: (words: string) => void;
-  onCancel: () => void;
-  onSend: () => void;
-}) {
-  const formRef = useRef<HTMLFormElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const canSend = !disabled && !saving && words.trim() !== "";
-
-  useEffect(() => {
-    textareaRef.current?.focus();
-    (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
-  }, []);
-
-  return <form ref={formRef} className="walk-note"
-    onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}
-    onKeyDown={(event) => {
-      if (event.nativeEvent.isComposing) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!saving) onCancel();
-      }
-    }}>
-    <label>Tell the Architect what should happen instead
-      <small>Applies to “{subject}”. Sends your note to the Architect. Any revised proposal comes back for review.</small>
-      <Textarea
-        ref={textareaRef}
-        value={words}
-        rows={3}
-        maxLength={3000}
-        readOnly={saving}
-        onChange={(event) => onWords(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-            event.preventDefault();
-            if (canSend) onSend();
-          }
-        }}
-      />
-    </label>
-    {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
-    <div className="workspace-actions">
-      <Button variant="primary" type="submit" disabled={!canSend}>
-        {saving ? "Sending…" : "Send to Architect"}
-      </Button>
-      <Button variant="ghost" disabled={saving} onClick={onCancel}>Cancel</Button>
-    </div>
-  </form>;
-}
-
-// SentWalkCorrection keeps the accepted words with their flow and case.
-export function SentWalkCorrection({ words, onOpenChannel }: { words: string; onOpenChannel: () => void }) {
-  return <div className="walk-note">
-    <strong>Sent to the Architect</strong>
-    <p>{words}</p>
-    <p className="overview-status">Agreeing now builds this proposal as shown. When the Architect publishes a revision, it appears in Needs you and on this page.</p>
-    <LinkButton variant="text" onClick={onOpenChannel}>Open Project channel</LinkButton>
-  </div>;
 }
 
 // joinDescription names the steps that must finish before this one starts.

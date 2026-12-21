@@ -2484,6 +2484,109 @@ func ValidateRecordDissentResponseResultTransport(body *RecordDissentResponseRes
 	return
 }
 
+// ValidateRefreshDesignUpdatePayloadTransport runs the validations defined on RefreshDesignUpdatePayloadTransport.
+func ValidateRefreshDesignUpdatePayloadTransport(body *RefreshDesignUpdatePayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.UpdateID != nil {
+		if utf8.RuneCountInString(*body.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRefreshDesignUpdateResultTransport runs the validations defined on RefreshDesignUpdateResultTransport.
+func ValidateRefreshDesignUpdateResultTransport(body *RefreshDesignUpdateResultTransport) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
+	if body.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if body.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.DraftFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft_folder", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "none" || *body.State == "running" || *body.State == "succeeded" || *body.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
+		}
+	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	for _, e := range body.Stories {
+		if e != nil {
+			if err2 := ValidateStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := ValidateStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateServicePlacementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Decisions {
+		if e != nil {
+			if err2 := ValidateDraftDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateDecisionRemovalTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateRefreshStoryResultTransport runs the validations defined on RefreshStoryResultTransport.
 func ValidateRefreshStoryResultTransport(body *RefreshStoryResultTransport) (err error) {
 	if body.State == nil {
@@ -5250,6 +5353,100 @@ func ValidateDesignAnswerTransport(body *DesignAnswerTransport) (err error) {
 	return
 }
 
+// ValidateDesignChangeSubjectTransport runs the validations defined on DesignChangeSubjectTransport.
+func ValidateDesignChangeSubjectTransport(body *DesignChangeSubjectTransport) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.Target != nil {
+
+		if err2 := body.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Target.Kind()) {
+			case "flow":
+				actual, _ := body.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := body.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := body.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateDesignChangeTargetExampleTransport runs the validations defined on DesignChangeTargetExampleTransport.
+func ValidateDesignChangeTargetExampleTransport(body *DesignChangeTargetExampleTransport) (err error) {
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if body.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.ExampleKey != nil {
+		if utf8.RuneCountInString(*body.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *body.ExampleKey, utf8.RuneCountInString(*body.ExampleKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDesignChangeTargetFlowTransport runs the validations defined on DesignChangeTargetFlowTransport.
+func ValidateDesignChangeTargetFlowTransport(body *DesignChangeTargetFlowTransport) (err error) {
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDesignChangeTargetStepTransport runs the validations defined on DesignChangeTargetStepTransport.
+func ValidateDesignChangeTargetStepTransport(body *DesignChangeTargetStepTransport) (err error) {
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if body.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.StepKey != nil {
+		if utf8.RuneCountInString(*body.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *body.StepKey, utf8.RuneCountInString(*body.StepKey), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateDesignEvidenceCatalogTransport runs the validations defined on DesignEvidenceCatalogTransport.
 func ValidateDesignEvidenceCatalogTransport(body *DesignEvidenceCatalogTransport) (err error) {
 	if body.Kind == nil {
@@ -5529,6 +5726,41 @@ func ValidateDesignUpdateEditAnswerTransport(body *DesignUpdateEditAnswerTranspo
 	return
 }
 
+// ValidateDesignUpdateEditChangeRequestTransport runs the validations defined on DesignUpdateEditChangeRequestTransport.
+func ValidateDesignUpdateEditChangeRequestTransport(body *DesignUpdateEditChangeRequestTransport) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.Subject != nil {
+		if err2 := ValidateDesignChangeSubjectTransport(body.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.SubjectTitle != nil {
+		if utf8.RuneCountInString(*body.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *body.SubjectTitle, utf8.RuneCountInString(*body.SubjectTitle), 1, true))
+		}
+	}
+	if body.FlowTitle != nil {
+		if utf8.RuneCountInString(*body.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *body.FlowTitle, utf8.RuneCountInString(*body.FlowTitle), 1, true))
+		}
+	}
+	if body.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *body.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *body.Text, utf8.RuneCountInString(*body.Text), 3500, false))
+		}
+	}
+	return
+}
+
 // ValidateDesignUpdateEditDocumentEditTransport runs the validations defined on DesignUpdateEditDocumentEditTransport.
 func ValidateDesignUpdateEditDocumentEditTransport(body *DesignUpdateEditDocumentEditTransport) (err error) {
 	if body.Path == nil {
@@ -5760,8 +5992,8 @@ func ValidateDesignUpdateTransport(body *DesignUpdateTransport) (err error) {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	if body.Source != nil {
-		if !(*body.Source == "document" || *body.Source == "outside_file" || *body.Source == "answer" || *body.Source == "restore" || *body.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*body.Source == "document" || *body.Source == "outside_file" || *body.Source == "answer" || *body.Source == "restore" || *body.Source == "undo" || *body.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if body.Base != nil {
@@ -5780,6 +6012,13 @@ func ValidateDesignUpdateTransport(body *DesignUpdateTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Input.Kind()) {
+			case "change_request":
+				actual, _ := body.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := body.Input.AsDocumentEdit()
 				if actual != nil {
@@ -5885,8 +6124,8 @@ func ValidateDesignUpdateWorkApplyingTransport(body *DesignUpdateWorkApplyingTra
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
 	}
 	if body.ApplyWith != nil {
-		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
 	}
 	return

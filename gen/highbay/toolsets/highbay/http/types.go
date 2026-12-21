@@ -1577,6 +1577,66 @@ type (
 		// after reviewed_revision.
 		StaleTarget *bool `json:"stale_target"`
 	}
+	// RefreshDesignUpdatePayloadTransport is the internal JSON transport type for RefreshDesignUpdatePayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RefreshDesignUpdatePayloadTransport struct {
+		// Change Card owning the update.
+		ChangeID *string `json:"change_id"`
+		// Saved Design update to act on.
+		UpdateID *string `json:"update_id"`
+		// Current proposal revision from the Design update assignment.
+		RequestRevision *string `json:"request_revision"`
+	}
+	// RefreshDesignUpdateResultTransport is the internal JSON transport type for RefreshDesignUpdateResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RefreshDesignUpdateResultTransport struct {
+		// Absolute path intended for the guide's draft, .highbay-draft in the project
+		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+		// docs/design/ refresh_story reads. When state is none, this path does not
+		// mean the folder exists; refresh_story makes it when needed.
+		DraftFolder *string `json:"draft_folder"`
+		// Identifier of the owner's current Story refresh operation for the guide's
+		// draft; present when state is running, succeeded, or failed. Pass it as
+		// story_refresh_op_id to propose_change or revise_change once state is
+		// succeeded to adopt the evaluated Story into a Change Card.
+		OpID *string `json:"op_id,omitempty"`
+		// Current operation state: none, running, succeeded, or failed.
+		State *string `json:"state"`
+		// Draft evaluation outcome when state is succeeded or failed. The value is
+		// succeeded when the draft has no reported diagnostics,
+		// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+		// and failed when the refresh fails.
+		EvalOutcome *string `json:"eval_outcome,omitempty"`
+		// Canonical SHA-256 digest of the draft snapshot read when this refresh
+		// started; present when state is running, succeeded, or failed.
+		SnapshotDigest *string `json:"snapshot_digest,omitempty"`
+		// Evaluated domain Stories in declaration order when state is succeeded (empty
+		// when the design declares no Stories or when state is none, running, or
+		// failed).
+		Stories []*StorySummaryTransport `json:"stories"`
+		// Draft evaluation findings such as unresolved Story keys or missing C4
+		// relationships. Agreement assesses required service specifications against
+		// the baseline for a saved revision.
+		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacementTransport `json:"service_placements"`
+		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+		Diagnostic *string `json:"diagnostic,omitempty"`
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecisionTransport `json:"decisions"`
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
+		Message *string `json:"message"`
+	}
 	// RefreshStoryPayloadTransport is the internal JSON transport type for RefreshStoryPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2058,11 +2118,11 @@ type (
 	UpdateDraftResultTransport struct {
 		// Absolute path of the guide's draft folder.
 		DraftFolder *string `json:"draft_folder"`
-		// Design files the draft took from the project folder because it had not
-		// changed them, in path order.
+		// Files the draft took from the saved proposal or project folder because the
+		// draft had not independently changed them, in path order.
 		Taken []string `json:"taken"`
-		// Design files where the project folder's change and the draft's edits merged
-		// without conflict, in path order.
+		// Files whose changes merged with independent draft edits without conflict, in
+		// path order.
 		Merged []string `json:"merged"`
 		// Files to correct before refreshing, each in the folder it names, in path
 		// order; empty when none.
@@ -3055,6 +3115,48 @@ type (
 		// answered.
 		SeenRevision *string `json:"seen_revision"`
 	}
+	// DesignChangeScopeTransport is the internal JSON transport type for DesignChangeScopeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignChangeScopeTransport struct {
+	}
+	// DesignChangeSubjectTransport is the internal JSON transport type for DesignChangeSubjectTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignChangeSubjectTransport struct {
+		// The subject selected in the proposal.
+		Target *DesignChangeTarget `json:"target"`
+	}
+	// DesignChangeTargetExampleTransport is the internal JSON transport type for DesignChangeTargetExampleTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignChangeTargetExampleTransport struct {
+		// Stable key of the Flow holding the Example.
+		FlowKey *string `json:"flow_key"`
+		// Key of the Example within the Flow.
+		ExampleKey *string `json:"example_key"`
+	}
+	// DesignChangeTargetFlowTransport is the internal JSON transport type for DesignChangeTargetFlowTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignChangeTargetFlowTransport struct {
+		// Stable key of the Flow the person saw.
+		FlowKey *string `json:"flow_key"`
+	}
+	// DesignChangeTargetStepTransport is the internal JSON transport type for DesignChangeTargetStepTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignChangeTargetStepTransport struct {
+		// Stable key of the Flow holding the step.
+		FlowKey *string `json:"flow_key"`
+		// Key of the step within the Flow.
+		StepKey *string `json:"step_key"`
+	}
 	// DesignEvidenceCatalogTransport is the internal JSON transport type for DesignEvidenceCatalogTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3215,6 +3317,21 @@ type (
 	DesignUpdateEditAnswerTransport struct {
 		// Accepted choices in order, each for a distinct Decision.
 		Choices []*DesignAnswerTransport `json:"choices"`
+	}
+	// DesignUpdateEditChangeRequestTransport is the internal JSON transport type for DesignUpdateEditChangeRequestTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateEditChangeRequestTransport struct {
+		// The part of the proposal the person wants changed.
+		Subject *DesignChangeSubjectTransport `json:"subject"`
+		// Name of the subject in the version the person reviewed.
+		SubjectTitle *string `json:"subject_title"`
+		// Name of the Flow containing a requested step or Example in the original
+		// version.
+		FlowTitle *string `json:"flow_title,omitempty"`
+		// The person's exact words for the Architect.
+		Text *string `json:"text"`
 	}
 	// DesignUpdateEditDocumentEditTransport is the internal JSON transport type for DesignUpdateEditDocumentEditTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3379,13 +3496,16 @@ type (
 		UpdateID *string `json:"update_id"`
 		// Current revision on which to prepare the result.
 		RequestRevision *string `json:"request_revision"`
-		// How the Architect publishes this update: revise_change directly, or
-		// refresh_story first and name the succeeded op_id as story_refresh_op_id.
-		// Highbay derives it from the update kind and whether the current proposal has
-		// an evaluated design.
+		// How the Architect publishes this update. A Design change request uses
+		// refresh_design_update on the assigned source. Other updates use
+		// refresh_story first when they affect the evaluated design. With either
+		// refresh, pass its succeeded op_id to revise_change.
 		ApplyWith *string `json:"apply_with"`
-		// Local, private folder containing the prepared source to apply in the
-		// Architect's draft.
+		// Local, private source folder. When apply_with is
+		// refresh_design_update_then_revise_change, make the requested edits in this
+		// folder and evaluate it with refresh_design_update. When apply_with is
+		// refresh_story_then_revise_change, apply the prepared input to the ordinary
+		// draft and evaluate that draft with refresh_story.
 		InputDirectory *string `json:"input_directory"`
 		// Local JSON file with the person's exact accepted input.
 		AcceptedInputPath *string `json:"accepted_input_path"`

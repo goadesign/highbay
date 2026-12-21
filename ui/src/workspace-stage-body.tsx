@@ -20,7 +20,9 @@ import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-v
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
-import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
+import { WalkView } from "./features/walk/walk-view";
+import type { CorrectionRow } from "./domain/corrections";
+import { WorkspaceProposalFeedback } from "./workspace-proposal-feedback";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
@@ -35,7 +37,7 @@ import {
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
-import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
+import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
 import type {
@@ -202,6 +204,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   );
   const agentsState = agents.state;
   const companionState = companion.state;
+  function renderProposalFeedback(changeID: string, revision: string, row: CorrectionRow,
+    editable: boolean, blocked: boolean, position?: WalkPosition, branch?: string): React.ReactNode {
+    return <WorkspaceProposalFeedback changeID={changeID} revision={revision} row={row} editable={editable}
+      blocked={blocked} position={position} branch={branch} draftScope={draftScope} team={team}
+      agents={agents} companion={companion} />;
+  }
   const openBuild = workspace.open_build;
   const targetProgress = openBuild?.target_progress;
   const target = targetProgress?.target;
@@ -542,9 +550,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     address.proposal !== undefined && selected?.earlierDesign !== undefined) {
     const position = address.proposal.design ?? { kind: "overview" };
     if (address.proposal.walk !== undefined) {
-      return <WalkView changeID={address.id} revision={address.proposal.revision} saved earlier
-        position={address.proposal.walk} flows={selected.earlierDesign.flows} snapshot={selected.earlierDesign}
-        disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)} />;
+      const earlierDesign = selected.earlierDesign;
+      const revision = address.proposal.revision;
+      return <WalkView changeID={address.id} revision={revision} saved earlier
+        position={address.proposal.walk} flows={earlierDesign.flows} snapshot={earlierDesign}
+        disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
+        feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
     return (
@@ -588,21 +599,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
     const { questionsToAnswer } = design;
     const walk = address.proposal?.walk;
-    const walkLocation = walk?.kind !== "flow" ? undefined : workspaceURL({ kind: "change", id: changeID,
-      proposal: { revision: requestRevision, walk: { kind: "flow", flowKey: walk.flowKey, path: walk.path } } });
-    const inlineNote = companionState.designNote?.context.kind === "walk" &&
-      companionState.designNote.context.location === walkLocation ? companionState.designNote : null;
-    const sentNote = walkLocation !== undefined && companionState.sentWalkNote?.location === walkLocation
-      ? companionState.sentWalkNote : null;
     const walkFlowKeys = new Set(design.snapshot.proposal_flow_keys);
     const walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key));
     const proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null ||
       selected.newerProposal !== undefined || address.proposal?.saved === true;
     const currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision);
+    const editableFeedback = currentDesign && !shownVersion.saved && design.snapshot.subject_kind === "proposal";
     const readyProposal = workspace.ready_proposals.some((proposal) =>
       proposal.change_id === changeID && proposal.request_revision === requestRevision);
     const replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === true;
     const updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates");
+    const blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key);
+    const blockingRequest = blockingUpdate?.input.kind === "change_request" ? blockingUpdate : undefined;
     const documentEditing: DocumentEditing | undefined = !currentDesign || address.proposal?.saved || changeUpdates === undefined ||
       workspace.merged.some((item) => item.change_id === changeID) ? undefined : {
       disabled: proposalDisabled,
@@ -739,7 +747,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
       },
       blocker: currentDesign && updateBlocker !== undefined
-        ? { message: "Available when the Architect finishes your design update." } : undefined,
+        ? { message: blockingRequest !== undefined
+          ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
+          : "Available when the Architect finishes your design update." } : undefined,
       launchUnavailable: target === undefined && launchUnavailable,
       launchChoices: target === undefined ? launchChoices : undefined,
       updating: target !== undefined,
@@ -795,26 +805,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             (closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           disabled={proposalDisabled}
-          note={inlineNote === null ? sentNote === null ? revisionNotice : (
-            <SentWalkCorrection words={sentNote.words} onOpenChannel={agents.openChannel} />
-          ) : (
-            <>{revisionNotice}<WalkCorrection
-              subject={inlineNote.subject}
-              words={inlineNote.words}
-              error={inlineNote.error}
-              saving={companionState.sendingDesignNote}
-              disabled={proposalDisabled}
-              onWords={companion.draftDesignNote}
-              onCancel={companion.closeDesignNote}
-              onSend={() => void companion.sendDesignNote()}
-            /></>
-          )}
+          note={revisionNotice}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          onCorrect={address.proposal?.saved || walkLocation === undefined ? undefined : (subject) => companion.openDesignNote(
-            changeID,
-            subject,
-            { kind: "walk", location: walkLocation },
-          )}
+          feedback={(row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalDisabled, position, branch)}
         />
       );
     }
@@ -913,8 +906,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             { change_id: changeID, request_revision: requestRevision },
             replacingBuild ? buildAddress : { kind: "change", id: changeID, proposal: { revision: savedCard.request_revision } },
           )}
+        feedback={renderProposalFeedback(changeID, requestRevision, { subject: design.revision.summary, target: ["scope"] },
+          editableFeedback, proposalDisabled)}
         onCorrect={({ subject, target }) => companion.openDesignNote(changeID, subject, {
-          kind: "correction", version: { kind: "proposal", revision: requestRevision }, target,
+          kind: "proposal_feedback", mode: "request", revision: requestRevision, target,
         })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}

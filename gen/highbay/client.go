@@ -42,6 +42,7 @@ type Client struct {
 	ReadCheckOutputEndpoint               goa.Endpoint
 	ListTracesEndpoint                    goa.Endpoint
 	RefreshStoryEndpoint                  goa.Endpoint
+	RefreshDesignUpdateEndpoint           goa.Endpoint
 	GetStoryRefreshEndpoint               goa.Endpoint
 	UpdateDraftEndpoint                   goa.Endpoint
 	GetTeamEndpoint                       goa.Endpoint
@@ -139,6 +140,7 @@ type Client struct {
 	GetDesignOverviewEndpoint             goa.Endpoint
 	GetArchitectureOverviewEndpoint       goa.Endpoint
 	ReadDesignDetailEndpoint              goa.Endpoint
+	SubmitDesignChangeRequestEndpoint     goa.Endpoint
 	SubmitDesignUpdateEndpoint            goa.Endpoint
 	OpenDesignDocumentEndpoint            goa.Endpoint
 	CancelDesignUpdateEndpoint            goa.Endpoint
@@ -150,7 +152,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -179,6 +181,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ReadCheckOutputEndpoint:               readCheckOutput,
 		ListTracesEndpoint:                    listTraces,
 		RefreshStoryEndpoint:                  refreshStory,
+		RefreshDesignUpdateEndpoint:           refreshDesignUpdate,
 		GetStoryRefreshEndpoint:               getStoryRefresh,
 		UpdateDraftEndpoint:                   updateDraft,
 		GetTeamEndpoint:                       getTeam,
@@ -276,6 +279,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		GetDesignOverviewEndpoint:             getDesignOverview,
 		GetArchitectureOverviewEndpoint:       getArchitectureOverview,
 		ReadDesignDetailEndpoint:              readDesignDetail,
+		SubmitDesignChangeRequestEndpoint:     submitDesignChangeRequest,
 		SubmitDesignUpdateEndpoint:            submitDesignUpdate,
 		OpenDesignDocumentEndpoint:            openDesignDocument,
 		CancelDesignUpdateEndpoint:            cancelDesignUpdate,
@@ -727,6 +731,7 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
+//   - "conflict" (type *goa.ServiceError): The saved proposal or draft changed during preparation, or the saved request overlaps existing draft work. Call update_draft and correct any listed files before refreshing.
 //   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -734,6 +739,24 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 func (c *Client) RefreshStory(ctx context.Context) (res *StoryRefresh, err error) {
 	var ires any
 	ires, err = c.RefreshStoryEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*StoryRefresh), nil
+}
+
+// RefreshDesignUpdate calls the "refresh_design_update" endpoint of the
+// "highbay" service.
+// RefreshDesignUpdate may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "unavailable" (type *goa.ServiceError): The control plane is shutting down.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RefreshDesignUpdate(ctx context.Context, p *RefreshDesignUpdatePayload) (res *StoryRefresh, err error) {
+	var ires any
+	ires, err = c.RefreshDesignUpdateEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
@@ -757,7 +780,7 @@ func (c *Client) GetStoryRefresh(ctx context.Context) (res *StoryRefresh, err er
 // UpdateDraft calls the "update_draft" endpoint of the "highbay" service.
 // UpdateDraft may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): Highbay could not read what the update needs; the message names the file or folder. The project folder holds no go.mod, so there is no draft (run init_project or create go.mod), or was replaced after startup; the draft is a link or a file rather than a folder, its .gitignore lacks Highbay's draft marker, or its made-from list is missing; the draft or its made-from list changed while Highbay was first making the draft; the go.mod of the draft or of the project folder is missing, or a go.mod, go.sum or design file there is not a regular file, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link. The guide corrects a file of its draft and asks the user to correct one of the project folder or of its commit, then calls update_draft again.
-//   - "conflict" (type *goa.ServiceError): The project's commit, the draft, the project's go.mod, go.sum or design files, or the draft's made-from list changed while Highbay prepared the update. Highbay brought no change into the draft; call update_draft again.
+//   - "conflict" (type *goa.ServiceError): The saved proposal, draft, project commit, or project files changed during preparation. Call update_draft again to finish.
 //   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -2337,6 +2360,23 @@ func (c *Client) ReadDesignDetail(ctx context.Context, p *DesignEvidenceQuery) (
 		return
 	}
 	return ires.(*DesignEvidenceResult), nil
+}
+
+// SubmitDesignChangeRequest calls the "submit_design_change_request" endpoint
+// of the "highbay" service.
+// SubmitDesignChangeRequest may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The named change, document, or Design update does not exist.
+//   - "conflict" (type *goa.ServiceError): The saved revision, update state, or retry key does not permit the requested write.
+//   - "unprocessable" (type *goa.ServiceError): The supplied input cannot be accepted as a Design update.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SubmitDesignChangeRequest(ctx context.Context, p *SubmitDesignChangeRequestPayload) (res *DesignUpdate, err error) {
+	var ires any
+	ires, err = c.SubmitDesignChangeRequestEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*DesignUpdate), nil
 }
 
 // SubmitDesignUpdate calls the "submit_design_update" endpoint of the

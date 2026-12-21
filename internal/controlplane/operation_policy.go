@@ -87,7 +87,8 @@ var operationRoles = map[string][]CallerKind{
 	"get_brief":             {CallerGuide, CallerSkeptic},
 	"record_brief_outcomes": {CallerGuide},
 	"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
-	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
+	"refresh_design_update": {CallerGuide},
+	"get_story_refresh":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
@@ -156,24 +157,25 @@ var operationRoles = map[string][]CallerKind{
 	// the user's GET requests that succeed (diagnosticTracer in traces.go), so
 	// allowing either to CallerUser requires changing that rule with it;
 	// TestUserGETRoutesOnlyRead fails until then.
-	"get_builder_assignment":     {CallerBuilder},
-	"get_test_writer_assignment": {CallerTestWriter},
-	"report_tests_finished":      {CallerTestWriter},
-	"propose_service_startup":    {CallerTestWriter},
-	"approve_service_startup":    {CallerUser},
-	"decline_revision":           {CallerUser},
-	"get_studio_snapshot":        designEvidenceReaders,
-	"get_design_overview":        designEvidenceReaders,
-	"read_design_detail":         designEvidenceReaders,
-	"get_studio_source_index":    {CallerUser},
-	"get_repository_document":    {CallerUser},
-	"submit_design_update":       {CallerUser},
-	"open_design_document":       {CallerUser},
-	"cancel_design_update":       {CallerUser},
-	"resolve_design_update":      {CallerUser},
-	"undo_design_update":         {CallerUser},
-	"restore_design_revision":    {CallerUser},
-	"take_design_update":         {CallerGuide}, "report_design_update_attention": {CallerGuide},
+	"get_builder_assignment":       {CallerBuilder},
+	"get_test_writer_assignment":   {CallerTestWriter},
+	"report_tests_finished":        {CallerTestWriter},
+	"propose_service_startup":      {CallerTestWriter},
+	"approve_service_startup":      {CallerUser},
+	"decline_revision":             {CallerUser},
+	"get_studio_snapshot":          designEvidenceReaders,
+	"get_design_overview":          designEvidenceReaders,
+	"read_design_detail":           designEvidenceReaders,
+	"get_studio_source_index":      {CallerUser},
+	"get_repository_document":      {CallerUser},
+	"submit_design_update":         {CallerUser},
+	"submit_design_change_request": {CallerUser},
+	"open_design_document":         {CallerUser},
+	"cancel_design_update":         {CallerUser},
+	"resolve_design_update":        {CallerUser},
+	"undo_design_update":           {CallerUser},
+	"restore_design_revision":      {CallerUser},
+	"take_design_update":           {CallerGuide}, "report_design_update_attention": {CallerGuide},
 	"answer_decisions":          {CallerUser},
 	"change_design_answer":      {CallerUser},
 	"export_agreed_design_view": {CallerUser},
@@ -282,6 +284,7 @@ func applyOperationPolicy(
 	e.ReadCheckOutput = wrap("read_check_output", e.ReadCheckOutput)
 	e.ListTraces = wrap("list_traces", e.ListTraces)
 	e.RefreshStory = wrap("refresh_story", e.RefreshStory)
+	e.RefreshDesignUpdate = wrap("refresh_design_update", e.RefreshDesignUpdate)
 	e.GetStoryRefresh = wrap("get_story_refresh", e.GetStoryRefresh)
 	e.ListChanges = wrap("list_changes", e.ListChanges)
 	e.GetWorkspace = wrap("get_workspace", e.GetWorkspace)
@@ -361,6 +364,7 @@ func applyOperationPolicy(
 	e.GetRepositoryDocument = wrap("get_repository_document", e.GetRepositoryDocument)
 	e.GetRevisionRepositoryDocument = wrap("get_revision_repository_document", e.GetRevisionRepositoryDocument)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
+	e.SubmitDesignChangeRequest = wrap("submit_design_change_request", e.SubmitDesignChangeRequest)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
 	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)
 	e.ResolveDesignUpdate = wrap("resolve_design_update", e.ResolveDesignUpdate)
