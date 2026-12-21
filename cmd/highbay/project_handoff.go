@@ -137,12 +137,10 @@ func takeServerHandoff() (handoff serverHandoff, found bool, err error) {
 }
 
 // releaseUpdates binds the server's version and the published releases of
-// github.com/goadesign/highbay for the executable this process runs.
-func releaseUpdates() (project.UpdateDependencies, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return project.UpdateDependencies{}, fmt.Errorf("locate the running executable: %w", err)
-	}
+// github.com/goadesign/highbay for exe, the path the server's build was
+// installed at (selfexe.Installed). An update replaces that file, never the
+// private copy a macOS server runs.
+func releaseUpdates(exe string) (project.UpdateDependencies, error) {
 	version := buildVersion()
 	source := selfupdate.DefaultReleaseSource()
 	return project.UpdateDependencies{

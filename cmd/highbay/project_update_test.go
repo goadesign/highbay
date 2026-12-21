@@ -122,7 +122,7 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		provider.RegisterSpanProcessor(waitReadProbe{stopping: ctx, held: markHeld, endedAfterStop: endedAfterStop})
 		return fixtureTeam(ctx), nil
 	}
-	runtime.updates = func() (project.UpdateDependencies, error) {
+	runtime.updates = func(string) (project.UpdateDependencies, error) {
 		return project.UpdateDependencies{
 			Version:       "v0.5.0",
 			CanAutoUpdate: func() (bool, string) { return true, "" },

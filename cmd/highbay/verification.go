@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -57,7 +58,13 @@ func runVerifyRun(args []string) error {
 	if !filepath.IsAbs(args[2]) {
 		return errors.New("verify-run build cache directory must be absolute")
 	}
-	self, err := selfCommand()
+	// A supervisor that a project server started holds the server's private
+	// copy of its executable until it exits, so the executor it starts runs
+	// the server's build.
+	if _, err := selfexe.Adopt(); err != nil {
+		return err
+	}
+	self, err := selfexe.Command()
 	if err != nil {
 		return err
 	}
@@ -105,7 +112,7 @@ func (runtime projectRuntime) runVerify(args []string) error {
 	if err != nil {
 		return fmt.Errorf("resolve work directory: %w", err)
 	}
-	self, err := selfCommand()
+	self, err := selfexe.Command()
 	if err != nil {
 		return err
 	}
@@ -251,7 +258,7 @@ func verificationConfig(f verificationFile, runsDir, reportDir string) (*control
 	if err != nil || timeout <= 0 {
 		return nil, fmt.Errorf("verification timeout %q must be a positive duration such as 30m", f.Timeout)
 	}
-	self, err := selfCommand()
+	self, err := selfexe.Command()
 	if err != nil {
 		return nil, err
 	}
@@ -277,13 +284,4 @@ func forwardCancel(signals <-chan os.Signal, supervisor int) {
 	if err := syscall.Kill(supervisor, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
 		fmt.Fprintf(os.Stderr, "highbay: cancel verification: %v\n", err)
 	}
-}
-
-// selfCommand returns the argument list that runs this highbay executable.
-func selfCommand() ([]string, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return nil, fmt.Errorf("locate the highbay executable: %w", err)
-	}
-	return []string{exe}, nil
 }

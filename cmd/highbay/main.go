@@ -27,6 +27,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/diff"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -597,7 +598,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 	if err != nil {
 		return controlplane.Options{}, err
 	}
-	self, err := selfCommand()
+	self, err := selfexe.Command()
 	if err != nil {
 		return controlplane.Options{}, err
 	}

@@ -32,6 +32,7 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"go.opentelemetry.io/otel"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
@@ -61,12 +62,16 @@ type projectRuntime struct {
 	// []string holds the login environment for herdr-core and the agents it runs.
 	teamDependencies func(context.Context, []string) (project.TeamDependencies, error)
 	// updates binds how the server reports its version and installs a newer
-	// release; serve adds the step that replaces the server. Nil serves a
-	// development build that installs nothing.
-	updates func() (project.UpdateDependencies, error)
+	// release over installed, the path its build was installed at; serve adds
+	// the step that replaces the server. Nil serves a development build that
+	// installs nothing.
+	updates func(installed string) (project.UpdateDependencies, error)
 	// replaceProcess replaces this process with the program at its first
 	// argument, as syscall.Exec does. It returns only when that failed.
 	replaceProcess func(program string, argv, env []string) error
+	// pinExecutable runs the server from a private copy of its executable in
+	// dir as selfexe.Pin does, and returns nil when it serves as it is.
+	pinExecutable func(dir string, args, env []string) error
 	// evalBuildCacheDir optionally overrides the operator-private Go build cache
 	// for local evaluator commands and project servers in test runtimes.
 	// Empty selects the operator's shared private compiler cache.
@@ -137,6 +142,9 @@ func productionProjectRuntime() projectRuntime {
 		listen:         net.Listen,
 		updates:        releaseUpdates,
 		replaceProcess: syscall.Exec,
+		pinExecutable: func(dir string, args, env []string) error {
+			return selfexe.Pin(dir, args, env, syscall.Exec)
+		},
 	}
 }
 
@@ -473,16 +481,26 @@ func projectHolder(state *project.State) string {
 // come from the record there, and serve never derives a folder from its own
 // environment or working directory.
 //
+// It first pins the build it serves (pinBuild), so an install never changes it.
+//
 // A server asked to install a newer release shuts down exactly as on stop
 // and then replaces its own process with the new executable, which serves
 // the same state folder on the same address. The memory-only state of the
 // old process reaches the new one through the handoff it takes first.
 func (runtime projectRuntime) serve(stateDir string) error {
+	state, err := project.Open(stateDir)
+	if err != nil {
+		return err
+	}
+	installed, err := runtime.pinBuild(state)
+	if err != nil {
+		return err
+	}
 	handoff, _, err := takeServerHandoff()
 	if err != nil {
 		return err
 	}
-	replacement, err := runtime.serveUntilStopped(stateDir, handoff)
+	replacement, err := runtime.serveUntilStopped(state, installed, handoff)
 	if replacement == nil {
 		return err
 	}
@@ -494,17 +512,17 @@ func (runtime projectRuntime) serve(stateDir string) error {
 }
 
 // serveUntilStopped serves the project until it is asked to stop and shuts
-// down in order. handoff is what the server this one replaced held in memory;
-// it is empty on an ordinary start. The result names the executable to
-// become when the stop was an accepted update, and nil otherwise.
-func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverHandoff) (replacement *serverReplacement, err error) {
+// down in order. installed is the path the server's build was installed at,
+// which an update replaces. handoff is what the server this one replaced held
+// in memory; it is empty on an ordinary start. The result names the
+// executable to become when the stop was an accepted update, and nil
+// otherwise.
+func (runtime projectRuntime) serveUntilStopped(
+	state *project.State, installed string, handoff serverHandoff,
+) (replacement *serverReplacement, err error) {
 	// Provider settings reach the server only through hand_over_model_settings: none that
 	// Herdr's core environment holds may supply a live target, a verification or a check.
 	herdrEnv, err := takeProviderFamilies()
-	if err != nil {
-		return nil, err
-	}
-	state, err := project.Open(stateDir)
 	if err != nil {
 		return nil, err
 	}
@@ -547,7 +565,7 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	// pending is set once, by an accepted update, before it starts the stop.
 	var pending atomic.Pointer[serverReplacement]
 	if runtime.updates != nil {
-		updates, err := runtime.updates()
+		updates, err := runtime.updates(installed)
 		if err != nil {
 			return nil, err
 		}

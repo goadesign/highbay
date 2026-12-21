@@ -52,6 +52,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/verify/suite"
 )
@@ -237,8 +238,11 @@ func NewRunID() string {
 
 // Start accepts req under root and starts its supervisor, then returns the
 // process identity and starting state without waiting for the run. command is the argument list
-// that runs this program, such as the path of the highbay executable; Start
-// appends "verify-run supervise <dir> <build-cache-dir>". The supervisor gets this process's
+// that runs this program, such as selfexe.Command(); Start appends
+// "verify-run supervise <dir> <build-cache-dir>". When this process runs a
+// private copy of its executable, the supervisor holds that copy until it
+// exits (selfexe.Pass), so the executor it starts later runs this process's
+// build even after this process ended. The supervisor gets this process's
 // environment plus settings, the provider request settings the run's test
 // program may use; they pass to the executor only through the environment,
 // never an argument or request.json, so the run keeps this snapshot whatever
@@ -349,6 +353,9 @@ func Start(
 	for _, s := range settings {
 		cmd.Env = append(cmd.Env, s.Environ()...)
 	}
+	// The supervisor outlives this process and starts the executor later,
+	// from command: it holds the build this process runs until it exits.
+	selfexe.Pass(cmd)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := cmd.Start(); err != nil {

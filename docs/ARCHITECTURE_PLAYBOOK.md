@@ -224,6 +224,7 @@ evaluated design and its agreement inputs.
 | --- | --- | --- |
 | The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, coding agents' MCP connections, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
+| The running build | `internal/selfexe` | Which build the project server and the helpers it starts run, its digest, and on macOS the server's private executable copies in the `executables/` state folder and their cleanup |
 | The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
 | Repository classification | `internal/repoclass` | Read-only, bounded, symlink-safe classification of existing folders (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, `goa_golden_path`), enclosing Go module discovery, and readiness findings |
 | The control plane | `internal/controlplane` | Briefs, first-use repository adoption and baseline checks, Change Cards, agreements, build targets and assignments, test reports, verification plans, merging, live targets and diagnostics |
@@ -335,6 +336,21 @@ selected release through `internal/selfupdate`. It refreshes setup and
 passes the browser session and runtime settings to the replacement process
 through a private pipe. Herdr Core owns the continuing agent terminals. The
 browser waits for the selected server version before it offers a reload.
+
+An install never changes the build a running server runs. The server starts
+its helpers (verification supervisors and executors, test checks and live
+targets) from its own image: `/proc/self/exe` on Linux, and on macOS a
+private copy of its executable that `selfexe.Pin` makes in the state folder
+before the server takes its handoff. The copy is cloned from the file the
+server opened (or copied byte for byte where the volume cannot clone), so it
+holds exactly the build that started. Each copy folder holds a lock that the
+server and every verification supervisor share until they exit, because a
+supervisor starts its executor from the copy later. A later server start
+removes only copy folders whose lock no process holds. Test checks and live
+targets never start the build again, so they hold no lock: removing a copy
+does not stop a program already running from it. An update replaces the
+installed path, never a copy. The server's build identity is the digest of
+the build it runs.
 
 Bare `highbay` opens a fresh link after handing over the shell's model settings.
 `highbay --print-link` prints the link and expiry instead. In `open_views`, the

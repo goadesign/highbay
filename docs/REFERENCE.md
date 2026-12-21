@@ -210,6 +210,13 @@ dependencies stay in sync. For source builds and Go pseudo-versions, the
 command prints the Go installation command. The browser shows the same
 manual instruction when applicable.
 
+Installing a release never changes the build a running project server
+runs, whether you install it with this command, `go install`, Homebrew or
+npm. The server, and each verification run it started, keep running the
+build they started with: on macOS the server runs from its private copy of
+the executable, and Linux keeps the running program. A verification run that
+started before an update finishes on its original build.
+
 When the project server is running, the command waits for it to report the
 approved version. The browser's **Update & Restart** button also targets
 the displayed release. The page waits for the restarted server and offers
@@ -389,7 +396,10 @@ the user's configuration folder (on macOS, `~/Library/Application Support`).
 It holds the owner's account identity, one saved `127.0.0.1` port, the Change
 Cards and builds (`cards/`), verification runs (`runs/`), reports
 (`reports/`), agent credentials
-(`agents/`), stored settings, and the running server's record. Files and
+(`agents/`), stored settings, and the running server's record. On macOS it
+also holds the private copies of the `highbay` executable that the project
+server and its verification runs run (`executables/`); each server start
+removes the copies that no server or verification run still holds. Files and
 screenshots attached in the browser conversation are saved in a sibling
 `<UserConfigDir>/highbay/operator/attachments-<project_id>/` folder (`0700`
 folder, `0600` files) outside both `project-<digest>/` and the project's Git
@@ -5806,6 +5816,7 @@ go test -race -count=1 -timeout 5m -tags browser -run '^TestTeamAndBuildAtPhoneW
 │   ├── pulsedev/                # The local Redis used by Pulse scenarios
 │   ├── hc/                      # Herdr Core terminals
 │   ├── selfupdate/              # Release checks and self-update
+│   ├── selfexe/                 # The build a project server and its helpers run, kept while an install replaces it
 │   ├── traceview/               # The saved operation diagnostics
 │   ├── genpublish/              # Atomic replacement of generated folders
 │   ├── targetprompt/            # Generated client of the live target prompt contract

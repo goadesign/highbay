@@ -349,7 +349,7 @@ func assertHCUpdateKeepsTerminal(
 	t.Helper()
 	replacing := errors.New("fixture reached the replacement process")
 	rt := herdrTestRuntime()
-	rt.updates = func() (project.UpdateDependencies, error) {
+	rt.updates = func(string) (project.UpdateDependencies, error) {
 		return project.UpdateDependencies{
 			Version:       "v0.5.0",
 			CanAutoUpdate: func() (bool, string) { return true, "" },
@@ -360,6 +360,8 @@ func assertHCUpdateKeepsTerminal(
 		}, nil
 	}
 	rt.replaceProcess = func(string, []string, []string) error { return replacing }
+	// This server serves inside the test process, which it must not replace.
+	rt.pinExecutable = func(string, []string, []string) error { return nil }
 	done := make(chan error, 1)
 	go func() { done <- rt.serve(state.Dir) }()
 	_, err := waitForRunning(ctx, state)

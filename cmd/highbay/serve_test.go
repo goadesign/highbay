@@ -24,6 +24,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 )
 
@@ -59,7 +60,7 @@ func TestServeOptionsDerivesLiveTargetsFromVerification(t *testing.T) {
 // the workspace's starter, bind the check runner and its helper launcher.
 // Projects of the same operator share compiled Go packages.
 func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
-	self, err := selfCommand()
+	self, err := selfexe.Command()
 	require.NoError(t, err)
 	verificationPath := filepath.Join(t.TempDir(), "verification.json")
 	require.NoError(t, os.WriteFile(verificationPath, []byte(`{"candidate_repo":"/c","candidate_module":".","suite_module":".","binaries":{"app":"./cmd/app"},`+

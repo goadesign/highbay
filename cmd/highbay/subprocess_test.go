@@ -58,6 +58,10 @@ func testProjectRuntimeAt(directory string) projectRuntime {
 			return errors.New("default tests cannot open real project views")
 		},
 		evalBuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
+		// A server serving inside the test process must not replace it, so
+		// it serves from the test binary as it is. The serve helper
+		// subprocess pins as production does.
+		pinExecutable: func(string, []string, []string) error { return nil },
 	}
 }
 
@@ -170,6 +174,9 @@ func TestMain(m *testing.M) {
 			runHelper = func(args []string) error {
 				runtime := testProjectRuntime()
 				bindFixtureTeamEffects(&runtime)
+				// A server subprocess runs from its private executable copy,
+				// as a production server does on macOS.
+				runtime.pinExecutable = productionProjectRuntime().pinExecutable
 				return runWithRuntime(append([]string{"serve"}, args...), io.Discard, runtime)
 			}
 		case "stdio":
