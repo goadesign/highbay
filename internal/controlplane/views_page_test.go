@@ -407,8 +407,8 @@ expect(page.sent("POST", path).length === 1, "reviewing sent the answer again");
 const reopened = await openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
 await until(() => hasDraft(reopened), "reopening the new proposal lost the answer");
 if (!input.keep) {
-  expect(current.$(".walk-ready-main .proposal-agreement") !== null,
-    "agreement actions fell outside the design overview's content column");
+  expect(current.$$(".proposal-agreement").length === 1 && current.$(".proposal-decision .proposal-agreement") !== null,
+    "the proposal did not keep its agreement action in the leading decision");
   const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
     .find((button) => button.textContent === label);
   answerButton(reopened, "Send as a message").click();

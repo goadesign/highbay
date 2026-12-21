@@ -127180,7 +127180,7 @@ detailPane: detail === void 0 && !reviewOpen ? void 0 : detailPane("the diagram"
 ),
 declineDialog
 ] });
-let questionRail = showInlineStepper || savedReceipt !== null;
+let questionRail = showInlineStepper || savedReceipt !== null, agreementLeads = !questionRail && stagedQuestion === void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !1, proposalReadingKey: readingKey, children: [
 studioHeader,
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-split-body", children: [
@@ -127204,7 +127204,7 @@ repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
 " the Architect is refining before agreement opens."
 ] })
 ] }) : null,
-receiptNotice === void 0 ? decision : questionCard === null ? receiptNotice : null,
+agreementLeads ? decision : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
 snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "section-heading", children: [
@@ -127247,6 +127247,7 @@ boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("sec
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: "System boundary" }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "surface-card", children: boundary })
 ] }),
+receiptNotice === void 0 ? agreementLeads ? null : agreementBlock : questionCard === null ? receiptNotice : null,
 questionRail ? null : architectWork
 ] }),
 detail !== void 0 || reviewOpen ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("div", { className: "dp-slot", children: detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== void 0 ? questionFlow.title : "your request") }) : questionRail ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(

@@ -778,6 +778,8 @@ export function ProposalView({
   }
 
   const questionRail = showInlineStepper || savedReceipt !== null;
+  // A question or a submitted answer keeps its details in place as the Architect works.
+  const agreementLeads = !questionRail && stagedQuestion === undefined;
   return (
     <WorkspaceStage layout="overview" view="proposal" readyWalk={false} proposalReadingKey={readingKey}>
       {studioHeader}
@@ -815,7 +817,7 @@ export function ProposalView({
               </p>
             </section>
           ) : null}
-          {receiptNotice === undefined ? decision : questionCard === null ? receiptNotice : null}
+          {agreementLeads ? decision : null}
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}
@@ -868,6 +870,7 @@ export function ProposalView({
               <div className="surface-card">{boundary}</div>
             </section>
           )}
+          {receiptNotice === undefined ? agreementLeads ? null : agreementBlock : questionCard === null ? receiptNotice : null}
           {questionRail ? null : architectWork}
         </StageLead>
         {detail !== undefined || reviewOpen ? (

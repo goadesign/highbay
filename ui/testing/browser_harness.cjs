@@ -5372,15 +5372,16 @@ async function checkAgreementNavigation(tab, proposal, target, focused, captureD
     if ((await until(tab, focusedComparison)).timed_out) {
       throw new Error("Back after Forward lost the comparison's focus");
     }
-    await evaluate(tab, `document.querySelector('nav[aria-label="Design studio"] a[href*="view=document"]').click(), true`);
+    const designDoc = `document.querySelector('nav[aria-label="Design studio"] a[href*="view=document"]')`;
+    await evaluate(tab, `${designDoc}.click(), true`);
     if ((await until(tab, `document.querySelector('main[data-view="inspect"][data-section="document"]') !== null`)).timed_out) {
       throw new Error("The Design doc tab did not open the proposal's document");
     }
     await evaluate(tab, "history.back(), true");
-    if ((await until(tab, returnedToComparison)).timed_out) {
-      throw new Error("Back from the Design doc tab did not reopen the proposal");
+    if ((await until(tab, `${returnedToComparison} && document.activeElement === ${designDoc}`)).timed_out) {
+      throw new Error("Back from the Design doc tab did not restore focus on that tab");
     }
-    if (await evaluate(tab, `history.state !== null || document.activeElement === ${comparison}`)) {
+    if (await evaluate(tab, `history.state?.comparisonRevision !== undefined`)) {
       throw new Error("Opening Design doc reused the comparison link's history marker");
     }
   }
