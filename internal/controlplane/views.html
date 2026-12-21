@@ -126933,9 +126933,9 @@ isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.serv
 },
 pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence;
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence;
 return /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { id: "proposal-update-status", className: "highbay-visually-hidden", role: "status" }),
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { id: "proposal-update-status", className: "highbay-visually-hidden", role: "status" }, proposalStatusKey),
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 ProposalArrivalFocus,
 {

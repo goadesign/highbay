@@ -282,13 +282,18 @@ export function WorkspaceOverlays({
     ? mergedDesign ?? undefined
     : selected?.earlierDesign ?? selected?.design?.snapshot;
   const newerProposal = selected?.newerProposal;
+  // The key remounts the region empty when another proposal, change or project opens, so an
+  // announcement of a newer proposal never outlives the proposal it was made on.
+  const proposalStatusKey = address.kind === "change"
+    ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved])
+    : session.draft_scope;
   const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
     !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
   const evidence = adoption.state.evidence;
 
   return (
     <>
-      <span id="proposal-update-status" className="highbay-visually-hidden" role="status" />
+      <span key={proposalStatusKey} id="proposal-update-status" className="highbay-visually-hidden" role="status" />
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival}
         workspace={workspace} selected={selected} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />

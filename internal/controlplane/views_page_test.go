@@ -438,6 +438,8 @@ const hasDraft = (tab) => input.keep ? tab.$('.ui-question-card textarea')?.valu
     tab.text('main section[aria-label="Unsent answer"] figcaption') === "Your answer" &&
     tab.text('main section[aria-label="Unsent answer"] .unsent-answer-words') === words;
 expect(hasDraft(current), "the new proposal hid the unsent answer");
+expect(current.$('#proposal-update-status')?.textContent === "",
+  "opening the new proposal kept the announcement that it had arrived");
 expect(JSON.parse(current.win.localStorage.getItem(draftKey(input.revision)))?.words === words,
   "reading another proposal moved the original draft");
 if (input.hasNewDraft) {
