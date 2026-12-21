@@ -460,13 +460,16 @@ export function ProposalView({
     ? undefined : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate);
   const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
   const deferNoteID = useId();
-  const showQuestion = showInlineStepper && activeQuestionKey !== undefined;
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
     : onDefer === undefined ? undefined : (
-      <Button variant="ghost" disabled={disabled} aria-describedby={showQuestion ? undefined : deferNoteID}
-        onClick={onDefer}>Not now</Button>
+      <div className="proposal-defer">
+        <Button variant="ghost" disabled={disabled} aria-describedby={deferNoteID} onClick={onDefer}>Not now</Button>
+        <p id={deferNoteID} className="proposal-agreement-note">
+          {replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you."}
+        </p>
+      </div>
     );
-  const questionCard = showQuestion ? (
+  const questionCard = showInlineStepper && activeQuestionKey !== undefined ? (
     <DecisionStepper
       questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
@@ -711,14 +714,7 @@ export function ProposalView({
         </WorkspaceLink>
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
-        {questionCard !== null || reviewLater === undefined ? null : (
-          deferred ? reviewLater : <div className="proposal-defer">
-            {reviewLater}
-            <p id={deferNoteID} className="proposal-agreement-note">
-              {replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you."}
-            </p>
-          </div>
-        )}
+        {questionCard === null ? reviewLater : null}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
       </>} />}
   </ProposalCarriedAnswers>;

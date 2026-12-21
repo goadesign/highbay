@@ -126877,16 +126877,10 @@ submittedDraft(question)
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, onClick: finishEdit, children: "Keep my answer" })
 ] })
 ] })
-] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate), activeDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), deferNoteID = (0, import_react54.useId)(), showQuestion = showInlineStepper && activeQuestionKey !== void 0, reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
-Button,
-{
-variant: "ghost",
-disabled,
-"aria-describedby": showQuestion ? void 0 : deferNoteID,
-onClick: onDefer,
-children: "Not now"
-}
-), questionCard = showQuestion ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+] }), savedChoice = editingAnswer === void 0 ? void 0 : receiptChoices.get(editingAnswer), editingUpdate = savedChoice?.updateID, editorQuestions = savedChoice === void 0 ? questions : questions.map((question) => question.key === savedChoice.key ? { ...question, answer: savedChoice.answer, answerStatus: void 0 } : question), activeDraftKey = activeQuestionKey === void 0 || decisionKey === activeQuestionKey && editingAnswer === void 0 ? void 0 : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate), activeDraft = activeDraftKey === void 0 ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey), deferNoteID = (0, import_react54.useId)(), reviewLater = deferred ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("span", { className: "proposal-deferred", children: "Kept for later" }) : onDefer === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-defer", children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, "aria-describedby": deferNoteID, onClick: onDefer, children: "Not now" }),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { id: deferNoteID, className: "proposal-agreement-note", children: replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you." })
+] }), questionCard = showInlineStepper && activeQuestionKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 DecisionStepper,
 {
 questionIdentity: JSON.stringify([changeID, revision.request_revision, activeQuestionKey]),
@@ -127131,10 +127125,7 @@ walkFlows.length === 1 ? "flow" : "flows",
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Icon, { name: "arrow" })
 ] }) : void 0,
 moreActions: (reviewLater === void 0 || questionCard !== null) && !canDecline ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
-questionCard !== null || reviewLater === void 0 ? null : deferred ? reviewLater : /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "proposal-defer", children: [
-reviewLater,
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { id: deferNoteID, className: "proposal-agreement-note", children: replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you." })
-] }),
+questionCard === null ? reviewLater : null,
 canDecline ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", disabled, onClick: () => setDeclining(!0), children: declineLabel }) : null
 ] })
 }
