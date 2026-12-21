@@ -504,14 +504,50 @@ const retry = await until(() => page.sent("POST", "/changes/confirm").find(item 
     page.$$("main button").find(button => button.textContent === "Retry build now" && !button.disabled),
   "the refused admission did not offer a retry");
 expect(retry.textContent, "confirmation was refused: " + retry.answer);
-expect(page.text("main").includes("Your agreement is saved.") && page.text("main").includes("Commit the project work before starting the build."),
+expect(page.$('main[data-view="proposal"]') &&
+  page.text("main").includes("Your agreement is saved.") && page.text("main").includes("Start the build again when that has ended."),
   "the refusal did not leave the saved agreement visible with the next step");
 const first = page.sent("POST", "/build/target")[0];
 const [confirmation] = page.sent("POST", "/changes/confirm");
 expect(first?.body.base.kind === "no_open_build" &&
   first.body.agreements[0].request_revision === JSON.parse(confirmation.answer).request_revision,
   "the refused start did not name the saved agreement");
-retry.click();
+const findRetry = (tab) => tab.$$("main button").find(button => button.textContent === "Retry build now" && !button.disabled);
+const walk = await until(() => page.$$('.proposal-agreement a').find(link => link.textContent.startsWith("Walk the design")),
+  "the saved proposal did not offer its Walk");
+walk.click();
+try {
+  await until(() => page.$('main[data-view="walk"]') && findRetry(page), "opening Walk lost the retry for this agreement");
+} catch (error) {
+  throw new Error(error.message + " at " + page.win.location.search + ": " + page.text("main"));
+}
+page.win.history.back();
+await until(() => page.$('main[data-view="proposal"]') && findRetry(page), "Back lost the retry for this agreement");
+const reopened = await openPage(origin, {search: page.win.location.search, storage: page.win.localStorage});
+const work = await until(() => reopened.$$('.proposal-agreement a').find(link => link.textContent === "Open Work"),
+  "reloading a saved ready agreement did not show where to start it");
+work.click();
+await until(() => reopened.$$("main button").some(button => button.textContent === "Start build" || button.textContent === "Start build now"),
+  "the recovery link did not open Work with its start action");
+reopened.close();
+const retryAdd = { key: "POST /build/target" };
+await control(origin, "answer-later", retryAdd);
+const retryButton = findRetry(page);
+retryButton.focus();
+retryButton.click();
+await control(origin, "wait-held", retryAdd);
+const readsBeforeRetry = page.sent("GET", "/workspace/overview").length;
+await control(origin, "reply", {key: "GET /change-updates", status: 200, body: {version: "retry-target-saved"}});
+await until(() => page.sent("GET", "/workspace/overview").slice(readsBeforeRetry).some(item => item.status === 200 &&
+  JSON.parse(item.answer).open_build?.target_progress?.target.agreements.some(agreement =>
+    agreement.change_id === input.change && agreement.request_revision === first.body.agreements[0].request_revision)),
+  "no overview showed the exact Build before the held retry reply");
+await until(() => page.$$(".workspace-journey a").some(link => link.textContent.trim() === "Build"),
+  "the workspace did not render the observed Build while retry was pending");
+expect(page.$('main[data-view="proposal"]') && retryButton.isConnected &&
+  retryButton.getAttribute("aria-disabled") === "true" && page.win.document.activeElement === retryButton,
+  "the exact Build overview replaced the pending retry or dropped its focus");
+await control(origin, "release", retryAdd);
 await until(() => page.$('main[data-view="build"]') && page.sent("POST", "/build/target").length === 2,
   "the retry did not start the agreed build");
 expect(JSON.stringify(page.sent("POST", "/build/target")[1].body) === JSON.stringify(first.body),
@@ -805,7 +841,7 @@ func (fixture *buildProposalPageFixture) AddToBuild(
 	defer fixture.mu.Unlock()
 	if fixture.refuseStart {
 		fixture.refuseStart = false
-		return nil, genhighbay.MakeUnprocessable(errors.New("Commit the project work before starting the build."))
+		return nil, genhighbay.MakeWorkingCopyBusy(errors.New("Another build is starting. Start the build again when that has ended."))
 	}
 	latest := payload.Agreements[len(payload.Agreements)-1]
 	progress, _ := viewsBuildTargetFixture(latest.ChangeID, latest.RequestRevision, fixture.latest.Summary, "main")

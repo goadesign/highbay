@@ -4,7 +4,7 @@ import { saveStoredValue, storedValue } from "./browser-storage";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { ArchitectWork, ArchitectWorkSummary } from "./features/brief/architect-work";
 import {
-  AgreedBuildDesign, BuildRequestsView, BuildStartRefused,
+  BuildRequestsView,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
@@ -45,12 +45,13 @@ import type {
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
+import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
   selectedDesignRevisionFor,
-  type AddAgreements, type BuildOperation, type BuildStartFailure,
+  type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 
@@ -85,8 +86,8 @@ export interface WorkspaceStageBodyProps {
   testFindingsError: string | undefined;
   buildError: string | undefined;
   buildOutcome: string | undefined;
-  refusedStart: BuildStartFailure | undefined;
-  refusedAgreement: BuildAgreement | undefined;
+  buildRecovery: ReturnType<typeof designBuildRecovery>;
+  agreementPhase: "saving" | "adding" | undefined;
   mergedDesign: StudioSnapshot | null;
   verdict: VerdictRead | null;
   verdictError: string | null;
@@ -149,7 +150,7 @@ export interface WorkspaceStageBodyProps {
   onReplaceNavigate?: (next: WorkspaceAddress) => void;
   onRefresh: () => Promise<boolean>;
   onRender: () => void;
-  onUpdateBuild: (action: BuildOperation, before?: WorkspaceAddress) => void;
+  onUpdateBuild: (action: BuildOperation) => void;
 }
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
@@ -157,7 +158,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
-    testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
+    testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
@@ -276,28 +277,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         setAside={setAside}
         mergeChecks={mergeChecks}
         onRetry={onRefresh}
-      />
-    );
-  }
-
-  if (refusedStart !== undefined && refusedAgreement !== undefined) {
-    const agreedPosition = { kind: "change", id: refusedAgreement.change_id } satisfies WorkspaceAddress;
-    const revision = refusedAgreement.request_revision;
-    return (
-      <BuildStartRefused
-        reason={refusedStart.reason}
-        busy={buildBusy}
-        onRetry={() => onUpdateBuild({ operation: "add_to_build", payload: refusedStart.request })}
-        onAskArchitect={() => agents.askArchitect()}
-        agreedDesign={
-          <AgreedBuildDesign
-            flows={[]}
-            allFlows={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "overview" } } }}
-            onNavigate={onNavigate}
-            walk={{ ...agreedPosition, proposal: { revision, saved: true, walk: { kind: "scope" } } }}
-            document={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "document" } } }}
-          />
-        }
       />
     );
   }
@@ -491,7 +470,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
                 agreement: { change_id: agreement.change_id, request_revision: agreement.request_revision },
                 from: { kind: "current_target", target_id: target.id },
               },
-            }, at),
+            }),
           });
         }}
         onMerge={!canMerge ? undefined : () => onMergeVerdict(
@@ -743,6 +722,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
+    const retry = buildRecovery?.retry;
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -751,7 +731,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
       disabled: proposalDisabled || waitingForProposals,
-      pending: proposalPending,
+      pending: agreementPhase,
+      admission: buildRecovery === undefined ? undefined : {
+        ...buildRecovery,
+        onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
+        busy: buildBusy,
+        onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
+      },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: "Available when the Architect finishes your design update." } : undefined,
       launchUnavailable: target === undefined && launchUnavailable,
