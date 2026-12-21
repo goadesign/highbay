@@ -272,6 +272,10 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(cfg.Plan.ReportDir, report.Digest+".json"), b, 0o600))
 		result := `{"kind":"report","report_digest":"` + report.Digest + `"}`
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "result.json"), []byte(result), 0o600))
+		// The supervisor's lock ends with its process. Closing this
+		// descriptor would not end it while a process another test is
+		// starting still holds a copy, until that process execs.
+		require.NoError(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_UN))
 		require.NoError(t, lock.Close())
 		res, err = restarted.GetVerification(alice, &genhighbay.GetVerificationPayload{RunID: runID})
 		require.NoError(t, err)
