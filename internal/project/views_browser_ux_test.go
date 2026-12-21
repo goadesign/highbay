@@ -422,7 +422,8 @@ type (
 		MinPrimaryFontPx     float64 `json:"min_primary_font_px"`
 		VisibleOnCanvas      bool    `json:"visible_on_canvas"`
 		WholeDrawingOnCanvas bool    `json:"whole_drawing_on_canvas"`
-		VisibleConnection    bool    `json:"visible_connection"`
+		VisibleEndpointCount int     `json:"visible_endpoint_count"`
+		FittingEndpointCount int     `json:"fitting_endpoint_count"`
 		FullDetails          bool    `json:"full_details"`
 		VisibleReadAction    bool    `json:"visible_read_action"`
 		BoldTextNodes        int     `json:"bold_text_nodes"`
@@ -862,8 +863,10 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 				assert.True(t, diag.VisibleOnCanvas, "%s/%s (%s) diagram pushed off canvas", sc.Scenario, tab.Tab, vpName)
 				if tab.Tab == "architecture" {
 					assert.True(t, diag.FullDetails, "architecture (%s) opens with its details visible", vpName)
-					assert.True(t, diag.VisibleConnection,
-						"architecture (%s) shows a connection with both endpoint names and types", vpName)
+					assert.Positive(t, diag.VisibleEndpointCount,
+						"architecture (%s) opens with a readable call and an intact endpoint", vpName)
+					assert.GreaterOrEqual(t, diag.VisibleEndpointCount, diag.FittingEndpointCount,
+						"architecture (%s) shows both names and types if they fit with an intact endpoint", vpName)
 					assert.False(t, diag.VisibleReadAction, "architecture (%s) already opens at reading size", vpName)
 				}
 				if diag.TextNodes > 0 {

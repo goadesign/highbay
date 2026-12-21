@@ -18,6 +18,13 @@ interface DiagramReadingArea {
   context: DiagramBox;
 }
 
+// SpatialConnection ranks a call by the intact endpoints and names it can show.
+interface SpatialConnection {
+  area: DiagramReadingArea;
+  wholeEndpoints: number;
+  endpoints: number;
+}
+
 export interface DiagramZoomAnchor {
   x: number;
   y: number;
@@ -117,61 +124,81 @@ function readingArea(
   // that happens to touch one of its marked endpoints.
   const markedCalls = connections.filter(({ edge }) => marks.has(edge));
   const frame = { width, height };
-  let best: { area: DiagramReadingArea; endpoints: number; entry: boolean } | undefined;
+  let best: (SpatialConnection & { entry: boolean }) | undefined;
   for (const { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
     const mark = [edge, from, to].find(part => part !== null && marks.has(part));
     if (mark == null && marks.size > 0) continue;
-    const members = [from, to].flatMap(node => node === null ? [] : [diagramLabel(node)]);
+    const endpoints = [from, to].filter(node => node !== null);
     const entry = marks.size === 0 && from !== null && !destinations.has(from);
-    const candidate = spatialConnectionArea(world, frame, edge, diagramLabel(mark ?? edge), members);
+    const candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints);
     const context = candidate.area.context;
-    if (best === undefined || candidate.endpoints > best.endpoints ||
-      (candidate.endpoints === best.endpoints && (entry !== best.entry ? entry
-        : context.y < best.area.context.y || (context.y === best.area.context.y && context.x < best.area.context.x)))) {
-      best = { ...candidate, entry };
-    }
+    const advantage = best === undefined ? 1 : candidate.wholeEndpoints - best.wholeEndpoints ||
+      candidate.endpoints - best.endpoints || Number(entry) - Number(best.entry) ||
+      best.area.context.y - context.y || best.area.context.x - context.x;
+    if (advantage > 0) best = { ...candidate, entry };
   }
   if (best !== undefined) return best.area;
-  // A marked service can be isolated. Its name still owns the opening view.
+  // A marked service can be isolated. Fit its shape and badge if possible.
   const elements = marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")];
-  const first = elements.map(part => diagramBounds(world, [diagramLabel(part)]))
-    .sort((left, right) => left.y - right.y || left.x - right.x)[0];
+  const first = elements.map(part => {
+    const badges = diagramBadges(drawing, part);
+    const whole = diagramBounds(world, [part, ...badges]);
+    return fitsC4ReadingArea(whole, frame) ? whole : diagramBounds(world, [diagramLabel(part), ...badges]);
+  }).sort((left, right) => left.y - right.y || left.x - right.x)[0];
   return first === undefined ? undefined : { focus: first, context: first };
 }
 
-// spatialConnectionArea keeps the mark and call together with as many
-// endpoints as fit. Long bends can continue beyond the opening viewport.
+// spatialConnectionArea keeps a call with intact endpoint shapes and badges
+// first. When only one shape fits, keep the other endpoint's name if possible.
 function spatialConnectionArea(
-  world: DOMMatrix, frame: { width: number; height: number }, edge: Element, focus: Element, members: Element[],
-): { area: DiagramReadingArea; endpoints: number } {
+  drawing: SVGGraphicsElement, world: DOMMatrix, frame: { width: number; height: number },
+  edge: Element, focus: Element, endpoints: Element[],
+): SpatialConnection {
   const call = diagramLabel(edge);
-  const focusBounds = diagramBounds(world, [focus]);
-  const types = members.flatMap(name => {
+  const members = endpoints.map(node => {
+    const name = diagramLabel(node);
     const type = name.nextElementSibling;
-    return type?.matches('text:not([data-field])') ? [type] : [];
+    const badges = diagramBadges(drawing, node);
+    const words = type?.matches('text:not([data-field])') ? [name, type] : [name];
+    return { node, whole: [node, ...badges], labels: [...words, ...badges] };
   });
-  const descriptions = members.flatMap(name => {
-    const description = name.parentElement?.querySelector('text[data-field="description"]');
-    return description == null ? [] : [description];
-  });
-  const names = [focus, call, ...members];
-  for (const labels of [[edge, ...names, ...types, ...descriptions],
-    [edge, ...names, ...types], [...names, ...types], [edge, ...names], names]) {
-    const context = diagramBounds(world, labels);
-    if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, endpoints: members.length };
+  const selected = members.find(member => member.node === focus);
+  const focusLabels = selected?.labels ?? [diagramLabel(focus)];
+  const focusWhole = selected?.whole ?? focusLabels;
+  const fullFocus = diagramBounds(world, focusWhole);
+  const focusBounds = fitsC4ReadingArea(fullFocus, frame) ? fullFocus : diagramBounds(world, focusLabels);
+  const bothShapes = [call, ...members.flatMap(member => member.whole)];
+  const bothLabels = [call, ...members.flatMap(member => member.labels)];
+  const frames = [
+    { parts: [edge, ...bothShapes], wholeEndpoints: members.length, endpoints: members.length },
+    { parts: bothShapes, wholeEndpoints: members.length, endpoints: members.length },
+    ...members.flatMap((member, index) => {
+      const other = members[1 - index];
+      return other === undefined ? [] : [{
+        parts: [call, ...member.whole, ...other.labels], wholeEndpoints: 1, endpoints: 2,
+      }];
+    }),
+    ...members.map(member => ({ parts: [call, ...member.whole], wholeEndpoints: 1, endpoints: 1 })),
+    { parts: bothLabels, wholeEndpoints: 0, endpoints: members.length },
+    ...members.map(member => ({ parts: [call, ...member.labels], wholeEndpoints: 0, endpoints: 1 })),
+  ];
+  for (const { parts, wholeEndpoints, endpoints } of frames) {
+    const subject = wholeEndpoints > 0 ? focusWhole : focusLabels;
+    const context = diagramBounds(world, [...parts, ...subject]);
+    if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, wholeEndpoints, endpoints };
   }
-  for (const member of members) {
-    const context = diagramBounds(world, [focus, call, member]);
-    if (fitsC4ReadingArea(context, frame)) {
-      return { area: { focus: focusBounds, context }, endpoints: 1 };
-    }
-  }
-  return { area: { focus: focusBounds, context: focusBounds }, endpoints: 0 };
+  return { area: { focus: focusBounds, context: focusBounds }, wholeEndpoints: 0, endpoints: 0 };
 }
 
-// fitsC4ReadingArea allows a pixel on each side for scroll rounding.
+// fitsC4ReadingArea allows one pixel on each side for scroll rounding.
 function fitsC4ReadingArea(box: DiagramBox, frame: { width: number; height: number }): boolean {
   return box.width * C4_READING_SCALE + 2 <= frame.width && box.height * C4_READING_SCALE + 2 <= frame.height;
+}
+
+// Model draws change and status badges in a separate layer keyed by node ID.
+function diagramBadges(drawing: SVGGraphicsElement, part: Element): Element[] {
+  const nodeID = part.id.replace(/^g\d+-/, "");
+  return [...drawing.querySelectorAll(`g:is(.mdl-badge, .mdl-diff-mark)[data-node="${CSS.escape(nodeID)}"]`)];
 }
 
 // diagramLabel supplies the text to keep visible when a shape is too large.

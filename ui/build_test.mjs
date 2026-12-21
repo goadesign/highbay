@@ -13780,13 +13780,16 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
         <text data-field="label" data-box="710 720 120 24">Confirms pickup</text></g>
     </g>
     <g class="nodes">
-      <g class="node" id="g1-catalog"><text data-field="name" data-box="70 515 100 24">Catalog</text></g>
-      <g class="node" id="g1-loans"><text data-field="name" data-box="70 655 100 24">Loans</text></g>
-      <g class="node" id="g1-member"><text data-field="name" data-box="50 55 100 24">Member</text></g>
-      <g class="node" id="g1-intake"><text data-field="name" data-box="50 210 100 24">Intake</text></g>
-      <g class="node" id="g1-pickup"><text data-field="name" data-box="690 665 100 24">Pickup</text></g>
-      <g class="node" id="g1-desk"><text data-field="name" data-box="690 805 100 24">Desk</text></g>
-    </g></g></svg></div></div>`);
+      <g class="node" id="g1-catalog" data-box="58 488 135 95"><text data-field="name" data-box="70 515 100 24">Catalog</text></g>
+      <g class="node" id="g1-loans" data-box="58 625 135 96"><text data-field="name" data-box="70 655 100 24">Loans</text></g>
+      <g class="node" id="g1-member" data-box="40 20 130 95"><text data-field="name" data-box="50 55 100 24">Member</text></g>
+      <g class="node" id="g1-intake" data-box="37 180 132 100"><text data-field="name" data-box="50 210 100 24">Intake</text></g>
+      <g class="node" id="g1-pickup" data-box="680 580 150 155"><text data-field="name" data-box="690 665 100 24">Pickup</text></g>
+      <g class="node" id="g1-desk" data-box="676 776 142 81"><text data-field="name" data-box="690 805 100 24">Desk</text></g>
+    </g><g class="mdl-overlays">
+        <g class="mdl-diff-mark" id="g1-pickup-badge" data-node="pickup" data-box="685 554 105 30">
+          <text>Changed</text></g>
+      </g></g></svg></div></div>`);
   const bundleModule = (entry) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
@@ -13825,7 +13828,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const stage = window.document.getElementById("stage");
   const scroller = window.document.getElementById("scroll");
   const drawing = stage.querySelector("g.zoom");
-  Object.defineProperties(stage, { clientWidth: { value: 356 }, clientHeight: { value: 372 } });
+  Object.defineProperties(stage, { clientWidth: { value: 356 }, clientHeight: { value: 260 } });
   drawing.getBBox = () => ({ x: 0, y: 0, width: 1100, height: 950 });
   drawing.getScreenCTM = () => ({ a: 1, d: 1, e: 0, f: 0 });
   for (const item of stage.querySelectorAll("[data-box]")) {
@@ -13833,12 +13836,14 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     item.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
   }
   const node = (key) => stage.querySelector(`#g1-${key}`);
-  const expectOpening = (keys, reason) => {
+  const expectOpening = (keys, reason, wholeNodes = []) => {
     layoutMod.fitDiagramCentered(stage, scroller, { fit: () => assert.fail("fixture must use the scrollable SVG") },
       { sequence: false, fitWhole: false });
     const [tx, ty, scale] = drawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
     for (const key of keys) {
-      const b = node(key).querySelector("text").getBoundingClientRect();
+      const part = node(key);
+      const useWholePart = part.classList.contains("mdl-diff-mark") || wholeNodes.includes(key);
+      const b = (useWholePart ? part : part.querySelector("text")).getBoundingClientRect();
       assert.ok(tx + b.left * scale >= scroller.scrollLeft &&
         tx + b.right * scale <= scroller.scrollLeft + stage.clientWidth &&
         ty + b.top * scale >= scroller.scrollTop &&
@@ -13849,7 +13854,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   for (const [key, mark] of [["pickup", "mdl-diff-added"], ["pickup", "mdl-proposed"],
     ["pickup-call", "mdl-diff-changed"], ["pickup-call", "mdl-diff-removed"]]) {
     node(key).classList.add(mark);
-    expectOpening(["pickup", "pickup-call", "desk"], `the ${mark} exchange stays together`);
+    expectOpening(["pickup", "pickup-call", "desk", "pickup-badge"], `the ${mark} exchange and status badge stay together`, ["pickup"]);
     node(key).classList.remove(mark);
   }
   node("pickup").classList.add("mdl-diff-added");

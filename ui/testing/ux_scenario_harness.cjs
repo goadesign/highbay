@@ -723,7 +723,8 @@ async function collectMetrics(tab) {
         const drawing = svg.querySelector("g.zoom");
         let visibleOnCanvas = true;
         let wholeDrawingOnCanvas = false;
-        let visibleConnection = false;
+        let visibleEndpointCount = 0;
+        let fittingEndpointCount = 0;
         if (stage && drawing) {
           const sr = stage.getBoundingClientRect();
           const dr = drawing.getBoundingClientRect();
@@ -734,22 +735,40 @@ async function collectMetrics(tab) {
           visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
           wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
             overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
-          const inFrame = (element) => {
-            const bounds = element?.getBoundingClientRect();
-            return bounds && bounds.width > 0 && bounds.height > 0 &&
-              bounds.left >= sr.left - 1 && bounds.right <= sr.right + 1 &&
-              bounds.top >= sr.top - 1 && bounds.bottom <= sr.bottom + 1;
+          const inFrame = ({ left, right, top, bottom }) =>
+            left >= sr.left - 1 && right <= sr.right + 1 && top >= sr.top - 1 && bottom <= sr.bottom + 1;
+          const fitsFrame = (rects) => {
+            const width = Math.max(...rects.map(rect => rect.right)) - Math.min(...rects.map(rect => rect.left));
+            const height = Math.max(...rects.map(rect => rect.bottom)) - Math.min(...rects.map(rect => rect.top));
+            return width + 2 <= stage.clientWidth && height + 2 <= stage.clientHeight;
           };
-          visibleConnection = Array.from(drawing.querySelectorAll("g.edges > g.edge")).some(edge => {
+          for (const edge of drawing.querySelectorAll("g.edges > g.edge")) {
             const prefix = edge.id.match(/^g[0-9]+-/)?.[0];
-            return prefix && inFrame(edge.querySelector('text[data-field="label"]')) &&
-              ["data-from", "data-to"].every(attribute => {
-                const key = edge.getAttribute(attribute);
-                const name = key ? drawing.querySelector("#" + CSS.escape(prefix + key) + ' text[data-field="name"]') : null;
-                const type = name?.nextElementSibling;
-                return inFrame(name) && type?.matches('text:not([data-field])') && inFrame(type);
-              });
-          });
+            const call = edge.querySelector('text[data-field="label"]')?.getBoundingClientRect();
+            if (!prefix || !call?.width) continue;
+            const endpoints = ["data-from", "data-to"].map(attribute => {
+              const key = edge.getAttribute(attribute);
+              const node = key ? drawing.querySelector("#" + CSS.escape(prefix + key)) : null;
+              const name = node?.querySelector('text[data-field="name"]');
+              const type = name?.nextElementSibling;
+              if (!type?.matches('text:not([data-field])')) return undefined;
+              const selector = 'g:is(.mdl-badge, .mdl-diff-mark)[data-node="' + CSS.escape(key) + '"]';
+              const badges = [...drawing.querySelectorAll(selector)].map(badge => badge.getBoundingClientRect());
+              return {
+                shape: [node.getBoundingClientRect(), ...badges],
+                labels: [name.getBoundingClientRect(), type.getBoundingClientRect(), ...badges],
+              };
+            });
+            for (const [index, endpoint] of endpoints.entries()) {
+              if (!endpoint) continue;
+              const connection = [call, ...endpoint.shape];
+              const both = [...connection, ...(endpoints[1 - index]?.labels ?? [])];
+              if (fitsFrame(connection)) fittingEndpointCount = Math.max(fittingEndpointCount, both.length > connection.length && fitsFrame(both) ? 2 : 1);
+              if (connection.every(inFrame)) {
+                visibleEndpointCount = Math.max(visibleEndpointCount, both.length > connection.length && both.every(inFrame) ? 2 : 1);
+              }
+            }
+          }
         }
         const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();
         diagrams.push({
@@ -760,7 +779,8 @@ async function collectMetrics(tab) {
           min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
           visible_on_canvas: visibleOnCanvas,
           whole_drawing_on_canvas: wholeDrawingOnCanvas,
-          visible_connection: visibleConnection,
+          visible_endpoint_count: visibleEndpointCount,
+          fitting_endpoint_count: fittingEndpointCount,
           full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
           visible_read_action: Boolean(read && read.height > 0 && read.top >= 0 && read.bottom <= innerHeight),
           bold_text_nodes: boldCount,

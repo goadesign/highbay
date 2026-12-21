@@ -91266,40 +91266,47 @@ to: diagramParticipant(drawing, edge, "data-to")
 for (let { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
 let mark = [edge, from, to].find((part) => part !== null && marks.has(part));
 if (mark == null && marks.size > 0) continue;
-let members2 = [from, to].flatMap((node2) => node2 === null ? [] : [diagramLabel(node2)]), entry = marks.size === 0 && from !== null && !destinations.has(from), candidate = spatialConnectionArea(world, frame, edge, diagramLabel(mark ?? edge), members2), context = candidate.area.context;
-(best === void 0 || candidate.endpoints > best.endpoints || candidate.endpoints === best.endpoints && (entry !== best.entry ? entry : context.y < best.area.context.y || context.y === best.area.context.y && context.x < best.area.context.x)) && (best = { ...candidate, entry });
+let endpoints = [from, to].filter((node2) => node2 !== null), entry = marks.size === 0 && from !== null && !destinations.has(from), candidate = spatialConnectionArea(drawing, world, frame, edge, mark ?? edge, endpoints), context = candidate.area.context;
+(best === void 0 ? 1 : candidate.wholeEndpoints - best.wholeEndpoints || candidate.endpoints - best.endpoints || Number(entry) - Number(best.entry) || best.area.context.y - context.y || best.area.context.x - context.x) > 0 && (best = { ...candidate, entry });
 }
 if (best !== void 0) return best.area;
-let first = (marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")]).map((part) => diagramBounds(world, [diagramLabel(part)])).sort((left, right) => left.y - right.y || left.x - right.x)[0];
+let first = (marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")]).map((part) => {
+let badges = diagramBadges(drawing, part), whole = diagramBounds(world, [part, ...badges]);
+return fitsC4ReadingArea(whole, frame) ? whole : diagramBounds(world, [diagramLabel(part), ...badges]);
+}).sort((left, right) => left.y - right.y || left.x - right.x)[0];
 return first === void 0 ? void 0 : { focus: first, context: first };
 }
-function spatialConnectionArea(world, frame, edge, focus2, members2) {
-let call = diagramLabel(edge), focusBounds = diagramBounds(world, [focus2]), types = members2.flatMap((name) => {
-let type = name.nextElementSibling;
-return type?.matches("text:not([data-field])") ? [type] : [];
-}), descriptions = members2.flatMap((name) => {
-let description = name.parentElement?.querySelector('text[data-field="description"]');
-return description == null ? [] : [description];
-}), names = [focus2, call, ...members2];
-for (let labels of [
-[edge, ...names, ...types, ...descriptions],
-[edge, ...names, ...types],
-[...names, ...types],
-[edge, ...names],
-names
-]) {
-let context = diagramBounds(world, labels);
-if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, endpoints: members2.length };
+function spatialConnectionArea(drawing, world, frame, edge, focus2, endpoints) {
+let call = diagramLabel(edge), members2 = endpoints.map((node2) => {
+let name = diagramLabel(node2), type = name.nextElementSibling, badges = diagramBadges(drawing, node2), words = type?.matches("text:not([data-field])") ? [name, type] : [name];
+return { node: node2, whole: [node2, ...badges], labels: [...words, ...badges] };
+}), selected = members2.find((member) => member.node === focus2), focusLabels = selected?.labels ?? [diagramLabel(focus2)], focusWhole = selected?.whole ?? focusLabels, fullFocus = diagramBounds(world, focusWhole), focusBounds = fitsC4ReadingArea(fullFocus, frame) ? fullFocus : diagramBounds(world, focusLabels), bothShapes = [call, ...members2.flatMap((member) => member.whole)], bothLabels = [call, ...members2.flatMap((member) => member.labels)], frames = [
+{ parts: [edge, ...bothShapes], wholeEndpoints: members2.length, endpoints: members2.length },
+{ parts: bothShapes, wholeEndpoints: members2.length, endpoints: members2.length },
+...members2.flatMap((member, index2) => {
+let other = members2[1 - index2];
+return other === void 0 ? [] : [{
+parts: [call, ...member.whole, ...other.labels],
+wholeEndpoints: 1,
+endpoints: 2
+}];
+}),
+...members2.map((member) => ({ parts: [call, ...member.whole], wholeEndpoints: 1, endpoints: 1 })),
+{ parts: bothLabels, wholeEndpoints: 0, endpoints: members2.length },
+...members2.map((member) => ({ parts: [call, ...member.labels], wholeEndpoints: 0, endpoints: 1 }))
+];
+for (let { parts, wholeEndpoints, endpoints: endpoints2 } of frames) {
+let subject = wholeEndpoints > 0 ? focusWhole : focusLabels, context = diagramBounds(world, [...parts, ...subject]);
+if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, wholeEndpoints, endpoints: endpoints2 };
 }
-for (let member of members2) {
-let context = diagramBounds(world, [focus2, call, member]);
-if (fitsC4ReadingArea(context, frame))
-return { area: { focus: focusBounds, context }, endpoints: 1 };
-}
-return { area: { focus: focusBounds, context: focusBounds }, endpoints: 0 };
+return { area: { focus: focusBounds, context: focusBounds }, wholeEndpoints: 0, endpoints: 0 };
 }
 function fitsC4ReadingArea(box, frame) {
 return box.width * 0.78 + 2 <= frame.width && box.height * 0.78 + 2 <= frame.height;
+}
+function diagramBadges(drawing, part) {
+let nodeID = part.id.replace(/^g\d+-/, "");
+return [...drawing.querySelectorAll('g:is(.mdl-badge, .mdl-diff-mark)[data-node="'.concat(CSS.escape(nodeID), '"]'))];
 }
 function diagramLabel(part) {
 return part.querySelector('text[data-field="name"], text[data-field="label"]') ?? part;
