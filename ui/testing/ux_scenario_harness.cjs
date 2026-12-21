@@ -6615,6 +6615,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const captureDir = input.capture_directory || "";
   const primaryVP = viewports[0];
   const primaryTheme = themes[0];
+  const reviewUpdatedProposal = `Array.from(document.querySelectorAll("main button:not(:disabled)"))
+    .find(button => button.textContent.trim() === "Review updated proposal" && button.getClientRects().length > 0)`;
 
   // Reuse the active server if freshly initialized at step 0 for this scenario;
   // otherwise switch to a fresh project server on a new loopback origin.
@@ -7164,12 +7166,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "answer-receipt" && state.step_name === "architect-evaluated-draft") {
       const question = ".ui-question-card";
       const [before] = await elementAnchors(tab, [primaryVP], [primaryTheme], question);
-      const focused = await evaluate(tab, `(() => {
+      const focusedQuestion = await evaluate(tab, `(() => {
         const option = document.querySelector(".ui-question-pick");
         option?.focus({ preventScroll: true });
-        return option !== null && document.activeElement === option;
+        return option !== null && document.activeElement === option
+          ? document.querySelector(".ui-question-card > h2")?.textContent.trim() : null;
       })()`);
-      if (!focused) throw new Error("answer-receipt: could not focus an open Decision");
+      if (!focusedQuestion) throw new Error("answer-receipt: could not focus an open Decision");
       let newerRevision;
       const published = await advanceStep(origin, "answer-receipt/architect-revised-proposal");
       try {
@@ -7191,16 +7194,22 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${published.step_name}`);
       const retained = await evaluate(tab, `(() => {
         const decision = document.querySelector(".ui-question-card");
-        const proposal = document.querySelector(".proposal-version-notice");
         const status = document.querySelector("main")?.innerText ?? "";
-        return Boolean(decision?.querySelector(".ui-question-pick:disabled") && proposal?.querySelector("button") &&
-          !status.includes("The Architect is updating the proposal for: How long does the library hold"));
+        return {
+          question: decision?.querySelector("h2")?.textContent.trim(),
+          earlierQuestionIsReadOnly: Boolean(decision?.querySelector(".ui-question-pick:disabled")),
+          updatedProposalCanBeOpened: (${reviewUpdatedProposal}) !== undefined,
+          stillShowsUpdating: status.includes("The Architect is updating the proposal for: How long does the library hold"),
+        };
       })()`);
-      if (!retained) throw new Error("answer-receipt: publishing a newer proposal hid the focused question or misreported it as being updated");
+      if (retained.question !== focusedQuestion || !retained.earlierQuestionIsReadOnly ||
+        !retained.updatedProposalCanBeOpened || retained.stillShowsUpdating) {
+        throw new Error(`answer-receipt: publishing a newer proposal changed the focused question or its review action: ${JSON.stringify(retained)}`);
+      }
       if (captureDir !== "") {
         await measureAndCaptureViewports(tab, captureDir, scenarioName, "older-proposal-question", viewports, themes);
       }
-      await evaluate(tab, 'document.querySelector(".proposal-version-notice button").click()');
+      await evaluate(tab, `(${reviewUpdatedProposal}).click()`);
       const reopened = await until(tab, `new URL(location.href).searchParams.get("revision") === ${JSON.stringify(newerRevision)} &&
         document.querySelector(".ui-question-pick:not(:disabled)") !== null &&
         document.querySelector(".proposal-deferred") === null`);
@@ -7576,14 +7585,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         const overviewURL = await evaluate(tab, `${overview}?.href`);
         if (!overviewURL) throw new Error("answer-receipt: the proposal header has no Overview link");
         await evaluate(tab, `${overview}.click()`);
-        const reviewUpdated = 'document.querySelector(".proposal-version-notice button")';
         const previous = await until(tab, `location.href === ${JSON.stringify(overviewURL)} &&
           !document.querySelector(".answer-receipt, .proposal-feedback button") &&
-          ${reviewUpdated}?.textContent === "Review updated proposal"`);
+          (${reviewUpdatedProposal}) !== undefined`);
         if (previous.timed_out) {
           throw new Error("answer-receipt: Overview must preserve the earlier design without offering feedback on it");
         }
-        await evaluate(tab, `${reviewUpdated}.click()`);
+        await evaluate(tab, `(${reviewUpdatedProposal}).click()`);
         const earlier = new URL(overviewURL).searchParams;
         const current = await until(tab, `(() => {
           const address = new URLSearchParams(location.search);

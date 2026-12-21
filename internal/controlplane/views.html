@@ -92595,6 +92595,7 @@ options,
 answer,
 answerNotice,
 draft,
+draftSaveFailed,
 disabled,
 impactSummary,
 onDraft,
@@ -92669,6 +92670,7 @@ Textarea,
 "aria-label": "Your answer",
 placeholder: "Answer in your own words",
 rows: 1,
+"aria-describedby": draftSaveFailed ? "".concat(id, "-save-warning") : void 0,
 value: draft.words,
 readOnly: disabled,
 onChange: (event) => onDraft({ choice: "custom", words: event.currentTarget.value }),
@@ -92678,7 +92680,8 @@ onKeyDown: (event) => {
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { type: "submit", variant: "primary", disabled: disabled || words === "", children: "Send" })
-] })
+] }),
+draftSaveFailed ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { id: "".concat(id, "-save-warning"), className: "workspace-error", role: "alert", children: "Your changes couldn\u2019t be saved. Copy your answer before leaving this page." }) : null
 ] }),
 onSkip === void 0 && onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "ui-question-skip", children: [
 onBack === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: "ghost", onClick: onBack, children: "Back to design" }),
@@ -126038,7 +126041,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("figure", { className: "un
 
 var import_jsx_runtime76 = __toESM(require_jsx_runtime());
 function ProposalVersionNotice({ onReview }) {
-return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { className: "workspace-actions", "aria-live": "polite", children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: onReview, children: "Review updated proposal" }) });
+return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "primary", onClick: onReview, children: "Review updated proposal" }) });
 }
 function ProposalReadFallback({
 error: error62,
@@ -126882,6 +126885,11 @@ easing: getComputedStyle(target).getPropertyValue("--ease-decel").trim()
 }
 }, [proposalArrival, workspace, selected]), null;
 }
+function announceProposalUpdate(previous, next) {
+if (next?.newerProposal === void 0 || previous?.design === void 0 || previous.design !== next.design || previous.newerProposal === next.newerProposal) return;
+let status = document.querySelector("#workspace-design-note[open] #proposal-update-dialog-status") ?? document.getElementById("proposal-update-status");
+status !== null && (status.textContent = "A new proposal is available. Use Review updated proposal to open it.");
+}
 function WorkspaceOverlays({
 address,
 displayedChangeID,
@@ -126927,6 +126935,7 @@ pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
 }, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, canSendInspectionQuestion = !disabled && newerProposal === void 0 && !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "", evidence = adoption.state.evidence;
 return /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { id: "proposal-update-status", className: "highbay-visually-hidden", role: "status" }),
 proposalArrival === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 ProposalArrivalFocus,
 {
@@ -127116,6 +127125,7 @@ tabIndex: 0,
 children: designNote.subject
 }
 ),
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { id: "proposal-update-dialog-status", className: "highbay-visually-hidden", role: "status" }),
 newerProposal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(ProposalVersionNotice, { onReview: () => {
 companion.closeDesignNote(), onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
 } }),
@@ -131376,6 +131386,7 @@ children: "Draft from an earlier proposal"
 }
 ),
 draft,
+draftSaveFailed: draft.words !== "" && draft.stored === void 0,
 disabled,
 impactSummary: summary,
 onDraft,
@@ -135704,7 +135715,7 @@ if (read.kind === "retry")
 return reconnecting = !0, readError = { message: read.message }, render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
-read.selected !== void 0 && (selected = read.selected), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
+announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
 }
 }
 if (controller.signal.aborted) return !1;

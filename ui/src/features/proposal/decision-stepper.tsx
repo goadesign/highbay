@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
-import { decisionRemovalLabel } from "../../workspace-route";
+import { decisionRemovalLabel, type StoredProposalAnswer } from "../../workspace-route";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { sentenceEnd } from "../../domain/roles";
 import type {
@@ -150,7 +150,7 @@ interface DecisionStepperProps {
   questions: readonly ProposalQuestionItem[];
   questionIdentity: string;
   activeKey: string;
-  draft: QuestionDraft;
+  draft: StoredProposalAnswer;
   draftSource?: { changeId: string; revision: string };
   disabled: boolean;
   previewOption: RevisionOption | undefined;
@@ -348,7 +348,7 @@ export function DecisionStepper({
             address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>
             Draft from an earlier proposal
           </WorkspaceLink>
-        )} draft={draft} disabled={disabled}
+        )} draft={draft} draftSaveFailed={draft.words !== "" && draft.stored === undefined} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}
       />

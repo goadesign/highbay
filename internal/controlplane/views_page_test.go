@@ -405,16 +405,21 @@ await control(origin, "hold", { key: "POST " + path });
 const search = "?change=" + input.change + "&revision=" + input.revision + "&decision=notify_delay";
 const page = await openPage(origin, { link: input.link, search });
 const field = await until(() => page.$('.ui-question-card textarea'), "the question did not open");
+const status = page.$('#proposal-update-status');
+const announcement = "A new proposal is available. Use Review updated proposal to open it.";
 page.type(field, words);
 page.$('.ui-question-card button[type=submit]').click();
 await control(origin, "wait-held", { key: "POST " + path });
+field.focus();
 await control(origin, "act", { key: "revise" });
 await control(origin, "release", { key: "POST " + path });
 const review = await until(() => page.$$("main button").find((button) => button.textContent === "Review updated proposal"),
   "the refused answer did not offer the new proposal");
 const refusal = page.sent("POST", path)[0];
 expect(refusal?.status === 409 && JSON.parse(refusal.answer).name === "conflict", "the answer did not reach the version check");
-expect(field.value === words, "the conflict cleared the answer");
+expect(field.value === words && page.win.document.activeElement === field, "the conflict cleared the answer or moved focus");
+expect(page.$('#proposal-update-status') === status && status?.textContent === announcement,
+  "the persistent status did not announce the arriving proposal");
 const draftKey = (revision) => "highbay." + input.draftScope + ".proposal-answer:" + JSON.stringify([input.change, revision, "notify_delay"]);
 const newerWords = "Send an update when the parcel leaves the depot.";
 if (input.hasNewDraft) {
@@ -456,6 +461,12 @@ if (input.keep && !input.fromWork) {
   const retry = edited + " Include holidays.";
   const inputField = (tab) => tab.$(".ui-question-card textarea");
   const savedWords = (tab, key) => JSON.parse(tab.win.localStorage.getItem(key))?.words;
+  const saveWarning = (tab) => {
+    const warning = inputField(tab)?.getAttribute("aria-describedby");
+    return warning && tab.win.document.getElementById(warning)?.textContent.trim();
+  };
+  const copyWarning = "Your changes couldn’t be saved. Copy your answer before leaving this page.";
+  expect(!saveWarning(reopened), "reading a saved draft showed a save warning");
   const openLatest = () => openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
   const prototype = Object.getPrototypeOf(reopened.win.localStorage);
   const write = prototype.setItem;
@@ -465,11 +476,13 @@ if (input.keep && !input.fromWork) {
   };
   reopened.type(inputField(reopened), edited);
   await until(() => inputField(reopened)?.value === edited, "a refused save lost the in-memory edit");
+  expect(saveWarning(reopened) === copyWarning, "a refused write did not tell the person to copy the edit");
   expect(savedWords(reopened, previousKey) === words && savedWords(reopened, latestKey) === undefined,
     "a failed move cleared the only saved draft");
   prototype.setItem = write;
   reopened.type(inputField(reopened), retry);
   await until(() => savedWords(reopened, latestKey) === retry, "the retry did not save the carried edit");
+  await until(() => !saveWarning(reopened), "saving the edit left the warning beside it");
   expect(savedWords(reopened, previousKey) === undefined &&
     !reopened.$('main section[aria-label="Unsent answer"]'), "the edit left an earlier copy of the draft");
 
@@ -477,6 +490,7 @@ if (input.keep && !input.fromWork) {
   await until(() => hasDraft(racing), "the concurrent editor did not show the carried answer");
   racing.win.localStorage.setItem(latestKey, JSON.stringify({ choice: "custom", words: newerWords, question: input.question }));
   racing.type(inputField(racing), edited);
+  await until(() => saveWarning(racing) === copyWarning, "a competing draft did not raise the save warning");
   expect(savedWords(racing, latestKey) === newerWords && savedWords(racing, previousKey) === words,
     "taking over a carried draft overwrote another tab's new draft");
   racing.win.localStorage.removeItem(latestKey);
@@ -489,9 +503,14 @@ if (input.keep && !input.fromWork) {
 
   const clearing = await openLatest();
   await until(() => hasDraft(clearing), "the editor did not show the carried answer before clearing");
+  clearing.win.localStorage.setItem(latestKey, JSON.stringify({ choice: "custom", words: newerWords, question: input.question }));
+  clearing.type(inputField(clearing), edited);
+  await until(() => saveWarning(clearing) === copyWarning, "a blocked carried edit did not show its save warning");
   clearing.type(inputField(clearing), "");
-  expect(savedWords(clearing, previousKey) === undefined && savedWords(clearing, latestKey) === undefined,
-    "clearing the borrowed words left a copy");
+  await until(() => !saveWarning(clearing), "clearing the unsaved edit left the warning beside it");
+  expect(savedWords(clearing, previousKey) === undefined && savedWords(clearing, latestKey) === newerWords,
+    "clearing the borrowed words kept the old draft or changed the competing draft");
+  clearing.win.localStorage.removeItem(latestKey);
   clearing.close();
 
   await control(origin, "act", { key: "revise-again" });
@@ -647,6 +666,7 @@ const reloaded = await openPage(origin, { search: reader.win.location.search, hi
   storage: sibling.win.localStorage });
 await until(() => reviewAction(reloaded),
   "reloading the same history entry did not offer the new proposal");
+expect(reloaded.text("#proposal-update-status") === "", "reloading announced an update that had already arrived");
 expect(reloaded.win.location.search === overviewSearch &&
   reloaded.text("main .unsent-answer-words") === words && !reloaded.$("main textarea") &&
   reloaded.text("main h1") === input.question &&

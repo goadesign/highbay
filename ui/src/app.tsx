@@ -31,7 +31,7 @@ import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
-import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
+import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
@@ -317,6 +317,7 @@ function openWorkspace(
           navigate({ kind: "verdict", id: read.changeID, runID: read.runID });
           return false;
         }
+        announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) selected = read.selected;
         subjectError = read.subjectError;
         if (read.followAddress !== undefined) {

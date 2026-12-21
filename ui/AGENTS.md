@@ -72,8 +72,11 @@ happening, whether they need to do anything, and what they can do if they want t
      explicitly, not inferred from a revision parameter alone) and offer
      `"Earlier version · Go to latest"`.
    - **Active answer or correction:** keep the exact version being edited and
-     all unsent text; show `"New proposal available"` with a real review action
-     beside the edit, and never silently attach a draft to a different version.
+     all unsent text. When a newer proposal arrives, offer **Review updated
+     proposal** beside the edit and announce the update once without moving
+     focus. Keep each draft associated with its saved version until the person
+     acts on it. If a save fails, tell the person to copy their answer before
+     leaving. Clear the warning when the answer is saved, sent, or cleared.
 4. **The system resolves what it can.** Handle stale reads, conflicts, retries,
    and reconnects without the person, truthfully. Only a decision requiring
    human judgment reaches the screen.

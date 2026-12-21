@@ -8,7 +8,7 @@ import { UnsentAnswerQuote } from "./unsent-answer";
 // ProposalVersionNotice gives a person editing an older proposal a way to open the new one.
 export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
   return (
-    <div className="workspace-actions" aria-live="polite">
+    <div className="workspace-actions">
       <Button variant="primary" onClick={onReview}>Review updated proposal</Button>
     </div>
   );
