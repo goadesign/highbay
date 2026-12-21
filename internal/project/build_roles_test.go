@@ -351,7 +351,6 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"For ordinary design work, call update_draft before each new change and edit the draft folder it returns.",
 			"When take_design_update assigns a proposal change request, edit its input_directory and run refresh_design_update for that assignment.",
 			"reply in that channel with reply_to set to the post's sequence number from Chorus read",
-			"reply in that channel with reply_to set to the post's sequence number from Chorus read",
 			"Never edit the project folder or copy design files between it and the draft",
 			"When one is in the project folder, tell the person what to correct and wait",
 			"In a system design put Decisions in design/stories/ and send an empty analysis.ambiguities list on the first proposal.",

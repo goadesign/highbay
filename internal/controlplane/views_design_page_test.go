@@ -386,6 +386,14 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	require.Equal(t, "confirmed", snapshot.SubjectKind)
 	require.Len(t, snapshot.ServiceContracts[0].Methods, 2)
 	ps := startPageServer(t, runningDesignPageFixture{ControlPlane: cp, change: agreed})
+	ps.act("request-while-refresh-failed", func() {
+		_, err := cp.SubmitDesignChangeRequest(user, &genhighbay.SubmitDesignChangeRequestPayload{
+			ChangeID: agreed.ChangeID, RequestRevision: newer.ProposedRevision.RequestRevision, IdempotencyKey: "clarify-severe-incidents",
+			Subject: &genhighbay.DesignChangeSubject{Target: genhighbay.NewDesignChangeTargetScope(&genhighbay.DesignChangeScope{})},
+			Text:    "Clarify which incident reports need priority.",
+		})
+		assert.NoError(t, err)
+	})
 	runPageScript(t, ps, map[string]any{
 		"change": agreed.ChangeID, "agreed": agreed.RequestRevision, "newer": newer.ProposedRevision.RequestRevision,
 		"draft": pending.ChangeID, "draftRevision": pending.RequestRevision, "refreshFailure": refreshFailure,
@@ -403,11 +411,19 @@ expect(agreement.get("change") === input.change && agreement.get("revision") ===
 expect(!page.$$('main a').some((link) => link.textContent.trim() === "Read the update"),
   "the build offered an update whose design check failed");
 const waiting = await openPage(origin, { search: base + input.newer, storage: page.win.localStorage });
-const checks = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "View design checks"),
+const checkLink = () => waiting.$$("main button").find((button) => button.textContent.trim() === "View design checks");
+const checks = await until(checkLink,
   "the waiting proposal did not offer its design checks");
 checks.click();
 await until(() => waiting.text("[data-detail-pane]").includes(input.refreshFailure), "Agreement did not explain the failed refresh");
 expect(!waiting.text("[data-detail-pane]").includes("doesn't compile"), "Agreement mislabelled the refresh as a compile error");
+waiting.$('button[aria-label="Close Design checks"]').click();
+await control(origin, "act", { key: "request-while-refresh-failed" });
+await until(() => waiting.text("main").includes("History · 1 pending"), "the request did not remain pending during the failed check");
+expect(!waiting.$('main[data-ready-walk="true"]'), "the pending request opened the preview while the failed check needed action");
+expect(checkLink(), "the pending request hid the failed check");
+checkLink().click();
+await until(() => waiting.text("[data-detail-pane]").includes(input.refreshFailure), "the pending request replaced the failed-check explanation");
 waiting.$('button[aria-label="Close Design checks"]').click();
 const previous = await until(() => waiting.$$("main button").find((button) => button.textContent.trim() === "Read agreed design"),
   "the waiting proposal did not offer its agreement");

@@ -127319,7 +127319,7 @@ let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revi
 return saved.choice !== "" || saved.words !== "";
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), flow = snapshot.flows.find((item) => item.key === flowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
-)), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
+)), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates", readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyPendingUpdates || agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
 if (!(update.status.state !== "pending" && update.status.state !== "applying")) {
 for (let answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
@@ -127673,14 +127673,14 @@ original
 declineDialog
 ] });
 }
-let showPreview = (snapshot.subject_kind === "proposal" || agreement.admission?.message !== void 0) && walkFlows.length > 0 && questionCard === null && savedReceipt === null && stagedQuestion === void 0, agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+let agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalAgreement,
 {
 ...agreement,
 prominent: !0,
 blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker : { message: checksLabel, onOpenChecks: () => setDetail("checks") },
 reassurance: agreementReassurance,
-walkAction: showPreview ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceLink, { address: walkAddress(startFlow(walkFlows[0])), onNavigate, variant: "accent", proposalLink: !0, children: [
+walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(WorkspaceLink, { address: walkAddress(startFlow(walkFlows[0])), onNavigate, variant: "accent", proposalLink: !0, children: [
 firstWalk ? "Walk the design" : "Walk what changed",
 " \xB7 ",
 walkFlows.length,
@@ -127697,24 +127697,7 @@ canDecline ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "g
 revision.revision_note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "proposal-revision-note", children: revision.revision_note }),
 agreementBlock,
 feedback
-] }), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), pendingWork = /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
-architectPending.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "proposal-section", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: unanswered.length > 0 ? "Also pending before agreement" : "Pending before agreement" }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Ledger, { label: "Pending Architect updates", children: architectPending.map((item) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { children: item.text }) }, item.key)) }),
-onOpenChannel !== void 0 && (receiptUpdate?.status.state !== "pending" || nextQuestion !== void 0) && architectPending.some((item) => item.waiting) ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null
-] }) : null,
-repairs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "review-summary", "aria-label": "Independent review", children: [
-/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "review-summary-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: "Independent review" }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Badge, { variant: "warning", children: repairs.length === 1 ? "1 item being addressed" : "".concat(repairs.length, " items being addressed") })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("p", { className: "overview-status", children: [
-"The independent reviewer noted ",
-repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
-" the Architect is refining before agreement opens."
-] })
-] }) : null
-] }), studioHeader = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+] }), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), showPreview = readyToWalk && savedReceipt === null && stagedQuestion === void 0, studioHeader = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 DesignStudioHeader,
 {
 title: revision.summary,
@@ -127741,10 +127724,7 @@ studioHeader,
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalPreview,
 {
-decision: /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)(import_jsx_runtime81.Fragment, { children: [
-pendingWork,
-decision
-] }),
+decision,
 snapshot,
 flows: walkFlows,
 questionsToAnswer,
@@ -127773,7 +127753,22 @@ studioHeader,
 savedReceipt,
 questionCard,
 questionCard === null ? void 0 : receiptNotice,
-pendingWork,
+architectPending.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "proposal-section", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: unanswered.length > 0 ? "Also pending before agreement" : "Pending before agreement" }),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Ledger, { label: "Pending Architect updates", children: architectPending.map((item) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(LedgerRow, { children: /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { children: item.text }) }, item.key)) }),
+onOpenChannel !== void 0 && (receiptUpdate?.status.state !== "pending" || nextQuestion !== void 0) && architectPending.some((item) => item.waiting) ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Button, { variant: "ghost", onClick: onOpenChannel, children: "Ask in Project channel" }) : null
+] }) : null,
+repairs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "review-summary", "aria-label": "Independent review", children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "review-summary-title", children: [
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: "Independent review" }),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Badge, { variant: "warning", children: repairs.length === 1 ? "1 item being addressed" : "".concat(repairs.length, " items being addressed") })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("p", { className: "overview-status", children: [
+"The independent reviewer noted ",
+repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
+" the Architect is refining before agreement opens."
+] })
+] }) : null,
 agreementLeads ? decision : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
 agreementLeads || receipt !== void 0 ? null : feedback,

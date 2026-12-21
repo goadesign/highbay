@@ -319,6 +319,12 @@ expect(corrections.length === 0, corrections.join("\n"));
 await control(origin, "act", { key: "revise-request-subjects" });
 const latest = await openPage(origin, { search: "?change=" + input.change, storage: page.win.localStorage });
 await until(() => latest.text("main").includes("Investigate a rollback"), "the renamed flow did not appear in the current proposal");
+const archived = await openPage(origin, { search: search + "&version=saved", storage: page.win.localStorage });
+await until(() => archived.text("main").includes("Go to latest"), "the earlier proposal did not open");
+expect(new URL(archived.win.location.href).searchParams.get("revision") === input.revision &&
+  !archived.$("main .proposal-agreement") && !archived.$("main [data-primary-action]"),
+  "the earlier proposal offered an action on a different revision");
+archived.close();
 const history = await until(() => latest.$$("main button").find((button) => button.textContent.startsWith("History")),
   "the current proposal did not expose its History");
 history.click();

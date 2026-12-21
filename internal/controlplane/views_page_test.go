@@ -112,8 +112,8 @@ page.close();
 `)
 }
 
-// TestViewsPageKeepsProposalOpenDuringRepair checks the browser removes the
-// review request as a defect arrives and keeps the same proposal reachable.
+// TestViewsPageKeepsProposalOpenDuringRepair keeps a new defect visible on the
+// same proposal when a change request already holds Agreement.
 func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
@@ -128,6 +128,14 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
+	ps.act("request-design-change", func() {
+		_, err := cp.SubmitDesignChangeRequest(asCaller(pageOwner, CallerUser), &genhighbay.SubmitDesignChangeRequestPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, IdempotencyKey: "rollback-approval-request",
+			Subject: &genhighbay.DesignChangeSubject{Target: genhighbay.NewDesignChangeTargetScope(&genhighbay.DesignChangeScope{})},
+			Text:    "Show how the responder checks the approval.",
+		})
+		assert.NoError(t, err)
+	})
 	ps.act("file-defect", func() {
 		_, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 			ChangeID: card.ChangeID, ReviewedRevision: card.RequestRevision,
@@ -148,8 +156,14 @@ page.$('#highbay-needs-you-toggle').click();
 await until(() => count()?.textContent === "1" && proposal(), "the proposal was not listed for review");
 proposal().click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
+await control(origin, "act", { key: "request-design-change" });
+await until(() => page.$('main[data-ready-walk="true"]') && page.text('.proposal-agreement').includes("withdraw this request in History"),
+  "the pending request did not keep the proposal preview and hold Agreement");
 await control(origin, "act", { key: "file-defect" });
 await until(() => !page.$('#highbay-needs-you-toggle'), "the filed defect still invited review from Needs you");
+await until(() => page.text('.review-summary').includes("1 item being addressed"),
+  "the pending request hid a defect that still needs action");
+expect(!page.$('main[data-ready-walk="true"]'), "the request moved the active repair into the preview layout");
 const reviewFindings = await until(() => Array.from(page.$$("main button")).find((button) => button.textContent.trim() === "1 review finding"),
   "the open proposal did not count its recorded review finding");
 reviewFindings.click();
