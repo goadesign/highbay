@@ -28,7 +28,7 @@ import type {
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
-import { admissionNotice, confirmBuildAgreements, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
+import { admissionNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
@@ -105,7 +105,7 @@ function openWorkspace(
   let buildDesign: { targetID: string; snapshot: StudioSnapshot } | null = null;
   let testFindings: TestFindings | null = null;
   let testFindingsError: string | undefined;
-  let buildPending = false;
+  let pendingBuild: BuildOperation | undefined;
   let buildError: string | undefined;
   let buildAdmission: BuildAdmissionNotice | undefined;
   let buildOutcome: string | undefined;
@@ -216,11 +216,6 @@ function openWorkspace(
       subjectError = null;
       proposalError = null;
       buildError = undefined;
-    },
-    clearReadErrors: () => {
-      subjectError = null;
-      verdictError = null;
-      verdictActionError = undefined;
     },
     clearWakeMessage: () => brief.clearWakeMessage(),
     resetCompanionSession: () => companion.resetSession(),
@@ -335,7 +330,8 @@ function openWorkspace(
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
-    if (buildAdmission && visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
+    if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
+        visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
     adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup);
     agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
@@ -393,8 +389,8 @@ function openWorkspace(
 
   // updateBuild records the result and follows it only for the visit that submitted the action.
   async function updateBuild(action: BuildOperation, startedAt = visit) {
-    if (buildPending || !sessionCtrl.isActive() || (reconnecting && agreementAction === undefined)) return;
-    buildPending = true;
+    if (pendingBuild !== undefined || !sessionCtrl.isActive() || (reconnecting && agreementAction === undefined)) return;
+    pendingBuild = action;
     buildError = undefined;
     buildOutcome = undefined;
     const owner = sessionCtrl.state.session;
@@ -421,8 +417,7 @@ function openWorkspace(
             navigate(next, null, { arrival: { kind: "build-admitted", changeID: last.change_id, revision: last.request_revision } });
           }
         } else if (fromAgreement && (updated.ok || updated.kind !== "session")) {
-          buildAdmission = admissionNotice(add, updated.ok ? undefined : updated, accepted);
-          if (!sameVisit && !updated.ok) buildError = updated.message;
+          buildAdmission = admissionNotice(add, updated.ok ? undefined : updated, accepted, sameVisit ? undefined : visit);
           const saved = add.agreements[add.agreements.length - 1];
           if (sameVisit && address.kind === "change" && address.id === saved.change_id && address.proposal !== undefined) {
             address = { ...address, proposal: { ...address.proposal, revision: saved.request_revision } };
@@ -440,7 +435,7 @@ function openWorkspace(
         }
       } else if (!updated.ok) buildError = updated.message;
     }
-    buildPending = false;
+    pendingBuild = undefined;
     render(add !== undefined);
   }
 
@@ -450,7 +445,7 @@ function openWorkspace(
     approved: readonly BuildAgreement[],
     pending: readonly ChangeRevision[],
   ) {
-    if (proposalPending || buildPending || !canAct()) return;
+    if (proposalPending || pendingBuild !== undefined || !canAct()) return;
     if (addTo !== undefined && address.kind === "change" && !address.discover && address.proposal === undefined) {
       // The bare change link can also open Build. Pin the proposal currently
       // on screen so a workspace refresh cannot reinterpret this visit.
@@ -702,7 +697,15 @@ function openWorkspace(
       }),
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
-    const buildBusy = disabled || buildPending || proposalPending;
+    const buildBusy = disabled || pendingBuild !== undefined || proposalPending;
+    const agreementPhase = agreementAction?.visit === visit ? agreementAction.phase : undefined;
+    const buildRecovery = agreementPhase === undefined && !showBuild && address.kind === "change" && !address.discover &&
+      address.proposal?.saved !== true && address.proposal?.design === undefined && selected?.brief.change_id === address.id &&
+      selected.design !== undefined ? designBuildRecovery(workspace, {
+        change_id: address.id, request_revision: selected.design.revision.request_revision,
+      }, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : undefined) : undefined;
+    const buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit && buildRecovery?.message === undefined
+      ? buildAdmission.message : undefined);
     const buildAddress = target === undefined ? { kind: "build" } as const : addressForBuildTarget(target.agreements);
     const buildVerdict = buildVerdictAddress(openBuild, waiting);
     const heading = targetProgress === undefined || openBuild === undefined
@@ -814,8 +817,8 @@ function openWorkspace(
             onNavigate={navigate}
           />
         )}
-        {buildError === undefined || showBuild || address.kind === "project" ? null : (
-          <p className="recovery-banner" role="alert">{buildError}</p>
+        {buildErrorForView === undefined || showBuild || address.kind === "project" ? null : (
+          <p className="recovery-banner" role="alert">{buildErrorForView}</p>
         )}
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
@@ -850,10 +853,10 @@ function openWorkspace(
           buildDesign={buildDesign}
           testFindings={testFindings}
           testFindingsError={testFindingsError}
-          buildError={buildError}
+          buildError={buildErrorForView}
           buildOutcome={buildOutcome}
-          buildAdmission={buildAdmission}
-          agreementPhase={agreementAction?.visit === visit ? agreementAction.phase : undefined}
+          buildRecovery={buildRecovery}
+          agreementPhase={agreementPhase}
           mergedDesign={mergedDesign}
           verdict={verdict}
           verdictError={verdictError}

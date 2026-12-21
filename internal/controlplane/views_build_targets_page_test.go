@@ -530,7 +530,24 @@ work.click();
 await until(() => reopened.$$("main button").some(button => button.textContent === "Start build" || button.textContent === "Start build now"),
   "the recovery link did not open Work with its start action");
 reopened.close();
-findRetry(page).click();
+const retryAdd = { key: "POST /build/target" };
+await control(origin, "answer-later", retryAdd);
+const retryButton = findRetry(page);
+retryButton.focus();
+retryButton.click();
+await control(origin, "wait-held", retryAdd);
+const readsBeforeRetry = page.sent("GET", "/workspace/overview").length;
+await control(origin, "reply", {key: "GET /change-updates", status: 200, body: {version: "retry-target-saved"}});
+await until(() => page.sent("GET", "/workspace/overview").slice(readsBeforeRetry).some(item => item.status === 200 &&
+  JSON.parse(item.answer).open_build?.target_progress?.target.agreements.some(agreement =>
+    agreement.change_id === input.change && agreement.request_revision === first.body.agreements[0].request_revision)),
+  "no overview showed the exact Build before the held retry reply");
+await until(() => page.$$(".workspace-journey a").some(link => link.textContent.trim() === "Build"),
+  "the workspace did not render the observed Build while retry was pending");
+expect(page.$('main[data-view="proposal"]') && retryButton.isConnected &&
+  retryButton.getAttribute("aria-disabled") === "true" && page.win.document.activeElement === retryButton,
+  "the exact Build overview replaced the pending retry or dropped its focus");
+await control(origin, "release", retryAdd);
 await until(() => page.$('main[data-view="build"]') && page.sent("POST", "/build/target").length === 2,
   "the retry did not start the agreed build");
 expect(JSON.stringify(page.sent("POST", "/build/target")[1].body) === JSON.stringify(first.body),

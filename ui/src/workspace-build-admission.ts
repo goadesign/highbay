@@ -10,6 +10,8 @@ export interface BuildAdmissionNotice {
   message: string;
   retry: boolean;
   acceptedBuild?: WorkspaceAddress;
+  // A failure received after navigation also appears on the visit that received it.
+  receivedOnOtherVisit?: number;
 }
 
 // confirmBuildAgreements confirms earlier proposals in order and uses the exact saved revisions.
@@ -49,22 +51,24 @@ export function visibleAddition(
 }
 
 // admissionNotice describes a refusal or a result the current workspace cannot yet show.
-export function admissionNotice(request: AddAgreements, failure: Failure | undefined, accepted?: BuildTarget): BuildAdmissionNotice {
+export function admissionNotice(
+  request: AddAgreements, failure: Failure | undefined, accepted?: BuildTarget, receivedOnOtherVisit?: number,
+): BuildAdmissionNotice {
   if (failure === undefined) return {
     request, message: "Highbay accepted the build update.", retry: false,
     acceptedBuild: accepted === undefined ? { kind: "build" } : addressForBuildTarget(accepted.agreements),
   };
   if (failure.body === undefined || failure.body.name === "unavailable") {
-    return { request, message: "Highbay could not confirm whether the build accepted your agreement.", retry: true };
+    return { request, message: "Highbay could not confirm whether the build accepted your agreement.", retry: true, receivedOnOtherVisit };
   }
   const retry = failure.body.name !== "target_changed" && failure.body.name !== "drafted_before_drop" &&
     failure.body.name !== "design_changed_outside" && failure.body.name !== "not_found";
-  return { request, message: failure.message, retry };
+  return { request, message: failure.message, retry, receivedOnOtherVisit };
 }
 
 // designBuildRecovery binds a previous outcome or the saved ready list to the design being read.
 export function designBuildRecovery(
-  workspace: WorkspaceOverview, agreement: BuildAgreement, outcome: BuildAdmissionNotice | undefined,
+  workspace: WorkspaceOverview, agreement: BuildAgreement, outcome: BuildAdmissionNotice | undefined, pending?: AddAgreements,
 ) {
   const key = changeRevisionKey(agreement);
   const last = outcome?.request.agreements.at(-1);
@@ -72,14 +76,15 @@ export function designBuildRecovery(
   const ready = workspace.ready_agreements;
   const open = workspace.open_build?.target_progress?.target;
   if (notice === undefined && !ready.some((item) => changeRevisionKey(item) === key)) return undefined;
-  if (notice !== undefined && visibleAddition(notice.request, workspace.open_build, undefined) !== undefined) return undefined;
+  const retrying = notice !== undefined && notice.request === pending;
+  if (notice !== undefined && !retrying && visibleAddition(notice.request, workspace.open_build, undefined) !== undefined) return undefined;
   const base = notice?.request.base;
   const matchesBase = base?.kind === "no_open_build" ? workspace.open_build === undefined :
     base?.kind === "current_target" && base.target_id === open?.id;
-  const retry = notice?.retry === true && matchesBase &&
+  const retry = notice?.retry === true && (retrying || matchesBase &&
     notice.request.agreements.every((item, index) => ready[index] !== undefined &&
-      changeRevisionKey(item) === changeRevisionKey(ready[index])) ? notice.request : undefined;
+      changeRevisionKey(item) === changeRevisionKey(ready[index]))) ? notice.request : undefined;
   const build = notice?.acceptedBuild ?? (open === undefined ? undefined : addressForBuildTarget(open.agreements));
-  return { message: notice?.message, retry, link: build ?? { kind: "project" } satisfies WorkspaceAddress,
+  return { message: notice?.message, retry, retrying, link: build ?? { kind: "project" } satisfies WorkspaceAddress,
     label: build === undefined ? "Open Work" : "Open Build" };
 }

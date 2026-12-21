@@ -45,7 +45,7 @@ import type {
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
-import { designBuildRecovery, type BuildAdmissionNotice } from "./workspace-build-admission";
+import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
@@ -86,7 +86,7 @@ export interface WorkspaceStageBodyProps {
   testFindingsError: string | undefined;
   buildError: string | undefined;
   buildOutcome: string | undefined;
-  buildAdmission: BuildAdmissionNotice | undefined;
+  buildRecovery: ReturnType<typeof designBuildRecovery>;
   agreementPhase: "saving" | "adding" | undefined;
   mergedDesign: StudioSnapshot | null;
   verdict: VerdictRead | null;
@@ -158,7 +158,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
-    testFindings, testFindingsError, buildError, buildOutcome, buildAdmission, agreementPhase,
+    testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
@@ -722,10 +722,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
-    const recovery = address.proposal?.saved === true ? undefined : designBuildRecovery(workspace, {
-      change_id: changeID, request_revision: requestRevision,
-    }, buildAdmission);
-    const retry = recovery?.retry;
+    const retry = buildRecovery?.retry;
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -735,11 +732,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
       disabled: proposalDisabled || waitingForProposals,
       pending: agreementPhase,
-      admission: recovery === undefined ? undefined : {
-        ...recovery,
+      admission: buildRecovery === undefined ? undefined : {
+        ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         busy: buildBusy,
-        onAskArchitect: recovery.message === undefined ? undefined : agents.askArchitect,
+        onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
       },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: "Available when the Architect finishes your design update." } : undefined,
@@ -797,7 +794,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           agreement={(closing) => <ProposalAgreement {...agreement} prominent={closing} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           disabled={proposalDisabled}
-          note={proposalError !== null ? <p role="alert">{proposalError}</p> : inlineNote === null ? sentNote === null ? revisionNotice : (
+          note={inlineNote === null ? sentNote === null ? revisionNotice : (
             <SentWalkCorrection words={sentNote.words} onOpenChannel={agents.openChannel} />
           ) : (
             <>{revisionNotice}<WalkCorrection

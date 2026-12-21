@@ -13,6 +13,7 @@ export interface ProposalAgreementProps {
   admission?: {
     message?: string;
     busy: boolean;
+    retrying?: boolean;
     link: WorkspaceAddress;
     label: string;
     onRetry?: () => void;
@@ -149,7 +150,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant="primary">
         {admission.label}
       </WorkspaceLink> : <Button variant="primary" aria-disabled={admission.busy}
-        onClick={() => { if (!admission.busy) admission.onRetry?.(); }}>Retry build now</Button>}
+        onClick={() => { if (!admission.busy) admission.onRetry?.(); }}>{admission.retrying ? "Adding to build…" : "Retry build now"}</Button>}
       {admission.onAskArchitect === undefined ? null : <Button variant="ghost" onClick={admission.onAskArchitect}>Ask Architect</Button>}
     </div>
     {walkAction}

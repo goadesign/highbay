@@ -102,6 +102,43 @@ direct.close();
 `)
 }
 
+// TestViewsPageKeepsPendingAgreementAfterSavedWorkspaceRead verifies that a
+// refresh can show the saved agreement before the held Add starts. The
+// pending button and its focus must survive that overview.
+func TestViewsPageKeepsPendingAgreementAfterSavedWorkspaceRead(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, false)
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": fixture.latest.ChangeID, "revision": fixture.latest.RequestRevision,
+	}, `
+const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
+const wait = { key: "GET /change-updates" };
+const add = { key: "POST /build/target" };
+await control(origin, "hold", wait);
+await control(origin, "hold", add);
+const page = await openPage(origin, { link: input.link, search });
+const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the design did not offer agreement");
+await control(origin, "wait-held", wait);
+const before = page.sent("GET", "/workspace/overview").length;
+agree.focus();
+agree.click();
+await control(origin, "wait-held", add);
+await control(origin, "release", wait);
+await until(() => page.sent("GET", "/workspace/overview").slice(before).some(item => item.status === 200 &&
+  JSON.parse(item.answer).ready_agreements?.some(agreement => agreement.change_id === input.change)),
+  "no overview showed the saved agreement while Add was held");
+await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+expect(page.win.location.search === search && agree.isConnected && agree.textContent === "Adding to build…" &&
+  page.win.document.activeElement === agree && !page.text("main").includes("Open Work"),
+  "a saved-agreement refresh replaced the pending Add or dropped its focus");
+await control(origin, "release", add);
+await until(() => page.$('main[data-view="build"]'), "Build did not open after releasing Add");
+page.close();
+`)
+}
+
 // TestViewsPageKeepsManualNavigationWhenAddCompletes keeps the reader's visit
 // while a saved admission or a refusal is waiting to reach the page.
 func TestViewsPageKeepsManualNavigationWhenAddCompletes(t *testing.T) {
@@ -139,6 +176,10 @@ if (input.refused) {
   page.win.history.back();
   await until(() => page.$('main[data-view="walk"]') && page.text("main").includes("Retry build now"),
     "going Back lost the refusal received on another view");
+  const reason = page.text(".proposal-agreement [role=status] p:last-child");
+  expect(reason !== "" && reason !== "Your agreement is saved.", "going Back hid the reason for the refusal");
+  const duplicate = page.$$(".recovery-banner").some(element => element.textContent === reason);
+  expect(!duplicate, "going Back announced the same build refusal beside the Walk and above it");
 }
 page.close();
 `)
