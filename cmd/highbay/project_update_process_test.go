@@ -80,8 +80,9 @@ const (
 // It starts this test executable seven times: as the old server and, on
 // macOS, its private copy, as the installer's and the binding's version
 // checks, as the two setup commands and as the server the update becomes.
-// On macOS that takes about ten seconds on a laptop, mostly the system's
-// first-run check of each new copy of this large race-built executable.
+// That takes about seven seconds on a Linux CI runner and about ten on a
+// Mac laptop, where most of it is the system's first-run check of each new
+// copy of this large race-built executable.
 // Nothing cheaper observes which file a replaced process runs.
 func TestUpdateRunsTheReleaseItChecked(t *testing.T) {
 	if os.Getenv(releaseStage) == "old-server" {
