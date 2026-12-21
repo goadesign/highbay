@@ -215,6 +215,10 @@ func TestStudioDiagramDefaultStylesAndSemanticTags(t *testing.T) {
 	assert.False(t, *relByTag["Relationship"].Dashed)
 	require.NotNil(t, relByTag["Async"].Dashed)
 	assert.True(t, *relByTag["Async"].Dashed)
+	assert.Nil(t, relByTag["Relationship"].Width,
+		"synthetic Relationship style must leave label width to the Model viewer's default")
+	assert.Nil(t, relByTag["Async"].Width,
+		"synthetic Async style must leave label width to the Model viewer's default")
 
 	// Semantic tags are inferred without misclassifying a React SPA as a store.
 	systemByKey := map[string]*mdl.SoftwareSystem{}
