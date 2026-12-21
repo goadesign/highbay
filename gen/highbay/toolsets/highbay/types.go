@@ -822,10 +822,10 @@ type (
 		OpID *string
 		// Current operation state: none, running, succeeded, or failed.
 		State string
-		// System evaluation outcome when state is succeeded or failed: succeeded when
-		// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
-		// cross-layer diagnostics were reported in diagnostics, or failed when
-		// compilation failed.
+		// Draft evaluation outcome when state is succeeded or failed. The value is
+		// succeeded when the draft has no reported diagnostics,
+		// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+		// and failed when the refresh fails.
 		EvalOutcome *string
 		// Canonical SHA-256 digest of the draft snapshot read when this refresh
 		// started; present when state is running, succeeded, or failed.
@@ -834,9 +834,9 @@ type (
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
 		Stories []*StorySummary
-		// Structured system design evaluation diagnostics (missing service docs,
-		// unresolved Story keys, missing C4 relationships, or compile errors); empty
-		// when none exist.
+		// Draft evaluation findings such as unresolved Story keys or missing C4
+		// relationships. Agreement assesses required service specifications against
+		// the baseline for a saved revision.
 		Diagnostics []*StudioDesignDiagnostic
 		// Existing packages selected and locations reserved for new code, in service
 		// key order. Empty until the draft has resolved service locations.
@@ -1372,10 +1372,10 @@ type (
 		OpID *string
 		// Current operation state: none, running, succeeded, or failed.
 		State string
-		// System evaluation outcome when state is succeeded or failed: succeeded when
-		// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
-		// cross-layer diagnostics were reported in diagnostics, or failed when
-		// compilation failed.
+		// Draft evaluation outcome when state is succeeded or failed. The value is
+		// succeeded when the draft has no reported diagnostics,
+		// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+		// and failed when the refresh fails.
 		EvalOutcome *string
 		// Canonical SHA-256 digest of the draft snapshot read when this refresh
 		// started; present when state is running, succeeded, or failed.
@@ -1384,9 +1384,9 @@ type (
 		// when the design declares no Stories or when state is none, running, or
 		// failed).
 		Stories []*StorySummary
-		// Structured system design evaluation diagnostics (missing service docs,
-		// unresolved Story keys, missing C4 relationships, or compile errors); empty
-		// when none exist.
+		// Draft evaluation findings such as unresolved Story keys or missing C4
+		// relationships. Agreement assesses required service specifications against
+		// the baseline for a saved revision.
 		Diagnostics []*StudioDesignDiagnostic
 		// Existing packages selected and locations reserved for new code, in service
 		// key order. Empty until the draft has resolved service locations.

@@ -699,21 +699,59 @@ func isCompleteStudioDraft(sysEval *designeval.SystemEvaluation) bool {
 	if sysEval == nil {
 		return false
 	}
-	if sysEval.Outcome != designeval.OutcomeSucceeded && sysEval.Outcome != designeval.OutcomeSucceededWithDiagnostics {
+	return studioEvaluationReviewable(sysEval.Outcome, sysEval.Flows, sysEval.Diagnostics)
+}
+
+// studioEvaluationReviewable applies the Skeptic's design checks to the
+// diagnostics selected by its caller. Stored evaluation validation uses the
+// full list, and proposal readers use Agreement's current comparison.
+func studioEvaluationReviewable(
+	outcome string, flows []*genhighbay.StudioFlow, diagnostics []*genhighbay.StudioDesignDiagnostic,
+) bool {
+	if outcome != designeval.OutcomeSucceeded && outcome != designeval.OutcomeSucceededWithDiagnostics {
 		return false
 	}
-	if hasNonExemptStudioDiagnostics(sysEval) {
-		return false
-	}
-	if len(sysEval.Flows) == 0 {
-		return true
-	}
-	for _, flow := range sysEval.Flows {
-		if flow != nil && flow.Complete {
-			return true
+	if len(diagnostics) > 0 {
+		unfinishedFlows := uniqueUnfinishedFlowKeys(flows)
+		for _, diagnostic := range diagnostics {
+			if diagnostic != nil && !isExemptUnfinishedFlowDiagnostic(diagnostic, unfinishedFlows) {
+				return false
+			}
 		}
 	}
-	return false
+	if len(flows) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(flows, func(flow *genhighbay.StudioFlow) bool {
+		return flow != nil && flow.Complete
+	})
+}
+
+// reviewableForSkeptic honors the review scheduled for this exact revision.
+// Older complete designs can have an evaluation without a recorded pass.
+func (rev storedRevision) reviewableForSkeptic() bool {
+	return rev.skepticPass.DraftSeq != 0 || rev.evaluation.reviewable(rev.systemEval)
+}
+
+// applySkepticTransition records the review owed for the saved revision.
+// Decision validation and specification scope have already been applied.
+func applySkepticTransition(prior storedRevision, next *storedRevision, refreshed, reviewable bool) {
+	basisChanged := prior.card != nil && next.card != nil &&
+		!slices.Equal(changeRevisions(prior.card.BasedOn), changeRevisions(next.card.BasedOn))
+	switch {
+	case !reviewable:
+		next.skepticStatus = skepticStatusDidNotRun
+	case prior.skepticStatus == "" || !prior.reviewableForSkeptic() ||
+		refreshed && (basisChanged || skepticTriggerChanged(prior.systemEval, next.systemEval) ||
+			((prior.designCommit != next.designCommit || !maps.Equal(prior.designDeps, next.designDeps)) &&
+				slices.ContainsFunc(next.skepticFindings, openDefect))):
+		next.skepticStatus = skepticStatusPending
+		next.skepticPass = savedSkepticPass{DraftSeq: next.draftSeq}
+	default:
+		next.skepticStatus = prior.skepticStatus
+		next.skepticPass = prior.skepticPass
+	}
+	next.card.SkepticStatus = new(next.skepticStatus)
 }
 
 // skepticReviewedStatus returns "same_model_family" when guide and skeptic use
@@ -784,7 +822,7 @@ func (c *ControlPlane) triggerSkepticIfReady(ctx context.Context, owner, changeI
 		return nil, false
 	}
 	latest := record.latest()
-	if latest.skepticStatus != skepticStatusPending || !isCompleteStudioDraft(latest.systemEval) {
+	if latest.skepticStatus != skepticStatusPending || !latest.reviewableForSkeptic() {
 		return nil, false
 	}
 	targetRev := latest.card.RequestRevision

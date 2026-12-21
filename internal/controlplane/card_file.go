@@ -59,7 +59,10 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		return storedChangeCard{}, fmt.Errorf("change card %q: %w", label, err)
 	}
 	currentEvaluation := evaluationBinding{ref: f.Evaluation}
-	if (f.SystemEval != nil || f.Evaluation != nil) && !currentEvaluation.reviewable(f.SystemEval) {
+	// A recorded review pass was admitted against the proposal's scope.
+	// Older records without a pass use the saved evaluation's eligibility.
+	if (f.SystemEval != nil || f.Evaluation != nil) &&
+		f.SkepticPass.DraftSeq == 0 && !currentEvaluation.reviewable(f.SystemEval) {
 		if f.SkepticStatus == skepticStatusPending || f.SkepticStatus == skepticStatusRunning {
 			f.SkepticStatus = skepticStatusDidNotRun
 		}
@@ -141,7 +144,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		return storedChangeCard{}, fmt.Errorf("proposed revision of change card %q: %w", label, err)
 	}
 	proposedEvaluation := evaluationBinding{ref: f.Proposed.Evaluation}
-	if (f.Proposed.SystemEval != nil || f.Proposed.Evaluation != nil) &&
+	if (f.Proposed.SystemEval != nil || f.Proposed.Evaluation != nil) && f.Proposed.SkepticPass.DraftSeq == 0 &&
 		!proposedEvaluation.reviewable(f.Proposed.SystemEval) {
 		if f.Proposed.SkepticStatus == skepticStatusPending || f.Proposed.SkepticStatus == skepticStatusRunning {
 			f.Proposed.SkepticStatus = skepticStatusDidNotRun

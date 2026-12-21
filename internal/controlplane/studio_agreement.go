@@ -62,8 +62,11 @@ type studioBaseline struct {
 	binding      evaluationBinding
 	workflow     *evaluationWorkflow
 	designCommit string
-	// migrationServices own checked source issues this agreement must repair.
-	migrationServices []string
+	// migration holds the saved specification requirements for this migration.
+	migration studioMigrationScope
+	// migrationAtStartingCommit allows looking up repair authority when this
+	// comparison uses the original project commit chosen for the migration.
+	migrationAtStartingCommit bool
 	// recoversDroppedAgreement allows the same agreement to keep its identity
 	// after a fresh evaluation against the project following a drop.
 	recoversDroppedAgreement bool
@@ -106,7 +109,7 @@ func validateStudioAgreementGate(
 	}
 
 	defaultStatus := skepticStatusDidNotRun
-	if base.evaluation.reviewable(base.systemEval) {
+	if base.reviewableForSkeptic() {
 		defaultStatus = skepticStatusPending
 	}
 	status := cmp.Or(base.skepticStatus, defaultStatus)
@@ -118,10 +121,7 @@ func validateStudioAgreementGate(
 	}
 
 	refreshState, allDiagnostics := effectiveWorkflowRefreshState(workflow, base.designCommit != "", opState, opDiag)
-	affected := affectedAgreementServices(
-		baseline.state, workflow.Services.Keys(), workflow.Services.NewServiceCode, serviceChanges,
-	)
-	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, uniqueUnfinishedFlowKeys(workflow.Flows))
+	allDiagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, allDiagnostics)
 	readiness := computeAgreementFromWorkflow(
 		base, workflow, decisions, baseline.workflow, serviceChanges, refreshState, allDiagnostics, status, nil,
 	)
@@ -391,21 +391,6 @@ func isExemptUnfinishedFlowDiagnostic(
 		return false
 	}
 	return d.FlowKey != nil && unfinishedFlows[*d.FlowKey]
-}
-
-// hasNonExemptStudioDiagnostics reports whether sysEval carries any diagnostic
-// other than unfinished-flow unresolved_key or missing_c4_edge notes.
-func hasNonExemptStudioDiagnostics(sysEval *designeval.SystemEvaluation) bool {
-	if sysEval == nil || len(sysEval.Diagnostics) == 0 {
-		return false
-	}
-	unfinishedFlows := uniqueUnfinishedFlowKeys(sysEval.Flows)
-	for _, d := range sysEval.Diagnostics {
-		if d != nil && !isExemptUnfinishedFlowDiagnostic(d, unfinishedFlows) {
-			return true
-		}
-	}
-	return false
 }
 
 // isDecisionResolvedForAgreement reports whether ans satisfies Agreement:
@@ -720,6 +705,10 @@ func (c *ControlPlane) studioComparisonBaseline(
 	targetRev storedRevision,
 	adopting bool,
 ) (studioBaseline, error) {
+	migration, err := c.migrationSpecificationScope(targetRev)
+	if err != nil {
+		return studioBaseline{}, err
+	}
 	if adopting && record.evaluation.hasEvaluation(record.systemEval) {
 		// Recovery compares an unchanged agreed design with the commit the new
 		// draft came from. Without a usable baseline, it still compares against
@@ -746,10 +735,10 @@ func (c *ControlPlane) studioComparisonBaseline(
 						return studioBaseline{}, err
 					}
 					if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
-						baseline, err := c.projectComparisonBaseline(ctx, targetRev, targetRev.baselineEval, targetRev.baselineEvaluation, workflow,
-							targetRev.baselineDesignCommit, targetRev.baselineCommit)
+						baseline := projectComparisonBaseline(targetRev.baselineEval, targetRev.baselineEvaluation, workflow,
+							targetRev.baselineDesignCommit, targetRev.baselineCommit, migration)
 						baseline.recoversDroppedAgreement = true
-						return baseline, err
+						return baseline, nil
 					}
 				}
 			}
@@ -761,7 +750,7 @@ func (c *ControlPlane) studioComparisonBaseline(
 		return studioBaseline{
 			state:        baselineStateOf(workflow, record.designCommit),
 			comparedWith: "confirmed_revision", evaluation: record.systemEval, binding: record.evaluation,
-			workflow: workflow, designCommit: record.designCommit,
+			workflow: workflow, designCommit: record.designCommit, migration: migration,
 		}, nil
 	}
 
@@ -787,27 +776,27 @@ func (c *ControlPlane) studioComparisonBaseline(
 			commit = record.madeFrom.projectCommit()
 		}
 	}
-	return c.projectComparisonBaseline(ctx, targetRev, eval, binding, workflow, src, commit)
+	return projectComparisonBaseline(eval, binding, workflow, src, commit, migration), nil
 }
 
-// projectComparisonBaseline includes repairs only on the migration card for
-// the original checked project. The caller holds the card lock.
-func (c *ControlPlane) projectComparisonBaseline(
-	ctx context.Context, revision storedRevision, eval *designeval.SystemEvaluation,
-	binding evaluationBinding, workflow *evaluationWorkflow, src, commit string,
-) (studioBaseline, error) {
+// projectComparisonBaseline records whether the comparison starts at the
+// migration's original commit. The live checkout is checked before granting
+// work for the migration.
+func projectComparisonBaseline(
+	eval *designeval.SystemEvaluation, binding evaluationBinding, workflow *evaluationWorkflow,
+	src, commit string, migration studioMigrationScope,
+) studioBaseline {
 	// Compare services even before the first finished Flow. The walkthrough
 	// only shows changes once a complete baseline Flow exists.
 	baseline := studioBaseline{
 		state: baselineStateOf(workflow, src), comparedWith: "none", evaluation: eval,
-		binding: binding, workflow: workflow, designCommit: src,
+		binding: binding, workflow: workflow, designCommit: src, migration: migration,
+		migrationAtStartingCommit: migration.binding != nil && string(migration.binding.Target.Commit) == commit,
 	}
 	if workflowHasCompleteFlow(workflow) && commitIDPattern.MatchString(commit) {
 		baseline.comparedWith, baseline.projectCommit = "base_commit", commit
 	}
-	var err error
-	baseline.migrationServices, err = c.agreementMigrationServices(ctx, revision, commit)
-	return baseline, err
+	return baseline
 }
 
 // studioAgreementBaseline selects the design to compare against for Agreement.
@@ -829,6 +818,31 @@ func (c *ControlPlane) studioAgreementBaseline(
 func (c *ControlPlane) agreementServiceChanges(
 	ctx context.Context, baseline studioBaseline, proposal storedRevision, workflow *evaluationWorkflow,
 ) ([]designeval.ServiceChange, error) {
+	changes, err := c.authoredAgreementServiceChanges(ctx, baseline, proposal, workflow)
+	if err != nil || workflow == nil || baseline.state != baselineEvaluated || !baseline.migrationAtStartingCommit {
+		return changes, err
+	}
+	allowed, err := baseline.migration.permitsAgreementRepairs(ctx)
+	if err != nil || !allowed {
+		return changes, err
+	}
+	for _, service := range baseline.migration.services {
+		// A contract change still needs fresh evidence even when its service
+		// is also repairing an import.
+		if !slices.ContainsFunc(changes, func(change designeval.ServiceChange) bool {
+			return change.ServiceKey == service
+		}) {
+			changes = append(changes, designeval.ServiceChange{ServiceKey: service, CanReuseFlow: true})
+		}
+	}
+	return changes, nil
+}
+
+// authoredAgreementServiceChanges compares the saved design inputs. It needs
+// no live checkout authority because it grants no work for import repairs.
+func (c *ControlPlane) authoredAgreementServiceChanges(
+	ctx context.Context, baseline studioBaseline, proposal storedRevision, workflow *evaluationWorkflow,
+) ([]designeval.ServiceChange, error) {
 	if workflow == nil || baseline.state == baselineNone {
 		return nil, nil
 	}
@@ -839,17 +853,7 @@ func (c *ControlPlane) agreementServiceChanges(
 	if baseline.state == baselineAuthored {
 		return designeval.AuthoredServiceChanges(workflow.Services.Keys(), paths), nil
 	}
-	changes := designeval.CompareServiceInputs(baseline.workflow.Services, workflow.Services, paths)
-	for _, service := range baseline.migrationServices {
-		// A contract change still needs fresh evidence even when its service
-		// is also repairing an import.
-		if !slices.ContainsFunc(changes, func(change designeval.ServiceChange) bool {
-			return change.ServiceKey == service
-		}) {
-			changes = append(changes, designeval.ServiceChange{ServiceKey: service, CanReuseFlow: true})
-		}
-	}
-	return changes, nil
+	return designeval.CompareServiceInputs(baseline.workflow.Services, workflow.Services, paths), nil
 }
 
 // evaluateProjectCommitBaseline evaluates the committed 4-layer system design

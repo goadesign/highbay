@@ -103,7 +103,9 @@ design when you agree to it.
 | Saved decisions | Resolve open choices on finished flows. If a revision no longer offers an accepted choice, choose again. Review any proposal to remove a saved decision. |
 | Independent review | You can waive a pending or running Skeptic review. A reported defect still requires a fix and a passed recheck. |
 
-Unfinished flows may still have unresolved references and missing relationships.
+For a repository migration, also document each service that owns a repair
+in the saved import review. Unfinished flows may still have unresolved
+references and missing relationships.
 See [agreement checks](REFERENCE.md#agreement-gate).
 
 ## Building a service
