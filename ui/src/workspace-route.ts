@@ -755,7 +755,7 @@ export async function readSelectedChange(
   options: {
     draftScope: string;
     editingProposal: () => boolean;
-    returningToDocument?: () => boolean;
+    returningToDesignReading?: (walk?: string) => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
 ): Promise<
@@ -814,10 +814,13 @@ export async function readSelectedChange(
   }
   const published = savedProposal ?? card;
   const changed = opened !== undefined && opened.revision !== published.request_revision;
-  // A reference keeps its original revision if a newer proposal arrives while
-  // it is open. Before that happens it is part of the ordinary proposal.
+  // Keep the original revision when a newer proposal arrives while the reader
+  // is inspecting a reference or returning to the Walk that opened it.
   const openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== undefined;
-  const pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDocument?.() === true);
+  const walkReading = opened?.walk === undefined ? undefined : workspaceURL({
+    kind: "change", id: current.id, proposal: { revision: opened.revision, walk: opened.walk },
+  });
+  const pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === true);
   const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal();
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;

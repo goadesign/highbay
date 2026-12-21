@@ -45052,8 +45052,8 @@ if (!scroll.every((value) => typeof value == "number")) return;
 let position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
 "file" in place && typeof place.file == "string" ? returning = { ...position, file: place.file } : "proposal" in place && typeof place.proposal == "string" && (returning = { ...position, proposal: place.proposal });
 }
-function isReturningToDocument() {
-return returning?.file !== void 0;
+function isReturningToDesignReading(walk) {
+return returning?.file !== void 0 || walk !== void 0 && returning?.proposal === walk;
 }
 function returningProposalLink(proposal) {
 return returning?.proposal === proposal ? returning.href : void 0;
@@ -119429,7 +119429,11 @@ return { kind: "ok", selected: { brief: briefRead.result, card }, subjectError: 
 let pendingVerdict = verdictAt(current, card, latest.waiting);
 if (pendingVerdict !== void 0)
 return { kind: "verdict", changeID: pendingVerdict.change_id, runID: pendingVerdict.run_id };
-let published = savedProposal ?? card, changed = opened !== void 0 && opened.revision !== published.request_revision, openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== void 0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDocument?.() === !0), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+let published = savedProposal ?? card, changed = opened !== void 0 && opened.revision !== published.request_revision, openedReference = opened?.design?.kind === "document" && opened.design.repositoryCommit !== void 0, walkReading = opened?.walk === void 0 ? void 0 : workspaceURL({
+kind: "change",
+id: current.id,
+proposal: { revision: opened.revision, walk: opened.walk }
+}), pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
 if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
@@ -134913,7 +134917,7 @@ if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit
 let read = await readSelectedChange(current, latest, selected, controller.signal, request, {
 draftScope,
 editingProposal: () => editingProposal(current),
-returningToDocument: isReturningToDocument,
+returningToDesignReading: isReturningToDesignReading,
 observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items)
 });
 if (read.kind === "aborted" || read.kind === "outdated") return !1;

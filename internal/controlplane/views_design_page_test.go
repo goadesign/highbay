@@ -17,8 +17,8 @@ import (
 )
 
 // TestViewsPageWalksEvaluatedPaths drives the saved case, parallel group, and
-// alternate branch through the real proposal and snapshot handlers. It sends
-// a correction on the selected branch while a newer proposal is still unseen.
+// alternate branch through the real proposal and snapshot handlers. It keeps
+// the original branch when a revision arrives during reading or correction.
 func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -120,7 +120,10 @@ await until(() => page.win.document.activeElement?.textContent.trim() === "Syste
 expect(page.win.location.search === search && scrollRoot.scrollTop === 185,
   "Back did not restore the branch address and reading position");
 const storage = page.win.localStorage;
-page.close();
+const returnLink = page.$$("main a[data-proposal-link]").find(link => link.textContent.trim() === "Design doc");
+scrollRoot.scrollTop = 238;
+returnLink.click();
+await until(() => page.$('main[data-view="inspect"][data-section="document"]'), "the Walk Design doc did not open");
 const updates = "GET /change-updates";
 await control(origin, "hold", { key: updates });
 const reopened = await openPage(origin, { search, storage });
@@ -151,6 +154,17 @@ expect(reference.get("revision") === input.revision && reference.get("version") 
 await control(origin, "release", { key: updates });
 const savedAddress = new reopened.win.URLSearchParams(search);
 savedAddress.set("version", "saved");
+page.win.history.back();
+await until(() => page.win.document.activeElement?.textContent.trim() === "Design doc",
+  "Back after a revision did not restore the original Walk link");
+const returnedAddress = new page.win.URLSearchParams(page.win.location.search);
+returnedAddress.sort();
+savedAddress.sort();
+expect(returnedAddress.toString() === savedAddress.toString(), "Back did not pin the earlier branch address");
+expect(scrollRoot.scrollTop === 238, "Back did not restore the earlier branch scroll");
+expect(page.text("main").includes("Ask for another approval") && page.text("main").includes("Go to latest") &&
+  !page.$("main [data-primary-action]"), "Back did not reopen the read-only earlier Walk");
+page.close();
 const earlier = await openPage(origin, { search: "?" + savedAddress, storage });
 await until(() => earlier.text("main").includes("Ask for another approval"), "the earlier link did not keep its branch");
 expect(earlier.text("main").includes("Go to latest") && !earlier.$("main [data-primary-action]"),
@@ -160,6 +174,12 @@ expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === 
   "System boundary on an earlier Walk must keep the saved revision");
 earlier.close();
 reopened.close();
+const live = await openPage(origin, { search, storage });
+await until(() => live.text("main").includes("Review the current deployment"), "ordinary Walk navigation did not follow the latest proposal");
+const liveAddress = new live.win.URLSearchParams(live.win.location.search);
+expect(liveAddress.get("revision") !== input.revision && !liveAddress.has("version"),
+  "a live Walk link was incorrectly pinned to the earlier proposal");
+live.close();
 `)
 }
 
