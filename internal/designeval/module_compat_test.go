@@ -59,6 +59,13 @@ func TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL(t *testing.T)
 	sysEval, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests})
 	require.NoError(t, err)
 	assert.Contains(t, sysEval.Declarations, "Service:orders/Method:get_order")
+	assert.NotEmpty(t, sysEval.DesignDeps)
+	authored["design/design.go"] += "\nfunc init() { panic(\"dependency resolution ran the design\") }\n"
+	deps, err := testEvaluator.ResolveSystemDesignDependencies(
+		t.Context(), SystemSnapshot{Authored: authored, Manifests: manifests},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, sysEval.DesignDeps, deps)
 	blocks, err := testEvaluator.InspectModuleFloors(t.Context(), manifests, nil)
 	require.NoError(t, err)
 	assert.Empty(t, blocks)
@@ -80,10 +87,11 @@ func init() {
 
 var _ = API("orders", func() {})
 `)
-	_, err = testEvaluator.EvaluateSystem(
-		t.Context(),
-		SystemSnapshot{Authored: map[string]string{"design/design.go": oldSnap["design/design.go"]}, Manifests: map[string]string{"go.mod": oldSnap["go.mod"], "go.sum": oldSnap["go.sum"]}},
-	)
+	old := SystemSnapshot{
+		Authored:  map[string]string{"design/design.go": oldSnap["design/design.go"]},
+		Manifests: map[string]string{"go.mod": oldSnap["go.mod"], "go.sum": oldSnap["go.sum"]},
+	}
+	_, err = testEvaluator.EvaluateSystem(t.Context(), old)
 	require.Error(t, err)
 	assert.Contains(t, ModuleFloorBlocks(err), ModuleFloorBlock{
 		Module: harnessGoaModule, ResolvedVersion: preCompleteSourcesGoa, UpdateVersion: updateVersion,
@@ -96,6 +104,9 @@ var _ = API("orders", func() {})
 	diag := GenerationDiagnostic(err)
 	assert.Contains(t, diag, "GOWORK=off go get goa.design/goa/v3@"+updateVersion)
 	assert.NotContains(t, diag, minimumGoaVersion)
+	_, resolveErr := testEvaluator.ResolveSystemDesignDependencies(t.Context(), old)
+	require.Error(t, resolveErr)
+	assert.Equal(t, ModuleFloorBlocks(err), ModuleFloorBlocks(resolveErr))
 
 	// The archive selected by a replace sets the effective floor even when
 	// the declared require version already meets Highbay's minimum.
