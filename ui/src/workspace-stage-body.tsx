@@ -722,7 +722,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
-    const recovery = designBuildRecovery(workspace, {
+    const recovery = address.proposal?.saved === true ? undefined : designBuildRecovery(workspace, {
       change_id: changeID, request_revision: requestRevision,
     }, buildAdmission);
     const retry = recovery?.retry;

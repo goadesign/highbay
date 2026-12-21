@@ -304,7 +304,7 @@ export function ProposalView({
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   const readyToWalk = walkFlows.length > 0 &&
-    (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || agreement.admission !== undefined);
+    (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
