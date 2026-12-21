@@ -106,7 +106,7 @@ export type ProposalArrival = {
   changeID: string;
   revision: string;
   from?: DOMRect;
-} & ({ kind: "deferred" | "agreed" } | { kind: "discarded"; title: string; buildStartedAt: string } |
+} & ({ kind: "deferred" | "agreed" | "review" } | { kind: "discarded"; title: string; buildStartedAt: string } |
   { kind: "agreement-comparison"; agreedRevision: string });
 
 // completedProposalArrival names a saved deferral or the discard receipt for this Build visit.

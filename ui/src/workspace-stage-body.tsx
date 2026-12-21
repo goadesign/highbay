@@ -750,8 +750,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ?? placement.service_key,
       })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
-      prominent: target !== undefined || walk?.kind === "scope" ||
-        (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
       disabled: proposalDisabled || waitingForProposals,
       pending: proposalPending,
       blocker: currentDesign && updateBlocker !== undefined
@@ -876,7 +874,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
         walkFlows={walkFlows}
-        onWalk={(walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } }, selected)}
+        walkAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, walk: walkPos } })}
         designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: designPos } })}
         overviewAddress={next}
         onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}

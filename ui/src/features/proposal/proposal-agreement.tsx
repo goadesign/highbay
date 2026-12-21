@@ -8,7 +8,6 @@ import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
   state: StudioAgreementReadiness["state"] | undefined;
-  prominent: boolean;
   disabled: boolean;
   pending?: boolean;
   blocker?: { message: string; onOpenChecks?: () => void };
@@ -42,7 +41,7 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 }
 
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
-export function ProposalAgreement(props: ProposalAgreementProps) {
+export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
     state, prominent, disabled, pending = false, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingForProposals,
     holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
@@ -133,6 +132,10 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
 
   return <div className="proposal-agreement">
     {earlyOpen ? null : coverageNote}
+    {reassurance === undefined || (!ready && !reviewing) ? null : (
+      <p className="proposal-agreement-note">{reassurance}</p>
+    )}
+    {ready || reviewing ? earlier : null}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
@@ -145,15 +148,11 @@ export function ProposalAgreement(props: ProposalAgreementProps) {
         </div>
       ) : null}
     </div>}
-    {reassurance === undefined || (!ready && !reviewing) ? null : (
-      <p className="proposal-agreement-note">{reassurance}</p>
-    )}
-    {ready ? launchChoices : null}
-    {ready || reviewing ? earlier : null}
     {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">
       {alternateAgreement}
       {moreActions}
     </div>}
+    {ready ? launchChoices : null}
     {newServiceCode.length === 0 ? null : (
       <Ledger label="New service code">
         {newServiceCode.map((placement) => (

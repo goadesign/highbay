@@ -1,6 +1,6 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
@@ -10,7 +10,7 @@ import { saveStoredValue } from "../../browser-storage";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designCheckLines, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
-import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
   ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
@@ -68,7 +68,7 @@ interface ProposalViewProps {
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;
   walkFlows: StudioFlow[];
-  onWalk: (position: WalkPosition) => void;
+  walkAddress: (position: WalkPosition) => WorkspaceAddress;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   // overviewAddress opens this proposal itself, on the version the view shows.
   overviewAddress: WorkspaceAddress;
@@ -197,7 +197,7 @@ export function ProposalView({
   draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, walkFlows, onWalk, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
+  agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -459,8 +459,16 @@ export function ProposalView({
   const activeDraftKey = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
     ? undefined : proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, activeQuestionKey, editingUpdate);
   const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
+  const deferNoteID = useId();
   const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
-    : onDefer === undefined ? undefined : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>;
+    : onDefer === undefined ? undefined : (
+      <div className="proposal-defer">
+        <Button variant="ghost" disabled={disabled} aria-describedby={deferNoteID} onClick={onDefer}>Not now</Button>
+        <p id={deferNoteID} className="proposal-agreement-note">
+          {replacingBuild ? "This update stays in Build and leaves Needs you." : "This proposal stays in Work and leaves Needs you."}
+        </p>
+      </div>
+    );
   const questionCard = showInlineStepper && activeQuestionKey !== undefined ? (
     <DecisionStepper
       questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
@@ -688,50 +696,53 @@ export function ProposalView({
     );
   }
 
-  const walkLeads = canAgree && readyToWalk && !agreement.prominent;
   const agreementReassurance = !canAgree
     ? undefined
     : replacingBuild
       ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again."
       : "The build uses this proposal and its design doc. Nothing is deployed.";
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
-    {(missingCarry) => <ProposalAgreement {...agreement}
+    {(missingCarry) => <ProposalAgreement {...agreement} prominent
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
         : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
         : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
-        <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
+        <WorkspaceLink address={walkAddress(startFlow(walkFlows[0]))} onNavigate={onNavigate} variant="accent" proposalLink>
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
-        </Button>
+          <Icon name="arrow" />
+        </WorkspaceLink>
       )}
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
         {questionCard === null ? reviewLater : null}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
       </>} />}
   </ProposalCarriedAnswers>;
+  const decision = <>
+    {revision.revision_note === undefined ? null : <p className="proposal-revision-note">{revision.revision_note}</p>}
+    {agreementBlock}
+  </>;
+  const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
-  // The submitted-request link stands in the title row only on the ready
-  // walk, whose resting secondary is the diagram; in progress the request
-  // already rests as a card in the rail column, so the link would open a
-  // pane onto itself.
+  // Show the submitted request among the reading tools when the diagram
+  // occupies the other pane. In-progress views already show it in the rail.
   const walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
   const studioHeader = (
     <DesignStudioHeader
       title={revision.summary}
+      proposalArrival={`review:${readingKey}`}
       activeTab="overview"
       showChanges={hasDesignComparison(snapshot)}
       overviewAddress={overviewAddress}
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      titleAction={walkHeader ? submittedRequest : undefined}
-      actions={architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
+      actions={!walkHeader && architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
         <div className="proposal-header-tools">
           {architectSummary}
-          {reviewAction === undefined && designUpdatesAction === undefined ? null : (
-            <div className="workspace-actions">{reviewAction}{designUpdatesAction}</div>
+          {!walkHeader && reviewAction === undefined && designUpdatesAction === undefined ? null : (
+            <div className="workspace-actions">{walkHeader ? submittedRequest : null}{reviewAction}{designUpdatesAction}</div>
           )}
         </div>
       )}
@@ -740,14 +751,16 @@ export function ProposalView({
 
   if (readyToWalk && savedReceipt === null && stagedQuestion === undefined) {
     return (
-      <WorkspaceStage layout="overview" view="proposal" readyWalk>
+      <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
         {studioHeader}
         <ProposalPreview
+          decision={decision}
           snapshot={snapshot}
           flows={walkFlows}
           questionsToAnswer={questionsToAnswer}
           disabled={disabled}
-          onWalk={onWalk}
+          walkAddress={walkAddress}
+          readingKey={readingKey}
           designAddress={designAddress}
           onNavigate={onNavigate}
           qualifiers={qualifiers}
@@ -756,7 +769,6 @@ export function ProposalView({
           renderCorrectionBox={renderCorrectionBox}
           metadata={metadataItems}
           boundary={boundary}
-          actions={agreementBlock}
           architectWork={architectWork}
           detailPane={detail === undefined && !reviewOpen ? undefined : detailPane("the diagram")}
         />
@@ -766,8 +778,10 @@ export function ProposalView({
   }
 
   const questionRail = showInlineStepper || savedReceipt !== null;
+  // A question or a submitted answer keeps its details in place as the Architect works.
+  const agreementLeads = !questionRail && stagedQuestion === undefined;
   return (
-    <WorkspaceStage layout="overview" view="proposal" readyWalk={false}>
+    <WorkspaceStage layout="overview" view="proposal" readyWalk={false} proposalReadingKey={readingKey}>
       {studioHeader}
       <div className="proposal-split-body">
         <StageLead>
@@ -803,6 +817,7 @@ export function ProposalView({
               </p>
             </section>
           ) : null}
+          {agreementLeads ? decision : null}
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}
@@ -855,7 +870,7 @@ export function ProposalView({
               <div className="surface-card">{boundary}</div>
             </section>
           )}
-          {receiptNotice === undefined ? agreementBlock : questionCard === null ? receiptNotice : null}
+          {receiptNotice === undefined ? agreementLeads ? null : agreementBlock : questionCard === null ? receiptNotice : null}
           {questionRail ? null : architectWork}
         </StageLead>
         {detail !== undefined || reviewOpen ? (
