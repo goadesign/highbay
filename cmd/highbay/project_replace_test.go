@@ -60,8 +60,8 @@ func TestReplaceRunningBuild(t *testing.T) {
 		{name: "the installed path holds another build", refusal: "installed_differs",
 			wantErr: "This build wasn't started: it doesn't match the copy at the project server's original location. " +
 				"The project is still running. " + switchBuildStep},
-		{name: "work is running", refusal: "verification",
-			wantErr: "Highbay cannot restart while verification is running. Run this same command again when it finishes"},
+		{name: "work is running", refusal: "check",
+			wantErr: "Highbay cannot restart while a check or repair is running. Run this same command again when it finishes"},
 		{name: "another replacement is under way", refusal: "in_progress",
 			wantErr: "Highbay is already updating the project server or switching its build. Run this same command again when it finishes"},
 		{name: "the same process answers on its previous build", end: revertedInPlace, wantErr: errReplacementReverted.Error()},
