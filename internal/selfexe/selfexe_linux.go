@@ -4,27 +4,30 @@ package selfexe
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"sync"
+
+	"golang.org/x/sys/unix"
 )
 
 type (
-	// Image is a highbay executable bound as the open file a caller opened.
-	// Every process the Image starts runs that file through /proc/self/fd,
-	// so the kernel runs its bytes whatever the installed path holds by
-	// then, even after the file was renamed or unlinked.
+	// Image holds a private, read-only snapshot of an installed executable.
+	// Its file allows commands to run the same bytes they checked, even
+	// when a later install rewrites the original file in place.
 	Image struct {
 		// installed is the path the executable was installed at, which the
 		// processes the Image starts learn from installedVariable.
 		installed string
-		// file is the executable, opened close-on-exec: a process the Image
-		// starts reaches it through /proc/self/fd until its exec opens it,
-		// and inherits no descriptor of it.
+		// file is an unlinked regular file opened read-only and close-on-exec.
+		// A child reaches it through /proc/self/fd until exec opens it.
 		file *os.File
 	}
 )
@@ -95,9 +98,9 @@ func Pin(string, []string, []string, func(string, []string, []string) error) err
 
 // Adopt reads the installed path an Image recorded for this process, when an
 // Image started it, and removes the variable, so no program this process
-// starts sees it. It refuses a path that is not absolute. It reports false:
-// on Linux no process runs from a private copy. It runs once, at process
-// start, before the process starts any goroutine that uses this package.
+// starts sees it. It refuses a path that is not absolute. It reports false
+// because the kernel holds the running file and no copy lock was inherited.
+// It runs at process start before any goroutine uses this package.
 func Adopt() (bool, error) {
 	installed, declared := os.LookupEnv(installedVariable)
 	if !declared {
@@ -115,18 +118,28 @@ func Adopt() (bool, error) {
 	return false, nil
 }
 
-// Pass leaves cmd unchanged on Linux, where no copy needs holding.
+// Pass leaves cmd unchanged on Linux, where the kernel holds the running file.
 func Pass(*exec.Cmd) {}
 
-// Release returns nil on Linux, where no process holds a copy.
+// Release returns nil on Linux, where the process has no copy lock to release.
 func Release() error { return nil }
 
-// Bind binds file, an executable a caller opened, as the build every process
-// the returned Image starts runs, and installed as the path that build was
-// installed at. It takes file over: Close closes it. The copies folder, its
-// first argument, serves only macOS.
-func Bind(_, installed string, file *os.File) (*Image, error) {
-	return &Image{installed: installed, file: file}, nil
+// Bind closes file after copying its bytes into a private executable in dir.
+// It refuses a source that lacks execute access or would run with file-granted
+// privileges, and a copy that lacks execute access. The caller verifies and
+// runs the resulting Image and closes it when no more commands need it.
+func Bind(dir, installed string, file *os.File) (*Image, error) {
+	snapshot, err := snapshotExecutable(dir, file)
+	if closeErr := file.Close(); closeErr != nil {
+		if snapshot != nil {
+			closeErr = errors.Join(closeErr, snapshot.Close())
+		}
+		return nil, errors.Join(err, fmt.Errorf("close the installed highbay: %w", closeErr))
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &Image{installed: installed, file: snapshot}, nil
 }
 
 // Command returns a command that runs args with the Image's file, in env,
@@ -164,5 +177,118 @@ func (i *Image) Close() error {
 
 // program names the Image's file through this process's descriptor.
 func (i *Image) program() string {
-	return "/proc/self/fd/" + strconv.FormatUint(uint64(i.file.Fd()), 10)
+	return descriptorPath(i.file)
+}
+
+// snapshotExecutable checks the source and copies exactly its observed size.
+// It leaves both source ownership and installed-path tracking to Bind.
+func snapshotExecutable(dir string, file *os.File) (*os.File, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("read the installed highbay: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("the installed highbay must be a regular file")
+	}
+	if info.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 {
+		return nil, &ExecuteAccessError{
+			cause: fmt.Errorf("%w: the installed highbay has set-user-ID or set-group-ID permissions", ErrExecuteDenied),
+		}
+	}
+	_, err = unix.Fgetxattr(int(file.Fd()), "security.capability", nil)
+	switch {
+	case err == nil:
+		return nil, &ExecuteAccessError{
+			cause: fmt.Errorf("%w: the installed highbay has file capabilities", ErrExecuteDenied),
+		}
+	case !errors.Is(err, unix.ENODATA) && !errors.Is(err, unix.ENOTSUP):
+		return nil, &ExecuteAccessError{
+			cause: fmt.Errorf("%w: check file capabilities on the installed highbay: %w", ErrExecuteCheckUnavailable, err),
+		}
+	}
+	if err := checkLinuxExecute(file, false); err != nil {
+		return nil, err
+	}
+
+	root, err := openCopies(dir)
+	if err != nil {
+		return nil, err
+	}
+	snapshot, err := copyLinuxExecutable(root, file, info.Size())
+	if closeErr := root.Close(); closeErr != nil {
+		if snapshot != nil {
+			closeErr = errors.Join(closeErr, snapshot.Close())
+		}
+		return nil, errors.Join(err, fmt.Errorf("close the executable copies folder: %w", closeErr))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := checkLinuxExecute(snapshot, true); err != nil {
+		return nil, errors.Join(err, snapshot.Close())
+	}
+	return snapshot, nil
+}
+
+// copyLinuxExecutable unlinks the private file before copying and closes its
+// only writer before returning the descriptor that verification and exec use.
+func copyLinuxExecutable(root *os.Root, file *os.File, size int64) (snapshot *os.File, err error) {
+	name := "snapshot-" + rand.Text()
+	writer, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("create a private highbay copy: %w", err)
+	}
+	defer func() {
+		if closeErr := writer.Close(); closeErr != nil {
+			if snapshot != nil {
+				closeErr = errors.Join(closeErr, snapshot.Close())
+				snapshot = nil
+			}
+			err = errors.Join(err, fmt.Errorf("close the writable highbay copy: %w", closeErr))
+		}
+	}()
+	if err := root.Remove(name); err != nil {
+		return nil, fmt.Errorf("unlink the private highbay copy: %w", err)
+	}
+	copied, err := io.Copy(writer, io.NewSectionReader(file, 0, size))
+	if err != nil {
+		return nil, fmt.Errorf("copy the installed highbay: %w", err)
+	}
+	if copied != size {
+		return nil, fmt.Errorf("copy the installed highbay: %w", io.ErrUnexpectedEOF)
+	}
+	if err := writer.Chmod(0o500); err != nil {
+		return nil, fmt.Errorf("make the highbay copy executable: %w", err)
+	}
+	snapshot, err = os.Open(descriptorPath(writer))
+	if err != nil {
+		return nil, fmt.Errorf("open the highbay copy read-only: %w", err)
+	}
+	return snapshot, nil
+}
+
+// checkLinuxExecute asks the kernel about an open file and its mount using
+// the current effective credentials. When checking the copy, sourceAllowed
+// records that the installed executable already passed the same check.
+func checkLinuxExecute(file *os.File, sourceAllowed bool) error {
+	// The x/sys Faccessat fallback only checks mode bits when the syscall
+	// cannot run, so ask for the kernel's operation directly.
+	err := unix.Faccessat2(int(file.Fd()), "", unix.X_OK, unix.AT_EMPTY_PATH|unix.AT_EACCESS)
+	if err == nil {
+		return nil
+	}
+	fileRole := "the installed highbay"
+	if sourceAllowed {
+		fileRole = "the highbay copy"
+	}
+	refusal := ErrExecuteCheckUnavailable
+	if errors.Is(err, unix.EACCES) {
+		refusal = ErrExecuteDenied
+	}
+	return &ExecuteAccessError{SourceAllowed: sourceAllowed, cause: fmt.Errorf("%w for %s: %w", refusal, fileRole, err)}
+}
+
+// descriptorPath names a file without returning to the path it was opened at.
+func descriptorPath(file *os.File) string {
+	return "/proc/self/fd/" + strconv.FormatUint(uint64(file.Fd()), 10)
 }

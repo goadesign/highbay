@@ -371,37 +371,6 @@ func (i *Image) program() string {
 	return filepath.Join(i.dir, i.name, executableName)
 }
 
-// openCopies creates dir when it is missing and opens it. It refuses a link
-// or a folder another account can open, so every copy runs from a folder
-// only this account can change.
-func openCopies(dir string) (*os.Root, error) {
-	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-		return nil, fmt.Errorf("create the executable copies folder %s: %w", dir, err)
-	}
-	return openExistingCopies(dir)
-}
-
-// openExistingCopies opens dir, which must exist, with the checks of
-// openCopies. Its error matches fs.ErrNotExist when dir is missing.
-func openExistingCopies(dir string) (*os.Root, error) {
-	info, err := os.Lstat(dir)
-	if err != nil {
-		return nil, fmt.Errorf("read the executable copies folder %s: %w", dir, err)
-	}
-	if !privateFolder(info) {
-		return nil, fmt.Errorf("the executable copies folder %s must be a folder of this account that only this account can open", dir)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, fmt.Errorf("open the executable copies folder %s: %w", dir, err)
-	}
-	opened, err := root.Stat(".")
-	if err != nil || !os.SameFile(info, opened) {
-		return nil, errors.Join(fmt.Errorf("the executable copies folder %s changed while it was opened", dir), err, root.Close())
-	}
-	return root, nil
-}
-
 // createCopy removes the copies no process holds and creates a new copy
 // folder that holds only its lock, all under an exclusive lock on root. It
 // returns the folder's name and its lock, held with LOCK_SH and recording
@@ -574,13 +543,6 @@ func readCopyLock(lock *os.File) (string, error) {
 		return "", fmt.Errorf("the executable copy %s does not record the path it was installed at", exe)
 	}
 	return installed, nil
-}
-
-// privateFolder reports whether info is a folder, not a link, that only this
-// account owns and can open.
-func privateFolder(info fs.FileInfo) bool {
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	return ok && info.IsDir() && info.Mode().Perm() == 0o700 && int(stat.Uid) == os.Geteuid()
 }
 
 // copyName reports whether name is one Pin gives a copy folder.

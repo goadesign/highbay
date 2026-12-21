@@ -77,17 +77,12 @@ const (
 )
 
 // pathChanges are the ways an install changes the installed path after an
-// update bound the executable there: one moves the bound file aside and
-// writes another build at the path, and one unlinks it. Linux names a running
-// file by the path it has now, so os.Executable names the moved file but
-// still names the installed path once the file was unlinked: each case proves
-// on its own that the installed path comes from the Image.
+// update bound the executable there: move it aside, unlink it, or rewrite
+// its contents in place. Each case proves the running image and reported
+// install location remain available after the original file changes.
 var pathChanges = []struct {
 	name   string
 	change func(t *testing.T, installed string)
-	// running is the path os.Executable names on Linux in a process that runs
-	// the bound file after the change.
-	running func(installed string) string
 }{
 	{
 		name: "moved aside",
@@ -95,12 +90,16 @@ var pathChanges = []struct {
 			require.NoError(t, os.Rename(installed, installed+".old"))
 			require.NoError(t, os.WriteFile(installed, []byte("another build"), 0o755))
 		},
-		running: func(installed string) string { return installed + ".old" },
 	},
 	{
-		name:    "unlinked",
-		change:  func(t *testing.T, installed string) { require.NoError(t, os.Remove(installed)) },
-		running: func(installed string) string { return installed },
+		name:   "unlinked",
+		change: func(t *testing.T, installed string) { require.NoError(t, os.Remove(installed)) },
+	},
+	{
+		name: "rewritten in place",
+		change: func(t *testing.T, installed string) {
+			require.NoError(t, os.WriteFile(installed, []byte("another build"), 0o755))
+		},
 	},
 }
 
@@ -196,8 +195,9 @@ func TestServerAndSupervisorKeepTheirBuild(t *testing.T) {
 // update binds the release it checked, and then changes the installed path
 // before the Image starts a command, as another install can. The Image's
 // digest still names the bound build. The command runs the bound build and
-// reports the installed path, not the path of the file it runs. On macOS the copy stays while the command runs and goes when the
-// Image closes. Each command starts a copy of this test binary.
+// reports the installed path. On Linux the snapshot has no directory entry.
+// On macOS the copy stays while the command runs and goes when the Image
+// closes. Each command starts a copy of this test binary.
 func TestImageCommandRunsTheFileItBound(t *testing.T) {
 	for _, change := range pathChanges {
 		t.Run(change.name, func(t *testing.T) {
@@ -227,8 +227,12 @@ func TestImageCommandRunsTheFileItBound(t *testing.T) {
 			assert.Equal(t, installed, report.Installed, "the command learned another installed path")
 			assert.Equal(t, runtime.GOOS == "darwin", report.Pinned)
 			if runtime.GOOS != "darwin" {
-				assert.Equal(t, change.running(installed), report.Executable)
+				assert.True(t, sameFile(t, copies, filepath.Dir(report.Executable)))
+				assert.NoFileExists(t, report.Executable)
 				require.NoError(t, image.Close())
+				entries, err := os.ReadDir(copies)
+				require.NoError(t, err)
+				assert.Empty(t, entries)
 				return
 			}
 			held := filepath.Dir(report.Executable)
@@ -267,7 +271,8 @@ func TestImageBecomeRunsTheFileItBound(t *testing.T) {
 			assert.Equal(t, runtime.GOOS == "darwin", report.Pinned)
 			server.stop(t)
 			if runtime.GOOS != "darwin" {
-				assert.Equal(t, change.running(installed), report.Executable)
+				assert.True(t, sameFile(t, copies, filepath.Dir(report.Executable)))
+				assert.NoFileExists(t, report.Executable)
 				return
 			}
 			assert.True(t, sameFile(t, copies, filepath.Dir(filepath.Dir(replaced))), "the replaced server ran %s, not a copy", replaced)

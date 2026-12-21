@@ -18,10 +18,11 @@
 // server then runs that build's setup and becomes it. Between the
 // installer's checks and those steps, another install can replace the
 // installed path again. So the server binds the file the installer checked
-// (Bind) and runs only that Image: on Linux through the open file itself, and
-// on macOS through a private copy made from it. Every process an Image
-// starts learns the installed path from it, never from the file it runs, so
-// setup registers, and the next update replaces, the installed path.
+// (Bind) and runs only that Image through a private copy. On Linux the
+// copy is an unlinked regular file and the kernel holds it after exec.
+// On macOS the copy stays in its private folder while a process holds its
+// lock. Every process an Image starts learns the installed path from the
+// Image, so setup registers and the next update replaces that installed path.
 package selfexe
 
 import (
@@ -34,6 +35,17 @@ import (
 	"strings"
 )
 
+// ExecuteAccessError reports why the Linux server could not bind a build
+// while it was still serving. Callers can distinguish denial from a check
+// that could not run with errors.Is.
+type ExecuteAccessError struct {
+	// SourceAllowed records whether the opened installed executable passed
+	// the kernel execute check before the server tried to prepare a copy.
+	SourceAllowed bool
+	// cause identifies the refusal and includes any underlying kernel error.
+	cause error
+}
+
 const (
 	// copyVariable names, in a process's environment, the inherited
 	// descriptor that holds the lock of the private copy it runs. Only Pin
@@ -44,6 +56,15 @@ const (
 	lockName = "lock"
 	// executableName names the copied executable in its folder on macOS.
 	executableName = "highbay"
+)
+
+var (
+	// ErrExecuteCheckUnavailable means the Linux server could not determine
+	// whether it could execute the installed build or its private copy.
+	ErrExecuteCheckUnavailable = errors.New("cannot check execute access")
+	// ErrExecuteDenied means execution access was denied or the source has
+	// special file permissions that would be lost when copying it.
+	ErrExecuteDenied = errors.New("execute access denied")
 )
 
 // Command returns the argument list that starts this process's own build in
@@ -79,6 +100,12 @@ func Digest() (string, error) {
 func (i *Image) Digest() (string, error) {
 	return digestFile(i.program())
 }
+
+// Error describes the execute check and the file it refused to bind.
+func (err *ExecuteAccessError) Error() string { return err.cause.Error() }
+
+// Unwrap exposes the refusal and the kernel error for errors.Is.
+func (err *ExecuteAccessError) Unwrap() error { return err.cause }
 
 // digestFile returns the hex SHA-256 of the executable at path.
 func digestFile(path string) (digest string, err error) {
