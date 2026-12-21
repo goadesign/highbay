@@ -221,12 +221,12 @@ func TestApplyUpdate(t *testing.T) {
 	})
 
 	for _, refused := range []struct {
-		name     string
-		updates  fakeUpdates
-		version  string
-		want     string
-		calls    []string
-		says     string
+		name    string
+		updates fakeUpdates
+		version string
+		want    string
+		calls   []string
+		says    string
 	}{
 		{name: "a version that is not three numbers", version: "latest", want: "unprocessable", says: "three numbers"},
 		{name: "a pre-release", version: "v0.5.1-rc1", want: "unprocessable"},
