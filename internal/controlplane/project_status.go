@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -16,21 +17,28 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// projectStatusSelection holds the selected card, its build placement, and
+// the work roles owe at the same read of project state.
+type projectStatusSelection struct {
+	record   storedChangeCard
+	build    *buildFile
+	merged   bool
+	setAside bool
+	work     roleAttentionContext
+}
+
 // ProjectStatus supplies the management service with the current project's
 // saved stage and observed roles. Its caller authorizes management access
 // before invoking the callback. For a passed build it also checks whether
 // the current branch contains the verified commits. All reads are side-effect-free.
 func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectStatus, error) {
-	record, build, merged, workCtx, err := c.projectStatusCard()
+	selected, err := c.projectStatusCard()
 	if err != nil {
 		return nil, err
 	}
-	stage, attention := "merged", ""
-	if !merged {
-		stage, attention, err = c.projectChangeStage(ctx, record, build)
-		if err != nil {
-			return nil, err
-		}
+	stage, attention, err := c.projectChangeStage(ctx, selected)
+	if err != nil {
+		return nil, err
 	}
 	wt, err := c.team.Service.ReadWorkspaceTeam(ctx)
 	if err != nil {
@@ -39,7 +47,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	team := wt.Snapshot
 	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
 
-	workCtx.restartingWorkers = wt.RestartingWorkers
+	selected.work.restartingWorkers = wt.RestartingWorkers
 	status := &genproject.ProjectStatus{
 		ProjectName: filepath.Base(c.initialWorkspaceRoot),
 		Directory:   c.initialWorkspaceRoot,
@@ -48,7 +56,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		Attention:   attention,
 		Roles:       make([]*genproject.RoleStatus, 0, len(team.Roles)),
 	}
-	if record.card != nil {
+	if record := selected.record; record.card != nil {
 		status.ChangeID = record.card.ChangeID
 		status.ChangeTitle = record.card.Summary
 		if record.proposed != nil {
@@ -72,7 +80,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			Activity:        role.Activity,
 		})
 		if status.Attention == "" {
-			status.Attention = projectStatusRoleAttention(role, workCtx)
+			status.Attention = projectStatusRoleAttention(role, selected.work)
 		}
 	}
 	if status.Attention == "" {
@@ -81,22 +89,20 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	return status, nil
 }
 
-// projectStatusCard reads the usable open build, its card, and owed-work facts
-// under the same lock. Without an owned open build, it selects the owner's most
-// recently saved card, breaking saved-time ties by ascending change ID as
-// ListChanges does. The saved merge receipt can show the selected agreement was
-// merged after its build closed. A project without owned cards has no selected
-// record.
-func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, roleAttentionContext, error) {
+// projectStatusCard reads the selected card, its build placement, and owed-work
+// facts under the same lock. It selects the usable owned open build's card or
+// the owner's most recently saved card, breaking saved-time ties by ascending
+// change ID as ListChanges does. Without owned cards it selects no record.
+func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+		return projectStatusSelection{}, err
 	}
 	records, unreadable, err := c.cards.scan()
 	if err != nil {
-		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+		return projectStatusSelection{}, err
 	}
 	ownedRecords := make([]storedChangeCard, 0, len(records))
 	for _, record := range records {
@@ -106,58 +112,69 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 	}
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, records, unreadable)
 	if err != nil {
-		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+		return projectStatusSelection{}, err
 	}
-	workCtx := roleAttentionContext{
+	selected := projectStatusSelection{work: roleAttentionContext{
 		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
-	}
+	}}
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)
 		if err != nil {
-			return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+			return projectStatusSelection{}, err
 		}
 		if active {
 			record, found, err := c.cards.loadWorkflow(build.ChangeID)
 			if err != nil {
-				return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+				return projectStatusSelection{}, err
 			}
 			if !found {
-				return storedChangeCard{}, nil, false, roleAttentionContext{}, fmt.Errorf("open build names missing change %q", build.ChangeID)
+				return projectStatusSelection{}, fmt.Errorf("open build names missing change %q", build.ChangeID)
 			}
 			if record.owner == c.team.Owner && c.usableBuild(*build) {
-				workCtx.buildPaused = build.Paused
+				selected.record = record
+				selected.build = build
+				selected.work.buildPaused = build.Paused
 				if target := build.newestAcceptedTarget(); target != nil {
-					workCtx.activeTargetID = genhighbay.BuildTargetID(target.ID)
+					selected.work.activeTargetID = genhighbay.BuildTargetID(target.ID)
 				}
-				return record, build, false, workCtx, nil
 			}
 		}
 	}
 
-	var latest storedChangeCard
-	for _, record := range ownedRecords {
-		if latest.card == nil || record.savedAt.After(latest.savedAt) ||
-			record.savedAt.Equal(latest.savedAt) && record.card.ChangeID < latest.card.ChangeID {
-			latest = record
+	if selected.build == nil {
+		for _, record := range ownedRecords {
+			latest := selected.record
+			if latest.card == nil || record.savedAt.After(latest.savedAt) ||
+				record.savedAt.Equal(latest.savedAt) && record.card.ChangeID < latest.card.ChangeID {
+				selected.record = record
+			}
 		}
 	}
-	if latest.card != nil && latest.proposed == nil {
-		landing := state.mergedAgreements()[latest.card.ChangeID].change(latest)
-		if landing != nil && landing.RequestRevision == latest.agreedRevision() {
-			return latest, nil, true, workCtx, nil
+	if record := selected.record; record.card != nil {
+		revision := record.agreedRevision()
+		selected.setAside = slices.Contains(state.SetAside, buildAgreement{
+			ChangeID: record.card.ChangeID, RequestRevision: revision,
+		})
+		if selected.build == nil && record.proposed == nil {
+			landing := state.mergedAgreements()[record.card.ChangeID].change(record)
+			selected.merged = landing != nil && landing.RequestRevision == revision
 		}
 	}
-	return latest, nil, false, workCtx, nil
+	return selected, nil
 }
 
 // projectChangeStage follows the agreed revision of the selected card. An
-// open build stays active while a proposal waits. Only matching verification
-// inputs drive Check and Approve. An eligible pass can establish that the
-// branch took the build even if the project has since chosen different tests.
+// open build stays active while a proposal waits. An exact agreement set
+// aside gives the person nothing to start. Only matching verification inputs
+// drive Check and Approve. An eligible pass can establish that the branch
+// took the build even if the project has since chosen different tests.
 func (c *ControlPlane) projectChangeStage(
-	ctx context.Context, record storedChangeCard, build *buildFile,
+	ctx context.Context, selected projectStatusSelection,
 ) (string, string, error) {
+	record, build := selected.record, selected.build
 	switch {
+	case selected.merged:
+		return "merged", "", nil
 	case record.card == nil:
 		return "describe", "", nil
 	case record.agreedRevision() == "":
@@ -165,6 +182,9 @@ func (c *ControlPlane) projectChangeStage(
 	case build == nil || !buildInForce(*build, record):
 		if record.proposed != nil {
 			return "agree", "", nil
+		}
+		if selected.setAside {
+			return "build", "", nil
 		}
 		return "build", "Start a build for the current agreement.", nil
 	case c.runsDir == "":

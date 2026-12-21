@@ -75,17 +75,40 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 
 	check("describe", "The Architect needs your attention.", nil)
 	guide.State, guide.Attention = "waiting", "none"
-	team.personQuestions = []*genhighbay.PersonQuestionRequest{{
+	questions := []*genhighbay.PersonQuestionRequest{{
 		QuestionID: "q-status-1", Role: "guide", Handle: guide.Handle,
 		Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
 		Question: "Should reminders include the due date?",
 		Message:  &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 1, SentAtMs: 1700000001000},
 		AskedAt:  "2026-01-01T00:00:00Z",
 	}}
+	team.personQuestions = questions
 	check("describe", "The Architect needs your attention.", nil)
 	team.personQuestions = nil
 	confirmed := buildableChange(t, cp, "chg")
 	check("build", "Start a build for the current agreement.", confirmed)
+
+	user := asCaller(owner, CallerUser)
+	agreement := &genhighbay.BuildAgreement{
+		ChangeID: confirmed.ChangeID, RequestRevision: confirmed.RequestRevision,
+	}
+	setAside, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+		Agreement: agreement,
+		From:      genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.BuildAgreement{agreement}, setAside.SetAsideAgreements)
+	assert.Empty(t, setAside.ReadyAgreements)
+	check("build", "", confirmed)
+	team.personQuestions = questions
+	check("build", "The Architect needs your attention.", confirmed)
+	team.personQuestions = nil
+	restored, err := cp.RestoreSetAsideChange(user, agreement)
+	require.NoError(t, err)
+	assert.Empty(t, restored.SetAsideAgreements)
+	assert.Equal(t, []*genhighbay.BuildAgreement{agreement}, restored.ReadyAgreements)
+	check("build", "Start a build for the current agreement.", confirmed)
+
 	pending := saveStatusProposal(t, cp, owner, "chg-next")
 	saveStatusProposal(t, cp, "another@example.com", "chg-other")
 	check("agree", "Review and confirm the change.", pending)
@@ -117,7 +140,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		}},
 	}))
 	check("agree", "Review and confirm the change.", pending)
-	assert.Len(t, team.calls, 9)
+	assert.Len(t, team.calls, 14)
 	for _, call := range team.calls {
 		assert.Equal(t, "read", call)
 	}
