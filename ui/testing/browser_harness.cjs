@@ -1259,6 +1259,40 @@ async function runMilestonesScenario(dt, input, facts) {
   };
   await captureBriefScreens(tab, input.capture_directory, "milestones", expandPanel);
 
+  // A read follow-up can leave the same terminal active after the review
+  // ends. The action stays with the saved review and opens that terminal.
+  const skepticRow = `(${panel})?.querySelector('[data-activity-role="skeptic-1"]')`;
+  const terminalAction = `Array.from((${skepticRow})?.querySelectorAll('button') ?? [])
+    .find(button => button.textContent.trim() === "Open terminal · Terminal active")`;
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, `(${terminalAction})?.focus(), true`);
+  if (!await evaluate(tab, `(() => {
+    const button = ${terminalAction};
+    const bounds = button?.getBoundingClientRect();
+    return document.activeElement === button && bounds?.left >= 0 && bounds.right <= innerWidth &&
+      button.scrollWidth <= button.clientWidth;
+  })()`)) throw new Error("The Skeptic's active terminal action did not fit or take focus");
+  await pressEnter(tab);
+  if ((await until(tab, `!!document.querySelector('.workspace-terminal[aria-label="Skeptic terminal"]')`)).timed_out) {
+    throw new Error("The active terminal action did not open the Skeptic's terminal");
+  }
+  await evaluate(tab, "document.querySelector('#highbay-terminal-back')?.click(), true");
+  if ((await until(tab, `document.activeElement === (${terminalAction})`)).timed_out) {
+    throw new Error("Returning from the terminal did not restore the Skeptic's action focus");
+  }
+  const channelTab = `document.querySelector('#highbay-agents [role=tab][aria-controls$=content-channel]')`;
+  await evaluate(tab, `(${channelTab}).focus(), true`);
+  const readReceipt = `(() => {
+    const receipt = document.querySelector('#highbay-agents[data-tab=channel] .delivery-status');
+    return receipt?.querySelector('.delivery-summary')?.textContent === "Read by Skeptic · Terminal active" &&
+      !receipt.hasAttribute("data-animated");
+  })()`;
+  if ((await until(tab, readReceipt)).timed_out) throw new Error("Project channel did not show the active terminal beside the read receipt");
+  facts.milestones.skeptic_terminal_and_read = true;
+  await captureBriefScreens(tab, input.capture_directory, "milestones-skeptic-receipt");
+  await evaluate(tab, `document.querySelector('#highbay-agents [role=tab][aria-controls$=content-activity]')?.focus(), true`);
+  await setViewport(tab, 1440, 900);
+
   await act("milestone-attempt-failed");
   await waitForPanel(["Did not pass"], [], "The failed verification row");
   facts.milestones.verification_failed = true;

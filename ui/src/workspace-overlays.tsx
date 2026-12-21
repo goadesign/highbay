@@ -240,7 +240,7 @@ export function WorkspaceOverlays({
   const openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id
     ? companionState.openDesignUpdates : null;
   const selectedUpdate = openedUpdates?.updateID ?? addressedUpdate;
-  const deliveryTracker = agents.deliveryTracker(team, roleAttention, workspace.activity);
+  const deliveryTracker = agents.deliveryTracker(team, roleAttention);
   const quickStage = stageKeyFor(stage);
   const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
   const channelVisible = agentsState.open && agentsState.tab === "channel";
@@ -583,6 +583,7 @@ export function WorkspaceOverlays({
         displayedChangeID={displayedChangeID}
         observed={backgroundWork}
         stageAgents={stageAgents}
+        working={working}
         answerHandoff={answerHandoff}
         workspace={workspace}
         delivery={backgroundDelivery}
