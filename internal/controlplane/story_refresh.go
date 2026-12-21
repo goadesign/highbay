@@ -619,14 +619,21 @@ func splitAuthoredAndManifests(files map[string]string) (authored, manifests map
 	return authored, manifests
 }
 
-// firstSystemFailure reuses the diagnostic classified by the system evaluator.
+// firstSystemFailure reports a failed draft's first actionable diagnostic.
+// Service specification requirements need the saved proposal's comparison.
 func firstSystemFailure(sysEval *designeval.SystemEvaluation) *genhighbay.StudioDesignDiagnostic {
 	for _, d := range sysEval.Diagnostics {
-		if d != nil && strings.TrimSpace(d.Message) != "" {
+		if isDraftRefreshDiagnostic(d) && strings.TrimSpace(d.Message) != "" {
 			return d
 		}
 	}
 	return &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: "System design evaluation failed. Check the design again after resolving the problem."}
+}
+
+// isDraftRefreshDiagnostic selects facts about the unbound draft itself.
+// Agreement decides which service specifications this particular change needs.
+func isDraftRefreshDiagnostic(d *genhighbay.StudioDesignDiagnostic) bool {
+	return d != nil && !isServiceSpecificationDiagnostic(d)
 }
 
 // requireRefreshForModule keeps pre-initialization intent available but never
@@ -840,8 +847,12 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		outcome := op.evalOutcome
 		res.EvalOutcome = &outcome
 	}
-	if op.systemEval != nil && len(op.systemEval.Diagnostics) > 0 {
-		res.Diagnostics = slices.Clone(op.systemEval.Diagnostics)
+	if op.systemEval != nil {
+		for _, diagnostic := range op.systemEval.Diagnostics {
+			if isDraftRefreshDiagnostic(diagnostic) {
+				res.Diagnostics = append(res.Diagnostics, diagnostic)
+			}
+		}
 	}
 	switch op.state {
 	case storyRefreshStateRunning:
@@ -850,6 +861,9 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			op.id, op.snapshotDigest,
 		)
 	case storyRefreshStateSucceeded:
+		if len(res.Diagnostics) == 0 {
+			res.EvalOutcome = new(designeval.OutcomeSucceeded)
+		}
 		if op.systemEval != nil {
 			res.ServicePlacements = servicePlacements(op.systemEval, slices.Sorted(maps.Keys(op.systemEval.ServiceLocations)))
 		}
@@ -868,6 +882,7 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		if len(res.Diagnostics) > 0 {
 			res.Message += fmt.Sprintf(" %d system design diagnostic(s) reported in diagnostics.", len(res.Diagnostics))
 		}
+		res.Message += " Save this evaluation with the Change Card. Open the saved revision to see any missing specifications required for Agreement."
 	case storyRefreshStateFailed:
 		diag := op.diagnostic.Message + op.callerDetails
 		res.Diagnostic = &diag

@@ -1693,10 +1693,10 @@ type RefreshStoryResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State string `form:"state" json:"state" xml:"state"`
-	// System evaluation outcome when state is succeeded or failed: succeeded when
-	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
-	// cross-layer diagnostics were reported in diagnostics, or failed when
-	// compilation failed.
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
 	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
@@ -1705,9 +1705,9 @@ type RefreshStoryResponseBody struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
-	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors); empty
-	// when none exist.
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Existing packages selected and locations reserved for new code, in service
 	// key order. Empty until the draft has resolved service locations.
@@ -1740,10 +1740,10 @@ type GetStoryRefreshResponseBody struct {
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// Current operation state: none, running, succeeded, or failed.
 	State string `form:"state" json:"state" xml:"state"`
-	// System evaluation outcome when state is succeeded or failed: succeeded when
-	// zero diagnostics remain, succeeded_with_diagnostics when non-fatal
-	// cross-layer diagnostics were reported in diagnostics, or failed when
-	// compilation failed.
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
 	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
 	// Canonical SHA-256 digest of the draft snapshot read when this refresh
 	// started; present when state is running, succeeded, or failed.
@@ -1752,9 +1752,9 @@ type GetStoryRefreshResponseBody struct {
 	// when the design declares no Stories or when state is none, running, or
 	// failed).
 	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
-	// Structured system design evaluation diagnostics (missing service docs,
-	// unresolved Story keys, missing C4 relationships, or compile errors); empty
-	// when none exist.
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Existing packages selected and locations reserved for new code, in service
 	// key order. Empty until the draft has resolved service locations.

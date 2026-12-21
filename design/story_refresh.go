@@ -75,12 +75,12 @@ var StoryRefresh = Type("StoryRefresh", func() {
 	Attribute("state", String, "Current operation state: none, running, succeeded, or failed.", func() {
 		Enum("none", "running", "succeeded", "failed")
 	})
-	Attribute("eval_outcome", String, "System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.", func() {
+	Attribute("eval_outcome", String, "Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.", func() {
 		Enum("succeeded", "succeeded_with_diagnostics", "failed")
 	})
 	Attribute("snapshot_digest", String, "Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.")
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
-	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
+	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.")
 	Attribute("service_placements", ArrayOf(ServicePlacement), "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.")
 	Attribute("diagnostic", String, "Safe failure or timeout diagnostic when state is failed; omitted otherwise.")
 	Attribute("decisions", ArrayOf(DraftDecision), "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.")
@@ -119,7 +119,7 @@ func storyRefreshMethods() {
 		Error("unprocessable", ErrorResult, "The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.")
 		Error("not_implemented", ErrorResult, "The draft needs its first test module and this server has no exact published Highbay version to pin it to.")
 		Error("unavailable", ErrorResult, "The control plane is shutting down and is no longer starting Story refresh operations.")
-		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/), waiting briefly so fast evaluations return succeeded or failed directly, and otherwise returning op_id, state running, snapshot_digest and draft_folder. The design runs as an ordinary process with the user's file and network access. Takes no input. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. When state is still running, poll get_story_refresh until state is succeeded or failed, and resolve any blocking diagnostics before the user confirms Agreement (unresolved keys and missing C4 edges inside unfinished Story flows remain advisory).")
+		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/), waiting briefly so fast evaluations return succeeded or failed directly, and otherwise returning op_id, state running, snapshot_digest and draft_folder. The design runs as an ordinary process with the user's file and network access. Takes no input. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. When state is still running, poll get_story_refresh until state is succeeded or failed. Draft diagnostics cover the design itself. Agreement assesses required service specifications after the evaluated draft is saved with a Change Card. Unresolved keys and missing C4 edges inside unfinished Story flows remain advisory.")
 		HTTP(func() {
 			POST("/workspace/story/refresh")
 			Response(StatusOK)

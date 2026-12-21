@@ -423,6 +423,14 @@ func (c *ControlPlane) saveRevision(
 		return storedChangeCard{}, genhighbay.MakeUnprocessable(err)
 	}
 	if p.StoryRefreshOpID != nil {
+		next.designCommit = prepared.commit
+		if preparedBaseline != (preparedDesignCommit{}) {
+			next.baselineDesignCommit = preparedBaseline.commit
+		}
+		next.systemEval, err = c.scopeRevisionSpecifications(ctx, current, next, current.card.Status == StatusConfirmed)
+		if err != nil {
+			return storedChangeCard{}, fmt.Errorf("determine required service specifications: %w", err)
+		}
 		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{files: files, madeFrom: next.madeFrom}); err != nil {
 			return storedChangeCard{}, err
 		}

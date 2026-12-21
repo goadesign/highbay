@@ -7,9 +7,55 @@
 package controlplane
 
 import (
+	"context"
+	"slices"
+
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/designeval/designdoc"
 )
+
+// scopeRevisionSpecifications binds an evaluated draft's service requirements
+// to the baseline Agreement will use for this proposal. It returns a distinct
+// evaluation when the scope changes, leaving the refresh's original evidence
+// available to another proposal. The caller holds the card lock and supplies
+// the freshly evaluated revision and its recorded design commit.
+func (c *ControlPlane) scopeRevisionSpecifications(
+	ctx context.Context, record storedChangeCard, revision storedRevision, adopting bool,
+) (*designeval.SystemEvaluation, error) {
+	eval := revision.systemEval
+	if eval == nil || !slices.ContainsFunc(eval.Diagnostics, isServiceSpecificationDiagnostic) {
+		return eval, nil
+	}
+	baseline, err := c.studioComparisonBaseline(ctx, record, revision, adopting)
+	if err != nil {
+		return nil, err
+	}
+	workflow := agreementWorkflowOf(eval)
+	changes, err := c.agreementServiceChanges(ctx, baseline, revision, workflow)
+	if err != nil {
+		return nil, err
+	}
+	affected := affectedAgreementServices(
+		baseline.state, workflow.Services.Keys(), workflow.Services.NewServiceCode, changes,
+	)
+	bound := *eval
+	bound.Diagnostics = slices.DeleteFunc(slices.Clone(eval.Diagnostics),
+		func(d *genhighbay.StudioDesignDiagnostic) bool {
+			return isServiceSpecificationDiagnostic(d) && !studioDocDiagnosticApplies(d, affected)
+		},
+	)
+	if len(bound.Diagnostics) == 0 && bound.Outcome == designeval.OutcomeSucceededWithDiagnostics {
+		bound.Outcome = designeval.OutcomeSucceeded
+	}
+	return &bound, nil
+}
+
+// isServiceSpecificationDiagnostic identifies a requirement for the saved
+// proposal's service specification or overview.
+func isServiceSpecificationDiagnostic(d *genhighbay.StudioDesignDiagnostic) bool {
+	return d != nil && d.Code == designdoc.CodeMissingServiceDoc
+}
 
 // studioPersonDiagnostics returns the diagnostics a person must act on for
 // one proposal. Documentation requirements are scoped to affected services
@@ -29,7 +75,7 @@ func studioPersonDiagnostics(
 			continue
 		}
 		switch diagnostic.Code {
-		case "missing_service_doc":
+		case designdoc.CodeMissingServiceDoc:
 			if studioDocDiagnosticApplies(diagnostic, affected) {
 				person = append(person, diagnostic)
 			}

@@ -61,6 +61,56 @@ func TestStudioPersonDiagnosticsScopesServiceDocs(t *testing.T) {
 		targets(studioPersonDiagnostics(diagnostics[:4], map[string]bool{"intake": true, "commander": true}, nil)))
 }
 
+// TestScopeRevisionSpecificationsForReview uses the same comparison for
+// required documentation and for deciding whether the Skeptic can read a
+// freshly evaluated first proposal or amendment.
+func TestScopeRevisionSpecificationsForReview(t *testing.T) {
+	t.Parallel()
+	index := personDiag("missing_service_doc", "index", "missing index")
+	intake := personDiag("missing_service_doc", "intake", "missing intake")
+	commander := personDiag("missing_service_doc", "commander", "missing commander")
+	prior := storedChangeCard{
+		card:       &genhighbay.ChangeCard{Status: StatusConfirmed},
+		systemEval: personTestEval(nil),
+	}
+	cp := &ControlPlane{}
+	draft := personTestEval([]*genhighbay.StudioDesignDiagnostic{index, intake, commander})
+	draft.ServiceContracts[0].Description = new("Receive a revised request.")
+
+	first, err := cp.scopeRevisionSpecifications(
+		t.Context(), storedChangeCard{}, storedRevision{systemEval: draft}, false,
+	)
+	require.NoError(t, err)
+	assert.Equal(t, draft.Diagnostics, first.Diagnostics)
+	assert.False(t, isCompleteStudioDraft(first))
+
+	amendment, err := cp.scopeRevisionSpecifications(t.Context(), prior, storedRevision{systemEval: draft}, true)
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{index, intake}, amendment.Diagnostics)
+	assert.False(t, isCompleteStudioDraft(amendment))
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{index, intake, commander}, draft.Diagnostics)
+
+	// A new proposal from a replacement project baseline that has the same
+	// service contracts has no missing requirements from this evaluation.
+	replacement := personTestEval(nil)
+	replacement.ServiceContracts[0].Description = draft.ServiceContracts[0].Description
+	againstReplacement, err := cp.scopeRevisionSpecifications(
+		t.Context(), storedChangeCard{}, storedRevision{systemEval: draft, baselineEval: replacement}, false,
+	)
+	require.NoError(t, err)
+	assert.Empty(t, againstReplacement.Diagnostics)
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{index, intake, commander}, draft.Diagnostics)
+
+	// Once the affected service and index have their documents, the
+	// unrelated missing specification cannot block independent review.
+	draft.Diagnostics = []*genhighbay.StudioDesignDiagnostic{commander}
+	reviewable, err := cp.scopeRevisionSpecifications(t.Context(), prior, storedRevision{systemEval: draft}, true)
+	require.NoError(t, err)
+	assert.Empty(t, reviewable.Diagnostics)
+	assert.Equal(t, designeval.OutcomeSucceeded, reviewable.Outcome)
+	assert.True(t, isCompleteStudioDraft(reviewable))
+}
+
 func TestStudioPersonDiagnosticsKeepsClientPackageMessage(t *testing.T) {
 	single := &genhighbay.StudioDesignDiagnostic{
 		Code:    "client_package_name",

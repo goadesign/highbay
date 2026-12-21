@@ -1006,15 +1006,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
 	status := StatusNeedsConfirmation
-	var skepticStatus string
-	if snapshot.systemEval != nil {
-		if isCompleteStudioDraft(snapshot.systemEval) {
-			skepticStatus = skepticStatusPending
-		} else {
-			skepticStatus = skepticStatusDidNotRun
-		}
-	}
-
 	card := &genhighbay.ChangeCard{
 		EarlierAnswerReviews:    []*genhighbay.EarlierAnswerReview{},
 		EarlierExampleReviews:   []*genhighbay.EarlierExampleReview{},
@@ -1029,11 +1020,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		PreservedBehaviors:      preserved,
 		Stories:                 storySummaryItemsOrNil(snapshot.stories),
 		BasedOn:                 revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
-	}
-	if skepticStatus != "" {
-		s := skepticStatus
-		card.SkepticStatus = &s
-		card.SkepticFindings = []*genhighbay.SkepticFinding{}
 	}
 	design := snapshot.prepared
 	if p.StoryRefreshOpID != nil && design.commit == "" {
@@ -1085,6 +1071,19 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		unlockLocks()
 		return nil, err
 	}
+	snapshot.systemEval, err = c.scopeRevisionSpecifications(ctx, storedChangeCard{}, storedRevision{
+		card:                 card,
+		designCommit:         design.commit,
+		systemEval:           snapshot.systemEval,
+		madeFrom:             snapshot.madeFrom,
+		baselineCommit:       baselineCommit,
+		baselineDesignCommit: baselineDesign.commit,
+		baselineEval:         baselineEval,
+	}, false)
+	if err != nil {
+		unlockLocks()
+		return nil, fmt.Errorf("determine required service specifications: %w", err)
+	}
 	if snapshot.madeFrom != nil {
 		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
 			unlockLocks()
@@ -1100,6 +1099,15 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if err != nil {
 		unlockLocks()
 		return nil, err
+	}
+	var skepticStatus string
+	if snapshot.systemEval != nil {
+		skepticStatus = skepticStatusDidNotRun
+		if isCompleteStudioDraft(snapshot.systemEval) {
+			skepticStatus = skepticStatusPending
+		}
+		card.SkepticStatus = new(skepticStatus)
+		card.SkepticFindings = []*genhighbay.SkepticFinding{}
 	}
 	rev, err := computeCanonicalRevisionWithDeps(card, principal.ID, designCommit, snapshot.designDeps)
 	if err != nil {
@@ -1118,8 +1126,6 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		draftSeq = c.nextDraftSeqLocked()
 		if skepticStatus == skepticStatusPending {
 			skepticPass.DraftSeq = draftSeq
-		}
-		if isCompleteStudioDraft(snapshot.systemEval) {
 			revTargets = map[string]map[string]string{
 				rev: allTargetFingerprints(snapshot.systemEval),
 			}
