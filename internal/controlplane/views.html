@@ -127673,7 +127673,7 @@ original
 declineDialog
 ] });
 }
-let showPreview = walkFlows.length > 0 && questionCard === null && savedReceipt === null && stagedQuestion === void 0, agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
+let showPreview = (snapshot.subject_kind === "proposal" || agreement.admission?.message !== void 0) && walkFlows.length > 0 && questionCard === null && savedReceipt === null && stagedQuestion === void 0, agreementReassurance = canAgree ? replacingBuild ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again." : "The build uses this proposal and its design doc. Nothing is deployed." : void 0, agreementBlock = /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ProposalCarriedAnswers, { carries: revision.question_carries, decisions: snapshot.decisions, children: (missingCarry) => /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 ProposalAgreement,
 {
 ...agreement,

@@ -696,9 +696,12 @@ export function ProposalView({
     );
   }
 
-  // The saved Flows can be read while Agreement waits. An active question,
-  // answer draft, or receipt keeps its own reading layout.
-  const showPreview = walkFlows.length > 0 && questionCard === null && savedReceipt === null && stagedQuestion === undefined;
+  // The proposal's saved Flows stay readable while Agreement waits, including
+  // when the person is recovering its build. Saved agreements have their own
+  // reading layout, as do active questions, answer drafts, and receipts.
+  const previewSubject = snapshot.subject_kind === "proposal" || agreement.admission?.message !== undefined;
+  const showPreview = previewSubject && walkFlows.length > 0 &&
+    questionCard === null && savedReceipt === null && stagedQuestion === undefined;
   const agreementReassurance = !canAgree
     ? undefined
     : replacingBuild
