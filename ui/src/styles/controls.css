@@ -53,6 +53,7 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-weight: 400;
   line-height: 1.48;
 }
 
