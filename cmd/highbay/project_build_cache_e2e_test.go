@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"github.com/stretchr/testify/assert"
@@ -141,7 +142,7 @@ func TestProjectBuildCacheNativeLifecycle(t *testing.T) {
 			cache := opts.BuildCacheDir
 			assert.Equal(t, filepath.Join(filepath.Dir(state.Dir), "build-cache"), cache)
 			plan := verify.Plan{CandidateRepo: workspace, CandidateCommit: commit, CandidateModule: ".", Binaries: map[string]string{"app": ".", "worker": "./cmd/worker"}, SuiteRepo: workspace, SuiteCommit: commit, SuiteModule: "eval", SuiteCommand: ".", Tests: source, RequestRevision: "cache-fixture"}
-			self, err := selfCommand()
+			self, err := selfexe.Command()
 			require.NoError(t, err)
 			live, err := verifyrun.LaunchLive(controlplane.LiveRoot(opts.CardsDir), plan, "cache-fixture-key", self, os.Environ(), nil, cache)
 			require.NoError(t, err)
@@ -293,7 +294,7 @@ func startCacheVerification(t *testing.T, opts controlplane.Options, plan verify
 	} else {
 		plan.ReportDir = opts.WrittenTestRuns.ReportDir
 	}
-	self, err := selfCommand()
+	self, err := selfexe.Command()
 	require.NoError(t, err)
 	supervisor, err := verifyrun.Start(opts.RunsDir, verifyrun.Request{RunID: runID, Owner: "cache-fixture", AcceptedAt: time.Now().UTC(), Timeout: 2 * time.Minute, Plan: plan}, self, nil, cache)
 	require.NoError(t, err)

@@ -6,6 +6,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -28,6 +30,7 @@ import (
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 )
 
 // waitReadProbe tells a test when the server holds the page's waiting read,
@@ -70,11 +73,77 @@ func pageRequest(t *testing.T, state *project.State, method, path, session, body
 	return response.StatusCode, raw
 }
 
+// fixtureRelease stands in for a release the installer installed: it runs
+// no setup, records each step the server takes in steps, and is bound, as a
+// real release is, to the executable the server becomes.
+type fixtureRelease struct {
+	// next is the bound executable.
+	next *selfexe.Image
+	// steps records install, prepare, replace and close, in order.
+	steps *[]string
+	// replace is the serving server's replacement step.
+	replace func(*serverReplacement)
+}
+
+// fixtureUpdates returns the update bindings of a server whose Install binds
+// program in the project's copies folder, as a real update binds what it
+// installed, and returns it as a fixtureRelease recording into steps.
+func fixtureUpdates(
+	program string, steps *[]string,
+) func(string, string, func(*serverReplacement)) (project.UpdateDependencies, error) {
+	return func(_, copies string, replace func(*serverReplacement)) (project.UpdateDependencies, error) {
+		return project.UpdateDependencies{
+			Version:       "v0.5.0",
+			CanAutoUpdate: func() (bool, string) { return true, "" },
+			Install: func(_ context.Context, version string) (project.InstalledRelease, error) {
+				*steps = append(*steps, "install "+version)
+				file, err := os.Open(program)
+				if err != nil {
+					return nil, err
+				}
+				next, err := selfexe.Bind(copies, program, file)
+				if err != nil {
+					return nil, err
+				}
+				return fixtureRelease{next: next, steps: steps, replace: replace}, nil
+			},
+		}, nil
+	}
+}
+
+// Prepare records the setup it does not run.
+func (r fixtureRelease) Prepare(context.Context) error {
+	*r.steps = append(*r.steps, "prepare")
+	return nil
+}
+
+// Replace records the replacement and hands the release to the server.
+func (r fixtureRelease) Replace() {
+	*r.steps = append(*r.steps, "replace")
+	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }})
+}
+
+// Close records that the server gave the release up, and closes it.
+func (r fixtureRelease) Close() error {
+	*r.steps = append(*r.steps, "close")
+	return r.next.Close()
+}
+
+// executableDigest returns the hex SHA-256 of the file at path.
+func executableDigest(path string) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // TestServeReplacesItselfAndKeepsSessionsAndModelSettings runs the real serve
 // entry twice in this process. The first server holds a browser session and
 // handed-over model settings, accepts an update from the highbay command,
-// shuts down in order and asks to be replaced by the installed executable
-// with its start environment and a handoff. The second server starts from
+// shuts down in order and asks to be replaced by the release it bound, with
+// its start environment and a handoff. The second server starts from
 // that handoff, as the replaced process does, and the page's stored
 // credential and the model choice are still valid on it.
 //
@@ -87,12 +156,12 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	state, err := fixtureProjectState("")
 	require.NoError(t, err)
 
-	const next = "/opt/highbay/bin/highbay-next"
 	errNotReplaced := errors.New("the test does not replace its own process")
 	var (
-		installed, prepared []string
-		replaced            struct {
+		steps    []string
+		replaced struct {
 			program    string
+			digest     string
 			argv, env  []string
 			handoff    serverHandoff
 			handedOver bool
@@ -122,22 +191,14 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		provider.RegisterSpanProcessor(waitReadProbe{stopping: ctx, held: markHeld, endedAfterStop: endedAfterStop})
 		return fixtureTeam(ctx), nil
 	}
-	runtime.updates = func() (project.UpdateDependencies, error) {
-		return project.UpdateDependencies{
-			Version:       "v0.5.0",
-			CanAutoUpdate: func() (bool, string) { return true, "" },
-			Install: func(_ context.Context, version string) (string, func() error, error) {
-				installed = append(installed, version)
-				return next, func() error { return nil }, nil
-			},
-			Prepare: func(_ context.Context, executable string) error {
-				prepared = append(prepared, executable)
-				return nil
-			},
-		}, nil
-	}
+	runtime.updates = fixtureUpdates(os.Args[0], &steps)
 	runtime.replaceProcess = func(program string, argv, env []string) error {
 		replaced.program, replaced.argv, replaced.env = program, argv, env
+		// The program is readable only until the server gives the release up.
+		var err error
+		if replaced.digest, err = executableDigest(program); err != nil {
+			return err
+		}
 		// Read the handoff as the next process would, before this one
 		// gives the pipe up. The reader owns the descriptor it is given,
 		// so it gets a duplicate of the one this process still holds.
@@ -158,7 +219,6 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 				return err
 			}
 		}
-		var err error
 		replaced.handoff, replaced.handedOver, err = takeServerHandoff()
 		return errors.Join(errNotReplaced, err)
 	}
@@ -269,10 +329,11 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	default:
 		t.Fatal("the server returned without ending the waiting read's span")
 	}
-	assert.Equal(t, []string{"0.5.1"}, installed)
-	assert.Equal(t, []string{next}, prepared)
-	assert.Equal(t, next, replaced.program)
-	assert.Equal(t, []string{next, "serve", "-state", state.Dir}, replaced.argv)
+	assert.Equal(t, []string{"install 0.5.1", "prepare", "replace"}, steps)
+	release, err := executableDigest(os.Args[0])
+	require.NoError(t, err)
+	assert.Equal(t, release, replaced.digest, "the server would become a file other than the release it bound")
+	assert.Equal(t, []string{replaced.program, "serve", "-state", state.Dir}, replaced.argv)
 	assert.Contains(t, replaced.env, "ANTHROPIC_API_KEY=sentinel-core-key", "the next server starts with the environment this one started with")
 	require.True(t, replaced.handedOver, "the next server was offered no handoff")
 	assert.Equal(t, 1, len(replaced.handoff.Sessions))

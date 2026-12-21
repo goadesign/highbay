@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	runtimepkg "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,8 @@ import (
 
 // TestDetachedProjectServerStartsAndStops exercises the real serve entrypoint
 // and management status without reaching Herdr, desktop opening, or an agent.
+// On macOS the server runs from its private executable copy and removes it as
+// it stops.
 func TestDetachedProjectServerStartsAndStops(t *testing.T) {
 	isolateServeWorkspace(t)
 	isolateProviderFamilies(t)
@@ -78,6 +81,12 @@ func TestDetachedProjectServerStartsAndStops(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, strings.Contains(string(raw), running.ManagementCredential), "the private startup log contains no management credential")
 	assert.False(t, strings.Contains(string(raw), browserLink), "the private startup log contains no browser link")
+	copies := filepath.Join(state.ExecutablesDir(), "copy-*")
+	if runtimepkg.GOOS == "darwin" {
+		running, err := filepath.Glob(copies)
+		require.NoError(t, err)
+		assert.Len(t, running, 1, "the server does not run from one private copy")
+	}
 
 	report.Reset()
 	require.NoError(t, runWithRuntime([]string{"status", "--json"}, &report, runtime))
@@ -104,6 +113,9 @@ func TestDetachedProjectServerStartsAndStops(t *testing.T) {
 	}
 	_, err = state.ReadRunning()
 	require.ErrorIs(t, err, os.ErrNotExist)
+	left, err := filepath.Glob(copies)
+	require.NoError(t, err)
+	assert.Empty(t, left, "the stopped server kept its executable copy")
 	held, err := controlplane.CardStoreInUse(state.CardsDir())
 	require.NoError(t, err)
 	assert.False(t, held)

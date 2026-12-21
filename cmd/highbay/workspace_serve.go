@@ -18,6 +18,7 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/selfexe"
 	"github.com/goadesign/highbay/internal/verify"
 )
 
@@ -152,7 +153,7 @@ func configureProjectWorkspaceWithTimeout(
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return workspaceServeConfig{}, err
 	}
-	self, err := selfCommand()
+	self, err := selfexe.Command()
 	if err != nil {
 		return workspaceServeConfig{}, err
 	}

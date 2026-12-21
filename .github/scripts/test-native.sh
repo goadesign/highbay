@@ -45,6 +45,7 @@ run_group resources run_tests . \
   ./internal/abspath \
   ./internal/renameat \
   ./internal/procgroup \
+  ./internal/selfexe \
   ./internal/genpublish \
   ./internal/traceview \
   ./internal/verifyrun \
@@ -156,6 +157,7 @@ run_group cli run_selected ./cmd/highbay \
   TestSharedServerSignalExitAndDetachedVerificationSurvival \
   TestTakenPortNamesHolderAndStep \
   TestUnusableOperatorFolderNamesStep \
+  TestUpdateRunsTheReleaseItChecked \
   TestWorkspaceCaseAliasAdmission \
   TestWorkspaceGitAdmission \
   TestCheckModuleCacheFixtureCleanup

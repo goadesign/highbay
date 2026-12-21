@@ -131,58 +131,76 @@ func CanAutoUpdate(exe, currentVersion string, getenv func(string) string) (bool
 // BinaryVersion runs the supported version command and returns a stable version
 // from stdout. An unreadable or development binary is reported as an error.
 func BinaryVersion(ctx context.Context, exe string) (string, error) {
+	return CommandVersion(ctx, exe, func(ctx context.Context) *exec.Cmd {
+		return exec.CommandContext(ctx, exe, "version")
+	})
+}
+
+// CommandVersion runs the version command that command builds with the
+// context it is given, bounded as BinaryVersion is, and returns the stable
+// version it prints. name identifies the program in errors. A caller that
+// holds an executable open, rather than its path, builds the command that
+// runs that file.
+func CommandVersion(ctx context.Context, name string, command func(context.Context) *exec.Cmd) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
-	out, err := updateCommand(ctx, exe, "version").Output()
+	cmd := command(ctx)
+	cmd.WaitDelay = commandWait
+	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("read version of %s: %w", exe, err)
+		return "", fmt.Errorf("read version of %s: %w", name, err)
 	}
 	value, stable := NormalizeBuildVersion(string(out))
 	if !stable {
-		return "", fmt.Errorf("%s reports non-release version %q", exe, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("%s reports non-release version %q", name, strings.TrimSpace(string(out)))
 	}
 	return value, nil
 }
 
-// Install installs the exact stable target and returns the path to use next.
-// On success the caller holds the directory lock and must call unlock after
-// setup, or replace its process, which closes the lock descriptor. Every
-// failure releases the lock.
+// Install installs the exact stable target and returns the path to use next
+// and that executable, open for reading as Install left it: for a download,
+// the verified candidate, opened before it took the path's place; otherwise
+// the file at next once Install's checks passed. A caller that runs the open
+// file, rather than next, runs those bytes whatever next holds later, and
+// checks what it runs itself. The caller closes executable. On success the
+// caller holds the directory lock and must call unlock after setup, or
+// replace its process, which closes the lock descriptor. Every failure
+// releases the lock.
 func Install(
 	ctx context.Context,
 	src ReleaseSource,
 	target, exe string,
 	out io.Writer,
-) (next string, unlock func() error, err error) {
+) (next string, executable *os.File, unlock func() error, err error) {
 	if _, err := ParseVersion(target); err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, installTimeout)
 	defer cancel()
 	realExe, err := filepath.EvalSymlinks(exe)
 	if err != nil {
-		return "", nil, fmt.Errorf("resolve Highbay executable: %w", err)
+		return "", nil, nil, fmt.Errorf("resolve Highbay executable: %w", err)
 	}
 	if !filepath.IsAbs(realExe) {
-		return "", nil, errors.New("updating Highbay requires an absolute executable path")
+		return "", nil, nil, errors.New("updating Highbay requires an absolute executable path")
 	}
 	brew := depinstall.HomebrewFor(ctx, realExe)
 	next = realExe
 	if brew != "" {
 		prefix, err := updateCommand(ctx, brew, "--prefix").Output()
 		if err != nil {
-			return "", nil, fmt.Errorf("locate Homebrew's executable directory: %w", err)
+			return "", nil, nil, fmt.Errorf("locate Homebrew's executable directory: %w", err)
 		}
 		dir := strings.TrimSpace(string(prefix))
 		if !filepath.IsAbs(dir) {
-			return "", nil, errors.New("brew --prefix did not report an absolute directory")
+			return "", nil, nil, errors.New("brew --prefix did not report an absolute directory")
 		}
 		next = filepath.Join(dir, "bin", "highbay")
 	}
 
 	releaseLock, err := lockDir(ctx, filepath.Dir(next))
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	defer func() {
 		if err != nil {
@@ -191,25 +209,28 @@ func Install(
 	}()
 	current, err := BinaryVersion(ctx, next)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	if ok, manual := CanAutoUpdate(next, current, os.Getenv); !ok {
-		return "", nil, fmt.Errorf("update Highbay with %s", manual)
+		return "", nil, nil, fmt.Errorf("update Highbay with %s", manual)
 	}
 	if VersionBefore(target, current) {
-		return "", nil, fmt.Errorf("%w: %s already reports v%s, newer than v%s", ErrWouldDowngrade, next, current, target)
+		return "", nil, nil, fmt.Errorf("%w: %s already reports v%s, newer than v%s", ErrWouldDowngrade, next, current, target)
 	}
-	if current == target {
-		return next, releaseLock, nil
-	}
-	if brew != "" {
-		if err := installHomebrew(ctx, brew, target, next, out); err != nil {
-			return "", nil, err
+	switch {
+	case current == target:
+		executable, err = openInstalled(next)
+	case brew != "":
+		if err = installHomebrew(ctx, brew, target, next, out); err == nil {
+			executable, err = openInstalled(next)
 		}
-	} else if err := installDirect(ctx, src.withDefaults(), target, next); err != nil {
-		return "", nil, err
+	default:
+		executable, err = installDirect(ctx, src.withDefaults(), target, next)
 	}
-	return next, releaseLock, nil
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return next, executable, releaseLock, nil
 }
 
 // Latest reads the stable release tag without installing to disk.
@@ -248,39 +269,53 @@ func (src ReleaseSource) withDefaults() ReleaseSource {
 	return src
 }
 
-// installDirect verifies the archive and candidate version before replacing next.
-func installDirect(ctx context.Context, src ReleaseSource, target, next string) error {
+// installDirect verifies the archive and candidate version before replacing
+// next, and returns the candidate it installed, opened before the rename.
+func installDirect(ctx context.Context, src ReleaseSource, target, next string) (*os.File, error) {
 	name := fmt.Sprintf("highbay_%s_%s_%s.tar.gz", target, runtime.GOOS, runtime.GOARCH)
 	base := strings.TrimRight(src.DownloadURL, "/") + "/v" + target
 	checksums, err := depinstall.ReadReleaseMetadata(ctx, src.Client, base+"/checksums.txt")
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
 	}
 	digest, err := depinstall.ArchiveChecksum(checksums, name)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
 	}
 	stage, err := os.MkdirTemp(filepath.Dir(next), ".highbay-update-")
 	if err != nil {
-		return fmt.Errorf("stage new Highbay executable: %w", err)
+		return nil, fmt.Errorf("stage new Highbay executable: %w", err)
 	}
 	defer os.RemoveAll(stage)
 	candidate := filepath.Join(stage, "highbay")
 	archive := depinstall.ReleaseArchive{URL: base + "/" + name, Digest: digest, Member: "highbay"}
 	if err := depinstall.StageReleaseExecutable(ctx, src.Client, archive, candidate); err != nil {
-		return fmt.Errorf("%w: verify %s: %w", ErrReleaseUnavailable, name, err)
+		return nil, fmt.Errorf("%w: verify %s: %w", ErrReleaseUnavailable, name, err)
 	}
 	installed, err := BinaryVersion(ctx, candidate)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %w", ErrReleaseUnavailable, name, err)
+		return nil, fmt.Errorf("%w: %s: %w", ErrReleaseUnavailable, name, err)
 	}
 	if installed != target {
-		return fmt.Errorf("%w: %s reports v%s, expected v%s", ErrReleaseUnavailable, name, installed, target)
+		return nil, fmt.Errorf("%w: %s reports v%s, expected v%s", ErrReleaseUnavailable, name, installed, target)
+	}
+	executable, err := os.Open(candidate)
+	if err != nil {
+		return nil, fmt.Errorf("open the new Highbay executable: %w", err)
 	}
 	if err := os.Rename(candidate, next); err != nil {
-		return fmt.Errorf("replace %s: %w", next, err)
+		return nil, errors.Join(fmt.Errorf("replace %s: %w", next, err), executable.Close())
 	}
-	return nil
+	return executable, nil
+}
+
+// openInstalled opens the executable installed at next for reading.
+func openInstalled(next string) (*os.File, error) {
+	executable, err := os.Open(next)
+	if err != nil {
+		return nil, fmt.Errorf("open the installed Highbay executable %s: %w", next, err)
+	}
+	return executable, nil
 }
 
 // installHomebrew updates metadata, checks the approved version is offered,
