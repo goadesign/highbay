@@ -116,7 +116,22 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	require.ElementsMatch(t, []string{finished.Key, changed.Key, escalation.Key}, snapshot.ProposalFlowKeys)
 
 	server := startPageServer(t, cp)
-	runPageScript(t, server, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+	server.act("revise-request-subjects", func() {
+		revisedEval, renamed := *evaluation, *finished
+		renamed.Title = "Investigate a rollback"
+		revisedEval.Flows = []*genhighbay.StudioFlow{&renamed, escalation, older}
+		next := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("5", 32), "renamed-flow", &revisedEval)
+		_, err := cp.ReviseChange(asCaller(pageOwner, CallerGuide), &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+			RevisionNote:     "Rename the rollback flow and remove the on-call flow.",
+			StoryRefreshOpID: &next, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, server, map[string]any{
+		"change": card.ChangeID, "revision": card.RequestRevision, "finishedFlow": finished.Key,
+		"flowStory": finished.Story,
+	}, `
 const search = "?change=" + input.change + "&revision=" + input.revision;
 const page = await openPage(origin, { link: input.link, search });
 const completed = await until(() => page.$('section[aria-label="Cases to check"]'), "the finished case did not open");
@@ -197,15 +212,24 @@ expect(inspected.text('.fl-detail').includes("Highbay won’t generate a test fo
 expect(!inspected.$('.proposal-agreement'), "reading an older flow recreated the current agreement action");
 expect(page.sent("POST", "/changes/confirm").length === 0, "reading test coverage agreed to the proposal");
 expect(page.sent("POST", "/team/messages").length === 0, "navigation sent an unsent correction draft");
-const requestWords = "Show who owns the day shift rollback.\nKeep the original alert.";
-const walkDayShift = () => page.$('section[aria-label="Cases to check"] a[href*="example=day_shift"]');
-walkDayShift().click();
-await until(() => page.text('.walk-case').includes("The day shift sees the rollback."), "the day shift did not reopen");
-expect(equallyVisible(), "Walk must offer Ask and Request as equal visible controls");
+const requestWords = "Show who owns the after-hours rollback.\nKeep the original alert.";
+const afterHoursOption = page.$$('section[aria-label="Cases to check"] button')
+  .find((button) => button.textContent === "After-hours response");
+afterHoursOption.click();
+const walkAfterHours = await until(() => page.$('section[aria-label="Cases to check"] a[href*="example=after_hours"]'),
+  "the selected after-hours case did not expose its exact Walk link");
+walkAfterHours.click();
+await until(() => page.text('.walk-case').includes("The canary rolls back."), "the finished after-hours case did not reopen");
+// The finished case already has a draft from the Overview. Close its editor
+// before checking the two openers and reopening the same draft.
+const existingEditor = page.$('.proposal-feedback textarea');
+if (existingEditor) page.$$('.proposal-feedback button').find((button) => button.textContent === "Cancel").click();
+await until(equallyVisible, "Walk must offer Ask and Request as equal visible controls");
 page.$$('.proposal-feedback button').find((button) => button.textContent === "Request a change").click();
 const requestBox = await until(() => page.$('.proposal-feedback textarea'), "the change request editor did not open");
-expect(page.text('.proposal-feedback').includes("withdraw the request in History") && !page.text('.proposal-feedback').includes("About “"),
-  "the editor should explain the consequence without repeating the selected example");
+const requestHelp = page.text('.proposal-feedback .row-request-help');
+expect(page.sent("POST", "/changes/" + input.change + "/design-change-requests").length === 0,
+  "opening the request editor sent a change");
 page.type(requestBox, requestWords);
 page.$('.proposal-feedback button[type=submit]').click();
 await until(() => page.text('#highbay-workspace-status') === "Change request sent to the Architect.",
@@ -213,7 +237,8 @@ await until(() => page.text('#highbay-workspace-status') === "Change request sen
 const submitted = page.sent("POST", "/changes/" + input.change + "/design-change-requests");
 expect(submitted.length === 1 && submitted[0].body.text === requestWords &&
   submitted[0].body.request_revision === input.revision && submitted[0].body.subject.target.kind === "example" &&
-  submitted[0].body.subject.target.example_key === "day_shift",
+  submitted[0].body.subject.target.flow_key === input.finishedFlow &&
+  submitted[0].body.subject.target.example_key === "after_hours",
   "the change request did not carry the exact revision, example and words");
 expect(page.sent("POST", "/team/messages").length === 0, "the change request also posted a chat message");
 await until(() => page.text('.proposal-agreement').includes("You can also withdraw this request in History."),
@@ -221,20 +246,75 @@ await until(() => page.text('.proposal-agreement').includes("You can also withdr
 const savedRequest = page.$$('.proposal-feedback button').find((button) => button.textContent === "View in History");
 expect(savedRequest !== undefined, "the submitted request did not link to History");
 savedRequest.click();
-await until(() => page.win.document.activeElement?.textContent.includes("Day shift response"),
+await until(() => page.win.document.activeElement?.textContent.includes("After-hours response"),
   "the submitted request did not focus its exact History row");
+
+const other = await openPage(origin, { search: new URL(noticeLink.href).search, storage: page.win.localStorage });
+await until(() => other.text('.walk-case').includes("The primary responder gets the page."),
+  "the unfinished after-hours case did not reopen");
+const otherRequest = await until(() => other.$$('.proposal-feedback button').find((button) =>
+  button.textContent === "Request a change" && !button.disabled), "the other flow did not offer its own request");
+otherRequest.click();
+const otherDraft = await until(() => other.$('.proposal-feedback textarea'), "the other request editor did not open");
+expect(otherDraft.value === unfinishedWords, "the second example lost its own unsent words");
+other.$('.proposal-feedback button[type=submit]').click();
+const otherHistory = await until(() => other.$$('.proposal-feedback button').find((button) =>
+  button.textContent === "View in History"), "the other request did not reach History");
+otherHistory.click();
+const originalRequest = (view, flow) => view.$$('.he-subject a').find((link) => {
+  const params = new URL(link.href).searchParams;
+  return params.get("flow") === flow && params.get("example") === "after_hours" && params.get("revision") === input.revision;
+});
+await until(() => originalRequest(other, input.finishedFlow) && originalRequest(other, "notify_on_call"),
+  "History did not keep both exact example addresses");
+const corrections = [];
+if (!requestHelp.startsWith("If you send this request,") || !requestHelp.includes("withdraw it in History") ||
+    requestHelp.includes("About “")) {
+  corrections.push("the unsent editor must make the consequence conditional without repeating the example");
+}
+const checkHistoryNames = (view) => {
+  for (const flow of [input.finishedFlow, "notify_on_call"]) {
+    const link = originalRequest(view, flow);
+    const row = link.closest("article");
+    const name = "Respond to an incident · " + input.flowStory + " · " + flow;
+    if (link.textContent !== "After-hours response" || !row.querySelector(".he-meta")?.textContent.includes(name) ||
+        !row.querySelector('button[aria-label="Withdraw request for After-hours response in ' + name + '"]')) {
+      corrections.push("History did not distinguish the original flow " + flow);
+    }
+  }
+};
+checkHistoryNames(other);
+expect(corrections.length === 0, corrections.join("\n"));
+await control(origin, "act", { key: "revise-request-subjects" });
+const latest = await openPage(origin, { search: "?change=" + input.change, storage: page.win.localStorage });
+await until(() => latest.text("main").includes("Investigate a rollback"), "the renamed flow did not appear in the current proposal");
+const history = await until(() => latest.$$("main button").find((button) => button.textContent.startsWith("History")),
+  "the current proposal did not expose its History");
+history.click();
+await until(() => originalRequest(latest, input.finishedFlow) && originalRequest(latest, "notify_on_call"),
+  "History lost the original revision when a flow was renamed or removed");
+checkHistoryNames(latest);
+expect(corrections.length === 0, corrections.join("\n"));
+const unfinishedRow = originalRequest(latest, "notify_on_call").closest("article");
+unfinishedRow.querySelector('.he-acts button').click();
+await until(() => originalRequest(latest, "notify_on_call").closest("article").querySelector(".st").textContent === "Withdrawn",
+  "the selected flow's request was not withdrawn");
+expect(originalRequest(latest, input.finishedFlow).closest("article").querySelector(".st").textContent === "Pending",
+  "withdrawal changed the other request with the same example title");
+latest.close();
+other.close();
 inspected.close();
 page.close();
 `)
 	saved, err := cp.GetChange(asCaller(pageOwner, CallerUser), &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, saved.DesignUpdates)
-	require.Len(t, saved.DesignUpdates.Items, 1)
+	require.Len(t, saved.DesignUpdates.Items, 2)
 	request, ok := saved.DesignUpdates.Items[0].Input.AsChangeRequest()
 	require.True(t, ok)
 	target, ok := request.Subject.Target.AsExample()
 	require.True(t, ok)
 	assert.Equal(t, finished.Key, target.FlowKey)
-	assert.Equal(t, "day_shift", target.ExampleKey)
-	assert.Equal(t, "Show who owns the day shift rollback.\nKeep the original alert.", request.Text)
+	assert.Equal(t, "after_hours", target.ExampleKey)
+	assert.Equal(t, "Show who owns the after-hours rollback.\nKeep the original alert.", request.Text)
 }

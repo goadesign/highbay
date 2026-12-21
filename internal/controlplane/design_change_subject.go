@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -52,10 +53,7 @@ func (record storedChangeCard) designChangeSubject(
 	if selected == nil {
 		return designChangeSubjectName{}, nil
 	}
-	flowTitle := strings.TrimSpace(selected.Title)
-	if flowTitle == "" {
-		flowTitle = selected.Story
-	}
+	flowTitle := designChangeFlowTitle(selected, workflow.Flows)
 	if isFlow {
 		return designChangeSubjectName{title: flowTitle}, nil
 	}
@@ -86,6 +84,27 @@ func (record storedChangeCard) designChangeSubject(
 		}
 	}
 	return designChangeSubjectName{title: title, flowTitle: &flowTitle}, nil
+}
+
+// designChangeFlowTitle records the original flow name for History. When
+// names repeat, the enclosing Story distinguishes them as on the proposal.
+// Flows with the same Story and name need their stable key as well.
+func designChangeFlowTitle(flow *genhighbay.StudioFlow, flows []*genhighbay.StudioFlow) string {
+	title := cmp.Or(strings.TrimSpace(flow.Title), flow.Story)
+	sharedTitle := false
+	for _, other := range flows {
+		if other == nil || other == flow || cmp.Or(strings.TrimSpace(other.Title), other.Story) != title {
+			continue
+		}
+		if other.Story == flow.Story {
+			return title + " · " + flow.Story + " · " + flow.Key
+		}
+		sharedTitle = true
+	}
+	if sharedTitle {
+		return title + " · " + flow.Story
+	}
+	return title
 }
 
 // designChangeRequestAttention keeps a request open when its original subject

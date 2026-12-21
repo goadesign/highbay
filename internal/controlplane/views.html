@@ -92404,7 +92404,7 @@ onWords,
 onCancel,
 onSend
 }) {
-let fieldID = (0, import_react20.useId)(), helpID = (0, import_react20.useId)(), formRef = (0, import_react20.useRef)(null), textareaRef = (0, import_react20.useRef)(null), canSend = !disabled && !saving && words.trim() !== "", guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "Before you can agree, the Architect needs to update the design or you need to withdraw the request in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
+let fieldID = (0, import_react20.useId)(), helpID = (0, import_react20.useId)(), formRef = (0, import_react20.useRef)(null), textareaRef = (0, import_react20.useRef)(null), canSend = !disabled && !saving && words.trim() !== "", guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, it will pause Agreement until the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react20.useEffect)(() => {
 textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
 }, []), /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(
