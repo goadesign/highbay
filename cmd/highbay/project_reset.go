@@ -134,14 +134,14 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 			"Highbay's server for this project is stopped, but no agent was stopped and nothing was removed. " +
 			"Run highbay reset again to review it, or run highbay to start the project again")
 	}
-	ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, func(agents []hc.Terminal) error {
+	ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, func(agents []hc.Terminal) error {
 		for _, term := range agents {
 			if term.State != hc.StateFinished && !running.shows(term) {
 				return late
 			}
 		}
 		return nil
-	}, removeHighbayTerminal)
+	})
 	if errors.Is(err, late) {
 		return err
 	}

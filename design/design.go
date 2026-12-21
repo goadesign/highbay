@@ -1070,11 +1070,13 @@ var _ = Service("highbay", func() {
 		Payload(ConfigureModelPayload)
 		Result(ModelConfig)
 		Error("unprocessable", ErrorResult, "The field combination is invalid, or the project server holds no request settings for the chosen provider; the message names the provider's key variable and how to hand it over.")
+		Error("unavailable", ErrorResult, "The project server is shutting down, to stop or to be replaced by another build, and the choice did not change. Call again on a running server.")
 		Tool("configure_model", "Switch the model provider and model name (such as anthropic/claude-sonnet-4-6 or openai/gpt-5.4-mini, whose key the user exported in the shell that ran highbay) or attach a running model gateway address, without restarting the project server. Live targets that start_live_target starts afterwards plan with this model.")
 		HTTP(func() {
 			POST("/cp1/model")
 			Response(StatusOK)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 
@@ -1092,10 +1094,12 @@ var _ = Service("highbay", func() {
 		Payload(HandOverModelSettingsPayload)
 		Result(ModelSettings)
 		Error("unprocessable", ErrorResult, "A provider's settings do not include its key variable, or a value contains a NUL character. The message names the provider and the variable, never a value; nothing held changed.")
+		Error("unavailable", ErrorResult, "The project server is shutting down, to stop or to be replaced by another build, and nothing held changed. Hand the settings over again to the running server.")
 		HTTP(func() {
 			POST("/cp1/model/settings")
 			Response(StatusOK)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 

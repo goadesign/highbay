@@ -45,6 +45,9 @@ func roleAvailability(o observation) { o.present() }
 		write(t, root, "cmd/highbay/project_stop.go", `package main
 func stopProjectAgents(s state) { s.RecordStoppedManagedTerminals(nil) }
 `)
+		write(t, root, "cmd/highbay/project_upgrade.go", `package main
+func recordApprovedEnds(s state) { s.RecordStoppedManagedTerminals(nil) }
+`)
 		write(t, root, "internal/project/views_browser_ux_test.go", `package project
 import _ "github.com/goadesign/highbay/internal/uxplayer"
 `)
@@ -85,7 +88,7 @@ func main() {}
 			name: "managed session write outside stop",
 			rel:  "cmd/highbay/status.go",
 			src:  "package main\nfunc status(s state) { s.RecordStoppedManagedTerminals(nil) }\n",
-			want: "only project stop and down may record CLI-managed terminal ends",
+			want: "only project stop, down and an earlier server's restart may record CLI-managed terminal ends",
 		},
 		{
 			name: "preposition-suffixed Goa type name",

@@ -24,6 +24,7 @@ var blockedWorkPhrases = map[string]string{
 	"initialization":    "the project is being initialized",
 	"live_target":       "a live target is running or starting",
 	"verification":      "verification is running",
+	"project_start":     "another highbay command is opening or stopping this project",
 }
 
 // StopForUpgrade accepts a stop for the observed executable only while the

@@ -92,6 +92,33 @@ func BuildStopForUpgradePayload(projectStopForUpgradeBody *string) (*project.Sto
 	return v, nil
 }
 
+// BuildReplaceBuildPayload builds the payload for the project replace_build
+// endpoint from CLI flags.
+func BuildReplaceBuildPayload(projectReplaceBuildBody *string) (*project.ReplaceBuildPayload, error) {
+	var err error
+	var body ReplaceBuildRequestBody
+	{
+		if projectReplaceBuildBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*projectReplaceBuildBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"next\": \"28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43\",\n      \"running\": \"6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.running", body.Running, "^[0-9a-f]{64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next", body.Next, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &project.ReplaceBuildPayload{
+		Running: body.Running,
+		Next:    body.Next,
+	}
+
+	return v, nil
+}
+
 // BuildExchangeBrowserLinkPayload builds the payload for the project
 // exchange_browser_link endpoint from CLI flags.
 func BuildExchangeBrowserLinkPayload(projectExchangeBrowserLinkBody *string) (*project.ExchangeBrowserLinkPayload, error) {

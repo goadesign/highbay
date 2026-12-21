@@ -108,6 +108,13 @@ type (
 		// Change Cards, one file per card. It is required, and one process at
 		// a time may use it.
 		CardsDir string
+		// CardsLock is the writer lock of CardsDir that the project server
+		// this process replaced through exec held (InheritCardsLock). New
+		// opens the card store with it, so the lock is never free between
+		// the two servers; it releases a lock that is not CardsDir's current
+		// lock, and fails. It is nil on an ordinary start, where New takes
+		// the lock itself.
+		CardsLock *CardsLock
 		// TracerProvider optionally supplies the host-owned SDK provider used
 		// to record authenticated operation diagnostics from construction.
 		// When nil, operations keep global telemetry but ListTraces returns
@@ -655,12 +662,17 @@ func newWithWorkspaceGitTimeout(
 	opts Options,
 	withTimeout func(context.Context, time.Duration) (context.Context, context.CancelFunc),
 ) (*ControlPlane, error) {
+	// held is the inherited card store lock until the card store owns it.
+	held := opts.CardsLock
 	cleanupFailedNew := func() error {
-		var evalErr error
+		var evalErr, lockErr error
 		if opts.Evaluator != nil {
 			evalErr = opts.Evaluator.Close()
 		}
-		return evalErr
+		if held != nil {
+			lockErr = held.Release()
+		}
+		return errors.Join(evalErr, lockErr)
 	}
 	if opts.Team == nil {
 		return nil, errors.Join(errors.New("Team is required"), cleanupFailedNew())
@@ -709,7 +721,14 @@ func newWithWorkspaceGitTimeout(
 	if err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
-	cards, err := openCardStore(opts.CardsDir)
+	var cards *cardStore
+	if held != nil {
+		// The card store owns the lock from here on, or released it.
+		cards, err = takeOverCardStore(opts.CardsDir, held)
+		held = nil
+	} else {
+		cards, err = openCardStore(opts.CardsDir)
+	}
 	if err != nil {
 		return nil, errors.Join(err, cleanupFailedNew())
 	}
@@ -1176,6 +1195,21 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 // target could not be stopped, the same failure; the card store's lock
 // is released only once.
 func (c *ControlPlane) Close() error {
+	lock, err := c.HandOverCardsLock()
+	if lock != nil {
+		err = errors.Join(err, lock.Release())
+	}
+	return err
+}
+
+// HandOverCardsLock shuts the control plane down as Close does, but keeps
+// the card store's lock held and returns it, for the project server that
+// replaces this process through exec (Options.CardsLock). The caller
+// releases it if that server does not start. It returns no lock when the
+// cards directory stays locked by this process, as Close leaves it when the
+// live target cannot be confirmed stopped, or when an earlier call closed
+// the store.
+func (c *ControlPlane) HandOverCardsLock() (*CardsLock, error) {
 	c.cancelServer()
 	c.teamWorker.Wait()
 	c.editableDesignWorker.Wait()
@@ -1195,13 +1229,14 @@ func (c *ControlPlane) Close() error {
 	liveErr := c.closeLive()
 	evalErr := c.evaluator.Close()
 	if liveErr != nil || teamErr != nil {
-		return errors.Join(evalErr, fmt.Errorf("stop project processes; cards directory %s stays locked: %w", c.cards.dir, errors.Join(liveErr, teamErr)))
+		return nil, errors.Join(evalErr, fmt.Errorf("stop project processes; cards directory %s stays locked: %w", c.cards.dir, errors.Join(liveErr, teamErr)))
 	}
 	c.workspaceMu.Lock()
 	defer c.workspaceMu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return errors.Join(evalErr, c.traces.Close(), c.cards.close())
+	traceErr := c.traces.Close()
+	return c.cards.handOver(), errors.Join(evalErr, traceErr)
 }
 
 // GetChange returns the owner's current card and any waiting proposal, with

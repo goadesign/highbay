@@ -793,6 +793,80 @@ func waitForPresence(t *testing.T, prefix, runID string) string {
 	}
 }
 
+// TestAReplacementTakesTheLastModelChange shows that the model state a
+// replacement passes on is final. A declined replacement leaves model changes
+// open. Once a replacement committed, every later change is refused and
+// changes nothing, including changes the caller's credential already admitted
+// that were waiting for the decision.
+func TestAReplacementTakesTheLastModelChange(t *testing.T) {
+	t.Parallel()
+	user := asCaller("alice@example.com", CallerUser)
+	anthropic := &genhighbay.HandOverModelSettingsPayload{Anthropic: map[string]string{"ANTHROPIC_API_KEY": sentinelKey}}
+	openai := &genhighbay.HandOverModelSettingsPayload{Openai: map[string]string{"OPENAI_API_KEY": sentinelOpenAIKey}}
+	gateway := "127.0.0.1:9000"
+	toGateway := &genhighbay.ConfigureModelPayload{GatewayAddr: &gateway}
+
+	t.Run("a declined replacement leaves model changes open", func(t *testing.T) {
+		cp := newControlPlane(t, Options{})
+		replaced, work := cp.ReplaceWhileIdle(func(ModelState) bool { return false })
+		require.False(t, replaced)
+		require.Equal(t, NoProjectWork, work)
+		handOverSettings(t, cp, anthropic)
+		_, err := cp.ConfigureModel(user, toGateway)
+		require.NoError(t, err)
+	})
+
+	t.Run("changes after the commit are refused", func(t *testing.T) {
+		cp := newControlPlane(t, Options{})
+		handOverSettings(t, cp, anthropic)
+		waiting := make(chan error, 2)
+		var passed ModelState
+		replaced, _ := cp.ReplaceWhileIdle(func(model ModelState) bool {
+			passed = model
+			// Neither change can finish before the decision lets the model
+			// lock go, so both run after the commit.
+			go func() {
+				_, err := cp.HandOverModelSettings(managementCaller, openai)
+				waiting <- err
+			}()
+			go func() {
+				_, err := cp.ConfigureModel(user, toGateway)
+				waiting <- err
+			}()
+			return true
+		})
+		require.True(t, replaced)
+		for range 2 {
+			assertRefusalSays(t, <-waiting, "unavailable", "shutting down")
+		}
+		_, err := cp.HandOverModelSettings(managementCaller, openai)
+		assertRefusalSays(t, err, "unavailable", "shutting down")
+
+		provider, _ := modelsettings.Lookup("anthropic")
+		require.Len(t, passed.Settings, 1)
+		assert.Equal(t, "anthropic", passed.Settings[0].Provider())
+		assert.Equal(t, directModel("anthropic", provider.DefaultModel), passed.Connection)
+		connection, err := cp.GetModelConnection(user)
+		require.NoError(t, err)
+		assert.Equal(t, passed.Connection, connection.Connection, "a refused choice changed nothing")
+		assert.Len(t, cp.evaluatorSettings(), 1, "refused settings changed nothing")
+	})
+}
+
+// replacementModelState commits a replacement of cp, which nothing blocks,
+// and returns the model state it passes to the next server.
+func replacementModelState(t *testing.T, cp *ControlPlane) ModelState {
+	t.Helper()
+	var state ModelState
+	replaced, work := cp.ReplaceWhileIdle(func(model ModelState) bool {
+		state = model
+		return true
+	})
+	require.True(t, replaced)
+	require.Equal(t, NoProjectWork, work)
+	return state
+}
+
 // handOverSettings hands p over as the management caller and returns the
 // result, or stops the test.
 func handOverSettings(t *testing.T, cp *ControlPlane, p *genhighbay.HandOverModelSettingsPayload) *genhighbay.ModelSettings {
@@ -930,10 +1004,11 @@ func documentText(t *testing.T, path string) string {
 }
 
 // TestModelStatePassesToTheNextControlPlane follows the model state across a
-// server that replaces itself: what one control plane holds, a second one
-// started with it holds too, so a live target after the restart gets the same
-// model and settings without a new hand-over. A control plane started with
-// nothing holds nothing, and a state ModelState never returns is refused.
+// server that replaces itself: what one control plane holds when a
+// replacement commits, a second one started with it holds too, so a live
+// target after the restart gets the same model and settings without a new
+// hand-over. A control plane started with nothing holds nothing, and a state
+// a replacement never passes on is refused.
 func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
 	t.Parallel()
 	user := asCaller("alice@example.com", CallerUser)
@@ -954,12 +1029,11 @@ func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
 		_, err := first.ConfigureModel(user, &genhighbay.ConfigureModelPayload{Provider: &provider, ModelName: &custom})
 		require.NoError(t, err)
 
-		state := first.ModelState()
+		state := replacementModelState(t, first)
 		require.Len(t, state.Settings, 2)
 		assert.Equal(t, []string{"anthropic", "openai"}, []string{state.Settings[0].Provider(), state.Settings[1].Provider()}, "in table order")
 
 		next := newControlPlane(t, Options{Model: state})
-		assert.Equal(t, state, next.ModelState())
 		connection, err := next.GetModelConnection(user)
 		require.NoError(t, err)
 		assert.Equal(t, directModel("openai", custom), connection.Connection)
@@ -968,19 +1042,20 @@ func TestModelStatePassesToTheNextControlPlane(t *testing.T) {
 		require.Len(t, settings, 1)
 		assert.Equal(t, []string{"OPENAI_API_KEY=" + sentinelOpenAIKey}, settings[0].Environ())
 		assert.Len(t, next.evaluatorSettings(), 2, "a stored evaluator's run still receives every held provider")
+		assert.Equal(t, state, replacementModelState(t, next))
 	})
 
 	t.Run("a gateway choice without settings", func(t *testing.T) {
 		gateway := genhighbay.NewModelEndpointGateway(&genhighbay.ModelGateway{GatewayAddr: "127.0.0.1:9000"})
 		next := newControlPlane(t, Options{Model: ModelState{Connection: gateway}})
-		assert.Equal(t, ModelState{Connection: gateway}, next.ModelState())
+		assert.Equal(t, ModelState{Connection: gateway}, replacementModelState(t, next))
 	})
 
 	t.Run("nothing", func(t *testing.T) {
-		cp := newControlPlane(t, Options{})
-		assert.Equal(t, ModelState{Connection: genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})}, cp.ModelState())
-		next := newControlPlane(t, Options{Model: cp.ModelState()})
-		assert.Equal(t, cp.ModelState(), next.ModelState())
+		state := replacementModelState(t, newControlPlane(t, Options{}))
+		assert.Equal(t, ModelState{Connection: genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})}, state)
+		next := newControlPlane(t, Options{Model: state})
+		assert.Equal(t, state, replacementModelState(t, next))
 	})
 
 	anthropic := held(t, "anthropic", map[string]string{"ANTHROPIC_API_KEY": sentinelKey})

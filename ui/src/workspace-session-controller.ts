@@ -26,6 +26,8 @@ export function createSessionController(
 ) {
   let host: SessionControllerHost | undefined;
   let pageBuild: string | undefined;
+  let workspaceVersion: string | undefined;
+  let serverLost = false;
   let linkRead = 0;
   let exchanging = false;
   const state = {
@@ -60,6 +62,7 @@ export function createSessionController(
   ) {
     const sentSession = state.session;
     const outcome = await send(sentSession?.session ?? null, op, payload, signal);
+    if (!outcome.ok && outcome.kind === "network" && state.session === sentSession) serverLost = true;
     if (!outcome.ok && outcome.kind === "session" && state.session === sentSession) {
       if (storedValue(sessionKey) === sentSession?.session) saveStoredValue(sessionKey, null);
       host?.abortFollow();
@@ -69,6 +72,17 @@ export function createSessionController(
       void resumeFromStorage();
     }
     return outcome;
+  }
+
+  // An ordinary read can see a new workspace before the waiting read does.
+  // Check the page build once when either path next reads that version.
+  function observeWorkspace(version: string) {
+    const changed = workspaceVersion !== undefined && workspaceVersion !== version;
+    workspaceVersion = version;
+    if (changed || serverLost) {
+      serverLost = false;
+      void probe();
+    }
   }
 
   // Only reloading replaces the script running in this tab. A new credential
@@ -152,6 +166,8 @@ export function createSessionController(
 
   async function activate(session: BrowserSession, freshLink: boolean) {
     observePageBuild(session);
+    workspaceVersion = undefined;
+    serverLost = false;
     state.session = session;
     state.status = "active";
     state.updateProgress = null;
@@ -232,7 +248,7 @@ export function createSessionController(
         state.updateProgress = {
           kind: "restart_failed",
           targetVersion: target,
-          message: `Highbay ${target.startsWith("v") ? target : `v${target}`} was installed. The server did not answer before the restart check timed out.`,
+          message: `Highbay ${target.startsWith("v") ? target : `v${target}`} was installed, but the project server is not running it yet. Your saved work is kept. Check again, or run highbay in the project folder to open the project.`,
         };
       }
     } finally {
@@ -271,6 +287,7 @@ export function createSessionController(
     isRestarting,
     request,
     probe,
+    observeWorkspace,
     signIn,
     resumeFromStorage,
     dismissLink,

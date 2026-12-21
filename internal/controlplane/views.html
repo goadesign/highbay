@@ -127483,7 +127483,7 @@ change === void 0 || loaded === void 0 || (opened = opened === void 0 ? { change
 
 var updateDeadlineMS = 3e4;
 function createSessionController(renderSignedOut, openWorkspace2) {
-let host, pageBuild, linkRead = 0, exchanging = !1, state = {
+let host, pageBuild, workspaceVersion, serverLost = !1, linkRead = 0, exchanging = !1, state = {
 session: null,
 status: "starting",
 signedOut: { reason: "no-link", message: "" },
@@ -127506,7 +127506,11 @@ return state.updateProgress?.kind === "restarting";
 }
 async function request(op, payload, signal) {
 let sentSession = state.session, outcome = await send(sentSession?.session ?? null, op, payload, signal);
-return !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host?.abortFollow(), state.status = "ended", host?.pauseDocumentSaves(), host?.render(), resumeFromStorage()), outcome;
+return !outcome.ok && outcome.kind === "network" && state.session === sentSession && (serverLost = !0), !outcome.ok && outcome.kind === "session" && state.session === sentSession && (storedValue(sessionKey) === sentSession?.session && saveStoredValue(sessionKey, null), host?.abortFollow(), state.status = "ended", host?.pauseDocumentSaves(), host?.render(), resumeFromStorage()), outcome;
+}
+function observeWorkspace(version2) {
+let changed = workspaceVersion !== void 0 && workspaceVersion !== version2;
+workspaceVersion = version2, (changed || serverLost) && (serverLost = !1, probe());
 }
 function observePageBuild(session) {
 pageBuild ?? (pageBuild = session.ui_build), state.buildChanged = session.ui_build !== pageBuild;
@@ -127554,7 +127558,7 @@ let read = ++linkRead, result = await send(stored, "get_browser_session", {});
 read !== linkRead || stored !== storedValue(sessionKey) || !result.ok || result.result.draft_scope !== state.session?.draft_scope || (state.replacementLinkRejected = !1, await activate(result.result, !0));
 }
 async function activate(session, freshLink) {
-observePageBuild(session), state.session = session, state.status = "active", state.updateProgress = null, state.updateStatus = null, host === void 0 ? (host = openWorkspace2(session.draft_scope), freshLink && host.pauseDocumentSaves()) : host.onSessionChanged(), /^v?\d+\.\d+\.\d+$/.test(session.version) && request("get_update_status", {}).then((out) => {
+observePageBuild(session), workspaceVersion = void 0, serverLost = !1, state.session = session, state.status = "active", state.updateProgress = null, state.updateStatus = null, host === void 0 ? (host = openWorkspace2(session.draft_scope), freshLink && host.pauseDocumentSaves()) : host.onSessionChanged(), /^v?\d+\.\d+\.\d+$/.test(session.version) && request("get_update_status", {}).then((out) => {
 state.session === session && (out.ok && out.result.update_available && (state.updateStatus = out.result), host?.render());
 }), await host.refresh() && state.session === session && await host.onInitialRefreshSucceeded(), state.session === session && (host.render(), host.follow());
 }
@@ -127592,7 +127596,7 @@ await browserPause(300, controller.signal);
 controller.signal.aborted && (state.updateProgress = {
 kind: "restart_failed",
 targetVersion: target,
-message: "Highbay ".concat(target.startsWith("v") ? target : "v".concat(target), " was installed. The server did not answer before the restart check timed out.")
+message: "Highbay ".concat(target.startsWith("v") ? target : "v".concat(target), " was installed, but the project server is not running it yet. Your saved work is kept. Check again, or run highbay in the project folder to open the project.")
 });
 } finally {
 window.clearTimeout(timer), host.render(), host.follow();
@@ -127615,6 +127619,7 @@ isUpdating,
 isRestarting,
 request,
 probe,
+observeWorkspace,
 signIn,
 resumeFromStorage,
 dismissLink,
@@ -135686,7 +135691,7 @@ if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
-if (current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render())), !await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, current)) return !1;
+if (sessionCtrl.observeWorkspace(latest.version), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render())), !await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, current)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
 if (showsBuild && openBuild !== void 0) {
 let loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
@@ -135851,7 +135856,7 @@ sessionCtrl.probe();
 } else {
 let version2 = workspace.version, result = await request("wait_for_changes", { since: version2 }, controller.signal);
 if (result.ok) {
-if (result.result.version === version2 || (sessionCtrl.probe(), await refresh())) continue;
+if (result.result.version === version2 || await refresh()) continue;
 await browserPause(waitRetryMS, controller.signal);
 continue;
 }

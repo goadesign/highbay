@@ -247,7 +247,7 @@ func TestHC(t *testing.T) {
 	assertManagementRefused(t, state, management, false)
 	second, err := discoverProject()
 	require.NoError(t, err)
-	client, _, err = attachOrStartProject(ctx, second, createOrLoadProject, launch, nil)
+	client, _, err = attachOrStartProject(ctx, second, createOrLoadProject, confirmBuild, launch, nil)
 	require.NoError(t, err)
 	current = second
 	restarted, err := second.ReadRunning()
@@ -264,7 +264,7 @@ func TestHC(t *testing.T) {
 	_, err = second.ReadRunning()
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	assertManagementRefused(t, second, previousManagement, false)
-	client, _, err = attachOrStartProject(ctx, second, createOrLoadProject, launch, nil)
+	client, _, err = attachOrStartProject(ctx, second, createOrLoadProject, confirmBuild, launch, nil)
 	require.NoError(t, err)
 	restarted, err = second.ReadRunning()
 	require.NoError(t, err)
@@ -279,7 +279,7 @@ func TestHC(t *testing.T) {
 	waitForStoreRelease(t, second)
 	third, err := discoverProject()
 	require.NoError(t, err)
-	client, _, err = attachOrStartProject(ctx, third, createOrLoadProject, launch, nil)
+	client, _, err = attachOrStartProject(ctx, third, createOrLoadProject, confirmBuild, launch, nil)
 	require.NoError(t, err)
 	current = third
 	recovered, err := third.ReadRunning()
@@ -300,7 +300,7 @@ func TestHC(t *testing.T) {
 	require.NoError(t, runWithRuntime([]string{"stop"}, &stopOut, herdrTestRuntime()))
 	assert.Equal(t, "Highbay is stopped. Ended 1 agent.\n", stopOut.String())
 	assertHCTerminalStates(t, hc, map[string]string{survivor: ""})
-	_, _, err = attachOrStartProject(ctx, third, createOrLoadProject, launch, nil)
+	_, _, err = attachOrStartProject(ctx, third, createOrLoadProject, confirmBuild, launch, nil)
 	require.NoError(t, err)
 	running, err = third.ReadRunning()
 	require.NoError(t, err)
@@ -350,7 +350,7 @@ func assertHCUpdateKeepsTerminal(
 	replacing := errors.New("fixture reached the replacement process")
 	rt := herdrTestRuntime()
 	var steps []string
-	rt.updates = fixtureUpdates(os.Args[0], &steps)
+	rt.updates = fixtureUpdates(os.Args[0], &steps, "v0.5.0")
 	rt.replaceProcess = func(string, []string, []string) error { return replacing }
 	// This server serves inside the test process, which it must not replace.
 	rt.pinExecutable = func(string, []string, []string) error { return nil }

@@ -12,6 +12,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // browserSession exchanges a fresh link for a session and returns it.
@@ -117,11 +118,8 @@ func TestBrowserSessionsPassToTheNextServer(t *testing.T) {
 	first, _ := teamServer(t)
 	session := browserSession(t, first)
 	other := browserSession(t, first)
-	sessions := first.BrowserSessions()
+	sessions := handedOverSessions(t, first)
 	require.Len(t, sessions, 2)
-	sessions[session.Session] = "changed in the copy"
-	assert.NotEqual(t, sessions[session.Session], first.BrowserSessions()[session.Session], "the result is a copy")
-	sessions = first.BrowserSessions()
 
 	_, dependencies := fixtureTeam(t.Context())
 	next, err := NewServer(first.state, func() {}, dependencies)
@@ -145,7 +143,7 @@ func TestBrowserSessionsPassToTheNextServer(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, credential, restored.Session)
 	}
-	assert.Equal(t, sessions, next.BrowserSessions())
+	assert.Equal(t, sessions, handedOverSessions(t, next))
 
 	credential, id := strings.Repeat("a", 64), "user-"+strings.Repeat("b", 64)
 	for _, refused := range []struct {
@@ -166,7 +164,19 @@ func TestBrowserSessionsPassToTheNextServer(t *testing.T) {
 			err = fresh.RestoreBrowserSessions(refused.sessions)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), credential)
-			assert.Empty(t, fresh.BrowserSessions(), "a refused set restores nothing")
+			assert.Empty(t, handedOverSessions(t, fresh), "a refused set restores nothing")
 		})
 	}
+}
+
+// handedOverSessions commits a replacement of server, which nothing blocks,
+// and returns the sessions it hands the next server.
+func handedOverSessions(t *testing.T, server *Server) map[string]string {
+	t.Helper()
+	updates := &fakeUpdates{}
+	server.BindShutdownWork(updateWork{updates: updates, server: server})
+	blocker, err := server.replaceWhenIdle(trace.SpanFromContext(t.Context()), fakeRelease{updates: updates}, nil)
+	require.NoError(t, err)
+	require.Empty(t, blocker)
+	return updates.handoff.Sessions
 }

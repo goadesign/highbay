@@ -24,7 +24,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
+		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
 		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
@@ -82,6 +82,9 @@ func ParseEndpoint(
 
 		projectStopForUpgradeFlags    = flag.NewFlagSet("stop-for-upgrade", flag.ExitOnError)
 		projectStopForUpgradeBodyFlag = new(cliStringFlag)
+
+		projectReplaceBuildFlags    = flag.NewFlagSet("replace-build", flag.ExitOnError)
+		projectReplaceBuildBodyFlag = new(cliStringFlag)
 
 		projectBrowserLinkFlags = flag.NewFlagSet("browser-link", flag.ExitOnError)
 
@@ -544,6 +547,7 @@ func ParseEndpoint(
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
 	projectStopForUpgradeFlags.Var(projectStopForUpgradeBodyFlag, "body", "")
+	projectReplaceBuildFlags.Var(projectReplaceBuildBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
 	projectApplyUpdateFlags.Var(projectApplyUpdateBodyFlag, "body", "")
 	highbayProposeChangeFlags.Var(highbayProposeChangeBodyFlag, "body", "")
@@ -732,6 +736,7 @@ func ParseEndpoint(
 	projectStatusFlags.Usage = projectStatusUsage
 	projectStopFlags.Usage = projectStopUsage
 	projectStopForUpgradeFlags.Usage = projectStopForUpgradeUsage
+	projectReplaceBuildFlags.Usage = projectReplaceBuildUsage
 	projectBrowserLinkFlags.Usage = projectBrowserLinkUsage
 	projectExchangeBrowserLinkFlags.Usage = projectExchangeBrowserLinkUsage
 	projectGetBrowserSessionFlags.Usage = projectGetBrowserSessionUsage
@@ -924,6 +929,9 @@ func ParseEndpoint(
 
 			case "stop-for-upgrade":
 				epf = projectStopForUpgradeFlags
+
+			case "replace-build":
+				epf = projectReplaceBuildFlags
 
 			case "browser-link":
 				epf = projectBrowserLinkFlags
@@ -1376,6 +1384,9 @@ func ParseEndpoint(
 			case "stop-for-upgrade":
 				endpoint = c.StopForUpgrade()
 				data, err = projectc.BuildStopForUpgradePayload(projectStopForUpgradeBodyFlag.value)
+			case "replace-build":
+				endpoint = c.ReplaceBuild()
+				data, err = projectc.BuildReplaceBuildPayload(projectReplaceBuildBodyFlag.value)
 			case "browser-link":
 				endpoint = c.BrowserLink()
 			case "exchange-browser-link":
@@ -1783,6 +1794,7 @@ func projectUsage() {
 	fmt.Fprintln(os.Stderr, `    status: Read existing project, saved change stage, and observed role state. Creates nothing and starts no agent. Merge status uses the build owner's read-only Git checks, including a manual merge into the project branch.`)
 	fmt.Fprintln(os.Stderr, `    stop: The CLI requests ordered server shutdown. Before its listener closes, the server revokes management access and withdraws its running record; an authorized stop response can finish.`)
 	fmt.Fprintln(os.Stderr, `    stop-for-upgrade: An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.`)
+	fmt.Fprintln(os.Stderr, `    replace-build: A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.`)
 	fmt.Fprintln(os.Stderr, `    browser-link: The CLI mints a short-lived single-use browser link. The URL is the only credential allowed in a browser-launch command line.`)
 	fmt.Fprintln(os.Stderr, `    exchange-browser-link: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential, project draft scope, and project folder name.`)
 	fmt.Fprintln(os.Stderr, `    get-browser-session: Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project draft scope, project folder name, server version, and UI bundle digest.`)
@@ -1890,6 +1902,24 @@ func projectStopForUpgradeUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project stop-for-upgrade --body '{\n      \"build\": \"f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18\"\n   }'")
+}
+
+func projectReplaceBuildUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] project replace-build", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project replace-build --body '{\n      \"next\": \"28b3a250588aacdcd4eea31cfbdfe77867b6bd36485c5fcbb73e0fe132db1c43\",\n      \"running\": \"6a42a081b4ce79ca5770780abaf70584e0c3a1dcce4672675750f262175cbf53\"\n   }'")
 }
 
 func projectBrowserLinkUsage() {
@@ -2040,7 +2070,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-service-import-file: Open one file named by the current baseline check's service source findings. Highbay reads it from the commit that check tested and returns its findings with the text when it fits the inline limit.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.`)
-	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
+	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, the live target, and the served workspace script. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
 	fmt.Fprintln(os.Stderr, `    start-repository-brief: Save the owner's request for the observed commit and schedule its repository checks. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. The Architect waits for the tests, checks and any required review. Repeating the submission key with the same words, files, commit, and choices returns the saved brief.`)
 	fmt.Fprintln(os.Stderr, `    start-saved-repository-brief: Start design for a saved request, retry a failed dependency or service check, or choose a newer commit before the first proposal. Starting design authorizes Highbay to run the committed design with the owner's file and network access to check services without a committed inventory. Highbay retains the words and files. To restart a saved migration before the Architect opens its separate request, pass the current commit with a passing baseline and omit strategy. Highbay keeps the original migrate-first choice and notifies the Architect only about the migration.`)
@@ -3214,7 +3244,7 @@ func highbayWaitForChangesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
+	fmt.Fprintln(os.Stderr, `Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, the live target, and the served workspace script. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -since STRING: `)

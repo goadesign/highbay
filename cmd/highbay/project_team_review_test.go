@@ -72,7 +72,8 @@ func testBuild(t *testing.T) string {
 }
 
 // serveFixtureIdentity serves the given build and its current change while the
-// project card store is held. Stop requests release the store.
+// project card store is held, as a build without replace_build or
+// stop_for_upgrade. Stop requests release the store.
 func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 	t.Helper()
 	cp, err := openFixtureProjectCards(state)
@@ -101,6 +102,8 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 			go closeStore()
 		case "/project/stop-for-upgrade":
 			w.WriteHeader(http.StatusNotFound)
+		case "/project/replace-build":
+			http.NotFound(w, r)
 		default:
 			t.Errorf("unexpected request: %s", r.URL.Path)
 		}
@@ -132,7 +135,7 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 			serveFixtureIdentity(t, state, build)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, func(context.Context, *project.State) (string, error) {
+			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, confirmBuild, func(context.Context, *project.State) (string, error) {
 				t.Error("a running server is never started again")
 				return "", nil
 			}, nil)
@@ -140,7 +143,7 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 				assert.NoError(t, err)
 				return
 			}
-			assert.EqualError(t, err, "this project's server was started by another build of highbay; run highbay stop, then highbay")
+			assert.EqualError(t, err, "this project's server was started by another build of highbay; run highbay stop, then run this same command again")
 		})
 	}
 }
@@ -176,7 +179,7 @@ func TestStopProjectAgentsRefusesAReplacementServer(t *testing.T) {
 		return nil, nil
 	}
 	locked, err := controlplane.WithIdleCardStore(state.CardsDir(), func() error {
-		ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, admitEveryAgent, removeHighbayTerminal)
+		ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, admitEveryAgent)
 		assert.ErrorContains(t, err, "project restarted during shutdown")
 		assert.Empty(t, ended)
 		return nil

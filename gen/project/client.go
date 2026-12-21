@@ -21,6 +21,7 @@ type Client struct {
 	StatusEndpoint              goa.Endpoint
 	StopEndpoint                goa.Endpoint
 	StopForUpgradeEndpoint      goa.Endpoint
+	ReplaceBuildEndpoint        goa.Endpoint
 	BrowserLinkEndpoint         goa.Endpoint
 	ExchangeBrowserLinkEndpoint goa.Endpoint
 	GetBrowserSessionEndpoint   goa.Endpoint
@@ -29,7 +30,7 @@ type Client struct {
 }
 
 // NewClient initializes a "project" service client given the endpoints.
-func NewClient(identity, ensureTeam, attachGuide, status, stop, stopForUpgrade, browserLink, exchangeBrowserLink, getBrowserSession, getUpdateStatus, applyUpdate goa.Endpoint) *Client {
+func NewClient(identity, ensureTeam, attachGuide, status, stop, stopForUpgrade, replaceBuild, browserLink, exchangeBrowserLink, getBrowserSession, getUpdateStatus, applyUpdate goa.Endpoint) *Client {
 	return &Client{
 		IdentityEndpoint:            identity,
 		EnsureTeamEndpoint:          ensureTeam,
@@ -37,6 +38,7 @@ func NewClient(identity, ensureTeam, attachGuide, status, stop, stopForUpgrade, 
 		StatusEndpoint:              status,
 		StopEndpoint:                stop,
 		StopForUpgradeEndpoint:      stopForUpgrade,
+		ReplaceBuildEndpoint:        replaceBuild,
 		BrowserLinkEndpoint:         browserLink,
 		ExchangeBrowserLinkEndpoint: exchangeBrowserLink,
 		GetBrowserSessionEndpoint:   getBrowserSession,
@@ -122,6 +124,17 @@ func (c *Client) Stop(ctx context.Context) (err error) {
 //   - error: internal error
 func (c *Client) StopForUpgrade(ctx context.Context, p *StopForUpgradePayload) (err error) {
 	_, err = c.StopForUpgradeEndpoint(ctx, p)
+	return
+}
+
+// ReplaceBuild calls the "replace_build" endpoint of the "project" service.
+// ReplaceBuild may return the following errors:
+//   - "replacement_refused" (type *BuildReplacementRefusal): The server keeps serving its own build and changed nothing.
+//   - "forbidden" (type *goa.ServiceError): The trusted credential or browser session cannot perform this operation.
+//   - "unprocessable" (type *goa.ServiceError): The requested credential exchange does not exist or is invalid.
+//   - error: internal error
+func (c *Client) ReplaceBuild(ctx context.Context, p *ReplaceBuildPayload) (err error) {
+	_, err = c.ReplaceBuildEndpoint(ctx, p)
 	return
 }
 

@@ -2261,8 +2261,9 @@ type ListChangesResponseBody struct {
 	// Empty when every saved record read.
 	UnreadableChanges []*UnreadableWorkspaceChangeResponseBody `form:"unreadable_changes" json:"unreadable_changes" xml:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
-	// build targets, verification, agreement placement, the project branch, or the
-	// agents' latest observed state change. Compare it only for equality.
+	// build targets, verification, agreement placement, the project branch, the
+	// agents' latest observed state, or the served workspace script changes.
+	// Compare it only for equality.
 	Version string `form:"version" json:"version" xml:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -5300,6 +5301,24 @@ type ConfigureModelUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ConfigureModelUnavailableResponseBody is the type of the "highbay" service
+// "configure_model" endpoint HTTP response body for the "unavailable" error.
+type ConfigureModelUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ConfigureModelForbiddenResponseBody is the type of the "highbay" service
 // "configure_model" endpoint HTTP response body for the "forbidden" error.
 type ConfigureModelForbiddenResponseBody struct {
@@ -5340,6 +5359,25 @@ type GetModelConnectionForbiddenResponseBody struct {
 // service "hand_over_model_settings" endpoint HTTP response body for the
 // "unprocessable" error.
 type HandOverModelSettingsUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// HandOverModelSettingsUnavailableResponseBody is the type of the "highbay"
+// service "hand_over_model_settings" endpoint HTTP response body for the
+// "unavailable" error.
+type HandOverModelSettingsUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -43858,6 +43896,20 @@ func NewConfigureModelUnprocessableResponseBody(res *goa.ServiceError) *Configur
 	return body
 }
 
+// NewConfigureModelUnavailableResponseBody builds the HTTP response body from
+// the result of the "configure_model" endpoint of the "highbay" service.
+func NewConfigureModelUnavailableResponseBody(res *goa.ServiceError) *ConfigureModelUnavailableResponseBody {
+	body := &ConfigureModelUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewConfigureModelForbiddenResponseBody builds the HTTP response body from
 // the result of the "configure_model" endpoint of the "highbay" service.
 func NewConfigureModelForbiddenResponseBody(res *goa.ServiceError) *ConfigureModelForbiddenResponseBody {
@@ -43892,6 +43944,21 @@ func NewGetModelConnectionForbiddenResponseBody(res *goa.ServiceError) *GetModel
 // "highbay" service.
 func NewHandOverModelSettingsUnprocessableResponseBody(res *goa.ServiceError) *HandOverModelSettingsUnprocessableResponseBody {
 	body := &HandOverModelSettingsUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewHandOverModelSettingsUnavailableResponseBody builds the HTTP response
+// body from the result of the "hand_over_model_settings" endpoint of the
+// "highbay" service.
+func NewHandOverModelSettingsUnavailableResponseBody(res *goa.ServiceError) *HandOverModelSettingsUnavailableResponseBody {
+	body := &HandOverModelSettingsUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

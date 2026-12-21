@@ -59,16 +59,18 @@ func TestCLIStopsRememberManagedArchitect(t *testing.T) {
 				build := strings.Repeat("0", 64)
 				refusal := &genproject.UpgradeStopRefusal{Name: "upgrade_blocked", Cause: "agent_state_unknown"}
 				stopped, _ := serveUpgradeFixture(t, state, build, strings.Repeat("a", 64), refusal, refusal, nil)
-				runtime.consoleInput = func() (io.Reader, bool) { return strings.NewReader("yes\n"), true }
 				identity, err := projectClient(state).Identity(ctx)
 				require.NoError(t, err)
 				startLock, err := state.StartLock(ctx)
 				require.NoError(t, err)
-				result, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, io.Discard)
+				// The first attempt names the silent agent; the second closes
+				// the terminal the person agreed to close.
+				silent, _, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, nil)
+				require.ErrorIs(t, err, errSilentAgentsUnanswered)
+				_, ended, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, silent)
 				require.NoError(t, startLock.Close())
 				require.NoError(t, err)
-				require.Len(t, result.approved, 1)
-				require.Empty(t, result.idle)
+				require.Len(t, ended, 1)
 				require.Contains(t, events, "hc.kill:"+terminal.Address)
 				select {
 				case <-stopped:

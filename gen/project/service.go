@@ -53,6 +53,17 @@ type Service interface {
 	// build and while no owned operation, request that must finish, or managed
 	// agent needs to keep running.
 	StopForUpgrade(context.Context, *StopForUpgradePayload) (err error)
+	// A launcher whose own build is the one installed at the answering project
+	// server's installed path asks the server to become that build in place, as an
+	// accepted update does, without installing anything or running setup. The
+	// server reads the file at its installed path and accepts only when that file
+	// is the caller's build, the running build is the one the caller observed, and
+	// no work the replacement would interrupt runs. It then refuses new work,
+	// shuts down in order and re-executes as that build on the same address,
+	// passing open pages' sign-ins and model settings on; managed agents keep
+	// running. A highbay command that opens the project meanwhile waits until the
+	// new build answers. A refusal changes nothing.
+	ReplaceBuild(context.Context, *ReplaceBuildPayload) (err error)
 	// The CLI mints a short-lived single-use browser link. The URL is the only
 	// credential allowed in a browser-launch command line.
 	BrowserLink(context.Context) (res *BrowserLinkResult, err error)
@@ -87,7 +98,7 @@ const ServiceName = "project"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [11]string{"identity", "ensure_team", "attach_guide", "status", "stop", "stop_for_upgrade", "browser_link", "exchange_browser_link", "get_browser_session", "get_update_status", "apply_update"}
+var MethodNames = [12]string{"identity", "ensure_team", "attach_guide", "status", "stop", "stop_for_upgrade", "replace_build", "browser_link", "exchange_browser_link", "get_browser_session", "get_update_status", "apply_update"}
 
 // ApplyUpdatePayload is the payload type of the project service apply_update
 // method.
@@ -161,6 +172,27 @@ type BrowserSession struct {
 	// Base64 SHA-256 digest of the inline /views bundle served by this running
 	// server, allowing open tabs to detect UI changes across server restarts.
 	UIBuild string
+}
+
+// The running project server's reason for declining to replace itself with the
+// build at its installed path. The server keeps serving its own build and
+// changed nothing.
+type BuildReplacementRefusal struct {
+	// Error name.
+	Name string
+	// What prevents the replacement: build_changed (the running build is not the
+	// one the caller observed), installed_differs (the server's installed path
+	// does not hold the caller's build, for example because an installer changed
+	// it during the request), in_progress (another update or replacement is under
+	// way), project_start (another highbay command is opening or stopping the
+	// project), work_state_unknown (the server cannot confirm what work it runs),
+	// execute_denied (this system did not allow the server to run the build at its
+	// installed path), execute_check_unavailable (the server could not check that
+	// this system allows it to run that build), handoff_failed (the server could
+	// not prepare its open pages' sign-ins and model settings for the next
+	// server), or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization or live_target.
+	Cause string
 }
 
 // ExchangeBrowserLinkPayload is the payload type of the project service
@@ -269,6 +301,16 @@ type ProjectTeamRole struct {
 	// True when the role has a live hc agent terminal or active external Chorus
 	// presence.
 	Running bool
+}
+
+// ReplaceBuildPayload is the payload type of the project service replace_build
+// method.
+type ReplaceBuildPayload struct {
+	// Executable digest the running server's identity reported to the caller.
+	Running string
+	// Executable digest of the caller's own build, which the server must find at
+	// its installed path.
+	Next string
 }
 
 // Selected coding-agent CLI executable, optional model and effort, and
@@ -421,6 +463,23 @@ type UpgradeStopRefusal struct {
 	Name string
 	// The operation or observation that prevents the server from stopping.
 	Cause string
+}
+
+// Error returns an error description.
+func (e *BuildReplacementRefusal) Error() string {
+	return "The running project server's reason for declining to replace itself with the build at its installed path. The server keeps serving its own build and changed nothing."
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *BuildReplacementRefusal) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *BuildReplacementRefusal) GoaErrorName() string {
+	return e.Name
 }
 
 // Error returns an error description.
@@ -580,6 +639,44 @@ func validatejsonBrowserSessionTransport(value *jsonBrowserSessionTransport) (er
 	if value.UIBuild != nil {
 		if utf8.RuneCountInString(*value.UIBuild) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ui_build", *value.UIBuild, utf8.RuneCountInString(*value.UIBuild), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonBuildReplacementRefusalTransport stores JSON fields until they have been validated.
+type jsonBuildReplacementRefusalTransport struct {
+	// Error name.
+	Name *string `json:"name"`
+	// What prevents the replacement: build_changed (the running build is not the
+	// one the caller observed), installed_differs (the server's installed path
+	// does not hold the caller's build, for example because an installer changed
+	// it during the request), in_progress (another update or replacement is under
+	// way), project_start (another highbay command is opening or stopping the
+	// project), work_state_unknown (the server cannot confirm what work it runs),
+	// execute_denied (this system did not allow the server to run the build at its
+	// installed path), execute_check_unavailable (the server could not check that
+	// this system allows it to run that build), handoff_failed (the server could
+	// not prepare its open pages' sign-ins and model settings for the next
+	// server), or the work the replacement would interrupt: team_active, check,
+	// build_preparation, story_refresh, test_report, initialization or live_target.
+	Cause *string `json:"cause"`
+}
+
+// validatejsonBuildReplacementRefusalTransport checks decoded JSON before it becomes a service value.
+func validatejsonBuildReplacementRefusalTransport(value *jsonBuildReplacementRefusalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "build_changed" || *value.Cause == "installed_differs" || *value.Cause == "in_progress" || *value.Cause == "project_start" || *value.Cause == "work_state_unknown" || *value.Cause == "execute_denied" || *value.Cause == "execute_check_unavailable" || *value.Cause == "handoff_failed" || *value.Cause == "team_active" || *value.Cause == "check" || *value.Cause == "build_preparation" || *value.Cause == "story_refresh" || *value.Cause == "test_report" || *value.Cause == "initialization" || *value.Cause == "live_target") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "execute_denied", "execute_check_unavailable", "handoff_failed", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target"}))
 		}
 	}
 	return err
@@ -1389,6 +1486,14 @@ func validateBrowserSessionOriginal(value *BrowserSession) (err error) {
 	return err
 }
 
+// validateBuildReplacementRefusalOriginal checks the original typed value before JSON conversion.
+func validateBuildReplacementRefusalOriginal(value *BuildReplacementRefusal) (err error) {
+	if !(value.Cause == "build_changed" || value.Cause == "installed_differs" || value.Cause == "in_progress" || value.Cause == "project_start" || value.Cause == "work_state_unknown" || value.Cause == "execute_denied" || value.Cause == "execute_check_unavailable" || value.Cause == "handoff_failed" || value.Cause == "team_active" || value.Cause == "check" || value.Cause == "build_preparation" || value.Cause == "story_refresh" || value.Cause == "test_report" || value.Cause == "initialization" || value.Cause == "live_target") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.cause", value.Cause, []any{"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown", "execute_denied", "execute_check_unavailable", "handoff_failed", "team_active", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target"}))
+	}
+	return err
+}
+
 // validateManagedAgentLaunchOriginal checks the original typed value before JSON conversion.
 func validateManagedAgentLaunchOriginal(value *ManagedAgentLaunch) (err error) {
 	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
@@ -1853,6 +1958,92 @@ func DecodeBrowserSession(data []byte) (out *BrowserSession, err error) {
 			ProjectName: *body.ProjectName,
 			Version:     *body.Version,
 			UIBuild:     *body.UIBuild,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBuildReplacementRefusal turns a service value into JSON using the field names in the Goa design.
+func EncodeBuildReplacementRefusal(in *BuildReplacementRefusal) ([]byte, error) {
+	if err := checkBuildReplacementRefusalValue(in); err != nil {
+		return nil, fmt.Errorf("encode BuildReplacementRefusal JSON: %w", err)
+	}
+	if err := validateBuildReplacementRefusalOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BuildReplacementRefusal value: %w", err)
+	}
+	var body *jsonBuildReplacementRefusalTransport
+	{
+		body = &jsonBuildReplacementRefusalTransport{
+			Name:  &in.Name,
+			Cause: &in.Cause,
+		}
+	}
+	if err := validatejsonBuildReplacementRefusalTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BuildReplacementRefusal JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BuildReplacementRefusal JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBuildReplacementRefusalValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBuildReplacementRefusalValue(in *BuildReplacementRefusal) error {
+	if err := checkBuildReplacementRefusalValue(in); err != nil {
+		return fmt.Errorf("validate BuildReplacementRefusal value: %w", err)
+	}
+	if err := validateBuildReplacementRefusalOriginal(in); err != nil {
+		return fmt.Errorf("validate BuildReplacementRefusal value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "BuildReplacementRefusal")
+	}
+
+	var body *jsonBuildReplacementRefusalTransport
+	{
+		body = &jsonBuildReplacementRefusalTransport{
+			Name:  &in.Name,
+			Cause: &in.Cause,
+		}
+	}
+	if err := validatejsonBuildReplacementRefusalTransport(body); err != nil {
+		return fmt.Errorf("validate BuildReplacementRefusal value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBuildReplacementRefusal checks JSON field names from the Goa design and returns a service value.
+func DecodeBuildReplacementRefusal(data []byte) (out *BuildReplacementRefusal, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BuildReplacementRefusal JSON: %w", err)
+	}
+	if err := validateBuildReplacementRefusalJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BuildReplacementRefusal JSON: %w", err)
+	}
+	var body *jsonBuildReplacementRefusalTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BuildReplacementRefusal JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BuildReplacementRefusal JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BuildReplacementRefusal JSON after first value: %w", err)
+	}
+	if err := validatejsonBuildReplacementRefusalTransport(body); err != nil {
+		return out, fmt.Errorf("validate BuildReplacementRefusal JSON: %w", err)
+	}
+	{
+		out = &BuildReplacementRefusal{
+			Name:  *body.Name,
+			Cause: *body.Cause,
 		}
 	}
 	return out, nil
@@ -3659,6 +3850,50 @@ func validateBrowserSessionJSONValue(path string, value any, description string)
 	return nil
 }
 
+// validateBuildReplacementRefusalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildReplacementRefusalJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "cause":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server's installed path does not hold the caller's build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), execute_denied (this system did not allow the server to run the build at its installed path), execute_check_unavailable (the server could not check that this system allows it to run that build), handoff_failed (the server could not prepare its open pages' sign-ins and model settings for the next server), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization or live_target.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Error name.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"cause",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
 // validateManagedAgentLaunchJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateManagedAgentLaunchJSONValue(path string, value any, description string) error {
 	field := path
@@ -5001,6 +5236,39 @@ func checkBrowserSessionBrowserSessionValue(in *BrowserSession, active map[any]b
 		}
 		if !utf8.ValidString(string(in.UIBuild)) {
 			return generatedJSONChildPath("", "ui_build", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkBuildReplacementRefusalValue checks text and cycles before conversion.
+func checkBuildReplacementRefusalValue(in *BuildReplacementRefusal) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBuildReplacementRefusalBuildReplacementRefusalValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkBuildReplacementRefusalBuildReplacementRefusalValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBuildReplacementRefusalBuildReplacementRefusalValue(in *BuildReplacementRefusal, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Cause)) {
+			return generatedJSONChildPath("", "cause", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil

@@ -24,6 +24,12 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// msgModelServerShuttingDown refuses a model change once the server lifetime
+// ended: the server is stopping, or is being replaced by another build that
+// starts with the model state held at that moment, so the change would be
+// lost.
+const msgModelServerShuttingDown = "the project server is shutting down; call again on a running server"
+
 // HandOverModelSettings holds the request settings the highbay command read
 // from its shell, by provider. Each provider present in p replaces
 // everything held for it and must include its key variable; an absent one
@@ -33,7 +39,9 @@ import (
 // live targets use that provider's default model, in table order; any other
 // choice stays. The result names the held variables and the choice. A
 // provider's settings without its key, or a value containing NUL, is
-// unprocessable, naming the provider and the variable only.
+// unprocessable, naming the provider and the variable only. Once the server
+// lifetime ended, for a stop or because a replacement took the model state
+// (ReplaceWhileIdle), a hand-over is unavailable and changes nothing.
 func (c *ControlPlane) HandOverModelSettings(
 	ctx context.Context,
 	p *genhighbay.HandOverModelSettingsPayload,
@@ -62,6 +70,11 @@ func (c *ControlPlane) HandOverModelSettings(
 	}
 
 	c.modelMu.Lock()
+	if c.serverCtx.Err() != nil {
+		c.modelMu.Unlock()
+		span.AddEvent("model_settings_refused", trace.WithAttributes(attribute.String("highbay.model.refusal_reason", "shutting_down")))
+		return nil, genhighbay.MakeUnavailable(errors.New(msgModelServerShuttingDown))
+	}
 	maps.Copy(c.heldSettings, arrived)
 	if c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
 		for _, provider := range modelsettings.Providers() {
@@ -89,8 +102,9 @@ func (c *ControlPlane) HandOverModelSettings(
 // choice is unprocessable. A direct provider whose request settings the
 // server does not hold is unprocessable too, with a refusal naming its key
 // variable and how to hand it over; the check and the switch happen under
-// one lock, so a hand-over never interleaves with them. A refusal leaves the
-// current choice in place. The validated payload is converted once to the
+// one lock, so a hand-over never interleaves with them. Once the server
+// lifetime ended the choice is unavailable, as a hand-over is. A refusal
+// leaves the current choice in place. The validated payload is converted once to the
 // declared choice, which the result and get_model_connection both report.
 func (c *ControlPlane) ConfigureModel(
 	ctx context.Context,
@@ -111,10 +125,10 @@ func (c *ControlPlane) ConfigureModel(
 		)
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	if err := c.chooseModel(choice); err != nil {
+	if reason, err := c.chooseModel(choice); err != nil {
 		span.AddEvent(
 			"model_configuration_refused",
-			trace.WithAttributes(attribute.String("highbay.model.refusal_reason", "missing_api_key")),
+			trace.WithAttributes(attribute.String("highbay.model.refusal_reason", reason)),
 		)
 		return nil, err
 	}
@@ -153,12 +167,10 @@ func (c *ControlPlane) GetModelConnection(ctx context.Context) (*genhighbay.Mode
 	return &genhighbay.ModelConnection{Connection: c.liveModel}, nil
 }
 
-// ModelState returns the held provider settings, in table order, and the
-// model choice, in one modelMu section. Only the composition root calls it,
-// to pass them to the process that replaces this server.
-func (c *ControlPlane) ModelState() ModelState {
-	c.modelMu.Lock()
-	defer c.modelMu.Unlock()
+// modelStateLocked returns the held provider settings, in table order, and
+// the model choice: what ReplaceWhileIdle passes to the process that
+// replaces this server. The caller holds modelMu.
+func (c *ControlPlane) modelStateLocked() ModelState {
 	state := ModelState{Connection: c.liveModel}
 	for _, provider := range modelsettings.Providers() {
 		if settings, held := c.heldSettings[provider.Name]; held {
@@ -198,22 +210,26 @@ func (c *ControlPlane) startWithModel(state ModelState) error {
 }
 
 // chooseModel makes choice the one live targets started afterwards receive,
-// after checking, under the same lock, that a direct provider's settings are
-// held. It returns the unprocessable refusal configure_model reports.
-func (c *ControlPlane) chooseModel(choice genhighbay.ModelEndpoint) error {
+// after checking, under the same lock, that the server still runs and that a
+// direct provider's settings are held. It returns the refusal configure_model
+// reports and the reason its span records.
+func (c *ControlPlane) chooseModel(choice genhighbay.ModelEndpoint) (reason string, err error) {
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
+	if c.serverCtx.Err() != nil {
+		return "shutting_down", genhighbay.MakeUnavailable(errors.New(msgModelServerShuttingDown))
+	}
 	if direct, ok := choice.AsDirect(); ok {
 		if _, held := c.heldSettings[direct.Provider]; !held {
 			provider, _ := modelsettings.Lookup(direct.Provider)
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
+			return "missing_api_key", genhighbay.MakeUnprocessable(fmt.Errorf(
 				"provider %s needs %s: export it, with any %s request settings it needs, in the shell your coding agent starts from and restart the agent, whose first Highbay tool call hands the settings over, or in a shell where you run highbay; the project server keeps running. Or choose a model gateway.",
 				provider.Name, provider.Key, provider.Prefix,
 			))
 		}
 	}
 	c.liveModel = choice
-	return nil
+	return "", nil
 }
 
 // liveLaunch returns, in one modelMu section, what the next CP3 live target

@@ -1183,8 +1183,9 @@ type (
 		// Empty when every saved record read.
 		UnreadableChanges []*UnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 		// Opaque value for change detection. It changes when briefs, Change Cards,
-		// build targets, verification, agreement placement, the project branch, or the
-		// agents' latest observed state change. Compare it only for equality.
+		// build targets, verification, agreement placement, the project branch, the
+		// agents' latest observed state, or the served workspace script changes.
+		// Compare it only for equality.
 		Version *string `json:"version"`
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,

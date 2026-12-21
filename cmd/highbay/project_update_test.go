@@ -28,9 +28,11 @@ import (
 	"golang.org/x/sys/unix"
 
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/selfexe"
+	"github.com/goadesign/highbay/internal/selfupdate"
 )
 
 // waitReadProbe tells a test when the server holds the page's waiting read,
@@ -85,15 +87,16 @@ type fixtureRelease struct {
 	replace func(*serverReplacement)
 }
 
-// fixtureUpdates returns the update bindings of a server whose Install binds
-// program in the project's copies folder, as a real update binds what it
-// installed, and returns it as a fixtureRelease recording into steps.
+// fixtureUpdates returns the update bindings of a server that runs version
+// and whose Install binds program in the project's copies folder, as a real
+// update binds what it installed, and returns it as a fixtureRelease
+// recording into steps.
 func fixtureUpdates(
-	program string, steps *[]string,
+	program string, steps *[]string, version string,
 ) func(string, string, func(*serverReplacement)) (project.UpdateDependencies, error) {
 	return func(_, copies string, replace func(*serverReplacement)) (project.UpdateDependencies, error) {
 		return project.UpdateDependencies{
-			Version:       "v0.5.0",
+			Version:       version,
 			CanAutoUpdate: func() (bool, string) { return true, "" },
 			Install: func(_ context.Context, version string) (project.InstalledRelease, error) {
 				*steps = append(*steps, "install "+version)
@@ -117,10 +120,16 @@ func (r fixtureRelease) Prepare(context.Context) error {
 	return nil
 }
 
-// Replace records the replacement and hands the release to the server.
-func (r fixtureRelease) Replace() {
+// Replace holds the handoff as a release does, records the replacement and
+// hands the release, the handoff and any start lock to the server.
+func (r fixtureRelease) Replace(start *project.Lock, handoff project.Handoff) error {
 	*r.steps = append(*r.steps, "replace")
-	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }})
+	held, err := newServerHandoff(handoff).offer()
+	if err != nil {
+		return err
+	}
+	r.replace(&serverReplacement{next: r.next, release: func() error { return nil }, start: start, handoff: held})
+	return nil
 }
 
 // Close records that the server gave the release up, and closes it.
@@ -191,8 +200,13 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		provider.RegisterSpanProcessor(waitReadProbe{stopping: ctx, held: markHeld, endedAfterStop: endedAfterStop})
 		return fixtureTeam(ctx), nil
 	}
-	runtime.updates = fixtureUpdates(os.Args[0], &steps)
+	runtime.updates = fixtureUpdates(os.Args[0], &steps, "v0.5.0")
 	runtime.replaceProcess = func(program string, argv, env []string) error {
+		if replaced.program != "" {
+			// The server starts its own build again when it was not
+			// replaced; the test records only the replacement.
+			return errNotReplaced
+		}
 		replaced.program, replaced.argv, replaced.env = program, argv, env
 		// The program is readable only until the server gives the release up.
 		var err error
@@ -312,6 +326,9 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the updated server did not shut down")
 	}
+	locked, err := controlplane.CardStoreInUse(state.CardsDir())
+	require.NoError(t, err)
+	assert.False(t, locked, "a server that could not be replaced kept the card store's lock")
 	select {
 	case got := <-waiting:
 		require.NoError(t, got.err, "the page's open waiting read was cut off instead of answered")
@@ -344,7 +361,7 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 
 	// The next process: the same state folder, the start environment and
 	// the handoff.
-	read, _, err := replaced.handoff.offer()
+	read, err := replaced.handoff.offer()
 	require.NoError(t, err)
 	// The next server owns the descriptor it is given, so it gets one that
 	// no file of this test also owns.
@@ -352,11 +369,30 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, read.Close())
 	t.Setenv(handoffVariable, strconv.Itoa(inherited))
+	// And a start lock, which a build replacement passes on for the highbay
+	// command that waits for the next server, through a descriptor of the
+	// same lock that the next server owns.
+	opening, err := state.TryStartLock()
+	require.NoError(t, err)
+	require.NotNil(t, opening)
+	offered, err := opening.Inherit()
+	require.NoError(t, err)
+	inheritedLock, err := unix.Dup(int(offered))
+	require.NoError(t, err)
+	t.Setenv(startLockVariable, strconv.Itoa(inheritedLock))
 	second := serve()
 	_, err = waitForRunning(ctx, state)
 	require.NoError(t, err)
 	_, declared := os.LookupEnv(handoffVariable)
 	assert.False(t, declared, "the next server left the handoff's name in its environment")
+	_, declared = os.LookupEnv(startLockVariable)
+	assert.False(t, declared, "the next server left the start lock's name in its environment")
+	// A highbay command waiting to open the project takes the lock once the
+	// next server answers.
+	free, err := state.StartLock(ctx)
+	require.NoError(t, err, "the next server kept the start lock after it answered")
+	require.NoError(t, free.Close())
+	require.NoError(t, opening.Close())
 
 	status, raw = pageRequest(t, state, http.MethodGet, "/project/browser-session", session.Session, "")
 	require.Equal(t, http.StatusOK, status, "the page's stored credential: %s", raw)
@@ -376,6 +412,186 @@ func TestServeReplacesItselfAndKeepsSessionsAndModelSettings(t *testing.T) {
 		require.NoError(t, err)
 	case <-ctx.Done():
 		t.Fatal("the second server did not stop")
+	}
+}
+
+// TestUpdateCommandHandsTheProjectToTheNextServer runs the steps of highbay
+// update (applyCLIUpdate), which holds the project's start lock from before
+// it asks until the server answers on the release, against a server in this
+// process. The server accepts, shuts down in order and becomes the next
+// server through a stand-in for exec: the stand-in starts the serve entry
+// again with the descriptors the server passed on, and the old server's code
+// runs again only once the test is done, as after an exec it never would.
+// Between the two servers the card store's lock stays held, so a highbay
+// command that opens the project then, once the update command is gone,
+// waits for the next server and starts no second one.
+//
+// Each case starts two servers on a loopback port and no other process
+// (about a second, half of it the opener's wait).
+func TestUpdateCommandHandsTheProjectToTheNextServer(t *testing.T) {
+	for _, commandGone := range []bool{false, true} {
+		name := "the update command waits for the next server"
+		if commandGone {
+			name = "the update command is gone before the next server answers"
+		}
+		t.Run(name, func(t *testing.T) {
+			isolateServeWorkspace(t)
+			isolateProviderFamilies(t)
+			state, err := fixtureProjectState("")
+			require.NoError(t, err)
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+
+			errNotReplaced := errors.New("the test does not replace its own process")
+			// gap is what the stand-in for exec saw between the two servers.
+			type gap struct {
+				// storeHeld reports whether the card store was in use.
+				storeHeld bool
+				// startPassed reports whether the server passed a start
+				// lock on.
+				startPassed bool
+				// opened is how a highbay command opening the project ended,
+				// and launched whether it started a server.
+				opened   error
+				launched bool
+			}
+			var steps []string
+			runtime := testProjectRuntime()
+			runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
+				return fixtureTeam(ctx), nil
+			}
+			next := runtime
+			runtime.updates = fixtureUpdates(os.Args[0], &steps, "v0.5.0")
+			next.updates = fixtureUpdates(os.Args[0], &steps, "v0.5.1")
+			commandCtx, endCommand := context.WithCancel(ctx)
+			defer endCommand()
+			command := make(chan error, 1)
+			seen, nextServer := make(chan gap, 1), make(chan error, 1)
+			// exited is closed once the test is done with the next server.
+			exited := make(chan struct{})
+			runtime.replaceProcess = func(_ string, _ []string, env []string) error {
+				select {
+				case <-exited:
+					return errNotReplaced
+				default:
+				}
+				var observed gap
+				var err error
+				if observed.storeHeld, err = controlplane.CardStoreInUse(state.CardsDir()); err != nil {
+					return err
+				}
+				for _, kv := range env {
+					name, value, _ := strings.Cut(kv, "=")
+					switch name {
+					case startLockVariable:
+						observed.startPassed = true
+					case handoffVariable, cardsLockVariable:
+						// The next server owns the descriptors it is given, so
+						// it gets duplicates of the ones this process holds.
+						offered, err := strconv.Atoi(value)
+						if err != nil {
+							return err
+						}
+						inherited, err := unix.Dup(offered)
+						if err != nil {
+							return err
+						}
+						if err := os.Setenv(name, strconv.Itoa(inherited)); err != nil {
+							return err
+						}
+					}
+				}
+				if commandGone {
+					// The opener takes the start lock once the update command
+					// has released it on its way out. It then waits for the
+					// server that holds the card store, which this stand-in
+					// starts only once the opener has given up.
+					endCommand()
+					opening, stopOpening := context.WithTimeout(ctx, 500*time.Millisecond)
+					_, _, observed.opened = attachOrStartProject(opening, state, createOrLoadProject, confirmBuild,
+						func(context.Context, *project.State) (string, error) {
+							observed.launched = true
+							return "", errors.New("the test starts no server")
+						}, nil)
+					stopOpening()
+				}
+				seen <- observed
+				go func() { nextServer <- runWithRuntime([]string{"serve", "-state", state.Dir}, io.Discard, next) }()
+				<-exited
+				return errNotReplaced
+			}
+			first := make(chan error, 1)
+			go func() { first <- runWithRuntime([]string{"serve", "-state", state.Dir}, io.Discard, runtime) }()
+			_, err = waitForRunning(ctx, state)
+			require.NoError(t, err)
+
+			var out bytes.Buffer
+			go func() { command <- applyCLIUpdate(commandCtx, state, selfupdate.ReleaseSource{}, "0.5.1", "", &out) }()
+			// ended is the update command's end until the test has read it.
+			ended := command
+			var observed gap
+			for replaced := false; !replaced; {
+				select {
+				case observed = <-seen:
+					replaced = true
+				case err := <-ended:
+					// Only a command the stand-in ended may end first.
+					require.True(t, commandGone, "the update command ended before the server was replaced: %v", err)
+					require.ErrorIs(t, err, context.Canceled)
+					ended = nil
+				case <-ctx.Done():
+					t.Fatal("the server was never replaced")
+				}
+			}
+			assert.True(t, observed.storeHeld, "the card store's lock was free between the two servers")
+			assert.False(t, observed.startPassed, "an update passes no start lock on: the command that asked holds it")
+			if commandGone {
+				assert.ErrorContains(t, observed.opened, "no second server was started")
+				assert.ErrorIs(t, observed.opened, context.DeadlineExceeded, "the opener waits for the server holding the card store")
+				assert.False(t, observed.launched, "a highbay command started a second server")
+			}
+			if ended != nil {
+				select {
+				case err := <-ended:
+					if commandGone {
+						require.ErrorIs(t, err, context.Canceled)
+					} else {
+						require.NoError(t, err)
+						assert.Contains(t, out.String(), "Highbay server is running v0.5.1")
+					}
+				case <-ctx.Done():
+					t.Fatal("the update command never ended")
+				}
+			}
+			_, err = waitForRunning(ctx, state)
+			require.NoError(t, err)
+			identity, err := projectClient(state).Identity(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, "v0.5.1", identity.Version)
+			free, err := state.TryStartLock()
+			require.NoError(t, err)
+			require.NotNil(t, free, "the next server holds the start lock after it answered")
+			require.NoError(t, free.Close())
+
+			require.NoError(t, projectClient(state).Stop(ctx))
+			select {
+			case err := <-nextServer:
+				require.NoError(t, err)
+			case <-ctx.Done():
+				t.Fatal("the next server did not stop")
+			}
+			held, err := controlplane.CardStoreInUse(state.CardsDir())
+			require.NoError(t, err)
+			assert.False(t, held, "the next server's stop released the card store's lock")
+			close(exited)
+			select {
+			case err := <-first:
+				require.ErrorIs(t, err, errNotReplaced)
+			case <-ctx.Done():
+				t.Fatal("the old server never gave up")
+			}
+			assert.Equal(t, []string{"install 0.5.1", "prepare", "replace"}, steps)
+		})
 	}
 }
 

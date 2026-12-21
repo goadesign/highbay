@@ -600,6 +600,33 @@ func TestWaitForChangesEndsWhenTheServerStops(t *testing.T) {
 	}
 }
 
+// TestWaitForChangesFollowsTheWorkspaceBuild covers a visible page opening its
+// next successful wait on another build while the saved project is unchanged.
+func TestWaitForChangesFollowsTheWorkspaceBuild(t *testing.T) {
+	// Keep this test serial while it substitutes the served script's identity.
+	initialBuild := ViewsPageScriptSHA256
+	t.Cleanup(func() { ViewsPageScriptSHA256 = initialBuild })
+	cp := newControlPlane(t, Options{})
+	cp.changesWait = 50 * time.Millisecond
+	user := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "session", Kind: CallerUser})
+	before, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	payload := &genhighbay.WaitForChangesPayload{Since: before.Version}
+
+	unchanged, err := cp.WaitForChanges(user, payload)
+	require.NoError(t, err)
+	assert.Equal(t, before.Version, unchanged.Version, "the same script and workspace keep their version")
+
+	ViewsPageScriptSHA256 = "replacement-workspace-script"
+	updated, err := cp.WaitForChanges(user, payload)
+	require.NoError(t, err)
+	require.NotEqual(t, before.Version, updated.Version, "a different script wakes the open workspace")
+
+	current, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, current.Version, updated.Version, "the follow-up workspace read acknowledges the new script")
+}
+
 // TestWaitForChangesIsTracedButNotSaved checks that the waiting read's span
 // is exported while the diagnostics history keeps only other operations.
 func TestWaitForChangesIsTracedButNotSaved(t *testing.T) {

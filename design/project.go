@@ -131,6 +131,20 @@ var UpgradeStopRefusal = Type("UpgradeStopRefusal", func() {
 	Required("name", "cause")
 })
 
+// BuildReplacementRefusal explains why the running server keeps its build.
+var BuildReplacementRefusal = Type("BuildReplacementRefusal", func() {
+	Description("The running project server's reason for declining to replace itself with the build at its installed path. The server keeps serving its own build and changed nothing.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("cause", String, "What prevents the replacement: build_changed (the running build is not the one the caller observed), installed_differs (the server's installed path does not hold the caller's build, for example because an installer changed it during the request), in_progress (another update or replacement is under way), project_start (another highbay command is opening or stopping the project), work_state_unknown (the server cannot confirm what work it runs), execute_denied (this system did not allow the server to run the build at its installed path), execute_check_unavailable (the server could not check that this system allows it to run that build), handoff_failed (the server could not prepare its open pages' sign-ins and model settings for the next server), or the work the replacement would interrupt: team_active, check, build_preparation, story_refresh, test_report, initialization or live_target.", func() {
+		Enum(
+			"build_changed", "installed_differs", "in_progress", "project_start", "work_state_unknown",
+			"execute_denied", "execute_check_unavailable", "handoff_failed", "team_active", "check", "build_preparation", "story_refresh", "test_report",
+			"initialization", "live_target",
+		)
+	})
+	Required("name", "cause")
+})
+
 var _ = Service("project", func() {
 	Description("Owns one local project's server identity, agent credentials, self-update lifecycle, and origin-scoped browser session. Management credentials last for one listening server and never authorize application decisions; besides this service, they may only hand over the model provider request settings of the shell running highbay (the highbay service's hand_over_model_settings). This service is not exposed as agent tools.")
 	Error("forbidden", ErrorResult, "The trusted credential or browser session cannot perform this operation.")
@@ -201,6 +215,24 @@ var _ = Service("project", func() {
 			POST("/stop-for-upgrade")
 			Response(StatusAccepted)
 			Response("upgrade_blocked", StatusConflict)
+		})
+	})
+	Method("replace_build", func() {
+		Description("A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.")
+		Payload(func() {
+			Attribute("running", String, "Executable digest the running server's identity reported to the caller.", func() {
+				Pattern("^[0-9a-f]{64}$")
+			})
+			Attribute("next", String, "Executable digest of the caller's own build, which the server must find at its installed path.", func() {
+				Pattern("^[0-9a-f]{64}$")
+			})
+			Required("running", "next")
+		})
+		Error("replacement_refused", BuildReplacementRefusal, "The server keeps serving its own build and changed nothing.")
+		HTTP(func() {
+			POST("/replace-build")
+			Response(StatusAccepted)
+			Response("replacement_refused", StatusConflict)
 		})
 	})
 	Method("browser_link", func() {

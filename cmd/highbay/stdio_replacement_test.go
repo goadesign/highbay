@@ -1,6 +1,7 @@
-// These tests follow coding sessions that attach as the Architect through
-// `highbay stdio`, across lost answers, project server restarts and a project
-// replaced in their folder.
+// These tests follow coding sessions through `highbay stdio` across project
+// server restarts: sessions that attach as the Architect, also across lost
+// answers and a project replaced in their folder, and a Builder whose terminal
+// stays open.
 package main
 
 import (
@@ -223,6 +224,70 @@ func TestStdioArchitectReplacementSurvivesAServerRestart(t *testing.T) {
 	assert.Len(t, attached(), 7, "neither D nor F attaches again")
 }
 
+// TestStdioWorkerKeepsItsSessionAcrossARestart checks that a Builder whose
+// terminal stays open while its project server restarts on another build, as
+// when an earlier server restarts on this build, keeps its stdio session: the
+// session's next calls reach the new server with the Builder's saved
+// credential, and the tool list it asks for next comes from the new server.
+func TestStdioWorkerKeepsItsSessionAcrossARestart(t *testing.T) {
+	isolateServeWorkspace(t)
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	// mark prefixes each tool description a server returns with its build.
+	mark := func(build string) func(http.Handler) http.Handler {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/mcp" {
+					next.ServeHTTP(w, r)
+					return
+				}
+				recorder := httptest.NewRecorder()
+				next.ServeHTTP(recorder, r)
+				body := bytes.ReplaceAll(recorder.Body.Bytes(), []byte(`"description":"`), []byte(`"description":"`+build+`: `))
+				for key, values := range recorder.Header() {
+					w.Header()[key] = values
+				}
+				w.Header().Del("Content-Length")
+				w.WriteHeader(recorder.Code)
+				_, err := w.Write(body)
+				assert.NoError(t, err)
+			})
+		}
+	}
+	earlier, stop := serveRestartableProject(t, state, workspace, mark("Earlier build"))
+	builder := filepath.Join(workspace, ".highbay-build", "app")
+	tester := filepath.Join(workspace, ".highbay-tests", "eval")
+	for _, folder := range []string{builder, tester} {
+		require.NoError(t, os.MkdirAll(folder, 0o755))
+	}
+	require.NoError(t, earlier.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+		Builders:         []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		TestWriterFolder: tester,
+	}))
+	session, err := newStdioSession(testProjectRuntime(), builder, stdioProcess{}, io.Discard)
+	require.NoError(t, err)
+	id := 0
+	send := func(method, params string) string {
+		t.Helper()
+		id++
+		reply := runStdioFrames(t, session, stdioRequest(id, method, params, mcpruntime.ProtocolVersion))[strconv.Itoa(id)]
+		require.Nil(t, reply.Error, "%s: %s", method, reply.Result)
+		return string(reply.Result)
+	}
+	send("server/discover", "")
+	assert.Contains(t, send("tools/list", ""), "Earlier build: ")
+
+	stop()
+	serveRestartableProject(t, state, workspace, mark("New build"))
+	listed := send("tools/list", "")
+	assert.Contains(t, listed, "New build: ")
+	assert.NotContains(t, listed, "Earlier build: ")
+	assert.Contains(t, send("resources/read", `"uri":"highbay://golden-path"`), "# Golden Path",
+		"the new server accepts the Builder's saved credential")
+}
+
 // TestStdioGuideReconnectsOnlyToItsOwnProject checks that a guide session
 // whose project server stopped starts its own project again, and that it
 // refuses a project that replaced its own in the same folder before it
@@ -237,11 +302,13 @@ func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
 	_, stop := serveRestartableProject(t, state, workspace, unwrapped)
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
-	// launches counts the project servers the session starts.
+	// launches counts the project servers the session starts; installed
+	// answers as the build at the installed path does.
 	var launches int
+	installed := unwrapped
 	runtime.startTerminal = func(context.Context, *project.State) (string, error) {
 		launches++
-		_, stop = serveRestartableProject(t, state, workspace, unwrapped)
+		_, stop = serveRestartableProject(t, state, workspace, installed)
 		return "t-project", nil
 	}
 	runtime.waitTerminal = func(ctx context.Context, _ string) (bool, error) {
@@ -256,6 +323,37 @@ func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
 	stop()
 	editors.reads(a, "A reads after starting its project again")
 	assert.Equal(t, 1, launches)
+
+	// An update replaces A's project server with another build. A reconnects
+	// to it, and starts nothing while it answers.
+	stop()
+	localBuild, err := project.BuildIdentity()
+	require.NoError(t, err)
+	installed = func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != genprojecthttp.IdentityProjectPath() {
+				next.ServeHTTP(w, r)
+				return
+			}
+			recorder := httptest.NewRecorder()
+			next.ServeHTTP(recorder, r)
+			body := bytes.Replace(recorder.Body.Bytes(), []byte(localBuild), []byte(strings.Repeat("d", 64)), 1)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(recorder.Code)
+			_, err := w.Write(body)
+			assert.NoError(t, err)
+		})
+	}
+	_, stop = serveRestartableProject(t, state, workspace, installed)
+	_, err = reconnectStdioGuide(t.Context(), runtime, workspace, state.Record.ID, "claude-code", io.Discard)
+	require.NoError(t, err, "A reconnects to its project's server on another build")
+	assert.Equal(t, 1, launches, "A starts no server while its project's server answers")
+	// The server stops, and the installed path now holds that build: A
+	// starts it and reconnects to it.
+	stop()
+	_, err = reconnectStdioGuide(t.Context(), runtime, workspace, state.Record.ID, "claude-code", io.Discard)
+	require.NoError(t, err, "A reconnects to the build it started")
+	assert.Equal(t, 2, launches)
 
 	// Another project replaces A's in the same folder while the server is
 	// stopped: A neither initializes nor starts it.
@@ -272,7 +370,7 @@ func TestStdioGuideReconnectsOnlyToItsOwnProject(t *testing.T) {
 	refused := editors.call(a, "list_changes", "{}")
 	require.NotNil(t, refused.Error, "A's project was replaced: %s", refused.Result)
 	assert.Contains(t, refused.Error.Message, "was replaced")
-	assert.Equal(t, 1, launches, "A starts no server for the replacement")
+	assert.Equal(t, 2, launches, "A starts no server for the replacement")
 	unchanged, err := os.ReadFile(recordFile)
 	require.NoError(t, err)
 	assert.Equal(t, replacement, unchanged, "A does not initialize the replacement")

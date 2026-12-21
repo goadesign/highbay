@@ -68,6 +68,7 @@ var designReadToolNames = map[string]string{
 var operationRoles = map[string][]CallerKind{
 	"ensure_team": {CallerManagement}, "identity": {CallerManagement}, "stop": {CallerManagement}, "browser_link": {CallerManagement},
 	"stop_for_upgrade": {CallerManagement},
+	"replace_build":    {CallerManagement},
 	"attach_guide":     {CallerManagement}, "status": {CallerManagement},
 	// A browser session asks whether the credential it stored is still its own.
 	"get_browser_session": {CallerUser},

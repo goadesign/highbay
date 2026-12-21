@@ -18,10 +18,11 @@
 // server then runs that build's setup and becomes it. Between the
 // installer's checks and those steps, another install can replace the
 // installed path again. So the server binds the file the installer checked
-// (Bind) and runs only that Image: on Linux through the open file itself, and
-// on macOS through a private copy made from it. Every process an Image
-// starts learns the installed path from it, never from the file it runs, so
-// setup registers, and the next update replaces, the installed path.
+// (Bind) and runs only that Image through a private copy. On Linux the
+// copy is an unlinked regular file and the kernel holds it after exec.
+// On macOS the copy stays in its private folder while a process holds its
+// lock. Every process an Image starts learns the installed path from the
+// Image, so setup registers and the next update replaces that installed path.
 package selfexe
 
 import (
@@ -46,6 +47,19 @@ const (
 	executableName = "highbay"
 )
 
+var (
+	// ErrExecuteCheckUnavailable means the Linux server could not determine
+	// whether it could execute the installed build or its private copy.
+	ErrExecuteCheckUnavailable = errors.New("cannot check execute access")
+	// ErrExecuteDenied means execution access was denied or the source has
+	// special file permissions that would be lost when copying it.
+	ErrExecuteDenied = errors.New("execute access denied")
+	// ErrCopyRefused marks an ErrExecuteDenied or ErrExecuteCheckUnavailable
+	// refusal of the private copy Bind made on Linux: the opened installed
+	// executable passed the same check, so starting it afresh can run it.
+	ErrCopyRefused = errors.New("the private highbay copy cannot run")
+)
+
 // Command returns the argument list that starts this process's own build in
 // a child process this process execs itself. On Linux it names
 // /proc/self/exe; on macOS the executable path this process started from,
@@ -64,11 +78,24 @@ func Command() ([]string, error) {
 // server reports it as its build identity, and highbay compares it with its
 // own to decide whether it may attach. A server's private copy holds the same
 // bytes as the installed file it was copied from, so both report one digest.
-func Digest() (digest string, err error) {
+func Digest() (string, error) {
 	path, err := runningPath()
 	if err != nil {
 		return "", err
 	}
+	return digestFile(path)
+}
+
+// Digest returns the hex SHA-256 of the build the Image binds: the bytes a
+// process it starts runs, whatever its installed path holds by now. A
+// server compares it with the build of a highbay command that asks the
+// server to become the file at its installed path.
+func (i *Image) Digest() (string, error) {
+	return digestFile(i.program())
+}
+
+// digestFile returns the hex SHA-256 of the executable at path.
+func digestFile(path string) (digest string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("read the highbay executable: %w", err)
