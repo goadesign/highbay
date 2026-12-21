@@ -723,6 +723,7 @@ async function collectMetrics(tab) {
         const drawing = svg.querySelector("g.zoom");
         let visibleOnCanvas = true;
         let wholeDrawingOnCanvas = false;
+        let visibleConnection = false;
         if (stage && drawing) {
           const sr = stage.getBoundingClientRect();
           const dr = drawing.getBoundingClientRect();
@@ -733,6 +734,22 @@ async function collectMetrics(tab) {
           visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
           wholeDrawingOnCanvas = dr.width > 0 && dr.height > 0 &&
             overlapW >= dr.width - 2 && overlapH >= dr.height - 2;
+          const inFrame = (element) => {
+            const bounds = element?.getBoundingClientRect();
+            return bounds && bounds.width > 0 && bounds.height > 0 &&
+              bounds.left >= sr.left - 1 && bounds.right <= sr.right + 1 &&
+              bounds.top >= sr.top - 1 && bounds.bottom <= sr.bottom + 1;
+          };
+          visibleConnection = Array.from(drawing.querySelectorAll("g.edges > g.edge")).some(edge => {
+            const prefix = edge.id.match(/^g[0-9]+-/)?.[0];
+            return prefix && inFrame(edge.querySelector('text[data-field="label"]')) &&
+              ["data-from", "data-to"].every(attribute => {
+                const key = edge.getAttribute(attribute);
+                const name = key ? drawing.querySelector("#" + CSS.escape(prefix + key) + ' text[data-field="name"]') : null;
+                const type = name?.nextElementSibling;
+                return inFrame(name) && type?.matches('text:not([data-field])') && inFrame(type);
+              });
+          });
         }
         const read = stage?.closest("figure")?.querySelector("[data-diagram-read]")?.getBoundingClientRect();
         diagrams.push({
@@ -743,6 +760,7 @@ async function collectMetrics(tab) {
           min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
           visible_on_canvas: visibleOnCanvas,
           whole_drawing_on_canvas: wholeDrawingOnCanvas,
+          visible_connection: visibleConnection,
           full_details: Boolean(stage && stage.dataset.modelCompact !== "true"),
           visible_read_action: Boolean(read && read.height > 0 && read.top >= 0 && read.bottom <= innerHeight),
           bold_text_nodes: boldCount,
@@ -3606,6 +3624,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
     let resizeZoomCheck = null;
     if (item.key === "architecture" && viewports.length >= 2) {
       await waitForPaint(tab);
+      const readingURL = await evaluate(tab, "location.href");
       const readScaleAndVisibility = `(() => {
         const stage = document.querySelector(".ui-design-diagram-stage");
         const drawing = stage?.querySelector("svg g.zoom");
@@ -3633,7 +3652,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await sleep(80);
       await waitForPaint(tab);
       const zoomedBackDesktop = await evaluate(tab, readScaleAndVisibility);
-      // Reset back to clean default view before capturing standard desktop/phone frames.
+      // Fit the entire drawing to exercise the separate reading zoom action.
       await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole")?.click(), true`);
       await waitForPaint(tab);
       // Probe dark boundary label contrast, multi-step zoom centering, and real scroll reachability.
@@ -3812,6 +3831,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await sleep(80);
       await waitForPaint(tab);
+      const fitted = (await collectMetrics(tab)).diagrams.find(diagram => diagram.full_details);
       resizeZoomCheck = {
         scale_desktop_zoomed: zoomedDesktop.scale,
         scale_phone: zoomedPhone.scale,
@@ -3827,7 +3847,12 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         boundary_contrast: boundaryContrast,
         desktop_zoom_probe: desktopZoomProbe,
         phone_scroll_probe: phoneScrollProbe,
+        fit_shows_whole: fitted?.whole_drawing_on_canvas ?? false,
       };
+      await navigate(tab, readingURL);
+      if ((await until(tab, 'document.querySelector(".ui-design-diagram-stage svg g.zoom") !== null')).timed_out) {
+        throw new Error(`${scenarioName}: Architecture did not reopen at reading size`);
+      }
     }
     if (item.key === "architecture" && selectedFlowURL !== undefined) {
       const architectureURL = await evaluate(tab, "location.href");

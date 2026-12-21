@@ -326,6 +326,7 @@ type (
 		ZoomPreserved       bool                `json:"zoom_preserved"`
 		DesktopReadingFont  float64             `json:"desktop_reading_font_px"`
 		PhoneReadingFont    float64             `json:"phone_reading_font_px"`
+		FitShowsWhole       bool                `json:"fit_shows_whole"`
 		BoundaryContrast    *uxBoundaryContrast `json:"boundary_contrast,omitempty"`
 		DesktopZoomProbe    *uxScrollReachProbe `json:"desktop_zoom_probe,omitempty"`
 		PhoneScrollProbe    *uxScrollReachProbe `json:"phone_scroll_probe,omitempty"`
@@ -421,6 +422,7 @@ type (
 		MinPrimaryFontPx     float64 `json:"min_primary_font_px"`
 		VisibleOnCanvas      bool    `json:"visible_on_canvas"`
 		WholeDrawingOnCanvas bool    `json:"whole_drawing_on_canvas"`
+		VisibleConnection    bool    `json:"visible_connection"`
 		FullDetails          bool    `json:"full_details"`
 		VisibleReadAction    bool    `json:"visible_read_action"`
 		BoldTextNodes        int     `json:"bold_text_nodes"`
@@ -860,9 +862,11 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 				assert.True(t, diag.VisibleOnCanvas, "%s/%s (%s) diagram pushed off canvas", sc.Scenario, tab.Tab, vpName)
 				if tab.Tab == "architecture" {
 					assert.True(t, diag.FullDetails, "architecture (%s) opens with its details visible", vpName)
-					assert.True(t, diag.WholeDrawingOnCanvas, "architecture (%s) opens with the whole drawing in frame", vpName)
-					assert.True(t, diag.VisibleReadAction, "the dense architecture fit (%s) offers a visible reading action", vpName)
-				} else if diag.TextNodes > 0 {
+					assert.True(t, diag.VisibleConnection,
+						"architecture (%s) shows a connection with both endpoint names and types", vpName)
+					assert.False(t, diag.VisibleReadAction, "architecture (%s) already opens at reading size", vpName)
+				}
+				if diag.TextNodes > 0 {
 					assert.GreaterOrEqual(t, diag.MinPrimaryFontPx, 12.0, "%s/%s (%s) diagram primary font %.1fpx below 12px readability floor", sc.Scenario, tab.Tab, vpName, diag.MinPrimaryFontPx)
 				}
 			}
@@ -891,6 +895,7 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 			assert.True(t, tab.ResizeZoomCheck.VisiblePhone, "architecture diagram must remain visible after desktop->phone resize")
 			assert.True(t, tab.ResizeZoomCheck.VisibleDesktopAfter, "architecture diagram must remain visible after phone->desktop resize")
 			assert.True(t, tab.ResizeZoomCheck.ZoomPreserved, "user zoom scale must survive desktop->phone->desktop resize (%+v)", tab.ResizeZoomCheck)
+			assert.True(t, tab.ResizeZoomCheck.FitShowsWhole, "Show the whole diagram fits the whole architecture")
 			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.DesktopReadingFont, 12.0, "reading zoom makes desktop primary labels readable")
 			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.PhoneReadingFont, 12.0, "reading zoom makes phone primary labels readable")
 			require.NotNil(t, tab.ResizeZoomCheck.BoundaryContrast, "dark boundary label contrast probe must run")

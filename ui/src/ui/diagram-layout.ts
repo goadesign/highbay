@@ -2,8 +2,7 @@
 import type { ModelViewerHandle } from "@goadesign/model-viewer";
 
 export const SEQUENCE_READING_SCALE = 0.75;
-export const C4_MIN_READABLE_SCALE = 0.62;
-export const C4_MAX_SCALE = 0.78;
+export const C4_READING_SCALE = 0.78;
 
 export interface DiagramBox {
   x: number;
@@ -12,10 +11,11 @@ export interface DiagramBox {
   height: number;
 }
 
-// SequenceStart pairs the first row's horizontal bounds with its participant
-// names so a narrow reading viewport can prioritize the exchange.
-interface SequenceStart extends Pick<DiagramBox, "x" | "width"> {
-  participants?: Pick<DiagramBox, "x" | "width">;
+// DiagramReadingArea frames an exchange or a selected service with its
+// surrounding names and connections when they fit at reading scale.
+interface DiagramReadingArea {
+  focus: DiagramBox;
+  context: DiagramBox;
 }
 
 export interface DiagramZoomAnchor {
@@ -81,27 +81,103 @@ export function smallestDiagramLabel(stage: HTMLElement): number {
   return smallest;
 }
 
-// sequenceStart frames the first exchange with its participant names when
-// they fit at reading scale. The drawing's other columns stay scrollable.
-function sequenceStart(drawing: SVGGraphicsElement): SequenceStart | undefined {
-  const row = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
-  if (!(row instanceof SVGGraphicsElement)) return undefined;
-  const { x, width } = row.getBBox();
-  const exchange = { x, width };
-  const drawingToScreen = drawing.getScreenCTM();
-  const prefix = row.id.match(/^g\d+-/)?.[0];
-  if (prefix === undefined || drawingToScreen === null || drawingToScreen.a <= 0) return exchange;
-  let left = x;
-  let right = x + width;
-  for (const key of [row.getAttribute("data-from"), row.getAttribute("data-to")]) {
-    if (key === null) continue;
-    const name = drawing.querySelector(`#${CSS.escape(prefix + key)} text[data-field="name"]`);
-    if (name === null) continue;
-    const bounds = name.getBoundingClientRect();
-    left = Math.min(left, (bounds.left - drawingToScreen.e) / drawingToScreen.a);
-    right = Math.max(right, (bounds.right - drawingToScreen.e) / drawingToScreen.a);
+// readingArea starts on the selected service, affected path, or a complete
+// connection at reading scale. Large layouts remain scrollable around it.
+function readingArea(
+  drawing: SVGGraphicsElement, sequence: boolean, width: number, height: number,
+): DiagramReadingArea | undefined {
+  const world = drawing.getScreenCTM();
+  if (world === null || world.a <= 0 || world.d <= 0) return undefined;
+  if (sequence) {
+    const first = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
+    return first === null ? undefined : connectionArea(drawing, world, first, first.matches("g.edge") ? first : undefined);
   }
-  return { ...exchange, participants: { x: left, width: right - left } };
+  const edges = [...drawing.querySelectorAll("g.edges > g.edge")];
+  const selected = drawing.querySelector("g.node.selected, g.edge.mdl-selected");
+  const affectedEdges = edges.filter(edge => edge.classList.contains("mdl-highlighted"));
+  const service = selected ?? (affectedEdges.length === 0 ? drawing.querySelector("g.node.mdl-highlighted") : null);
+  const focus = service?.querySelector('text[data-field="name"], text[data-field="label"]') ?? service;
+  const connections = service === null ? (affectedEdges.length > 0 ? affectedEdges : edges)
+    : service.matches("g.edge") ? [service] : edges.filter(edge =>
+      ["data-from", "data-to"].some(attribute => service === diagramParticipant(drawing, edge, attribute)));
+  let closest: DiagramReadingArea | undefined;
+  let leastOverflow = Infinity;
+  const frame = { width, height };
+  for (const edge of connections) {
+    const label = edge.querySelector('text[data-field="label"]') ?? edge;
+    const area = connectionArea(drawing, world, focus ?? label, edge, frame);
+    const overflow = c4ReadingOverflow(area.context, frame);
+    if (overflow <= 1) return area;
+    if (overflow < leastOverflow) {
+      closest = area;
+      leastOverflow = overflow;
+    }
+  }
+  if (closest !== undefined) return closest;
+  const first = focus ?? drawing.querySelector("g.nodes > g.node");
+  return first === null ? undefined : connectionArea(drawing, world, first);
+}
+
+// connectionArea keeps the call and both endpoints together. A C4 frame can
+// include descriptions or just service types when space is tighter.
+function connectionArea(
+  drawing: SVGGraphicsElement, world: DOMMatrix, focus: Element, edge?: Element,
+  frame?: { width: number; height: number },
+): DiagramReadingArea {
+  const members = edge === undefined ? [] : ["data-from", "data-to"].flatMap(attribute => {
+    const name = diagramParticipant(drawing, edge, attribute)?.querySelector('text[data-field="name"]');
+    return name == null ? [] : [name];
+  });
+  const primary = edge === undefined ? [focus] : [focus, edge, ...members];
+  const focusBounds = diagramBounds(world, [focus]);
+  const context = diagramBounds(world, primary);
+  if (frame !== undefined && c4ReadingOverflow(context, frame) <= 1) {
+    // Model draws the optional type immediately after the name, in the
+    // same text group as the optional description.
+    const types = members.flatMap(name => {
+      const type = name.nextElementSibling;
+      return type?.matches('text:not([data-field])') ? [type] : [];
+    });
+    const descriptions = members.flatMap(name => {
+      const description = name.parentElement?.querySelector('text[data-field="description"]');
+      return description == null ? [] : [description];
+    });
+    for (const labels of [[...types, ...descriptions], types]) {
+      if (labels.length === 0) continue;
+      const bounds = diagramBounds(world, [...primary, ...labels]);
+      if (c4ReadingOverflow(bounds, frame) <= 1) {
+        return { focus: focusBounds, context: bounds };
+      }
+    }
+  }
+  return { focus: focusBounds, context };
+}
+
+// c4ReadingOverflow ranks connections by how much space they need at the
+// opening scale. A ratio of one fits with room for scroll rounding.
+function c4ReadingOverflow(box: DiagramBox, frame: { width: number; height: number }): number {
+  return Math.max(
+    (box.width * C4_READING_SCALE + 2) / frame.width,
+    (box.height * C4_READING_SCALE + 2) / frame.height,
+  );
+}
+
+// diagramParticipant resolves Model's endpoints within the owning SVG.
+function diagramParticipant(drawing: SVGGraphicsElement, edge: Element, attribute: string): Element | null {
+  const prefix = edge.id.match(/^g\d+-/)?.[0];
+  const key = edge.getAttribute(attribute);
+  return prefix === undefined || key === null ? null : drawing.querySelector(`#${CSS.escape(prefix + key)}`);
+}
+
+// diagramBounds maps rendered labels back to coordinates inside the drawing.
+function diagramBounds(world: DOMMatrix, elements: readonly Element[]): DiagramBox {
+  const bounds = elements.map(element => element.getBoundingClientRect());
+  const left = Math.min(...bounds.map(box => box.left));
+  const top = Math.min(...bounds.map(box => box.top));
+  const right = Math.max(...bounds.map(box => box.right));
+  const bottom = Math.max(...bounds.map(box => box.bottom));
+  return { x: (left - world.e) / world.a, y: (top - world.f) / world.d,
+    width: (right - left) / world.a, height: (bottom - top) / world.d };
 }
 
 // readingZoomAnchor keeps a visible selection in place. An untouched sequence
@@ -136,36 +212,37 @@ export function computeDiagramFit(params: {
   sequence: boolean;
   fitWhole?: boolean;
   insetRight?: number;
-  sequenceStart?: SequenceStart;
+  readingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
-  const { box, width, height, sequence, fitWhole = false, insetRight = 0, sequenceStart } = params;
-  const fitWidth = fitWhole && insetRight < width ? width - insetRight : width;
+  const { box, width, height, sequence, fitWhole = false, insetRight = 0, readingStart } = params;
+  const fitWidth = insetRight < width ? width - insetRight : width;
   const padding = Math.min(36, fitWidth / 4, height / 4);
   const widthScale = (fitWidth - 2 * padding) / box.width;
   const heightScale = (height - 2 * padding) / box.height;
   const wholeScale = Math.min(widthScale, heightScale);
-  const scale = sequence
-    ? (fitWhole ? Math.min(wholeScale, SEQUENCE_READING_SCALE) : SEQUENCE_READING_SCALE)
-    : (fitWhole
-      ? Math.min(wholeScale, C4_MAX_SCALE)
-      : Math.min(Math.max(wholeScale, C4_MIN_READABLE_SCALE), C4_MAX_SCALE));
+  const readingScale = sequence ? SEQUENCE_READING_SCALE : C4_READING_SCALE;
+  const scale = fitWhole ? Math.min(wholeScale, readingScale) : readingScale;
   const scaledWidth = box.width * scale;
   const scaledHeight = box.height * scale;
-  const scrollX = scaledWidth > width - 2 * padding + 1;
+  const scrollX = scaledWidth > fitWidth - 2 * padding + 1;
   const scrollY = scaledHeight > height - 2 * padding + 1;
-  const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width;
+  const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding + insetRight) : width;
   const canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height;
   const tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
   const ty = scrollY
     ? padding - box.y * scale
     : height / 2 - (box.y + box.height / 2) * scale;
-  const participants = sequenceStart?.participants;
-  const start = participants !== undefined && participants.width * scale + 8 <= fitWidth ? participants : sequenceStart;
-  const startX = sequence
-    ? (start === undefined ? 0 : tx + (start.x + start.width / 2) * scale - fitWidth / 2)
-    : (width < 640 ? 0 : (canvasWidth - width) / 2 + insetRight / 2);
+  const context = readingStart?.context;
+  const textInset = sequence ? 8 : 2;
+  const start = context !== undefined && context.width * scale + textInset <= fitWidth &&
+    (sequence || context.height * scale + textInset <= height)
+    ? context : readingStart?.focus;
+  const startMargin = start === undefined ? 0 : Math.max(0, (fitWidth - start.width * scale) / 2);
+  const startX = start === undefined ? 0 : tx + start.x * scale -
+    (sequence ? startMargin : Math.min(24, startMargin));
+  const startY = sequence || start === undefined ? 0 : ty + (start.y + start.height / 2) * scale - height / 2;
   const scrollLeft = scrollX ? clampScroll(startX, canvasWidth - width) : 0;
-  const scrollTop = 0;
+  const scrollTop = scrollY ? clampScroll(startY, canvasHeight - height) : 0;
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
 
@@ -189,21 +266,25 @@ export function computeResizedDiagramState(params: {
   userZoomed: boolean;
   hasPanned: boolean;
   insetRight?: number;
-  sequenceStart?: SequenceStart;
+  readingStart?: DiagramReadingArea;
+  previousReadingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
   const {
     box, width, height, prevWidth, prevHeight, curScale, curTx, curTy,
-    curScrollLeft, curScrollTop = 0, sequence, fitWhole, userZoomed, hasPanned, insetRight = 0, sequenceStart,
+    curScrollLeft, curScrollTop = 0, sequence, fitWhole, userZoomed, hasPanned, insetRight = 0, readingStart,
+    previousReadingStart = readingStart,
   } = params;
   if (!userZoomed && !hasPanned) {
-    const original = sequence ? computeDiagramFit({
-      box, width: prevWidth, height: prevHeight, sequence, fitWhole, insetRight, sequenceStart,
-    }) : undefined;
+    const original = computeDiagramFit({
+      box, width: prevWidth, height: prevHeight, sequence, fitWhole, insetRight, readingStart: previousReadingStart,
+    });
     // Native scrollbars, touch and keyboard can move the view without a
     // drag on the drawing. Keep that position when the stage grows.
-    if (original === undefined ||
-      (Math.abs(curScrollLeft - original.scrollLeft) <= 1 && Math.abs(curScrollTop - original.scrollTop) <= 1)) {
-      return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight, sequenceStart });
+    const clampedLeft = clampScroll(original.scrollLeft, original.canvasWidth - width);
+    const clampedTop = clampScroll(original.scrollTop, original.canvasHeight - height);
+    if ((Math.abs(curScrollLeft - original.scrollLeft) <= 1 || Math.abs(curScrollLeft - clampedLeft) <= 1) &&
+      (Math.abs(curScrollTop - original.scrollTop) <= 1 || Math.abs(curScrollTop - clampedTop) <= 1)) {
+      return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight, readingStart });
     }
   }
   const padding = Math.min(36, width / 4, height / 4);
@@ -329,10 +410,8 @@ function applyDiagramLayout(
   if (scroller !== null) {
     // Model's keyboard selects diagram elements. The enclosing scroll area
     // gives keyboard users the same viewport movement as a touch swipe.
-    if (stage.dataset.diagramPresentation === "sequence") {
-      if (layout.scrollX || layout.scrollY) scroller.tabIndex = 0;
-      else scroller.removeAttribute("tabindex");
-    }
+    if (layout.scrollX || layout.scrollY) scroller.tabIndex = 0;
+    else scroller.removeAttribute("tabindex");
     scroller.scrollLeft = layout.scrollLeft;
     scroller.scrollTop = layout.scrollTop;
   }
@@ -360,6 +439,23 @@ export function readDiagramViewport(stage: HTMLElement, scroller: HTMLElement | 
   };
 }
 
+// revealDiagramMark brings an offscreen selection or affected relationship
+// into the viewport at the reader's current scale.
+export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | null, mark: Element, insetRight: number) {
+  if (scroller === null) return;
+  const label = mark.querySelector('text[data-field="name"], text[data-field="label"]') ?? mark;
+  const view = stage.getBoundingClientRect();
+  const bounds = label.getBoundingClientRect();
+  const right = view.left + stage.clientWidth - insetRight;
+  const bottom = view.top + stage.clientHeight;
+  if (bounds.left < view.left || bounds.right > right) {
+    scroller.scrollLeft += (bounds.left + bounds.right - view.left - right) / 2;
+  }
+  if (bounds.top < view.top || bounds.bottom > bottom) {
+    scroller.scrollTop += (bounds.top + bounds.bottom - view.top - bottom) / 2;
+  }
+}
+
 // fitDiagramCentered frames the real SVG bounds in an opened view or keeps a
 // scrollable, readable scale in an inline preview.
 export function fitDiagramCentered(
@@ -380,7 +476,9 @@ export function fitDiagramCentered(
     sequence: options.sequence,
     fitWhole: options.fitWhole,
     insetRight: options.insetRight,
-    sequenceStart: options.sequence && !options.fitWhole ? sequenceStart(canvas.drawing) : undefined,
+    readingStart: options.fitWhole ? undefined : readingArea(
+      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
+    ),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
@@ -415,7 +513,11 @@ export function refitDiagramOnResize(
     userZoomed: options.userZoomed,
     hasPanned: options.hasPanned,
     insetRight: options.insetRight,
-    sequenceStart: options.sequence && !options.fitWhole ? sequenceStart(canvas.drawing) : undefined,
+    readingStart: options.fitWhole ? undefined : readingArea(
+      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
+    ),
+    previousReadingStart: options.fitWhole || options.sequence || options.userZoomed || options.hasPanned ? undefined
+      : readingArea(canvas.drawing, false, before.prevWidth - (options.insetRight ?? 0), before.prevHeight),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }

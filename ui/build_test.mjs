@@ -5536,7 +5536,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     address: addr,
     onNavigate: () => {},
   }));
-  assert.ok(embeddedHtml.includes('data-model-compact="true"'), "embedded diagram must set data-model-compact for non-bold titles");
+  assert.equal(embeddedHtml.includes('data-model-compact="true"'), false, "embedded spatial diagram starts with full details");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
   assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
 
@@ -13801,6 +13801,10 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   // 1. Diagram viewport math keeps fixed sequence scale, clamps C4 into readable bounds,
   //    enables horizontal scroll for wide phone diagrams, and preserves user zoom on resize.
   const layoutMod = bundleModule("src/ui/diagram-layout.ts");
+  const firstSequenceExchange = {
+    focus: { x: 310, y: 75, width: 230, height: 38 },
+    context: { x: 270, y: 0, width: 300, height: 113 },
+  };
   const narrowSeqDesktop = layoutMod.computeDiagramFit({
     box: { x: 0, y: 0, width: 420, height: 320 },
     width: 760,
@@ -13812,7 +13816,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     width: 358,
     height: 360,
     sequence: true,
-    sequenceStart: { x: 310, width: 230, participants: { x: 270, width: 300 } },
+    readingStart: firstSequenceExchange,
   });
   assert.equal(narrowSeqDesktop.scale, 0.75, "short sequence keeps the shared reading scale");
   assert.equal(wideSeqPhone.scale, narrowSeqDesktop.scale, "wide phone sequence keeps the same label scale");
@@ -13826,7 +13830,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 780,
     prevWidth: 358, prevHeight: 360, curScale: wideSeqPhone.scale, curTx: wideSeqPhone.tx, curTy: wideSeqPhone.ty,
     curScrollLeft: wideSeqPhone.scrollLeft, userZoomed: false, hasPanned: false, sequence: true,
-    sequenceStart: { x: 310, width: 230, participants: { x: 270, width: 300 } },
+    readingStart: firstSequenceExchange,
   });
   assert.equal(expandedSeqPhone.scale, wideSeqPhone.scale, "a taller viewport keeps the reading scale");
   assert.ok(expandedSeqPhone.scrollX, "a larger frame does not silently switch to Fit");
@@ -13834,7 +13838,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     box: { x: 0, y: 0, width: 920, height: 480 }, width: 390, height: 300,
     prevWidth: 358, prevHeight: 360, curScale: wideSeqPhone.scale, curTx: wideSeqPhone.tx, curTy: wideSeqPhone.ty,
     curScrollLeft: 250, curScrollTop: 40, userZoomed: false, hasPanned: false, sequence: true,
-    sequenceStart: { x: 310, width: 230 },
+    readingStart: firstSequenceExchange,
   });
   assert.ok(Math.abs(scrolledSeqPhone.scrollLeft + 390 / 2 - (250 + 358 / 2)) <= 1,
     "the viewport stays with the exchange the reader scrolled to");
@@ -13846,10 +13850,20 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     height: 350,
     sequence: false,
   });
-  assert.equal(c4Phone.scale, 0.62, "narrow C4 diagram floors at readable 0.62x scale (>= 12px titles)");
+  assert.equal(c4Phone.scale, 0.78, "narrow C4 diagram keeps reading scale");
   assert.equal(c4Phone.scrollX, true, "wide phone C4 scrolls horizontally inside its frame");
   assert.equal(c4Phone.scrollY, true, "tall phone C4 scrolls vertically inside its frame instead of clipping bottom nodes");
   assert.equal(c4Phone.scrollLeft, 0, "wide phone C4 starts flush left so left actors are not sliced on initial load");
+  const connectedScope = { x: 660, y: 400, width: 390, height: 200 };
+  const c4Scope = layoutMod.computeDiagramFit({
+    box: { x: 0, y: 0, width: 1200, height: 900 }, width: 390, height: 450, sequence: false,
+    readingStart: { focus: { x: 790, y: 450, width: 100, height: 40 }, context: connectedScope },
+  });
+  const scopeLeft = c4Scope.tx + connectedScope.x * c4Scope.scale - c4Scope.scrollLeft;
+  const scopeTop = c4Scope.ty + connectedScope.y * c4Scope.scale - c4Scope.scrollTop;
+  assert.ok(scopeLeft >= 0 && scopeLeft + connectedScope.width * c4Scope.scale <= 390 &&
+    scopeTop >= 0 && scopeTop + connectedScope.height * c4Scope.scale <= 450,
+  "a cropped architecture opens on the connected scope when it fits");
 
   const resizedAuto = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 520 },
@@ -13865,7 +13879,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     userZoomed: false,
     hasPanned: false,
   });
-  assert.equal(resizedAuto.scale, 0.62, "unzoomed desktop->phone resize re-fits cleanly for phone");
+  assert.equal(resizedAuto.scale, 0.78, "unzoomed desktop->phone resize keeps reading scale");
   const resizedWhole = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 900 },
     width: 358, height: 350, prevWidth: 1360, prevHeight: 530,
