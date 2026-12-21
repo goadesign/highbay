@@ -28,7 +28,7 @@ interface WalkViewProps {
   feedback?: WalkFeedback;
 }
 
-type WalkFeedback = (row: CorrectionRow, position: WalkPosition, questionSubject: string) => React.ReactNode;
+type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
 
 // WalkView reads a saved proposal without recording a review or changing the design.
 export function WalkView({ changeID, revision, saved, earlier, position, flows, snapshot, agreement, agreementDescribesFlow, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
@@ -263,8 +263,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   } : { subject: name, target: ["flow", flow.key] };
   const shownPath = path?.example !== undefined ? { kind: "example" as const, key: path.example.key }
     : path?.branch !== undefined ? { kind: "branch" as const, key: path.branch } : undefined;
-  const questionSubject = row.target[0] === "flow" && shownPath?.kind === "branch"
-    ? `${row.subject} · ${formatBranchLabel(shownPath.key)}` : row.subject;
+  const branch = row.target[0] === "flow" && shownPath?.kind === "branch" ? formatBranchLabel(shownPath.key) : undefined;
   const feedbackPosition = { ...position, path: shownPath, stepKey: selectedStep?.key };
   const caseOptions = [
     ...(path?.hasMainTrace ? [{
@@ -307,13 +306,13 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
         </div>
       )}
       {note}
-      {path === undefined || selectedStep !== undefined ? null : feedback?.(row, feedbackPosition, questionSubject)}
+      {path === undefined || selectedStep !== undefined ? null : feedback?.(row, feedbackPosition, branch)}
       {flow.complete || agreementDescribesFlow ? null : <p>Highbay won’t generate a test for this unfinished flow.</p>}
       {original === undefined || original.tick !== undefined ? null : (
         <div className="walk-status" ref={setOriginalStep} tabIndex={-1} data-requested-step={original.step.key}>
           <strong>{original.step.summary || original.step.key}</strong>
           {original.step.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
-          {feedback?.(row, feedbackPosition, questionSubject)}
+          {feedback?.(row, feedbackPosition)}
         </div>
       )}
       {path === undefined ? null : path.ticks.length === 0 ?
@@ -341,7 +340,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
                       {cue.value_summary === undefined ? null : <span>{cue.value_summary}</span>}
                     </div>
                     {step?.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
-                    {selectedStep?.key === cue.step_key && tick === activeTick ? feedback?.(row, feedbackPosition, questionSubject) : null}
+                    {selectedStep?.key === cue.step_key && tick === activeTick ? feedback?.(row, feedbackPosition) : null}
                     {feedback === undefined || disabled || tick !== activeTick || tick.steps.length < 2 || original !== undefined || step === undefined ? null : (
                       <LinkButton variant="text" aria-label={`Give feedback on ${step.summary || step.key}`}
                         onClick={() => onPosition({ ...feedbackPosition, tick: undefined, stepKey: step.key })}>Give feedback on this step</LinkButton>

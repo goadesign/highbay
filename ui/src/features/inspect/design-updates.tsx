@@ -96,10 +96,8 @@ export function DesignUpdates(props: DesignUpdatesProps) {
       {props.error === null ? null : <p className="dp-lead" role="alert">{props.error}</p>}
       {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
         <p className="dp-lead">This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p className="dp-lead">No design updates yet.</p> : null}
-      {current.length === 0 ? null : <p className="dp-lead">
-        {current.every((item) => item.input.kind === "change_request")
-          ? "You can agree after these requests are applied or withdrawn."
-          : "Pending updates must be resolved before you can agree."}
+      {current.every((item) => item.input.kind === "change_request") ? null : <p className="dp-lead">
+        Pending updates must be resolved before you can agree.
       </p>}
       {rows}
     </DetailPane>

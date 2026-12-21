@@ -206,8 +206,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agentsState = agents.state;
   const companionState = companion.state;
   function renderProposalFeedback(changeID: string, revision: string, row: CorrectionRow,
-    editable: boolean, blocked: boolean, position?: WalkPosition, questionSubject = row.subject): React.ReactNode {
+    editable: boolean, blocked: boolean, position?: WalkPosition, branch?: string): React.ReactNode {
     const subject = { changeID, revision, target: row.target };
+    const questionSubject = branch === undefined ? row.subject : `${row.subject} · ${branch}`;
     const walk = position?.kind !== "flow" ? position : { ...position, tick: undefined, diagram: undefined };
     const location = workspaceURL({ kind: "change", id: changeID, proposal: walk === undefined
       ? { revision, saved: true, design: { kind: "overview" } } : { revision, saved: true, walk } });
@@ -221,7 +222,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const threads = hasProposalQuestions(draftScope, team, changeID)
       ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
     return <ProposalFeedback key={JSON.stringify([changeID, revision, row.target])}
-      subject={row.subject} questionSubject={questionSubject} editable={editable} disabled={blocked || companionState.sendingDesignNote}
+      branch={branch} editable={editable} disabled={blocked || companionState.sendingDesignNote}
       saving={companionState.sendingDesignNote} editor={editor} threads={threads}
       sentRequest={submitted && match(submitted.subject) ? submitted.updateID : undefined}
       onOpen={(mode) => companion.openDesignNote(changeID, mode === "ask" ? questionSubject : row.subject, mode === "ask"
@@ -575,7 +576,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       return <WalkView changeID={address.id} revision={revision} saved earlier
         position={address.proposal.walk} flows={earlierDesign.flows} snapshot={earlierDesign}
         disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
-        feedback={(row, position, question) => renderProposalFeedback(address.id, revision, row, false, true, position, question)} />;
+        feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, true, position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
     return (
@@ -629,6 +630,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       proposal.change_id === changeID && proposal.request_revision === requestRevision);
     const replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === true;
     const updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates");
+    const blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key);
     const documentEditing: DocumentEditing | undefined = !currentDesign || address.proposal?.saved || changeUpdates === undefined ||
       workspace.merged.some((item) => item.change_id === changeID) ? undefined : {
       disabled: proposalDisabled,
@@ -765,7 +767,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
       },
       blocker: currentDesign && updateBlocker !== undefined
-        ? { message: "Available when the Architect finishes your design update." } : undefined,
+        ? { message: blockingUpdate?.input.kind === "change_request"
+          ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
+          : "Available when the Architect finishes your design update." } : undefined,
       launchUnavailable: target === undefined && launchUnavailable,
       launchChoices: target === undefined ? launchChoices : undefined,
       updating: target !== undefined,
@@ -823,7 +827,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           disabled={proposalDisabled}
           note={revisionNotice}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
-          feedback={(row, position, question) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalDisabled, position, question)}
+          feedback={(row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalDisabled, position, branch)}
         />
       );
     }

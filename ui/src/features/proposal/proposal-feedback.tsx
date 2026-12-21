@@ -1,12 +1,11 @@
 // ProposalFeedback keeps the two ways to respond with the design the person
 // was reading. Only a change request goes into the proposal's update queue.
-import React, { useId, useRef } from "react";
+import React, { useRef } from "react";
 import type { proposalQuestionThreads } from "../../domain/proposal-feedback";
 import { Button, LinkButton, RowRequest, renderMessageMarkdown } from "../../ui";
 
 interface ProposalFeedbackProps {
-  subject: string;
-  questionSubject: string;
+  branch?: string;
   editor?: { mode: "ask" | "request"; words: string; error: string | null };
   threads: ReturnType<typeof proposalQuestionThreads>;
   sentRequest?: string;
@@ -21,10 +20,9 @@ interface ProposalFeedbackProps {
 }
 
 export function ProposalFeedback({
-  subject, questionSubject, editor, threads, sentRequest, editable, disabled, saving,
+  branch, editor, threads, sentRequest, editable, disabled, saving,
   onOpen, onWords, onCancel, onSend, onHistory,
 }: ProposalFeedbackProps) {
-  const consequenceID = useId();
   const askButton = useRef<HTMLButtonElement | null>(null);
   const requestButton = useRef<HTMLButtonElement | null>(null);
   if (!editable && editor === undefined && threads.length === 0 && sentRequest === undefined) return null;
@@ -36,17 +34,16 @@ export function ProposalFeedback({
   }
 
   return <div className="proposal-feedback">
-    {editable && editor === undefined ? <>
+    {!editable || editor !== undefined ? null : (
       <div className="workspace-actions">
-        <Button ref={askButton} variant="ghost" disabled={disabled} onClick={() => onOpen("ask")}>Ask the Architect</Button>
-        <LinkButton variant="text" disabled={disabled} aria-describedby={consequenceID}
-          ref={requestButton} onClick={() => onOpen("request")}>Request a change</LinkButton>
+        <Button ref={askButton} variant="secondary" disabled={disabled} onClick={() => onOpen("ask")}>Ask the Architect</Button>
+        <Button ref={requestButton} variant="secondary" disabled={disabled} onClick={() => onOpen("request")}>Request a change</Button>
       </div>
-      <p className="overview-status" id={consequenceID}>A change request pauses Agreement.</p>
-    </> : null}
+    )}
     {editor === undefined ? null : <RowRequest
       intent={editor.mode} words={editor.words}
-      help={editor.mode === "ask" ? `About “${questionSubject}”.` : `About “${subject}”. Agreement waits for a revised design or until you withdraw the request.`}
+      help={branch === undefined ? undefined : editor.mode === "ask"
+        ? `About the “${branch}” branch.` : "This request applies to the whole flow."}
       saving={saving} disabled={!editable || disabled} error={editor.error}
       onWords={onWords} onCancel={cancel} onSend={onSend} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">

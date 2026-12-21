@@ -138,7 +138,7 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
 
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
-  words, help = "Sends your note to the Architect. A revised proposal comes back for review.",
+  words, help,
   intent, saving, disabled, error, onWords, onCancel, onSend,
 }: RowRequestProps) {
   const fieldID = useId();
@@ -146,6 +146,9 @@ export function RowRequest({
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = !disabled && !saving && words.trim() !== "";
+  const guidance = intent === "request"
+    ? `${help === undefined ? "" : help + " "}Before you can agree, the Architect needs to update the design or you need to withdraw the request in History.`
+    : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -172,13 +175,11 @@ export function RowRequest({
       <label className="row-request-label" htmlFor={fieldID}>
         {intent === "ask" ? "What do you want to ask?" : "Tell the Architect what should change"}
       </label>
-      <p className="row-request-help" id={helpID}>
-        {help}
-      </p>
+      {guidance === undefined ? null : <p className="row-request-help" id={helpID}>{guidance}</p>}
       <Textarea
         ref={textareaRef}
         id={fieldID}
-        aria-describedby={helpID}
+        aria-describedby={guidance === undefined ? undefined : helpID}
         value={words}
         rows={2}
         maxLength={3000}

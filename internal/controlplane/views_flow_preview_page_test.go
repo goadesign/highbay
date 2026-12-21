@@ -120,6 +120,12 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 const search = "?change=" + input.change + "&revision=" + input.revision;
 const page = await openPage(origin, { link: input.link, search });
 const completed = await until(() => page.$('section[aria-label="Cases to check"]'), "the finished case did not open");
+const feedbackActions = () => page.$$('.proposal-feedback button').filter((button) =>
+  ["Ask the Architect", "Request a change"].includes(button.textContent.trim()));
+const equallyVisible = () => feedbackActions().length === 2 &&
+  feedbackActions().every((button) => button.classList.contains('ui-button') && button.dataset.variant === "secondary");
+expect(equallyVisible(), "Overview must offer Ask and Request as equal visible controls");
+expect(!page.text('.proposal-feedback').includes("pauses Agreement"), "Overview repeats the request consequence before the editor opens");
 const decision = page.$('.proposal-agreement');
 expect(decision && (decision.compareDocumentPosition(completed) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
   "the detailed cases still preceded the agreement and its consequences");
@@ -195,9 +201,11 @@ const requestWords = "Show who owns the day shift rollback.\nKeep the original a
 const walkDayShift = () => page.$('section[aria-label="Cases to check"] a[href*="example=day_shift"]');
 walkDayShift().click();
 await until(() => page.text('.walk-case').includes("The day shift sees the rollback."), "the day shift did not reopen");
+expect(equallyVisible(), "Walk must offer Ask and Request as equal visible controls");
 page.$$('.proposal-feedback button').find((button) => button.textContent === "Request a change").click();
 const requestBox = await until(() => page.$('.proposal-feedback textarea'), "the change request editor did not open");
-expect(page.text('.proposal-feedback').includes("Agreement waits"), "the editor did not explain the effect on Agreement");
+expect(page.text('.proposal-feedback').includes("withdraw the request in History") && !page.text('.proposal-feedback').includes("About “"),
+  "the editor should explain the consequence without repeating the selected example");
 page.type(requestBox, requestWords);
 page.$('.proposal-feedback button[type=submit]').click();
 await until(() => page.text('#highbay-workspace-status') === "Change request sent to the Architect.",
@@ -208,8 +216,13 @@ expect(submitted.length === 1 && submitted[0].body.text === requestWords &&
   submitted[0].body.subject.target.example_key === "day_shift",
   "the change request did not carry the exact revision, example and words");
 expect(page.sent("POST", "/team/messages").length === 0, "the change request also posted a chat message");
-await until(() => page.text('.proposal-agreement').includes("Available when the Architect finishes your design update."),
+await until(() => page.text('.proposal-agreement').includes("You can also withdraw this request in History."),
   "Agreement did not show the accepted request's hold");
+const savedRequest = page.$$('.proposal-feedback button').find((button) => button.textContent === "View in History");
+expect(savedRequest !== undefined, "the submitted request did not link to History");
+savedRequest.click();
+await until(() => page.win.document.activeElement?.textContent.includes("Day shift response"),
+  "the submitted request did not focus its exact History row");
 inspected.close();
 page.close();
 `)

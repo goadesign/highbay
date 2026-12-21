@@ -357,7 +357,6 @@ export function ProposalView({
     return (
       <RowRequest
         intent="request"
-        help="Agreement waits for a revised design or until you withdraw the request."
         words={current.words}
         saving={sendingNote}
         disabled={disabled}
@@ -823,10 +822,10 @@ export function ProposalView({
             </section>
           ) : null}
           {agreementLeads ? decision : null}
-          {agreementLeads ? null : feedback}
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}
+          {agreementLeads ? null : feedback}
           {snapshot.flows.length > 0 ? (
             <section className="proposal-section">
               <div className="section-heading">

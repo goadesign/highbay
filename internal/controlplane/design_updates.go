@@ -960,69 +960,6 @@ func sameDesignUpdateSubmission(incoming, saved genhighbay.DesignUpdateEdit) boo
 	return reflect.DeepEqual(incoming, saved)
 }
 
-// validateSavedDesignUpdates checks the historical identity and typed inputs
-// before callers use them to open a document or update.
-func validateSavedDesignUpdates(file cardFile) error {
-	for revision, archived := range file.DesignHistory {
-		if archived.Revision == nil || archived.Revision.Card == nil ||
-			archived.Revision.Card.ChangeID != file.Card.ChangeID || archived.Revision.Card.RequestRevision != revision ||
-			!isDesignCommit(archived.Revision.DesignCommit) {
-			return errors.New("a historical design does not identify its saved change and revision")
-		}
-	}
-	for _, update := range file.DesignUpdates {
-		if update.Item.UpdateID == "" || update.RetryKey == "" || update.Item.Base == nil ||
-			update.Item.Base.From.Validate() != nil || update.Item.Input.Validate() != nil || update.Item.Status.Validate() != nil {
-			return errors.New("a saved Design update has an invalid identity, input or state")
-		}
-		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
-			return errors.New("a saved answer does not name the revision the person read")
-		}
-		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindRestore && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
-			return errors.New("a saved restore does not name the revision the person reviewed")
-		}
-		if request, ok := update.Item.Input.AsChangeRequest(); ok {
-			base, byRevision := update.Item.Base.From.AsRevision()
-			if !byRevision || !cardFileDigestPattern.MatchString(base.RequestRevision) ||
-				request.Subject == nil || request.Subject.Target.Validate() != nil ||
-				strings.TrimSpace(request.SubjectTitle) == "" || strings.TrimSpace(request.Text) == "" {
-				return errors.New("a saved change request does not identify the proposal, subject, or requested change")
-			}
-		}
-		if answer := update.Item.Reply; answer != nil && answer.SeenRevision == "" {
-			return errors.New("a saved reply does not name the revision the person read")
-		}
-		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
-			if update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision || removal.DecisionKey == "" ||
-				removal.Action != "keep" && removal.Action != "remove" {
-				return errors.New("a saved removal response has an invalid revision or action")
-			}
-			previous := removal.Previous
-			if previous == nil || previous.Source == nil || previous.Source.ChangeID == "" ||
-				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) || previous.Commitment == "" {
-				return errors.New("a saved removal response does not name the earlier accepted commitment")
-			}
-		}
-		if response, ok := update.Item.Input.AsResolveQuestionAnswer(); ok {
-			previous := response.Previous
-			if update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision ||
-				previous == nil || previous.Source == nil || previous.Source.ChangeID != file.Card.ChangeID ||
-				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) ||
-				previous.QuestionID == "" || previous.Question == "" || previous.Answer == "" ||
-				response.Response.Validate() != nil {
-				return errors.New("a saved question response does not identify the earlier answer or its revision")
-			}
-		}
-	}
-	for copyID, copy := range file.EditableDocuments {
-		if !opIDPattern.MatchString(copyID) || !validDesignDocumentPath(copy.Path) ||
-			copy.Base == nil || copy.Base.From.Validate() != nil {
-			return errors.New("an editable document has an invalid ID, path or base")
-		}
-	}
-	return nil
-}
-
 // validDesignDocumentPath restricts edits to authored Markdown in the design.
 func validDesignDocumentPath(path string) bool {
 	return fs.ValidPath(path) && strings.HasSuffix(path, ".md") && validProvenancePath(path)

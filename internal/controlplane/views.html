@@ -92323,7 +92323,7 @@ reading.words === null ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { cl
 }
 function RowRequest({
 words,
-help = "Sends your note to the Architect. A revised proposal comes back for review.",
+help,
 intent,
 saving,
 disabled,
@@ -92332,7 +92332,7 @@ onWords,
 onCancel,
 onSend
 }) {
-let fieldID = (0, import_react20.useId)(), helpID = (0, import_react20.useId)(), formRef = (0, import_react20.useRef)(null), textareaRef = (0, import_react20.useRef)(null), canSend = !disabled && !saving && words.trim() !== "";
+let fieldID = (0, import_react20.useId)(), helpID = (0, import_react20.useId)(), formRef = (0, import_react20.useRef)(null), textareaRef = (0, import_react20.useRef)(null), canSend = !disabled && !saving && words.trim() !== "", guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "Before you can agree, the Architect needs to update the design or you need to withdraw the request in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react20.useEffect)(() => {
 textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
 }, []), /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(
@@ -92348,13 +92348,13 @@ event.nativeEvent.isComposing || event.key === "Escape" && (event.preventDefault
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("label", { className: "row-request-label", htmlFor: fieldID, children: intent === "ask" ? "What do you want to ask?" : "Tell the Architect what should change" }),
-/* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { className: "row-request-help", id: helpID, children: help }),
+guidance === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { className: "row-request-help", id: helpID, children: guidance }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 Textarea,
 {
 ref: textareaRef,
 id: fieldID,
-"aria-describedby": helpID,
+"aria-describedby": guidance === void 0 ? void 0 : helpID,
 value: words,
 rows: 2,
 maxLength: 3e3,
@@ -125491,7 +125491,7 @@ let current = props.updates.items.filter(isCurrentUpdate), history = props.updat
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(DetailPane, { place: "rail", title: "History", returnTo: "your request", onClose: props.onClose, children: [
 props.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", role: "alert", children: props.error }),
 props.selected !== void 0 && !props.updates.items.some(({ update_id }) => update_id === props.selected) ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: "This update is unavailable." }) : current.length === 0 && history.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: "No design updates yet." }) : null,
-current.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: current.every((item) => item.input.kind === "change_request") ? "You can agree after these requests are applied or withdrawn." : "Pending updates must be resolved before you can agree." }),
+current.every((item) => item.input.kind === "change_request") ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: "Pending updates must be resolved before you can agree." }),
 rows
 ] });
 }
@@ -127282,7 +127282,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
 RowRequest,
 {
 intent: "request",
-help: "Agreement waits for a revised design or until you withdraw the request.",
 words: current.words,
 saving: sendingNote,
 disabled,
@@ -127698,8 +127697,8 @@ repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
 ] })
 ] }) : null,
 agreementLeads ? decision : null,
-agreementLeads ? null : feedback,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
+agreementLeads ? null : feedback,
 snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("h2", { children: flow === void 0 ? "Flows" : flowName(flow) }),
@@ -134091,14 +134090,14 @@ sequence !== (diagram === "sequence") && (restoreDiagramFocus.current = !0, onPo
 }, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0, stepKey: void 0 }), activeTick = original?.tick ?? path?.ticks.find((tick) => tick.tick_index === position.tick), shownTicks = activeTick === void 0 ? path?.ticks : [
 original === void 0 ? activeTick : { ...activeTick, steps: activeTick.steps.filter((step) => step.step_key === original.step.key) }
 ], highlighted = shownTicks === void 0 ? void 0 : highlightedPath(flow, shownTicks), standaloneBranches = flow.branches.filter(
-(branch) => path?.branch === branch.label && path.example === void 0 || !flow.examples.some((example) => example.branch_label === branch.label)
+(branch2) => path?.branch === branch2.label && path.example === void 0 || !flow.examples.some((example) => example.branch_label === branch2.label)
 ), selectedCue = activeTick?.steps.length === 1 ? activeTick.steps[0] : void 0, selectedStep = original?.step ?? flow.steps.find((step) => step.key === selectedCue?.step_key), row = selectedStep !== void 0 ? {
 subject: selectedStep.summary || selectedStep.key,
 target: ["step", flow.key, selectedStep.key]
 } : path?.example !== void 0 ? {
 subject: "".concat(name, " \xB7 ").concat(path.example.title),
 target: ["example", flow.key, path.example.key]
-} : { subject: name, target: ["flow", flow.key] }, shownPath = path?.example !== void 0 ? { kind: "example", key: path.example.key } : path?.branch !== void 0 ? { kind: "branch", key: path.branch } : void 0, questionSubject = row.target[0] === "flow" && shownPath?.kind === "branch" ? "".concat(row.subject, " \xB7 ").concat(formatBranchLabel(shownPath.key)) : row.subject, feedbackPosition = { ...position, path: shownPath, stepKey: selectedStep?.key }, caseOptions = [
+} : { subject: name, target: ["flow", flow.key] }, shownPath = path?.example !== void 0 ? { kind: "example", key: path.example.key } : path?.branch !== void 0 ? { kind: "branch", key: path.branch } : void 0, branch = row.target[0] === "flow" && shownPath?.kind === "branch" ? formatBranchLabel(shownPath.key) : void 0, feedbackPosition = { ...position, path: shownPath, stepKey: selectedStep?.key }, caseOptions = [
 ...path?.hasMainTrace ? [{
 key: "__main__",
 label: "Main",
@@ -134111,11 +134110,11 @@ label: example.title,
 selected: path?.example?.key === example.key,
 onSelect: () => choose({ kind: "example", key: example.key })
 })),
-...standaloneBranches.map((branch) => ({
-key: "branch:" + branch.label,
-label: formatBranchLabel(branch.label),
-selected: path?.branch === branch.label && path.example === void 0,
-onSelect: () => choose({ kind: "branch", key: branch.label })
+...standaloneBranches.map((branch2) => ({
+key: "branch:" + branch2.label,
+label: formatBranchLabel(branch2.label),
+selected: path?.branch === branch2.label && path.example === void 0,
+onSelect: () => choose({ kind: "branch", key: branch2.label })
 }))
 ], storyPane = /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "walk-story", id: "walk-steps", tabIndex: -1, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "walk-story-head", children: [
@@ -134141,7 +134140,7 @@ path.example.expect
 ] })
 ] }),
 note,
-path === void 0 || selectedStep !== void 0 ? null : feedback?.(row, feedbackPosition, questionSubject),
+path === void 0 || selectedStep !== void 0 ? null : feedback?.(row, feedbackPosition, branch),
 flow.complete || agreementDescribesFlow ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "Highbay won\u2019t generate a test for this unfinished flow." }),
 original === void 0 || original.tick !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "walk-status", ref: setOriginalStep, tabIndex: -1, "data-requested-step": original.step.key, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: original.step.summary || original.step.key }),
@@ -134150,7 +134149,7 @@ original.step.assumptions.map((assumption) => /* @__PURE__ */ (0, import_jsx_run
 " ",
 assumption
 ] }, assumption)),
-feedback?.(row, feedbackPosition, questionSubject)
+feedback?.(row, feedbackPosition)
 ] }),
 path === void 0 ? null : path.ticks.length === 0 ? flow.complete ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "This path has no evaluated steps yet." }) : null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("ol", { className: "walk-steps", role: "list", "aria-label": "Flow steps", children: path.ticks.map((tick, index2) => /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("li", { className: "walk-tick", "data-active": activeTick === tick || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(
@@ -134186,7 +134185,7 @@ step?.assumptions.map((assumption) => /* @__PURE__ */ (0, import_jsx_runtime101.
 " ",
 assumption
 ] }, assumption)),
-selectedStep?.key === cue.step_key && tick === activeTick ? feedback?.(row, feedbackPosition, questionSubject) : null,
+selectedStep?.key === cue.step_key && tick === activeTick ? feedback?.(row, feedbackPosition) : null,
 feedback === void 0 || disabled || tick !== activeTick || tick.steps.length < 2 || original !== void 0 || step === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(
 LinkButton,
 {
@@ -134262,8 +134261,7 @@ return "After " + new Intl.ListFormat("en", { type: "conjunction" }).format(name
 var import_react71 = __toESM(require_react());
 var import_jsx_runtime102 = __toESM(require_jsx_runtime());
 function ProposalFeedback({
-subject,
-questionSubject,
+branch,
 editor,
 threads,
 sentRequest,
@@ -134276,36 +134274,23 @@ onCancel,
 onSend,
 onHistory
 }) {
-let consequenceID = (0, import_react71.useId)(), askButton = (0, import_react71.useRef)(null), requestButton = (0, import_react71.useRef)(null);
+let askButton = (0, import_react71.useRef)(null), requestButton = (0, import_react71.useRef)(null);
 if (!editable && editor === void 0 && threads.length === 0 && sentRequest === void 0) return null;
 function cancel() {
 let button = editor?.mode === "ask" ? askButton : requestButton;
 onCancel(), window.requestAnimationFrame(() => button.current?.focus({ preventScroll: !0 }));
 }
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "proposal-feedback", children: [
-editable && editor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)(import_jsx_runtime102.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { ref: askButton, variant: "ghost", disabled, onClick: () => onOpen("ask"), children: "Ask the Architect" }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
-LinkButton,
-{
-variant: "text",
-disabled,
-"aria-describedby": consequenceID,
-ref: requestButton,
-onClick: () => onOpen("request"),
-children: "Request a change"
-}
-)
+!editable || editor !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "workspace-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { ref: askButton, variant: "secondary", disabled, onClick: () => onOpen("ask"), children: "Ask the Architect" }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Button, { ref: requestButton, variant: "secondary", disabled, onClick: () => onOpen("request"), children: "Request a change" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { className: "overview-status", id: consequenceID, children: "A change request pauses Agreement." })
-] }) : null,
 editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 RowRequest,
 {
 intent: editor.mode,
 words: editor.words,
-help: editor.mode === "ask" ? "About \u201C".concat(questionSubject, "\u201D.") : "About \u201C".concat(subject, "\u201D. Agreement waits for a revised design or until you withdraw the request."),
+help: branch === void 0 ? void 0 : editor.mode === "ask" ? "About the \u201C".concat(branch, "\u201D branch.") : "This request applies to the whole flow.",
 saving,
 disabled: !editable || disabled,
 error: editor.error,
@@ -134433,13 +134418,12 @@ onNavigate,
 onRefresh
 }
 ), agentsState = agents.state, companionState = companion.state;
-function renderProposalFeedback(changeID, revision, row, editable, blocked, position, questionSubject = row.subject) {
-let subject = { changeID, revision, target: row.target }, walk = position?.kind !== "flow" ? position : { ...position, tick: void 0, diagram: void 0 }, location = workspaceURL({ kind: "change", id: changeID, proposal: walk === void 0 ? { revision, saved: !0, design: { kind: "overview" } } : { revision, saved: !0, walk } }), match = (saved) => saved.changeID === changeID && saved.revision === revision && JSON.stringify(saved.target) === JSON.stringify(row.target), note = companionState.designNote, editor = note?.context.kind === "proposal_feedback" && (note.context.mode === "request" || note.context.location === location) && match({ changeID: note.changeID, revision: note.context.revision, target: note.context.target }) ? { mode: note.context.mode, words: note.words, error: note.error } : void 0, submitted = companionState.sentProposalRequest, threads = hasProposalQuestions(draftScope, team, changeID) ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
+function renderProposalFeedback(changeID, revision, row, editable, blocked, position, branch) {
+let subject = { changeID, revision, target: row.target }, questionSubject = branch === void 0 ? row.subject : "".concat(row.subject, " \xB7 ").concat(branch), walk = position?.kind !== "flow" ? position : { ...position, tick: void 0, diagram: void 0 }, location = workspaceURL({ kind: "change", id: changeID, proposal: walk === void 0 ? { revision, saved: !0, design: { kind: "overview" } } : { revision, saved: !0, walk } }), match = (saved) => saved.changeID === changeID && saved.revision === revision && JSON.stringify(saved.target) === JSON.stringify(row.target), note = companionState.designNote, editor = note?.context.kind === "proposal_feedback" && (note.context.mode === "request" || note.context.location === location) && match({ changeID: note.changeID, revision: note.context.revision, target: note.context.target }) ? { mode: note.context.mode, words: note.words, error: note.error } : void 0, submitted = companionState.sentProposalRequest, threads = hasProposalQuestions(draftScope, team, changeID) ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
 return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 ProposalFeedback,
 {
-subject: row.subject,
-questionSubject,
+branch,
 editable,
 disabled: blocked || companionState.sendingDesignNote,
 saving: companionState.sendingDesignNote,
@@ -134737,7 +134721,7 @@ snapshot: earlierDesign,
 disabled: !0,
 exportAgreed,
 onNavigate: (next) => onNavigate(next, selected),
-feedback: (row, position2, question) => renderProposalFeedback(address.id, revision, row, !1, !0, position2, question)
+feedback: (row, position2, branch) => renderProposalFeedback(address.id, revision, row, !1, !0, position2, branch)
 }
 );
 }
@@ -134763,7 +134747,7 @@ for (let role of buildRoles) {
 let saved = team.saved_choices[role], installedSaved = installedClient(availableAgents, saved) === void 0 ? void 0 : saved, current = displayedAgentChoice(installedSaved, agentsState.options?.suggested_choices[role]), override = launchDraft.choices[role];
 override !== void 0 && (buildOverrides[role] = modelForSave(override)), buildChoices[role] = override ?? current;
 }
-let launchUnavailable = agentsState.options === null || buildRoles.some((role) => installedClient(availableAgents, buildChoices[role]) === void 0), boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], { questionsToAnswer } = design, walk = address.proposal?.walk, walkFlowKeys = new Set(design.snapshot.proposal_flow_keys), walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key)), proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null || selected.newerProposal !== void 0 || address.proposal?.saved === !0, currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision), editableFeedback = currentDesign && !shownVersion.saved && design.snapshot.subject_kind === "proposal", readyProposal = workspace.ready_proposals.some((proposal) => proposal.change_id === changeID && proposal.request_revision === requestRevision), replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === !0, updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates"), documentEditing = !currentDesign || address.proposal?.saved || changeUpdates === void 0 || workspace.merged.some((item) => item.change_id === changeID) ? void 0 : {
+let launchUnavailable = agentsState.options === null || buildRoles.some((role) => installedClient(availableAgents, buildChoices[role]) === void 0), boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], { questionsToAnswer } = design, walk = address.proposal?.walk, walkFlowKeys = new Set(design.snapshot.proposal_flow_keys), walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key)), proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null || selected.newerProposal !== void 0 || address.proposal?.saved === !0, currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision), editableFeedback = currentDesign && !shownVersion.saved && design.snapshot.subject_kind === "proposal", readyProposal = workspace.ready_proposals.some((proposal) => proposal.change_id === changeID && proposal.request_revision === requestRevision), replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === !0, updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates"), blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key), documentEditing = !currentDesign || address.proposal?.saved || changeUpdates === void 0 || workspace.merged.some((item) => item.change_id === changeID) ? void 0 : {
 disabled: proposalDisabled,
 read: (file2, evaluated) => {
 let update = pendingDocumentEdit(changeUpdates.items, file2);
@@ -134856,7 +134840,7 @@ onRetry: retry === void 0 ? void 0 : () => onUpdateBuild({ operation: "add_to_bu
 busy: buildBusy,
 onAskArchitect: buildRecovery.message === void 0 ? void 0 : agents.askArchitect
 },
-blocker: currentDesign && updateBlocker !== void 0 ? { message: "Available when the Architect finishes your design update." } : void 0,
+blocker: currentDesign && updateBlocker !== void 0 ? { message: blockingUpdate?.input.kind === "change_request" ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History." : "Available when the Architect finishes your design update." } : void 0,
 launchUnavailable: target === void 0 && launchUnavailable,
 launchChoices: target === void 0 ? launchChoices : void 0,
 updating: target !== void 0,
@@ -134914,7 +134898,7 @@ agreementDescribesFlow: walk.kind === "flow" && agreementUnfinishedFlows(agreeme
 disabled: proposalDisabled,
 note: revisionNotice,
 onNavigate: (nextAddress) => onNavigate(nextAddress, selected),
-feedback: (row, position, question) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalDisabled, position, question)
+feedback: (row, position, branch) => renderProposalFeedback(changeID, requestRevision, row, editableFeedback, proposalDisabled, position, branch)
 },
 changeID
 ) : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(

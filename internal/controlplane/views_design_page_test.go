@@ -150,7 +150,9 @@ ask.click();
 const textarea = await until(() => reopened.$(".proposal-feedback textarea"), "the branch question did not open");
 const words = "Show who may renew this approval.\n".repeat(100).slice(0, 3000);
 reopened.type(textarea, words);
-expect(reopened.text(".proposal-feedback .row-request-help").includes(input.subject), "the question did not show the selected branch subject");
+const questionHelp = reopened.text(".proposal-feedback .row-request-help");
+expect(questionHelp.includes("“Approval expired” branch") && !questionHelp.includes(input.subject),
+  "the question should identify the branch without repeating the flow title");
 await control(origin, "wait-held", { key: updates });
 await control(origin, "act", { key: "revise-walk" });
 const send = reopened.$(".proposal-feedback button[type=submit]");

@@ -1417,6 +1417,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 		"change":    card.ChangeID,
 		"revision":  card.RequestRevision,
 		"flowTitle": flowTitle,
+		"flowKey":   design.Flows[0].Key,
 		"channel":   fixtureTeamChannel,
 	}, `
 const page = await openPage(origin, {
@@ -1476,9 +1477,12 @@ expect(page.$(".overview-lane .row-request textarea") === inlineBox &&
   inlineBox.value === "Also log the responder ID on denial." && page.sent("POST", "/team/messages").length === 0,
   "signing back in replaced or sent the correction");
 inlineBox.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const flowNote = await until(() => page.sent("POST", "/team/messages")[0], "Cmd+Enter did not submit the inline flow correction");
-expect(flowNote.body.to === "guide" && flowNote.body.text.includes("Also log the responder ID on denial."),
-  "inline flow correction did not message the Architect");
+const flowRequest = await until(() => page.sent("POST", "/changes/" + input.change + "/design-change-requests")
+  .find(({ status }) => status === 202), "Cmd+Enter did not submit the inline flow request");
+expect(flowRequest.body.request_revision === input.revision && flowRequest.body.subject.target.kind === "flow" &&
+  flowRequest.body.subject.target.flow_key === input.flowKey && flowRequest.body.text === "Also log the responder ID on denial.",
+  "the inline request lost its revision, flow or words");
+expect(page.sent("POST", "/team/messages").length === 0, "the inline request also posted a Project channel message");
 
 // 1. Fresh composer first send: manual typed @Skeptic (without autocomplete) sends to:"team"
 //    so the server routes only to Skeptic without waking the Architect.
@@ -1492,7 +1496,7 @@ expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project
   "fresh composer did not name Project channel as the route");
 page.type(composer, "@Skeptic double-check the error rate");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const freshReq = await until(() => page.sent("POST", "/team/messages")[1], "fresh composer manual @Skeptic message did not send");
+const freshReq = await until(() => page.sent("POST", "/team/messages")[0], "fresh composer manual @Skeptic message did not send");
 expect(freshReq.body.to === "team" && freshReq.body.reply_to === undefined &&
   freshReq.body.text === "@Skeptic double-check the error rate",
   "fresh composer manual mention must send to:team so the server owns default routing");
@@ -1531,7 +1535,7 @@ await mentionWorker("@intake", "@Builder · intake");
 const addressedReply = "Following up @Architect on that migration. @Test repair @Legacy cleanup @Builder · intake ";
 expect(composer.value === addressedReply, "the mentions replaced words or exposed a handle");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const departedReq = await until(() => page.sent("POST", "/team/messages")[2], "departed Builder reply did not send");
+const departedReq = await until(() => page.sent("POST", "/team/messages")[1], "departed Builder reply did not send");
 expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && departedReq.body.service_key === undefined &&
   departedReq.body.text === addressedReply,
   "channel reply must keep the reply and all addressed workers without picking a different recipient");
@@ -1560,7 +1564,7 @@ expect(page.$("#highbay-agents").dataset.tab === "activity", "Reply switched to 
 page.type(replyComposer, "Always require responder approval.");
 replyComposer.focus();
 replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Cmd+Enter did not submit the Skeptic reply");
+const replyReq = await until(() => page.sent("POST", "/team/messages")[2], "Cmd+Enter did not submit the Skeptic reply");
 expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
   replyReq.body.text === "Always require responder approval.",
   "tray Reply did not preserve to:team and reply_to=3");
