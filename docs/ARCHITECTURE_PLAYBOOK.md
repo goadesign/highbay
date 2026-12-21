@@ -659,10 +659,10 @@ design once and connects its parts in this order:
 4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
-The result's outcome is `succeeded`, `succeeded_with_diagnostics` when the
-design compiles but a reference does not resolve, or `failed` when it does not
-compile. Each diagnostic names its file, line, flow or target key when known,
-and a plain-English fix:
+The evaluator reports `succeeded` when there are no findings,
+`succeeded_with_diagnostics` when the design compiles with findings, and
+`failed` when evaluation fails. Each diagnostic names its file, line, flow
+or target key when known, and a plain-English fix:
 
 | Code | Example cause |
 | --- | --- |
@@ -671,24 +671,32 @@ and a plain-English fix:
 | `missing_c4_edge` | A step calls an operation, or publishes to a stream, that no model relationship connects. |
 | `option_mismatch` | The control plane adds it, not the evaluator, when a revision does not make the structural change that the chosen Decision option declared; it turns `succeeded` into `succeeded_with_diagnostics`. |
 | `missing_doc_anchor` | A `@kind:target` anchor in `docs/design/` names nothing the design declares. |
-| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. The evaluator reports this for every service; the person's Design checks card and Agreement gate require it only for affected services (changed relative to the committed baseline — by evaluated contract comparison, or by changed authored files when the committed design does not evaluate; every service of a new system), and the index only when some service is affected. |
+| `missing_service_doc` | `docs/design/index.md` is missing or empty, a service has no `docs/design/<svc>.md`, or that file has no `@service:<svc>` anchor. The evaluator checks the overview and every declared service. |
 | `client_package_name` | An external system a service calls cannot give its client a valid Go package name: the derived name is not a valid identifier, a `clientPackage` Prop is empty, or two called systems derive the same package name in one caller. An external system with no declared `Key()` takes its package name from its display name. Failures coalesce to one diagnostic per system (or per colliding pair), carrying the system names, calling services, and attempted package; the Architect reads the design-DSL instruction, while the person reads which system the Architect will name. |
 
-The Architect and Skeptic read the design evaluation through
-`get_studio_snapshot`. Its `agreement_state` field gives the readiness state.
-The Agreement gate in
-[`studio_agreement.go`](../internal/controlplane/studio_agreement.go) computes
-that answer, and `confirm_intent` applies the same gate. For a new change to
-a system design, `propose_change` also evaluates the design committed at the
-project commit the draft started from; the gate compares the revision with
-that baseline. Each blocker has a kind:
+`refresh_story` and `get_story_refresh` keep `missing_service_doc` in the
+evaluation and omit it from the draft result. When `propose_change` or
+`revise_change` saves a fresh evaluation, the control plane keeps only the
+specification findings that apply under the
+[design document policy](POLICIES.md#agreeing-to-a-design). It uses
+the same baseline as Agreement. A new proposal compares with the design at
+the project commit the draft started from. An amendment normally compares
+with the agreed revision in force. When a baseline has authored design files
+that cannot be evaluated, the comparison uses the changed authored files.
+
+The Architect uses the saved revision identifier returned by `propose_change`
+or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic
+read the scoped findings through the overview and `read_design_detail`.
+The [Agreement gate](../internal/controlplane/studio_agreement.go) supplies
+the browser's blockers and the overview's `agreement_state`.
+`confirm_intent` applies the same gate. Each blocker has a kind:
 
 | Blocker | Agreement waits until |
 | --- | --- |
 | `decision` | Every Decision on a finished flow has an authorized choice, and every proposed removal of a previously accepted choice has been resolved |
 | `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
-| `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic for an affected service (or the index, when any service is affected) shows as `missing_specification`; a `client_package_name` diagnostic shows its person-worded message |
+| `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
 

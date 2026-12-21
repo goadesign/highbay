@@ -2305,17 +2305,16 @@ Highbay numbers the questions `<change_id>-ambiguity-NN` and the examples
 `request_revision`, and saves the card as `needs_confirmation`, even with no
 question. With `story_refresh_op_id`, it saves what that succeeded
 [`refresh_story`](#refresh_story) operation evaluated from the draft—its
-design, Stories, architecture, `go.mod` and made-from record—without reading
-any file. A project folder with a `go.mod` requires `story_refresh_op_id` for a
-new card; with neither a `go.mod` nor `story_refresh_op_id`, the card records no
-design.
+design, Stories, architecture, `go.mod` and made-from record—without rereading
+the working draft. A project folder with a `go.mod` requires
+`story_refresh_op_id` for a new card. With neither a `go.mod` nor
+`story_refresh_op_id`, the card records no design.
 
-When the evaluated design is a system's, Highbay also evaluates the design of
-the project commit the draft started from, the baseline the
-[agreement check](#confirm_intent) compares against (a commit whose design
-does not compile leaves no baseline and refuses nothing). When the saved
-revision's evaluation reports no diagnostic that blocks agreement (and at least
-one flow is finished, when it has flows), Highbay sets `skeptic_status` to
+When the evaluated design is a system's, Highbay compares it with the design
+at the project commit the draft started from. If that design cannot be
+evaluated, Highbay uses the changed authored files to scope specification
+requirements. When the saved revision has no diagnostic that blocks Agreement
+and at least one finished flow if it declares any, Highbay sets `skeptic_status` to
 `pending` and starts the Skeptic; otherwise `skeptic_status` is `did_not_run`
 until a later revision completes the draft (see
 [`submit_design_review`](#submit_design_review)).
@@ -2376,11 +2375,12 @@ The answers the user chose on the revised revision bind the new one:
 | A confirmed answer of the agreed revision | Carries over to `draft_answers` when the revision keeps the question's ID, accepts the answer, and adds no other option. |
 With `story_refresh_op_id`, the revision saves what that succeeded
 [`refresh_story`](#refresh_story) operation evaluated from the draft—its
-design, Stories, architecture, `go.mod` and made-from record—without reading
-any file; without `story_refresh_op_id`, it keeps every saved snapshot field of
-the revision it revises (design, Stories, architecture, `go.mod` and made-from
-record), even with zero Stories, and a project folder with a `go.mod` refuses
-an omitted `story_refresh_op_id` when the revision being revised has no design.
+design, Stories, architecture, `go.mod` and made-from record—without rereading
+the working draft. Without `story_refresh_op_id`, it keeps every saved
+snapshot field of the revision it revises (design, Stories, architecture,
+`go.mod` and made-from record), even with zero Stories. When the project
+folder has a `go.mod` and the revision being revised has no design, Highbay
+requires `story_refresh_op_id`.
 
 On a system's card, the new revision also carries over the review and the
 Decision answers:
@@ -2481,7 +2481,7 @@ for a proposal in `agreement_state`. The state is `ready`,
 | `evaluation_not_run` | The draft has not been evaluated yet, or its evaluation is running. | `system design has not been evaluated yet; run refresh_story …` or `system design evaluation is currently running; wait for it to finish …` |
 | `defect` | The Architect owes a repair and the Skeptic owes a passed recheck. An open defect keeps the proposal out of **Needs you** while any unanswered questions stay visible. | `The Architect must repair "<title>" and the Skeptic must pass its recheck before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
-| `missing_specification` | A service has no `docs/design/<svc>.md`, that file lacks `@service:<svc>`, or `docs/design/index.md` is missing or empty. | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
+| `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
 | `skeptic_running` | No other blocker, and `skeptic_status` is `pending` or `running`. | `Skeptic review is still pending or running; wait for submit_design_review or set waive_skeptic=true (Agree without review)` |
 
@@ -2570,6 +2570,12 @@ If evaluation of the checked-out commit times out, the method returns
 | `sections` | How many entries each design section holds, so the reader can choose what to open next with [`read_design_detail`](#read_design_detail). |
 | `evidence` | The first review references. Each Flow reference reports its declared `example_count` and whether Story test generation includes it (`included`), excludes it as `unfinished`, cannot generate the plan (`generation_blocked`), or produces no scenario for it (`not_generated`). Open `verification_plan` to see exact scenario and Example keys. |
 
+After saving a proposal, the Architect calls `get_studio_snapshot` with the
+returned `change_id` and `request_revision`. If a revision waits beside an
+agreed card, use `proposed_revision.request_revision`. Open the
+`agreement_blockers` catalog with [`read_design_detail`](#read_design_detail)
+to see which required specifications are missing from that revision.
+
 ##### HTTP snapshot
 
 `GET /studio/snapshot` serves the browser's Agreement blockers, layout,
@@ -2579,7 +2585,7 @@ source files, and step-through data.
 | --- | --- |
 | `refresh_state` | The evaluation's state: `none`, `running`, `succeeded`, `succeeded_with_diagnostics` or `failed`. For the Architect's current draft proposal, a running or failed `refresh_story` replaces the saved outcome. |
 | `stale` | `true` when the draft's latest evaluation failed and the snapshot shows the last design that evaluated. A `compile_error` diagnostic then carries the failure. |
-| `diagnostics` | The evaluation's [diagnostics](#design-evaluation) (`code`, `file?`, `line?`, `flow_key?`, `target_key?`, `message`). |
+| `diagnostics` | The evaluation's [diagnostics](#design-evaluation) (`code`, `file?`, `line?`, `flow_key?`, `target_key?`, `message`). A proposal shows specification requirements for its own scope. |
 | `areas`, `flows`, `decisions` | The Story's Areas, causal flows, examples, and Decisions. Both trunk and branch steps include their declared `assumptions` in order. Each finalized Decision option can declare a `commitment` and separate structural `deltas`. |
 | `decisions[].assessment` | Whether a Decision is open, answered on this change, settled on an agreed predecessor, changed from the authorized commitment, or still needs an answer on an earlier change. A renamed option retains authorization when its exact commitment matches. |
 | `decision_removals` | The exact earlier choices left out of the draft that still need a response. |
@@ -2964,11 +2970,15 @@ running (call `get_story_refresh` only while `state` is `running`). There is one
 current evaluation per project, kept in memory only: refreshing unchanged files
 returns or waits on it, and refreshing changed files, or after a failure,
 replaces it. An evaluation has 5 minutes and survives the caller disconnecting. A design that does not use the Story
-language succeeds with `stories: []`. A system's evaluation that succeeds with
-diagnostics reports `state: succeeded` with `eval_outcome:
-succeeded_with_diagnostics` and the structured `diagnostics` (described under
-[design evaluation](#design-evaluation)), so the Architect sees them before it
-proposes or revises the change; `diagnostics` is empty when there are none.
+language succeeds with `stories: []`. For a system, `diagnostics` reports
+the [design evaluation](#design-evaluation) findings the Architect can
+inspect before saving. Both refresh tools omit missing specification
+requirements from this draft result. When `state` is `succeeded`,
+`eval_outcome` is `succeeded_with_diagnostics` if the returned list has
+entries, and `succeeded` if it is empty. Save the evaluation with
+[`propose_change`](#propose_change) or [`revise_change`](#revise_change), then
+open the exact revision with [`get_studio_snapshot`](#get_studio_snapshot)
+to see what its [Agreement gate](#agreement-gate) requires.
 The `service_placements` list shows the implementation and command paths
 relative to the project module. Its `code` field is `existing` for a resolved
 package link or `new` for paths the proposal reserves for a Builder.
@@ -3096,9 +3106,9 @@ A *system* is one repository, one Go module, that holds its services under
 together when the Architect refreshes the draft ([`refresh_story`](#refresh_story)),
 when a build starts or advances its base commit, and when
 [`get_studio_snapshot`](#get_studio_snapshot) returns the repository design's overview.
-A Change Card keeps the evaluation of the draft it was made from. The
-[Story language reference](../story/README.md) defines the Story and Pulse
-functions.
+A Change Card keeps the draft evaluation with specification requirements
+scoped to the saved proposal. The [Story language reference](../story/README.md)
+defines the Story and Pulse functions.
 
 Each Studio method exposure has its own key, so a caller can open the HTTP,
 gRPC, or MCP contract for a method with the same name on several transports.
@@ -3140,15 +3150,15 @@ Evaluation checks the parts against each other, in this order:
    each step's `Calls`, `Publishes`, `Dispatches` and `Processes` name declared
    operations, streams and pools and have a C4 relationship; `ByAgent` and
    `RequiresConfirmation` match the agent's tools.
-5. **Design doc.** `docs/design/index.md` exists and is not empty, each
-   service has `docs/design/<svc>.md` holding `@service:<svc>`, and every
-   `@service`, `@method`, `@event`, `@client` and `@flow` reference names
-   something the design declares.
+5. **Design doc.** The evaluator checks for a nonempty `docs/design/index.md`,
+   a `docs/design/<svc>.md` with `@service:<svc>` for every service, and a
+   declared target for each `@service`, `@method`, `@event`, `@client`, and
+   `@flow` reference.
 
-The outcome is `succeeded` (no diagnostic), `succeeded_with_diagnostics` (the
-design compiles, and the parts disagree somewhere), or `failed` (Go or DSL
-errors). Each diagnostic has a `code`, a `message` and, when known, the
-`file`, `line`, `flow_key` and `target_key`:
+The evaluator reports `succeeded` with no findings,
+`succeeded_with_diagnostics` when the design compiles with findings, or
+`failed` when evaluation fails. Each diagnostic has a `code`, a `message`
+and, when known, the `file`, `line`, `flow_key` and `target_key`:
 
 | `code` | Meaning | Example message |
 | --- | --- | --- |
@@ -3157,7 +3167,7 @@ errors). Each diagnostic has a `code`, a `message` and, when known, the
 | `missing_c4_edge` | A call has no C4 relationship, or the relationship cannot have a generated client. | `Step "<step>" in flow "<flow>" needs a Model relationship for "<key>".` |
 | `option_mismatch` | A revision does not make the structural changes of the Decision option the user chose. | `decision "<key>" option "<label>": AddsContainer("<key>", "<kind>") was not applied: container "<key>" is absent` |
 | `missing_doc_anchor` | A design doc reference names something the design does not declare. | `<file>:<line> references @<kind>:<target>, which is not declared in the evaluated design` |
-| `missing_service_doc` | The overview or a service's specification is missing or unbound. | `service "<svc>" has no specification file at docs/design/<svc>.md` |
+| `missing_service_doc` | The evaluator found a missing overview or a missing or unbound service specification. Draft refresh defers these requirements to the saved proposal's [Agreement gate](#agreement-gate). | `service "<svc>" has no specification file at docs/design/<svc>.md` |
 
 A design may hold diagnostics while it is drafted: a Story can evaluate before
 its services or containers exist. The [agreement gate](#agreement-gate)
