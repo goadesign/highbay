@@ -460,6 +460,10 @@ export interface DesignAnswer {
   selection: "selected_option" | "custom_answer";
 }
 
+export interface DesignChangeSubject {
+  target: ({ "kind": "scope" } | { "flow_key": string; "kind": "flow" } | { "flow_key": string; "kind": "step"; "step_key": string } | { "example_key": string; "flow_key": string; "kind": "example" });
+}
+
 export interface DesignCheckProgress {
   step: "reading_draft" | "compiling" | "generating" | "finding_service_code" | "finishing";
 }
@@ -476,9 +480,9 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "flow_title"?: string; "kind": "change_request"; "subject": DesignChangeSubject; "subject_title": string; "text": string } | { "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
-  source: "document" | "outside_file" | "answer" | "restore" | "undo";
+  source: "document" | "outside_file" | "answer" | "restore" | "undo" | "request";
   status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
 }
@@ -2195,7 +2199,7 @@ export interface WorkspaceDesignUpdate {
 
 export interface WorkspaceDesignUpdateActivity {
   has_answers: boolean;
-  kind: "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "undo";
+  kind: "change_request" | "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "undo";
   phase: "pending" | "applying";
   request_revision: string;
   update_id: string;
@@ -6468,6 +6472,100 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DesignChangeSubject": {
+    "type": "object",
+    "required": [
+      "target"
+    ],
+    "properties": {
+      "target": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "scope"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "flow_key",
+              "kind"
+            ],
+            "properties": {
+              "flow_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "flow"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "flow_key",
+              "step_key",
+              "kind"
+            ],
+            "properties": {
+              "flow_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "step"
+                ]
+              },
+              "step_key": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "flow_key",
+              "example_key",
+              "kind"
+            ],
+            "properties": {
+              "example_key": {
+                "type": "string"
+              },
+              "flow_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "example"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "DesignCheckProgress": {
     "type": "object",
     "required": [
@@ -6576,6 +6674,36 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "input": {
         "type": "object",
         "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "subject",
+              "subject_title",
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "flow_title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "change_request"
+                ]
+              },
+              "subject": {
+                "$ref": "#/$defs/DesignChangeSubject"
+              },
+              "subject_title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
           {
             "type": "object",
             "required": [
@@ -6889,7 +7017,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "outside_file",
           "answer",
           "restore",
-          "undo"
+          "undo",
+          "request"
         ]
       },
       "status": {
@@ -16773,6 +16902,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kind": {
         "type": "string",
         "enum": [
+          "change_request",
           "document_edit",
           "answer",
           "resolve_removal",

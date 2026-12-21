@@ -380,6 +380,153 @@ func ValidateApproveMergeResultDesignAnswerTransport(value *ApproveMergeResultDe
 	return err
 }
 
+// ApproveMergeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignChangeScopeTransport struct {
+}
+
+// ValidateApproveMergeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignChangeScopeTransport(value *ApproveMergeResultDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ApproveMergeResultDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *ApproveMergeResultDesignChangeTargetTransport `json:"target"`
+}
+
+// ValidateApproveMergeResultDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignChangeSubjectTransport(value *ApproveMergeResultDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ApproveMergeResultDesignChangeTargetExampleTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignChangeTargetExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// ValidateApproveMergeResultDesignChangeTargetExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignChangeTargetExampleTransport(value *ApproveMergeResultDesignChangeTargetExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultDesignChangeTargetFlowTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignChangeTargetFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateApproveMergeResultDesignChangeTargetFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignChangeTargetFlowTransport(value *ApproveMergeResultDesignChangeTargetFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultDesignChangeTargetStepTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignChangeTargetStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// ValidateApproveMergeResultDesignChangeTargetStepTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignChangeTargetStepTransport(value *ApproveMergeResultDesignChangeTargetStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -561,6 +708,57 @@ func ValidateApproveMergeResultDesignUpdateEditAnswerTransport(value *ApproveMer
 			if err2 := ValidateApproveMergeResultDesignAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultDesignUpdateEditChangeRequestTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateEditChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *ApproveMergeResultDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// ValidateApproveMergeResultDesignUpdateEditChangeRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateEditChangeRequestTransport(value *ApproveMergeResultDesignUpdateEditChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateApproveMergeResultDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
 		}
 	}
 	return err
@@ -977,8 +1175,8 @@ func ValidateApproveMergeResultDesignUpdateTransport(value *ApproveMergeResultDe
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -997,6 +1195,13 @@ func ValidateApproveMergeResultDesignUpdateTransport(value *ApproveMergeResultDe
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -5624,6 +5829,153 @@ func ValidateConfirmIntentResultDesignAnswerTransport(value *ConfirmIntentResult
 	return err
 }
 
+// ConfirmIntentResultDesignChangeScopeTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignChangeScopeTransport struct {
+}
+
+// ValidateConfirmIntentResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignChangeScopeTransport(value *ConfirmIntentResultDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ConfirmIntentResultDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *ConfirmIntentResultDesignChangeTargetTransport `json:"target"`
+}
+
+// ValidateConfirmIntentResultDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignChangeSubjectTransport(value *ConfirmIntentResultDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignChangeTargetExampleTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignChangeTargetExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// ValidateConfirmIntentResultDesignChangeTargetExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignChangeTargetExampleTransport(value *ConfirmIntentResultDesignChangeTargetExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignChangeTargetFlowTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignChangeTargetFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateConfirmIntentResultDesignChangeTargetFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignChangeTargetFlowTransport(value *ConfirmIntentResultDesignChangeTargetFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignChangeTargetStepTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignChangeTargetStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// ValidateConfirmIntentResultDesignChangeTargetStepTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignChangeTargetStepTransport(value *ConfirmIntentResultDesignChangeTargetStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -5805,6 +6157,57 @@ func ValidateConfirmIntentResultDesignUpdateEditAnswerTransport(value *ConfirmIn
 			if err2 := ValidateConfirmIntentResultDesignAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultDesignUpdateEditChangeRequestTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateEditChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *ConfirmIntentResultDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// ValidateConfirmIntentResultDesignUpdateEditChangeRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateEditChangeRequestTransport(value *ConfirmIntentResultDesignUpdateEditChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateConfirmIntentResultDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
 		}
 	}
 	return err
@@ -6221,8 +6624,8 @@ func ValidateConfirmIntentResultDesignUpdateTransport(value *ConfirmIntentResult
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -6241,6 +6644,13 @@ func ValidateConfirmIntentResultDesignUpdateTransport(value *ConfirmIntentResult
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -8248,6 +8658,153 @@ func ValidateDeclineRevisionResultDesignAnswerTransport(value *DeclineRevisionRe
 	return err
 }
 
+// DeclineRevisionResultDesignChangeScopeTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignChangeScopeTransport struct {
+}
+
+// ValidateDeclineRevisionResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignChangeScopeTransport(value *DeclineRevisionResultDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// DeclineRevisionResultDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *DeclineRevisionResultDesignChangeTargetTransport `json:"target"`
+}
+
+// ValidateDeclineRevisionResultDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignChangeSubjectTransport(value *DeclineRevisionResultDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignChangeTargetExampleTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignChangeTargetExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// ValidateDeclineRevisionResultDesignChangeTargetExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignChangeTargetExampleTransport(value *DeclineRevisionResultDesignChangeTargetExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignChangeTargetFlowTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignChangeTargetFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateDeclineRevisionResultDesignChangeTargetFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignChangeTargetFlowTransport(value *DeclineRevisionResultDesignChangeTargetFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignChangeTargetStepTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignChangeTargetStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// ValidateDeclineRevisionResultDesignChangeTargetStepTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignChangeTargetStepTransport(value *DeclineRevisionResultDesignChangeTargetStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // DeclineRevisionResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -8429,6 +8986,57 @@ func ValidateDeclineRevisionResultDesignUpdateEditAnswerTransport(value *Decline
 			if err2 := ValidateDeclineRevisionResultDesignAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultDesignUpdateEditChangeRequestTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateEditChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *DeclineRevisionResultDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdateEditChangeRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateEditChangeRequestTransport(value *DeclineRevisionResultDesignUpdateEditChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateDeclineRevisionResultDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
 		}
 	}
 	return err
@@ -8845,8 +9453,8 @@ func ValidateDeclineRevisionResultDesignUpdateTransport(value *DeclineRevisionRe
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -8865,6 +9473,13 @@ func ValidateDeclineRevisionResultDesignUpdateTransport(value *DeclineRevisionRe
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -16267,6 +16882,153 @@ func ValidateGetChangeResultDesignAnswerTransport(value *GetChangeResultDesignAn
 	return err
 }
 
+// GetChangeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignChangeScopeTransport struct {
+}
+
+// ValidateGetChangeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignChangeScopeTransport(value *GetChangeResultDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetChangeResultDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *GetChangeResultDesignChangeTargetTransport `json:"target"`
+}
+
+// ValidateGetChangeResultDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignChangeSubjectTransport(value *GetChangeResultDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetChangeResultDesignChangeTargetExampleTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignChangeTargetExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// ValidateGetChangeResultDesignChangeTargetExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignChangeTargetExampleTransport(value *GetChangeResultDesignChangeTargetExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// GetChangeResultDesignChangeTargetFlowTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignChangeTargetFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateGetChangeResultDesignChangeTargetFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignChangeTargetFlowTransport(value *GetChangeResultDesignChangeTargetFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// GetChangeResultDesignChangeTargetStepTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignChangeTargetStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// ValidateGetChangeResultDesignChangeTargetStepTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignChangeTargetStepTransport(value *GetChangeResultDesignChangeTargetStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // GetChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type GetChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -16448,6 +17210,57 @@ func ValidateGetChangeResultDesignUpdateEditAnswerTransport(value *GetChangeResu
 			if err2 := ValidateGetChangeResultDesignAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetChangeResultDesignUpdateEditChangeRequestTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateEditChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *GetChangeResultDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// ValidateGetChangeResultDesignUpdateEditChangeRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateEditChangeRequestTransport(value *GetChangeResultDesignUpdateEditChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateGetChangeResultDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
 		}
 	}
 	return err
@@ -16864,8 +17677,8 @@ func ValidateGetChangeResultDesignUpdateTransport(value *GetChangeResultDesignUp
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -16884,6 +17697,13 @@ func ValidateGetChangeResultDesignUpdateTransport(value *GetChangeResultDesignUp
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -24847,6 +25667,153 @@ func ValidateProposeChangeResultDesignAnswerTransport(value *ProposeChangeResult
 	return err
 }
 
+// ProposeChangeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignChangeScopeTransport struct {
+}
+
+// ValidateProposeChangeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignChangeScopeTransport(value *ProposeChangeResultDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ProposeChangeResultDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *ProposeChangeResultDesignChangeTargetTransport `json:"target"`
+}
+
+// ValidateProposeChangeResultDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignChangeSubjectTransport(value *ProposeChangeResultDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ProposeChangeResultDesignChangeTargetExampleTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignChangeTargetExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// ValidateProposeChangeResultDesignChangeTargetExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignChangeTargetExampleTransport(value *ProposeChangeResultDesignChangeTargetExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignChangeTargetFlowTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignChangeTargetFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateProposeChangeResultDesignChangeTargetFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignChangeTargetFlowTransport(value *ProposeChangeResultDesignChangeTargetFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignChangeTargetStepTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignChangeTargetStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// ValidateProposeChangeResultDesignChangeTargetStepTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignChangeTargetStepTransport(value *ProposeChangeResultDesignChangeTargetStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -25028,6 +25995,57 @@ func ValidateProposeChangeResultDesignUpdateEditAnswerTransport(value *ProposeCh
 			if err2 := ValidateProposeChangeResultDesignAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultDesignUpdateEditChangeRequestTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateEditChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *ProposeChangeResultDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// ValidateProposeChangeResultDesignUpdateEditChangeRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateEditChangeRequestTransport(value *ProposeChangeResultDesignUpdateEditChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateProposeChangeResultDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
 		}
 	}
 	return err
@@ -25444,8 +26462,8 @@ func ValidateProposeChangeResultDesignUpdateTransport(value *ProposeChangeResult
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -25464,6 +26482,13 @@ func ValidateProposeChangeResultDesignUpdateTransport(value *ProposeChangeResult
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -28666,6 +29691,723 @@ func ValidateRecordDissentResponseResultTransport(value *RecordDissentResponseRe
 	if value.KeptAsDesigned != nil {
 		if err2 := ValidateRecordDissentResponseResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdatePayloadTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdatePayloadTransport struct {
+	// Change Card owning the update.
+	ChangeID *string `json:"change_id"`
+	// Saved Design update to act on.
+	UpdateID *string `json:"update_id"`
+	// Current proposal revision from the Design update assignment.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateRefreshDesignUpdatePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdatePayloadTransport(value *RefreshDesignUpdatePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.UpdateID != nil {
+		if utf8.RuneCountInString(*value.UpdateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.update_id", *value.UpdateID, utf8.RuneCountInString(*value.UpdateID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultChangeRevisionTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateRefreshDesignUpdateResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultChangeRevisionTransport(value *RefreshDesignUpdateResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateRefreshDesignUpdateResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultClientPackageNamingTransport(value *RefreshDesignUpdateResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultDecisionAssessmentTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultDecisionAssessmentTransport struct {
+	// How a Decision stands in this design.
+	Standing *RefreshDesignUpdateResultDecisionStandingTransport `json:"standing"`
+}
+
+// ValidateRefreshDesignUpdateResultDecisionAssessmentTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultDecisionAssessmentTransport(value *RefreshDesignUpdateResultDecisionAssessmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Standing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("standing", "body"))
+	}
+	if value.Standing != nil {
+
+		if err2 := value.Standing.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Standing.Kind()) {
+			case "recorded_in_proposal":
+				actual, _ := value.Standing.AsRecordedInProposal()
+				if actual != nil {
+					if err2 := ValidateRefreshDesignUpdateResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "settled_in_predecessor":
+				actual, _ := value.Standing.AsSettledInPredecessor()
+				if actual != nil {
+					if err2 := ValidateRefreshDesignUpdateResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "changed_commitment":
+				actual, _ := value.Standing.AsChangedCommitment()
+				if actual != nil {
+					if err2 := ValidateRefreshDesignUpdateResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "decide_in_predecessor":
+				actual, _ := value.Standing.AsDecideInPredecessor()
+				if actual != nil {
+					if err2 := ValidateRefreshDesignUpdateResultDecisionSourceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultDecisionRemovalTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultDecisionRemovalTransport struct {
+	// Stable key of the missing Decision.
+	DecisionKey *string `json:"decision_key"`
+	// Question the person previously answered.
+	Prompt *string `json:"prompt"`
+	// Exact choice this draft would remove.
+	Previous *RefreshDesignUpdateResultRecordedCommitmentTransport `json:"previous"`
+	// Whether the person needs to respond here or in an earlier change.
+	Assessment *RefreshDesignUpdateResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateRefreshDesignUpdateResultDecisionRemovalTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultDecisionRemovalTransport(value *RefreshDesignUpdateResultDecisionRemovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateRefreshDesignUpdateResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateRefreshDesignUpdateResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultDecisionSourceTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultDecisionSourceTransport struct {
+	// Saved change and revision that recorded the choice.
+	Source *RefreshDesignUpdateResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateRefreshDesignUpdateResultDecisionSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultDecisionSourceTransport(value *RefreshDesignUpdateResultDecisionSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateRefreshDesignUpdateResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultDraftDecisionTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultDraftDecisionTransport struct {
+	// Key of the Decision in the evaluated draft.
+	Key *string `json:"key"`
+	// How the Decision stands in the evaluated draft.
+	Assessment *RefreshDesignUpdateResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateRefreshDesignUpdateResultDraftDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultDraftDecisionTransport(value *RefreshDesignUpdateResultDraftDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateRefreshDesignUpdateResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultOpenDecisionTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultOpenDecisionTransport struct {
+}
+
+// ValidateRefreshDesignUpdateResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultOpenDecisionTransport(value *RefreshDesignUpdateResultOpenDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RefreshDesignUpdateResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *RefreshDesignUpdateResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateRefreshDesignUpdateResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultRecordedCommitmentTransport(value *RefreshDesignUpdateResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateRefreshDesignUpdateResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultRecordedDecisionTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultRecordedDecisionTransport struct {
+}
+
+// ValidateRefreshDesignUpdateResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultRecordedDecisionTransport(value *RefreshDesignUpdateResultRecordedDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RefreshDesignUpdateResultServicePlacementTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultServicePlacementTransport struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `json:"service_key"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `json:"implementation_dir"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `json:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `json:"code"`
+}
+
+// ValidateRefreshDesignUpdateResultServicePlacementTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultServicePlacementTransport(value *RefreshDesignUpdateResultServicePlacementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ImplementationDir != nil {
+		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
+		}
+	}
+	if value.Code != nil {
+		if !(*value.Code == "existing" || *value.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultStoryActorTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultStoryActorTransport struct {
+	// Story-scoped actor key.
+	Key *string `json:"key"`
+	// Human-facing actor label.
+	Title *string `json:"title"`
+	// Optional longer explanation of the actor role.
+	Description *string `json:"description,omitempty"`
+}
+
+// ValidateRefreshDesignUpdateResultStoryActorTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultStoryActorTransport(value *RefreshDesignUpdateResultStoryActorTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultStoryFlowTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultStoryFlowTransport struct {
+	// Story-scoped flow key.
+	Key *string `json:"key"`
+	// Human-facing flow title.
+	Title *string `json:"title"`
+	// Optional longer explanation of the flow.
+	Description *string `json:"description,omitempty"`
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
+	Complete *bool `json:"complete"`
+	// Starting, intermediate, and outcome steps in declaration order.
+	Steps []*RefreshDesignUpdateResultStoryStepTransport `json:"steps"`
+}
+
+// ValidateRefreshDesignUpdateResultStoryFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultStoryFlowTransport(value *RefreshDesignUpdateResultStoryFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Complete == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
+	}
+	if value.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultStoryStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultStoryStepTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultStoryStepTransport struct {
+	// Flow-scoped step key.
+	Key *string `json:"key"`
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
+	ActorKey *string `json:"actor_key"`
+	// Timeline sticky-note sentence for the step.
+	Summary *string `json:"summary"`
+	// Optional longer explanation of the step.
+	Description *string `json:"description,omitempty"`
+	// Step position in the flow: start, step, or outcome.
+	Kind *string `json:"kind"`
+}
+
+// ValidateRefreshDesignUpdateResultStoryStepTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultStoryStepTransport(value *RefreshDesignUpdateResultStoryStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.ActorKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor_key", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultStorySummaryTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultStorySummaryTransport struct {
+	// Human-facing Story title.
+	Name *string `json:"name"`
+	// Optional longer explanation of the Story.
+	Description *string `json:"description,omitempty"`
+	// Domain roles declared in the Story in declaration order.
+	Actors []*RefreshDesignUpdateResultStoryActorTransport `json:"actors"`
+	// Timeline paths declared in the Story in declaration order.
+	Flows []*RefreshDesignUpdateResultStoryFlowTransport `json:"flows"`
+}
+
+// ValidateRefreshDesignUpdateResultStorySummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultStorySummaryTransport(value *RefreshDesignUpdateResultStorySummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Actors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actors", "body"))
+	}
+	if value.Flows == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	for _, e := range value.Actors {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultStoryActorTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Flows {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultStoryFlowTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultStudioDesignDiagnosticTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultStudioDesignDiagnosticTransport struct {
+	// Diagnostic category.
+	Code *string `json:"code"`
+	// Repository-relative file path when known.
+	File *string `json:"file,omitempty"`
+	// 1-based line number when known.
+	Line *int `json:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `json:"flow_key,omitempty"`
+	// Referenced element, relationship, service, decision, or @symbol key.
+	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *RefreshDesignUpdateResultClientPackageNamingTransport `json:"client_package,omitempty"`
+	// Plain-English explanation and fix guidance. A refresh_error names the failed
+	// action and any known remedy without including compiler or Git output.
+	Message *string `json:"message"`
+}
+
+// ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport(value *RefreshDesignUpdateResultStudioDesignDiagnosticTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Code != nil {
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		}
+	}
+	if value.Line != nil {
+		if *value.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *value.Line, 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateRefreshDesignUpdateResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 1, true))
+		}
+	}
+	return err
+}
+
+// RefreshDesignUpdateResultTransport stores JSON fields until they have been validated.
+type RefreshDesignUpdateResultTransport struct {
+	// Absolute path intended for the guide's draft, .highbay-draft in the project
+	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+	// docs/design/ refresh_story reads. When state is none, this path does not
+	// mean the folder exists; refresh_story makes it when needed.
+	DraftFolder *string `json:"draft_folder"`
+	// Identifier of the owner's current Story refresh operation for the guide's
+	// draft; present when state is running, succeeded, or failed. Pass it as
+	// story_refresh_op_id to propose_change or revise_change once state is
+	// succeeded to adopt the evaluated Story into a Change Card.
+	OpID *string `json:"op_id,omitempty"`
+	// Current operation state: none, running, succeeded, or failed.
+	State *string `json:"state"`
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
+	EvalOutcome *string `json:"eval_outcome,omitempty"`
+	// Canonical SHA-256 digest of the draft snapshot read when this refresh
+	// started; present when state is running, succeeded, or failed.
+	SnapshotDigest *string `json:"snapshot_digest,omitempty"`
+	// Evaluated domain Stories in declaration order when state is succeeded (empty
+	// when the design declares no Stories or when state is none, running, or
+	// failed).
+	Stories []*RefreshDesignUpdateResultStorySummaryTransport `json:"stories"`
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
+	Diagnostics []*RefreshDesignUpdateResultStudioDesignDiagnosticTransport `json:"diagnostics"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*RefreshDesignUpdateResultServicePlacementTransport `json:"service_placements"`
+	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+	Diagnostic *string `json:"diagnostic,omitempty"`
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*RefreshDesignUpdateResultDraftDecisionTransport `json:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*RefreshDesignUpdateResultDecisionRemovalTransport `json:"decision_removals"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
+	Message *string `json:"message"`
+}
+
+// ValidateRefreshDesignUpdateResultTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDesignUpdateResultTransport(value *RefreshDesignUpdateResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if value.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
+	if value.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if value.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.DraftFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft_folder", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "none" || *value.State == "running" || *value.State == "succeeded" || *value.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"none", "running", "succeeded", "failed"}))
+		}
+	}
+	if value.EvalOutcome != nil {
+		if !(*value.EvalOutcome == "succeeded" || *value.EvalOutcome == "succeeded_with_diagnostics" || *value.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *value.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Diagnostics {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultServicePlacementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Decisions {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultDraftDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateRefreshDesignUpdateResultDecisionRemovalTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -33533,6 +35275,153 @@ func ValidateReviseChangeResultDesignAnswerTransport(value *ReviseChangeResultDe
 	return err
 }
 
+// ReviseChangeResultDesignChangeScopeTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignChangeScopeTransport struct {
+}
+
+// ValidateReviseChangeResultDesignChangeScopeTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignChangeScopeTransport(value *ReviseChangeResultDesignChangeScopeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// ReviseChangeResultDesignChangeSubjectTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignChangeSubjectTransport struct {
+	// The subject selected in the proposal.
+	Target *ReviseChangeResultDesignChangeTargetTransport `json:"target"`
+}
+
+// ValidateReviseChangeResultDesignChangeSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignChangeSubjectTransport(value *ReviseChangeResultDesignChangeSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "flow":
+				actual, _ := value.Target.AsFlow()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignChangeTargetFlowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "step":
+				actual, _ := value.Target.AsStep()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignChangeTargetStepTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "example":
+				actual, _ := value.Target.AsExample()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignChangeTargetExampleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ReviseChangeResultDesignChangeTargetExampleTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignChangeTargetExampleTransport struct {
+	// Stable key of the Flow holding the Example.
+	FlowKey *string `json:"flow_key"`
+	// Key of the Example within the Flow.
+	ExampleKey *string `json:"example_key"`
+}
+
+// ValidateReviseChangeResultDesignChangeTargetExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignChangeTargetExampleTransport(value *ReviseChangeResultDesignChangeTargetExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.ExampleKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ExampleKey != nil {
+		if utf8.RuneCountInString(*value.ExampleKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_key", *value.ExampleKey, utf8.RuneCountInString(*value.ExampleKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignChangeTargetFlowTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignChangeTargetFlowTransport struct {
+	// Stable key of the Flow the person saw.
+	FlowKey *string `json:"flow_key"`
+}
+
+// ValidateReviseChangeResultDesignChangeTargetFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignChangeTargetFlowTransport(value *ReviseChangeResultDesignChangeTargetFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignChangeTargetStepTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignChangeTargetStepTransport struct {
+	// Stable key of the Flow holding the step.
+	FlowKey *string `json:"flow_key"`
+	// Key of the step within the Flow.
+	StepKey *string `json:"step_key"`
+}
+
+// ValidateReviseChangeResultDesignChangeTargetStepTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignChangeTargetStepTransport(value *ReviseChangeResultDesignChangeTargetStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.StepKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step_key", "body"))
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.StepKey != nil {
+		if utf8.RuneCountInString(*value.StepKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step_key", *value.StepKey, utf8.RuneCountInString(*value.StepKey), 1, true))
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -33714,6 +35603,57 @@ func ValidateReviseChangeResultDesignUpdateEditAnswerTransport(value *ReviseChan
 			if err2 := ValidateReviseChangeResultDesignAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultDesignUpdateEditChangeRequestTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateEditChangeRequestTransport struct {
+	// The part of the proposal the person wants changed.
+	Subject *ReviseChangeResultDesignChangeSubjectTransport `json:"subject"`
+	// Name of the subject in the version the person reviewed.
+	SubjectTitle *string `json:"subject_title"`
+	// Name of the Flow containing a requested step or Example in the original
+	// version.
+	FlowTitle *string `json:"flow_title,omitempty"`
+	// The person's exact words for the Architect.
+	Text *string `json:"text"`
+}
+
+// ValidateReviseChangeResultDesignUpdateEditChangeRequestTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateEditChangeRequestTransport(value *ReviseChangeResultDesignUpdateEditChangeRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.SubjectTitle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_title", "body"))
+	}
+	if value.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateReviseChangeResultDesignChangeSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.SubjectTitle != nil {
+		if utf8.RuneCountInString(*value.SubjectTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject_title", *value.SubjectTitle, utf8.RuneCountInString(*value.SubjectTitle), 1, true))
+		}
+	}
+	if value.FlowTitle != nil {
+		if utf8.RuneCountInString(*value.FlowTitle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_title", *value.FlowTitle, utf8.RuneCountInString(*value.FlowTitle), 1, true))
+		}
+	}
+	if value.Text != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *value.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Text) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *value.Text, utf8.RuneCountInString(*value.Text), 3500, false))
 		}
 	}
 	return err
@@ -34130,8 +36070,8 @@ func ValidateReviseChangeResultDesignUpdateTransport(value *ReviseChangeResultDe
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
 	if value.Source != nil {
-		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo"}))
+		if !(*value.Source == "document" || *value.Source == "outside_file" || *value.Source == "answer" || *value.Source == "restore" || *value.Source == "undo" || *value.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
 		}
 	}
 	if value.Base != nil {
@@ -34150,6 +36090,13 @@ func ValidateReviseChangeResultDesignUpdateTransport(value *ReviseChangeResultDe
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Input.Kind()) {
+			case "change_request":
+				actual, _ := value.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignUpdateEditChangeRequestTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "document_edit":
 				actual, _ := value.Input.AsDocumentEdit()
 				if actual != nil {
@@ -36556,10 +38503,10 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
-	// How the Architect publishes this update: revise_change directly, or
-	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
-	// Highbay derives it from the update kind and whether the current proposal has
-	// an evaluated design.
+	// How the Architect publishes this update. A Design change request uses
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith *string `json:"apply_with"`
 	// Local, private folder containing the prepared source to apply in the
 	// Architect's draft.
@@ -36589,8 +38536,8 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
 	}
 	if value.ApplyWith != nil {
-		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
 	}
 	return err
@@ -36772,11 +38719,11 @@ func ValidateUpdateDraftResultDraftCorrectionTransport(value *UpdateDraftResultD
 type UpdateDraftResultTransport struct {
 	// Absolute path of the guide's draft folder.
 	DraftFolder *string `json:"draft_folder"`
-	// Design files the draft took from the project folder because it had not
-	// changed them, in path order.
+	// Files the draft took from the saved proposal or project folder because the
+	// draft had not independently changed them, in path order.
 	Taken []string `json:"taken"`
-	// Design files where the project folder's change and the draft's edits merged
-	// without conflict, in path order.
+	// Files whose changes merged with independent draft edits without conflict, in
+	// path order.
 	Merged []string `json:"merged"`
 	// Files to correct before refreshing, each in the folder it names, in path
 	// order; empty when none.
@@ -37579,6 +39526,176 @@ func ValidateWithdrawQuestionResultTransport(value *WithdrawQuestionResultTransp
 	return err
 }
 
+// ApproveMergeResultDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type ApproveMergeResultDesignChangeTargetTransport struct {
+	kind    ApproveMergeResultDesignChangeTargetTransportKind
+	Scope   *ApproveMergeResultDesignChangeScopeTransport
+	Flow    *ApproveMergeResultDesignChangeTargetFlowTransport
+	Step    *ApproveMergeResultDesignChangeTargetStepTransport
+	Example *ApproveMergeResultDesignChangeTargetExampleTransport
+}
+
+// ApproveMergeResultDesignChangeTargetTransportKind identifies the selected branch of ApproveMergeResultDesignChangeTargetTransport.
+type ApproveMergeResultDesignChangeTargetTransportKind string
+
+const (
+	ApproveMergeResultDesignChangeTargetTransportKindScope   ApproveMergeResultDesignChangeTargetTransportKind = "scope"
+	ApproveMergeResultDesignChangeTargetTransportKindFlow    ApproveMergeResultDesignChangeTargetTransportKind = "flow"
+	ApproveMergeResultDesignChangeTargetTransportKindStep    ApproveMergeResultDesignChangeTargetTransportKind = "step"
+	ApproveMergeResultDesignChangeTargetTransportKindExample ApproveMergeResultDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u ApproveMergeResultDesignChangeTargetTransport) Kind() ApproveMergeResultDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// NewApproveMergeResultDesignChangeTargetTransportScope creates ApproveMergeResultDesignChangeTargetTransport with its scope branch selected.
+func NewApproveMergeResultDesignChangeTargetTransportScope(value *ApproveMergeResultDesignChangeScopeTransport) ApproveMergeResultDesignChangeTargetTransport {
+	return ApproveMergeResultDesignChangeTargetTransport{kind: ApproveMergeResultDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u ApproveMergeResultDesignChangeTargetTransport) AsScope() (_ *ApproveMergeResultDesignChangeScopeTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *ApproveMergeResultDesignChangeTargetTransport) SetScope(value *ApproveMergeResultDesignChangeScopeTransport) {
+	u.kind = ApproveMergeResultDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// NewApproveMergeResultDesignChangeTargetTransportFlow creates ApproveMergeResultDesignChangeTargetTransport with its flow branch selected.
+func NewApproveMergeResultDesignChangeTargetTransportFlow(value *ApproveMergeResultDesignChangeTargetFlowTransport) ApproveMergeResultDesignChangeTargetTransport {
+	return ApproveMergeResultDesignChangeTargetTransport{kind: ApproveMergeResultDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u ApproveMergeResultDesignChangeTargetTransport) AsFlow() (_ *ApproveMergeResultDesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *ApproveMergeResultDesignChangeTargetTransport) SetFlow(value *ApproveMergeResultDesignChangeTargetFlowTransport) {
+	u.kind = ApproveMergeResultDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// NewApproveMergeResultDesignChangeTargetTransportStep creates ApproveMergeResultDesignChangeTargetTransport with its step branch selected.
+func NewApproveMergeResultDesignChangeTargetTransportStep(value *ApproveMergeResultDesignChangeTargetStepTransport) ApproveMergeResultDesignChangeTargetTransport {
+	return ApproveMergeResultDesignChangeTargetTransport{kind: ApproveMergeResultDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u ApproveMergeResultDesignChangeTargetTransport) AsStep() (_ *ApproveMergeResultDesignChangeTargetStepTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *ApproveMergeResultDesignChangeTargetTransport) SetStep(value *ApproveMergeResultDesignChangeTargetStepTransport) {
+	u.kind = ApproveMergeResultDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// NewApproveMergeResultDesignChangeTargetTransportExample creates ApproveMergeResultDesignChangeTargetTransport with its example branch selected.
+func NewApproveMergeResultDesignChangeTargetTransportExample(value *ApproveMergeResultDesignChangeTargetExampleTransport) ApproveMergeResultDesignChangeTargetTransport {
+	return ApproveMergeResultDesignChangeTargetTransport{kind: ApproveMergeResultDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u ApproveMergeResultDesignChangeTargetTransport) AsExample() (_ *ApproveMergeResultDesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *ApproveMergeResultDesignChangeTargetTransport) SetExample(value *ApproveMergeResultDesignChangeTargetExampleTransport) {
+	u.kind = ApproveMergeResultDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ApproveMergeResultDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case ApproveMergeResultDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ApproveMergeResultDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ApproveMergeResultDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ApproveMergeResultDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ApproveMergeResultDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignChangeTargetTransportKindScope), string(ApproveMergeResultDesignChangeTargetTransportKindFlow), string(ApproveMergeResultDesignChangeTargetTransportKindStep), string(ApproveMergeResultDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ApproveMergeResultDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ApproveMergeResultDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case ApproveMergeResultDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case ApproveMergeResultDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case ApproveMergeResultDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected ApproveMergeResultDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ApproveMergeResultDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // ApproveMergeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ApproveMergeResultDesignTextSourceTransport struct {
 	kind     ApproveMergeResultDesignTextSourceTransportKind
@@ -37696,6 +39813,7 @@ func (u ApproveMergeResultDesignTextSourceTransport) MarshalJSON() ([]byte, erro
 // ApproveMergeResultDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type ApproveMergeResultDesignUpdateEditTransport struct {
 	kind                   ApproveMergeResultDesignUpdateEditTransportKind
+	ChangeRequest          *ApproveMergeResultDesignUpdateEditChangeRequestTransport
 	DocumentEdit           *ApproveMergeResultDesignUpdateEditDocumentEditTransport
 	Answer                 *ApproveMergeResultDesignUpdateEditAnswerTransport
 	ResolveRemoval         *ApproveMergeResultDesignUpdateEditResolveRemovalTransport
@@ -37710,6 +39828,7 @@ type ApproveMergeResultDesignUpdateEditTransport struct {
 type ApproveMergeResultDesignUpdateEditTransportKind string
 
 const (
+	ApproveMergeResultDesignUpdateEditTransportKindChangeRequest          ApproveMergeResultDesignUpdateEditTransportKind = "change_request"
 	ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit           ApproveMergeResultDesignUpdateEditTransportKind = "document_edit"
 	ApproveMergeResultDesignUpdateEditTransportKindAnswer                 ApproveMergeResultDesignUpdateEditTransportKind = "answer"
 	ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval         ApproveMergeResultDesignUpdateEditTransportKind = "resolve_removal"
@@ -37723,6 +39842,25 @@ const (
 // Kind returns the selected branch.
 func (u ApproveMergeResultDesignUpdateEditTransport) Kind() ApproveMergeResultDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// NewApproveMergeResultDesignUpdateEditTransportChangeRequest creates ApproveMergeResultDesignUpdateEditTransport with its change_request branch selected.
+func NewApproveMergeResultDesignUpdateEditTransportChangeRequest(value *ApproveMergeResultDesignUpdateEditChangeRequestTransport) ApproveMergeResultDesignUpdateEditTransport {
+	return ApproveMergeResultDesignUpdateEditTransport{kind: ApproveMergeResultDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u ApproveMergeResultDesignUpdateEditTransport) AsChangeRequest() (_ *ApproveMergeResultDesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *ApproveMergeResultDesignUpdateEditTransport) SetChangeRequest(value *ApproveMergeResultDesignUpdateEditChangeRequestTransport) {
+	u.kind = ApproveMergeResultDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // NewApproveMergeResultDesignUpdateEditTransportDocumentEdit creates ApproveMergeResultDesignUpdateEditTransport with its document_edit branch selected.
@@ -37880,6 +40018,11 @@ func (u *ApproveMergeResultDesignUpdateEditTransport) SetUndo(value *ApproveMerg
 // Validate checks that one complete branch is selected.
 func (u ApproveMergeResultDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case ApproveMergeResultDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
@@ -37923,7 +40066,7 @@ func (u ApproveMergeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ApproveMergeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit), string(ApproveMergeResultDesignUpdateEditTransportKindAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval), string(ApproveMergeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview), string(ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ApproveMergeResultDesignUpdateEditTransportKindRestore), string(ApproveMergeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateEditTransportKindChangeRequest), string(ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit), string(ApproveMergeResultDesignUpdateEditTransportKindAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval), string(ApproveMergeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview), string(ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ApproveMergeResultDesignUpdateEditTransportKindRestore), string(ApproveMergeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -37934,6 +40077,8 @@ func (u ApproveMergeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 	}
 	var value any
 	switch u.kind {
+	case ApproveMergeResultDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case ApproveMergeResultDesignUpdateEditTransportKindAnswer:
@@ -39918,6 +42063,176 @@ func (u CheckProjectResultProjectCheckOutcomeTransport) MarshalJSON() ([]byte, e
 	return json.Marshal(fields)
 }
 
+// ConfirmIntentResultDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type ConfirmIntentResultDesignChangeTargetTransport struct {
+	kind    ConfirmIntentResultDesignChangeTargetTransportKind
+	Scope   *ConfirmIntentResultDesignChangeScopeTransport
+	Flow    *ConfirmIntentResultDesignChangeTargetFlowTransport
+	Step    *ConfirmIntentResultDesignChangeTargetStepTransport
+	Example *ConfirmIntentResultDesignChangeTargetExampleTransport
+}
+
+// ConfirmIntentResultDesignChangeTargetTransportKind identifies the selected branch of ConfirmIntentResultDesignChangeTargetTransport.
+type ConfirmIntentResultDesignChangeTargetTransportKind string
+
+const (
+	ConfirmIntentResultDesignChangeTargetTransportKindScope   ConfirmIntentResultDesignChangeTargetTransportKind = "scope"
+	ConfirmIntentResultDesignChangeTargetTransportKindFlow    ConfirmIntentResultDesignChangeTargetTransportKind = "flow"
+	ConfirmIntentResultDesignChangeTargetTransportKindStep    ConfirmIntentResultDesignChangeTargetTransportKind = "step"
+	ConfirmIntentResultDesignChangeTargetTransportKindExample ConfirmIntentResultDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u ConfirmIntentResultDesignChangeTargetTransport) Kind() ConfirmIntentResultDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// NewConfirmIntentResultDesignChangeTargetTransportScope creates ConfirmIntentResultDesignChangeTargetTransport with its scope branch selected.
+func NewConfirmIntentResultDesignChangeTargetTransportScope(value *ConfirmIntentResultDesignChangeScopeTransport) ConfirmIntentResultDesignChangeTargetTransport {
+	return ConfirmIntentResultDesignChangeTargetTransport{kind: ConfirmIntentResultDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u ConfirmIntentResultDesignChangeTargetTransport) AsScope() (_ *ConfirmIntentResultDesignChangeScopeTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *ConfirmIntentResultDesignChangeTargetTransport) SetScope(value *ConfirmIntentResultDesignChangeScopeTransport) {
+	u.kind = ConfirmIntentResultDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// NewConfirmIntentResultDesignChangeTargetTransportFlow creates ConfirmIntentResultDesignChangeTargetTransport with its flow branch selected.
+func NewConfirmIntentResultDesignChangeTargetTransportFlow(value *ConfirmIntentResultDesignChangeTargetFlowTransport) ConfirmIntentResultDesignChangeTargetTransport {
+	return ConfirmIntentResultDesignChangeTargetTransport{kind: ConfirmIntentResultDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u ConfirmIntentResultDesignChangeTargetTransport) AsFlow() (_ *ConfirmIntentResultDesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *ConfirmIntentResultDesignChangeTargetTransport) SetFlow(value *ConfirmIntentResultDesignChangeTargetFlowTransport) {
+	u.kind = ConfirmIntentResultDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// NewConfirmIntentResultDesignChangeTargetTransportStep creates ConfirmIntentResultDesignChangeTargetTransport with its step branch selected.
+func NewConfirmIntentResultDesignChangeTargetTransportStep(value *ConfirmIntentResultDesignChangeTargetStepTransport) ConfirmIntentResultDesignChangeTargetTransport {
+	return ConfirmIntentResultDesignChangeTargetTransport{kind: ConfirmIntentResultDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u ConfirmIntentResultDesignChangeTargetTransport) AsStep() (_ *ConfirmIntentResultDesignChangeTargetStepTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *ConfirmIntentResultDesignChangeTargetTransport) SetStep(value *ConfirmIntentResultDesignChangeTargetStepTransport) {
+	u.kind = ConfirmIntentResultDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// NewConfirmIntentResultDesignChangeTargetTransportExample creates ConfirmIntentResultDesignChangeTargetTransport with its example branch selected.
+func NewConfirmIntentResultDesignChangeTargetTransportExample(value *ConfirmIntentResultDesignChangeTargetExampleTransport) ConfirmIntentResultDesignChangeTargetTransport {
+	return ConfirmIntentResultDesignChangeTargetTransport{kind: ConfirmIntentResultDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u ConfirmIntentResultDesignChangeTargetTransport) AsExample() (_ *ConfirmIntentResultDesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *ConfirmIntentResultDesignChangeTargetTransport) SetExample(value *ConfirmIntentResultDesignChangeTargetExampleTransport) {
+	u.kind = ConfirmIntentResultDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ConfirmIntentResultDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case ConfirmIntentResultDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ConfirmIntentResultDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ConfirmIntentResultDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ConfirmIntentResultDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ConfirmIntentResultDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignChangeTargetTransportKindScope), string(ConfirmIntentResultDesignChangeTargetTransportKindFlow), string(ConfirmIntentResultDesignChangeTargetTransportKindStep), string(ConfirmIntentResultDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ConfirmIntentResultDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ConfirmIntentResultDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case ConfirmIntentResultDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case ConfirmIntentResultDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case ConfirmIntentResultDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected ConfirmIntentResultDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ConfirmIntentResultDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // ConfirmIntentResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ConfirmIntentResultDesignTextSourceTransport struct {
 	kind     ConfirmIntentResultDesignTextSourceTransportKind
@@ -40035,6 +42350,7 @@ func (u ConfirmIntentResultDesignTextSourceTransport) MarshalJSON() ([]byte, err
 // ConfirmIntentResultDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type ConfirmIntentResultDesignUpdateEditTransport struct {
 	kind                   ConfirmIntentResultDesignUpdateEditTransportKind
+	ChangeRequest          *ConfirmIntentResultDesignUpdateEditChangeRequestTransport
 	DocumentEdit           *ConfirmIntentResultDesignUpdateEditDocumentEditTransport
 	Answer                 *ConfirmIntentResultDesignUpdateEditAnswerTransport
 	ResolveRemoval         *ConfirmIntentResultDesignUpdateEditResolveRemovalTransport
@@ -40049,6 +42365,7 @@ type ConfirmIntentResultDesignUpdateEditTransport struct {
 type ConfirmIntentResultDesignUpdateEditTransportKind string
 
 const (
+	ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest          ConfirmIntentResultDesignUpdateEditTransportKind = "change_request"
 	ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit           ConfirmIntentResultDesignUpdateEditTransportKind = "document_edit"
 	ConfirmIntentResultDesignUpdateEditTransportKindAnswer                 ConfirmIntentResultDesignUpdateEditTransportKind = "answer"
 	ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval         ConfirmIntentResultDesignUpdateEditTransportKind = "resolve_removal"
@@ -40062,6 +42379,25 @@ const (
 // Kind returns the selected branch.
 func (u ConfirmIntentResultDesignUpdateEditTransport) Kind() ConfirmIntentResultDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// NewConfirmIntentResultDesignUpdateEditTransportChangeRequest creates ConfirmIntentResultDesignUpdateEditTransport with its change_request branch selected.
+func NewConfirmIntentResultDesignUpdateEditTransportChangeRequest(value *ConfirmIntentResultDesignUpdateEditChangeRequestTransport) ConfirmIntentResultDesignUpdateEditTransport {
+	return ConfirmIntentResultDesignUpdateEditTransport{kind: ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u ConfirmIntentResultDesignUpdateEditTransport) AsChangeRequest() (_ *ConfirmIntentResultDesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *ConfirmIntentResultDesignUpdateEditTransport) SetChangeRequest(value *ConfirmIntentResultDesignUpdateEditChangeRequestTransport) {
+	u.kind = ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // NewConfirmIntentResultDesignUpdateEditTransportDocumentEdit creates ConfirmIntentResultDesignUpdateEditTransport with its document_edit branch selected.
@@ -40219,6 +42555,11 @@ func (u *ConfirmIntentResultDesignUpdateEditTransport) SetUndo(value *ConfirmInt
 // Validate checks that one complete branch is selected.
 func (u ConfirmIntentResultDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
@@ -40262,7 +42603,7 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ConfirmIntentResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit), string(ConfirmIntentResultDesignUpdateEditTransportKindAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview), string(ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview), string(ConfirmIntentResultDesignUpdateEditTransportKindRestore), string(ConfirmIntentResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest), string(ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit), string(ConfirmIntentResultDesignUpdateEditTransportKindAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview), string(ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview), string(ConfirmIntentResultDesignUpdateEditTransportKindRestore), string(ConfirmIntentResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -40273,6 +42614,8 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 	}
 	var value any
 	switch u.kind {
+	case ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case ConfirmIntentResultDesignUpdateEditTransportKindAnswer:
@@ -41166,6 +43509,176 @@ func (u ConfirmIntentResultVerificationTestSourceTransport) MarshalJSON() ([]byt
 	return json.Marshal(fields)
 }
 
+// DeclineRevisionResultDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type DeclineRevisionResultDesignChangeTargetTransport struct {
+	kind    DeclineRevisionResultDesignChangeTargetTransportKind
+	Scope   *DeclineRevisionResultDesignChangeScopeTransport
+	Flow    *DeclineRevisionResultDesignChangeTargetFlowTransport
+	Step    *DeclineRevisionResultDesignChangeTargetStepTransport
+	Example *DeclineRevisionResultDesignChangeTargetExampleTransport
+}
+
+// DeclineRevisionResultDesignChangeTargetTransportKind identifies the selected branch of DeclineRevisionResultDesignChangeTargetTransport.
+type DeclineRevisionResultDesignChangeTargetTransportKind string
+
+const (
+	DeclineRevisionResultDesignChangeTargetTransportKindScope   DeclineRevisionResultDesignChangeTargetTransportKind = "scope"
+	DeclineRevisionResultDesignChangeTargetTransportKindFlow    DeclineRevisionResultDesignChangeTargetTransportKind = "flow"
+	DeclineRevisionResultDesignChangeTargetTransportKindStep    DeclineRevisionResultDesignChangeTargetTransportKind = "step"
+	DeclineRevisionResultDesignChangeTargetTransportKindExample DeclineRevisionResultDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u DeclineRevisionResultDesignChangeTargetTransport) Kind() DeclineRevisionResultDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// NewDeclineRevisionResultDesignChangeTargetTransportScope creates DeclineRevisionResultDesignChangeTargetTransport with its scope branch selected.
+func NewDeclineRevisionResultDesignChangeTargetTransportScope(value *DeclineRevisionResultDesignChangeScopeTransport) DeclineRevisionResultDesignChangeTargetTransport {
+	return DeclineRevisionResultDesignChangeTargetTransport{kind: DeclineRevisionResultDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u DeclineRevisionResultDesignChangeTargetTransport) AsScope() (_ *DeclineRevisionResultDesignChangeScopeTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *DeclineRevisionResultDesignChangeTargetTransport) SetScope(value *DeclineRevisionResultDesignChangeScopeTransport) {
+	u.kind = DeclineRevisionResultDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// NewDeclineRevisionResultDesignChangeTargetTransportFlow creates DeclineRevisionResultDesignChangeTargetTransport with its flow branch selected.
+func NewDeclineRevisionResultDesignChangeTargetTransportFlow(value *DeclineRevisionResultDesignChangeTargetFlowTransport) DeclineRevisionResultDesignChangeTargetTransport {
+	return DeclineRevisionResultDesignChangeTargetTransport{kind: DeclineRevisionResultDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u DeclineRevisionResultDesignChangeTargetTransport) AsFlow() (_ *DeclineRevisionResultDesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *DeclineRevisionResultDesignChangeTargetTransport) SetFlow(value *DeclineRevisionResultDesignChangeTargetFlowTransport) {
+	u.kind = DeclineRevisionResultDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// NewDeclineRevisionResultDesignChangeTargetTransportStep creates DeclineRevisionResultDesignChangeTargetTransport with its step branch selected.
+func NewDeclineRevisionResultDesignChangeTargetTransportStep(value *DeclineRevisionResultDesignChangeTargetStepTransport) DeclineRevisionResultDesignChangeTargetTransport {
+	return DeclineRevisionResultDesignChangeTargetTransport{kind: DeclineRevisionResultDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u DeclineRevisionResultDesignChangeTargetTransport) AsStep() (_ *DeclineRevisionResultDesignChangeTargetStepTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *DeclineRevisionResultDesignChangeTargetTransport) SetStep(value *DeclineRevisionResultDesignChangeTargetStepTransport) {
+	u.kind = DeclineRevisionResultDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// NewDeclineRevisionResultDesignChangeTargetTransportExample creates DeclineRevisionResultDesignChangeTargetTransport with its example branch selected.
+func NewDeclineRevisionResultDesignChangeTargetTransportExample(value *DeclineRevisionResultDesignChangeTargetExampleTransport) DeclineRevisionResultDesignChangeTargetTransport {
+	return DeclineRevisionResultDesignChangeTargetTransport{kind: DeclineRevisionResultDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u DeclineRevisionResultDesignChangeTargetTransport) AsExample() (_ *DeclineRevisionResultDesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *DeclineRevisionResultDesignChangeTargetTransport) SetExample(value *DeclineRevisionResultDesignChangeTargetExampleTransport) {
+	u.kind = DeclineRevisionResultDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u DeclineRevisionResultDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case DeclineRevisionResultDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignChangeTargetTransport")
+		}
+		return nil
+	case DeclineRevisionResultDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignChangeTargetTransport")
+		}
+		return nil
+	case DeclineRevisionResultDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignChangeTargetTransport")
+		}
+		return nil
+	case DeclineRevisionResultDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "DeclineRevisionResultDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignChangeTargetTransportKindScope), string(DeclineRevisionResultDesignChangeTargetTransportKindFlow), string(DeclineRevisionResultDesignChangeTargetTransportKindStep), string(DeclineRevisionResultDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u DeclineRevisionResultDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case DeclineRevisionResultDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case DeclineRevisionResultDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case DeclineRevisionResultDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case DeclineRevisionResultDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected DeclineRevisionResultDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DeclineRevisionResultDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // DeclineRevisionResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type DeclineRevisionResultDesignTextSourceTransport struct {
 	kind     DeclineRevisionResultDesignTextSourceTransportKind
@@ -41283,6 +43796,7 @@ func (u DeclineRevisionResultDesignTextSourceTransport) MarshalJSON() ([]byte, e
 // DeclineRevisionResultDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type DeclineRevisionResultDesignUpdateEditTransport struct {
 	kind                   DeclineRevisionResultDesignUpdateEditTransportKind
+	ChangeRequest          *DeclineRevisionResultDesignUpdateEditChangeRequestTransport
 	DocumentEdit           *DeclineRevisionResultDesignUpdateEditDocumentEditTransport
 	Answer                 *DeclineRevisionResultDesignUpdateEditAnswerTransport
 	ResolveRemoval         *DeclineRevisionResultDesignUpdateEditResolveRemovalTransport
@@ -41297,6 +43811,7 @@ type DeclineRevisionResultDesignUpdateEditTransport struct {
 type DeclineRevisionResultDesignUpdateEditTransportKind string
 
 const (
+	DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest          DeclineRevisionResultDesignUpdateEditTransportKind = "change_request"
 	DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit           DeclineRevisionResultDesignUpdateEditTransportKind = "document_edit"
 	DeclineRevisionResultDesignUpdateEditTransportKindAnswer                 DeclineRevisionResultDesignUpdateEditTransportKind = "answer"
 	DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval         DeclineRevisionResultDesignUpdateEditTransportKind = "resolve_removal"
@@ -41310,6 +43825,25 @@ const (
 // Kind returns the selected branch.
 func (u DeclineRevisionResultDesignUpdateEditTransport) Kind() DeclineRevisionResultDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// NewDeclineRevisionResultDesignUpdateEditTransportChangeRequest creates DeclineRevisionResultDesignUpdateEditTransport with its change_request branch selected.
+func NewDeclineRevisionResultDesignUpdateEditTransportChangeRequest(value *DeclineRevisionResultDesignUpdateEditChangeRequestTransport) DeclineRevisionResultDesignUpdateEditTransport {
+	return DeclineRevisionResultDesignUpdateEditTransport{kind: DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u DeclineRevisionResultDesignUpdateEditTransport) AsChangeRequest() (_ *DeclineRevisionResultDesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *DeclineRevisionResultDesignUpdateEditTransport) SetChangeRequest(value *DeclineRevisionResultDesignUpdateEditChangeRequestTransport) {
+	u.kind = DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // NewDeclineRevisionResultDesignUpdateEditTransportDocumentEdit creates DeclineRevisionResultDesignUpdateEditTransport with its document_edit branch selected.
@@ -41467,6 +44001,11 @@ func (u *DeclineRevisionResultDesignUpdateEditTransport) SetUndo(value *DeclineR
 // Validate checks that one complete branch is selected.
 func (u DeclineRevisionResultDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
+		}
+		return nil
 	case DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
@@ -41510,7 +44049,7 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "DeclineRevisionResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit), string(DeclineRevisionResultDesignUpdateEditTransportKindAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview), string(DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview), string(DeclineRevisionResultDesignUpdateEditTransportKindRestore), string(DeclineRevisionResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest), string(DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit), string(DeclineRevisionResultDesignUpdateEditTransportKindAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview), string(DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview), string(DeclineRevisionResultDesignUpdateEditTransportKindRestore), string(DeclineRevisionResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -41521,6 +44060,8 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) MarshalJSON() ([]byte, e
 	}
 	var value any
 	switch u.kind {
+	case DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case DeclineRevisionResultDesignUpdateEditTransportKindAnswer:
@@ -44900,6 +47441,176 @@ func (u GetBuilderAssignmentResultBuilderWorkTransport) MarshalJSON() ([]byte, e
 	return json.Marshal(fields)
 }
 
+// GetChangeResultDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type GetChangeResultDesignChangeTargetTransport struct {
+	kind    GetChangeResultDesignChangeTargetTransportKind
+	Scope   *GetChangeResultDesignChangeScopeTransport
+	Flow    *GetChangeResultDesignChangeTargetFlowTransport
+	Step    *GetChangeResultDesignChangeTargetStepTransport
+	Example *GetChangeResultDesignChangeTargetExampleTransport
+}
+
+// GetChangeResultDesignChangeTargetTransportKind identifies the selected branch of GetChangeResultDesignChangeTargetTransport.
+type GetChangeResultDesignChangeTargetTransportKind string
+
+const (
+	GetChangeResultDesignChangeTargetTransportKindScope   GetChangeResultDesignChangeTargetTransportKind = "scope"
+	GetChangeResultDesignChangeTargetTransportKindFlow    GetChangeResultDesignChangeTargetTransportKind = "flow"
+	GetChangeResultDesignChangeTargetTransportKindStep    GetChangeResultDesignChangeTargetTransportKind = "step"
+	GetChangeResultDesignChangeTargetTransportKindExample GetChangeResultDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u GetChangeResultDesignChangeTargetTransport) Kind() GetChangeResultDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// NewGetChangeResultDesignChangeTargetTransportScope creates GetChangeResultDesignChangeTargetTransport with its scope branch selected.
+func NewGetChangeResultDesignChangeTargetTransportScope(value *GetChangeResultDesignChangeScopeTransport) GetChangeResultDesignChangeTargetTransport {
+	return GetChangeResultDesignChangeTargetTransport{kind: GetChangeResultDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u GetChangeResultDesignChangeTargetTransport) AsScope() (_ *GetChangeResultDesignChangeScopeTransport, ok bool) {
+	if u.kind != GetChangeResultDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *GetChangeResultDesignChangeTargetTransport) SetScope(value *GetChangeResultDesignChangeScopeTransport) {
+	u.kind = GetChangeResultDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// NewGetChangeResultDesignChangeTargetTransportFlow creates GetChangeResultDesignChangeTargetTransport with its flow branch selected.
+func NewGetChangeResultDesignChangeTargetTransportFlow(value *GetChangeResultDesignChangeTargetFlowTransport) GetChangeResultDesignChangeTargetTransport {
+	return GetChangeResultDesignChangeTargetTransport{kind: GetChangeResultDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u GetChangeResultDesignChangeTargetTransport) AsFlow() (_ *GetChangeResultDesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != GetChangeResultDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *GetChangeResultDesignChangeTargetTransport) SetFlow(value *GetChangeResultDesignChangeTargetFlowTransport) {
+	u.kind = GetChangeResultDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// NewGetChangeResultDesignChangeTargetTransportStep creates GetChangeResultDesignChangeTargetTransport with its step branch selected.
+func NewGetChangeResultDesignChangeTargetTransportStep(value *GetChangeResultDesignChangeTargetStepTransport) GetChangeResultDesignChangeTargetTransport {
+	return GetChangeResultDesignChangeTargetTransport{kind: GetChangeResultDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u GetChangeResultDesignChangeTargetTransport) AsStep() (_ *GetChangeResultDesignChangeTargetStepTransport, ok bool) {
+	if u.kind != GetChangeResultDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *GetChangeResultDesignChangeTargetTransport) SetStep(value *GetChangeResultDesignChangeTargetStepTransport) {
+	u.kind = GetChangeResultDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// NewGetChangeResultDesignChangeTargetTransportExample creates GetChangeResultDesignChangeTargetTransport with its example branch selected.
+func NewGetChangeResultDesignChangeTargetTransportExample(value *GetChangeResultDesignChangeTargetExampleTransport) GetChangeResultDesignChangeTargetTransport {
+	return GetChangeResultDesignChangeTargetTransport{kind: GetChangeResultDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u GetChangeResultDesignChangeTargetTransport) AsExample() (_ *GetChangeResultDesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != GetChangeResultDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *GetChangeResultDesignChangeTargetTransport) SetExample(value *GetChangeResultDesignChangeTargetExampleTransport) {
+	u.kind = GetChangeResultDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetChangeResultDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case GetChangeResultDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case GetChangeResultDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case GetChangeResultDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case GetChangeResultDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetChangeResultDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignChangeTargetTransportKindScope), string(GetChangeResultDesignChangeTargetTransportKindFlow), string(GetChangeResultDesignChangeTargetTransportKindStep), string(GetChangeResultDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetChangeResultDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetChangeResultDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case GetChangeResultDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case GetChangeResultDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case GetChangeResultDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected GetChangeResultDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetChangeResultDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // GetChangeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type GetChangeResultDesignTextSourceTransport struct {
 	kind     GetChangeResultDesignTextSourceTransportKind
@@ -45017,6 +47728,7 @@ func (u GetChangeResultDesignTextSourceTransport) MarshalJSON() ([]byte, error) 
 // GetChangeResultDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type GetChangeResultDesignUpdateEditTransport struct {
 	kind                   GetChangeResultDesignUpdateEditTransportKind
+	ChangeRequest          *GetChangeResultDesignUpdateEditChangeRequestTransport
 	DocumentEdit           *GetChangeResultDesignUpdateEditDocumentEditTransport
 	Answer                 *GetChangeResultDesignUpdateEditAnswerTransport
 	ResolveRemoval         *GetChangeResultDesignUpdateEditResolveRemovalTransport
@@ -45031,6 +47743,7 @@ type GetChangeResultDesignUpdateEditTransport struct {
 type GetChangeResultDesignUpdateEditTransportKind string
 
 const (
+	GetChangeResultDesignUpdateEditTransportKindChangeRequest          GetChangeResultDesignUpdateEditTransportKind = "change_request"
 	GetChangeResultDesignUpdateEditTransportKindDocumentEdit           GetChangeResultDesignUpdateEditTransportKind = "document_edit"
 	GetChangeResultDesignUpdateEditTransportKindAnswer                 GetChangeResultDesignUpdateEditTransportKind = "answer"
 	GetChangeResultDesignUpdateEditTransportKindResolveRemoval         GetChangeResultDesignUpdateEditTransportKind = "resolve_removal"
@@ -45044,6 +47757,25 @@ const (
 // Kind returns the selected branch.
 func (u GetChangeResultDesignUpdateEditTransport) Kind() GetChangeResultDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// NewGetChangeResultDesignUpdateEditTransportChangeRequest creates GetChangeResultDesignUpdateEditTransport with its change_request branch selected.
+func NewGetChangeResultDesignUpdateEditTransportChangeRequest(value *GetChangeResultDesignUpdateEditChangeRequestTransport) GetChangeResultDesignUpdateEditTransport {
+	return GetChangeResultDesignUpdateEditTransport{kind: GetChangeResultDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u GetChangeResultDesignUpdateEditTransport) AsChangeRequest() (_ *GetChangeResultDesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != GetChangeResultDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *GetChangeResultDesignUpdateEditTransport) SetChangeRequest(value *GetChangeResultDesignUpdateEditChangeRequestTransport) {
+	u.kind = GetChangeResultDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // NewGetChangeResultDesignUpdateEditTransportDocumentEdit creates GetChangeResultDesignUpdateEditTransport with its document_edit branch selected.
@@ -45201,6 +47933,11 @@ func (u *GetChangeResultDesignUpdateEditTransport) SetUndo(value *GetChangeResul
 // Validate checks that one complete branch is selected.
 func (u GetChangeResultDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case GetChangeResultDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case GetChangeResultDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
@@ -45244,7 +47981,7 @@ func (u GetChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "GetChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateEditTransportKindDocumentEdit), string(GetChangeResultDesignUpdateEditTransportKindAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveRemoval), string(GetChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(GetChangeResultDesignUpdateEditTransportKindRestore), string(GetChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateEditTransportKindChangeRequest), string(GetChangeResultDesignUpdateEditTransportKindDocumentEdit), string(GetChangeResultDesignUpdateEditTransportKindAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveRemoval), string(GetChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(GetChangeResultDesignUpdateEditTransportKindRestore), string(GetChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -45255,6 +47992,8 @@ func (u GetChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, error) 
 	}
 	var value any
 	switch u.kind {
+	case GetChangeResultDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case GetChangeResultDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case GetChangeResultDesignUpdateEditTransportKindAnswer:
@@ -48516,6 +51255,176 @@ func (u ListVerificationsResultVerificationTestSourceTransport) MarshalJSON() ([
 	return json.Marshal(fields)
 }
 
+// ProposeChangeResultDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type ProposeChangeResultDesignChangeTargetTransport struct {
+	kind    ProposeChangeResultDesignChangeTargetTransportKind
+	Scope   *ProposeChangeResultDesignChangeScopeTransport
+	Flow    *ProposeChangeResultDesignChangeTargetFlowTransport
+	Step    *ProposeChangeResultDesignChangeTargetStepTransport
+	Example *ProposeChangeResultDesignChangeTargetExampleTransport
+}
+
+// ProposeChangeResultDesignChangeTargetTransportKind identifies the selected branch of ProposeChangeResultDesignChangeTargetTransport.
+type ProposeChangeResultDesignChangeTargetTransportKind string
+
+const (
+	ProposeChangeResultDesignChangeTargetTransportKindScope   ProposeChangeResultDesignChangeTargetTransportKind = "scope"
+	ProposeChangeResultDesignChangeTargetTransportKindFlow    ProposeChangeResultDesignChangeTargetTransportKind = "flow"
+	ProposeChangeResultDesignChangeTargetTransportKindStep    ProposeChangeResultDesignChangeTargetTransportKind = "step"
+	ProposeChangeResultDesignChangeTargetTransportKindExample ProposeChangeResultDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u ProposeChangeResultDesignChangeTargetTransport) Kind() ProposeChangeResultDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// NewProposeChangeResultDesignChangeTargetTransportScope creates ProposeChangeResultDesignChangeTargetTransport with its scope branch selected.
+func NewProposeChangeResultDesignChangeTargetTransportScope(value *ProposeChangeResultDesignChangeScopeTransport) ProposeChangeResultDesignChangeTargetTransport {
+	return ProposeChangeResultDesignChangeTargetTransport{kind: ProposeChangeResultDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u ProposeChangeResultDesignChangeTargetTransport) AsScope() (_ *ProposeChangeResultDesignChangeScopeTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *ProposeChangeResultDesignChangeTargetTransport) SetScope(value *ProposeChangeResultDesignChangeScopeTransport) {
+	u.kind = ProposeChangeResultDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// NewProposeChangeResultDesignChangeTargetTransportFlow creates ProposeChangeResultDesignChangeTargetTransport with its flow branch selected.
+func NewProposeChangeResultDesignChangeTargetTransportFlow(value *ProposeChangeResultDesignChangeTargetFlowTransport) ProposeChangeResultDesignChangeTargetTransport {
+	return ProposeChangeResultDesignChangeTargetTransport{kind: ProposeChangeResultDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u ProposeChangeResultDesignChangeTargetTransport) AsFlow() (_ *ProposeChangeResultDesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *ProposeChangeResultDesignChangeTargetTransport) SetFlow(value *ProposeChangeResultDesignChangeTargetFlowTransport) {
+	u.kind = ProposeChangeResultDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// NewProposeChangeResultDesignChangeTargetTransportStep creates ProposeChangeResultDesignChangeTargetTransport with its step branch selected.
+func NewProposeChangeResultDesignChangeTargetTransportStep(value *ProposeChangeResultDesignChangeTargetStepTransport) ProposeChangeResultDesignChangeTargetTransport {
+	return ProposeChangeResultDesignChangeTargetTransport{kind: ProposeChangeResultDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u ProposeChangeResultDesignChangeTargetTransport) AsStep() (_ *ProposeChangeResultDesignChangeTargetStepTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *ProposeChangeResultDesignChangeTargetTransport) SetStep(value *ProposeChangeResultDesignChangeTargetStepTransport) {
+	u.kind = ProposeChangeResultDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// NewProposeChangeResultDesignChangeTargetTransportExample creates ProposeChangeResultDesignChangeTargetTransport with its example branch selected.
+func NewProposeChangeResultDesignChangeTargetTransportExample(value *ProposeChangeResultDesignChangeTargetExampleTransport) ProposeChangeResultDesignChangeTargetTransport {
+	return ProposeChangeResultDesignChangeTargetTransport{kind: ProposeChangeResultDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u ProposeChangeResultDesignChangeTargetTransport) AsExample() (_ *ProposeChangeResultDesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *ProposeChangeResultDesignChangeTargetTransport) SetExample(value *ProposeChangeResultDesignChangeTargetExampleTransport) {
+	u.kind = ProposeChangeResultDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ProposeChangeResultDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case ProposeChangeResultDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ProposeChangeResultDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ProposeChangeResultDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ProposeChangeResultDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ProposeChangeResultDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignChangeTargetTransportKindScope), string(ProposeChangeResultDesignChangeTargetTransportKindFlow), string(ProposeChangeResultDesignChangeTargetTransportKindStep), string(ProposeChangeResultDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ProposeChangeResultDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ProposeChangeResultDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case ProposeChangeResultDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case ProposeChangeResultDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case ProposeChangeResultDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected ProposeChangeResultDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposeChangeResultDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // ProposeChangeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ProposeChangeResultDesignTextSourceTransport struct {
 	kind     ProposeChangeResultDesignTextSourceTransportKind
@@ -48633,6 +51542,7 @@ func (u ProposeChangeResultDesignTextSourceTransport) MarshalJSON() ([]byte, err
 // ProposeChangeResultDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type ProposeChangeResultDesignUpdateEditTransport struct {
 	kind                   ProposeChangeResultDesignUpdateEditTransportKind
+	ChangeRequest          *ProposeChangeResultDesignUpdateEditChangeRequestTransport
 	DocumentEdit           *ProposeChangeResultDesignUpdateEditDocumentEditTransport
 	Answer                 *ProposeChangeResultDesignUpdateEditAnswerTransport
 	ResolveRemoval         *ProposeChangeResultDesignUpdateEditResolveRemovalTransport
@@ -48647,6 +51557,7 @@ type ProposeChangeResultDesignUpdateEditTransport struct {
 type ProposeChangeResultDesignUpdateEditTransportKind string
 
 const (
+	ProposeChangeResultDesignUpdateEditTransportKindChangeRequest          ProposeChangeResultDesignUpdateEditTransportKind = "change_request"
 	ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit           ProposeChangeResultDesignUpdateEditTransportKind = "document_edit"
 	ProposeChangeResultDesignUpdateEditTransportKindAnswer                 ProposeChangeResultDesignUpdateEditTransportKind = "answer"
 	ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval         ProposeChangeResultDesignUpdateEditTransportKind = "resolve_removal"
@@ -48660,6 +51571,25 @@ const (
 // Kind returns the selected branch.
 func (u ProposeChangeResultDesignUpdateEditTransport) Kind() ProposeChangeResultDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// NewProposeChangeResultDesignUpdateEditTransportChangeRequest creates ProposeChangeResultDesignUpdateEditTransport with its change_request branch selected.
+func NewProposeChangeResultDesignUpdateEditTransportChangeRequest(value *ProposeChangeResultDesignUpdateEditChangeRequestTransport) ProposeChangeResultDesignUpdateEditTransport {
+	return ProposeChangeResultDesignUpdateEditTransport{kind: ProposeChangeResultDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u ProposeChangeResultDesignUpdateEditTransport) AsChangeRequest() (_ *ProposeChangeResultDesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *ProposeChangeResultDesignUpdateEditTransport) SetChangeRequest(value *ProposeChangeResultDesignUpdateEditChangeRequestTransport) {
+	u.kind = ProposeChangeResultDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // NewProposeChangeResultDesignUpdateEditTransportDocumentEdit creates ProposeChangeResultDesignUpdateEditTransport with its document_edit branch selected.
@@ -48817,6 +51747,11 @@ func (u *ProposeChangeResultDesignUpdateEditTransport) SetUndo(value *ProposeCha
 // Validate checks that one complete branch is selected.
 func (u ProposeChangeResultDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case ProposeChangeResultDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
@@ -48860,7 +51795,7 @@ func (u ProposeChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ProposeChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ProposeChangeResultDesignUpdateEditTransportKindAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ProposeChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ProposeChangeResultDesignUpdateEditTransportKindRestore), string(ProposeChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateEditTransportKindChangeRequest), string(ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ProposeChangeResultDesignUpdateEditTransportKindAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ProposeChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ProposeChangeResultDesignUpdateEditTransportKindRestore), string(ProposeChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -48871,6 +51806,8 @@ func (u ProposeChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 	}
 	var value any
 	switch u.kind {
+	case ProposeChangeResultDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case ProposeChangeResultDesignUpdateEditTransportKindAnswer:
@@ -50466,6 +53403,232 @@ func (u ReadDesignDetailResultDesignEvidenceDetailTransport) MarshalJSON() ([]by
 		Type  string `json:"type"`
 		Value any    `json:"value"`
 	}{Type: string(u.kind), Value: value})
+}
+
+// RefreshDesignUpdateResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
+type RefreshDesignUpdateResultDecisionStandingTransport struct {
+	kind                 RefreshDesignUpdateResultDecisionStandingTransportKind
+	Open                 *RefreshDesignUpdateResultOpenDecisionTransport
+	RecordedHere         *RefreshDesignUpdateResultRecordedDecisionTransport
+	RecordedInProposal   *RefreshDesignUpdateResultRecordedCommitmentTransport
+	SettledInPredecessor *RefreshDesignUpdateResultRecordedCommitmentTransport
+	ChangedCommitment    *RefreshDesignUpdateResultRecordedCommitmentTransport
+	DecideInPredecessor  *RefreshDesignUpdateResultDecisionSourceTransport
+}
+
+// RefreshDesignUpdateResultDecisionStandingTransportKind identifies the selected branch of RefreshDesignUpdateResultDecisionStandingTransport.
+type RefreshDesignUpdateResultDecisionStandingTransportKind string
+
+const (
+	RefreshDesignUpdateResultDecisionStandingTransportKindOpen                 RefreshDesignUpdateResultDecisionStandingTransportKind = "open"
+	RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere         RefreshDesignUpdateResultDecisionStandingTransportKind = "recorded_here"
+	RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal   RefreshDesignUpdateResultDecisionStandingTransportKind = "recorded_in_proposal"
+	RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor RefreshDesignUpdateResultDecisionStandingTransportKind = "settled_in_predecessor"
+	RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment    RefreshDesignUpdateResultDecisionStandingTransportKind = "changed_commitment"
+	RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor  RefreshDesignUpdateResultDecisionStandingTransportKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) Kind() RefreshDesignUpdateResultDecisionStandingTransportKind {
+	return u.kind
+}
+
+// NewRefreshDesignUpdateResultDecisionStandingTransportOpen creates RefreshDesignUpdateResultDecisionStandingTransport with its open branch selected.
+func NewRefreshDesignUpdateResultDecisionStandingTransportOpen(value *RefreshDesignUpdateResultOpenDecisionTransport) RefreshDesignUpdateResultDecisionStandingTransport {
+	return RefreshDesignUpdateResultDecisionStandingTransport{kind: RefreshDesignUpdateResultDecisionStandingTransportKindOpen, Open: value}
+}
+
+// AsOpen returns the open branch when it is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) AsOpen() (_ *RefreshDesignUpdateResultOpenDecisionTransport, ok bool) {
+	if u.kind != RefreshDesignUpdateResultDecisionStandingTransportKindOpen {
+		return
+	}
+	return u.Open, true
+}
+
+// SetOpen selects the open branch.
+func (u *RefreshDesignUpdateResultDecisionStandingTransport) SetOpen(value *RefreshDesignUpdateResultOpenDecisionTransport) {
+	u.kind = RefreshDesignUpdateResultDecisionStandingTransportKindOpen
+	u.Open = value
+}
+
+// NewRefreshDesignUpdateResultDecisionStandingTransportRecordedHere creates RefreshDesignUpdateResultDecisionStandingTransport with its recorded_here branch selected.
+func NewRefreshDesignUpdateResultDecisionStandingTransportRecordedHere(value *RefreshDesignUpdateResultRecordedDecisionTransport) RefreshDesignUpdateResultDecisionStandingTransport {
+	return RefreshDesignUpdateResultDecisionStandingTransport{kind: RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere, RecordedHere: value}
+}
+
+// AsRecordedHere returns the recorded_here branch when it is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) AsRecordedHere() (_ *RefreshDesignUpdateResultRecordedDecisionTransport, ok bool) {
+	if u.kind != RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere {
+		return
+	}
+	return u.RecordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch.
+func (u *RefreshDesignUpdateResultDecisionStandingTransport) SetRecordedHere(value *RefreshDesignUpdateResultRecordedDecisionTransport) {
+	u.kind = RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere
+	u.RecordedHere = value
+}
+
+// NewRefreshDesignUpdateResultDecisionStandingTransportRecordedInProposal creates RefreshDesignUpdateResultDecisionStandingTransport with its recorded_in_proposal branch selected.
+func NewRefreshDesignUpdateResultDecisionStandingTransportRecordedInProposal(value *RefreshDesignUpdateResultRecordedCommitmentTransport) RefreshDesignUpdateResultDecisionStandingTransport {
+	return RefreshDesignUpdateResultDecisionStandingTransport{kind: RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal, RecordedInProposal: value}
+}
+
+// AsRecordedInProposal returns the recorded_in_proposal branch when it is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) AsRecordedInProposal() (_ *RefreshDesignUpdateResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal {
+		return
+	}
+	return u.RecordedInProposal, true
+}
+
+// SetRecordedInProposal selects the recorded_in_proposal branch.
+func (u *RefreshDesignUpdateResultDecisionStandingTransport) SetRecordedInProposal(value *RefreshDesignUpdateResultRecordedCommitmentTransport) {
+	u.kind = RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal
+	u.RecordedInProposal = value
+}
+
+// NewRefreshDesignUpdateResultDecisionStandingTransportSettledInPredecessor creates RefreshDesignUpdateResultDecisionStandingTransport with its settled_in_predecessor branch selected.
+func NewRefreshDesignUpdateResultDecisionStandingTransportSettledInPredecessor(value *RefreshDesignUpdateResultRecordedCommitmentTransport) RefreshDesignUpdateResultDecisionStandingTransport {
+	return RefreshDesignUpdateResultDecisionStandingTransport{kind: RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor, SettledInPredecessor: value}
+}
+
+// AsSettledInPredecessor returns the settled_in_predecessor branch when it is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) AsSettledInPredecessor() (_ *RefreshDesignUpdateResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor {
+		return
+	}
+	return u.SettledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch.
+func (u *RefreshDesignUpdateResultDecisionStandingTransport) SetSettledInPredecessor(value *RefreshDesignUpdateResultRecordedCommitmentTransport) {
+	u.kind = RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor
+	u.SettledInPredecessor = value
+}
+
+// NewRefreshDesignUpdateResultDecisionStandingTransportChangedCommitment creates RefreshDesignUpdateResultDecisionStandingTransport with its changed_commitment branch selected.
+func NewRefreshDesignUpdateResultDecisionStandingTransportChangedCommitment(value *RefreshDesignUpdateResultRecordedCommitmentTransport) RefreshDesignUpdateResultDecisionStandingTransport {
+	return RefreshDesignUpdateResultDecisionStandingTransport{kind: RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment, ChangedCommitment: value}
+}
+
+// AsChangedCommitment returns the changed_commitment branch when it is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) AsChangedCommitment() (_ *RefreshDesignUpdateResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment {
+		return
+	}
+	return u.ChangedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch.
+func (u *RefreshDesignUpdateResultDecisionStandingTransport) SetChangedCommitment(value *RefreshDesignUpdateResultRecordedCommitmentTransport) {
+	u.kind = RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment
+	u.ChangedCommitment = value
+}
+
+// NewRefreshDesignUpdateResultDecisionStandingTransportDecideInPredecessor creates RefreshDesignUpdateResultDecisionStandingTransport with its decide_in_predecessor branch selected.
+func NewRefreshDesignUpdateResultDecisionStandingTransportDecideInPredecessor(value *RefreshDesignUpdateResultDecisionSourceTransport) RefreshDesignUpdateResultDecisionStandingTransport {
+	return RefreshDesignUpdateResultDecisionStandingTransport{kind: RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor, DecideInPredecessor: value}
+}
+
+// AsDecideInPredecessor returns the decide_in_predecessor branch when it is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) AsDecideInPredecessor() (_ *RefreshDesignUpdateResultDecisionSourceTransport, ok bool) {
+	if u.kind != RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor {
+		return
+	}
+	return u.DecideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch.
+func (u *RefreshDesignUpdateResultDecisionStandingTransport) SetDecideInPredecessor(value *RefreshDesignUpdateResultDecisionSourceTransport) {
+	u.kind = RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor
+	u.DecideInPredecessor = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) Validate() error {
+	switch u.kind {
+	case RefreshDesignUpdateResultDecisionStandingTransportKindOpen:
+		if u.Open == nil {
+			return goa.MissingFieldError("value", "RefreshDesignUpdateResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere:
+		if u.RecordedHere == nil {
+			return goa.MissingFieldError("value", "RefreshDesignUpdateResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal:
+		if u.RecordedInProposal == nil {
+			return goa.MissingFieldError("value", "RefreshDesignUpdateResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor:
+		if u.SettledInPredecessor == nil {
+			return goa.MissingFieldError("value", "RefreshDesignUpdateResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment:
+		if u.ChangedCommitment == nil {
+			return goa.MissingFieldError("value", "RefreshDesignUpdateResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor:
+		if u.DecideInPredecessor == nil {
+			return goa.MissingFieldError("value", "RefreshDesignUpdateResultDecisionStandingTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "RefreshDesignUpdateResultDecisionStandingTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(RefreshDesignUpdateResultDecisionStandingTransportKindOpen), string(RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere), string(RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal), string(RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor), string(RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment), string(RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u RefreshDesignUpdateResultDecisionStandingTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case RefreshDesignUpdateResultDecisionStandingTransportKindOpen:
+		value = u.Open
+	case RefreshDesignUpdateResultDecisionStandingTransportKindRecordedHere:
+		value = u.RecordedHere
+	case RefreshDesignUpdateResultDecisionStandingTransportKindRecordedInProposal:
+		value = u.RecordedInProposal
+	case RefreshDesignUpdateResultDecisionStandingTransportKindSettledInPredecessor:
+		value = u.SettledInPredecessor
+	case RefreshDesignUpdateResultDecisionStandingTransportKindChangedCommitment:
+		value = u.ChangedCommitment
+	case RefreshDesignUpdateResultDecisionStandingTransportKindDecideInPredecessor:
+		value = u.DecideInPredecessor
+	default:
+		return nil, fmt.Errorf("unexpected RefreshDesignUpdateResultDecisionStandingTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("RefreshDesignUpdateResultDecisionStandingTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
 }
 
 // RefreshStoryResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
@@ -52436,6 +55599,176 @@ func (u *ReviseChangePayloadQuestionEditTransport) UnmarshalJSON(data []byte) er
 	return u.Validate()
 }
 
+// ReviseChangeResultDesignChangeTargetTransport stores exactly one selected Goa OneOf branch.
+type ReviseChangeResultDesignChangeTargetTransport struct {
+	kind    ReviseChangeResultDesignChangeTargetTransportKind
+	Scope   *ReviseChangeResultDesignChangeScopeTransport
+	Flow    *ReviseChangeResultDesignChangeTargetFlowTransport
+	Step    *ReviseChangeResultDesignChangeTargetStepTransport
+	Example *ReviseChangeResultDesignChangeTargetExampleTransport
+}
+
+// ReviseChangeResultDesignChangeTargetTransportKind identifies the selected branch of ReviseChangeResultDesignChangeTargetTransport.
+type ReviseChangeResultDesignChangeTargetTransportKind string
+
+const (
+	ReviseChangeResultDesignChangeTargetTransportKindScope   ReviseChangeResultDesignChangeTargetTransportKind = "scope"
+	ReviseChangeResultDesignChangeTargetTransportKindFlow    ReviseChangeResultDesignChangeTargetTransportKind = "flow"
+	ReviseChangeResultDesignChangeTargetTransportKindStep    ReviseChangeResultDesignChangeTargetTransportKind = "step"
+	ReviseChangeResultDesignChangeTargetTransportKindExample ReviseChangeResultDesignChangeTargetTransportKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u ReviseChangeResultDesignChangeTargetTransport) Kind() ReviseChangeResultDesignChangeTargetTransportKind {
+	return u.kind
+}
+
+// NewReviseChangeResultDesignChangeTargetTransportScope creates ReviseChangeResultDesignChangeTargetTransport with its scope branch selected.
+func NewReviseChangeResultDesignChangeTargetTransportScope(value *ReviseChangeResultDesignChangeScopeTransport) ReviseChangeResultDesignChangeTargetTransport {
+	return ReviseChangeResultDesignChangeTargetTransport{kind: ReviseChangeResultDesignChangeTargetTransportKindScope, Scope: value}
+}
+
+// AsScope returns the scope branch when it is selected.
+func (u ReviseChangeResultDesignChangeTargetTransport) AsScope() (_ *ReviseChangeResultDesignChangeScopeTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignChangeTargetTransportKindScope {
+		return
+	}
+	return u.Scope, true
+}
+
+// SetScope selects the scope branch.
+func (u *ReviseChangeResultDesignChangeTargetTransport) SetScope(value *ReviseChangeResultDesignChangeScopeTransport) {
+	u.kind = ReviseChangeResultDesignChangeTargetTransportKindScope
+	u.Scope = value
+}
+
+// NewReviseChangeResultDesignChangeTargetTransportFlow creates ReviseChangeResultDesignChangeTargetTransport with its flow branch selected.
+func NewReviseChangeResultDesignChangeTargetTransportFlow(value *ReviseChangeResultDesignChangeTargetFlowTransport) ReviseChangeResultDesignChangeTargetTransport {
+	return ReviseChangeResultDesignChangeTargetTransport{kind: ReviseChangeResultDesignChangeTargetTransportKindFlow, Flow: value}
+}
+
+// AsFlow returns the flow branch when it is selected.
+func (u ReviseChangeResultDesignChangeTargetTransport) AsFlow() (_ *ReviseChangeResultDesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignChangeTargetTransportKindFlow {
+		return
+	}
+	return u.Flow, true
+}
+
+// SetFlow selects the flow branch.
+func (u *ReviseChangeResultDesignChangeTargetTransport) SetFlow(value *ReviseChangeResultDesignChangeTargetFlowTransport) {
+	u.kind = ReviseChangeResultDesignChangeTargetTransportKindFlow
+	u.Flow = value
+}
+
+// NewReviseChangeResultDesignChangeTargetTransportStep creates ReviseChangeResultDesignChangeTargetTransport with its step branch selected.
+func NewReviseChangeResultDesignChangeTargetTransportStep(value *ReviseChangeResultDesignChangeTargetStepTransport) ReviseChangeResultDesignChangeTargetTransport {
+	return ReviseChangeResultDesignChangeTargetTransport{kind: ReviseChangeResultDesignChangeTargetTransportKindStep, Step: value}
+}
+
+// AsStep returns the step branch when it is selected.
+func (u ReviseChangeResultDesignChangeTargetTransport) AsStep() (_ *ReviseChangeResultDesignChangeTargetStepTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignChangeTargetTransportKindStep {
+		return
+	}
+	return u.Step, true
+}
+
+// SetStep selects the step branch.
+func (u *ReviseChangeResultDesignChangeTargetTransport) SetStep(value *ReviseChangeResultDesignChangeTargetStepTransport) {
+	u.kind = ReviseChangeResultDesignChangeTargetTransportKindStep
+	u.Step = value
+}
+
+// NewReviseChangeResultDesignChangeTargetTransportExample creates ReviseChangeResultDesignChangeTargetTransport with its example branch selected.
+func NewReviseChangeResultDesignChangeTargetTransportExample(value *ReviseChangeResultDesignChangeTargetExampleTransport) ReviseChangeResultDesignChangeTargetTransport {
+	return ReviseChangeResultDesignChangeTargetTransport{kind: ReviseChangeResultDesignChangeTargetTransportKindExample, Example: value}
+}
+
+// AsExample returns the example branch when it is selected.
+func (u ReviseChangeResultDesignChangeTargetTransport) AsExample() (_ *ReviseChangeResultDesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignChangeTargetTransportKindExample {
+		return
+	}
+	return u.Example, true
+}
+
+// SetExample selects the example branch.
+func (u *ReviseChangeResultDesignChangeTargetTransport) SetExample(value *ReviseChangeResultDesignChangeTargetExampleTransport) {
+	u.kind = ReviseChangeResultDesignChangeTargetTransportKindExample
+	u.Example = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviseChangeResultDesignChangeTargetTransport) Validate() error {
+	switch u.kind {
+	case ReviseChangeResultDesignChangeTargetTransportKindScope:
+		if u.Scope == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ReviseChangeResultDesignChangeTargetTransportKindFlow:
+		if u.Flow == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ReviseChangeResultDesignChangeTargetTransportKindStep:
+		if u.Step == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case ReviseChangeResultDesignChangeTargetTransportKindExample:
+		if u.Example == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignChangeTargetTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "ReviseChangeResultDesignChangeTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignChangeTargetTransportKindScope), string(ReviseChangeResultDesignChangeTargetTransportKindFlow), string(ReviseChangeResultDesignChangeTargetTransportKindStep), string(ReviseChangeResultDesignChangeTargetTransportKindExample)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviseChangeResultDesignChangeTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviseChangeResultDesignChangeTargetTransportKindScope:
+		value = u.Scope
+	case ReviseChangeResultDesignChangeTargetTransportKindFlow:
+		value = u.Flow
+	case ReviseChangeResultDesignChangeTargetTransportKindStep:
+		value = u.Step
+	case ReviseChangeResultDesignChangeTargetTransportKindExample:
+		value = u.Example
+	default:
+		return nil, fmt.Errorf("unexpected ReviseChangeResultDesignChangeTargetTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ReviseChangeResultDesignChangeTargetTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // ReviseChangeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ReviseChangeResultDesignTextSourceTransport struct {
 	kind     ReviseChangeResultDesignTextSourceTransportKind
@@ -52553,6 +55886,7 @@ func (u ReviseChangeResultDesignTextSourceTransport) MarshalJSON() ([]byte, erro
 // ReviseChangeResultDesignUpdateEditTransport stores exactly one selected Goa OneOf branch.
 type ReviseChangeResultDesignUpdateEditTransport struct {
 	kind                   ReviseChangeResultDesignUpdateEditTransportKind
+	ChangeRequest          *ReviseChangeResultDesignUpdateEditChangeRequestTransport
 	DocumentEdit           *ReviseChangeResultDesignUpdateEditDocumentEditTransport
 	Answer                 *ReviseChangeResultDesignUpdateEditAnswerTransport
 	ResolveRemoval         *ReviseChangeResultDesignUpdateEditResolveRemovalTransport
@@ -52567,6 +55901,7 @@ type ReviseChangeResultDesignUpdateEditTransport struct {
 type ReviseChangeResultDesignUpdateEditTransportKind string
 
 const (
+	ReviseChangeResultDesignUpdateEditTransportKindChangeRequest          ReviseChangeResultDesignUpdateEditTransportKind = "change_request"
 	ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit           ReviseChangeResultDesignUpdateEditTransportKind = "document_edit"
 	ReviseChangeResultDesignUpdateEditTransportKindAnswer                 ReviseChangeResultDesignUpdateEditTransportKind = "answer"
 	ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval         ReviseChangeResultDesignUpdateEditTransportKind = "resolve_removal"
@@ -52580,6 +55915,25 @@ const (
 // Kind returns the selected branch.
 func (u ReviseChangeResultDesignUpdateEditTransport) Kind() ReviseChangeResultDesignUpdateEditTransportKind {
 	return u.kind
+}
+
+// NewReviseChangeResultDesignUpdateEditTransportChangeRequest creates ReviseChangeResultDesignUpdateEditTransport with its change_request branch selected.
+func NewReviseChangeResultDesignUpdateEditTransportChangeRequest(value *ReviseChangeResultDesignUpdateEditChangeRequestTransport) ReviseChangeResultDesignUpdateEditTransport {
+	return ReviseChangeResultDesignUpdateEditTransport{kind: ReviseChangeResultDesignUpdateEditTransportKindChangeRequest, ChangeRequest: value}
+}
+
+// AsChangeRequest returns the change_request branch when it is selected.
+func (u ReviseChangeResultDesignUpdateEditTransport) AsChangeRequest() (_ *ReviseChangeResultDesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignUpdateEditTransportKindChangeRequest {
+		return
+	}
+	return u.ChangeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch.
+func (u *ReviseChangeResultDesignUpdateEditTransport) SetChangeRequest(value *ReviseChangeResultDesignUpdateEditChangeRequestTransport) {
+	u.kind = ReviseChangeResultDesignUpdateEditTransportKindChangeRequest
+	u.ChangeRequest = value
 }
 
 // NewReviseChangeResultDesignUpdateEditTransportDocumentEdit creates ReviseChangeResultDesignUpdateEditTransport with its document_edit branch selected.
@@ -52737,6 +56091,11 @@ func (u *ReviseChangeResultDesignUpdateEditTransport) SetUndo(value *ReviseChang
 // Validate checks that one complete branch is selected.
 func (u ReviseChangeResultDesignUpdateEditTransport) Validate() error {
 	switch u.kind {
+	case ReviseChangeResultDesignUpdateEditTransportKindChangeRequest:
+		if u.ChangeRequest == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit:
 		if u.DocumentEdit == nil {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
@@ -52780,7 +56139,7 @@ func (u ReviseChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ReviseChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ReviseChangeResultDesignUpdateEditTransportKindAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ReviseChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ReviseChangeResultDesignUpdateEditTransportKindRestore), string(ReviseChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateEditTransportKindChangeRequest), string(ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ReviseChangeResultDesignUpdateEditTransportKindAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ReviseChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ReviseChangeResultDesignUpdateEditTransportKindRestore), string(ReviseChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -52791,6 +56150,8 @@ func (u ReviseChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 	}
 	var value any
 	switch u.kind {
+	case ReviseChangeResultDesignUpdateEditTransportKindChangeRequest:
+		value = u.ChangeRequest
 	case ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit:
 		value = u.DocumentEdit
 	case ReviseChangeResultDesignUpdateEditTransportKindAnswer:
@@ -57214,6 +60575,97 @@ func EncodeRecordDissentResponseResult(in *highbay.SkepticFinding) ([]byte, erro
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode RecordDissentResponseResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// DecodeRefreshDesignUpdatePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeRefreshDesignUpdatePayload(data []byte) (out *highbay.RefreshDesignUpdatePayload, err error) {
+	var body *RefreshDesignUpdatePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RefreshDesignUpdatePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RefreshDesignUpdatePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RefreshDesignUpdatePayload JSON after first value: %w", err)
+	}
+	if err := ValidateRefreshDesignUpdatePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate RefreshDesignUpdatePayload JSON: %w", err)
+	}
+	{
+		out = &highbay.RefreshDesignUpdatePayload{
+			ChangeID:        *body.ChangeID,
+			UpdateID:        *body.UpdateID,
+			RequestRevision: *body.RequestRevision,
+		}
+	}
+	return out, nil
+}
+
+// EncodeRefreshDesignUpdateResult turns a service value into JSON using the field names in the Goa design.
+func EncodeRefreshDesignUpdateResult(in *highbay.StoryRefresh) ([]byte, error) {
+	var body *RefreshDesignUpdateResultTransport
+	{
+		body = &RefreshDesignUpdateResultTransport{
+			DraftFolder:    &in.DraftFolder,
+			OpID:           in.OpID,
+			State:          &in.State,
+			EvalOutcome:    in.EvalOutcome,
+			SnapshotDigest: in.SnapshotDigest,
+			Diagnostic:     in.Diagnostic,
+			Message:        &in.Message,
+		}
+		body.Stories = make([]*RefreshDesignUpdateResultStorySummaryTransport, len(in.Stories))
+		for i, val := range in.Stories {
+			if val == nil {
+				body.Stories[i] = nil
+				continue
+			}
+			body.Stories[i] = encodeStorySummaryToRefreshDesignUpdateResultStorySummaryTransport(val)
+		}
+		body.Diagnostics = make([]*RefreshDesignUpdateResultStudioDesignDiagnosticTransport, len(in.Diagnostics))
+		for i, val := range in.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
+			}
+			body.Diagnostics[i] = encodeStudioDesignDiagnosticToRefreshDesignUpdateResultStudioDesignDiagnosticTransport(val)
+		}
+		body.ServicePlacements = make([]*RefreshDesignUpdateResultServicePlacementTransport, len(in.ServicePlacements))
+		for i, val := range in.ServicePlacements {
+			if val == nil {
+				body.ServicePlacements[i] = nil
+				continue
+			}
+			body.ServicePlacements[i] = encodeServicePlacementToRefreshDesignUpdateResultServicePlacementTransport(val)
+		}
+		body.Decisions = make([]*RefreshDesignUpdateResultDraftDecisionTransport, len(in.Decisions))
+		for i, val := range in.Decisions {
+			if val == nil {
+				body.Decisions[i] = nil
+				continue
+			}
+			body.Decisions[i] = encodeDraftDecisionToRefreshDesignUpdateResultDraftDecisionTransport(val)
+		}
+		body.DecisionRemovals = make([]*RefreshDesignUpdateResultDecisionRemovalTransport, len(in.DecisionRemovals))
+		for i, val := range in.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = encodeDecisionRemovalToRefreshDesignUpdateResultDecisionRemovalTransport(val)
+		}
+	}
+	if err := ValidateRefreshDesignUpdateResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RefreshDesignUpdateResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RefreshDesignUpdateResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -62384,6 +65836,87 @@ func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport9(v *highba
 	return res
 }
 
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport2(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport3(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport4(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport5(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport6(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport7(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport8(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport9(v *highbay.ChangeRevision) *RefreshDesignUpdateResultChangeRevisionTransport {
+	res := &RefreshDesignUpdateResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
 	res := &RefreshStoryResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -62651,6 +66184,22 @@ func encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTranspor
 	return res
 }
 
+func encodeClientPackageNamingToRefreshDesignUpdateResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *RefreshDesignUpdateResultClientPackageNamingTransport {
+	res := &RefreshDesignUpdateResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
 func encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *RefreshStoryResultClientPackageNamingTransport {
 	res := &RefreshStoryResultClientPackageNamingTransport{
 		AttemptedPackage: v.AttemptedPackage,
@@ -62899,6 +66448,134 @@ func encodeDecisionAssessmentToGetStoryRefreshResultDecisionAssessmentTransport2
 	return res
 }
 
+func encodeDecisionAssessmentToRefreshDesignUpdateResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *RefreshDesignUpdateResultDecisionAssessmentTransport {
+	res := &RefreshDesignUpdateResultDecisionAssessmentTransport{}
+	var standingValue RefreshDesignUpdateResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *RefreshDesignUpdateResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToRefreshDesignUpdateResultOpenDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetOpen((*RefreshDesignUpdateResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RefreshDesignUpdateResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRefreshDesignUpdateResultRecordedDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*RefreshDesignUpdateResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_in_proposal":
+		actual, _ := v.Standing.AsRecordedInProposal()
+		var obj *RefreshDesignUpdateResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedInProposal((*RefreshDesignUpdateResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RefreshDesignUpdateResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport2(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*RefreshDesignUpdateResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RefreshDesignUpdateResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport3(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*RefreshDesignUpdateResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *RefreshDesignUpdateResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToRefreshDesignUpdateResultDecisionSourceTransport(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*RefreshDesignUpdateResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToRefreshDesignUpdateResultDecisionAssessmentTransport2(v *highbay.DecisionAssessment) *RefreshDesignUpdateResultDecisionAssessmentTransport {
+	res := &RefreshDesignUpdateResultDecisionAssessmentTransport{}
+	var standingValue RefreshDesignUpdateResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *RefreshDesignUpdateResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToRefreshDesignUpdateResultOpenDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetOpen((*RefreshDesignUpdateResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RefreshDesignUpdateResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRefreshDesignUpdateResultRecordedDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*RefreshDesignUpdateResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_in_proposal":
+		actual, _ := v.Standing.AsRecordedInProposal()
+		var obj *RefreshDesignUpdateResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport5(actual)
+		}
+		u := standingValue
+		u.SetRecordedInProposal((*RefreshDesignUpdateResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RefreshDesignUpdateResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport6(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*RefreshDesignUpdateResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RefreshDesignUpdateResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport7(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*RefreshDesignUpdateResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *RefreshDesignUpdateResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToRefreshDesignUpdateResultDecisionSourceTransport2(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*RefreshDesignUpdateResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
 func encodeDecisionAssessmentToRefreshStoryResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *RefreshStoryResultDecisionAssessmentTransport {
 	res := &RefreshStoryResultDecisionAssessmentTransport{}
 	var standingValue RefreshStoryResultDecisionStandingTransport
@@ -63038,6 +66715,17 @@ func encodeDecisionRemovalToGetStoryRefreshResultDecisionRemovalTransport(v *hig
 	return res
 }
 
+func encodeDecisionRemovalToRefreshDesignUpdateResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *RefreshDesignUpdateResultDecisionRemovalTransport {
+	res := &RefreshDesignUpdateResultDecisionRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Prompt:      &v.Prompt,
+	}
+	res.Previous = encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport4(v.Previous)
+	res.Assessment = encodeDecisionAssessmentToRefreshDesignUpdateResultDecisionAssessmentTransport2(v.Assessment)
+
+	return res
+}
+
 func encodeDecisionRemovalToRefreshStoryResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *RefreshStoryResultDecisionRemovalTransport {
 	res := &RefreshStoryResultDecisionRemovalTransport{
 		DecisionKey: &v.DecisionKey,
@@ -63063,6 +66751,24 @@ func encodeDecisionSourceToGetStoryRefreshResultDecisionSourceTransport2(v *high
 		Summary: &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport9(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToRefreshDesignUpdateResultDecisionSourceTransport(v *highbay.DecisionSource) *RefreshDesignUpdateResultDecisionSourceTransport {
+	res := &RefreshDesignUpdateResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToRefreshDesignUpdateResultDecisionSourceTransport2(v *highbay.DecisionSource) *RefreshDesignUpdateResultDecisionSourceTransport {
+	res := &RefreshDesignUpdateResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport9(v.Source)
 
 	return res
 }
@@ -63268,6 +66974,474 @@ func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(v *highbay.Des
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignChangeScopeToApproveMergeResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *ApproveMergeResultDesignChangeScopeTransport {
+	res := &ApproveMergeResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeScopeToConfirmIntentResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *ConfirmIntentResultDesignChangeScopeTransport {
+	res := &ConfirmIntentResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeScopeToDeclineRevisionResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *DeclineRevisionResultDesignChangeScopeTransport {
+	res := &DeclineRevisionResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeScopeToGetChangeResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *GetChangeResultDesignChangeScopeTransport {
+	res := &GetChangeResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeScopeToProposeChangeResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *ProposeChangeResultDesignChangeScopeTransport {
+	res := &ProposeChangeResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeScopeToReviseChangeResultDesignChangeScopeTransport(v *highbay.DesignChangeScope) *ReviseChangeResultDesignChangeScopeTransport {
+	res := &ReviseChangeResultDesignChangeScopeTransport{}
+
+	return res
+}
+
+func encodeDesignChangeSubjectToApproveMergeResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *ApproveMergeResultDesignChangeSubjectTransport {
+	res := &ApproveMergeResultDesignChangeSubjectTransport{}
+	var targetValue ApproveMergeResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *ApproveMergeResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToApproveMergeResultDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*ApproveMergeResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *ApproveMergeResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToApproveMergeResultDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*ApproveMergeResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *ApproveMergeResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToApproveMergeResultDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*ApproveMergeResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *ApproveMergeResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToApproveMergeResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*ApproveMergeResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeSubjectToConfirmIntentResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *ConfirmIntentResultDesignChangeSubjectTransport {
+	res := &ConfirmIntentResultDesignChangeSubjectTransport{}
+	var targetValue ConfirmIntentResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *ConfirmIntentResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToConfirmIntentResultDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*ConfirmIntentResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *ConfirmIntentResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToConfirmIntentResultDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*ConfirmIntentResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *ConfirmIntentResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToConfirmIntentResultDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*ConfirmIntentResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *ConfirmIntentResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToConfirmIntentResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*ConfirmIntentResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeSubjectToDeclineRevisionResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *DeclineRevisionResultDesignChangeSubjectTransport {
+	res := &DeclineRevisionResultDesignChangeSubjectTransport{}
+	var targetValue DeclineRevisionResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *DeclineRevisionResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToDeclineRevisionResultDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*DeclineRevisionResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *DeclineRevisionResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToDeclineRevisionResultDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*DeclineRevisionResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *DeclineRevisionResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToDeclineRevisionResultDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*DeclineRevisionResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *DeclineRevisionResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToDeclineRevisionResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*DeclineRevisionResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeSubjectToGetChangeResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *GetChangeResultDesignChangeSubjectTransport {
+	res := &GetChangeResultDesignChangeSubjectTransport{}
+	var targetValue GetChangeResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *GetChangeResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToGetChangeResultDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*GetChangeResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *GetChangeResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToGetChangeResultDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*GetChangeResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *GetChangeResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToGetChangeResultDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*GetChangeResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *GetChangeResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToGetChangeResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*GetChangeResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeSubjectToProposeChangeResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *ProposeChangeResultDesignChangeSubjectTransport {
+	res := &ProposeChangeResultDesignChangeSubjectTransport{}
+	var targetValue ProposeChangeResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *ProposeChangeResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToProposeChangeResultDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*ProposeChangeResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *ProposeChangeResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToProposeChangeResultDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*ProposeChangeResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *ProposeChangeResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToProposeChangeResultDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*ProposeChangeResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *ProposeChangeResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToProposeChangeResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*ProposeChangeResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport(v *highbay.DesignChangeSubject) *ReviseChangeResultDesignChangeSubjectTransport {
+	res := &ReviseChangeResultDesignChangeSubjectTransport{}
+	var targetValue ReviseChangeResultDesignChangeTargetTransport
+	switch string(v.Target.Kind()) {
+	case "scope":
+		actual, _ := v.Target.AsScope()
+		var obj *ReviseChangeResultDesignChangeScopeTransport
+		if actual != nil {
+			obj = encodeDesignChangeScopeToReviseChangeResultDesignChangeScopeTransport(actual)
+		}
+		u := targetValue
+		u.SetScope((*ReviseChangeResultDesignChangeScopeTransport)(obj))
+		targetValue = u
+	case "flow":
+		actual, _ := v.Target.AsFlow()
+		var obj *ReviseChangeResultDesignChangeTargetFlowTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetFlowToReviseChangeResultDesignChangeTargetFlowTransport(actual)
+		}
+		u := targetValue
+		u.SetFlow((*ReviseChangeResultDesignChangeTargetFlowTransport)(obj))
+		targetValue = u
+	case "step":
+		actual, _ := v.Target.AsStep()
+		var obj *ReviseChangeResultDesignChangeTargetStepTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetStepToReviseChangeResultDesignChangeTargetStepTransport(actual)
+		}
+		u := targetValue
+		u.SetStep((*ReviseChangeResultDesignChangeTargetStepTransport)(obj))
+		targetValue = u
+	case "example":
+		actual, _ := v.Target.AsExample()
+		var obj *ReviseChangeResultDesignChangeTargetExampleTransport
+		if actual != nil {
+			obj = encodeDesignChangeTargetExampleToReviseChangeResultDesignChangeTargetExampleTransport(actual)
+		}
+		u := targetValue
+		u.SetExample((*ReviseChangeResultDesignChangeTargetExampleTransport)(obj))
+		targetValue = u
+	}
+	res.Target = &targetValue
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToApproveMergeResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *ApproveMergeResultDesignChangeTargetExampleTransport {
+	res := &ApproveMergeResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToConfirmIntentResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *ConfirmIntentResultDesignChangeTargetExampleTransport {
+	res := &ConfirmIntentResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToDeclineRevisionResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *DeclineRevisionResultDesignChangeTargetExampleTransport {
+	res := &DeclineRevisionResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToGetChangeResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *GetChangeResultDesignChangeTargetExampleTransport {
+	res := &GetChangeResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToProposeChangeResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *ProposeChangeResultDesignChangeTargetExampleTransport {
+	res := &ProposeChangeResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetExampleToReviseChangeResultDesignChangeTargetExampleTransport(v *highbay.DesignChangeTargetBranchExample) *ReviseChangeResultDesignChangeTargetExampleTransport {
+	res := &ReviseChangeResultDesignChangeTargetExampleTransport{
+		FlowKey:    &v.FlowKey,
+		ExampleKey: &v.ExampleKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToApproveMergeResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *ApproveMergeResultDesignChangeTargetFlowTransport {
+	res := &ApproveMergeResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToConfirmIntentResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *ConfirmIntentResultDesignChangeTargetFlowTransport {
+	res := &ConfirmIntentResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToDeclineRevisionResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *DeclineRevisionResultDesignChangeTargetFlowTransport {
+	res := &DeclineRevisionResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToGetChangeResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *GetChangeResultDesignChangeTargetFlowTransport {
+	res := &GetChangeResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToProposeChangeResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *ProposeChangeResultDesignChangeTargetFlowTransport {
+	res := &ProposeChangeResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetFlowToReviseChangeResultDesignChangeTargetFlowTransport(v *highbay.DesignChangeTargetBranchFlow) *ReviseChangeResultDesignChangeTargetFlowTransport {
+	res := &ReviseChangeResultDesignChangeTargetFlowTransport{
+		FlowKey: &v.FlowKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToApproveMergeResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *ApproveMergeResultDesignChangeTargetStepTransport {
+	res := &ApproveMergeResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToConfirmIntentResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *ConfirmIntentResultDesignChangeTargetStepTransport {
+	res := &ConfirmIntentResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToDeclineRevisionResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *DeclineRevisionResultDesignChangeTargetStepTransport {
+	res := &DeclineRevisionResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToGetChangeResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *GetChangeResultDesignChangeTargetStepTransport {
+	res := &GetChangeResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToProposeChangeResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *ProposeChangeResultDesignChangeTargetStepTransport {
+	res := &ProposeChangeResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
+	}
+
+	return res
+}
+
+func encodeDesignChangeTargetStepToReviseChangeResultDesignChangeTargetStepTransport(v *highbay.DesignChangeTargetBranchStep) *ReviseChangeResultDesignChangeTargetStepTransport {
+	res := &ReviseChangeResultDesignChangeTargetStepTransport{
+		FlowKey: &v.FlowKey,
+		StepKey: &v.StepKey,
 	}
 
 	return res
@@ -64017,6 +68191,72 @@ func encodeDesignUpdateEditAnswerToReviseChangeResultDesignUpdateEditAnswerTrans
 		}
 		res.Choices[i] = encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(val)
 	}
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToApproveMergeResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *ApproveMergeResultDesignUpdateEditChangeRequestTransport {
+	res := &ApproveMergeResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToApproveMergeResultDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToConfirmIntentResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *ConfirmIntentResultDesignUpdateEditChangeRequestTransport {
+	res := &ConfirmIntentResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToConfirmIntentResultDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToDeclineRevisionResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *DeclineRevisionResultDesignUpdateEditChangeRequestTransport {
+	res := &DeclineRevisionResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToDeclineRevisionResultDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToGetChangeResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *GetChangeResultDesignUpdateEditChangeRequestTransport {
+	res := &GetChangeResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToGetChangeResultDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToProposeChangeResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *ProposeChangeResultDesignUpdateEditChangeRequestTransport {
+	res := &ProposeChangeResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToProposeChangeResultDesignChangeSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodeDesignUpdateEditChangeRequestToReviseChangeResultDesignUpdateEditChangeRequestTransport(v *highbay.DesignUpdateEditBranchChangeRequest) *ReviseChangeResultDesignUpdateEditChangeRequestTransport {
+	res := &ReviseChangeResultDesignUpdateEditChangeRequestTransport{
+		SubjectTitle: &v.SubjectTitle,
+		FlowTitle:    v.FlowTitle,
+		Text:         &v.Text,
+	}
+	res.Subject = encodeDesignChangeSubjectToReviseChangeResultDesignChangeSubjectTransport(v.Subject)
 
 	return res
 }
@@ -65185,6 +69425,15 @@ func encodeDesignUpdateToApproveMergeResultDesignUpdateTransport(v *highbay.Desi
 	}
 	var inputValue ApproveMergeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *ApproveMergeResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToApproveMergeResultDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*ApproveMergeResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *ApproveMergeResultDesignUpdateEditDocumentEditTransport
@@ -65333,6 +69582,15 @@ func encodeDesignUpdateToConfirmIntentResultDesignUpdateTransport(v *highbay.Des
 	}
 	var inputValue ConfirmIntentResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *ConfirmIntentResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToConfirmIntentResultDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*ConfirmIntentResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *ConfirmIntentResultDesignUpdateEditDocumentEditTransport
@@ -65481,6 +69739,15 @@ func encodeDesignUpdateToDeclineRevisionResultDesignUpdateTransport(v *highbay.D
 	}
 	var inputValue DeclineRevisionResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *DeclineRevisionResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToDeclineRevisionResultDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*DeclineRevisionResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *DeclineRevisionResultDesignUpdateEditDocumentEditTransport
@@ -65629,6 +69896,15 @@ func encodeDesignUpdateToGetChangeResultDesignUpdateTransport(v *highbay.DesignU
 	}
 	var inputValue GetChangeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *GetChangeResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToGetChangeResultDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*GetChangeResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *GetChangeResultDesignUpdateEditDocumentEditTransport
@@ -65777,6 +70053,15 @@ func encodeDesignUpdateToProposeChangeResultDesignUpdateTransport(v *highbay.Des
 	}
 	var inputValue ProposeChangeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *ProposeChangeResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToProposeChangeResultDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*ProposeChangeResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *ProposeChangeResultDesignUpdateEditDocumentEditTransport
@@ -65925,6 +70210,15 @@ func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(v *highbay.Desi
 	}
 	var inputValue ReviseChangeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
+	case "change_request":
+		actual, _ := v.Input.AsChangeRequest()
+		var obj *ReviseChangeResultDesignUpdateEditChangeRequestTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditChangeRequestToReviseChangeResultDesignUpdateEditChangeRequestTransport(actual)
+		}
+		u := inputValue
+		u.SetChangeRequest((*ReviseChangeResultDesignUpdateEditChangeRequestTransport)(obj))
+		inputValue = u
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
 		var obj *ReviseChangeResultDesignUpdateEditDocumentEditTransport
@@ -66210,6 +70504,15 @@ func encodeDraftDecisionToGetStoryRefreshResultDraftDecisionTransport(v *highbay
 		Key: &v.Key,
 	}
 	res.Assessment = encodeDecisionAssessmentToGetStoryRefreshResultDecisionAssessmentTransport(v.Assessment)
+
+	return res
+}
+
+func encodeDraftDecisionToRefreshDesignUpdateResultDraftDecisionTransport(v *highbay.DraftDecision) *RefreshDesignUpdateResultDraftDecisionTransport {
+	res := &RefreshDesignUpdateResultDraftDecisionTransport{
+		Key: &v.Key,
+	}
+	res.Assessment = encodeDecisionAssessmentToRefreshDesignUpdateResultDecisionAssessmentTransport(v.Assessment)
 
 	return res
 }
@@ -67375,6 +71678,18 @@ func encodeOpenDecisionToGetStoryRefreshResultOpenDecisionTransport(v *highbay.O
 
 func encodeOpenDecisionToGetStoryRefreshResultOpenDecisionTransport2(v *highbay.OpenDecision) *GetStoryRefreshResultOpenDecisionTransport {
 	res := &GetStoryRefreshResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToRefreshDesignUpdateResultOpenDecisionTransport(v *highbay.OpenDecision) *RefreshDesignUpdateResultOpenDecisionTransport {
+	res := &RefreshDesignUpdateResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToRefreshDesignUpdateResultOpenDecisionTransport2(v *highbay.OpenDecision) *RefreshDesignUpdateResultOpenDecisionTransport {
+	res := &RefreshDesignUpdateResultOpenDecisionTransport{}
 
 	return res
 }
@@ -69962,6 +74277,83 @@ func encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport(v 
 	return res
 }
 
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport2(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport3(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport4(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport5(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport5(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport6(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport6(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport7(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransport7(v *highbay.RecordedCommitment) *RefreshDesignUpdateResultRecordedCommitmentTransport {
+	res := &RefreshDesignUpdateResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport8(v.Source)
+
+	return res
+}
+
 func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
 	res := &RefreshStoryResultRecordedCommitmentTransport{
 		Option:     &v.Option,
@@ -70058,6 +74450,18 @@ func encodeRecordedDecisionToGetStoryRefreshResultRecordedDecisionTransport(v *h
 
 func encodeRecordedDecisionToGetStoryRefreshResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *GetStoryRefreshResultRecordedDecisionTransport {
 	res := &GetStoryRefreshResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToRefreshDesignUpdateResultRecordedDecisionTransport(v *highbay.RecordedDecision) *RefreshDesignUpdateResultRecordedDecisionTransport {
+	res := &RefreshDesignUpdateResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToRefreshDesignUpdateResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *RefreshDesignUpdateResultRecordedDecisionTransport {
+	res := &RefreshDesignUpdateResultRecordedDecisionTransport{}
 
 	return res
 }
@@ -72234,6 +76638,17 @@ func encodeServiceLaunchToGetBuildResultServiceLaunchTransport4(v *highbay.Servi
 
 func encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(v *highbay.ServicePlacement) *GetStoryRefreshResultServicePlacementTransport {
 	res := &GetStoryRefreshResultServicePlacementTransport{
+		ServiceKey:        &v.ServiceKey,
+		ImplementationDir: &v.ImplementationDir,
+		CommandDir:        v.CommandDir,
+		Code:              &v.Code,
+	}
+
+	return res
+}
+
+func encodeServicePlacementToRefreshDesignUpdateResultServicePlacementTransport(v *highbay.ServicePlacement) *RefreshDesignUpdateResultServicePlacementTransport {
+	res := &RefreshDesignUpdateResultServicePlacementTransport{
 		ServiceKey:        &v.ServiceKey,
 		ImplementationDir: &v.ImplementationDir,
 		CommandDir:        v.CommandDir,
@@ -75423,6 +79838,16 @@ func encodeStoryActorToProposeChangeResultStoryActorTransport2(v *highbay.StoryA
 	return res
 }
 
+func encodeStoryActorToRefreshDesignUpdateResultStoryActorTransport(v *highbay.StoryActor) *RefreshDesignUpdateResultStoryActorTransport {
+	res := &RefreshDesignUpdateResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func encodeStoryActorToRefreshStoryResultStoryActorTransport(v *highbay.StoryActor) *RefreshStoryResultStoryActorTransport {
 	res := &RefreshStoryResultStoryActorTransport{
 		Key:         &v.Key,
@@ -75730,6 +80155,25 @@ func encodeStoryFlowToProposeChangeResultStoryFlowTransport2(v *highbay.StoryFlo
 	return res
 }
 
+func encodeStoryFlowToRefreshDesignUpdateResultStoryFlowTransport(v *highbay.StoryFlow) *RefreshDesignUpdateResultStoryFlowTransport {
+	res := &RefreshDesignUpdateResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*RefreshDesignUpdateResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToRefreshDesignUpdateResultStoryStepTransport(val)
+	}
+
+	return res
+}
+
 func encodeStoryFlowToRefreshStoryResultStoryFlowTransport(v *highbay.StoryFlow) *RefreshStoryResultStoryFlowTransport {
 	res := &RefreshStoryResultStoryFlowTransport{
 		Key:         &v.Key,
@@ -75990,6 +80434,18 @@ func encodeStoryStepToProposeChangeResultStoryStepTransport(v *highbay.StoryStep
 
 func encodeStoryStepToProposeChangeResultStoryStepTransport2(v *highbay.StoryStep) *ProposeChangeResultStoryStepTransport {
 	res := &ProposeChangeResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+
+	return res
+}
+
+func encodeStoryStepToRefreshDesignUpdateResultStoryStepTransport(v *highbay.StoryStep) *RefreshDesignUpdateResultStoryStepTransport {
+	res := &RefreshDesignUpdateResultStoryStepTransport{
 		Key:         &v.Key,
 		ActorKey:    &v.ActorKey,
 		Summary:     &v.Summary,
@@ -76397,6 +80853,31 @@ func encodeStorySummaryToProposeChangeResultStorySummaryTransport2(v *highbay.St
 	return res
 }
 
+func encodeStorySummaryToRefreshDesignUpdateResultStorySummaryTransport(v *highbay.StorySummary) *RefreshDesignUpdateResultStorySummaryTransport {
+	res := &RefreshDesignUpdateResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*RefreshDesignUpdateResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToRefreshDesignUpdateResultStoryActorTransport(val)
+	}
+	res.Flows = make([]*RefreshDesignUpdateResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToRefreshDesignUpdateResultStoryFlowTransport(val)
+	}
+
+	return res
+}
+
 func encodeStorySummaryToRefreshStoryResultStorySummaryTransport(v *highbay.StorySummary) *RefreshStoryResultStorySummaryTransport {
 	res := &RefreshStoryResultStorySummaryTransport{
 		Name:        &v.Name,
@@ -76642,6 +81123,22 @@ func encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTr
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTransport(v.ClientPackage)
+	}
+
+	return res
+}
+
+func encodeStudioDesignDiagnosticToRefreshDesignUpdateResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *RefreshDesignUpdateResultStudioDesignDiagnosticTransport {
+	res := &RefreshDesignUpdateResultStudioDesignDiagnosticTransport{
+		Code:      &v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
+	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToRefreshDesignUpdateResultClientPackageNamingTransport(v.ClientPackage)
 	}
 
 	return res

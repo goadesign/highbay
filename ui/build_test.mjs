@@ -13564,6 +13564,63 @@ test("Project channel and live workspace rows preserve reading and focus", async
         "when Cancel update disappears, focus stays in that update");
     });
 
+    await t.test("a requested change keeps the owner's words and follows the outcome of withdrawal", () => {
+      const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
+      const request = {
+        update_id: "request-1",
+        source: "request",
+        accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: "r1" } },
+        input: { kind: "change_request", subject: { target: { kind: "step", flow_key: "ship", step_key: "receive" } },
+          subject_title: "Receive the order", flow_title: "Ship an order",
+          text: "Explain what happens if the order arrives twice." },
+        status: { state: "applying" },
+      };
+      const secondRequest = {
+        ...request, update_id: "request-2", status: { state: "pending" },
+        input: { ...request.input, subject: { target: { kind: "step", flow_key: "ship", step_key: "dispatch" } },
+          subject_title: "Dispatch the order" },
+      };
+      let withdrawn;
+      const render = (item) => React.act(() => root.render(React.createElement(DesignUpdates, {
+        key: "request-withdrawal", changeID: "chg-1", revision: "r2", updates: { items: [item, secondRequest] },
+        open: true, disabled: false, error: null, onClose() {}, onNavigate() {},
+        onCancel(id) { withdrawn = id; }, onResolve() {}, onUndo() {}, onRestore() {},
+      })));
+      const row = () => host.querySelector("#design-update-request-1").closest("article");
+      const original = () => row().querySelector(".he-top a");
+      render(request);
+      assert.equal(original().textContent, "Receive the order");
+      assert.equal(original().getAttribute("aria-label"), "View original Receive the order in Ship an order");
+      assert.equal(host.querySelector("#design-update-request-2 b").textContent, "Dispatch the order");
+      assert.equal(new URL(host.querySelector("#design-update-request-2 a").href).searchParams.get("step"), "dispatch");
+      assert.match(row().textContent, /Explain what happens if the order arrives twice\./);
+      const withdraw = [...row().querySelectorAll("button")].find((button) => button.textContent.trim() === "Withdraw request");
+      assert.ok(withdraw);
+      withdraw.focus();
+      React.act(() => withdraw.click());
+      assert.equal(withdrawn, request.update_id);
+
+      render({ ...request, status: { state: "applied", request_revision: "r2", changes: [] } });
+      assert.equal(withdraw.isConnected, false);
+      assert.equal(dom.window.document.activeElement, row().querySelector(".he-top"));
+      const source = new URL(original().href);
+      assert.equal(source.searchParams.get("revision"), "r1");
+      assert.equal(source.searchParams.get("flow"), "ship");
+      assert.equal(source.searchParams.get("step"), "receive");
+      const version = [...row().querySelectorAll("a")].find((link) => link.textContent === "View resulting version");
+      const destination = new URL(version.href);
+      assert.equal(destination.searchParams.get("revision"), "r2");
+      assert.equal(destination.searchParams.get("view"), "overview");
+      assert.equal(destination.searchParams.has("step"), false);
+      assert.match(row().textContent, /Explain what happens if the order arrives twice\./);
+
+      render({ ...request, status: { state: "cancelled" } });
+      assert.equal(row().querySelector(".st").textContent, "Withdrawn");
+      assert.doesNotMatch(row().textContent, /Withdraw request/);
+      assert.equal(new URL(original().href).href, source.href);
+    });
+
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
       function Harness({ place }) {

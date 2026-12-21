@@ -55,33 +55,49 @@ func (e *committedDesignCanonicalError) Unwrap() error { return e.cause }
 func (c *ControlPlane) readDraftSnapshot(
 	ctx context.Context, wsDir string, wsDev, wsIno uint64,
 ) (files map[string]string, saved madeFromRecord, prepared preparedDesignCommit, err error) {
-	err = c.withDraftSnapshot(ctx, wsDir, wsDev, wsIno, func(_ *os.Root, draft *os.Root, list madeFromRecord) error {
-		var readErr error
-		files, readErr = designversion.ReadDraft(filepath.Join(wsDir, draftFolderName), draft)
+	err = c.withDraftSnapshot(ctx, wsDir, wsDev, wsIno, func(project, draft *os.Root, list madeFromRecord) error {
+		if err := c.applyDraftRequest(ctx, project, draft, &list, nil); err != nil {
+			return err
+		}
+		if list.Request != nil {
+			return genhighbay.MakeConflict(errors.New("call update_draft to correct the saved Design change request before refreshing the draft"))
+		}
 		saved = list
-		if readErr != nil {
-			return genhighbay.MakeUnprocessable(readErr)
-		}
-		source := designeval.SourceFromRoot(draft)
-		paths, readErr := designeval.EmbeddedDesignPaths(ctx, files, source)
-		if readErr != nil {
-			return genhighbay.MakeUnprocessable(readErr)
-		}
-		suite, readErr := readDraftSuite(draft)
-		if readErr != nil {
-			return genhighbay.MakeUnprocessable(readErr)
-		}
-		if len(paths) > 0 || len(suite) > 0 {
-			treeFiles := maps.Clone(files)
-			maps.Copy(treeFiles, suite)
-			prepared, readErr = c.cards.prepareDesignTree(ctx, treeFiles, embeddedDesignInputs{names: paths, source: source})
-			if readErr != nil {
-				return readErr
-			}
-		}
-		return nil
+		var readErr error
+		files, prepared, readErr = c.cards.readStorySource(ctx, filepath.Join(wsDir, draftFolderName), draft)
+		return readErr
 	})
 	return files, saved, prepared, err
+}
+
+// readStorySource captures the authored files and pins embedded inputs and
+// the test module from one opened directory before evaluation can start.
+func (s *cardStore) readStorySource(
+	ctx context.Context, path string, root *os.Root,
+) (map[string]string, preparedDesignCommit, error) {
+	files, err := designversion.ReadDraft(path, root)
+	if err != nil {
+		return nil, preparedDesignCommit{}, genhighbay.MakeUnprocessable(err)
+	}
+	source := designeval.SourceFromRoot(root)
+	paths, err := designeval.EmbeddedDesignPaths(ctx, files, source)
+	if err != nil {
+		return nil, preparedDesignCommit{}, genhighbay.MakeUnprocessable(err)
+	}
+	suite, err := readDraftSuite(root)
+	if err != nil {
+		return nil, preparedDesignCommit{}, genhighbay.MakeUnprocessable(err)
+	}
+	var prepared preparedDesignCommit
+	if len(paths) > 0 || len(suite) > 0 {
+		treeFiles := maps.Clone(files)
+		maps.Copy(treeFiles, suite)
+		prepared, err = s.prepareDesignTree(ctx, treeFiles, embeddedDesignInputs{names: paths, source: source})
+		if err != nil {
+			return nil, preparedDesignCommit{}, err
+		}
+	}
+	return files, prepared, nil
 }
 
 // withDraftSnapshot owns materialization, workspace identity and the draft/list

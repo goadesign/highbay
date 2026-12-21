@@ -88,7 +88,6 @@ func (c *ControlPlane) ReviseChange(
 	if err != nil {
 		return nil, err
 	}
-
 	snapshot := refreshedSnapshot{
 		designDeps:   latest.designDeps,
 		stories:      cloneStorySummaries(latest.stories),
@@ -98,7 +97,11 @@ func (c *ControlPlane) ReviseChange(
 	}
 	var prepared, preparedBaseline preparedDesignCommit
 	if p.StoryRefreshOpID != nil {
-		snapshot, err = c.adoptStoryRefresh(principal, *p.StoryRefreshOpID)
+		target := designUpdateRefreshTarget{}
+		if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+			target = designUpdateRefreshTarget{changeID: p.ChangeID, updateID: applying.Item.UpdateID, revision: p.RequestRevision}
+		}
+		snapshot, err = c.adoptStoryRefreshFrom(principal, *p.StoryRefreshOpID, target)
 		if err != nil {
 			return nil, err
 		}
@@ -120,6 +123,7 @@ func (c *ControlPlane) ReviseChange(
 		if err != nil {
 			return nil, err
 		}
+		updateResult.Refresh = snapshot.assignment
 	}
 
 	_, span := c.tracer("highbay/controlplane").Start(
@@ -223,6 +227,11 @@ func (c *ControlPlane) ReviseChange(
 		baselineCommit:       baselineCommit,
 		baselineDesignCommit: baselineDesign,
 		baselineEval:         baselineEval,
+	}
+	if updateResult != nil && updateResult.Refresh != nil {
+		if err := c.finishPriorDraftRequest(ctx); err != nil {
+			return nil, err
+		}
 	}
 	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot.files, prepared, preparedBaseline, updateResult)
 	if err != nil {
@@ -380,6 +389,11 @@ func (c *ControlPlane) saveRevision(
 		if !sameDesignUpdatePreparation(&updateResult.Assignment, applying) {
 			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the Design update changed while checking its result; take the current assignment again"))
 		}
+		if updateResult.Refresh != nil {
+			if err := c.verifyAssignedStoryRefresh(updateResult.Refresh); err != nil {
+				return storedChangeCard{}, err
+			}
+		}
 		if response, ok := applying.Item.Input.AsResolveQuestionAnswer(); ok && !current.questionAnswerResponseCurrent(response) {
 			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the earlier answer changed while you were applying this update"))
 		}
@@ -427,7 +441,11 @@ func (c *ControlPlane) saveRevision(
 		if preparedBaseline != (preparedDesignCommit{}) {
 			next.baselineDesignCommit = preparedBaseline.commit
 		}
-		if err := c.recordRefreshedSnapshot(span, refreshedSnapshot{files: files, madeFrom: next.madeFrom}); err != nil {
+		snapshot := refreshedSnapshot{files: files, madeFrom: next.madeFrom}
+		if updateResult != nil {
+			snapshot.assignment = updateResult.Refresh
+		}
+		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
 			return storedChangeCard{}, err
 		}
 		next.designCommit, err = c.cards.anchorDesignCommit(ctx, prepared)
@@ -568,6 +586,11 @@ func (c *ControlPlane) saveRevision(
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
 	saved.rememberDesign(current.latest())
+	if updateResult != nil && updateResult.Refresh != nil {
+		if err := c.stageDraftRequest(p.ChangeID, applying.Item.UpdateID, rev); err != nil {
+			return storedChangeCard{}, err
+		}
+	}
 	if err := c.cards.save(saved); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultStorageSave)))
 		span.RecordError(err)
@@ -620,6 +643,28 @@ func (c *ControlPlane) declineRevision(
 	var retired []*savedDesignUpdate
 	for i := range record.designUpdates {
 		update := &record.designUpdates[i]
+		if request, ok := update.Item.Input.AsChangeRequest(); ok {
+			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying || update.AppliedFrom != declinedRev {
+				continue
+			}
+			// The owner declined a revision, so retire its assignment and keep
+			// the request on its original subject.
+			attention, err := record.designChangeRequestAttention(record.revisionInForce(), request.Subject.Target)
+			if err != nil {
+				return storedChangeCard{}, err
+			}
+			previous := *update
+			retired = append(retired, &previous)
+			update.AppliedFrom = ""
+			if attention == nil {
+				update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+			} else {
+				update.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
+					Attention: *attention,
+				})
+			}
+			continue
+		}
 		if !cardOnlyDesignUpdate(update.Item.Input.Kind()) {
 			continue
 		}

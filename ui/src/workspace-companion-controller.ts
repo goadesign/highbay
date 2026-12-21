@@ -63,7 +63,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     referenceOpen: false,
   };
 
-  function resetSession() {
+  function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
     state.trialCommit = undefined;
     state.trialLive = undefined;
     state.trialModel = undefined;
@@ -72,6 +72,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.trialNotice = undefined;
     state.trialDraftCommit = undefined;
     state.trialDraft = { serviceKey: "", words: "", modelDraft: null };
+    if (returnToUpdate !== undefined) state.openDesignUpdates = returnToUpdate;
   }
 
   function trialDraftFor(candidateCommit: string): LiveTrialDraft {
@@ -252,7 +253,10 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (outcome.ok) {
       if (retryKey !== undefined) saveStoredValue(retryKey, null);
       await host.refresh();
-    } else state.designUpdateError = outcome.message;
+    } else {
+      if (operation === "cancel_design_update" && outcome.status === 409) await host.refresh();
+      state.designUpdateError = outcome.message;
+    }
     host.render();
   }
 

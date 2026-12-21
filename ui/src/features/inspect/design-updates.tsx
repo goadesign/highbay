@@ -4,9 +4,9 @@
 // behind it; viewing an earlier version keeps the pane open beside that
 // version until the person goes back or opens the current one.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
+import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
-import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
+import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
 import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel } from "../../workspace-route";
@@ -27,6 +27,8 @@ interface DesignUpdatesProps {
   // onViewVersion opens an earlier version while keeping this pane open
   // beside it; when omitted, viewing navigates like any other link.
   onViewVersion?: (next: WorkspaceAddress) => void;
+  // A request links to a separate page and restores its row on Back.
+  onViewRequestVersion?: (next: WorkspaceAddress, updateID: string) => void;
   // address is the stage address behind the pane. Viewing a version is
   // the one navigation that keeps the pane open; any other address
   // change calls onForceClose so the pane never lingers over the next
@@ -94,7 +96,11 @@ export function DesignUpdates(props: DesignUpdatesProps) {
       {props.error === null ? null : <p className="dp-lead" role="alert">{props.error}</p>}
       {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
         <p className="dp-lead">This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p className="dp-lead">No design updates yet.</p> : null}
-      {current.length === 0 ? null : <p className="dp-lead">Pending updates must finish before you can agree.</p>}
+      {current.length === 0 ? null : <p className="dp-lead">
+        {current.every((item) => item.input.kind === "change_request")
+          ? "You can agree after these requests are applied or withdrawn."
+          : "Pending updates must be resolved before you can agree."}
+      </p>}
       {rows}
     </DetailPane>
   );
@@ -129,9 +135,10 @@ function formatUpdatePath(filePath: string): string {
 }
 
 /** statusPill maps an update's state to the board pill tone and words. */
-function statusPill({ status }: DesignUpdate): { tone: string; label: string; sub?: string } {
+function statusPill({ input, status }: DesignUpdate): { tone: string; label: string; sub?: string } {
   switch (status.state) {
     case "applied": {
+      if (input.kind === "change_request") return { tone: "ok", label: "Applied" };
       const sub = [status.changes.length === 0 ? "Wording only" : "Updated design",
         status.reworded ? "Reworded by the Architect" : null].filter((part) => part !== null).join(" · ");
       return { tone: "ok", label: "Applied", sub };
@@ -140,8 +147,20 @@ function statusPill({ status }: DesignUpdate): { tone: string; label: string; su
       return { tone: "run", label: "Applying" };
     case "needs_attention":
       return { tone: "you", label: needsYouLabel };
+    case "cancelled":
+      return { tone: "", label: input.kind === "change_request" ? "Withdrawn" : STATUS.cancelled };
     default:
       return { tone: "", label: STATUS[status.state] };
+  }
+}
+
+/** requestWalk opens the exact subject on its original saved flow. */
+function requestWalk(target: DesignChangeSubject["target"]): WalkPosition | undefined {
+  switch (target.kind) {
+    case "scope": return undefined;
+    case "example": return { kind: "flow", flowKey: target.flow_key, path: { kind: "example", key: target.example_key } };
+    case "flow": return { kind: "flow", flowKey: target.flow_key };
+    case "step": return { kind: "flow", flowKey: target.flow_key, stepKey: target.step_key };
   }
 }
 
@@ -150,6 +169,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const [readText, setReadText] = useState(false);
   const heading = useRef<HTMLDivElement>(null);
   const focusedControl = useRef<HTMLElement | null>(null);
+  const withdrawing = useRef<HTMLButtonElement | null>(null);
   const { input, source, status, update_id: id } = item;
   const current = isCurrentUpdate(item);
   const pill = statusPill(item);
@@ -157,22 +177,48 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   // Moving a focused row or removing a completed action can drop DOM focus.
   // Restore it within this update while leaving focus elsewhere untouched.
   useLayoutEffect(() => {
+    const withdrawal = withdrawing.current;
+    if (withdrawal !== null && !controls.disabled) {
+      withdrawing.current = null;
+      if (document.activeElement === document.body) {
+        (withdrawal.isConnected ? withdrawal : heading.current)?.focus();
+      }
+    }
     const focused = focusedControl.current;
     if (focused === null || document.activeElement !== document.body) return;
     (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: true });
-  }, [current]);
+  }, [controls.disabled, current]);
 
-  const canCancel = status.state === "pending" || (status.state === "needs_attention" && status.attention.kind !== "conflict");
+  const request = input.kind === "change_request" ? input : undefined;
+  const canCancel = status.state === "pending" || (request !== undefined && status.state === "applying") ||
+    (status.state === "needs_attention" && status.attention.kind !== "conflict");
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
     : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"
     : input.kind === "resolve_example_review" ? "Earlier example"
     : input.kind === "resolve_preserved_review" ? "Earlier preserved behavior"
-    : input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update";
+    : input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design"
+    : request !== undefined ? request.subject_title : "Undo an update";
+  const original = request === undefined || item.base.from.kind !== "revision" ? undefined : item.base.from.request_revision;
+  const subjectWalk = request === undefined ? undefined : requestWalk(request.subject.target);
+  const originalAddress: WorkspaceAddress | undefined = original === undefined ? undefined : {
+    kind: "change", id: controls.changeID,
+    proposal: subjectWalk === undefined
+      ? { revision: original, saved: true, design: { kind: "overview" } }
+      : { revision: original, saved: true, walk: subjectWalk },
+  };
   const address = (revision: string): WorkspaceAddress => ({
-    kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
+    kind: "change", id: controls.changeID,
+    proposal: request === undefined
+      ? { revision, saved: true, design: { kind: "document", file: path } }
+      : { revision, saved: true, design: { kind: "overview" } },
   });
   const viewVersion = controls.onViewVersion ?? controls.onNavigate;
+  const viewRequestVersion = (next: WorkspaceAddress) => {
+    if (controls.onViewRequestVersion === undefined) controls.onNavigate(next);
+    else controls.onViewRequestVersion(next, id);
+  };
+  const subjectLabel = request?.flow_title === undefined ? title : `${title} in ${request.flow_title}`;
   const outside = source === "outside_file";
   const showTextToggle = input.kind === "document_edit";
   const showAppliedActions = status.state === "applied" && input.kind !== "resolve_question_answer";
@@ -182,10 +228,18 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
       data-needs-you={status.state === "needs_attention" || undefined}
       onFocusCapture={(event) => { focusedControl.current = event.target; }}
       onBlurCapture={() => { focusedControl.current = null; }}>
-      <span className="av" data-outside={outside || undefined} aria-hidden="true">{outside ? "D" : "Y"}</span>
       <div className="he-top" id={"design-update-" + id} ref={heading} tabIndex={-1}
+        data-request={request !== undefined || undefined}
         data-jump-highlight={id === controls.selected || undefined}>
-        <b>{title}</b>
+        {request === undefined ? <b>{title}</b> : (
+          <div className="he-subject">
+            <b>{originalAddress === undefined ? title : (
+              <WorkspaceLink variant="accent" address={originalAddress}
+                label={`View original ${subjectLabel}`} onNavigate={viewRequestVersion}>{title}</WorkspaceLink>
+            )}</b>
+            {request.flow_title === undefined ? null : <p className="he-meta">{request.flow_title}</p>}
+          </div>
+        )}
         <time dateTime={item.accepted_at}>{new Date(item.accepted_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
       </div>
       {outside ? <p className="he-meta">Changed on disk</p> : null}
@@ -200,6 +254,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           ))}
         </div>
       ) : null}
+      {request === undefined ? null : <div className="words">{renderMessageMarkdown(request.text, { softBreak: "space" })}</div>}
       {input.kind !== "resolve_removal" ? null : (
         <div className="words">
           <strong>{decisionRemovalLabel[input.action]}</strong> · {input.previous.option}
@@ -256,12 +311,23 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
             </LinkButton>
           ) : null}
           {canCancel ? (
-            <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
+            <Button variant="secondary" disabled={controls.disabled}
+              aria-label={request === undefined ? undefined : `Withdraw request for ${subjectLabel}`}
+              onClick={(event) => {
+              if (request !== undefined && document.activeElement === event.currentTarget) {
+                withdrawing.current = event.currentTarget;
+              }
+              controls.onCancel(id);
+            }}>
+              {request === undefined ? "Cancel update" : "Withdraw request"}
+            </Button>
           ) : null}
           {!showAppliedActions ? null : (
             <>
               <WorkspaceLink variant="accent" address={address(status.request_revision)}
-                onNavigate={viewVersion}>View this version</WorkspaceLink>
+                onNavigate={request === undefined ? viewVersion : viewRequestVersion}>
+                {request === undefined ? "View this version" : "View resulting version"}
+              </WorkspaceLink>
               <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onUndo(id)}>Undo</Button>
               {status.request_revision === controls.revision ? null : (
                 <Button variant="ghost" disabled={controls.disabled}

@@ -57,6 +57,12 @@ func (c *ControlPlane) UpdateDraft(ctx context.Context) (*genhighbay.DraftUpdate
 	defer span.End()
 	result := &genhighbay.DraftUpdateResult{DraftFolder: filepath.Join(wsDir, draftFolderName), Taken: []string{}, Merged: []string{}, ToCorrect: []*genhighbay.DraftCorrection{}}
 	err := c.withDraftSnapshot(ctx, wsDir, dev, ino, func(project, draft *os.Root, list madeFromRecord) error {
+		if err := c.applyDraftRequest(ctx, project, draft, &list, result); err != nil {
+			return err
+		}
+		if len(result.ToCorrect) > 0 {
+			return nil
+		}
 		draftFiles, err := readUpdateFolder(correctInDraft, result.DraftFolder, draft)
 		if err != nil {
 			return err

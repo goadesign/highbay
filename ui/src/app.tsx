@@ -218,7 +218,7 @@ function openWorkspace(
       buildError = undefined;
     },
     clearWakeMessage: () => brief.clearWakeMessage(),
-    resetCompanionSession: () => companion.resetSession(),
+    resetCompanionSession: (returnToUpdate) => companion.resetSession(returnToUpdate),
     focusStage: () => view.focus(),
     render: () => render(),
     refresh: () => { void refresh(); },

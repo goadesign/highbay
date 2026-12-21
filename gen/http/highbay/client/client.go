@@ -124,6 +124,10 @@ type Client struct {
 	// refresh_story endpoint.
 	RefreshStoryDoer goahttp.Doer
 
+	// RefreshDesignUpdate Doer is the HTTP client used to make requests to the
+	// refresh_design_update endpoint.
+	RefreshDesignUpdateDoer goahttp.Doer
+
 	// GetStoryRefresh Doer is the HTTP client used to make requests to the
 	// get_story_refresh endpoint.
 	GetStoryRefreshDoer goahttp.Doer
@@ -500,6 +504,10 @@ type Client struct {
 	// write_baseline_layout endpoint.
 	WriteBaselineLayoutDoer goahttp.Doer
 
+	// SubmitDesignChangeRequest Doer is the HTTP client used to make requests to
+	// the submit_design_change_request endpoint.
+	SubmitDesignChangeRequestDoer goahttp.Doer
+
 	// SubmitDesignUpdate Doer is the HTTP client used to make requests to the
 	// submit_design_update endpoint.
 	SubmitDesignUpdateDoer goahttp.Doer
@@ -593,6 +601,7 @@ func NewClient(
 		ReadCheckOutputDoer:               doer,
 		ListTracesDoer:                    doer,
 		RefreshStoryDoer:                  doer,
+		RefreshDesignUpdateDoer:           doer,
 		GetStoryRefreshDoer:               doer,
 		UpdateDraftDoer:                   doer,
 		GetTeamDoer:                       doer,
@@ -687,6 +696,7 @@ func NewClient(
 		RecordDissentResponseDoer:         doer,
 		SaveDiagramLayoutDoer:             doer,
 		WriteBaselineLayoutDoer:           doer,
+		SubmitDesignChangeRequestDoer:     doer,
 		SubmitDesignUpdateDoer:            doer,
 		OpenDesignDocumentDoer:            doer,
 		CancelDesignUpdateDoer:            doer,
@@ -1298,6 +1308,30 @@ func (c *Client) RefreshStory() goa.Endpoint {
 		resp, err := c.RefreshStoryDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "refresh_story", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RefreshDesignUpdate returns an endpoint that makes HTTP requests to the
+// highbay service refresh_design_update server.
+func (c *Client) RefreshDesignUpdate() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRefreshDesignUpdateRequest(c.encoder)
+		decodeResponse = DecodeRefreshDesignUpdateResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRefreshDesignUpdateRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RefreshDesignUpdateDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "refresh_design_update", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -3376,6 +3410,30 @@ func (c *Client) WriteBaselineLayout() goa.Endpoint {
 		resp, err := c.WriteBaselineLayoutDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "write_baseline_layout", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SubmitDesignChangeRequest returns an endpoint that makes HTTP requests to
+// the highbay service submit_design_change_request server.
+func (c *Client) SubmitDesignChangeRequest() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSubmitDesignChangeRequestRequest(c.encoder)
+		decodeResponse = DecodeSubmitDesignChangeRequestResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSubmitDesignChangeRequestRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SubmitDesignChangeRequestDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "submit_design_change_request", err)
 		}
 		return decodeResponse(resp)
 	}

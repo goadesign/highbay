@@ -12,7 +12,7 @@ export type WalkPath = { kind: "example" | "branch"; key: string };
 // WalkPosition bookmarks one flow and case, or the scope at the end of a walk.
 export type WalkPosition =
   | { kind: "scope" }
-  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; diagram?: "system" | "sequence" };
+  | { kind: "flow"; flowKey: string; path?: WalkPath; tick?: number; stepKey?: string; diagram?: "system" | "sequence" };
 
 // DesignPosition identifies an evaluated record within a proposal or the merged project.
 export type DesignPosition =
@@ -95,7 +95,8 @@ export function workspaceURL(address: WorkspaceAddress): string {
         query.set("walk", "flow");
         query.set("flow", walk.flowKey);
         if (walk.path !== undefined) query.set(walk.path.kind, walk.path.key);
-        if (walk.tick !== undefined) query.set("tick", String(walk.tick));
+        if (walk.stepKey !== undefined) query.set("step", walk.stepKey);
+        else if (walk.tick !== undefined) query.set("tick", String(walk.tick));
         if (walk.diagram !== undefined) query.set("diagram", walk.diagram);
       }
       if (address.proposal.design !== undefined) writeDesignPosition(query, address.proposal.design);
@@ -240,10 +241,11 @@ function walkFromURL(query: URLSearchParams): WalkPosition | undefined {
   const path: WalkPath | undefined = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : undefined;
   const rawTick = query.get("tick");
   const tick = rawTick ? Number(rawTick) : Number.NaN;
+  const stepKey = query.get("step") || undefined;
   const diagram = query.get("diagram");
   return {
-    kind: "flow", flowKey, path,
-    tick: Number.isSafeInteger(tick) && tick >= 0 ? tick : undefined,
+    kind: "flow", flowKey, path, ...(stepKey === undefined ? {} : { stepKey }),
+    tick: stepKey === undefined && Number.isSafeInteger(tick) && tick >= 0 ? tick : undefined,
     diagram: diagram === "sequence" || diagram === "system" ? diagram : undefined,
   };
 }

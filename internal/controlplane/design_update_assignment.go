@@ -180,6 +180,12 @@ func (c *ControlPlane) prepareDesignUpdate(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
 ) (map[string]string, *genhighbay.DesignUpdateObstacle, error) {
 	latest := record.latest()
+	if request, ok := update.Item.Input.AsChangeRequest(); ok {
+		attention, err := record.designChangeRequestAttention(latest, request.Subject.Target)
+		if err != nil || attention != nil {
+			return nil, attention, err
+		}
+	}
 	if response, ok := update.Item.Input.AsResolveQuestionAnswer(); ok {
 		if record.questionAnswerResponseCurrent(response) {
 			return nil, nil, nil
@@ -361,6 +367,17 @@ func (s *cardStore) stageDesignUpdateInputs(
 			return "", err
 		}
 	}
+	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+		suite, err := s.readDraftSuiteCommit(ctx, sourceCommit)
+		if err != nil {
+			return "", err
+		}
+		if len(suite) != 0 {
+			if err := writeDraftSuiteToBuild(root, suite); err != nil {
+				return "", err
+			}
+		}
+	}
 	stage, err := os.Open(directory)
 	if err != nil {
 		return "", err
@@ -464,6 +481,11 @@ func (c *ControlPlane) retireDesignUpdateInputs(ctx context.Context, changeID st
 	if update.AppliedFrom == "" {
 		return
 	}
+	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+		c.retireAssignedStoryRefresh(designUpdateRefreshTarget{
+			changeID: changeID, updateID: update.Item.UpdateID, revision: update.AppliedFrom,
+		})
+	}
 	directory := c.cards.designUpdateInputPath(changeID, update.Item.UpdateID, update.AppliedFrom)
 	if err := c.cards.removeDesignUpdateInputs(directory); err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.retire_design_update_input")
@@ -556,6 +578,9 @@ func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUp
 // update from designUpdateNeedsStoryRefresh: revise_change directly, or
 // refresh_story first and name the succeeded op_id.
 func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate) string {
+	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+		return "refresh_design_update_then_revise_change"
+	}
 	if designUpdateNeedsStoryRefresh(record, update) {
 		return "refresh_story_then_revise_change"
 	}

@@ -1355,6 +1355,60 @@ type (
 		// after reviewed_revision.
 		StaleTarget bool
 	}
+	// RefreshDesignUpdatePayload defines the JSON payload for the highbay.refresh_design_update tool.
+	RefreshDesignUpdatePayload = struct {
+		// Change Card owning the update.
+		ChangeID string
+		// Saved Design update to act on.
+		UpdateID string
+		// Current proposal revision from the Design update assignment.
+		RequestRevision string
+	}
+	// RefreshDesignUpdateResult defines the JSON result for the highbay.refresh_design_update tool.
+	RefreshDesignUpdateResult = struct {
+		// Absolute path intended for the guide's draft, .highbay-draft in the project
+		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
+		// docs/design/ refresh_story reads. When state is none, this path does not
+		// mean the folder exists; refresh_story makes it when needed.
+		DraftFolder string
+		// Identifier of the owner's current Story refresh operation for the guide's
+		// draft; present when state is running, succeeded, or failed. Pass it as
+		// story_refresh_op_id to propose_change or revise_change once state is
+		// succeeded to adopt the evaluated Story into a Change Card.
+		OpID *string
+		// Current operation state: none, running, succeeded, or failed.
+		State string
+		// Draft evaluation outcome when state is succeeded or failed. The value is
+		// succeeded when the draft has no reported diagnostics,
+		// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+		// and failed when the refresh fails.
+		EvalOutcome *string
+		// Canonical SHA-256 digest of the draft snapshot read when this refresh
+		// started; present when state is running, succeeded, or failed.
+		SnapshotDigest *string
+		// Evaluated domain Stories in declaration order when state is succeeded (empty
+		// when the design declares no Stories or when state is none, running, or
+		// failed).
+		Stories []*StorySummary
+		// Draft evaluation findings such as unresolved Story keys or missing C4
+		// relationships. Agreement assesses required service specifications against
+		// the baseline for a saved revision.
+		Diagnostics []*StudioDesignDiagnostic
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacement
+		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+		Diagnostic *string
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecision
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemoval
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
+		Message string
+	}
 	// RefreshStoryPayload defines the JSON payload for the highbay.refresh_story tool.
 	RefreshStoryPayload = struct {
 	}
@@ -1764,11 +1818,11 @@ type (
 	UpdateDraftResult = struct {
 		// Absolute path of the guide's draft folder.
 		DraftFolder string
-		// Design files the draft took from the project folder because it had not
-		// changed them, in path order.
+		// Files the draft took from the saved proposal or project folder because the
+		// draft had not independently changed them, in path order.
 		Taken []string
-		// Design files where the project folder's change and the draft's edits merged
-		// without conflict, in path order.
+		// Files whose changes merged with independent draft edits without conflict, in
+		// path order.
 		Merged []string
 		// Files to correct before refreshing, each in the folder it names, in path
 		// order; empty when none.
@@ -2554,6 +2608,33 @@ type (
 		// answered.
 		SeenRevision string
 	}
+	// DesignChangeScope is a nested type used by the generated JSON contract.
+	DesignChangeScope = struct {
+	}
+	// DesignChangeSubject is a nested type used by the generated JSON contract.
+	DesignChangeSubject = struct {
+		// The subject selected in the proposal.
+		Target DesignChangeTarget
+	}
+	// DesignChangeTargetExample is a nested type used by the generated JSON contract.
+	DesignChangeTargetExample = struct {
+		// Stable key of the Flow holding the Example.
+		FlowKey string
+		// Key of the Example within the Flow.
+		ExampleKey string
+	}
+	// DesignChangeTargetFlow is a nested type used by the generated JSON contract.
+	DesignChangeTargetFlow = struct {
+		// Stable key of the Flow the person saw.
+		FlowKey string
+	}
+	// DesignChangeTargetStep is a nested type used by the generated JSON contract.
+	DesignChangeTargetStep = struct {
+		// Stable key of the Flow holding the step.
+		FlowKey string
+		// Key of the step within the Flow.
+		StepKey string
+	}
 	// DesignEvidenceCatalog is a nested type used by the generated JSON contract.
 	DesignEvidenceCatalog = struct {
 		// Collection to browse.
@@ -2682,6 +2763,18 @@ type (
 		// Accepted choices in order, each for a distinct Decision.
 		Choices []*DesignAnswer
 	}
+	// DesignUpdateEditChangeRequest is a nested type used by the generated JSON contract.
+	DesignUpdateEditChangeRequest = struct {
+		// The part of the proposal the person wants changed.
+		Subject *DesignChangeSubject
+		// Name of the subject in the version the person reviewed.
+		SubjectTitle string
+		// Name of the Flow containing a requested step or Example in the original
+		// version.
+		FlowTitle *string
+		// The person's exact words for the Architect.
+		Text string
+	}
 	// DesignUpdateEditDocumentEdit is a nested type used by the generated JSON contract.
 	DesignUpdateEditDocumentEdit = struct {
 		// Repository-relative path of the authored Markdown document.
@@ -2782,10 +2875,10 @@ type (
 		UpdateID string
 		// Current revision on which to prepare the result.
 		RequestRevision string
-		// How the Architect publishes this update: revise_change directly, or
-		// refresh_story first and name the succeeded op_id as story_refresh_op_id.
-		// Highbay derives it from the update kind and whether the current proposal has
-		// an evaluated design.
+		// How the Architect publishes this update. A Design change request uses
+		// refresh_design_update on the assigned source. Other updates use
+		// refresh_story first when they affect the evaluated design. With either
+		// refresh, pass its succeeded op_id to revise_change.
 		ApplyWith string
 		// Local, private folder containing the prepared source to apply in the
 		// Architect's draft.

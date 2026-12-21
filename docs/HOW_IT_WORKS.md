@@ -351,6 +351,11 @@ what Highbay has saved. **Activity** also shows each update waiting for the
 Architect or being applied. Select **Review answers** to reopen the exact
 answer you saved.
 
+A requested change holds Agreement until the Architect includes it in a
+proposal or you withdraw it. In **History**, the name of the requested part
+opens the version you reviewed. **View resulting version** opens the
+proposal that includes the change.
+
 A saved update waits until the Architect takes it. If the update still needs
 the Architect after five quiet minutes — five minutes since Highbay first
 observed the update and since the Architect's last Highbay operation —

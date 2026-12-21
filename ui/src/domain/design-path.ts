@@ -41,6 +41,27 @@ export function designPath(flow: StudioFlow, ticks: TraceTick[], selection?: Wal
   };
 }
 
+// designPathForStep prefers the authored trunk or branch for this step.
+// Some steps only appear in an evaluated Example of that path.
+export function designPathForStep(flow: StudioFlow, ticks: TraceTick[], stepKey: string) {
+  const step = flow.steps.find((item) => item.key === stepKey);
+  if (step === undefined) return undefined;
+  const branch = step.branch_label === undefined ? undefined : { kind: "branch" as const, key: step.branch_label };
+  const hasStep = (tick: TraceTick) => tick.steps.some((item) => item.step_key === stepKey);
+  const path = designPath(flow, ticks, branch);
+  const tick = path?.ticks.find(hasStep);
+  if (tick !== undefined) return { step, path, tick };
+  const matches = ticks.filter((candidate) => candidate.flow_key === flow.key && hasStep(candidate));
+  const example = flow.examples.find((item) => matches.some((candidate) => candidate.example_key === item.key));
+  const alternate = flow.branches.find((item) => matches.some((candidate) =>
+    candidate.example_key === undefined && candidate.branch_label === item.label));
+  const selection: WalkPath | undefined = example !== undefined ? { kind: "example", key: example.key }
+    : alternate !== undefined ? { kind: "branch", key: alternate.label } : undefined;
+  if (selection === undefined) return { step, path, tick: undefined };
+  const selectedPath = designPath(flow, ticks, selection);
+  return { step, path: selectedPath, tick: selectedPath?.ticks.find(hasStep) };
+}
+
 // highlightedPath reports Model's existing keys for the steps in view.
 export function highlightedPath(flow: StudioFlow, ticks: TraceTick[]): ReadonlySet<string> {
   return new Set(ticks.flatMap((tick) => tick.steps.flatMap((cue) => {

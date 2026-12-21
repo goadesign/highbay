@@ -148,7 +148,8 @@ export interface WorkspaceOverlaysProps {
   adoption: AdoptionController;
   agents: AgentsController;
   companion: CompanionController;
-  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
+  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null,
+    options?: import("./workspace-navigation").WorkspaceNavigationOptions) => void;
   onRender: () => void;
 }
 
@@ -228,7 +229,7 @@ export function WorkspaceOverlays({
   const addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
   const openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id
     ? companionState.openDesignUpdates : null;
-  const selectedUpdate = addressedUpdate ?? openedUpdates?.updateID;
+  const selectedUpdate = openedUpdates?.updateID ?? addressedUpdate;
   const deliveryTracker = agents.deliveryTracker(team, roleAttention);
   const quickStage = stageKeyFor(stage);
   const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
@@ -386,6 +387,10 @@ export function WorkspaceOverlays({
           }}
           onNavigate={(next) => { companionState.openDesignUpdates = null; onNavigate(next, selected); }}
           onViewVersion={(next) => onNavigate(next, selected)}
+          onViewRequestVersion={(next, updateID) => {
+            companionState.openDesignUpdates = null;
+            onNavigate(next, selected, { designUpdateReturn: { changeID: card.change_id, updateID } });
+          }}
           address={address}
           onForceClose={() => { companionState.openDesignUpdates = null; onRender(); }}
           onCancel={(updateID) => void companion.changeDesignUpdate("cancel_design_update", {

@@ -2542,6 +2542,270 @@ func (u *DecisionStanding) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DesignChangeTarget holds exactly one of its branch values.
+type DesignChangeTarget struct {
+	kind    DesignChangeTargetKind
+	scope   *DesignChangeScopeTransport
+	flow    *DesignChangeTargetFlowTransport
+	step    *DesignChangeTargetStepTransport
+	example *DesignChangeTargetExampleTransport
+}
+
+// DesignChangeTargetKind records which DesignChangeTarget branch is selected.
+type DesignChangeTargetKind string
+
+const (
+	// DesignChangeTargetKindScope identifies the scope branch.
+	DesignChangeTargetKindScope DesignChangeTargetKind = "scope"
+	// DesignChangeTargetKindFlow identifies the flow branch.
+	DesignChangeTargetKindFlow DesignChangeTargetKind = "flow"
+	// DesignChangeTargetKindStep identifies the step branch.
+	DesignChangeTargetKindStep DesignChangeTargetKind = "step"
+	// DesignChangeTargetKindExample identifies the example branch.
+	DesignChangeTargetKindExample DesignChangeTargetKind = "example"
+)
+
+// Kind returns the selected branch.
+func (u DesignChangeTarget) Kind() DesignChangeTargetKind {
+	return u.kind
+}
+
+// NewDesignChangeTargetScope constructs DesignChangeTarget with the scope branch set.
+func NewDesignChangeTargetScope(v *DesignChangeScopeTransport) DesignChangeTarget {
+	return DesignChangeTarget{
+		kind:  DesignChangeTargetKindScope,
+		scope: v,
+	}
+}
+
+// AsScope returns the value when the scope branch is selected.
+func (u DesignChangeTarget) AsScope() (_ *DesignChangeScopeTransport, ok bool) {
+	if u.kind != DesignChangeTargetKindScope {
+		return
+	}
+	return u.scope, true
+}
+
+// SetScope selects the scope branch and stores v.
+func (u *DesignChangeTarget) SetScope(v *DesignChangeScopeTransport) {
+	*u = DesignChangeTarget{
+		kind:  DesignChangeTargetKindScope,
+		scope: v,
+	}
+}
+
+// NewDesignChangeTargetFlow constructs DesignChangeTarget with the flow branch set.
+func NewDesignChangeTargetFlow(v *DesignChangeTargetFlowTransport) DesignChangeTarget {
+	return DesignChangeTarget{
+		kind: DesignChangeTargetKindFlow,
+		flow: v,
+	}
+}
+
+// AsFlow returns the value when the flow branch is selected.
+func (u DesignChangeTarget) AsFlow() (_ *DesignChangeTargetFlowTransport, ok bool) {
+	if u.kind != DesignChangeTargetKindFlow {
+		return
+	}
+	return u.flow, true
+}
+
+// SetFlow selects the flow branch and stores v.
+func (u *DesignChangeTarget) SetFlow(v *DesignChangeTargetFlowTransport) {
+	*u = DesignChangeTarget{
+		kind: DesignChangeTargetKindFlow,
+		flow: v,
+	}
+}
+
+// NewDesignChangeTargetStep constructs DesignChangeTarget with the step branch set.
+func NewDesignChangeTargetStep(v *DesignChangeTargetStepTransport) DesignChangeTarget {
+	return DesignChangeTarget{
+		kind: DesignChangeTargetKindStep,
+		step: v,
+	}
+}
+
+// AsStep returns the value when the step branch is selected.
+func (u DesignChangeTarget) AsStep() (_ *DesignChangeTargetStepTransport, ok bool) {
+	if u.kind != DesignChangeTargetKindStep {
+		return
+	}
+	return u.step, true
+}
+
+// SetStep selects the step branch and stores v.
+func (u *DesignChangeTarget) SetStep(v *DesignChangeTargetStepTransport) {
+	*u = DesignChangeTarget{
+		kind: DesignChangeTargetKindStep,
+		step: v,
+	}
+}
+
+// NewDesignChangeTargetExample constructs DesignChangeTarget with the example branch set.
+func NewDesignChangeTargetExample(v *DesignChangeTargetExampleTransport) DesignChangeTarget {
+	return DesignChangeTarget{
+		kind:    DesignChangeTargetKindExample,
+		example: v,
+	}
+}
+
+// AsExample returns the value when the example branch is selected.
+func (u DesignChangeTarget) AsExample() (_ *DesignChangeTargetExampleTransport, ok bool) {
+	if u.kind != DesignChangeTargetKindExample {
+		return
+	}
+	return u.example, true
+}
+
+// SetExample selects the example branch and stores v.
+func (u *DesignChangeTarget) SetExample(v *DesignChangeTargetExampleTransport) {
+	*u = DesignChangeTarget{
+		kind:    DesignChangeTargetKindExample,
+		example: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignChangeTarget) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignChangeTarget) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignChangeTargetKindScope),
+			string(DesignChangeTargetKindFlow),
+			string(DesignChangeTargetKindStep),
+			string(DesignChangeTargetKindExample),
+		})
+	case DesignChangeTargetKindScope:
+		if u.scope == nil {
+			return nil, goa.MissingFieldError("value", "DesignChangeTarget")
+		}
+		return u.scope, nil
+	case DesignChangeTargetKindFlow:
+		if u.flow == nil {
+			return nil, goa.MissingFieldError("value", "DesignChangeTarget")
+		}
+		return u.flow, nil
+	case DesignChangeTargetKindStep:
+		if u.step == nil {
+			return nil, goa.MissingFieldError("value", "DesignChangeTarget")
+		}
+		return u.step, nil
+	case DesignChangeTargetKindExample:
+		if u.example == nil {
+			return nil, goa.MissingFieldError("value", "DesignChangeTarget")
+		}
+		return u.example, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignChangeTargetKindScope),
+			string(DesignChangeTargetKindFlow),
+			string(DesignChangeTargetKindStep),
+			string(DesignChangeTargetKindExample),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DesignChangeTarget) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DesignChangeTarget branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DesignChangeTarget) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DesignChangeTarget")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DesignChangeTargetKindScope):
+		var v *DesignChangeScopeTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetScope(v)
+	case string(DesignChangeTargetKindFlow):
+		var v *DesignChangeTargetFlowTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFlow(v)
+	case string(DesignChangeTargetKindStep):
+		var v *DesignChangeTargetStepTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStep(v)
+	case string(DesignChangeTargetKindExample):
+		var v *DesignChangeTargetExampleTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetExample(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DesignChangeTarget")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignChangeTargetKindScope),
+			string(DesignChangeTargetKindFlow),
+			string(DesignChangeTargetKindStep),
+			string(DesignChangeTargetKindExample),
+		})
+	}
+	return nil
+}
+
 // DesignEvidenceDetail holds exactly one of its branch values.
 type DesignEvidenceDetail struct {
 	kind    DesignEvidenceDetailKind
@@ -3043,6 +3307,7 @@ func (u *DesignTextSource) UnmarshalJSON(data []byte) error {
 // DesignUpdateEdit holds exactly one of its branch values.
 type DesignUpdateEdit struct {
 	kind                   DesignUpdateEditKind
+	changeRequest          *DesignUpdateEditChangeRequestTransport
 	documentEdit           *DesignUpdateEditDocumentEditTransport
 	answer                 *DesignUpdateEditAnswerTransport
 	resolveRemoval         *DesignUpdateEditResolveRemovalTransport
@@ -3057,6 +3322,8 @@ type DesignUpdateEdit struct {
 type DesignUpdateEditKind string
 
 const (
+	// DesignUpdateEditKindChangeRequest identifies the change_request branch.
+	DesignUpdateEditKindChangeRequest DesignUpdateEditKind = "change_request"
 	// DesignUpdateEditKindDocumentEdit identifies the document_edit branch.
 	DesignUpdateEditKindDocumentEdit DesignUpdateEditKind = "document_edit"
 	// DesignUpdateEditKindAnswer identifies the answer branch.
@@ -3078,6 +3345,30 @@ const (
 // Kind returns the selected branch.
 func (u DesignUpdateEdit) Kind() DesignUpdateEditKind {
 	return u.kind
+}
+
+// NewDesignUpdateEditChangeRequest constructs DesignUpdateEdit with the change_request branch set.
+func NewDesignUpdateEditChangeRequest(v *DesignUpdateEditChangeRequestTransport) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:          DesignUpdateEditKindChangeRequest,
+		changeRequest: v,
+	}
+}
+
+// AsChangeRequest returns the value when the change_request branch is selected.
+func (u DesignUpdateEdit) AsChangeRequest() (_ *DesignUpdateEditChangeRequestTransport, ok bool) {
+	if u.kind != DesignUpdateEditKindChangeRequest {
+		return
+	}
+	return u.changeRequest, true
+}
+
+// SetChangeRequest selects the change_request branch and stores v.
+func (u *DesignUpdateEdit) SetChangeRequest(v *DesignUpdateEditChangeRequestTransport) {
+	*u = DesignUpdateEdit{
+		kind:          DesignUpdateEditKindChangeRequest,
+		changeRequest: v,
+	}
 }
 
 // NewDesignUpdateEditDocumentEdit constructs DesignUpdateEdit with the document_edit branch set.
@@ -3284,6 +3575,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DesignUpdateEditKindChangeRequest),
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
@@ -3293,6 +3585,11 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
+	case DesignUpdateEditKindChangeRequest:
+		if u.changeRequest == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.changeRequest, nil
 	case DesignUpdateEditKindDocumentEdit:
 		if u.documentEdit == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -3335,6 +3632,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 		return u.undo, nil
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DesignUpdateEditKindChangeRequest),
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
@@ -3402,6 +3700,12 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 	}
 	raw.Value = value
 	switch raw.Type {
+	case string(DesignUpdateEditKindChangeRequest):
+		var v *DesignUpdateEditChangeRequestTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeRequest(v)
 	case string(DesignUpdateEditKindDocumentEdit):
 		var v *DesignUpdateEditDocumentEditTransport
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -3455,6 +3759,7 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return goa.MissingFieldError("kind", "DesignUpdateEdit")
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DesignUpdateEditKindChangeRequest),
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),

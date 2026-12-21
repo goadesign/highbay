@@ -2802,6 +2802,22 @@ head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
 
+An owner can use `submit_design_change_request` to ask the Architect to change
+the scope, a flow, a step, or an example in an exact saved proposal. The
+request holds Agreement while it is pending or the Architect is applying it.
+History keeps the original subject name and links it to the exact version
+the owner reviewed. Withdraw the request there to release its hold. After a
+proposal includes the request, a separate link opens the resulting version.
+
+For that assignment, `take_design_update` returns
+`refresh_design_update_then_revise_change`. The Architect edits the returned
+source folder and calls `refresh_design_update` with the assignment's
+`change_id`, `update_id`, and `request_revision`. When evaluation succeeds,
+the Architect passes its operation ID as `story_refresh_op_id` and the assigned
+update ID as `design_update_id` to `revise_change`. A withdrawn or replaced
+assignment can no longer save a proposal. The next ordinary draft update
+brings in the exact edits saved by the completed request.
+
 `restore_design_revision` queues an earlier evaluated design using the
 `base_revision` the owner reviewed. If a newer proposal exists when the
 Architect takes the restore, Highbay holds it in `needs_attention` with a
@@ -3030,6 +3046,12 @@ does) without running an evaluation. Call it before drafting each new change,
 such as after the user merges a passed build, and whenever a design file
 changed in the project folder outside Highbay (after committing an outside design
 change when a build or verification reports `design_changed_outside`).
+
+If a completed Design change request is waiting to enter the draft,
+Highbay first applies the difference between the two saved proposals for
+that request. It keeps independent draft edits and reports any files that
+need correction. Restarting Highbay resumes an unfinished copy. An ordinary
+edit made after the copy completes can remove or revise those words.
 
 For each authored design file (the files [`refresh_story`](#refresh_story)
 reads, apart from `go.mod` and `go.sum`: Go files under `design/`,

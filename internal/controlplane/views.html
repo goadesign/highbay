@@ -7206,8 +7206,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-top: var(--s3);
   }
   .he {
-    position: relative;
-    padding: 14px 16px 16px 44px;
+    padding: 14px 16px 16px;
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
     background: var(--surface);
@@ -7221,24 +7220,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-color: var(--warning);
     box-shadow: 0 0 0 1px var(--warning);
   }
-  .he .av {
-    position: absolute;
-    left: 12px;
-    top: 14px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font: 700 11px/1 var(--font);
-    background: var(--surface-3);
-    color: var(--text);
-  }
-  .he .av[data-outside=true] {
-    background: var(--surface-2);
-    color: var(--muted);
-    border: 1px dashed var(--border-strong);
-  }
   .he-top {
     display: flex;
     align-items: baseline;
@@ -7247,6 +7228,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .he-top b {
     font: 650 15px/1.35 var(--font);
     flex: 1 1 auto;
+  }
+  .he-top[data-request=true] {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .he-subject {
+    flex: 1 1 auto;
+    min-width: min(16rem, 100%);
+    overflow-wrap: anywhere;
   }
   .he-top time {
     color: var(--muted);
@@ -46913,7 +46903,7 @@ query.set("revision", address.proposal.revision), address.proposal.saved && quer
 let receipt = address.proposal.receipt;
 receipt?.kind === "update" ? query.set("answer-update", receipt.updateID) : receipt !== void 0 && query.set("recorded-answer", receipt.decisionKey);
 let walk = address.proposal.walk;
-walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (query.set("walk", "flow"), query.set("flow", walk.flowKey), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.tick !== void 0 && query.set("tick", String(walk.tick)), walk.diagram !== void 0 && query.set("diagram", walk.diagram)), address.proposal.design !== void 0 && writeDesignPosition(query, address.proposal.design);
+walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (query.set("walk", "flow"), query.set("flow", walk.flowKey), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.stepKey !== void 0 ? query.set("step", walk.stepKey) : walk.tick !== void 0 && query.set("tick", String(walk.tick)), walk.diagram !== void 0 && query.set("diagram", walk.diagram)), address.proposal.design !== void 0 && writeDesignPosition(query, address.proposal.design);
 }
 return "/views?" + query;
 }
@@ -47024,12 +47014,13 @@ let view = query.get("walk");
 if (view === "scope") return { kind: "scope" };
 let flowKey = query.get("flow");
 if (view !== "flow" || !flowKey) return;
-let example = query.get("example"), branch = query.get("branch"), path = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : void 0, rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, diagram = query.get("diagram");
+let example = query.get("example"), branch = query.get("branch"), path = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : void 0, rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, stepKey = query.get("step") || void 0, diagram = query.get("diagram");
 return {
 kind: "flow",
 flowKey,
 path,
-tick: Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
+...stepKey === void 0 ? {} : { stepKey },
+tick: stepKey === void 0 && Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
 diagram: diagram === "sequence" || diagram === "system" ? diagram : void 0
 };
 }
@@ -92567,6 +92558,16 @@ viewKey: example !== void 0 ? example.diagram_view_key : branch !== void 0 ? bra
 ticks: path === void 0 ? main : flowTicks.filter((tick) => tick.branch_label === selectedBranch && tick.example_key === example?.key)
 };
 }
+function designPathForStep(flow, ticks, stepKey) {
+let step = flow.steps.find((item) => item.key === stepKey);
+if (step === void 0) return;
+let branch = step.branch_label === void 0 ? void 0 : { kind: "branch", key: step.branch_label }, hasStep = (tick2) => tick2.steps.some((item) => item.step_key === stepKey), path = designPath(flow, ticks, branch), tick = path?.ticks.find(hasStep);
+if (tick !== void 0) return { step, path, tick };
+let matches = ticks.filter((candidate) => candidate.flow_key === flow.key && hasStep(candidate)), example = flow.examples.find((item) => matches.some((candidate) => candidate.example_key === item.key)), alternate = flow.branches.find((item) => matches.some((candidate) => candidate.example_key === void 0 && candidate.branch_label === item.label)), selection = example !== void 0 ? { kind: "example", key: example.key } : alternate !== void 0 ? { kind: "branch", key: alternate.label } : void 0;
+if (selection === void 0) return { step, path, tick: void 0 };
+let selectedPath = designPath(flow, ticks, selection);
+return { step, path: selectedPath, tick: selectedPath?.ticks.find(hasStep) };
+}
 function highlightedPath(flow, ticks) {
 return new Set(ticks.flatMap((tick) => tick.steps.flatMap((cue) => {
 let node2 = cue.container_key ?? flow.steps.find((step) => step.key === cue.step_key)?.actor_key;
@@ -105469,6 +105470,100 @@ enum: [
 },
 additionalProperties: !1
 },
+DesignChangeSubject: {
+type: "object",
+required: [
+"target"
+],
+properties: {
+target: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"scope"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"flow_key",
+"kind"
+],
+properties: {
+flow_key: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"flow"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"flow_key",
+"step_key",
+"kind"
+],
+properties: {
+flow_key: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"step"
+]
+},
+step_key: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"flow_key",
+"example_key",
+"kind"
+],
+properties: {
+example_key: {
+type: "string"
+},
+flow_key: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"example"
+]
+}
+},
+additionalProperties: !1
+}
+]
+}
+},
+additionalProperties: !1
+},
 DesignCheckProgress: {
 type: "object",
 required: [
@@ -105577,6 +105672,36 @@ $ref: "#/$defs/DesignTextOrigin"
 input: {
 type: "object",
 anyOf: [
+{
+type: "object",
+required: [
+"subject",
+"subject_title",
+"text",
+"kind"
+],
+properties: {
+flow_title: {
+type: "string"
+},
+kind: {
+type: "string",
+enum: [
+"change_request"
+]
+},
+subject: {
+$ref: "#/$defs/DesignChangeSubject"
+},
+subject_title: {
+type: "string"
+},
+text: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 {
 type: "object",
 required: [
@@ -105890,7 +106015,8 @@ enum: [
 "outside_file",
 "answer",
 "restore",
-"undo"
+"undo",
+"request"
 ]
 },
 status: {
@@ -115774,6 +115900,7 @@ type: "boolean"
 kind: {
 type: "string",
 enum: [
+"change_request",
 "document_edit",
 "answer",
 "resolve_removal",
@@ -121533,8 +121660,8 @@ supportError: null,
 traces: [],
 referenceOpen: !1
 };
-function resetSession() {
-state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null };
+function resetSession(returnToUpdate) {
+state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
 }
 function trialDraftFor(candidateCommit) {
 return state.trialDraftCommit !== candidateCommit ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
@@ -121615,7 +121742,7 @@ async function changeDesignUpdate(operation, payload, retryKey) {
 if (state.designUpdatePending || !host.canAct()) return;
 state.designUpdatePending = !0, state.designUpdateError = null, host.render();
 let outcome = await host.request(operation, payload);
-state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh()) : state.designUpdateError = outcome.message, host.render();
+state.designUpdatePending = !1, outcome.ok ? (retryKey !== void 0 && saveStoredValue(retryKey, null), await host.refresh()) : (operation === "cancel_design_update" && outcome.status === 409 && await host.refresh(), state.designUpdateError = outcome.message), host.render();
 }
 function requestDesignAction(changeID, revision, action, target) {
 let retryKey = draftKey(host.draftScope, "design-action:") + JSON.stringify([changeID, revision, action, target]), idempotencyKey = storedValue(retryKey) ?? crypto.randomUUID();
@@ -125258,7 +125385,7 @@ let current = props.updates.items.filter(isCurrentUpdate), history = props.updat
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(DetailPane, { place: "rail", title: "History", returnTo: "your request", onClose: props.onClose, children: [
 props.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", role: "alert", children: props.error }),
 props.selected !== void 0 && !props.updates.items.some(({ update_id }) => update_id === props.selected) ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: "This update is unavailable." }) : current.length === 0 && history.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: "No design updates yet." }) : null,
-current.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: "Pending updates must finish before you can agree." }),
+current.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "dp-lead", children: current.every((item) => item.input.kind === "change_request") ? "You can agree after these requests are applied or withdrawn." : "Pending updates must be resolved before you can agree." }),
 rows
 ] });
 }
@@ -125284,10 +125411,10 @@ if (base === "README" || base === "DESIGN") return "Design overview";
 let words = base.replace(/[-_]+/g, " ").trim();
 return words === "" ? filePath2 : words.charAt(0).toUpperCase() + words.slice(1);
 }
-function statusPill({ status }) {
+function statusPill({ input: input2, status }) {
 switch (status.state) {
 case "applied":
-return { tone: "ok", label: "Applied", sub: [
+return input2.kind === "change_request" ? { tone: "ok", label: "Applied" } : { tone: "ok", label: "Applied", sub: [
 status.changes.length === 0 ? "Wording only" : "Updated design",
 status.reworded ? "Reworded by the Architect" : null
 ].filter((part) => part !== null).join(" \xB7 ") };
@@ -125295,21 +125422,43 @@ case "applying":
 return { tone: "run", label: "Applying" };
 case "needs_attention":
 return { tone: "you", label: needsYouLabel };
+case "cancelled":
+return { tone: "", label: input2.kind === "change_request" ? "Withdrawn" : STATUS.cancelled };
 default:
 return { tone: "", label: STATUS[status.state] };
 }
 }
+function requestWalk(target) {
+switch (target.kind) {
+case "scope":
+return;
+case "example":
+return { kind: "flow", flowKey: target.flow_key, path: { kind: "example", key: target.example_key } };
+case "flow":
+return { kind: "flow", flowKey: target.flow_key };
+case "step":
+return { kind: "flow", flowKey: target.flow_key, stepKey: target.step_key };
+}
+}
 function UpdateRow({ item, controls }) {
-let [readText, setReadText] = (0, import_react48.useState)(!1), heading = (0, import_react48.useRef)(null), focusedControl = (0, import_react48.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item);
+let [readText, setReadText] = (0, import_react48.useState)(!1), heading = (0, import_react48.useRef)(null), focusedControl = (0, import_react48.useRef)(null), withdrawing = (0, import_react48.useRef)(null), { input: input2, source, status, update_id: id } = item, current = isCurrentUpdate(item), pill = statusPill(item);
 (0, import_react48.useLayoutEffect)(() => {
+let withdrawal = withdrawing.current;
+withdrawal !== null && !controls.disabled && (withdrawing.current = null, document.activeElement === document.body && (withdrawal.isConnected ? withdrawal : heading.current)?.focus());
 let focused = focusedControl.current;
 focused === null || document.activeElement !== document.body || (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: !0 });
-}, [current]);
-let canCancel = status.state === "pending" || status.state === "needs_attention" && status.attention.kind !== "conflict", path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : "Undo an update", address = (revision) => ({
+}, [controls.disabled, current]);
+let request = input2.kind === "change_request" ? input2 : void 0, canCancel = status.state === "pending" || request !== void 0 && status.state === "applying" || status.state === "needs_attention" && status.attention.kind !== "conflict", path = input2.kind === "document_edit" ? input2.path : void 0, title = path !== void 0 ? formatUpdatePath(path) : input2.kind === "resolve_removal" || input2.kind === "resolve_question_answer" ? "Earlier choice" : input2.kind === "resolve_example_review" ? "Earlier example" : input2.kind === "resolve_preserved_review" ? "Earlier preserved behavior" : input2.kind === "answer" ? "Changed answer" : input2.kind === "restore" ? "Restore a design" : request !== void 0 ? request.subject_title : "Undo an update", original = request === void 0 || item.base.from.kind !== "revision" ? void 0 : item.base.from.request_revision, subjectWalk = request === void 0 ? void 0 : requestWalk(request.subject.target), originalAddress = original === void 0 ? void 0 : {
 kind: "change",
 id: controls.changeID,
-proposal: { revision, saved: !0, design: { kind: "document", file: path } }
-}), viewVersion = controls.onViewVersion ?? controls.onNavigate, outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showActions = showTextToggle || canCancel || showAppliedActions;
+proposal: subjectWalk === void 0 ? { revision: original, saved: !0, design: { kind: "overview" } } : { revision: original, saved: !0, walk: subjectWalk }
+}, address = (revision) => ({
+kind: "change",
+id: controls.changeID,
+proposal: request === void 0 ? { revision, saved: !0, design: { kind: "document", file: path } } : { revision, saved: !0, design: { kind: "overview" } }
+}), viewVersion = controls.onViewVersion ?? controls.onNavigate, viewRequestVersion = (next) => {
+controls.onViewRequestVersion === void 0 ? controls.onNavigate(next) : controls.onViewRequestVersion(next, id);
+}, subjectLabel = request?.flow_title === void 0 ? title : "".concat(title, " in ").concat(request.flow_title), outside = source === "outside_file", showTextToggle = input2.kind === "document_edit", showAppliedActions = status.state === "applied" && input2.kind !== "resolve_question_answer", showActions = showTextToggle || canCancel || showAppliedActions;
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(
 "article",
 {
@@ -125323,7 +125472,6 @@ onBlurCapture: () => {
 focusedControl.current = null;
 },
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime74.jsx)("span", { className: "av", "data-outside": outside || void 0, "aria-hidden": "true", children: outside ? "D" : "Y" }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(
 "div",
 {
@@ -125331,9 +125479,22 @@ className: "he-top",
 id: "design-update-" + id,
 ref: heading,
 tabIndex: -1,
+"data-request": request !== void 0 || void 0,
 "data-jump-highlight": id === controls.selected || void 0,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime74.jsx)("b", { children: title }),
+request === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("b", { children: title }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "he-subject", children: [
+/* @__PURE__ */ (0, import_jsx_runtime74.jsx)("b", { children: originalAddress === void 0 ? title : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+address: originalAddress,
+label: "View original ".concat(subjectLabel),
+onNavigate: viewRequestVersion,
+children: title
+}
+) }),
+request.flow_title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "he-meta", children: request.flow_title })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("time", { dateTime: item.accepted_at, children: new Date(item.accepted_at).toLocaleString(void 0, { dateStyle: "medium", timeStyle: "short" }) })
 ]
 }
@@ -125347,6 +125508,7 @@ pill.sub
 ] })
 ] }),
 input2.kind === "answer" ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { className: "words", children: input2.choices.map((choice) => /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { children: renderMessageMarkdown(choice.answer, { softBreak: "space" }) }, choice.decision_key)) }) : null,
+request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { className: "words", children: renderMessageMarkdown(request.text, { softBreak: "space" }) }),
 input2.kind !== "resolve_removal" ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "words", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("strong", { children: decisionRemovalLabel[input2.action] }),
 " \xB7 ",
@@ -125392,15 +125554,26 @@ children: change.title
 ] }) }) : null,
 showActions ? /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "he-acts", children: [
 showTextToggle ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(LinkButton, { variant: "text", "aria-expanded": readText, onClick: () => setReadText(!readText), children: readText ? "Hide saved text" : "Read saved text" }) : null,
-canCancel ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "ghost", disabled: controls.disabled, onClick: () => controls.onCancel(id), children: "Cancel update" }) : null,
+canCancel ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: controls.disabled,
+"aria-label": request === void 0 ? void 0 : "Withdraw request for ".concat(subjectLabel),
+onClick: (event) => {
+request !== void 0 && document.activeElement === event.currentTarget && (withdrawing.current = event.currentTarget), controls.onCancel(id);
+},
+children: request === void 0 ? "Cancel update" : "Withdraw request"
+}
+) : null,
 showAppliedActions ? /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 WorkspaceLink,
 {
 variant: "accent",
 address: address(status.request_revision),
-onNavigate: viewVersion,
-children: "View this version"
+onNavigate: request === void 0 ? viewVersion : viewRequestVersion,
+children: request === void 0 ? "View this version" : "View resulting version"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "ghost", disabled: controls.disabled, onClick: () => controls.onUndo(id), children: "Undo" }),
@@ -127663,6 +127836,7 @@ resolve_question_answer: "Earlier choice",
 resolve_example_review: "Earlier example",
 resolve_preserved_review: "Earlier preserved behavior",
 document_edit: "Document edit",
+change_request: "Requested change",
 undo: "Undo",
 restore: "Restore"
 }[kind], summary = phase === "pending" ? "Waiting for the Architect" : "Applying", review = has_answers && !(receipt?.kind === "update" && receipt.updateID === update_id) ? {
@@ -128363,7 +128537,7 @@ companion,
 onNavigate,
 onRender
 }) {
-let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = addressedUpdate ?? openedUpdates?.updateID, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
+let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
 questionID: request.value.question_id,
 askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey)
 }]] : [])), quickReply = agentsState.quickMessageOpen ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey) : void 0, arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(
@@ -128515,6 +128689,9 @@ onNavigate: (next) => {
 companionState.openDesignUpdates = null, onNavigate(next, selected);
 },
 onViewVersion: (next) => onNavigate(next, selected),
+onViewRequestVersion: (next, updateID) => {
+companionState.openDesignUpdates = null, onNavigate(next, selected, { designUpdateReturn: { changeID: card.change_id, updateID } });
+},
 address,
 onForceClose: () => {
 companionState.openDesignUpdates = null, onRender();
@@ -129066,12 +129243,12 @@ let saved = address.kind === "change" && address.proposal?.saved === !0;
 window.history.replaceState(saved ? window.history.state : null, "", workspaceURL(address));
 }
 function createWorkspaceNavigation(host) {
-function navigate(next, content = null, { arrival, comparisonRevision } = {}) {
+function navigate(next, content = null, { arrival, comparisonRevision, designUpdateReturn } = {}) {
 host.clearAnswerHandoff(), host.setProposalArrival(arrival);
 let address = host.getAddress(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && sameRevision, sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
-if (workspaceURL(next) !== workspaceURL(address)) {
+if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== void 0) {
 let place = documentReadingPlace(workspaceURL(next));
-(comparisonRevision !== void 0 || place !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 ? null : { comparisonRevision, documentReadingPlace: place }, ""), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
+(comparisonRevision !== void 0 || place !== void 0 || designUpdateReturn !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 && designUpdateReturn === void 0 ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, ""), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
 }
 host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
 }
@@ -129087,7 +129264,9 @@ kind: "agreement-comparison",
 changeID: next.id,
 revision,
 agreedRevision: previous.proposal.revision
-} : void 0), host.setSelected(null), host.clearNavigationErrors(), host.resetCompanionSession(), host.clearWakeMessage(), host.render(), host.refresh();
+} : void 0), host.setSelected(null), host.clearNavigationErrors();
+let update = typeof state == "object" && state !== null && "designUpdateReturn" in state ? state.designUpdateReturn : void 0, returnToUpdate = next.kind === "change" && typeof update == "object" && update !== null && "changeID" in update && update.changeID === next.id && "updateID" in update && typeof update.updateID == "string" ? { changeID: next.id, updateID: update.updateID } : void 0;
+host.resetCompanionSession(returnToUpdate), host.clearWakeMessage(), host.render(), host.refresh();
 }
 return { navigate, replaceAddress, onPopState };
 }
@@ -133788,13 +133967,19 @@ secondary: indexReading
 );
 }
 function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, onCorrect }) {
-let path = designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.diagram !== "system" || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, diagramChoice = (0, import_react70.useRef)(null), restoreDiagramFocus = (0, import_react70.useRef)(!1);
+let original = position.stepKey === void 0 ? void 0 : designPathForStep(flow, snapshot.trace_ticks, position.stepKey), path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path), architecture = snapshot.services_views[0], sequenceAvailable = path?.viewKey !== void 0, sequence = sequenceAvailable && (position.diagram !== "system" || architecture === void 0), viewKey = sequence ? path?.viewKey : architecture?.view_key, diagramChoice = (0, import_react70.useRef)(null), originalStep = (0, import_react70.useRef)(null), setOriginalStep = (element) => {
+originalStep.current = element;
+}, restoreDiagramFocus = (0, import_react70.useRef)(!1);
 (0, import_react70.useEffect)(() => {
+originalStep.current?.focus();
+}, [flow.key, position.stepKey]), (0, import_react70.useEffect)(() => {
 restoreDiagramFocus.current && (restoreDiagramFocus.current = !1, diagramChoice.current?.focus({ preventScroll: !0 }));
 }, [sequence]);
 let chooseDiagram = (diagram) => {
 sequence !== (diagram === "sequence") && (restoreDiagramFocus.current = !0, onPosition({ ...position, diagram }));
-}, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0 }), activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick), highlighted = path === void 0 ? void 0 : highlightedPath(flow, activeTick === void 0 ? path.ticks : [activeTick]), standaloneBranches = flow.branches.filter(
+}, choose = (selection) => onPosition({ ...position, path: selection, tick: void 0, stepKey: void 0 }), activeTick = original?.tick ?? path?.ticks.find((tick) => tick.tick_index === position.tick), shownTicks = activeTick === void 0 ? path?.ticks : [
+original === void 0 ? activeTick : { ...activeTick, steps: activeTick.steps.filter((step) => step.step_key === original.step.key) }
+], highlighted = shownTicks === void 0 ? void 0 : highlightedPath(flow, shownTicks), standaloneBranches = flow.branches.filter(
 (branch) => path?.branch === branch.label && path.example === void 0 || !flow.examples.some((example) => example.branch_label === branch.label)
 ), formattedBranch = path?.branch === void 0 ? void 0 : formatBranchLabel(path.branch), subject = [name, path?.example?.title ?? formattedBranch].filter(Boolean).join(" \xB7 "), caseOptions = [
 ...path?.hasMainTrace ? [{
@@ -133839,13 +134024,21 @@ path.example.expect
 ] })
 ] }),
 flow.complete || agreementDescribesFlow ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "Highbay won\u2019t generate a test for this unfinished flow." }),
+original === void 0 || original.tick !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "walk-status", ref: setOriginalStep, tabIndex: -1, "data-requested-step": original.step.key, children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: original.step.summary || original.step.key }),
+original.step.assumptions.map((assumption) => /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { className: "walk-assumed", children: [
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Assumed:" }),
+" ",
+assumption
+] }, assumption))
+] }),
 path === void 0 ? null : path.ticks.length === 0 ? flow.complete ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "This path has no evaluated steps yet." }) : null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("ol", { className: "walk-steps", role: "list", "aria-label": "Flow steps", children: path.ticks.map((tick, index2) => /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("li", { className: "walk-tick", "data-active": activeTick === tick || void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(
 Button,
 {
 variant: "step",
 "aria-pressed": activeTick === tick,
-onClick: () => onPosition({ ...position, tick: activeTick === tick ? void 0 : tick.tick_index }),
+onClick: () => onPosition({ ...position, stepKey: void 0, tick: activeTick === tick ? void 0 : tick.tick_index }),
 children: [
 tick.tick_index + 1,
 tick.steps.length > 1 ? " \xB7 In parallel" : ""
@@ -133853,8 +134046,15 @@ tick.steps.length > 1 ? " \xB7 In parallel" : ""
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("ul", { "aria-label": tick.steps.length > 1 ? "Steps that run in parallel" : void 0, children: tick.steps.map((cue) => {
-let step = flow.steps.find((item) => item.key === cue.step_key), area = snapshot.areas.find((item) => item.key === cue.area_key);
-return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("li", { children: [
+let step = flow.steps.find((item) => item.key === cue.step_key), area = snapshot.areas.find((item) => item.key === cue.area_key), exact = original !== void 0 && tick === original.tick && cue.step_key === original.step.key;
+return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(
+"li",
+{
+ref: exact ? setOriginalStep : void 0,
+tabIndex: exact ? -1 : void 0,
+"aria-current": exact ? "step" : void 0,
+"data-requested-step": exact ? cue.step_key : void 0,
+children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: step?.summary || cue.step_key }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "walk-step-meta", children: [
 area === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("span", { className: "walk-tag", children: area.title }),
@@ -133866,7 +134066,10 @@ step?.assumptions.map((assumption) => /* @__PURE__ */ (0, import_jsx_runtime101.
 " ",
 assumption
 ] }, assumption))
-] }, cue.step_key);
+]
+},
+cue.step_key
+);
 }) })
 ] }, tick.tick_index)) }),
 note ?? (path === void 0 || onCorrect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "secondary", disabled, onClick: () => onCorrect(subject), children: "Change what happens" })),
@@ -134867,7 +135070,7 @@ clearNavigationErrors: () => {
 verdictError = null, verdictActionError = void 0, subjectError = null, proposalError = null, buildError = void 0;
 },
 clearWakeMessage: () => brief.clearWakeMessage(),
-resetCompanionSession: () => companion.resetSession(),
+resetCompanionSession: (returnToUpdate) => companion.resetSession(returnToUpdate),
 focusStage: () => view.focus(),
 render: () => render(),
 refresh: () => {

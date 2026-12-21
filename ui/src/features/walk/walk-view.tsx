@@ -1,6 +1,6 @@
 // Walk the evaluated design one flow at a time, including parallel steps and joins.
 import React, { useEffect, useRef, useState } from "react";
-import { designPath, highlightedPath, startFlow } from "../../domain/design-path";
+import { designPath, designPathForStep, highlightedPath, startFlow } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
@@ -216,13 +216,19 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   onPosition: (position: WalkPosition) => void;
   onCorrect?: (subject: string) => void;
 }) {
-  const path = designPath(flow, snapshot.trace_ticks, position.path);
+  const original = position.stepKey === undefined ? undefined : designPathForStep(flow, snapshot.trace_ticks, position.stepKey);
+  const path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path);
   const architecture = snapshot.services_views[0];
   const sequenceAvailable = path?.viewKey !== undefined;
   const sequence = sequenceAvailable && (position.diagram !== "system" || architecture === undefined);
   const viewKey = sequence ? path?.viewKey : architecture?.view_key;
   const diagramChoice = useRef<HTMLButtonElement>(null);
+  const originalStep = useRef<HTMLElement>(null);
+  const setOriginalStep = (element: HTMLElement | null) => { originalStep.current = element; };
   const restoreDiagramFocus = useRef(false);
+  useEffect(() => {
+    originalStep.current?.focus();
+  }, [flow.key, position.stepKey]);
   useEffect(() => {
     if (!restoreDiagramFocus.current) return;
     restoreDiagramFocus.current = false;
@@ -234,9 +240,12 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
     restoreDiagramFocus.current = true;
     onPosition({ ...position, diagram });
   };
-  const choose = (selection: typeof position.path) => onPosition({ ...position, path: selection, tick: undefined });
-  const activeTick = path?.ticks.find((tick) => tick.tick_index === position.tick);
-  const highlighted = path === undefined ? undefined : highlightedPath(flow, activeTick === undefined ? path.ticks : [activeTick]);
+  const choose = (selection: typeof position.path) => onPosition({ ...position, path: selection, tick: undefined, stepKey: undefined });
+  const activeTick = original?.tick ?? path?.ticks.find((tick) => tick.tick_index === position.tick);
+  const shownTicks = activeTick === undefined ? path?.ticks : [
+    original === undefined ? activeTick : { ...activeTick, steps: activeTick.steps.filter((step) => step.step_key === original.step.key) },
+  ];
+  const highlighted = shownTicks === undefined ? undefined : highlightedPath(flow, shownTicks);
   const standaloneBranches = flow.branches.filter((branch) =>
     (path?.branch === branch.label && path.example === undefined) ||
     !flow.examples.some((example) => example.branch_label === branch.label),
@@ -284,20 +293,28 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
         </div>
       )}
       {flow.complete || agreementDescribesFlow ? null : <p>Highbay won’t generate a test for this unfinished flow.</p>}
+      {original === undefined || original.tick !== undefined ? null : (
+        <div className="walk-status" ref={setOriginalStep} tabIndex={-1} data-requested-step={original.step.key}>
+          <strong>{original.step.summary || original.step.key}</strong>
+          {original.step.assumptions.map((assumption) => <p key={assumption} className="walk-assumed"><strong>Assumed:</strong> {assumption}</p>)}
+        </div>
+      )}
       {path === undefined ? null : path.ticks.length === 0 ?
         flow.complete ? <p>This path has no evaluated steps yet.</p> : null : (
         <ol className="walk-steps" role="list" aria-label="Flow steps">
           {path.ticks.map((tick, index) => (
             <li key={tick.tick_index} className="walk-tick" data-active={activeTick === tick || undefined}>
               <Button variant="step" aria-pressed={activeTick === tick}
-                onClick={() => onPosition({ ...position, tick: activeTick === tick ? undefined : tick.tick_index })}>
+                onClick={() => onPosition({ ...position, stepKey: undefined, tick: activeTick === tick ? undefined : tick.tick_index })}>
                 {tick.tick_index + 1}{tick.steps.length > 1 ? " · In parallel" : ""}
               </Button>
               <ul aria-label={tick.steps.length > 1 ? "Steps that run in parallel" : undefined}>
                 {tick.steps.map((cue) => {
                   const step = flow.steps.find((item) => item.key === cue.step_key);
                   const area = snapshot.areas.find((item) => item.key === cue.area_key);
-                  return <li key={cue.step_key}>
+                  const exact = original !== undefined && tick === original.tick && cue.step_key === original.step.key;
+                  return <li key={cue.step_key} ref={exact ? setOriginalStep : undefined} tabIndex={exact ? -1 : undefined}
+                    aria-current={exact ? "step" : undefined} data-requested-step={exact ? cue.step_key : undefined}>
                     <strong>{step?.summary || cue.step_key}</strong>
                     <div className="walk-step-meta">
                       {area === undefined ? null : <span className="walk-tag">{area.title}</span>}
