@@ -17,8 +17,8 @@ import (
 )
 
 // TestDesignChangeRequestHoldsAgreementUntilWithdrawal submits a change to a
-// saved step, checks that both Agreement readers see the same hold, and then
-// withdraws it while the Architect has its assignment.
+// saved step, checks that both Agreement readers see the same hold when the
+// Architect cannot apply it, and verifies that the owner can withdraw it.
 func TestDesignChangeRequestHoldsAgreementUntilWithdrawal(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{})
@@ -40,6 +40,14 @@ func TestDesignChangeRequestHoldsAgreementUntilWithdrawal(t *testing.T) {
 		},
 		Text: "Delay the alert until the intake records it.", IdempotencyKey: "request-intake-order",
 	}
+	missingSubject := input
+	missingSubject.Subject = nil
+	_, err = cp.SubmitDesignChangeRequest(owner, &missingSubject)
+	require.ErrorContains(t, err, "provide the proposal subject and the requested change")
+	stale := input
+	stale.RequestRevision = strings.Repeat("a", 64)
+	_, err = cp.SubmitDesignChangeRequest(owner, &stale)
+	require.ErrorContains(t, err, "the proposal changed; reopen it before requesting a change")
 	_, err = cp.SubmitDesignChangeRequest(owner, &input)
 	require.ErrorContains(t, err, "selected subject is not in this proposal")
 	input.Subject.Target = genhighbay.NewDesignChangeTargetStep(&genhighbay.DesignChangeTargetBranchStep{
@@ -86,6 +94,20 @@ func TestDesignChangeRequestHoldsAgreementUntilWithdrawal(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, update.UpdateID, work.UpdateID)
 	assert.Equal(t, card.RequestRevision, work.RequestRevision)
+	_, err = cp.ReportDesignUpdateAttention(guide, &genhighbay.ReportDesignUpdateAttentionPayload{
+		ChangeID: card.ChangeID, UpdateID: update.UpdateID, RequestRevision: work.RequestRevision,
+		Attention: genhighbay.NewReportedDesignUpdateObstacleCannotApply(&genhighbay.ReportedDesignUpdateObstacleBranchCannotApply{
+			Reason: "The current design already covers that behavior.",
+		}),
+	})
+	require.NoError(t, err)
+	waiting, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	action, ok := waiting.Work.AsWaiting()
+	require.True(t, ok)
+	assert.Equal(t, update.UpdateID, action.UpdateID)
+	_, err = cp.ConfirmIntent(owner, confirmation)
+	require.ErrorContains(t, err, "Pending Design updates must finish before you can agree")
 	cancelled, err := cp.CancelDesignUpdate(owner, &genhighbay.CancelDesignUpdatePayload{
 		ChangeID: card.ChangeID, UpdateID: update.UpdateID,
 	})
@@ -154,6 +176,71 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	const path = "docs/design/alpha.md"
 	draftText, err := os.ReadFile(filepath.Join(projectDraft, path))
 	require.NoError(t, err)
+	payload := &genhighbay.RefreshDesignUpdatePayload{
+		ChangeID: card.ChangeID, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
+	}
+	proposal := &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: "Document overlapping requests.", DesignUpdateID: &update.UpdateID,
+		Analysis: studioCP1RevisionAnalysis(card.Examples),
+	}
+	_, err = cp.ReviseChange(guide, proposal)
+	require.ErrorContains(t, err, "call refresh_design_update on the assigned source before proposing the result")
+
+	// Moving the assigned folder away and putting it back tests the source
+	// identity checks without changing the accepted request or its inputs.
+	movedSource := filepath.Join(filepath.Dir(work.InputDirectory), "held-source")
+	require.NoError(t, os.Rename(work.InputDirectory, movedSource))
+	_, err = cp.RefreshDesignUpdate(guide, payload)
+	require.ErrorContains(t, err, "the assigned source folder is no longer available")
+	require.NoError(t, os.Rename(movedSource, work.InputDirectory))
+	ordinaryOnly := string(draftText) + "\nThis wording was written in the ordinary draft.\n"
+	writeWorkspaceFiles(t, projectDraft, map[string]string{path: ordinaryOnly})
+	_, err = cp.RefreshDesignUpdate(guide, payload)
+	require.NoError(t, err)
+	cp.work.wait(storyRefreshWork)
+	untouchedSource, err := cp.RefreshDesignUpdate(guide, payload)
+	require.NoError(t, err)
+	require.Equal(t, storyRefreshStateSucceeded, untouchedSource.State, "%+v", untouchedSource)
+	proposal.StoryRefreshOpID = untouchedSource.OpID
+	provenanceBefore, _, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	_, err = cp.ReviseChange(guide, proposal)
+	require.ErrorContains(t, err, "the evaluated source has no changes from the assigned proposal")
+	provenanceAfter, _, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.Equal(t, provenanceBefore, provenanceAfter)
+	held, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, card.RequestRevision, held.RequestRevision)
+	require.Len(t, held.DesignUpdates.Items, 1)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindApplying, held.DesignUpdates.Items[0].Status.Kind())
+	assert.Equal(t, 1, held.DesignUpdates.PendingCount)
+	ordinaryAfterRejection, err := os.ReadFile(filepath.Join(projectDraft, path))
+	require.NoError(t, err)
+	assert.Equal(t, ordinaryOnly, string(ordinaryAfterRejection))
+	writeWorkspaceFiles(t, projectDraft, map[string]string{path: string(draftText)})
+
+	principal, _ := PrincipalFromContext(guide)
+	target := designUpdateRefreshTarget{changeID: card.ChangeID, updateID: work.UpdateID, revision: work.RequestRevision}
+	snapshot, err := cp.adoptStoryRefreshFrom(principal, *untouchedSource.OpID, target)
+	require.NoError(t, err)
+	require.NotNil(t, snapshot.assignment)
+	mismatched := *snapshot.assignment
+	mismatched.opID = "other-evaluation"
+	cp.mu.Lock()
+	verifyErr := cp.verifyAssignedStoryRefresh(&mismatched)
+	cp.mu.Unlock()
+	require.ErrorContains(t, verifyErr, "the assigned evaluation changed")
+	require.NoError(t, os.Rename(work.InputDirectory, movedSource))
+	require.NoError(t, os.Mkdir(work.InputDirectory, 0o700))
+	cp.mu.Lock()
+	verifyErr = cp.verifyAssignedStoryRefresh(snapshot.assignment)
+	cp.mu.Unlock()
+	require.ErrorContains(t, verifyErr, "the assigned source folder changed")
+	require.NoError(t, os.Remove(work.InputDirectory))
+	require.NoError(t, os.Rename(movedSource, work.InputDirectory))
+
 	written := string(draftText) + "\nThe service receives overlapping requests independently.\n"
 	writeWorkspaceFiles(t, work.InputDirectory, map[string]string{path: written})
 
@@ -166,9 +253,6 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	resumedWork, ok := resumed.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, work.InputDirectory, resumedWork.InputDirectory)
-	payload := &genhighbay.RefreshDesignUpdatePayload{
-		ChangeID: card.ChangeID, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
-	}
 	result, err := cp.RefreshDesignUpdate(guide, payload)
 	require.NoError(t, err)
 	require.NotNil(t, result.OpID)
@@ -222,9 +306,11 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	cp.draftMu.Lock()
 	cp.mu.Lock()
 	stageErr := cp.stageDraftRequest(card.ChangeID, replacement.UpdateID, strings.Repeat("a", 64))
+	anotherStageErr := cp.stageDraftRequest(card.ChangeID, replacement.UpdateID, strings.Repeat("b", 64))
 	cp.mu.Unlock()
 	cp.draftMu.Unlock()
 	require.NoError(t, stageErr)
+	require.ErrorContains(t, anotherStageErr, "call update_draft to finish the saved draft update before publishing")
 	require.NoError(t, cp.Close())
 	cp, err = newControlPlaneFixture(reopen)
 	require.NoError(t, err)
@@ -268,6 +354,17 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, savedFiles[path], "The service receives overlapping requests independently.")
 	assert.NoDirExists(t, nextWork.InputDirectory)
+
+	// A concurrent edit to the same place in the ordinary draft requires the
+	// Architect's choice before a later request can finish this handoff.
+	overlap := string(draftText) + "\nThe ordinary draft deliberately describes a different result.\n"
+	writeWorkspaceFiles(t, projectDraft, map[string]string{path: overlap})
+	err = cp.finishPriorDraftRequest(guide)
+	require.ErrorContains(t, err, "call update_draft to correct the saved draft update before publishing")
+	stillOverlapping, err := os.ReadFile(filepath.Join(projectDraft, path))
+	require.NoError(t, err)
+	assert.Equal(t, overlap, string(stillOverlapping))
+	writeWorkspaceFiles(t, projectDraft, map[string]string{path: string(draftText)})
 
 	// Stop after the atomic file replacement but before advancing the handoff.
 	provenance, _, err := cp.cards.loadMadeFrom()

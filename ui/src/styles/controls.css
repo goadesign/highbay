@@ -310,6 +310,7 @@
 .proposal-feedback {
   display: grid;
   gap: var(--s2);
+  inline-size: 100%;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }

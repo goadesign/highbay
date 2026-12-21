@@ -195,7 +195,8 @@ export function ReviewRecordContent({ snapshot, onOpenLinkedQuestion }: {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original, feedback,
+  draftScope, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
+  questionsToAnswer, deferred, original, feedback,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel, onOpenUpdate,
@@ -302,10 +303,6 @@ export function ProposalView({
   const blockers = snapshot.agreement?.blockers ?? [];
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
-  const onlyEvaluation = blockers.length > 0 &&
-    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
-  const readyToWalk = walkFlows.length > 0 &&
-    (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -699,6 +696,9 @@ export function ProposalView({
     );
   }
 
+  // The saved Flows can be read while Agreement waits. An active question,
+  // answer draft, or receipt keeps its own reading layout.
+  const showPreview = walkFlows.length > 0 && questionCard === null && savedReceipt === null && stagedQuestion === undefined;
   const agreementReassurance = !canAgree
     ? undefined
     : replacingBuild
@@ -710,7 +710,7 @@ export function ProposalView({
         : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
         : { message: checksLabel, onOpenChecks: () => setDetail("checks") }}
       reassurance={agreementReassurance}
-      walkAction={!readyToWalk ? undefined : (
+      walkAction={!showPreview ? undefined : (
         <WorkspaceLink address={walkAddress(startFlow(walkFlows[0]))} onNavigate={onNavigate} variant="accent" proposalLink>
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
           <Icon name="arrow" />
@@ -727,11 +727,41 @@ export function ProposalView({
     {feedback}
   </>;
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
+  const pendingWork = <>
+    {architectPending.length > 0 ? (
+      <section className="proposal-section" role="status">
+        <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Pending before agreement"}</h2>
+        <Ledger label="Pending Architect updates">
+          {architectPending.map((item) => (
+            <LedgerRow key={item.key}>
+              <p>{item.text}</p>
+            </LedgerRow>
+          ))}
+        </Ledger>
+        {onOpenChannel !== undefined && (receiptUpdate?.status.state !== "pending" || nextQuestion !== undefined) &&
+          architectPending.some((item) => item.waiting) ? (
+          <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
+        ) : null}
+      </section>
+    ) : null}
+    {repairs.length > 0 ? (
+      <section className="review-summary" aria-label="Independent review">
+        <div className="review-summary-title">
+          <h2>Independent review</h2>
+          <Badge variant="warning">
+            {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
+          </Badge>
+        </div>
+        <p className="overview-status">
+          The independent reviewer noted {repairs.length === 1 ? "one area" : `${repairs.length} areas`} the Architect is refining before agreement opens.
+        </p>
+      </section>
+    ) : null}
+  </>;
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
   // Show the submitted request among the reading tools when the diagram
   // occupies the other pane. In-progress views already show it in the rail.
-  const walkHeader = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
   const studioHeader = (
     <DesignStudioHeader
       title={revision.summary}
@@ -742,23 +772,23 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      actions={!walkHeader && architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
+      actions={!showPreview && architectSummary === undefined && designUpdatesAction === undefined && reviewAction === undefined ? undefined : (
         <div className="proposal-header-tools">
           {architectSummary}
-          {!walkHeader && reviewAction === undefined && designUpdatesAction === undefined ? null : (
-            <div className="workspace-actions">{walkHeader ? submittedRequest : null}{reviewAction}{designUpdatesAction}</div>
+          {!showPreview && reviewAction === undefined && designUpdatesAction === undefined ? null : (
+            <div className="workspace-actions">{showPreview ? submittedRequest : null}{reviewAction}{designUpdatesAction}</div>
           )}
         </div>
       )}
     />
   );
 
-  if (readyToWalk && savedReceipt === null && stagedQuestion === undefined) {
+  if (showPreview) {
     return (
       <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
         {studioHeader}
         <ProposalPreview
-          decision={decision}
+          decision={<>{pendingWork}{decision}</>}
           snapshot={snapshot}
           flows={walkFlows}
           questionsToAnswer={questionsToAnswer}
@@ -792,35 +822,7 @@ export function ProposalView({
           {savedReceipt}
           {questionCard}
           {questionCard === null ? undefined : receiptNotice}
-          {architectPending.length > 0 ? (
-            <section className="proposal-section" role="status">
-              <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Pending before agreement"}</h2>
-              <Ledger label="Pending Architect updates">
-                {architectPending.map((item) => (
-                  <LedgerRow key={item.key}>
-                    <p>{item.text}</p>
-                  </LedgerRow>
-                ))}
-              </Ledger>
-              {onOpenChannel !== undefined && (receiptUpdate?.status.state !== "pending" || nextQuestion !== undefined) &&
-                architectPending.some((item) => item.waiting) ? (
-                <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
-              ) : null}
-            </section>
-          ) : null}
-          {repairs.length > 0 ? (
-            <section className="review-summary" aria-label="Independent review">
-              <div className="review-summary-title">
-                <h2>Independent review</h2>
-                <Badge variant="warning">
-                  {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
-                </Badge>
-              </div>
-              <p className="overview-status">
-                The independent reviewer noted {repairs.length === 1 ? "one area" : `${repairs.length} areas`} the Architect is refining before agreement opens.
-              </p>
-            </section>
-          ) : null}
+          {pendingWork}
           {agreementLeads ? decision : null}
           {metadataItems.length > 0 ? (
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>

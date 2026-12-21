@@ -412,13 +412,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusChannelMessage(targetID);
   }
 
-  function focusChannelMessage(messageID: string | null) {
+  function focusChannelMessage(messageID: string | null, opener?: HTMLElement) {
     state.focusMessageID = messageID;
     state.focusMessageSeq++;
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
     cancelQuickMessageRestore();
-    reveal("channel");
+    if (state.open && opener !== undefined) state.opener = opener;
+    reveal("channel", opener);
   }
 
   function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {

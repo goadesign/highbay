@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
@@ -53,7 +55,9 @@ func (c *ControlPlane) assignedStorySource(
 		update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindChangeRequest ||
 		update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying ||
 		update.AppliedFrom != target.revision || current.card.RequestRevision != target.revision {
-		return nil, nil, nil, genhighbay.MakeConflict(errors.New("this Design change request is no longer assigned to that proposal"))
+		return nil, nil, nil, genhighbay.MakeConflict(errors.New(
+			"this Design change request is no longer assigned to that proposal. Call take_design_update for the current proposal",
+		))
 	}
 	path := c.cards.designUpdateInputPath(target.changeID, target.updateID, target.revision)
 	root, err := os.OpenRoot(c.cards.dir)
@@ -72,6 +76,41 @@ func (c *ControlPlane) assignedStorySource(
 		return nil, nil, nil, err
 	}
 	return source, cloneMadeFromSnapshot(current.madeFrom), changeRevisions(current.card.BasedOn), nil
+}
+
+// requireChangedDesignRequestSource compares the evaluated files to the
+// revision that supplied the assignment before ReviseChange writes anything.
+// A change to the authored wording or a saved asset still changes that source.
+func (c *ControlPlane) requireChangedDesignRequestSource(
+	ctx context.Context, baseCommit string, result refreshedSnapshot,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	if result.prepared.tree != "" {
+		repo := filepath.Join(c.cards.dir, designRepoName)
+		tree, err := runGitRead(ctx, repo, "rev-parse", "--verify", baseCommit+"^{tree}")
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(string(tree)) != result.prepared.tree {
+			return nil
+		}
+	} else {
+		files, err := c.cards.readDesignCommit(ctx, baseCommit)
+		if err != nil || !maps.Equal(files, result.files) {
+			return err
+		}
+		// Refresh prepares a tree when the source still includes the suite.
+		// Removing it changes the source even if the authored files match.
+		suite, err := c.cards.readDraftSuiteCommit(ctx, baseCommit)
+		if err != nil || len(suite) > 0 {
+			return err
+		}
+	}
+	return genhighbay.MakeUnprocessable(errors.New(
+		"the evaluated source has no changes from the assigned proposal. Edit input_directory and call refresh_design_update again, " +
+			"or call report_design_update_attention with cannot_apply to let the person decide",
+	))
 }
 
 // readAssignedStorySnapshot captures the assigned input without opening or

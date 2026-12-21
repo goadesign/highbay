@@ -18513,8 +18513,11 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	// refresh_story first when they affect the evaluated design. With either
 	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith string `form:"apply_with" json:"apply_with" xml:"apply_with"`
-	// Local, private folder containing the prepared source to apply in the
-	// Architect's draft.
+	// Local, private source folder. When apply_with is
+	// refresh_design_update_then_revise_change, make the requested edits in this
+	// folder and evaluate it with refresh_design_update. When apply_with is
+	// refresh_story_then_revise_change, apply the prepared input to the ordinary
+	// draft and evaluate that draft with refresh_story.
 	InputDirectory string `form:"input_directory" json:"input_directory" xml:"input_directory"`
 	// Local JSON file with the person's exact accepted input.
 	AcceptedInputPath string `form:"accepted_input_path" json:"accepted_input_path" xml:"accepted_input_path"`

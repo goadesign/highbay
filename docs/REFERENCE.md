@@ -2828,8 +2828,11 @@ source folder and calls `refresh_design_update` with the assignment's
 `change_id`, `update_id`, and `request_revision`. When evaluation succeeds,
 the Architect passes its operation ID as `story_refresh_op_id` and the assigned
 update ID as `design_update_id` to `revise_change`. A withdrawn or replaced
-assignment can no longer save a proposal. The next ordinary draft update
-brings in the exact edits saved by the completed request.
+assignment can no longer save a proposal. If the evaluated source is
+unchanged, the request still holds Agreement. The Architect edits the
+assigned folder and evaluates it again, or reports `cannot_apply` so the
+owner can decide whether to withdraw the request. The next ordinary draft
+update brings in the exact edits saved by the completed request.
 
 `restore_design_revision` queues an earlier evaluated design using the
 `base_revision` the owner reviewed. If a newer proposal exists when the

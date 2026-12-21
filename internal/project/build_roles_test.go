@@ -275,7 +275,8 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
 				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision" ||
-				operation == "needs_decision" || operation == "last_merge") {
+				operation == "needs_decision" || operation == "last_merge" ||
+				operation == "reply_to" || operation == "input_directory") {
 				continue
 			}
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
@@ -347,8 +348,10 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Load highbay://model-diagram-writing when you reach the step that authors a C4 design.",
 			"call begin_change with the person's exact words, then open its returned change with get_brief",
 			"call init_project to initialize the project folder in place. If the user gave a module path, pass the module path and set dir to \".\".",
-			"Call update_draft before each new change",
-			"Work only in the draft folder returned by update_draft or refresh_story",
+			"For ordinary design work, call update_draft before each new change and edit the draft folder it returns.",
+			"When take_design_update assigns a proposal change request, edit its input_directory and run refresh_design_update for that assignment.",
+			"reply in that channel with reply_to set to the post's sequence number from Chorus read",
+			"reply in that channel with reply_to set to the post's sequence number from Chorus read",
 			"Never edit the project folder or copy design files between it and the draft",
 			"When one is in the project folder, tell the person what to correct and wait",
 			"In a system design put Decisions in design/stories/ and send an empty analysis.ambiguities list on the first proposal.",

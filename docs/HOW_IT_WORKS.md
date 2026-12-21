@@ -318,7 +318,9 @@ tests**. Use **Request a change** to ask the Architect to finish the flow, or
 leave it unfinished when you agree to the proposal.
 
 From the proposal or its Walk, **Ask the Architect** sends a question linked
-to the design you are reading. Replies to that question appear with it.
+to the design you are reading. Replies linked to that post appear with the
+question. **View question in Project channel** opens the original post and
+the conversation around it.
 **Request a change** saves your words and the part of the proposal you chose.
 Agreement waits for a revised proposal or until you withdraw the request in
 **History**.

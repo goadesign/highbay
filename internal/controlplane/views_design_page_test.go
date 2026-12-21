@@ -27,7 +27,10 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 		post := fixtureTeamMessage(input.Text)
 		team.mu.Lock()
 		defer team.mu.Unlock()
-		team.conversation.Messages = []*genhighbay.TeamMessage{post}
+		post.Seq = len(team.conversation.Messages) + 1
+		post.ID = fmt.Sprintf("%s:%d", fixtureTeamChannel, post.Seq)
+		post.SentAtMs = int64(post.Seq)
+		team.conversation.Messages = append(team.conversation.Messages, post)
 		return post, nil
 	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
@@ -76,12 +79,23 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)
 	ps.act("answer-walk", func() {
-		reply := fixtureTeamMessage("The incident owner can renew the approval.")
-		reply.ID, reply.Seq, reply.SentAtMs = fixtureTeamChannel+":2", 2, 2
-		reply.Sender, reply.SenderRole, reply.ReplyTo = "architect", "guide", new(1)
 		team.mu.Lock()
 		defer team.mu.Unlock()
-		team.conversation.Messages = append([]*genhighbay.TeamMessage{team.conversation.Messages[0]}, reply)
+		for _, item := range []struct {
+			words   string
+			replyTo *int
+		}{
+			{"The incident owner can renew the approval.", new(2)},
+			{"The report keeps the original expiry time.", new(1)},
+			{"The next team meeting is on Thursday.", nil},
+		} {
+			reply := fixtureTeamMessage(item.words)
+			reply.Seq = len(team.conversation.Messages) + 1
+			reply.ID = fmt.Sprintf("%s:%d", fixtureTeamChannel, reply.Seq)
+			reply.SentAtMs = int64(reply.Seq)
+			reply.Sender, reply.SenderRole, reply.ReplyTo = "architect", "guide", item.replyTo
+			team.conversation.Messages = append(team.conversation.Messages, reply)
+		}
 	})
 	ps.act("revise-walk", func() {
 		nextEvaluation, nextFlow := *evaluation, *flow
@@ -97,7 +111,7 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{
 		"change": card.ChangeID, "revision": card.RequestRevision,
-		"subject": flow.Title + " · " + *refused.BranchLabel,
+		"subject": flow.Title + " · " + *refused.BranchLabel, "channel": fixtureTeamChannel,
 	}, `
 const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
 const button = (text) => page.$$("main button").find((entry) => entry.textContent.trim().startsWith(text));
@@ -144,12 +158,17 @@ const updates = "GET /change-updates";
 await control(origin, "hold", { key: updates });
 const reopened = await openPage(origin, { search, storage });
 await until(() => reopened.text("main").includes("Ask for another approval"), "reloading lost the selected alternate branch");
-const ask = await until(() => reopened.$$("main button").find((entry) => entry.textContent === "Ask the Architect"),
-  "the saved branch did not offer a question");
-ask.click();
+const ask = () => reopened.$$("main button").find((entry) => entry.textContent === "Ask the Architect");
+(await until(ask, "the saved branch did not offer a question")).click();
 const textarea = await until(() => reopened.$(".proposal-feedback textarea"), "the branch question did not open");
+const firstQuestion = "Which expiry time does the report show?";
+reopened.type(textarea, firstQuestion);
+reopened.$(".proposal-feedback button[type=submit]").click();
+await until(() => reopened.text(".proposal-feedback").includes(firstQuestion), "the first question did not appear on the branch");
+(await until(ask, "the first question hid the question opener")).click();
+const nextQuestion = await until(() => reopened.$(".proposal-feedback textarea"), "the second question did not open");
 const words = "Show who may renew this approval.\n".repeat(100).slice(0, 3000);
-reopened.type(textarea, words);
+reopened.type(nextQuestion, words);
 const questionHelp = reopened.text(".proposal-feedback .row-request-help");
 expect(questionHelp.includes("“Approval expired” branch") && !questionHelp.includes(input.subject),
   "the question should identify the branch without repeating the flow title");
@@ -158,11 +177,14 @@ await control(origin, "act", { key: "revise-walk" });
 const send = reopened.$(".proposal-feedback button[type=submit]");
 expect(!send.disabled, "the stale browser already saw the newer proposal");
 send.click();
-await until(() => reopened.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question on the original revision was not sent");
+await until(() => reopened.$$(".proposal-feedback button").filter((button) =>
+  button.textContent.trim() === "View question in Project channel").length === 2,
+  "the second question on the original revision was not sent");
 const posted = reopened.sent("POST", "/team/messages");
-expect(posted.length === 1 && posted[0].body.to === "guide" && posted[0].body.text === words,
-  "the question did not send the exact person's words once to the Architect");
-const note = posted[0].body.context;
+expect(posted.length === 2 && posted[0].body.text === firstQuestion &&
+  posted[1].body.to === "guide" && posted[1].body.text === words,
+  "the questions did not send the exact person's words once each to the Architect");
+const note = posted[1].body.context;
 expect(note.type === "design_note" && note.value.quotation === input.subject,
   "the question lost the original branch subject after another proposal was saved");
 const reference = new reopened.win.URL(note.value.reference.slice("Design in view: ".length), origin).searchParams;
@@ -197,8 +219,26 @@ expect(new earlier.win.URL(savedBoundary.href).searchParams.get("revision") === 
   "System boundary on an earlier Walk must keep the saved revision");
 await until(() => earlier.text(".proposal-feedback").includes("The incident owner can renew the approval."),
   "reopening the exact branch lost the Architect's reply");
-expect(earlier.text(".proposal-feedback").includes("Show who may renew this approval."),
-  "the reply was shown without the original question");
+const threadLinks = earlier.$$(".proposal-feedback button").filter((button) =>
+  button.textContent.trim() === "View question in Project channel");
+expect(threadLinks.length === 2, "both questions should link to their original posts");
+const firstThread = threadLinks[0].closest(".row-request").textContent;
+const secondThread = threadLinks[1].closest(".row-request").textContent;
+expect(firstThread.includes(firstQuestion) && firstThread.includes("The report keeps the original expiry time.") &&
+  !firstThread.includes("The incident owner can renew the approval."), "the first question showed the wrong thread");
+expect(secondThread.includes("Show who may renew this approval.") && secondThread.includes("The incident owner can renew the approval.") &&
+  !secondThread.includes("The report keeps the original expiry time."), "the second question showed the wrong thread");
+expect(!earlier.text(".proposal-feedback").includes("The next team meeting is on Thursday."),
+  "an unthreaded message appeared beside the question");
+threadLinks[1].focus();
+threadLinks[1].click();
+await until(() => earlier.win.document.activeElement?.id === "channel-message-" + input.channel + ":2",
+  "the question link did not focus the exact original post in Project channel");
+await until(() => earlier.text("#highbay-agents").includes("The next team meeting is on Thursday."),
+  "Project channel did not show the conversation around that post");
+earlier.$("#highbay-dock-close").click();
+await until(() => earlier.win.document.activeElement === threadLinks[1],
+  "closing Project channel did not restore focus to the question that opened it");
 expect(!earlier.$$(".proposal-feedback button").some((entry) => entry.textContent === "Request a change"),
   "the earlier proposal let the reader submit a change to that revision");
 earlier.close();

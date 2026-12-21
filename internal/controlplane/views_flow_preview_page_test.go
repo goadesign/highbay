@@ -93,7 +93,9 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 		Expect: "The primary responder gets the page.", VerificationKind: "deterministic", StepValues: map[string]string{},
 	}}
 	evaluation.Flows = append(evaluation.Flows, &changed, escalation, older)
-	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("4", 32), "unfinished-flow", evaluation)
+	const designDoc = "docs/design/index.md"
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("4", 32), "unfinished-flow", evaluation,
+		map[string]string{designDoc: "# Incident response\n\nThe responder decides whether to roll back.\n"})
 	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), "Clarify rollback and on-call notification.", &genhighbay.ProposeChangePayload{
 		ChangeID: "incident-notification", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
@@ -116,6 +118,13 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	require.ElementsMatch(t, []string{finished.Key, changed.Key, escalation.Key}, snapshot.ProposalFlowKeys)
 
 	server := startPageServer(t, cp)
+	server.act("submit-document-edit", func() {
+		_, err := cp.SubmitDesignUpdate(asCaller(pageOwner, CallerUser), &genhighbay.SubmitDesignUpdatePayload{
+			ChangeID: card.ChangeID, Base: designRevisionBase(card.RequestRevision), Path: designDoc,
+			Markdown: "# Incident response\n\nThe incident lead decides whether to roll back.\n", IdempotencyKey: "rollback-wording",
+		})
+		assert.NoError(t, err)
+	})
 	server.act("revise-request-subjects", func() {
 		revisedEval, renamed := *evaluation, *finished
 		renamed.Title = "Investigate a rollback"
@@ -135,6 +144,20 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 const search = "?change=" + input.change + "&revision=" + input.revision;
 const page = await openPage(origin, { link: input.link, search });
 const completed = await until(() => page.$('section[aria-label="Cases to check"]'), "the finished case did not open");
+const caseCard = completed.querySelector('.walk-case-card');
+await control(origin, "act", { key: "submit-document-edit" });
+await until(() => page.text('.proposal-agreement').includes("Available when the Architect finishes your design update."),
+  "the open Overview did not receive the document edit's Agreement hold");
+expect(caseCard && page.$('section[aria-label="Cases to check"] .walk-case-card') === caseCard,
+  "a pending document edit replaced the Overview's current case");
+page.$$('main button').find((button) => button.textContent === "History · 1 pending").click();
+const cancelEdit = await until(() => page.$$('.dp button').find((button) => button.textContent === "Cancel update"),
+  "History did not offer to cancel the pending document edit");
+cancelEdit.click();
+await until(() => page.text('.dp').includes("Cancelled"), "the pending document edit was not cancelled");
+page.$('.dp button[aria-label="Back to your request"]').click();
+await until(() => !page.$('.dp') && !page.text('.proposal-agreement').includes("finishes your design update"),
+  "closing History did not clear the cancelled edit's hold");
 const feedbackActions = () => page.$$('.proposal-feedback button').filter((button) =>
   ["Ask the Architect", "Request a change"].includes(button.textContent.trim()));
 const equallyVisible = () => feedbackActions().length === 2 &&
@@ -230,6 +253,9 @@ const requestBox = await until(() => page.$('.proposal-feedback textarea'), "the
 const requestHelp = page.text('.proposal-feedback .row-request-help');
 expect(page.sent("POST", "/changes/" + input.change + "/design-change-requests").length === 0,
   "opening the request editor sent a change");
+const liveOverview = await openPage(origin, { search, storage: page.win.localStorage });
+const visibleCase = await until(() => liveOverview.$('section[aria-label="Cases to check"] .walk-case-card'),
+  "the second reader did not open the current proposal's cases");
 page.type(requestBox, requestWords);
 page.$('.proposal-feedback button[type=submit]').click();
 await until(() => page.text('#highbay-workspace-status') === "Change request sent to the Architect.",
@@ -243,6 +269,10 @@ expect(submitted.length === 1 && submitted[0].body.text === requestWords &&
 expect(page.sent("POST", "/team/messages").length === 0, "the change request also posted a chat message");
 await until(() => page.text('.proposal-agreement').includes("You can also withdraw this request in History."),
   "Agreement did not show the accepted request's hold");
+await until(() => liveOverview.text('.proposal-agreement').includes("You can also withdraw this request in History."),
+  "the other reader did not receive the same Agreement hold");
+expect(liveOverview.$('section[aria-label="Cases to check"] .walk-case-card') === visibleCase,
+  "a pending change request replaced the Overview the other reader had open");
 const savedRequest = page.$$('.proposal-feedback button').find((button) => button.textContent === "View in History");
 expect(savedRequest !== undefined, "the submitted request did not link to History");
 savedRequest.click();
@@ -304,14 +334,16 @@ expect(originalRequest(latest, input.finishedFlow).closest("article").querySelec
   "withdrawal changed the other request with the same example title");
 latest.close();
 other.close();
+liveOverview.close();
 inspected.close();
 page.close();
 `)
 	saved, err := cp.GetChange(asCaller(pageOwner, CallerUser), &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	require.NotNil(t, saved.DesignUpdates)
-	require.Len(t, saved.DesignUpdates.Items, 2)
-	request, ok := saved.DesignUpdates.Items[0].Input.AsChangeRequest()
+	require.Len(t, saved.DesignUpdates.Items, 3)
+	require.Equal(t, genhighbay.DesignUpdateStateKindCancelled, saved.DesignUpdates.Items[0].Status.Kind())
+	request, ok := saved.DesignUpdates.Items[1].Input.AsChangeRequest()
 	require.True(t, ok)
 	target, ok := request.Subject.Target.AsExample()
 	require.True(t, ok)

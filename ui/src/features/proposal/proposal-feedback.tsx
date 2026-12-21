@@ -17,11 +17,12 @@ interface ProposalFeedbackProps {
   onCancel: () => void;
   onSend: () => void;
   onHistory: (id: string) => void;
+  onOpenQuestion: (id: string, trigger: HTMLButtonElement) => void;
 }
 
 export function ProposalFeedback({
   branch, editor, threads, sentRequest, editable, disabled, saving,
-  onOpen, onWords, onCancel, onSend, onHistory,
+  onOpen, onWords, onCancel, onSend, onHistory, onOpenQuestion,
 }: ProposalFeedbackProps) {
   const askButton = useRef<HTMLButtonElement | null>(null);
   const requestButton = useRef<HTMLButtonElement | null>(null);
@@ -52,7 +53,9 @@ export function ProposalFeedback({
     </div>}
     {threads.map(({ id, post, replies }) => <div className="row-request" key={id}>
       {post === undefined ? <p className="overview-status">The question is unavailable in this conversation view.</p> : <>
-        <strong>Question sent</strong>
+        <LinkButton variant="text" onClick={(event) => onOpenQuestion(post.id, event.currentTarget)}>
+          View question in Project channel
+        </LinkButton>
         {renderMessageMarkdown(post.text)}
         {replies.map((reply) => <div key={reply.id}>
           <strong>Architect</strong>

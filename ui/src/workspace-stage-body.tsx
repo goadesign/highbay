@@ -21,9 +21,8 @@ import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./fea
 import { agreementUnfinishedFlows, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
-import { ProposalFeedback } from "./features/proposal/proposal-feedback";
 import type { CorrectionRow } from "./domain/corrections";
-import { hasProposalQuestions, proposalQuestionThreads } from "./domain/proposal-feedback";
+import { WorkspaceProposalFeedback } from "./workspace-proposal-feedback";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
@@ -207,29 +206,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const companionState = companion.state;
   function renderProposalFeedback(changeID: string, revision: string, row: CorrectionRow,
     editable: boolean, blocked: boolean, position?: WalkPosition, branch?: string): React.ReactNode {
-    const subject = { changeID, revision, target: row.target };
-    const questionSubject = branch === undefined ? row.subject : `${row.subject} · ${branch}`;
-    const walk = position?.kind !== "flow" ? position : { ...position, tick: undefined, diagram: undefined };
-    const location = workspaceURL({ kind: "change", id: changeID, proposal: walk === undefined
-      ? { revision, saved: true, design: { kind: "overview" } } : { revision, saved: true, walk } });
-    const match = (saved: typeof subject) => saved.changeID === changeID && saved.revision === revision &&
-      JSON.stringify(saved.target) === JSON.stringify(row.target);
-    const note = companionState.designNote;
-    const editor = note?.context.kind === "proposal_feedback" && (note.context.mode === "request" || note.context.location === location) &&
-      match({ changeID: note.changeID, revision: note.context.revision, target: note.context.target })
-      ? { mode: note.context.mode, words: note.words, error: note.error } : undefined;
-    const submitted = companionState.sentProposalRequest;
-    const threads = hasProposalQuestions(draftScope, team, changeID)
-      ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
-    return <ProposalFeedback key={JSON.stringify([changeID, revision, row.target])}
-      branch={branch} editable={editable} disabled={blocked || companionState.sendingDesignNote}
-      saving={companionState.sendingDesignNote} editor={editor} threads={threads}
-      sentRequest={submitted && match(submitted.subject) ? submitted.updateID : undefined}
-      onOpen={(mode) => companion.openDesignNote(changeID, mode === "ask" ? questionSubject : row.subject, mode === "ask"
-        ? { kind: "proposal_feedback", mode, revision, target: row.target, location, team }
-        : { kind: "proposal_feedback", mode, revision, target: row.target })}
-      onWords={companion.draftDesignNote} onCancel={companion.closeDesignNote} onSend={() => void companion.sendDesignNote()}
-      onHistory={(updateID) => companion.showDesignUpdates(changeID, updateID)} />;
+    return <WorkspaceProposalFeedback changeID={changeID} revision={revision} row={row} editable={editable}
+      blocked={blocked} position={position} branch={branch} draftScope={draftScope} team={team}
+      agents={agents} companion={companion} />;
   }
   const openBuild = workspace.open_build;
   const targetProgress = openBuild?.target_progress;
@@ -631,6 +610,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === true;
     const updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates");
     const blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key);
+    const blockingRequest = blockingUpdate?.input.kind === "change_request" ? blockingUpdate : undefined;
     const documentEditing: DocumentEditing | undefined = !currentDesign || address.proposal?.saved || changeUpdates === undefined ||
       workspace.merged.some((item) => item.change_id === changeID) ? undefined : {
       disabled: proposalDisabled,
@@ -767,7 +747,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
       },
       blocker: currentDesign && updateBlocker !== undefined
-        ? { message: blockingUpdate?.input.kind === "change_request"
+        ? { message: blockingRequest !== undefined
           ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
           : "Available when the Architect finishes your design update." } : undefined,
       launchUnavailable: target === undefined && launchUnavailable,

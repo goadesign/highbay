@@ -105,6 +105,11 @@ func (c *ControlPlane) ReviseChange(
 		if err != nil {
 			return nil, err
 		}
+		if target.updateID != "" {
+			if err := c.requireChangedDesignRequestSource(ctx, latest.designCommit, snapshot); err != nil {
+				return nil, err
+			}
+		}
 		prepared = snapshot.prepared
 		if prepared.commit == "" {
 			prepared, err = c.cards.prepareDesignCommit(ctx, snapshot.files)

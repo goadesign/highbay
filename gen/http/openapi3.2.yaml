@@ -43792,7 +43792,7 @@ components:
                                     - refresh_design_update_then_revise_change
                             input_directory:
                                 type: string
-                                description: Local, private folder containing the prepared source to apply in the Architect's draft.
+                                description: Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.
                                 example: Atque dolorum.
                             request_revision:
                                 type: string
