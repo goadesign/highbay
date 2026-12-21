@@ -617,7 +617,7 @@ func (runtime projectRuntime) serveUntilStopped(
 	}
 	management.BindStatusReader(cp.ProjectStatus)
 	management.BindArchitectTaskReader(cp.NextArchitectTask)
-	management.BindShutdownWork(cp.StopWhileIdle)
+	management.BindShutdownWork(cp)
 
 	listener, err := runtime.listen("tcp", state.Address())
 	if err != nil {

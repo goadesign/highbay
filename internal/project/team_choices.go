@@ -159,9 +159,13 @@ func (s *Server) SetAgentPermissions(
 		return err
 	}
 	// A managed start holds this lock from resolution through its terminal
-	// request. The permission edit waits for any already authorized start.
+	// request. The permission edit waits for any already authorized start,
+	// and is refused once the server has closed its team to stop or update.
 	s.team.Lock()
 	defer s.team.Unlock()
+	if s.team.closed {
+		return userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

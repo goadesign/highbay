@@ -64,31 +64,21 @@ var projectWorkNames = [workKindCount]ProjectWork{
 	reportWork:       "test_report",
 }
 
-// StopWhileIdle calls stop while no accepted background work or live target
-// needs the server. The host's callback must recheck request admission before
-// cancelling the server lifetime. It returns the first owned operation that
-// blocked the decision, when there is one.
+// StopWhileIdle calls stop while no accepted background work, live target or
+// verification run needs the server. The host's callback must recheck request
+// admission before cancelling the server lifetime. It returns the first owned
+// operation that blocked the decision, when there is one.
 func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (bool, ProjectWork, error) {
 	if err := ctx.Err(); err != nil {
 		return false, NoProjectWork, err
 	}
 	c.work.mu.Lock()
 	defer c.work.mu.Unlock()
-	for kind, batch := range c.work.batches {
-		if batch.running > 0 {
-			return false, projectWorkNames[kind], nil
-		}
+	work, release := c.holdIdleLocked()
+	if work != NoProjectWork {
+		return false, work, nil
 	}
-	if c.initPhase.Load() != nil {
-		return false, InitializingProject, nil
-	}
-	if !c.liveMu.TryLock() {
-		return false, RunningLiveTarget, nil
-	}
-	defer c.liveMu.Unlock()
-	if c.owned != nil {
-		return false, RunningLiveTarget, nil
-	}
+	defer release()
 	if c.runsDir != "" {
 		inUse, err := verifyrun.RunsInUse(c.runsDir)
 		if err != nil {
@@ -99,6 +89,75 @@ func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (boo
 		}
 	}
 	return stop(), NoProjectWork, nil
+}
+
+// ReplaceWhileIdle calls replace while no work this process owns would be
+// interrupted by replacing it with another build, then ends admission of new
+// work, so the replacement interrupts nothing. Verification runs do not block
+// it: each runs in its own process and finishes on its original build, and
+// the next server reads its run directory. The host's callback rechecks its
+// own state and either starts the replacement and returns true, or returns
+// false and nothing changes. It returns the first owned operation that blocked
+// the replacement, when there is one.
+//
+// Every request that admits work checks the server lifetime while it holds
+// workspaceMu for reading, the protocol Close relies on. Holding workspaceMu
+// exclusively while the work is checked and the lifetime ends makes the
+// decision atomic with those admissions: a request already admitted is
+// counted, and every later one is refused as the server shutting down. A
+// request that holds workspaceMu, such as a draft edit, finishes first.
+func (c *ControlPlane) ReplaceWhileIdle(replace func() bool) (bool, ProjectWork) {
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
+	c.work.mu.Lock()
+	defer c.work.mu.Unlock()
+	work, release := c.holdIdleLocked()
+	if work != NoProjectWork {
+		return false, work
+	}
+	defer release()
+	if !replace() {
+		return false, NoProjectWork
+	}
+	c.cancelServer()
+	return true, NoProjectWork
+}
+
+// InterruptedWork names the first work that replacing this process now would
+// interrupt, or NoProjectWork. It neither waits for that work nor blocks new
+// work, so an update can read it before installing anything; ReplaceWhileIdle
+// decides again when the replacement starts.
+func (c *ControlPlane) InterruptedWork() ProjectWork {
+	c.work.mu.Lock()
+	defer c.work.mu.Unlock()
+	work, release := c.holdIdleLocked()
+	if work == NoProjectWork {
+		release()
+	}
+	return work
+}
+
+// holdIdleLocked returns the first owned work that ending this process would
+// interrupt. When there is none, it keeps a live target from starting until
+// release is called, so the caller decides before one can start. The caller
+// holds c.work.mu.
+func (c *ControlPlane) holdIdleLocked() (work ProjectWork, release func()) {
+	for kind, batch := range c.work.batches {
+		if batch.running > 0 {
+			return projectWorkNames[kind], nil
+		}
+	}
+	if c.initPhase.Load() != nil {
+		return InitializingProject, nil
+	}
+	if !c.liveMu.TryLock() {
+		return RunningLiveTarget, nil
+	}
+	if c.owned != nil {
+		c.liveMu.Unlock()
+		return RunningLiveTarget, nil
+	}
+	return NoProjectWork, c.liveMu.Unlock
 }
 
 // begin admits work before the caller starts it.

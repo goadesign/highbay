@@ -36,8 +36,8 @@ type (
 		state *State
 		// stop requests the composition root's ordered shutdown.
 		stop func()
-		// stopWhileIdle checks the control plane's work while the host commits a stop.
-		stopWhileIdle func(context.Context, func() bool) (bool, controlplane.ProjectWork, error)
+		// shutdownWork decides with the control plane's work when this process may end.
+		shutdownWork ShutdownWork
 		// mu serializes management revocation, link consumption, session issuance and idle admission.
 		mu sync.Mutex
 		// idle tracks use of this server's HTTP routes and the idle stop decision.
@@ -68,6 +68,20 @@ type (
 		// updating admits one update at a time and stays held once the
 		// server is being replaced.
 		updating sync.Mutex
+	}
+
+	// ShutdownWork is the control plane's account of the work this process
+	// owns. The server consults it before it stops while idle, before it stops
+	// for an upgrade, and before and while an update replaces it.
+	// *controlplane.ControlPlane implements it.
+	ShutdownWork interface {
+		// StopWhileIdle calls stop while no work or verification run needs the server.
+		StopWhileIdle(ctx context.Context, stop func() bool) (bool, controlplane.ProjectWork, error)
+		// InterruptedWork names the work that replacing this process now would interrupt.
+		InterruptedWork() controlplane.ProjectWork
+		// ReplaceWhileIdle calls replace while a replacement interrupts no
+		// work, then ends admission of new work.
+		ReplaceWhileIdle(replace func() bool) (bool, controlplane.ProjectWork)
 	}
 )
 
@@ -339,12 +353,11 @@ func (s *Server) Stop(ctx context.Context) error {
 	return nil
 }
 
-// BindShutdownWork connects the control plane's work gate before listening.
-// Both elapsed-idle and upgrade shutdown use this same owner.
-func (s *Server) BindShutdownWork(
-	stopWhileIdle func(context.Context, func() bool) (bool, controlplane.ProjectWork, error),
-) {
-	s.stopWhileIdle = stopWhileIdle
+// BindShutdownWork connects the control plane's work before listening. The
+// elapsed-idle stop, the upgrade stop and an update's replacement all decide
+// with this same owner.
+func (s *Server) BindShutdownWork(work ShutdownWork) {
+	s.shutdownWork = work
 }
 
 // BrowserLink creates a short-lived value usable for one browser exchange only.

@@ -225,6 +225,16 @@ approved version. The browser's **Update & Restart** button also targets
 the displayed release. The page waits for the restarted server and offers
 **Reload** when new assets are ready. You can finish editing before reloading.
 
+An update never interrupts work the project server is doing. While a check
+or repair, a build being prepared, a Story refresh, a test report being
+evaluated, the project's initialization, a live target or a team operation
+is running, the server refuses the update, names the work and installs
+nothing. When such work starts while the release is being installed and set
+up, the release stays installed, the server keeps running its current
+version, and the message names both versions. Update again when the work
+finishes. Verification runs do not hold an update back. Once the restart
+begins, the server refuses new work until the new version answers.
+
 A coding agent that you connected to Highbay yourself, rather than one
 Highbay started, keeps its Highbay connection across the update. When that
 connection began before Highbay required [`program_id`](#attach_guide), the
@@ -1309,7 +1319,7 @@ Restart** and [`highbay update`](#highbay-update) use them.
 | Refusal | When |
 | --- | --- |
 | `release_unavailable` (`502`) | The release metadata, archive, checksums or Homebrew formula could not be fetched or verified, or this Highbay build does not check for releases. |
-| `conflict` (`409`) | `apply_update` only: an update is already running; this installation cannot update itself (the message names the manual command); the version would downgrade the installed binary; the release could not be installed here, or another install replaced it before the server checked its version (`… could not be installed here; update it from a terminal with highbay update`); or it was installed but its setup did not finish (`… is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again`). |
+| `conflict` (`409`) | `apply_update` only: an update is already running; this installation cannot update itself (the message names the manual command); the version would downgrade the installed binary; the release could not be installed here, or another install replaced it before the server checked its version (`… could not be installed here; update it from a terminal with highbay update`); it was installed but its setup did not finish (`… is installed but its setup did not finish; run highbay up in a terminal, then start Highbay again`); or work the restart would interrupt is running, either before anything is installed (`Highbay cannot update while a check or repair is running; update when it finishes`) or once the release is installed and set up (`Highbay v0.5.1 is installed, but this server still runs v0.5.0 because a build is being prepared; update again when it finishes`). |
 | `unprocessable` (`422`) | `apply_update` only: `version` is not three numbers (`the version to install must be three numbers, such as 0.5.1`). |
 
 ### How a call is refused

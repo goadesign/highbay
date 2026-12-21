@@ -161,7 +161,7 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 	}()
 	server.BindStatusReader(plane.ProjectStatus)
 	server.BindArchitectTaskReader(plane.NextArchitectTask)
-	server.BindShutdownWork(plane.StopWhileIdle)
+	server.BindShutdownWork(plane)
 	listener, err := net.Listen("tcp", ws.state.Address())
 	if err != nil {
 		return fmt.Errorf("listen on fixture loopback address: %w", err)
