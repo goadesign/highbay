@@ -242,9 +242,10 @@ var PersonQuestionRequest = Type("PersonQuestionRequest", func() {
 	Attribute("service_key", String, "The agent's assigned service when a Builder asked from a service slice.")
 	Attribute("subject", PersonQuestionSubject, "Saved change or whole project the question is about.")
 	Attribute("question", String, "The exact question the agent asked, with none of its context: Needs you shows this text.")
+	Attribute("context", String, "The saved Markdown background shown with the question in the asking agent’s Activity. Empty when the agent provided none.")
 	Attribute("message", TeamMessageRef, "Exact Project channel service post carrying the context and the question.")
 	Attribute("asked_at", String, "When the agent asked the question.", func() { Format(FormatDateTime) })
-	Required("question_id", "role", "handle", "subject", "question", "message", "asked_at")
+	Required("question_id", "role", "handle", "subject", "question", "context", "message", "asked_at")
 })
 
 // AskPersonPayload is one agent's question to the project owner.

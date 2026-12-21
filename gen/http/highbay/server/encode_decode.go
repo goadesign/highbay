@@ -17747,6 +17747,7 @@ func marshalHighbayPersonQuestionRequestToPersonQuestionRequestResponseBody(v *h
 		Handle:     v.Handle,
 		ServiceKey: v.ServiceKey,
 		Question:   v.Question,
+		Context:    v.Context,
 		AskedAt:    v.AskedAt,
 	}
 	if v.Subject != nil {

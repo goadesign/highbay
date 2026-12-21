@@ -23198,6 +23198,7 @@ func unmarshalPersonQuestionRequestResponseBodyToHighbayPersonQuestionRequest(v 
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
 		Question:   *v.Question,
+		Context:    *v.Context,
 		AskedAt:    *v.AskedAt,
 	}
 	res.Subject = unmarshalPersonQuestionSubjectResponseBodyToHighbayPersonQuestionSubject(v.Subject)

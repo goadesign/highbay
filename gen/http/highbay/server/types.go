@@ -15459,6 +15459,9 @@ type PersonQuestionRequestResponseBody struct {
 	// The exact question the agent asked, with none of its context: Needs you
 	// shows this text.
 	Question string `form:"question" json:"question" xml:"question"`
+	// The saved Markdown background shown with the question in the asking agent’s
+	// Activity. Empty when the agent provided none.
+	Context string `form:"context" json:"context" xml:"context"`
 	// Exact Project channel service post carrying the context and the question.
 	Message *TeamMessageRefResponseBody `form:"message" json:"message" xml:"message"`
 	// When the agent asked the question.
