@@ -1699,6 +1699,34 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Examples:        propCardA.Examples,
 	})
 	require.NoError(t, err)
+	evalWithUnrelatedSpec := baseStudioSystemEval()
+	evalWithUnrelatedSpec.Decisions = nil
+	evalWithUnrelatedSpec.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	evalWithUnrelatedSpec.Diagnostics = []*genhighbay.StudioDesignDiagnostic{{
+		Code:      "missing_service_doc",
+		TargetKey: new("commander"),
+		Message:   `Service "commander" is missing docs/design/commander.md.`,
+	}}
+	opPropASpec := seedStudioAuthoredRefreshOp(t, cp, studioOwner, "99999999999999999999999999999987",
+		"prop-confirmed-a-specification", evalWithUnrelatedSpec, map[string]string{
+			"design/stories/incidents.go": "package stories // prop-confirmed-a\n",
+			"docs/design/intake.md":       "# Alert intake\n\n@service:intake receives webhook alerts.\n",
+		})
+	amendedPropA, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID: confirmedPropA.ChangeID, RequestRevision: confirmedPropA.RequestRevision, Prompt: confirmedPropA.Prompt,
+		RevisionNote: "Document the alert intake contract.", StoryRefreshOpID: &opPropASpec,
+		Analysis: studioCP1RevisionAnalysis(confirmedPropA.Examples),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, amendedPropA.ProposedRevision)
+	assert.Equal(t, skepticStatusReviewed, derefStr(amendedPropA.ProposedRevision.SkepticStatus))
+	confirmedPropA, err = cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID: confirmedPropA.ChangeID, RequestRevision: amendedPropA.ProposedRevision.RequestRevision,
+		Examples: amendedPropA.ProposedRevision.Examples,
+	})
+	require.NoError(t, err)
+	confirmedRecord := loadMetadataRecord(t, cp, confirmedPropA.ChangeID)
+	require.Equal(t, evalWithUnrelatedSpec.Diagnostics, confirmedRecord.systemEval.Diagnostics)
 	evalBrokenReference := baseStudioSystemEval()
 	evalBrokenReference.Decisions = nil
 	evalBrokenReference.Outcome = designeval.OutcomeSucceededWithDiagnostics

@@ -676,13 +676,13 @@ func (c *ControlPlane) confirm(
 		}
 	}
 	revTargets := cloneRevisionTargets(record.revisionTargets)
-	if base.systemEval != nil {
-		if isCompleteStudioDraft(base.systemEval) {
-			if revTargets == nil {
-				revTargets = make(map[string]map[string]string, 1)
-			}
-			revTargets[rev] = allTargetFingerprints(base.systemEval)
+	// A report on this agreement may arrive after a new proposal has
+	// started. Keep the targets admitted for the design under both identities.
+	if base.systemEval != nil && base.reviewableForSkeptic() {
+		if revTargets == nil {
+			revTargets = make(map[string]map[string]string, 1)
 		}
+		revTargets[rev] = allTargetFingerprints(base.systemEval)
 	}
 	var revOrder []string
 	if base.systemEval != nil || len(record.revisionOrder) > 0 {
