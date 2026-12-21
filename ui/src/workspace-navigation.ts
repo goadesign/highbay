@@ -3,7 +3,7 @@
 // Current design landing's history replace, and Back/Forward handling.
 // The app shell owns the mutable page state; the host callbacks below are
 // the bridge to it, so this module holds no page state of its own.
-import { addressFromURL, changeRevisionKey, isProposalOverview, workspaceURL, type WorkspaceAddress } from "./domain/journey";
+import { addressFromURL, isProposalOverview, workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { StudioSnapshot } from "./types";
 import type { ProposalArrival, SelectedChangeContent } from "./workspace-route";
 import { documentReadingPlace, setDocumentReadingReturn } from "./ui";
@@ -85,16 +85,9 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
       currentWalk.flowKey === nextWalk.flowKey;
     if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== undefined) {
       const place = documentReadingPlace(workspaceURL(next));
-      // A reader can open Overview from a change link with no revision.
-      // Record the displayed revision when a reading link leaves that entry.
-      const readingRevision = address.kind === "change" && address.proposal === undefined &&
-        content?.brief.change_id === address.id ? content.design?.revision.request_revision : undefined;
-      const readingAddress = address.kind === "change" && readingRevision !== undefined &&
-        place?.proposal === changeRevisionKey({ change_id: address.id, request_revision: readingRevision })
-        ? workspaceURL({ kind: "change", id: address.id, proposal: { revision: readingRevision } }) : undefined;
       if (comparisonRevision !== undefined || place !== undefined || designUpdateReturn !== undefined || window.history.state !== null) {
         window.history.replaceState(comparisonRevision === undefined && place === undefined && designUpdateReturn === undefined
-          ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "", readingAddress);
+          ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "");
       }
       window.history.pushState(null, "", workspaceURL(next));
       setDocumentReadingReturn();

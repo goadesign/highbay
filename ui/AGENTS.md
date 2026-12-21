@@ -245,7 +245,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `headingIDs`, `resolveDocumentSection` | Give a design document's headings their section IDs in document order and resolve exact links from repository Markdown to those IDs. |
-| `documentReadingPlace`, `setDocumentReadingReturn`, `isReturningToDesignReading`, `restoreDocumentReadingPlace` | Save the activated link and its reading position. Back or Forward reopens that document or the exact Walk it came from and restores focus and scroll. |
+| `documentReadingPlace`, `setDocumentReadingReturn`, `isReturningToDesignReading`, `returningOverviewRevision`, `restoreDocumentReadingPlace` | Save the activated design link and its reading position. Back or Forward restores focus and scroll. If a newer proposal arrives while the reader is away, reopen the original Overview for a link within that same proposal. |
 | `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |
 | `DocumentEdits` | Read the person's unsent or sent edit of a design document, which the document view shows in place of the checked text. |
 | `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, links to design files and saved repository references, generated provenance bands, and evaluated diagrams. Use the same resolvers in `DesignDocument`. |

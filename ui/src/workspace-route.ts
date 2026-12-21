@@ -1,5 +1,5 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
-import type { QuestionDraft } from "./ui";
+import { returningOverviewRevision, type QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
@@ -755,7 +755,7 @@ export async function readSelectedChange(
   request: WorkspaceRequest,
   options: {
     draftScope: string;
-    editingProposal: () => boolean;
+    editingProposal: (address: WorkspaceAddress) => boolean;
     returningToDesignReading?: (readingKey?: string) => boolean;
     observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
   },
@@ -772,7 +772,9 @@ export async function readSelectedChange(
   if (latest.unreadable.some((item) => item.change_id === current.id)) {
     return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
   }
-  const hasProposal = current.proposal !== undefined ||
+  const returnedRevision = current.proposal === undefined ? returningOverviewRevision(current.id) : undefined;
+  const opened: typeof current.proposal = current.proposal ?? (returnedRevision === undefined ? undefined : { revision: returnedRevision });
+  const hasProposal = opened !== undefined ||
     latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
     latest.merged.some((item) => item.change_id === current.id) ||
     latest.agreement_summaries.some((item) => item.change_id === current.id);
@@ -797,7 +799,6 @@ export async function readSelectedChange(
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
   const card = proposal.result;
-  const opened = current.proposal;
   const workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id);
   const savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
   // An ordinary revision can land between the two reads. Keep the previous
@@ -823,11 +824,13 @@ export async function readSelectedChange(
   });
   const returningToOverview = opened !== undefined && isProposalOverview(opened) &&
     options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === true;
+  const readingAddress = current.proposal === undefined && opened !== undefined
+    ? { ...current, proposal: opened } : current;
   const pinEarlierDesign = changed && !opened.saved && (
     openedReference || options.returningToDesignReading?.(walkReading) === true ||
-    (returningToOverview && !options.editingProposal())
+    (returningToOverview && !options.editingProposal(readingAddress))
   );
-  const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal();
+  const keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(readingAddress);
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;
   if (keepDraft() && retain !== null) {

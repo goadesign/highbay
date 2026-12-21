@@ -45005,6 +45005,152 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 
 var import_react6 = __toESM(require_react());
 
+function changeRevisionKey(revision) {
+return JSON.stringify([revision.change_id, revision.request_revision]);
+}
+function isProposalOverview(proposal) {
+return proposal.decision === void 0 && proposal.receipt === void 0 && proposal.walk === void 0 && proposal.design === void 0;
+}
+function workspaceURL(address) {
+if (address.kind === "verdict") {
+let query = new URLSearchParams({ change: address.id, verdict: address.runID });
+return address.tab === "try" ? query.set("tab", "try") : address.tab === "evidence" && (query.set("tab", "evidence"), address.evidenceRunID !== void 0 && address.evidenceRunID !== address.runID && query.set("run", address.evidenceRunID)), "/views?" + query;
+}
+if (address.kind === "project-design") {
+let query = new URLSearchParams();
+return writeDesignPosition(query, address.design), "/views?" + query;
+}
+if (address.kind === "change") {
+let query = new URLSearchParams({ change: address.id });
+if (address.discover)
+return query.set("stage", "discover"), "/views?" + query;
+if (address.proposal !== void 0) {
+query.set("revision", address.proposal.revision), address.proposal.saved && query.set("version", "saved"), address.proposal.decision !== void 0 && query.set("decision", address.proposal.decision);
+let receipt = address.proposal.receipt;
+receipt?.kind === "update" ? query.set("answer-update", receipt.updateID) : receipt !== void 0 && query.set("recorded-answer", receipt.decisionKey);
+let walk = address.proposal.walk;
+walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (query.set("walk", "flow"), query.set("flow", walk.flowKey), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.stepKey !== void 0 ? query.set("step", walk.stepKey) : walk.tick !== void 0 && query.set("tick", String(walk.tick)), walk.diagram !== void 0 && query.set("diagram", walk.diagram)), address.proposal.design !== void 0 && writeDesignPosition(query, address.proposal.design);
+}
+return "/views?" + query;
+}
+return address.kind === "build" && address.focus === "service-startup" ? "/views?view=build&focus=service-startup" : address.kind === "project" ? "/views" : "/views?view=".concat(address.kind);
+}
+function addressFromURL(search) {
+let query = new URLSearchParams(search), change = query.get("change");
+if (change !== null && change !== "") {
+let runID = query.get("verdict");
+if (runID !== null && runID !== "") {
+let rawTab = query.get("tab"), tab = rawTab === "try" ? "try" : rawTab === "evidence" ? "evidence" : void 0, run = query.get("run") || void 0;
+return {
+kind: "verdict",
+id: change,
+runID,
+tab,
+evidenceRunID: tab === "evidence" && run !== void 0 && run !== runID ? run : void 0
+};
+}
+let revision = query.get("revision");
+if (revision !== null && revision !== "") {
+let saved = query.get("version") === "saved" ? !0 : void 0, walk = walkFromURL(query);
+if (walk !== void 0) return { kind: "change", id: change, proposal: { revision, saved, walk } };
+let design2 = designFromURL(query, !0);
+if (design2 !== void 0) return { kind: "change", id: change, proposal: { revision, saved, design: design2 } };
+let update = query.get("answer-update"), recorded = query.get("recorded-answer"), receipt = update ? { kind: "update", updateID: update } : recorded ? { kind: "recorded", decisionKey: recorded } : void 0;
+return { kind: "change", id: change, proposal: {
+revision,
+saved,
+decision: query.get("decision") || void 0,
+receipt
+} };
+}
+return query.get("stage") === "discover" ? { kind: "change", id: change, discover: !0 } : { kind: "change", id: change };
+}
+let design = designFromURL(query);
+if (design !== void 0) return { kind: "project-design", design };
+let view = query.get("view");
+return view === "build" && query.get("focus") === "service-startup" ? { kind: "build", focus: "service-startup" } : view === "current" ? { kind: "project-design" } : { kind: view === "build" || view === "build-requests" ? view : "project" };
+}
+function writeDesignPosition(query, design) {
+if (design === void 0) {
+query.set("view", "current");
+return;
+}
+switch (query.set("view", design.kind), design.kind) {
+case "overview":
+design.flowKey !== void 0 && query.set("flow", design.flowKey);
+break;
+case "architecture":
+design.viewKey !== void 0 && query.set("diagram", design.viewKey), design.selection !== void 0 && query.set("element", design.selection), design.flowKey !== void 0 && query.set("flow", design.flowKey);
+break;
+case "contracts":
+design.serviceKey !== void 0 && query.set("service", design.serviceKey), design.exposure !== void 0 && query.set("exposure", design.exposure), design.typeKey !== void 0 && query.set("type", design.typeKey);
+break;
+case "source":
+design.declaration !== void 0 ? (query.set("service", design.declaration.service), design.declaration.method !== void 0 && query.set("method", design.declaration.method)) : (design.file !== void 0 && query.set("file", design.file), design.line !== void 0 && query.set("line", String(design.line)), design.column !== void 0 && query.set("column", String(design.column)));
+break;
+case "document":
+design.file !== void 0 && query.set("file", design.file), design.section !== void 0 && query.set("section", design.section), design.format !== void 0 && query.set("format", design.format), design.update !== void 0 && query.set("update", design.update), design.repositoryCommit !== void 0 && query.set("repository-document", design.repositoryCommit);
+break;
+}
+}
+function designFromURL(query, savedDesign = !1) {
+switch (query.get("view")) {
+case "overview":
+return { kind: "overview", flowKey: query.get("flow") || void 0 };
+case "architecture":
+return {
+kind: "architecture",
+viewKey: query.get("diagram") || void 0,
+selection: query.get("element") || void 0,
+flowKey: query.get("flow") || void 0
+};
+case "contracts":
+return {
+kind: "contracts",
+serviceKey: query.get("service") || void 0,
+exposure: query.get("exposure") || void 0,
+typeKey: query.get("type") || void 0
+};
+case "source": {
+let service = query.get("service");
+if (service) return { kind: "source", declaration: { service, method: query.get("method") || void 0 } };
+let coordinate = (key) => {
+let value = Number(query.get(key));
+return Number.isSafeInteger(value) && value > 0 ? value : void 0;
+};
+return { kind: "source", file: query.get("file") || void 0, line: coordinate("line"), column: coordinate("column") };
+}
+case "document": {
+let format = query.get("format");
+return {
+kind: "document",
+file: query.get("file") || void 0,
+section: query.get("section") || void 0,
+update: query.get("update") || void 0,
+format: format === "markdown" ? format : void 0,
+repositoryCommit: savedDesign && query.get("repository-document") || void 0
+};
+}
+case "changes":
+return { kind: "changes" };
+}
+}
+function walkFromURL(query) {
+let view = query.get("walk");
+if (view === "scope") return { kind: "scope" };
+let flowKey = query.get("flow");
+if (view !== "flow" || !flowKey) return;
+let example = query.get("example"), branch = query.get("branch"), path = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : void 0, rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, stepKey = query.get("step") || void 0, diagram = query.get("diagram");
+return {
+kind: "flow",
+flowKey,
+path,
+...stepKey === void 0 ? {} : { stepKey },
+tick: stepKey === void 0 && Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
+diagram: diagram === "sequence" || diagram === "system" ? diagram : void 0
+};
+}
+
 var returning;
 function documentReadingPlace(destination) {
 let link = document.activeElement;
@@ -45039,6 +45185,15 @@ linkTop: "linkTop" in place && typeof place.linkTop == "number" ? place.linkTop 
 }
 function isReturningToDesignReading(readingKey) {
 return returning?.file !== void 0 || readingKey !== void 0 && returning?.proposal === readingKey;
+}
+function returningOverviewRevision(changeID) {
+if (returning?.proposal === void 0) return;
+let url2 = new URL(returning.href);
+if (url2.origin !== window.location.origin || url2.pathname !== "/views") return;
+let destination = addressFromURL(url2.search);
+if (destination.kind !== "change" || destination.id !== changeID || destination.proposal === void 0) return;
+let revision = destination.proposal.revision;
+return returning.proposal === changeRevisionKey({ change_id: changeID, request_revision: revision }) ? revision : void 0;
 }
 function returningProposalLink(proposal) {
 return returning?.proposal === proposal ? returning.href : void 0;
@@ -46885,153 +47040,6 @@ return used.add(id), id;
 }
 
 var import_react13 = __toESM(require_react());
-
-function changeRevisionKey(revision) {
-return JSON.stringify([revision.change_id, revision.request_revision]);
-}
-function isProposalOverview(proposal) {
-return proposal.decision === void 0 && proposal.receipt === void 0 && proposal.walk === void 0 && proposal.design === void 0;
-}
-function workspaceURL(address) {
-if (address.kind === "verdict") {
-let query = new URLSearchParams({ change: address.id, verdict: address.runID });
-return address.tab === "try" ? query.set("tab", "try") : address.tab === "evidence" && (query.set("tab", "evidence"), address.evidenceRunID !== void 0 && address.evidenceRunID !== address.runID && query.set("run", address.evidenceRunID)), "/views?" + query;
-}
-if (address.kind === "project-design") {
-let query = new URLSearchParams();
-return writeDesignPosition(query, address.design), "/views?" + query;
-}
-if (address.kind === "change") {
-let query = new URLSearchParams({ change: address.id });
-if (address.discover)
-return query.set("stage", "discover"), "/views?" + query;
-if (address.proposal !== void 0) {
-query.set("revision", address.proposal.revision), address.proposal.saved && query.set("version", "saved"), address.proposal.decision !== void 0 && query.set("decision", address.proposal.decision);
-let receipt = address.proposal.receipt;
-receipt?.kind === "update" ? query.set("answer-update", receipt.updateID) : receipt !== void 0 && query.set("recorded-answer", receipt.decisionKey);
-let walk = address.proposal.walk;
-walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (query.set("walk", "flow"), query.set("flow", walk.flowKey), walk.path !== void 0 && query.set(walk.path.kind, walk.path.key), walk.stepKey !== void 0 ? query.set("step", walk.stepKey) : walk.tick !== void 0 && query.set("tick", String(walk.tick)), walk.diagram !== void 0 && query.set("diagram", walk.diagram)), address.proposal.design !== void 0 && writeDesignPosition(query, address.proposal.design);
-}
-return "/views?" + query;
-}
-return address.kind === "build" && address.focus === "service-startup" ? "/views?view=build&focus=service-startup" : address.kind === "project" ? "/views" : "/views?view=".concat(address.kind);
-}
-function addressFromURL(search) {
-let query = new URLSearchParams(search), change = query.get("change");
-if (change !== null && change !== "") {
-let runID = query.get("verdict");
-if (runID !== null && runID !== "") {
-let rawTab = query.get("tab"), tab = rawTab === "try" ? "try" : rawTab === "evidence" ? "evidence" : void 0, run = query.get("run") || void 0;
-return {
-kind: "verdict",
-id: change,
-runID,
-tab,
-evidenceRunID: tab === "evidence" && run !== void 0 && run !== runID ? run : void 0
-};
-}
-let revision = query.get("revision");
-if (revision !== null && revision !== "") {
-let saved = query.get("version") === "saved" ? !0 : void 0, walk = walkFromURL(query);
-if (walk !== void 0) return { kind: "change", id: change, proposal: { revision, saved, walk } };
-let design2 = designFromURL(query, !0);
-if (design2 !== void 0) return { kind: "change", id: change, proposal: { revision, saved, design: design2 } };
-let update = query.get("answer-update"), recorded = query.get("recorded-answer"), receipt = update ? { kind: "update", updateID: update } : recorded ? { kind: "recorded", decisionKey: recorded } : void 0;
-return { kind: "change", id: change, proposal: {
-revision,
-saved,
-decision: query.get("decision") || void 0,
-receipt
-} };
-}
-return query.get("stage") === "discover" ? { kind: "change", id: change, discover: !0 } : { kind: "change", id: change };
-}
-let design = designFromURL(query);
-if (design !== void 0) return { kind: "project-design", design };
-let view = query.get("view");
-return view === "build" && query.get("focus") === "service-startup" ? { kind: "build", focus: "service-startup" } : view === "current" ? { kind: "project-design" } : { kind: view === "build" || view === "build-requests" ? view : "project" };
-}
-function writeDesignPosition(query, design) {
-if (design === void 0) {
-query.set("view", "current");
-return;
-}
-switch (query.set("view", design.kind), design.kind) {
-case "overview":
-design.flowKey !== void 0 && query.set("flow", design.flowKey);
-break;
-case "architecture":
-design.viewKey !== void 0 && query.set("diagram", design.viewKey), design.selection !== void 0 && query.set("element", design.selection), design.flowKey !== void 0 && query.set("flow", design.flowKey);
-break;
-case "contracts":
-design.serviceKey !== void 0 && query.set("service", design.serviceKey), design.exposure !== void 0 && query.set("exposure", design.exposure), design.typeKey !== void 0 && query.set("type", design.typeKey);
-break;
-case "source":
-design.declaration !== void 0 ? (query.set("service", design.declaration.service), design.declaration.method !== void 0 && query.set("method", design.declaration.method)) : (design.file !== void 0 && query.set("file", design.file), design.line !== void 0 && query.set("line", String(design.line)), design.column !== void 0 && query.set("column", String(design.column)));
-break;
-case "document":
-design.file !== void 0 && query.set("file", design.file), design.section !== void 0 && query.set("section", design.section), design.format !== void 0 && query.set("format", design.format), design.update !== void 0 && query.set("update", design.update), design.repositoryCommit !== void 0 && query.set("repository-document", design.repositoryCommit);
-break;
-}
-}
-function designFromURL(query, savedDesign = !1) {
-switch (query.get("view")) {
-case "overview":
-return { kind: "overview", flowKey: query.get("flow") || void 0 };
-case "architecture":
-return {
-kind: "architecture",
-viewKey: query.get("diagram") || void 0,
-selection: query.get("element") || void 0,
-flowKey: query.get("flow") || void 0
-};
-case "contracts":
-return {
-kind: "contracts",
-serviceKey: query.get("service") || void 0,
-exposure: query.get("exposure") || void 0,
-typeKey: query.get("type") || void 0
-};
-case "source": {
-let service = query.get("service");
-if (service) return { kind: "source", declaration: { service, method: query.get("method") || void 0 } };
-let coordinate = (key) => {
-let value = Number(query.get(key));
-return Number.isSafeInteger(value) && value > 0 ? value : void 0;
-};
-return { kind: "source", file: query.get("file") || void 0, line: coordinate("line"), column: coordinate("column") };
-}
-case "document": {
-let format = query.get("format");
-return {
-kind: "document",
-file: query.get("file") || void 0,
-section: query.get("section") || void 0,
-update: query.get("update") || void 0,
-format: format === "markdown" ? format : void 0,
-repositoryCommit: savedDesign && query.get("repository-document") || void 0
-};
-}
-case "changes":
-return { kind: "changes" };
-}
-}
-function walkFromURL(query) {
-let view = query.get("walk");
-if (view === "scope") return { kind: "scope" };
-let flowKey = query.get("flow");
-if (view !== "flow" || !flowKey) return;
-let example = query.get("example"), branch = query.get("branch"), path = example ? { kind: "example", key: example } : branch ? { kind: "branch", key: branch } : void 0, rawTick = query.get("tick"), tick = rawTick ? Number(rawTick) : Number.NaN, stepKey = query.get("step") || void 0, diagram = query.get("diagram");
-return {
-kind: "flow",
-flowKey,
-path,
-...stepKey === void 0 ? {} : { stepKey },
-tick: stepKey === void 0 && Number.isSafeInteger(tick) && tick >= 0 ? tick : void 0,
-diagram: diagram === "sequence" || diagram === "system" ? diagram : void 0
-};
-}
-
 var import_jsx_runtime31 = __toESM(require_jsx_runtime()), stages = ["Discover", "Design", "Build", "Validate"];
 function WorkspaceBar({
 project,
@@ -119798,7 +119806,7 @@ return failure2.body?.name === "not_found" ? "Highbay could not find this verifi
 async function readSelectedChange(current, latest, existing, signal, request, options) {
 if (latest.unreadable.some((item) => item.change_id === current.id))
 return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
-let hasProposal = current.proposal !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
+let returnedRevision = current.proposal === void 0 ? returningOverviewRevision(current.id) : void 0, opened = current.proposal ?? (returnedRevision === void 0 ? void 0 : { revision: returnedRevision }), hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
 request("read_submitted_brief", { change_id: current.id }, signal),
 hasProposal ? request("get_change", { change_id: current.id }, signal) : null
 ]);
@@ -119812,7 +119820,7 @@ let missingDesign = "Highbay could not find a saved design for this request.";
 if (proposal !== null && !proposal.ok)
 return { kind: "ok", subjectError: proposal.body?.name === "not_found" ? missingDesign : proposal.message };
 if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
-let card = proposal.result, opened = current.proposal, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
+let card = proposal.result, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
 if (opened?.saved !== !0 && workspaceProposal?.request_revision !== savedProposal?.request_revision)
 return { kind: "outdated" };
 if (options.observeUpdates(card.change_id, card.design_updates?.items ?? []), current.discover === !0)
@@ -119824,7 +119832,7 @@ let published = savedProposal ?? card, changed = opened !== void 0 && opened.rev
 kind: "change",
 id: current.id,
 proposal: { revision: opened.revision, walk: opened.walk }
-}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || returningToOverview && !options.editingProposal()), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
+}), returningToOverview = opened !== void 0 && isProposalOverview(opened) && options.returningToDesignReading?.(changeRevisionKey({ change_id: current.id, request_revision: opened.revision })) === !0, readingAddress = current.proposal === void 0 && opened !== void 0 ? { ...current, proposal: opened } : current, pinEarlierDesign = changed && !opened.saved && (openedReference || options.returningToDesignReading?.(walkReading) === !0 || returningToOverview && !options.editingProposal(readingAddress)), keepDraft = () => changed && !opened.saved && !pinEarlierDesign && options.editingProposal(readingAddress), retain = existing?.brief.change_id === current.id && existing.design?.revision.request_revision === opened?.revision ? existing : null;
 if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
@@ -129604,8 +129612,8 @@ function navigate(next, content = null, { arrival, comparisonRevision, designUpd
 host.clearAnswerHandoff(), host.setProposalArrival(arrival);
 let address = host.getAddress(), currentWalk = address.kind === "change" ? address.proposal?.walk : void 0, nextWalk = next.kind === "change" ? next.proposal?.walk : void 0, inspect = address.kind === "change" && address.proposal?.design !== void 0 || next.kind === "change" && next.proposal?.design !== void 0, sameRevision = next.kind === "change" && content?.brief.change_id === next.id && next.proposal !== void 0 && (next.proposal.revision === content.design?.revision.request_revision || next.proposal.design !== void 0 && next.proposal.revision === content.earlierDesign?.request_revision), sameDesignRead = (currentWalk !== void 0 || nextWalk !== void 0 || inspect) && sameRevision, sameMergedRead = address.kind === "project-design" && next.kind === "project-design" && host.getMergedDesign() !== null, sameWalkFlow = sameDesignRead && currentWalk?.kind === "flow" && nextWalk?.kind === "flow" && currentWalk.flowKey === nextWalk.flowKey;
 if (workspaceURL(next) !== workspaceURL(address) || designUpdateReturn !== void 0) {
-let place = documentReadingPlace(workspaceURL(next)), readingRevision = address.kind === "change" && address.proposal === void 0 && content?.brief.change_id === address.id ? content.design?.revision.request_revision : void 0, readingAddress = address.kind === "change" && readingRevision !== void 0 && place?.proposal === changeRevisionKey({ change_id: address.id, request_revision: readingRevision }) ? workspaceURL({ kind: "change", id: address.id, proposal: { revision: readingRevision } }) : void 0;
-(comparisonRevision !== void 0 || place !== void 0 || designUpdateReturn !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 && designUpdateReturn === void 0 ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, "", readingAddress), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
+let place = documentReadingPlace(workspaceURL(next));
+(comparisonRevision !== void 0 || place !== void 0 || designUpdateReturn !== void 0 || window.history.state !== null) && window.history.replaceState(comparisonRevision === void 0 && place === void 0 && designUpdateReturn === void 0 ? null : { comparisonRevision, documentReadingPlace: place, designUpdateReturn }, ""), window.history.pushState(null, "", workspaceURL(next)), setDocumentReadingReturn();
 }
 host.setAddress(next), next.kind !== "project" && host.clearMergeNotice(), host.setSelected(next.kind === "change" && next.proposal?.saved === !0 && !sameRevision ? null : content), host.clearNavigationErrors(), host.clearWakeMessage(), host.render(), sameWalkFlow || host.focusStage(), !sameDesignRead && !sameMergedRead && host.refresh();
 }
@@ -135542,7 +135550,7 @@ if (!await companion.refreshLiveTrial(void 0, controller.signal)) return !1;
 if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit2) {
 let read = await readSelectedChange(current, latest, selected, controller.signal, request, {
 draftScope,
-editingProposal: () => editingProposal(current),
+editingProposal,
 returningToDesignReading: isReturningToDesignReading,
 observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items)
 });

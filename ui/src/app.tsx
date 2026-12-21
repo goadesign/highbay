@@ -301,7 +301,7 @@ function openWorkspace(
       if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit) {
         const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
           draftScope,
-          editingProposal: () => editingProposal(current),
+          editingProposal,
           returningToDesignReading: isReturningToDesignReading,
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });

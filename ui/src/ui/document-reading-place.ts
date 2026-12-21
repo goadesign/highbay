@@ -1,4 +1,6 @@
 // The browser history entry for a design reference holds the reader's place.
+import { addressFromURL, changeRevisionKey } from "../domain/journey";
+
 type ReadingPlace = ({ file: string; proposal?: never } | { file?: never; proposal: string; linkTop?: number }) & {
   href: string;
   occurrence: number;
@@ -53,6 +55,20 @@ export function setDocumentReadingReturn(state?: unknown) {
 // proposal reading place before the workspace chooses a revision to load.
 export function isReturningToDesignReading(readingKey?: string): boolean {
   return returning?.file !== undefined || (readingKey !== undefined && returning?.proposal === readingKey);
+}
+
+// returningOverviewRevision finds the source of a reading link left from a
+// bare change address. Links to a different saved revision, such as an
+// agreement comparison, do not identify the Overview that held them.
+export function returningOverviewRevision(changeID: string): string | undefined {
+  if (returning?.proposal === undefined) return undefined;
+  const url = new URL(returning.href);
+  if (url.origin !== window.location.origin || url.pathname !== "/views") return undefined;
+  const destination = addressFromURL(url.search);
+  if (destination.kind !== "change" || destination.id !== changeID || destination.proposal === undefined) return undefined;
+  const revision = destination.proposal.revision;
+  return returning.proposal === changeRevisionKey({ change_id: changeID, request_revision: revision })
+    ? revision : undefined;
 }
 
 // returningProposalLink lets the overview reveal the exact case link before restoring focus.

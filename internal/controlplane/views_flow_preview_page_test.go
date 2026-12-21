@@ -320,7 +320,10 @@ await control(origin, "act", { key: "revise-request-subjects" });
 const latest = await openPage(origin, { search: "?change=" + input.change, storage: page.win.localStorage });
 await until(() => latest.text("main").includes("Investigate a rollback"), "the renamed flow did not appear in the current proposal");
 const archived = await openPage(origin, { search: search + "&version=saved", storage: page.win.localStorage });
-await until(() => archived.text("main").includes("Go to latest"), "the earlier proposal did not open");
+await until(() => archived.text("main").includes("Earlier design") &&
+  archived.$$(".workspace-bar a").some(link => link.textContent.includes("Go to latest")), "the earlier proposal did not open");
+expect(archived.$$("a").filter(link => link.textContent.includes("Go to latest")).length === 1,
+  "the earlier proposal has more than one link to the current proposal");
 expect(new URL(archived.win.location.href).searchParams.get("revision") === input.revision &&
   !archived.$("main .proposal-agreement") && !archived.$("main [data-primary-action]"),
   "the earlier proposal offered an action on a different revision");
