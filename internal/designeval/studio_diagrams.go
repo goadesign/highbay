@@ -312,11 +312,10 @@ func applyDefaultDiagramStyles(design *mdl.Design) bool {
 		if existingRelations[rel.tag] {
 			continue
 		}
-		thickness, width, dashed := 2, 100, rel.dashed
+		thickness, dashed := 2, rel.dashed
 		design.Views.Styles.Relationships = append(design.Views.Styles.Relationships, &mdl.RelationshipStyle{
 			Tag:       rel.tag,
 			Thickness: &thickness,
-			Width:     &width,
 			Dashed:    &dashed,
 			Routing:   mdl.RoutingOrthogonal,
 			Color:     rel.color,
