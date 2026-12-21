@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -23,6 +24,21 @@ type buildTreeEntry struct {
 	mode string
 }
 
+// buildTreePaths locates the repository, staged module, and private index for
+// one build. These paths also translate Git and filesystem diagnostics into
+// names that can appear in the saved setup reason.
+type buildTreePaths struct {
+	// repo is the source repository whose object database receives the staged files.
+	repo string
+	// module is the private output directory for the selected module.
+	module string
+	// index is the operation-owned index file, separate from the working index.
+	index string
+}
+
+// buildTreeDiagnosticBytes bounds the Git stderr included in a setup error.
+const buildTreeDiagnosticBytes = 4 << 10
+
 // gitHashPathEscapes keeps an arbitrary filesystem path on one C-quoted line
 // for Git hash-object --stdin-paths.
 var gitHashPathEscapes = strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "\r", "\\r", "\n", "\\n")
@@ -36,10 +52,11 @@ func commitStagedModuleTree(
 	ctx context.Context,
 	repo, prefix, baseCommit, stageModuleDir, indexPath, message string,
 ) (_ string, retErr error) {
-	if _, err := runBuildTreeGit(ctx, repo, indexPath, nil, "read-tree", baseCommit); err != nil {
+	stage := buildTreePaths{repo: repo, module: stageModuleDir, index: indexPath}
+	if _, err := stage.git(ctx, nil, "read-tree", baseCommit); err != nil {
 		return "", err
 	}
-	lsOut, err := runBuildTreeGit(ctx, repo, indexPath, nil, "ls-files", "-z")
+	lsOut, err := stage.git(ctx, nil, "ls-files", "-z")
 	if err != nil {
 		return "", err
 	}
@@ -56,7 +73,7 @@ func commitStagedModuleTree(
 	defer func() {
 		if linkDir != "" {
 			if err := os.RemoveAll(linkDir); err != nil {
-				retErr = errors.Join(retErr, fmt.Errorf("remove temporary link contents: %w", buildTreeCause(err)))
+				retErr = errors.Join(retErr, fmt.Errorf("remove temporary link contents: %w", stage.pathError(err)))
 			}
 		}
 	}()
@@ -117,7 +134,7 @@ func commitStagedModuleTree(
 		return nil
 	})
 	if walkErr != nil {
-		return "", fmt.Errorf("read staged build source files: %w", buildTreeCause(walkErr))
+		return "", fmt.Errorf("read staged build source files: %w", stage.pathError(walkErr))
 	}
 
 	// Apply removals first so a file can replace a directory or vice versa.
@@ -127,7 +144,7 @@ func commitStagedModuleTree(
 		fmt.Fprintf(&update, "0 %s\t%s\x00", zeroOID, name)
 	}
 	if len(entries) > 0 {
-		blobs, err := runBuildTreeGit(ctx, repo, indexPath, strings.NewReader(paths.String()),
+		blobs, err := stage.git(ctx, strings.NewReader(paths.String()),
 			"hash-object", "-w", "--no-filters", "--stdin-paths")
 		if err != nil {
 			return "", err
@@ -141,25 +158,25 @@ func commitStagedModuleTree(
 		}
 	}
 	if update.Len() > 0 {
-		if _, err := runBuildTreeGit(ctx, repo, indexPath, strings.NewReader(update.String()),
+		if _, err := stage.git(ctx, strings.NewReader(update.String()),
 			"update-index", "-z", "--index-info"); err != nil {
 			return "", err
 		}
 	}
-	treeOID, err := runBuildTreeGit(ctx, repo, indexPath, nil, "write-tree")
+	treeOID, err := stage.git(ctx, nil, "write-tree")
 	if err != nil {
 		return "", err
 	}
-	return runBuildTreeGit(ctx, repo, indexPath, nil,
+	return stage.git(ctx, nil,
 		"commit-tree", "--no-gpg-sign", treeOID, "-p", baseCommit, "-m", message)
 }
 
-// runBuildTreeGit applies plumbing operations to the private build index and
-// reads stdout separately. Git's diagnostics may include private paths.
-func runBuildTreeGit(ctx context.Context, repo, index string, stdin io.Reader, args ...string) (string, error) {
-	cmd := gitread.Command(ctx, repo, args...)
+// git applies plumbing operations to the private index. It reads stdout
+// separately and includes Git's diagnostic only when the operation fails.
+func (p buildTreePaths) git(ctx context.Context, stdin io.Reader, args ...string) (string, error) {
+	cmd := gitread.Command(ctx, p.repo, args...)
 	cmd.Env = append(cmd.Env,
-		"GIT_INDEX_FILE="+index,
+		"GIT_INDEX_FILE="+p.index,
 		"GIT_AUTHOR_NAME=Highbay", "GIT_AUTHOR_EMAIL=highbay@example.com",
 		"GIT_COMMITTER_NAME=Highbay", "GIT_COMMITTER_EMAIL=highbay@example.com",
 	)
@@ -169,16 +186,54 @@ func runBuildTreeGit(ctx context.Context, repo, index string, stdin io.Reader, a
 		return "", fmt.Errorf("prepare the build source tree: %w", cause)
 	}
 	if err != nil {
-		return "", fmt.Errorf("Git %s failed while preparing the build source tree: %w", args[0], buildTreeCause(err))
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			detail := strings.TrimSpace(p.describePaths(string(exit.Stderr)))
+			if detail != "" {
+				return "", fmt.Errorf("Git %s failed while preparing the build source tree: %w: %s",
+					args[0], err, detail[:min(len(detail), buildTreeDiagnosticBytes)])
+			}
+		}
+		return "", fmt.Errorf("Git %s failed while preparing the build source tree: %w", args[0], p.pathError(err))
 	}
 	return strings.TrimRight(string(out), "\r\n"), nil
 }
 
-// buildTreeCause keeps a filesystem failure's cause without its private path.
-func buildTreeCause(err error) error {
+// pathError preserves the filesystem operation and cause with a safe name
+// for the file, even when the original path contains spaces.
+func (p buildTreePaths) pathError(err error) error {
 	var pathErr *fs.PathError
 	if errors.As(err, &pathErr) {
-		return pathErr.Err
+		relative := p.describePaths(pathErr.Path)
+		if filepath.IsAbs(relative) {
+			relative = "<absolute path>"
+		}
+		return &fs.PathError{Op: pathErr.Op, Path: relative, Err: pathErr.Err}
 	}
 	return err
+}
+
+// describePaths replaces complete roots before the normal setup reason filter
+// sees them. That filter also handles other absolute paths, but cannot infer
+// the extent of a filename that includes spaces.
+func (p buildTreePaths) describePaths(message string) string {
+	scratch := filepath.Dir(p.index)
+	slash := string(filepath.Separator)
+	roots := [][2]string{
+		{p.module + slash, "./"},
+		{p.module, "<staged module>"},
+		{p.index, "<build index>"},
+		{scratch + slash, "<build scratch>/"},
+		{scratch, "<build scratch>"},
+		{p.repo + slash, "./"},
+		{p.repo, "<project>"},
+	}
+	var replacements []string
+	for _, root := range roots {
+		replacements = append(replacements, root[0], root[1])
+		if quoted := gitHashPathEscapes.Replace(root[0]); quoted != root[0] {
+			replacements = append(replacements, quoted, root[1])
+		}
+	}
+	return strings.NewReplacer(replacements...).Replace(message)
 }

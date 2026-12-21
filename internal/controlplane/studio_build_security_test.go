@@ -100,6 +100,62 @@ func TestCommitStagedModuleTreePreservesGitDirectory(t *testing.T) {
 		productionBuildGit(t, repo, "rev-parse", generated+":"+sibling))
 }
 
+// TestBuildSetupReportsStagingFailure retains Git's reason on the saved target
+// without exposing the private index path.
+func TestBuildSetupReportsStagingFailure(t *testing.T) {
+	private := filepath.Join(t.TempDir(), "private staging folder")
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.CardsDir = filepath.Join(private, "cards")
+	})
+	card := confirmTwoServiceBuild(t, cp, repo, "staging-failure")
+	git, err := exec.LookPath("git")
+	require.NoError(t, err)
+	bin := t.TempDir()
+	command := "#!/bin/sh\n" +
+		"case \"$GIT_INDEX_FILE\" in\n" +
+		"  */base.index)\n" +
+		"    for arg do\n" +
+		"      if [ \"$arg\" = --index-info ]; then\n" +
+		"        printf \"fatal: unable to create '%s.lock': No space left on device\\n\" \"$GIT_INDEX_FILE\" >&2\n" +
+		"        exit 128\n" +
+		"      fi\n" +
+		"    done ;;\n" +
+		"esac\n" +
+		"exec " + shellQuoteForTest(git) + " \"$@\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(command), 0o700))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	ctx := asCaller(studioOwner, CallerUser)
+	accepted, err := cp.AddToBuild(ctx, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	var progress *genhighbay.BuildTargetProgress
+	require.EventuallyWithT(t, func(collect *assert.CollectT) {
+		build, err := cp.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+		if !assert.NoError(collect, err) {
+			return
+		}
+		started, ok := build.Build.AsStarted()
+		if !assert.True(collect, ok) || !assert.NotNil(collect, started.TargetProgress) {
+			return
+		}
+		_, ok = started.TargetProgress.Setup.Progress.AsStopped()
+		if assert.True(collect, ok) {
+			progress = started.TargetProgress
+		}
+	}, time.Minute, 25*time.Millisecond)
+	require.NotNil(t, progress)
+	stopped, ok := progress.Setup.Progress.AsStopped()
+	require.True(t, ok)
+	assert.Equal(t, accepted.Target, progress.Target)
+	assert.Equal(t, "prepare_base", stopped.Step)
+	assert.Contains(t, stopped.Reason, "Git update-index failed")
+	assert.Contains(t, stopped.Reason, "fatal: unable to create '<build index>.lock': No space left on device")
+	assert.NotContains(t, stopped.Reason, "private staging folder")
+}
+
 // TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate verifies:
 //  1. A commit added while check_project runs against the private source is NEVER
 //     sealed with the earlier pre-check pass.
