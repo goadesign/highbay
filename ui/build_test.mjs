@@ -829,7 +829,7 @@ test("a build opens only when the workspace can show all exact agreements", () =
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
-  const { visibleAddition } = module.exports;
+  const { admissionNotice, designBuildRecovery, visibleAddition } = module.exports;
   const earlier = { change_id: "earlier", request_revision: "earlier-saved" };
   const latest = { change_id: "latest", request_revision: "latest-saved" };
   const base = { change_id: "base", request_revision: "base-saved" };
@@ -844,6 +844,14 @@ test("a build opens only when the workspace can show all exact agreements", () =
   assert.equal(visibleAddition(add, latest, accepted), undefined);
   const first = { id: "first", agreements: [latest] };
   assert.equal(visibleAddition({ agreements: [latest] }, latest, first), first);
+
+  const request = { agreements: [earlier, latest], base: { kind: "no_open_build" } };
+  const refused = admissionNotice(request, { body: { name: "working_copy_busy" }, message: "Build is busy" });
+  assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, refused).retry, request);
+  assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, earlier, refused).retry, undefined);
+  assert.equal(designBuildRecovery({ ready_agreements: [base, earlier, latest] }, latest, refused).retry, undefined);
+  assert.equal(designBuildRecovery({ ready_agreements: [], open_build: open(accepted) }, latest, refused), undefined);
+  assert.equal(designBuildRecovery({ ready_agreements: [latest] }, latest).label, "Open Work");
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {

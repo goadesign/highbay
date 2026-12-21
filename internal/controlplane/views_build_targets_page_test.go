@@ -496,7 +496,7 @@ func TestViewsPageRetriesARefusedStartWithoutAgreeingAgain(t *testing.T) {
 	latest := fixture.latest
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{"change": latest.ChangeID, "revision": latest.RequestRevision}, `
-const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&revision=" + input.revision + "&walk=scope"});
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&revision=" + input.revision});
 const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
   "the first build could not be started");
 agree.click();
@@ -504,7 +504,7 @@ const retry = await until(() => page.sent("POST", "/changes/confirm").find(item 
     page.$$("main button").find(button => button.textContent === "Retry build now" && !button.disabled),
   "the refused admission did not offer a retry");
 expect(retry.textContent, "confirmation was refused: " + retry.answer);
-expect(page.$('main[data-view="walk"]') && page.win.location.search.includes("walk=scope") &&
+expect(page.$('main[data-view="proposal"]') &&
   page.text("main").includes("Your agreement is saved.") && page.text("main").includes("Start the build again when that has ended."),
   "the refusal did not leave the saved agreement visible with the next step");
 const first = page.sent("POST", "/build/target")[0];
@@ -512,7 +512,25 @@ const [confirmation] = page.sent("POST", "/changes/confirm");
 expect(first?.body.base.kind === "no_open_build" &&
   first.body.agreements[0].request_revision === JSON.parse(confirmation.answer).request_revision,
   "the refused start did not name the saved agreement");
-retry.click();
+const findRetry = (tab) => tab.$$("main button").find(button => button.textContent === "Retry build now" && !button.disabled);
+const walk = await until(() => page.$$('.proposal-agreement a').find(link => link.textContent.startsWith("Walk the design")),
+  "the saved proposal did not offer its Walk");
+walk.click();
+try {
+  await until(() => page.$('main[data-view="walk"]') && findRetry(page), "opening Walk lost the retry for this agreement");
+} catch (error) {
+  throw new Error(error.message + " at " + page.win.location.search + ": " + page.text("main"));
+}
+page.win.history.back();
+await until(() => page.$('main[data-view="proposal"]') && findRetry(page), "Back lost the retry for this agreement");
+const reopened = await openPage(origin, {search: page.win.location.search, storage: page.win.localStorage});
+const work = await until(() => reopened.$$('.proposal-agreement a').find(link => link.textContent === "Open Work"),
+  "reloading a saved ready agreement did not show where to start it");
+work.click();
+await until(() => reopened.$$("main button").some(button => button.textContent === "Start build" || button.textContent === "Start build now"),
+  "the recovery link did not open Work with its start action");
+reopened.close();
+findRetry(page).click();
 await until(() => page.$('main[data-view="build"]') && page.sent("POST", "/build/target").length === 2,
   "the retry did not start the agreed build");
 expect(JSON.stringify(page.sent("POST", "/build/target")[1].body) === JSON.stringify(first.body),

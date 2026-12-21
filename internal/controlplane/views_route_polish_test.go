@@ -102,15 +102,21 @@ direct.close();
 `)
 }
 
-// TestViewsPageKeepsManualNavigationWhenAddCompletes keeps the project view
-// the reader chose after the server saved a target and before its reply arrives.
+// TestViewsPageKeepsManualNavigationWhenAddCompletes keeps the reader's visit
+// while a saved admission or a refusal is waiting to reach the page.
 func TestViewsPageKeepsManualNavigationWhenAddCompletes(t *testing.T) {
 	t.Parallel()
-	fixture := newBuildProposalPageFixture(t, false)
-	ps := startPageServer(t, fixture)
-	runPageScript(t, ps, map[string]any{
-		"change": fixture.latest.ChangeID, "revision": fixture.latest.RequestRevision,
-	}, `
+	for _, scenario := range []struct {
+		name    string
+		refused bool
+	}{{name: "accepted"}, {name: "refused", refused: true}} {
+		t.Run(scenario.name, func(t *testing.T) {
+			fixture := newBuildProposalPageFixture(t, false)
+			fixture.refuseStart = scenario.refused
+			ps := startPageServer(t, fixture)
+			runPageScript(t, ps, map[string]any{
+				"change": fixture.latest.ChangeID, "revision": fixture.latest.RequestRevision, "refused": scenario.refused,
+			}, `
 const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
 const add = { key: "POST /build/target" };
 const page = await openPage(origin, { link: input.link, search });
@@ -120,16 +126,24 @@ await control(origin, "answer-later", add);
 agree.click();
 await control(origin, "wait-held", add);
 page.$('.workspace-where a[href="/views"]').click();
-const activeBuild = await until(() => page.$('a[title="Open active build"]'), "Project did not show the saved Build link");
-activeBuild.focus();
+const selected = await until(() => page.$('main[data-view="project"]') && page.$(input.refused
+  ? '.workspace-where a[href="/views"]' : 'a[title="Open active build"]'), "Project did not open while the Add reply was held");
+selected.focus();
 const before = page.sent("GET", "/workspace/overview").length;
 await control(origin, "release", add);
 await until(() => page.sent("GET", "/workspace/overview").slice(before).some(item => item.status === 200),
   "the successful Add did not refresh the chosen view");
-expect(page.win.location.search === "" && !page.$('main[data-view="build"]') && page.win.document.activeElement === activeBuild,
-  "the successful Add replaced the reader's chosen Project view or focus");
+expect(page.win.location.search === "" && !page.$('main[data-view="build"]') && page.win.document.activeElement === selected,
+  "the Add outcome replaced the reader's chosen Project view or focus");
+if (input.refused) {
+  page.win.history.back();
+  await until(() => page.$('main[data-view="walk"]') && page.text("main").includes("Retry build now"),
+    "going Back lost the refusal received on another view");
+}
 page.close();
 `)
+		})
+	}
 }
 
 // TestViewsPageResetsScrollAcrossStageTransitions verifies that background

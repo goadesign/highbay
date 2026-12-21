@@ -45,7 +45,7 @@ import type {
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { BuildAdmissionNotice } from "./workspace-build-admission";
+import { designBuildRecovery, type BuildAdmissionNotice } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
@@ -150,7 +150,7 @@ export interface WorkspaceStageBodyProps {
   onReplaceNavigate?: (next: WorkspaceAddress) => void;
   onRefresh: () => Promise<boolean>;
   onRender: () => void;
-  onUpdateBuild: (action: BuildOperation, before?: WorkspaceAddress) => void;
+  onUpdateBuild: (action: BuildOperation) => void;
 }
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
@@ -470,7 +470,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
                 agreement: { change_id: agreement.change_id, request_revision: agreement.request_revision },
                 from: { kind: "current_target", target_id: target.id },
               },
-            }, at),
+            }),
           });
         }}
         onMerge={!canMerge ? undefined : () => onMergeVerdict(
@@ -722,6 +722,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
+    const recovery = designBuildRecovery(workspace, {
+      change_id: changeID, request_revision: requestRevision,
+    }, buildAdmission);
+    const retry = recovery?.retry;
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -731,11 +735,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
       disabled: proposalDisabled || waitingForProposals,
       pending: agreementPhase,
-      admission: buildAdmission === undefined ? undefined : {
-        message: buildAdmission.message,
-        onRetry: !buildAdmission.retry ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: buildAdmission.request }),
+      admission: recovery === undefined ? undefined : {
+        ...recovery,
+        onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         busy: buildBusy,
-        onAskArchitect: agents.askArchitect,
+        onAskArchitect: recovery.message === undefined ? undefined : agents.askArchitect,
       },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: "Available when the Architect finishes your design update." } : undefined,

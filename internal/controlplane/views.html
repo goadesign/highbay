@@ -121326,12 +121326,28 @@ let live = open2?.target_progress?.target;
 if (live !== void 0 && (accepted === void 0 || live.id === accepted.id) && add.agreements.every((item) => live.agreements.some((member) => changeRevisionKey(member) === changeRevisionKey(item)))) return live;
 if (live === void 0 && open2 !== void 0 && accepted?.agreements.length === 1 && add.agreements.length === 1 && changeRevisionKey(accepted.agreements[0]) === changeRevisionKey(open2) && changeRevisionKey(open2) === changeRevisionKey(add.agreements[0])) return accepted;
 }
-function admissionNotice(request, failure2) {
-if (failure2 === void 0) return { request, message: "Highbay accepted the build update. Open Build to see its current state.", retry: !1 };
+function admissionNotice(request, failure2, accepted) {
+if (failure2 === void 0) return {
+request,
+message: "Highbay accepted the build update.",
+retry: !1,
+acceptedBuild: accepted === void 0 ? { kind: "build" } : addressForBuildTarget(accepted.agreements)
+};
 if (failure2.body === void 0 || failure2.body.name === "unavailable")
-return { request, message: "Highbay could not confirm whether the build accepted your agreement. Check Build before trying again.", retry: !0 };
+return { request, message: "Highbay could not confirm whether the build accepted your agreement.", retry: !0 };
 let retry = failure2.body.name !== "target_changed" && failure2.body.name !== "drafted_before_drop" && failure2.body.name !== "design_changed_outside" && failure2.body.name !== "not_found";
 return { request, message: failure2.message, retry };
+}
+function designBuildRecovery(workspace, agreement, outcome) {
+let key = changeRevisionKey(agreement), last = outcome?.request.agreements.at(-1), notice = last !== void 0 && changeRevisionKey(last) === key ? outcome : void 0, ready = workspace.ready_agreements, open2 = workspace.open_build?.target_progress?.target;
+if (notice === void 0 && !ready.some((item) => changeRevisionKey(item) === key) || notice !== void 0 && visibleAddition(notice.request, workspace.open_build, void 0) !== void 0) return;
+let base = notice?.request.base, matchesBase = base?.kind === "no_open_build" ? workspace.open_build === void 0 : base?.kind === "current_target" && base.target_id === open2?.id, retry = notice?.retry === !0 && matchesBase && notice.request.agreements.every((item, index2) => ready[index2] !== void 0 && changeRevisionKey(item) === changeRevisionKey(ready[index2])) ? notice.request : void 0, build = notice?.acceptedBuild ?? (open2 === void 0 ? void 0 : addressForBuildTarget(open2.agreements));
+return {
+message: notice?.message,
+retry,
+link: build ?? { kind: "project" },
+label: build === void 0 ? "Open Work" : "Open Build"
+};
 }
 
 function modelDraftMatchesPayload(draft, payload) {
@@ -126090,10 +126106,10 @@ children: "Agree before the review finishes"
 return admission !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(Alert, { role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: "Your agreement is saved." }),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: admission.message })
+admission.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("p", { children: admission.message })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-actions", children: [
-admission.onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
+admission.onRetry === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(WorkspaceLink, { address: admission.link, onNavigate, variant: "primary", children: admission.label }) : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(
 Button,
 {
 variant: "primary",
@@ -126104,7 +126120,7 @@ admission.busy || admission.onRetry?.();
 children: "Retry build now"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "ghost", onClick: admission.onAskArchitect, children: "Ask Architect" })
+admission.onAskArchitect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Button, { variant: "ghost", onClick: admission.onAskArchitect, children: "Ask Architect" })
 ] }),
 walkAction
 ] }) : agree === null && walkAction === void 0 && moreActions === void 0 && newServiceCode.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "proposal-agreement", children: [
@@ -133864,7 +133880,7 @@ payload: {
 agreement: { change_id: agreement.change_id, request_revision: agreement.request_revision },
 from: { kind: "current_target", target_id: target.id }
 }
-}, at4)
+})
 });
 },
 onMerge: canMerge ? () => onMergeVerdict(
@@ -134048,7 +134064,10 @@ id: changeRevisionKey(proposal),
 title: proposal.summary,
 address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }
 }];
-}), includes = [...readyPredecessors.map(agreementRow), ...includedProposals], waitingForProposals = includedProposals.length !== pendingPredecessors.length, addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, agreement = {
+}), includes = [...readyPredecessors.map(agreementRow), ...includedProposals], waitingForProposals = includedProposals.length !== pendingPredecessors.length, addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, recovery = designBuildRecovery(workspace, {
+change_id: changeID,
+request_revision: requestRevision
+}, buildAdmission), retry = recovery?.retry, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
@@ -134056,11 +134075,11 @@ title: design.snapshot.service_contracts.find((service) => service.service_key =
 state: currentDesign ? design.snapshot.agreement?.state : void 0,
 disabled: proposalDisabled || waitingForProposals,
 pending: agreementPhase,
-admission: buildAdmission === void 0 ? void 0 : {
-message: buildAdmission.message,
-onRetry: buildAdmission.retry ? () => onUpdateBuild({ operation: "add_to_build", payload: buildAdmission.request }) : void 0,
+admission: recovery === void 0 ? void 0 : {
+...recovery,
+onRetry: retry === void 0 ? void 0 : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
 busy: buildBusy,
-onAskArchitect: agents.askArchitect
+onAskArchitect: recovery.message === void 0 ? void 0 : agents.askArchitect
 },
 blocker: currentDesign && updateBlocker !== void 0 ? { message: "Available when the Architect finishes your design update." } : void 0,
 launchUnavailable: target === void 0 && launchUnavailable,
@@ -134423,7 +134442,7 @@ return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.d
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
-visit2++, buildAdmission = void 0, currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next;
+visit2++, verdictSetAside = void 0, currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next)), address = next;
 },
 setSelected: (content) => {
 selected = content;
@@ -134503,16 +134522,11 @@ if (read.kind === "retry")
 return reconnecting = !0, readError = { message: read.message }, render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
-if (read.selected !== void 0) {
-selected = read.selected;
-let saved = buildAdmission?.request.agreements.at(-1);
-saved !== void 0 && selected.design !== void 0 && (selected.brief.change_id !== saved.change_id || selected.design.revision.request_revision !== saved.request_revision) && (buildAdmission = void 0);
-}
-answerDraft !== null && read.carriedDrafts?.has(answerDraft.key) && (answerDraft = null), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
+read.selected !== void 0 && (selected = read.selected), answerDraft !== null && read.carriedDrafts?.has(answerDraft.key) && (answerDraft = null), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
 }
 }
 if (controller.signal.aborted) return !1;
-workspace = latest, adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup), agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
+workspace = latest, buildAdmission && visibleAddition(buildAdmission.request, latest.open_build, void 0) && (buildAdmission = void 0), adoption.reconcileWorkspace(latest.adoption, latest.test_repair, latest.migration?.cleanup), agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
 let agreement = selected?.design?.snapshot.agreement?.state;
 return !agents.state.optionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running") && agents.refreshOptions(), !0;
 }
@@ -134540,24 +134554,28 @@ address === before && accepted.ok ? navigate({ kind: "verdict", id: accepted.res
 async function updateBuild(action, startedAt = visit2) {
 if (buildPending || !sessionCtrl.isActive() || reconnecting && agreementAction === void 0) return;
 buildPending = !0, buildError = void 0, buildOutcome = void 0;
-let owner = sessionCtrl.state.session, { operation, payload } = action, hadBuild = workspace?.open_build !== void 0;
+let owner = sessionCtrl.state.session, { operation, payload } = action, add = action.operation === "add_to_build" ? action.payload : void 0, fromAgreement = add !== void 0 && (agreementAction?.visit === startedAt || buildAdmission?.request === add), hadBuild = workspace?.open_build !== void 0;
 render();
-let updated = await request(operation, payload), add = action.operation === "add_to_build" ? action.payload : void 0, refreshed = updated.ok || updated.status === 409 || add !== void 0 && updated.kind !== "session" ? await refresh(add !== void 0) : !1;
-if (owner === sessionCtrl.state.session && sessionCtrl.isActive() && visit2 === startedAt) {
-let open2 = workspace?.open_build, accepted = updated.ok && "target" in updated.result ? updated.result.target : void 0;
+let updated = await request(operation, payload), refreshed = updated.ok || updated.status === 409 || add !== void 0 && updated.kind !== "session" ? await refresh(add !== void 0) : !1;
+if (owner === sessionCtrl.state.session && sessionCtrl.isActive()) {
+let sameVisit = visit2 === startedAt, open2 = workspace?.open_build, accepted = updated.ok && "target" in updated.result ? updated.result.target : void 0;
 if (add !== void 0) {
 let live = refreshed && (updated.ok || updated.body === void 0) ? visibleAddition(add, open2, accepted) : void 0;
 if (live !== void 0) {
-buildAdmission = void 0;
+fromAgreement && (buildAdmission = void 0);
 let next = addressForBuildTarget(live.agreements);
-if (workspaceURL(next) !== workspaceURL(address)) {
+if (sameVisit && workspaceURL(next) !== workspaceURL(address)) {
 let last = add.agreements[add.agreements.length - 1];
 navigate(next, null, { arrival: { kind: "build-admitted", changeID: last.change_id, revision: last.request_revision } });
 }
-} else agreementAction?.visit === visit2 || buildAdmission !== void 0 ? buildAdmission = admissionNotice(add, updated.ok ? void 0 : updated) : updated.ok || (buildError = updated.message);
+} else if (fromAgreement && (updated.ok || updated.kind !== "session")) {
+buildAdmission = admissionNotice(add, updated.ok ? void 0 : updated, accepted), !sameVisit && !updated.ok && (buildError = updated.message);
+let saved = add.agreements[add.agreements.length - 1];
+sameVisit && address.kind === "change" && address.id === saved.change_id && address.proposal !== void 0 && (address = { ...address, proposal: { ...address.proposal, revision: saved.request_revision } }, replaceFollowedProposalAddress(address));
+} else updated.ok || (buildError = updated.message);
 } else if (refreshed && updated.ok && operation === "set_aside_change" && hadBuild && open2 === void 0)
-navigate({ kind: "project" }), buildOutcome = "The build ended.";
-else if (updated.ok && operation === "run_checks_again") {
+sameVisit && navigate({ kind: "project" }), buildOutcome = "The build ended.";
+else if (sameVisit && updated.ok && operation === "run_checks_again") {
 let target = refreshed ? open2?.target_progress?.target : accepted;
 if (target !== void 0) {
 let next = addressForBuildTarget(target.agreements);
@@ -134565,7 +134583,7 @@ let next = addressForBuildTarget(target.agreements);
 }
 } else updated.ok || (buildError = updated.message);
 }
-buildPending = !1, render();
+buildPending = !1, render(add !== void 0);
 }
 async function agreeProposal(payload, addTo, approved, pending) {
 if (proposalPending || buildPending || !canAct()) return;
@@ -134594,7 +134612,7 @@ from: source
 } }) : navigate({ kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } });
 }
 } finally {
-proposalPending = !1, agreementAction = void 0, render(), visit2 === startedAt && refresh(!0);
+proposalPending = !1, agreementAction = void 0, visit2 === startedAt ? await refresh(!0) : render();
 }
 }
 async function updateProposal(operation, payload, next, submittedDraft) {
@@ -134911,7 +134929,7 @@ companion,
 onNavigate: navigate,
 onRefresh: () => (address.kind === "project-design" && currentDesign.retry(), refresh()),
 onRender: render,
-onUpdateBuild: (action, at4) => void updateBuild(action, at4 === void 0 || at4 === address ? visit2 : -1)
+onUpdateBuild: (action) => void updateBuild(action)
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(

@@ -10,7 +10,14 @@ export interface ProposalAgreementProps {
   state: StudioAgreementReadiness["state"] | undefined;
   disabled: boolean;
   pending?: "saving" | "adding";
-  admission?: { message: string; busy: boolean; onRetry?: () => void; onAskArchitect: () => void };
+  admission?: {
+    message?: string;
+    busy: boolean;
+    link: WorkspaceAddress;
+    label: string;
+    onRetry?: () => void;
+    onAskArchitect?: () => void;
+  };
   blocker?: { message: string; onOpenChecks?: () => void };
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
@@ -137,11 +144,13 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const alternateAgreement = preferHold ? agree : hold;
   const walkFirst = !prominent && !preferHold;
   if (admission !== undefined) return <div className="proposal-agreement" ref={feedback} tabIndex={-1}>
-    <Alert role="status"><p>Your agreement is saved.</p><p>{admission.message}</p></Alert>
+    <Alert role="status"><p>Your agreement is saved.</p>{admission.message === undefined ? null : <p>{admission.message}</p>}</Alert>
     <div className="workspace-actions">
-      {admission.onRetry === undefined ? null : <Button variant="primary" aria-disabled={admission.busy}
+      {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant="primary">
+        {admission.label}
+      </WorkspaceLink> : <Button variant="primary" aria-disabled={admission.busy}
         onClick={() => { if (!admission.busy) admission.onRetry?.(); }}>Retry build now</Button>}
-      <Button variant="ghost" onClick={admission.onAskArchitect}>Ask Architect</Button>
+      {admission.onAskArchitect === undefined ? null : <Button variant="ghost" onClick={admission.onAskArchitect}>Ask Architect</Button>}
     </div>
     {walkAction}
   </div>;
