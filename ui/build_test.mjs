@@ -7386,6 +7386,28 @@ test("Build Activity reads and replies to the exact Architect question across tw
   workspace.waiting = [];
   assert.match(render(agents), /data-activity-unsent.*Unsent reply.*Open original in Project channel/s);
   const storageKey = "highbay.combined-build.agent-message." + JSON.stringify([team.team, agents.state.agentComposerKey]);
+
+  agents.openAgentActivity({ role: architect, subject: returns });
+  assert.doesNotMatch(render(agents), /data-activity-unsent/, "another request from the same agent does not get the closed reply");
+  agents.openAgentActivity({ role: builder, subject: { type: "project", value: {} } });
+  assert.doesNotMatch(render(agents), /data-activity-unsent/, "another agent's card does not get the closed reply");
+  agents.openAgentMessage(team, builder);
+  agents.setAgentMessageWords(builder.handle, "Unsent Builder message.");
+  workspace.waiting = [{ request: { type: "person_question", value: returnsQuestion } }];
+  agents.replyToPersonQuestion(team, returnsQuestion);
+  assert.doesNotMatch(render(agents), /Unsent Builder message/);
+  agents.setAgentMessageWords(agents.state.agentComposerKey, "Unsent returns reply.");
+  agents.openAgentActivity({ role: architect, subject: orders });
+  assert.doesNotMatch(render(agents), /Unsent returns reply|data-activity-unsent/);
+  agents.openAgentActivity({ role: builder, subject: { type: "project", value: {} } });
+  assert.doesNotMatch(render(agents), /Unsent returns reply|Unsent Builder message/);
+  agents.openAgentMessage(team, builder);
+  assert.equal(agents.state.agentMessageDrafts.get(builder.handle).words, "Unsent Builder message.");
+  agents.replyToPersonQuestion(team, returnsQuestion);
+  assert.equal(agents.state.agentMessageDrafts.get(agents.state.agentComposerKey).words, "Unsent returns reply.");
+  agents.closeAgentMessage();
+  workspace.waiting = [];
+
   storage.set(storageKey.replace("combined-build", "another-project"), storage.get(storageKey));
   storage.set(storageKey.replace('"demo"', '"another-team"'), storage.get(storageKey));
   team.roles = [];
@@ -7394,7 +7416,9 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(reload.state.selectedAgentActivity, undefined);
   assert.ok(reload.hasUnsavedDraft());
   assert.deepEqual([...reload.agentDraftWords()], [draft], "only this workspace and team's legacy draft is restored");
-  assert.match(render(reload), /id="highbay-activity-toggle"[^>]*>.*Unsent reply/s);
+  const collapsed = render(reload).match(/<section[^>]*data-tone="idle"[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(collapsed, /id="highbay-activity-toggle"[^>]*>.*Unsent reply/s);
+  assert.doesNotMatch(collapsed, /activity-panel-dot/, "an unsent reply alone does not signal agent work");
   reload.openActivity();
   assert.match(render(reload), /Confirm packing before pickup\.\n\nKeep both copies\./);
   assert.match(render(reload), /Copy draft.*Discard draft.*Orders context.*Open original in Project channel/s);

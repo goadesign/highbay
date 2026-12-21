@@ -329,6 +329,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   };
   const selection = agents.state.selectedAgentActivity;
   const showingSelection = selection !== undefined && !terminalSelected;
+  const selectedReply = selection?.question === undefined ? undefined : personReplyKey(selection.question);
   const composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== undefined);
   const emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) =>
     role.actions?.some((action) => action.id === role.primaryAction && !action.disabled));
@@ -342,7 +343,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     key,
     view: <UnsentActivityReply key={key} words={draft.words}
       original={messages.find((message) => teamMessageRefMatches(message, parent))}
-      active={activityActive} focusOnArrival={agents.state.agentComposerKey === key}
+      active={activityActive} focusOnArrival={showingSelection && agents.state.agentComposerKey === key}
       onRead={agents.focusChannelMessage} onDiscard={() => agents.discardAgentMessage(key)} />,
   }));
   // Stage-owned and idle agents can be missing from Activity and still have a terminal.
@@ -451,7 +452,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
               </Button>} />
             {showingSelection ? <SelectedAgentActivity selection={selection} props={props}
               questions={questions} active={activityActive}
-              unsent={replies.find(({ key }) => key === agents.state.agentComposerKey)?.view} /> : null}
+              unsent={selectedReply !== agents.state.agentComposerKey ? undefined :
+                replies.find(({ key }) => key === selectedReply)?.view} /> : null}
             {terminalSelected ? props.terminals : null}
           </>,
         },

@@ -476,6 +476,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   function openAgentActivity({ role: { handle, role, service_key }, subject }: AgentActivitySelection,
     opener?: HTMLButtonElement,
   ) {
+    // Keep unsent words in their draft when the person opens another card.
+    state.agentComposerKey = null;
     state.selectedAgentActivity = { role: { handle, role, service_key }, subject };
     agentActivityOpener = opener;
     state.terminal = null;
@@ -485,6 +487,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function showAllActivity() {
     const opener = agentActivityOpener;
+    state.agentComposerKey = null;
     state.selectedAgentActivity = undefined;
     agentActivityOpener = undefined;
     host.render();

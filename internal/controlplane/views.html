@@ -116794,7 +116794,7 @@ observer?.disconnect(), host.style.removeProperty("--workspace-activity-h");
 };
 }, []);
 let compact = row.action?.compact, headline = /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true" }),
+row.tone === "idle" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true" }),
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("span", { className: "activity-panel-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("strong", { children: row.title }),
 row.detail === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
@@ -119747,11 +119747,11 @@ state.open && state.tab === "activity" && document.querySelector('#highbay-agent
 }));
 }
 function openAgentActivity({ role: { handle, role, service_key }, subject }, opener) {
-state.selectedAgentActivity = { role: { handle, role, service_key }, subject }, agentActivityOpener = opener, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
+state.agentComposerKey = null, state.selectedAgentActivity = { role: { handle, role, service_key }, subject }, agentActivityOpener = opener, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
 }
 function showAllActivity() {
 let opener = agentActivityOpener;
-state.selectedAgentActivity = void 0, agentActivityOpener = void 0, host.render(), window.requestAnimationFrame(() => {
+state.agentComposerKey = null, state.selectedAgentActivity = void 0, agentActivityOpener = void 0, host.render(), window.requestAnimationFrame(() => {
 if (state.selectedAgentActivity !== void 0 || !state.open || state.tab !== "activity") return;
 let tab = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
 (opener?.isConnected && opener.closest("#highbay-agents") !== null ? opener : tab)?.focus({ preventScroll: !0 });
@@ -127758,7 +127758,7 @@ address.kind === "project" && workingAgents > 1 && first.role.working ? "".conca
 // The design check always belongs to the project: naming it adds nothing.
 address.kind === "project" || first.role.handle === designCheckHandle ? void 0 : summaryRows[0]?.title
 ].filter(Boolean).join(" \xB7 ")
-}, selection = agents.state.selectedAgentActivity, showingSelection = selection !== void 0 && !terminalSelected, composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details = activityRows.map(({ id, title, item }, index2) => ({
+}, selection = agents.state.selectedAgentActivity, showingSelection = selection !== void 0 && !terminalSelected, selectedReply = selection?.question === void 0 ? void 0 : personReplyKey(selection.question), composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== void 0), emphasizedIndex = composingIndex >= 0 ? -1 : activityRows.findIndex(({ item: { role } }) => role.actions?.some((action) => action.id === role.primaryAction && !action.disabled)), details = activityRows.map(({ id, title, item }, index2) => ({
 subjectID: id,
 title,
 emphasize: index2 === emphasizedIndex,
@@ -127771,7 +127771,7 @@ UnsentActivityReply,
 words: draft.words,
 original: messages.find((message) => teamMessageRefMatches(message, parent)),
 active: activityActive,
-focusOnArrival: agents.state.agentComposerKey === key,
+focusOnArrival: showingSelection && agents.state.agentComposerKey === key,
 onRead: agents.focusChannelMessage,
 onDiscard: () => agents.discardAgentMessage(key)
 },
@@ -127873,7 +127873,7 @@ selection,
 props,
 questions,
 active: activityActive,
-unsent: replies.find(({ key }) => key === agents.state.agentComposerKey)?.view
+unsent: selectedReply !== agents.state.agentComposerKey ? void 0 : replies.find(({ key }) => key === selectedReply)?.view
 }
 ) : null,
 terminalSelected ? props.terminals : null

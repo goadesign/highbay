@@ -147,7 +147,7 @@ export function ActivitySummary({
   }, []);
   const compact = row.action?.compact;
   const headline = <>
-    <span className="activity-panel-dot" aria-hidden="true" />
+    {row.tone === "idle" ? null : <span className="activity-panel-dot" aria-hidden="true" />}
     <span className="activity-panel-line">
       <strong>{row.title}</strong>
       {row.detail === "" ? null : <>
