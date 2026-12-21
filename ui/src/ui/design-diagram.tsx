@@ -13,7 +13,7 @@ import {
 import {
   SEQUENCE_READING_SCALE, computeCenteredZoomLayout,
   computeDiagramFit, computeResizedDiagramState, fitDiagramCentered, readDiagramViewport, readingZoomAnchor,
-  refitDiagramOnResize, revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, zoomDiagramCentered,
+  refitDiagramOnResize, revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, spatialDiagramMarks, zoomDiagramCentered,
   type DiagramViewportPosition, type DiagramZoomAnchor,
 } from "./diagram-layout";
 import { Icon } from "./icon";
@@ -378,10 +378,12 @@ function FittedDiagram({
     panned.current = false;
     userZoomed.current = false;
     let opening = true;
-    let spatialMark: Element | null = null;
+    let spatialMarks: Element[] = [];
     const measure = () => {
       const diagram = viewer.current;
       if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
+      const readingSpatially = !sequence && !fitWhole.current;
+      const marks = readingSpatially ? spatialDiagramMarks(stage) : [];
       if (opening) {
         opening = false;
         const drawing = stage.querySelector("svg g.zoom");
@@ -403,15 +405,16 @@ function FittedDiagram({
           sequence, fitWhole: fitWhole.current, insetRight: viewportInsetRight,
         });
         setReady(true);
-      }
-      if (!sequence && !fitWhole.current) {
-        const mark = stage.querySelector("g.node.selected, g.edge.mdl-selected") ??
-          stage.querySelector("g.edge.mdl-highlighted, g.node.mdl-highlighted");
-        if (mark !== null && mark !== spatialMark) {
-          revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+      } else if (readingSpatially &&
+        (marks.length !== spatialMarks.length || marks.some((mark, index) => mark !== spatialMarks[index]))) {
+        if (panned.current || userZoomed.current) {
+          const mark = marks.find(part => !spatialMarks.includes(part));
+          if (mark !== undefined) revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+        } else {
+          fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: false, insetRight: viewportInsetRight });
         }
-        spatialMark = mark;
       }
+      spatialMarks = marks;
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
         placeDiagramCard(cardSlot.current, stage, viewportInsetRight);

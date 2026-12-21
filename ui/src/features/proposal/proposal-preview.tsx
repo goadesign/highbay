@@ -55,7 +55,8 @@ export function ProposalPreview({
       flows: caseFlows.filter((flow) => !flow.complete),
     },
   ];
-  const activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0];
+  const pickedFlow = snapshot.flows.find((item) => item.key === picked?.flowKey);
+  const activeFlow = pickedFlow ?? caseFlows[0] ?? flows[0];
   const activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0];
   const path = activeFlow === undefined ? undefined :
     designPath(activeFlow, snapshot.trace_ticks, activeExample === undefined ? undefined : { kind: "example", key: activeExample.key });
@@ -197,7 +198,7 @@ export function ProposalPreview({
                 </div>
                 <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
                   address={designAddress} onNavigate={onNavigate}
-                  diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)} />
+                  diffMarks={diagramChanges(snapshot)} highlightedKeys={pickedFlow === undefined || path === undefined ? undefined : highlightedPath(pickedFlow, path.ticks)} />
               </aside>}
               {architectWork}
             </>

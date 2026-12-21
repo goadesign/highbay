@@ -81,6 +81,17 @@ export function smallestDiagramLabel(stage: HTMLElement): number {
   return smallest;
 }
 
+// spatialDiagramMarks reads the most specific marks Model has rendered.
+export function spatialDiagramMarks(root: Element): Element[] {
+  const selected = [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")];
+  if (selected.length > 0) return selected;
+  const highlighted = [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")];
+  if (highlighted.length > 0) return highlighted;
+  return [...root.querySelectorAll(
+    ":is(g.node, g.edge):is(.mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed, .mdl-proposed)",
+  )];
+}
+
 // readingArea starts on the selected service, affected path, or a complete
 // connection at reading scale. Large layouts remain scrollable around it.
 function readingArea(
@@ -90,76 +101,82 @@ function readingArea(
   if (world === null || world.a <= 0 || world.d <= 0) return undefined;
   if (sequence) {
     const first = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
-    return first === null ? undefined : connectionArea(drawing, world, first, first.matches("g.edge") ? first : undefined);
+    if (first === null) return undefined;
+    const endpoints = ["data-from", "data-to"].flatMap(attribute => {
+      const name = diagramParticipant(drawing, first, attribute)?.querySelector('text[data-field="name"]');
+      return name == null ? [] : [name];
+    });
+    return { focus: diagramBounds(world, [first]), context: diagramBounds(world, [first, ...endpoints]) };
   }
-  const edges = [...drawing.querySelectorAll("g.edges > g.edge")];
-  const selected = drawing.querySelector("g.node.selected, g.edge.mdl-selected");
-  const affectedEdges = edges.filter(edge => edge.classList.contains("mdl-highlighted"));
-  const service = selected ?? (affectedEdges.length === 0 ? drawing.querySelector("g.node.mdl-highlighted") : null);
-  const focus = service?.querySelector('text[data-field="name"], text[data-field="label"]') ?? service;
-  const connections = service === null ? (affectedEdges.length > 0 ? affectedEdges : edges)
-    : service.matches("g.edge") ? [service] : edges.filter(edge =>
-      ["data-from", "data-to"].some(attribute => service === diagramParticipant(drawing, edge, attribute)));
-  let closest: DiagramReadingArea | undefined;
-  let leastOverflow = Infinity;
+  const marks = new Set(spatialDiagramMarks(drawing));
+  const connections = [...drawing.querySelectorAll("g.edges > g.edge")].map(edge => ({
+    edge, from: diagramParticipant(drawing, edge, "data-from"), to: diagramParticipant(drawing, edge, "data-to"),
+  }));
+  const destinations = new Set(connections.map(connection => connection.to));
+  // A marked call explains the scope more precisely than an unmarked call
+  // that happens to touch one of its marked endpoints.
+  const markedCalls = connections.filter(({ edge }) => marks.has(edge));
   const frame = { width, height };
-  for (const edge of connections) {
-    const label = edge.querySelector('text[data-field="label"]') ?? edge;
-    const area = connectionArea(drawing, world, focus ?? label, edge, frame);
-    const overflow = c4ReadingOverflow(area.context, frame);
-    if (overflow <= 1) return area;
-    if (overflow < leastOverflow) {
-      closest = area;
-      leastOverflow = overflow;
+  let best: { area: DiagramReadingArea; endpoints: number; entry: boolean } | undefined;
+  for (const { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
+    const mark = [edge, from, to].find(part => part !== null && marks.has(part));
+    if (mark == null && marks.size > 0) continue;
+    const members = [from, to].flatMap(node => node === null ? [] : [diagramLabel(node)]);
+    const entry = marks.size === 0 && from !== null && !destinations.has(from);
+    const candidate = spatialConnectionArea(world, frame, edge, diagramLabel(mark ?? edge), members);
+    const context = candidate.area.context;
+    if (best === undefined || candidate.endpoints > best.endpoints ||
+      (candidate.endpoints === best.endpoints && (entry !== best.entry ? entry
+        : context.y < best.area.context.y || (context.y === best.area.context.y && context.x < best.area.context.x)))) {
+      best = { ...candidate, entry };
     }
   }
-  if (closest !== undefined) return closest;
-  const first = focus ?? drawing.querySelector("g.nodes > g.node");
-  return first === null ? undefined : connectionArea(drawing, world, first);
+  if (best !== undefined) return best.area;
+  // A marked service can be isolated. Its name still owns the opening view.
+  const elements = marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")];
+  const first = elements.map(part => diagramBounds(world, [diagramLabel(part)]))
+    .sort((left, right) => left.y - right.y || left.x - right.x)[0];
+  return first === undefined ? undefined : { focus: first, context: first };
 }
 
-// connectionArea keeps the call and both endpoints together. A C4 frame can
-// include descriptions or just service types when space is tighter.
-function connectionArea(
-  drawing: SVGGraphicsElement, world: DOMMatrix, focus: Element, edge?: Element,
-  frame?: { width: number; height: number },
-): DiagramReadingArea {
-  const members = edge === undefined ? [] : ["data-from", "data-to"].flatMap(attribute => {
-    const name = diagramParticipant(drawing, edge, attribute)?.querySelector('text[data-field="name"]');
-    return name == null ? [] : [name];
-  });
-  const primary = edge === undefined ? [focus] : [focus, edge, ...members];
+// spatialConnectionArea keeps the mark and call together with as many
+// endpoints as fit. Long bends can continue beyond the opening viewport.
+function spatialConnectionArea(
+  world: DOMMatrix, frame: { width: number; height: number }, edge: Element, focus: Element, members: Element[],
+): { area: DiagramReadingArea; endpoints: number } {
+  const call = diagramLabel(edge);
   const focusBounds = diagramBounds(world, [focus]);
-  const context = diagramBounds(world, primary);
-  if (frame !== undefined && c4ReadingOverflow(context, frame) <= 1) {
-    // Model draws the optional type immediately after the name, in the
-    // same text group as the optional description.
-    const types = members.flatMap(name => {
-      const type = name.nextElementSibling;
-      return type?.matches('text:not([data-field])') ? [type] : [];
-    });
-    const descriptions = members.flatMap(name => {
-      const description = name.parentElement?.querySelector('text[data-field="description"]');
-      return description == null ? [] : [description];
-    });
-    for (const labels of [[...types, ...descriptions], types]) {
-      if (labels.length === 0) continue;
-      const bounds = diagramBounds(world, [...primary, ...labels]);
-      if (c4ReadingOverflow(bounds, frame) <= 1) {
-        return { focus: focusBounds, context: bounds };
-      }
+  const types = members.flatMap(name => {
+    const type = name.nextElementSibling;
+    return type?.matches('text:not([data-field])') ? [type] : [];
+  });
+  const descriptions = members.flatMap(name => {
+    const description = name.parentElement?.querySelector('text[data-field="description"]');
+    return description == null ? [] : [description];
+  });
+  const names = [focus, call, ...members];
+  for (const labels of [[edge, ...names, ...types, ...descriptions],
+    [edge, ...names, ...types], [...names, ...types], [edge, ...names], names]) {
+    const context = diagramBounds(world, labels);
+    if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, endpoints: members.length };
+  }
+  for (const member of members) {
+    const context = diagramBounds(world, [focus, call, member]);
+    if (fitsC4ReadingArea(context, frame)) {
+      return { area: { focus: focusBounds, context }, endpoints: 1 };
     }
   }
-  return { focus: focusBounds, context };
+  return { area: { focus: focusBounds, context: focusBounds }, endpoints: 0 };
 }
 
-// c4ReadingOverflow ranks connections by how much space they need at the
-// opening scale. A ratio of one fits with room for scroll rounding.
-function c4ReadingOverflow(box: DiagramBox, frame: { width: number; height: number }): number {
-  return Math.max(
-    (box.width * C4_READING_SCALE + 2) / frame.width,
-    (box.height * C4_READING_SCALE + 2) / frame.height,
-  );
+// fitsC4ReadingArea allows a pixel on each side for scroll rounding.
+function fitsC4ReadingArea(box: DiagramBox, frame: { width: number; height: number }): boolean {
+  return box.width * C4_READING_SCALE + 2 <= frame.width && box.height * C4_READING_SCALE + 2 <= frame.height;
+}
+
+// diagramLabel supplies the text to keep visible when a shape is too large.
+function diagramLabel(part: Element): Element {
+  return part.querySelector('text[data-field="name"], text[data-field="label"]') ?? part;
 }
 
 // diagramParticipant resolves Model's endpoints within the owning SVG.
@@ -443,7 +460,7 @@ export function readDiagramViewport(stage: HTMLElement, scroller: HTMLElement | 
 // into the viewport at the reader's current scale.
 export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | null, mark: Element, insetRight: number) {
   if (scroller === null) return;
-  const label = mark.querySelector('text[data-field="name"], text[data-field="label"]') ?? mark;
+  const label = diagramLabel(mark);
   const view = stage.getBoundingClientRect();
   const bounds = label.getBoundingClientRect();
   const right = view.left + stage.clientWidth - insetRight;

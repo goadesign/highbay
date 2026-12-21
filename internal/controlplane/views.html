@@ -91238,50 +91238,71 @@ pixels > 0 && (smallest = Math.min(smallest, pixels));
 }
 return smallest;
 }
+function spatialDiagramMarks(root) {
+let selected = [...root.querySelectorAll("g.node.selected, g.edge.mdl-selected")];
+if (selected.length > 0) return selected;
+let highlighted = [...root.querySelectorAll(":is(g.node, g.edge).mdl-highlighted")];
+return highlighted.length > 0 ? highlighted : [...root.querySelectorAll(
+":is(g.node, g.edge):is(.mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed, .mdl-proposed)"
+)];
+}
 function readingArea(drawing, sequence, width, height) {
 let world = drawing.getScreenCTM();
 if (world === null || world.a <= 0 || world.d <= 0) return;
 if (sequence) {
 let first2 = drawing.querySelector("g.edges > :is(g.edge, g.sequence-note)");
-return first2 === null ? void 0 : connectionArea(drawing, world, first2, first2.matches("g.edge") ? first2 : void 0);
-}
-let edges = [...drawing.querySelectorAll("g.edges > g.edge")], selected = drawing.querySelector("g.node.selected, g.edge.mdl-selected"), affectedEdges = edges.filter((edge) => edge.classList.contains("mdl-highlighted")), service = selected ?? (affectedEdges.length === 0 ? drawing.querySelector("g.node.mdl-highlighted") : null), focus2 = service?.querySelector('text[data-field="name"], text[data-field="label"]') ?? service, connections = service === null ? affectedEdges.length > 0 ? affectedEdges : edges : service.matches("g.edge") ? [service] : edges.filter((edge) => ["data-from", "data-to"].some((attribute) => service === diagramParticipant(drawing, edge, attribute))), closest, leastOverflow = 1 / 0, frame = { width, height };
-for (let edge of connections) {
-let label = edge.querySelector('text[data-field="label"]') ?? edge, area = connectionArea(drawing, world, focus2 ?? label, edge, frame), overflow = c4ReadingOverflow(area.context, frame);
-if (overflow <= 1) return area;
-overflow < leastOverflow && (closest = area, leastOverflow = overflow);
-}
-if (closest !== void 0) return closest;
-let first = focus2 ?? drawing.querySelector("g.nodes > g.node");
-return first === null ? void 0 : connectionArea(drawing, world, first);
-}
-function connectionArea(drawing, world, focus2, edge, frame) {
-let members2 = edge === void 0 ? [] : ["data-from", "data-to"].flatMap((attribute) => {
-let name = diagramParticipant(drawing, edge, attribute)?.querySelector('text[data-field="name"]');
+if (first2 === null) return;
+let endpoints = ["data-from", "data-to"].flatMap((attribute) => {
+let name = diagramParticipant(drawing, first2, attribute)?.querySelector('text[data-field="name"]');
 return name == null ? [] : [name];
-}), primary = edge === void 0 ? [focus2] : [focus2, edge, ...members2], focusBounds = diagramBounds(world, [focus2]), context = diagramBounds(world, primary);
-if (frame !== void 0 && c4ReadingOverflow(context, frame) <= 1) {
-let types = members2.flatMap((name) => {
+});
+return { focus: diagramBounds(world, [first2]), context: diagramBounds(world, [first2, ...endpoints]) };
+}
+let marks = new Set(spatialDiagramMarks(drawing)), connections = [...drawing.querySelectorAll("g.edges > g.edge")].map((edge) => ({
+edge,
+from: diagramParticipant(drawing, edge, "data-from"),
+to: diagramParticipant(drawing, edge, "data-to")
+})), destinations = new Set(connections.map((connection) => connection.to)), markedCalls = connections.filter(({ edge }) => marks.has(edge)), frame = { width, height }, best;
+for (let { edge, from, to } of markedCalls.length > 0 ? markedCalls : connections) {
+let mark = [edge, from, to].find((part) => part !== null && marks.has(part));
+if (mark == null && marks.size > 0) continue;
+let members2 = [from, to].flatMap((node2) => node2 === null ? [] : [diagramLabel(node2)]), entry = marks.size === 0 && from !== null && !destinations.has(from), candidate = spatialConnectionArea(world, frame, edge, diagramLabel(mark ?? edge), members2), context = candidate.area.context;
+(best === void 0 || candidate.endpoints > best.endpoints || candidate.endpoints === best.endpoints && (entry !== best.entry ? entry : context.y < best.area.context.y || context.y === best.area.context.y && context.x < best.area.context.x)) && (best = { ...candidate, entry });
+}
+if (best !== void 0) return best.area;
+let first = (marks.size > 0 ? [...marks] : [...drawing.querySelectorAll("g.nodes > g.node")]).map((part) => diagramBounds(world, [diagramLabel(part)])).sort((left, right) => left.y - right.y || left.x - right.x)[0];
+return first === void 0 ? void 0 : { focus: first, context: first };
+}
+function spatialConnectionArea(world, frame, edge, focus2, members2) {
+let call = diagramLabel(edge), focusBounds = diagramBounds(world, [focus2]), types = members2.flatMap((name) => {
 let type = name.nextElementSibling;
 return type?.matches("text:not([data-field])") ? [type] : [];
 }), descriptions = members2.flatMap((name) => {
 let description = name.parentElement?.querySelector('text[data-field="description"]');
 return description == null ? [] : [description];
-});
-for (let labels of [[...types, ...descriptions], types]) {
-if (labels.length === 0) continue;
-let bounds = diagramBounds(world, [...primary, ...labels]);
-if (c4ReadingOverflow(bounds, frame) <= 1)
-return { focus: focusBounds, context: bounds };
+}), names = [focus2, call, ...members2];
+for (let labels of [
+[edge, ...names, ...types, ...descriptions],
+[edge, ...names, ...types],
+[...names, ...types],
+[edge, ...names],
+names
+]) {
+let context = diagramBounds(world, labels);
+if (fitsC4ReadingArea(context, frame)) return { area: { focus: focusBounds, context }, endpoints: members2.length };
 }
+for (let member of members2) {
+let context = diagramBounds(world, [focus2, call, member]);
+if (fitsC4ReadingArea(context, frame))
+return { area: { focus: focusBounds, context }, endpoints: 1 };
 }
-return { focus: focusBounds, context };
+return { area: { focus: focusBounds, context: focusBounds }, endpoints: 0 };
 }
-function c4ReadingOverflow(box, frame) {
-return Math.max(
-(box.width * 0.78 + 2) / frame.width,
-(box.height * 0.78 + 2) / frame.height
-);
+function fitsC4ReadingArea(box, frame) {
+return box.width * 0.78 + 2 <= frame.width && box.height * 0.78 + 2 <= frame.height;
+}
+function diagramLabel(part) {
+return part.querySelector('text[data-field="name"], text[data-field="label"]') ?? part;
 }
 function diagramParticipant(drawing, edge, attribute) {
 let prefix = edge.id.match(/^g\d+-/)?.[0], key = edge.getAttribute(attribute);
@@ -91406,7 +91427,7 @@ curScrollTop: scroller?.scrollTop ?? 0
 }
 function revealDiagramMark(stage, scroller, mark, insetRight) {
 if (scroller === null) return;
-let label = mark.querySelector('text[data-field="name"], text[data-field="label"]') ?? mark, view = stage.getBoundingClientRect(), bounds = label.getBoundingClientRect(), right = view.left + stage.clientWidth - insetRight, bottom = view.top + stage.clientHeight;
+let label = diagramLabel(mark), view = stage.getBoundingClientRect(), bounds = label.getBoundingClientRect(), right = view.left + stage.clientWidth - insetRight, bottom = view.top + stage.clientHeight;
 (bounds.left < view.left || bounds.right > right) && (scroller.scrollLeft += (bounds.left + bounds.right - view.left - right) / 2), (bounds.top < view.top || bounds.bottom > bottom) && (scroller.scrollTop += (bounds.top + bounds.bottom - view.top - bottom) / 2);
 }
 function fitDiagramCentered(stage, scroller, diagram, options) {
@@ -91634,9 +91655,10 @@ stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventL
 let stage = host.current;
 if (stage === null) return;
 panned.current = !1, userZoomed.current = !1;
-let opening = !0, spatialMark = null, measure = () => {
+let opening = !0, spatialMarks = [], measure = () => {
 let diagram = viewer.current;
-if (!(diagram === null || stage.querySelector(".mdl-zoom") === null)) {
+if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
+let readingSpatially = !sequence && !fitWhole.current, marks = readingSpatially ? spatialDiagramMarks(stage) : [];
 if (opening) {
 opening = !1;
 let drawing = stage.querySelector("svg g.zoom");
@@ -91651,13 +91673,13 @@ sequence,
 fitWhole: fitWhole.current,
 insetRight: viewportInsetRight
 }), setReady(!0);
-}
-if (!sequence && !fitWhole.current) {
-let mark = stage.querySelector("g.node.selected, g.edge.mdl-selected") ?? stage.querySelector("g.edge.mdl-highlighted, g.node.mdl-highlighted");
-mark !== null && mark !== spatialMark && revealDiagramMark(stage, scroller.current, mark, viewportInsetRight), spatialMark = mark;
-}
-setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
-}
+} else if (readingSpatially && (marks.length !== spatialMarks.length || marks.some((mark, index2) => mark !== spatialMarks[index2])))
+if (panned.current || userZoomed.current) {
+let mark = marks.find((part) => !spatialMarks.includes(part));
+mark !== void 0 && revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+} else
+fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !1, insetRight: viewportInsetRight });
+spatialMarks = marks, setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }, observer = new MutationObserver(measure);
 return observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] }), measure(), () => observer.disconnect();
 }, [sequence, snapshot.model_json, compact]), (0, import_react16.useEffect)(() => {
@@ -126505,7 +126527,7 @@ title: "Excluded from generated tests",
 hint: "Finish these flows to include their examples.",
 flows: caseFlows.filter((flow) => !flow.complete)
 }
-], activeFlow = snapshot.flows.find((item) => item.key === picked?.flowKey) ?? caseFlows[0] ?? flows[0], activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0], path = activeFlow === void 0 ? void 0 : designPath(activeFlow, snapshot.trace_ticks, activeExample === void 0 ? void 0 : { kind: "example", key: activeExample.key }), previewViewKey = snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key ?? snapshot.system_context_views[0]?.view_key;
+], pickedFlow = snapshot.flows.find((item) => item.key === picked?.flowKey), activeFlow = pickedFlow ?? caseFlows[0] ?? flows[0], activeExample = activeFlow?.examples.find((item) => item.key === picked?.exampleKey) ?? activeFlow?.examples[0], path = activeFlow === void 0 ? void 0 : designPath(activeFlow, snapshot.trace_ticks, activeExample === void 0 ? void 0 : { kind: "example", key: activeExample.key }), previewViewKey = snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key ?? snapshot.system_context_views[0]?.view_key;
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "proposal-preview", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 SplitPane,
 {
@@ -126658,7 +126680,7 @@ viewKey: previewViewKey,
 address: designAddress,
 onNavigate,
 diffMarks: diagramChanges(snapshot),
-highlightedKeys: activeFlow === void 0 || path === void 0 ? void 0 : highlightedPath(activeFlow, path.ticks)
+highlightedKeys: pickedFlow === void 0 || path === void 0 ? void 0 : highlightedPath(pickedFlow, path.ticks)
 }
 )
 ] }),

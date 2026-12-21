@@ -13769,6 +13769,24 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM(`<div id="stage"><div id="scroll"><svg><g class="zoom">
+    <g class="edges">
+      <g class="edge" id="g1-internal" data-from="catalog" data-to="loans" data-box="60 525 180 150">
+        <text data-field="label" data-box="80 560 120 24">Reads loan status</text></g>
+      <g class="edge" id="g1-entry" data-from="member" data-to="intake" data-box="30 65 180 165">
+        <text data-field="label" data-box="70 145 120 24">Finds a book</text></g>
+      <g class="edge" id="g1-pickup-call" data-from="pickup" data-to="desk" data-box="680 675 180 150">
+        <text data-field="label" data-box="710 720 120 24">Confirms pickup</text></g>
+    </g>
+    <g class="nodes">
+      <g class="node" id="g1-catalog"><text data-field="name" data-box="70 515 100 24">Catalog</text></g>
+      <g class="node" id="g1-loans"><text data-field="name" data-box="70 655 100 24">Loans</text></g>
+      <g class="node" id="g1-member"><text data-field="name" data-box="50 55 100 24">Member</text></g>
+      <g class="node" id="g1-intake"><text data-field="name" data-box="50 210 100 24">Intake</text></g>
+      <g class="node" id="g1-pickup"><text data-field="name" data-box="690 665 100 24">Pickup</text></g>
+      <g class="node" id="g1-desk"><text data-field="name" data-box="690 805 100 24">Desk</text></g>
+    </g></g></svg></div></div>`);
   const bundleModule = (entry) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
@@ -13786,6 +13804,9 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       URLSearchParams,
       Intl,
       TextEncoder,
+      CSS: { escape: (key) => key },
+      SVGSVGElement: window.SVGSVGElement,
+      SVGGraphicsElement: window.SVGElement,
       navigator: { platform: "MacIntel" },
       require(name) {
         if (name === "react") return React;
@@ -13801,6 +13822,47 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   // 1. Diagram viewport math keeps fixed sequence scale, clamps C4 into readable bounds,
   //    enables horizontal scroll for wide phone diagrams, and preserves user zoom on resize.
   const layoutMod = bundleModule("src/ui/diagram-layout.ts");
+  const stage = window.document.getElementById("stage");
+  const scroller = window.document.getElementById("scroll");
+  const drawing = stage.querySelector("g.zoom");
+  Object.defineProperties(stage, { clientWidth: { value: 356 }, clientHeight: { value: 372 } });
+  drawing.getBBox = () => ({ x: 0, y: 0, width: 1100, height: 950 });
+  drawing.getScreenCTM = () => ({ a: 1, d: 1, e: 0, f: 0 });
+  for (const item of stage.querySelectorAll("[data-box]")) {
+    const [left, top, width, height] = item.getAttribute("data-box").split(" ").map(Number);
+    item.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
+  }
+  const node = (key) => stage.querySelector(`#g1-${key}`);
+  const expectOpening = (keys, reason) => {
+    layoutMod.fitDiagramCentered(stage, scroller, { fit: () => assert.fail("fixture must use the scrollable SVG") },
+      { sequence: false, fitWhole: false });
+    const [tx, ty, scale] = drawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+    for (const key of keys) {
+      const b = node(key).querySelector("text").getBoundingClientRect();
+      assert.ok(tx + b.left * scale >= scroller.scrollLeft &&
+        tx + b.right * scale <= scroller.scrollLeft + stage.clientWidth &&
+        ty + b.top * scale >= scroller.scrollTop &&
+        ty + b.bottom * scale <= scroller.scrollTop + stage.clientHeight, `${reason}: ${key}`);
+    }
+  };
+  expectOpening(["member", "entry", "intake"], "an unmarked diagram starts at its entry, even when that edge is listed second");
+  for (const [key, mark] of [["pickup", "mdl-diff-added"], ["pickup", "mdl-proposed"],
+    ["pickup-call", "mdl-diff-changed"], ["pickup-call", "mdl-diff-removed"]]) {
+    node(key).classList.add(mark);
+    expectOpening(["pickup", "pickup-call", "desk"], `the ${mark} exchange stays together`);
+    node(key).classList.remove(mark);
+  }
+  node("pickup").classList.add("mdl-diff-added");
+  node("member").classList.add("mdl-highlighted");
+  node("pickup-call").classList.add("mdl-highlighted", "mdl-diff-changed");
+  expectOpening(["pickup", "pickup-call", "desk"], "a marked call takes precedence over a call to a marked node");
+  node("pickup-call").classList.remove("mdl-highlighted", "mdl-diff-changed");
+  node("member").classList.remove("mdl-highlighted");
+  node("entry").classList.add("mdl-highlighted");
+  expectOpening(["member", "entry", "intake"], "an explicitly traced path takes precedence over a diff");
+  node("loans").classList.add("selected");
+  expectOpening(["loans", "internal"], "an explicit selection takes precedence over the traced path");
+  window.close();
   const firstSequenceExchange = {
     focus: { x: 310, y: 75, width: 230, height: 38 },
     context: { x: 270, y: 0, width: 300, height: 113 },
