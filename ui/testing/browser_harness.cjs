@@ -3413,8 +3413,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const serviceSelected = true;
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
-  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Check baseline tests')";
-  const baselinePurpose = "Highbay runs your tests before design so you can spot existing failures.";
+  const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Test this commit')";
+  const baselinePurpose = "Highbay runs your tests before design to catch existing failures. If they fail, your request stays saved and design waits.";
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
@@ -3449,8 +3449,12 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
   // Trigger standalone baseline check and observe failure + captured check output sheet.
+  const unsentWords = "Show orders that need a delivery update.";
+  await evaluate(tab, "document.querySelector('textarea[name=brief]').focus()");
+  await tab.dt.send("Input.insertText", { text: unsentWords }, tab.sessionId);
+  const beforeStandalone = tab.requests.length;
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
   try {
     const running = await until(tab,
       `document.querySelector('.adoption-baseline')?.textContent.includes('Checking for existing test failures so you can spot new ones after a change.')`);
@@ -3461,9 +3465,10 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       words: document.querySelector('textarea[name=brief]')?.value,
       note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
     })`);
-    if (composer.words !== "" || composer.note.includes("will start designing") ||
-      composer.note.includes(baselinePurpose)) {
-      throw new Error("A standalone baseline check must leave the request empty and avoid promising design: " + JSON.stringify(composer));
+    const submitted = tab.requests.slice(beforeStandalone).some(({ method, url }) =>
+      method === "POST" && (url.endsWith("/workspace/adoption/briefs") || url.endsWith("/workspace/briefs")));
+    if (composer.words !== unsentWords || submitted || composer.note.includes(baselinePurpose)) {
+      throw new Error("Test this commit must keep the draft unsent while the tests run: " + JSON.stringify(composer));
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
     await setViewport(tab, 1440, 900);
@@ -3906,10 +3911,16 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   await reload(tab);
   const action = (label) => `Array.from(document.querySelectorAll('main button'))
     .find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
-  const normal = action("Check baseline tests");
+  const normal = action("Test this commit");
   if ((await until(tab, `Boolean(${normal}) && !(${action("Rerun baseline tests")})`)).timed_out) {
     throw new Error("Reopening an older device proof did not offer an ordinary baseline check");
   }
+  const consequence = await evaluate(tab, `document.getElementById((${normal}).getAttribute('aria-describedby'))
+    ?.textContent.includes("before sending your saved request to the Architect")`);
+  if (!consequence) throw new Error("Testing this saved request did not explain what follows a pass");
+  await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-normal-check-ready");
+  await setViewport(tab, 1440, 900);
+  await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   const first = tab.requests.length;
   await evaluate(tab, `(${normal}).click()`);
   const started = ({ method, url }) => method === "POST" && url.endsWith("/workspace/adoption/baseline");
@@ -4180,13 +4191,13 @@ async function runTestRepairScenario(dt, input, facts) {
 
   const ready = await until(tab,
     `Boolean(document.querySelector('.adoption-card h2')?.textContent === 'Existing Go repository' &&
-      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Check baseline tests'))`);
+      Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Test this commit'))`);
   if (ready.timed_out) {
-    throw new Error("Discover did not show Check baseline tests: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+    throw new Error("Discover did not show Test this commit: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 
   await evaluate(tab,
-    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
   const startOffered = await until(tab,
     `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
       Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'Have Highbay fix tests'))`);
@@ -4750,7 +4761,7 @@ async function runMigrationScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900, false);
 
   await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find(button => button.textContent.trim() === 'Check baseline tests').click()`);
+    .find(button => button.textContent.trim() === 'Test this commit').click()`);
   const baseline = await until(tab, `document.querySelector('.adoption-baseline')?.textContent.includes('Passed')`);
   if (baseline.timed_out) throw new Error("The migration fixture did not save a passing baseline: " +
     await evaluate(tab, "document.querySelector('main')?.innerText"));

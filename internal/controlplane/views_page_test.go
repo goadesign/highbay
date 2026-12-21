@@ -100,7 +100,7 @@ await until(() => page.$$(".repair-discard-notice").filter((notice) => notice.te
   "reopening the project did not show exactly one saved recovery notice");
 expect(page.$(".recovery-banner") === null, "the reopened project was still disconnected");
 const form = page.$("[data-brief-form]");
-const baseline = page.$$("button").find((button) => button.textContent.trim() === "Check baseline tests");
+const baseline = page.$$("button").find((button) => button.textContent.trim() === "Test this commit");
 expect(form !== null && baseline !== undefined &&
   Boolean(form.compareDocumentPosition(baseline) & page.win.Node.DOCUMENT_POSITION_FOLLOWING),
   "the old discard result put optional repository readiness ahead of the request");

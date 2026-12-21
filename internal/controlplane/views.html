@@ -118734,12 +118734,12 @@ let action = adoption?.next_action;
 if (action === "prepare_service_imports" || action === "checking_service_imports" || action === "retry_service_imports" || action === "check_design_dependencies" || action === "checking_design_dependencies" || action === "retry_design_dependencies")
 return action;
 }
-var baselineCheckPurpose = "Highbay runs your tests before design so you can spot existing failures.";
+var baselineCheckPurpose = "Highbay runs your tests before design to catch existing failures.";
 function designStartNotice(adoption, options) {
 let migration = options?.migration === !0, commit = options?.commit;
 switch (adoption?.next_action) {
 case "run_baseline":
-return baselineCheckPurpose;
+return "".concat(baselineCheckPurpose, " If they fail, your request stays saved and design waits.");
 case "prepare_service_imports":
 case "retry_service_imports": {
 let design = commit === void 0 ? "the committed Goa design" : "the Goa design on commit ".concat(commit);
@@ -118764,7 +118764,7 @@ return "Existing Go repository";
 case "goa_off_path":
 return "Existing Goa repository (custom layout)";
 case "goa_golden_path":
-return "Existing Goa repository (Golden Path)";
+return "Existing Goa repository";
 case "new":
 return "Existing Git repository";
 case "not_go":
@@ -121089,6 +121089,7 @@ showBoundaryReviewBadge = !0,
 hideServiceNotice = !1,
 strategyChoiceShown = !1,
 requestSaved = !1,
+baselineContinuesRequest = !1,
 hasUnsavedRequest = !1,
 serviceCheckAction,
 outputOpen = !1,
@@ -121130,7 +121131,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", baselineDetail = summary?.detail ?? (primaryBaselineAction && canRunBaseline ? baselineCheckPurpose : void 0), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Check baseline tests", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", failedCheck = next === "fix_tests", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = canRunBaseline && continuesRequest !== void 0 ? [summary?.detail, continuesRequest].filter(Boolean).join(" ") : summary?.detail ?? (primaryBaselineAction && canRunBaseline ? baselineCheckPurpose : void 0), baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry baseline check" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", failedCheck = next === "fix_tests", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -121221,7 +121222,7 @@ baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(impo
 " "
 ] }),
 requestSaved ? "Your request is saved. " : null,
-"Tests must pass before design can continue.",
+continuesRequest ?? "Tests must pass before design can continue.",
 canStartRepair && onStartRepair !== void 0 ? " Highbay can prepare a fix on a separate branch for your review." : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "adoption-baseline-head", children: [
@@ -133110,6 +133111,7 @@ showBoundaryReviewBadge: migration === void 0,
 hideServiceNotice: options?.hideServiceNotice,
 strategyChoiceShown: options?.strategyChoiceShown,
 requestSaved: options?.requestSaved,
+baselineContinuesRequest: options?.baselineContinuesRequest,
 hasUnsavedRequest: options?.hasUnsavedRequest,
 serviceCheckAction: homeServiceAction,
 outputOpen: workspaceAdoption.baseline !== void 0 && adoption.isOutputOpen(workspaceAdoption.baseline.op_id),
@@ -133198,6 +133200,7 @@ options: {
 hideServiceNotice: showSavedService || brief.delivery?.service !== void 0 && (workspaceAdoption?.repository.commit === void 0 || brief.delivery.commit === workspaceAdoption.repository.commit),
 strategyChoiceShown: strategyRepository !== void 0,
 requestSaved: !0,
+baselineContinuesRequest: migrationForBrief === void 0 && brief.action === "none" && brief.delivery?.state === "queued" && brief.delivery.commit === currentCommit,
 inFeatureBrief: !0,
 migrationDetailsShown: canStartSaved && postMigrationReady && migrationForBrief.migration_commit !== void 0,
 placement: canStartSaved ? "below" : "above"

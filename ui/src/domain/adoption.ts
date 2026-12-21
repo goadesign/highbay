@@ -231,7 +231,7 @@ export interface DesignStartNoticeOptions {
 }
 
 // baselineCheckPurpose explains the check before a person starts it.
-export const baselineCheckPurpose = "Highbay runs your tests before design so you can spot existing failures.";
+export const baselineCheckPurpose = "Highbay runs your tests before design to catch existing failures.";
 
 // Start and retry actions name the check and why it runs before design.
 export function designStartNotice(
@@ -242,7 +242,7 @@ export function designStartNotice(
   const commit = options?.commit;
   switch (adoption?.next_action) {
     case "run_baseline":
-      return baselineCheckPurpose;
+      return `${baselineCheckPurpose} If they fail, your request stays saved and design waits.`;
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
@@ -271,7 +271,7 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
     case "goa_off_path":
       return "Existing Goa repository (custom layout)";
     case "goa_golden_path":
-      return "Existing Goa repository (Golden Path)";
+      return "Existing Goa repository";
     case "new":
       return "Existing Git repository";
     case "not_go":

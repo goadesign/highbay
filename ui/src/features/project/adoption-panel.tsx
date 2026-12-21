@@ -43,6 +43,7 @@ interface AdoptionPanelProps {
   hideServiceNotice?: boolean;
   strategyChoiceShown?: boolean;
   requestSaved?: boolean;
+  baselineContinuesRequest?: boolean;
   hasUnsavedRequest?: boolean;
   serviceCheckAction?: ServiceCheckActionState;
   outputOpen?: boolean;
@@ -112,6 +113,7 @@ export function AdoptionPanel({
   hideServiceNotice = false,
   strategyChoiceShown = false,
   requestSaved = false,
+  baselineContinuesRequest = false,
   hasUnsavedRequest = false,
   serviceCheckAction,
   outputOpen = false,
@@ -158,14 +160,19 @@ export function AdoptionPanel({
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
-  const baselineDetail = summary?.detail ?? (primaryBaselineAction && canRunBaseline ? baselineCheckPurpose : undefined);
+  const continuesRequest = baselineContinuesRequest
+    ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
+    : undefined;
+  const baselineDetail = canRunBaseline && continuesRequest !== undefined
+    ? [summary?.detail, continuesRequest].filter(Boolean).join(" ")
+    : summary?.detail ?? (primaryBaselineAction && canRunBaseline ? baselineCheckPurpose : undefined);
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
     : baseline !== undefined && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted")
       ? "Retry baseline check"
       : summary?.stale
         ? `Check commit ${commitShort}`
-        : "Check baseline tests";
+        : "Test this commit";
   const openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
     openCheckOutput !== undefined;
@@ -291,7 +298,7 @@ export function AdoptionPanel({
             <p id={baselineNoticeID} className="adoption-baseline-copy">
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
-              Tests must pass before design can continue.
+              {continuesRequest ?? "Tests must pass before design can continue."}
               {canStartRepair && onStartRepair !== undefined
                 ? " Highbay can prepare a fix on a separate branch for your review."
                 : null}

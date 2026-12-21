@@ -264,7 +264,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   earlierStart();
   await new Promise(setImmediate);
   assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
-  const baselinePurpose = "Highbay runs your tests before design so you can spot existing failures.";
+  const baselinePurpose = "Highbay runs your tests before design to catch existing failures. If they fail, your request stays saved and design waits.";
   assert.equal(composer().startNotice, baselinePurpose, "plain Go explains why tests run before design");
 
   // Starting binds the request to the observed commit. Dedicated service
@@ -1676,7 +1676,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.match(nonGoHtml, /<h1[^>]*>No Go module<\/h1>/, "a blocker without a fixed next step keeps the scan's title");
   assert.ok(nonGoHtml.includes("Check again"));
-  assert.equal(nonGoHtml.includes("Check baseline tests"), false);
+  assert.doesNotMatch(nonGoHtml, /Test this commit/);
 
   // Blockers take the place of the repository card: what to change, the scan's
   // exact evidence, one Check again, and no baseline card pointing above it.
@@ -1785,7 +1785,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.doesNotMatch(missingAssetsHtml, /Missing starting files|Missing Golden Path assets|diagram\/design\.json|verification set/);
   assert.match(missingAssetsHtml, /Existing eval directory needs review/);
-  assert.match(missingAssetsHtml, /Highbay runs your tests before design so you can spot existing failures\.[\s\S]*>Check baseline tests</);
+  assert.match(missingAssetsHtml, />Existing Goa repository<\/h2>/);
+  assert.match(missingAssetsHtml, /Highbay runs your tests before design to catch existing failures\.[\s\S]*>Test this commit</);
 
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
@@ -1816,9 +1817,9 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
-  assert.match(compactPanelHtml, />Check baseline tests</);
+  assert.match(compactPanelHtml, />Test this commit</);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
-  assert.doesNotMatch(compactPanelHtml, /spot existing failures|file and network access/);
+  assert.doesNotMatch(compactPanelHtml, /catch existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
   assert.doesNotMatch(compactPanelHtml, /<details/);
@@ -3846,10 +3847,11 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(staleGoaMarkup, /This request was saved for commit/);
   assert.ok(staleGoaMarkup.includes(`the repository is now at <code>${cleanupCommitA.slice(0, 7)}</code>`));
   assert.match(staleGoaMarkup, />Start designing</);
-  assert.match(staleGoaMarkup, />Check baseline tests</);
+  assert.match(staleGoaMarkup, />Test this commit</);
+  assert.doesNotMatch(staleGoaMarkup, /before sending your saved request to the Architect/);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
-  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests before design so you can spot existing failures\./);
-  assert.equal(staleGoaMarkup.match(/spot existing failures/g)?.length, 1);
+  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests before design to catch existing failures\. If they fail, your request stays saved and design waits\./);
+  assert.equal(staleGoaMarkup.match(/catch existing failures/g)?.length, 1);
 
   const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
@@ -3861,7 +3863,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     },
   }));
   assert.match(dependencyRetry, /checks the committed Go dependencies before sending your request to the Architect\.[\s\S]*>Retry dependency check</);
-  assert.doesNotMatch(dependencyRetry, />Check baseline tests</);
+  assert.doesNotMatch(dependencyRetry, />Test this commit</);
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
   const serviceDesignDetail = "Highbay did not find a service design in services/<service>/design/.";
