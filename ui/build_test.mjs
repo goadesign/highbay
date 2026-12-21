@@ -264,8 +264,8 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   earlierStart();
   await new Promise(setImmediate);
   assert.equal(calls.length, 6, "a previous Start cannot authorize code from a newer commit");
-  const baselineAccessNotice = "Starting can run repository tests with your file and network access.";
-  assert.equal(composer().startNotice, baselineAccessNotice, "plain Go only needs the baseline test notice");
+  const baselinePurpose = "Highbay runs your tests before design so you can spot existing failures.";
+  assert.equal(composer().startNotice, baselinePurpose, "plain Go explains why tests run before design");
 
   // Starting binds the request to the observed commit. Dedicated service
   // boundary checks explain when they run the committed design code.
@@ -280,12 +280,14 @@ test("the Work brief shows saved Models choices and submits only draft overrides
       import_check_failure: next_action === "retry_service_imports" ? { message: "Fix the design." } : undefined,
     });
     if (next_action === "run_baseline" || next_action === "wait_for_baseline") {
-      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselineAccessNotice : undefined);
+      assert.equal(composer().startNotice, next_action === "run_baseline" ? baselinePurpose : undefined);
       assert.equal(composer().submitHint, undefined);
     } else if (next_action === "retry_design_dependencies") {
-      assert.match(composer().startNotice, /repository tests and committed Goa design code run with your file and network access/);
+      assert.match(composer().startNotice, /checks the committed Go dependencies before sending your request to the Architect/);
+    } else if (next_action === "checking_service_imports") {
+      assert.match(composer().startNotice, /comparing service imports with the committed Goa design/);
     } else {
-      assert.match(composer().startNotice, /committed design code.*your file and network access/);
+      assert.match(composer().startNotice, /runs the committed Goa design to check service boundaries/);
     }
     const count = calls.length;
     await submit();
@@ -297,7 +299,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   host.getAdoption = () => ({ repository: { ...adoption.repository, class: "goa_off_path" }, next_action: "run_baseline" });
   composer().strategySelector.props.onChange("migrate_first");
   assert.equal(composer().submitLabel, "Start migration");
-  assert.equal(composer().startNotice, baselineAccessNotice);
+  assert.equal(composer().startNotice, baselinePurpose);
   assert.equal(composer().submitHint, undefined);
 
   // Saving on a failed commit keeps the chosen strategy. The service check
@@ -1440,6 +1442,16 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
+  const newProjectHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: { ...sentBrief, delivery: undefined },
+    adoption: {
+      repository: { ...passingAdoption.repository, class: "new", commit: undefined },
+      next_action: "write_request",
+    },
+  }));
+  assert.match(newProjectHtml, /Add refund webhooks/);
+  assert.doesNotMatch(newProjectHtml, /adds the starter files/);
   const attachedHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: { ...sentBrief, action: "start", delivery: undefined, architect_read_at: sentBrief.submitted_at },
@@ -1455,7 +1467,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     },
   }));
   assert.match(attachedHtml, /class="architect-work"[\s\S]+>Trace how reservations expire</);
-  assert.match(attachedHtml, /your file and network access[\s\S]*>Start designing</);
+  assert.match(attachedHtml, /runs the committed Goa design to check service boundaries[\s\S]*>Start designing</);
   const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: sentBrief,
@@ -1550,6 +1562,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     adoptionPanel: React.createElement(AdoptionPanel, {
       adoption: failedCommit,
       inFeatureBrief: true,
+      requestSaved: true,
       canStartRepair: true,
       onStartRepair() {},
       onOpenBaselineOutput() {},
@@ -1573,7 +1586,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
     assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
-    assert.doesNotMatch(failedHtml, /Your request is saved|The Architect read this request|Start designing|Send to Architect/);
+    assert.match(failedHtml, /Your request is saved\./);
+    assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
     if (progress.outcomes !== undefined) {
       assert.match(failedHtml, /aria-label="Correct system scope"/);
       assert.match(failedHtml, /See the refund status/);
@@ -1736,13 +1750,14 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
-  // The missing-assets finding reaches the Architect with its file paths, but
-  // the person reads plain words this panel owns for that code.
+  // Optional project assets need no decision here. Actionable findings and
+  // the purpose of a standalone check still reach the person.
   const missingAssetsHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: {
       repository: {
-        class: "go",
-        source: "working_tree",
+        class: "goa_golden_path",
+        source: "committed_tree",
+        commit: commitA,
         dirty: false,
         main_packages: [],
         findings: [{
@@ -1750,23 +1765,27 @@ test("Discover views derive manual actions strictly from server brief.action and
           title: "Missing Golden Path assets",
           detail: "Highbay can create or update diagram/design.json, eval/go.mod (or highbay verification set) as part of your request.",
           files: noFindingFiles,
+        }, {
+          code: "non_highbay_eval_dir", severity: "warning",
+          title: "Existing eval directory needs review",
+          detail: "Choose where to keep your existing evaluation files.",
+          files: noFindingFiles,
         }],
       },
-      next_action: "resolve_findings",
+      next_action: "run_baseline",
     },
     disabled: false,
     startingBaseline: false,
     baselineError: null,
+    primaryBaselineAction: true,
     onRunBaseline: () => {},
     onOpenOutput: () => {},
     onRefresh: () => {},
     renderFindingFiles: () => null,
   }));
-  assert.ok(missingAssetsHtml.includes("Missing starting files"), missingAssetsHtml);
-  assert.ok(missingAssetsHtml.includes("Highbay adds the missing starting files after you choose Start designing."), missingAssetsHtml);
-  assert.equal(missingAssetsHtml.includes("Missing Golden Path assets"), false);
-  assert.equal(missingAssetsHtml.includes("diagram/design.json"), false);
-  assert.equal(missingAssetsHtml.includes("verification set"), false);
+  assert.doesNotMatch(missingAssetsHtml, /Missing starting files|Missing Golden Path assets|diagram\/design\.json|verification set/);
+  assert.match(missingAssetsHtml, /Existing eval directory needs review/);
+  assert.match(missingAssetsHtml, /Highbay runs your tests before design so you can spot existing failures\.[\s\S]*>Check baseline tests</);
 
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
@@ -1799,7 +1818,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
   assert.match(compactPanelHtml, />Check baseline tests</);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
-  assert.match(compactPanelHtml, /Repository tests run with your file and network access\./);
+  assert.doesNotMatch(compactPanelHtml, /spot existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
   assert.doesNotMatch(compactPanelHtml, /<details/);
@@ -3698,7 +3717,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     workspaceAdoption: { repository: reviewAdoption.repository, baseline: reviewAdoption.baseline, next_action: "prepare_service_imports" },
   };
   const prepare = renderToStaticMarkup(WorkspaceBriefStage(checkedCommit));
-  assert.match(prepare, /your file and network access[\s\S]*>Start designing</);
+  assert.match(prepare, /to check service boundaries[\s\S]*>Start designing</);
   assert.doesNotMatch(prepare, /Design my change|send it to the Architect/);
   const checking = {
     ...checkedCommit, brief: { ...checkedCommit.brief, action: "none" },
@@ -3706,7 +3725,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const active = renderToStaticMarkup(WorkspaceBriefStage(checking));
   assert.match(active, /Checking service boundaries/);
-  assert.match(active, /your file and network access/);
+  assert.match(active, /comparing service imports with the committed Goa design/);
   assert.doesNotMatch(active, /Start designing|Send to Architect|Checking baseline tests/);
   assert.equal(deliveryRowLabel({ ...checking.brief, state: "brief_saved" }, checking.workspaceAdoption), "Checking service boundaries");
   const serverDiagnostic = "Code generation failed while loading the design module dependencies.\n" +
@@ -3720,7 +3739,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retryMarkup = renderToStaticMarkup(retry);
   assert.ok(retryMarkup.includes(serverDiagnostic), "full multiline server phase and remedy must survive intact");
   assert.match(retryMarkup, /refund.csv/);
-  assert.match(retryMarkup, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
+  assert.match(retryMarkup, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*>Check again</);
   assert.match(retryMarkup, />View baseline test output</);
   assert.doesNotMatch(retryMarkup, />View check output<|Design my change|Send to Architect/);
   retry.props.onStartSaved();
@@ -3750,7 +3769,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(homeRetryCards.includes(serverDiagnostic));
   assert.match(homeRetryCards, /Service boundary check failed/);
   assert.match(homeRetryCards, /Saved request: <strong>Add refund alerts<\/strong>/);
-  assert.match(homeRetryCards, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
+  assert.match(homeRetryCards, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request[\s\S]*>Check again</);
   assert.match(homeRetryCards, />View baseline test output</);
 
   // An older held request offers the check on the newer passing commit.
@@ -3781,7 +3800,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const homeHeldRetry = renderToStaticMarkup(WorkspaceAdoptionCards(homeHeldProps));
   assert.ok(homeHeldRetry.includes(`Tests passed on commit ${migrationCommit.slice(0, 7)}. Your request stays saved`));
   assert.ok(homeHeldRetry.includes(serverDiagnostic));
-  assert.match(homeHeldRetry, /your file and network access[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
+  assert.match(homeHeldRetry, /to check service boundaries[\s\S]*>Retry boundary check<[\s\S]*Open saved request/);
   assert.doesNotMatch(homeHeldRetry, /Waiting for baseline|Start migration|>Check again</);
   const heldPrepare = WorkspaceBriefStage({
     ...checkedCommit,
@@ -3789,7 +3808,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     migration: queuedMigration,
   });
   const heldPrepareMarkup = renderToStaticMarkup(heldPrepare);
-  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*your file and network access[\s\S]*>Check service boundaries</);
+  assert.match(heldPrepareMarkup, /Your request is saved\.[\s\S]*to check service boundaries[\s\S]*>Check service boundaries</);
   assert.doesNotMatch(heldPrepareMarkup, /Checking baseline tests|Waiting for baseline|Start migration|Send to Architect/);
   heldPrepare.props.onStartSaved();
   assert.deepEqual(startedPayloads.pop(), ["chg-feature", migrationCommit, briefStageProps.brief.delivery.service, undefined]);
@@ -3829,8 +3848,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(staleGoaMarkup, />Start designing</);
   assert.match(staleGoaMarkup, />Check baseline tests</);
   assert.doesNotMatch(staleGoaMarkup, /Your request is saved\.|Saved\. Choose Start designing|run baseline checks and notify|Docker/);
-  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Starting can run repository tests with your file and network access\./);
-  assert.match(staleGoaMarkup, /class="adoption-baseline-copy">Repository tests run with your file and network access\./);
+  assert.match(staleGoaMarkup, /class="brief-submit-note"[^>]*>Highbay runs your tests before design so you can spot existing failures\./);
+  assert.equal(staleGoaMarkup.match(/spot existing failures/g)?.length, 1);
 
   const dependencyRetry = renderToStaticMarkup(WorkspaceBriefStage({
     ...checkedCommit,
@@ -3841,7 +3860,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       dependency_check_failure: "Could not resolve the design dependencies.",
     },
   }));
-  assert.match(dependencyRetry, /repository tests and committed Goa design code run with your file and network access\.[\s\S]*>Retry dependency check</);
+  assert.match(dependencyRetry, /checks the committed Go dependencies before sending your request to the Architect\.[\s\S]*>Retry dependency check</);
   assert.doesNotMatch(dependencyRetry, />Check baseline tests</);
 
   const projectDesignDetail = "Highbay did not find a project design in design/.";
@@ -3949,7 +3968,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   assert.equal(reopenedStage.props.onOpenModels, openModels);
   const renewedReopened = renderToStaticMarkup(reopenedStage);
-  assert.match(renewedReopened, /Your request[\s\S]*The Architect read this request\. Start the Architect to continue\./);
+  assert.match(renewedReopened, /Your request[\s\S]*The Architect read this request\. Open Models, then choose Start Architect\./);
   assert.match(renewedReopened, /2 boundary exceptions kept at last review/);
   assert.match(renewedReopened, />Open Models<\/button>/);
   assert.doesNotMatch(renewedReopened, /Keep existing exceptions/);

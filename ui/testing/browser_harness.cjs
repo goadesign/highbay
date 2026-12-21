@@ -3414,8 +3414,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const serviceSelected = true;
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Check baseline tests')";
-  const startAccessCopy = "Starting can run repository tests with your file and network access.";
-  const baselineAccessCopy = "Repository tests run with your file and network access.";
+  const baselinePurpose = "Highbay runs your tests before design so you can spot existing failures.";
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
@@ -3425,21 +3424,24 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: theme }],
     }, tab.sessionId);
     for (const [name, button, copy] of [
-      ["check", baselineButton, baselineAccessCopy], ["start", startButton, startAccessCopy],
+      ["check", baselineButton, ""], ["start", startButton, baselinePurpose],
     ]) {
       await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
-      const accessNotice = await until(tab, `(() => {
+      const checkGuidance = await until(tab, `(() => {
         const button = ${button};
         const notice = document.getElementById(button?.getAttribute('aria-describedby') ?? '');
         const visible = (item) => {
           const bounds = item?.getBoundingClientRect();
           return bounds?.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight;
         };
-        return notice?.textContent.trim() === ${JSON.stringify(copy)} && visible(notice) && visible(button);
+        const guidance = Array.from(document.querySelectorAll('.brief-submit-note, .adoption-baseline-copy'))
+          .filter(item => item.textContent.trim() === ${JSON.stringify(baselinePurpose)});
+        return guidance.length === 1 && (notice?.textContent.trim() ?? '') === ${JSON.stringify(copy)} &&
+          (!notice || visible(notice)) && visible(button);
       })()`);
-      if (accessNotice.timed_out) throw new Error(`The ${name} access notice was outside the phone viewport`);
+      if (checkGuidance.timed_out) throw new Error(`The ${name} action or its test guidance did not fit on the phone`);
       if (input.capture_directory) {
-        await captureScreenshot(tab, path.join(input.capture_directory, `adoption-access-${name}-phone-${theme}.png`));
+        await captureScreenshot(tab, path.join(input.capture_directory, `adoption-action-${name}-phone-${theme}.png`));
       }
     }
   }
@@ -3460,7 +3462,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
     })`);
     if (composer.words !== "" || composer.note.includes("will start designing") ||
-      composer.note.includes(startAccessCopy)) {
+      composer.note.includes(baselinePurpose)) {
       throw new Error("A standalone baseline check must leave the request empty and avoid promising design: " + JSON.stringify(composer));
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
@@ -3686,6 +3688,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Boolean(location.search.startsWith('?change=') &&
       document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
       document.querySelector('.brief-scope')?.textContent.includes('cmd/worker') &&
+      document.querySelector('.adoption-baseline')?.textContent.includes('Your request is saved.') &&
       !document.querySelector('.adoption-card')?.textContent.includes('No serving entrypoint detected'))`);
   if (savedWithScope.timed_out) {
     throw new Error("Save request did not open the scoped brief on the failing commit: url=" +
@@ -3783,9 +3786,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const manualSendShown = await evaluate(tab,
     `Array.from(document.querySelectorAll('main button')).some((b) => b.textContent.trim() === 'Send to Architect')`);
   const autoSentNoManual = !autoSent.timed_out && !manualSendShown;
-  if (await evaluate(tab, `[ ${JSON.stringify(startAccessCopy)}, ${JSON.stringify(baselineAccessCopy)} ]
-    .some(copy => document.querySelector('main')?.textContent.includes(copy))`)) {
-    throw new Error("The saved request still showed the test access notice after its baseline passed");
+  if (await evaluate(tab, `document.querySelector('main')?.textContent.includes(${JSON.stringify(baselinePurpose)})`)) {
+    throw new Error("The saved request still explained the test check after it passed");
   }
 
   // Architect opens the brief; UI transitions cleanly to reading.
@@ -3965,6 +3967,11 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     throw new Error("The starting baseline must be a failure on the saved request's commit");
   }
   if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The saved request offers no baseline rerun");
+  const rerunDescribesCommit = await evaluate(tab, `(() => {
+    const description = document.getElementById((${rerun}).getAttribute('aria-describedby'));
+    return description?.textContent.includes(${JSON.stringify(savedCommit)}) === true;
+  })()`);
+  if (!rerunDescribesCommit) throw new Error("The baseline rerun did not identify which commit it checks");
   for (const [width, height] of [[1280, 820], [390, 844]]) {
     await setViewport(tab, width, height, width === 390);
     const fits = await evaluate(tab, `(() => {
