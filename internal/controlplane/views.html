@@ -133272,7 +133272,7 @@ children: ordinal + 1
 item.key
 )) : null
 ] }) : null,
-nextFlow === void 0 || agreement === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "walk-bar-end", children: agreement(!1) })
+agreement === void 0 || position.kind !== "scope" && nextFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("div", { className: "walk-bar-end", children: agreement(position.kind === "scope") })
 ] }),
 snapshot.stale ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)("p", { className: "walk-status", role: "status", children: "Showing the last evaluated design." }) : null,
 position.kind === "scope" ? /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(
@@ -133340,8 +133340,8 @@ children: "Next flow \u2192"
 ] }),
 nextFlow === void 0 ? agreement?.(!0) : null,
 boundary === void 0 && index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsxs)("div", { className: "workspace-actions", children: [
-boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: walkAddress(scope), proposalLink: !0, onNavigate, children: "System boundary" }),
-index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: designAddress({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" })
+boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "accent", address: walkAddress(scope), proposalLink: !0, onNavigate, children: "System boundary" }),
+index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "accent", address: designAddress({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" })
 ] })
 ] })
 }
@@ -133388,7 +133388,7 @@ onNavigate,
 surface: "card"
 }
 ) }),
-index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "quiet", address: address({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" }),
+index2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime100.jsx)(WorkspaceLink, { variant: "accent", address: address({ kind: "document" }), proposalLink: !0, onNavigate, children: "Design doc" }),
 previous
 ] }),
 secondary: indexReading

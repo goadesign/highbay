@@ -95,8 +95,8 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
             )) : null}
           </div>
         ) : null}
-        {nextFlow === undefined || agreement === undefined ? null : (
-          <div className="walk-bar-end">{agreement(false)}</div>
+        {agreement === undefined || (position.kind !== "scope" && nextFlow === undefined) ? null : (
+          <div className="walk-bar-end">{agreement(position.kind === "scope")}</div>
         )}
       </nav>
       {snapshot.stale ? <p className="walk-status" role="status">Showing the last evaluated design.</p> : null}
@@ -138,12 +138,12 @@ export function WalkView({ changeID, revision, saved, earlier, position, flows, 
             {boundary === undefined && index === undefined ? null : (
               <div className="workspace-actions">
                 {boundary === undefined ? null : (
-                  <WorkspaceLink variant="quiet" address={walkAddress(scope)} proposalLink onNavigate={onNavigate}>
+                  <WorkspaceLink variant="accent" address={walkAddress(scope)} proposalLink onNavigate={onNavigate}>
                     System boundary
                   </WorkspaceLink>
                 )}
                 {index === undefined ? null : (
-                  <WorkspaceLink variant="quiet" address={designAddress({ kind: "document" })} proposalLink onNavigate={onNavigate}>
+                  <WorkspaceLink variant="accent" address={designAddress({ kind: "document" })} proposalLink onNavigate={onNavigate}>
                     Design doc
                   </WorkspaceLink>
                 )}
@@ -189,7 +189,7 @@ function WalkReading({ boundary, index, snapshot, address, flowAddress, onNaviga
               address={address} flowAddress={flowAddress} onNavigate={onNavigate} surface="card" />
           </div>
           {index === undefined ? null : (
-            <WorkspaceLink variant="quiet" address={address({ kind: "document" })} proposalLink onNavigate={onNavigate}>
+            <WorkspaceLink variant="accent" address={address({ kind: "document" })} proposalLink onNavigate={onNavigate}>
               Design doc
             </WorkspaceLink>
           )}

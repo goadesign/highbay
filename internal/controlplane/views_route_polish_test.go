@@ -55,13 +55,13 @@ func TestViewsPageAgreeAndBuildNeverBouncesThroughBrief(t *testing.T) {
 		"change":   fixture.latest.ChangeID,
 		"revision": fixture.latest.RequestRevision,
 	}, `
-const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
+const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=flow&flow=auto_triage_and_rollback";
 const wait = { key: "GET /change-updates" };
 const overview = { key: "GET /workspace/overview" };
 await control(origin, "hold", wait);
 const page = await openPage(origin, { link: input.link, search });
-const agree = await until(() => page.$$("main button").find((btn) => btn.textContent.trim() === "Agree and build" && !btn.disabled),
-  "Agree and build did not enable on scope view");
+const agree = await until(() => page.$$(".walk-story button").find((btn) => btn.textContent.trim() === "Agree and build" && !btn.disabled),
+  "Agree and build did not enable after the final flow");
 await control(origin, "wait-held", wait);
 const workspaceReads = () => page.sent("GET", "/workspace/overview");
 const firstRead = workspaceReads().length;
@@ -118,8 +118,8 @@ const add = { key: "POST /build/target" };
 await control(origin, "hold", wait);
 await control(origin, "hold", add);
 const page = await openPage(origin, { link: input.link, search });
-const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
-  "the design did not offer agreement");
+const agree = await until(() => page.$$(".walk-bar-end button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the current Scope bookmark did not offer agreement");
 await control(origin, "wait-held", wait);
 const before = page.sent("GET", "/workspace/overview").length;
 agree.focus();
@@ -157,8 +157,8 @@ func TestViewsPageKeepsManualNavigationWhenAddCompletes(t *testing.T) {
 const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
 const add = { key: "POST /build/target" };
 const page = await openPage(origin, { link: input.link, search });
-const agree = await until(() => page.$$("main button").find(button => button.textContent === "Agree and build" && !button.disabled),
-  "the design did not offer agreement");
+const agree = await until(() => page.$$(".walk-bar-end button").find(button => button.textContent === "Agree and build" && !button.disabled),
+  "the current Scope bookmark did not offer agreement");
 await control(origin, "answer-later", add);
 agree.click();
 await control(origin, "wait-held", add);
