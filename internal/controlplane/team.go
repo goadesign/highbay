@@ -746,9 +746,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				continue
 			}
 			latest := rec.latest()
-			if !latest.evaluation.reviewable(latest.systemEval) {
-				continue
-			}
 			switch latest.skepticStatus {
 			case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
 				studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, latest.skepticFindings)

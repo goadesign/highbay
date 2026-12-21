@@ -61,6 +61,50 @@ func TestStudioPersonDiagnosticsScopesServiceDocs(t *testing.T) {
 		targets(studioPersonDiagnostics(diagnostics[:4], map[string]bool{"intake": true, "commander": true}, nil)))
 }
 
+// TestScopeRevisionSpecificationsForReview uses the same comparison for
+// required documentation and for deciding whether the Skeptic can read a
+// freshly evaluated first proposal or amendment.
+func TestScopeRevisionSpecificationsForReview(t *testing.T) {
+	t.Parallel()
+	index := personDiag("missing_service_doc", "index", "missing index")
+	intake := personDiag("missing_service_doc", "intake", "missing intake")
+	commander := personDiag("missing_service_doc", "commander", "missing commander")
+	prior := storedChangeCard{
+		card:       &genhighbay.ChangeCard{Status: StatusConfirmed},
+		systemEval: personTestEval(nil),
+	}
+	store, err := openCardStore(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	cp := &ControlPlane{cards: store}
+	draft := personTestEval([]*genhighbay.StudioDesignDiagnostic{index, intake, commander})
+	draft.ServiceContracts[0].Description = new("Receive a revised request.")
+
+	// A new proposal from a replacement project baseline that has the same
+	// service contracts has no missing requirements from this evaluation.
+	replacement := personTestEval(nil)
+	replacement.ServiceContracts[0].Description = draft.ServiceContracts[0].Description
+	first, err := cp.studioReviewable(t.Context(), storedChangeCard{}, storedRevision{systemEval: draft}, false)
+	require.NoError(t, err)
+	assert.False(t, first)
+	amendment, err := cp.studioReviewable(t.Context(), prior, storedRevision{systemEval: draft}, true)
+	require.NoError(t, err)
+	assert.False(t, amendment)
+	reviewable, err := cp.studioReviewable(t.Context(), storedChangeCard{}, storedRevision{systemEval: draft, baselineEval: replacement}, false)
+	require.NoError(t, err)
+	assert.True(t, reviewable)
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{index, intake, commander}, draft.Diagnostics)
+
+	// Once the affected service and index have their documents, the
+	// unrelated missing specification cannot block independent review.
+	draft.Diagnostics = []*genhighbay.StudioDesignDiagnostic{commander}
+	ready, err := cp.studioReviewable(t.Context(), prior, storedRevision{systemEval: draft}, true)
+	require.NoError(t, err)
+	assert.True(t, ready)
+	assert.Equal(t, []*genhighbay.StudioDesignDiagnostic{commander}, draft.Diagnostics)
+	assert.Equal(t, designeval.OutcomeSucceededWithDiagnostics, draft.Outcome)
+}
+
 func TestStudioPersonDiagnosticsKeepsClientPackageMessage(t *testing.T) {
 	single := &genhighbay.StudioDesignDiagnostic{
 		Code:    "client_package_name",
@@ -155,21 +199,20 @@ func TestStudioPersonDiagnosticsDropsUnfinishedFlowNotes(t *testing.T) {
 	assert.Equal(t, "untargeted note", person[1].Message)
 }
 
-func TestAffectedServiceKeys(t *testing.T) {
-	proposal := personTestEval(nil)
-	evaluatedBaseline := studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)}
+func TestAffectedAgreementServices(t *testing.T) {
+	services := []string{"intake", "commander"}
 
 	assert.Equal(t, map[string]bool{"intake": true, "commander": true},
-		affectedServiceKeys(studioBaseline{state: baselineNone}, proposal, nil),
+		affectedAgreementServices(baselineNone, services, nil, nil),
 		"no committed design (a new project) affects every proposed service")
 	assert.Equal(t, map[string]bool{"commander": true},
-		affectedServiceKeys(evaluatedBaseline, proposal, []designeval.ServiceChange{{ServiceKey: "commander"}}),
+		affectedAgreementServices(baselineEvaluated, services, nil, []designeval.ServiceChange{{ServiceKey: "commander"}}),
 		"an evaluated baseline affects exactly the compared changes")
 	assert.Equal(t, map[string]bool{"intake": true},
-		affectedServiceKeys(studioBaseline{state: baselineAuthored}, proposal,
+		affectedAgreementServices(baselineAuthored, services, nil,
 			[]designeval.ServiceChange{{ServiceKey: "intake", CanReuseFlow: true}}),
 		"an authored baseline affects exactly the services whose files changed")
-	unchanged := affectedServiceKeys(evaluatedBaseline, proposal, nil)
+	unchanged := affectedAgreementServices(baselineEvaluated, services, nil, nil)
 	assert.NotNil(t, unchanged)
 	assert.Empty(t, unchanged, "an unchanged adopted design affects no service")
 }
@@ -207,11 +250,10 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	// Readiness over the same filtered list keeps documentation blockers
 	// only for the affected service (and the index), never for untouched
 	// services.
-	affected := affectedServiceKeys(
-		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)}, eval,
-		[]designeval.ServiceChange{{ServiceKey: "intake"}},
+	filtered := agreementDesignDiagnostics(
+		studioBaseline{state: baselineEvaluated}, workflow,
+		[]designeval.ServiceChange{{ServiceKey: "intake"}}, eval.Diagnostics,
 	)
-	filtered := studioPersonDiagnostics(eval.Diagnostics, affected, unfinishedFlowKeysOf(eval))
 	readiness := computeAgreementFromWorkflow(
 		base, workflow, revisionDecisionAssessment{}, baselineWorkflow,
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},

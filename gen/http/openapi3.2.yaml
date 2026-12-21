@@ -55572,7 +55572,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioDesignDiagnostic'
-                    description: Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.
+                    description: Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.
                     example:
                         - client_package:
                             attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
@@ -55612,7 +55612,7 @@ components:
                     example: Dolor animi natus.
                 eval_outcome:
                     type: string
-                    description: 'System evaluation outcome when state is succeeded or failed: succeeded when zero diagnostics remain, succeeded_with_diagnostics when non-fatal cross-layer diagnostics were reported in diagnostics, or failed when compilation failed.'
+                    description: Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.
                     example: succeeded
                     enum:
                         - succeeded

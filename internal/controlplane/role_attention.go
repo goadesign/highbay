@@ -283,9 +283,6 @@ func architectOwesCardWork(records []storedChangeCard) bool {
 			continue
 		}
 		latest := rec.latest()
-		if !latest.evaluation.reviewable(latest.systemEval) {
-			continue
-		}
 		switch latest.skepticStatus {
 		case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
 			if hasOpenSkepticFollowup(latest.skepticFindings) {
