@@ -29,6 +29,7 @@ export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
+export { FileComparison, FileVersion } from "./file-text";
 export { CheckLogText } from "./check-log-text";
 export { TechnicalDetails } from "./technical-details";
 export { patchLines } from "./patch-lines";

@@ -5318,22 +5318,18 @@ paths:
                                 $ref: '#/components/schemas/WorkingCopyFileDetail'
                             example:
                                 current:
-                                    type: omitted
-                                    value: metadata_only
+                                    content:
+                                        type: omitted
+                                        value: non_text
                                 file:
                                     index_status: T
                                     key: wb7
                                     name: 4s
                                     worktree_status: U
                                 head: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                staged:
-                                    content:
-                                        type: omitted
-                                        value: metadata_only
-                                unstaged:
-                                    content:
-                                        type: omitted
-                                        value: metadata_only
+                                index:
+                                    type: unresolved
+                                    value: {}
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -34532,9 +34528,9 @@ paths:
                                 timeout: false
 components:
     schemas:
-        AbsentWorkingCopyFile:
+        AbsentFile:
             type: object
-            description: The currently listed path has no file in the working tree. An authorized deletion can still have a comparison.
+            description: The path has no file in this version, for example after a deletion. A comparison with another version can still show the change.
             example: {}
         AcceptanceExample:
             type: object
@@ -47204,6 +47200,129 @@ components:
                 svg: xp
             required:
                 - svg
+        FileMetadataChange:
+            type: object
+            description: The two versions have the same text and differ only in Git metadata, such as the executable bit, so there are no hunks to display.
+            example: {}
+        FilePatch:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.
+                    example:
+                        type: metadata_only
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - patch
+                            value:
+                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unchanged
+                            value:
+                                $ref: '#/components/schemas/UnchangedFile'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - metadata_only
+                            value:
+                                $ref: '#/components/schemas/FileMetadataChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/FileTextOmission'
+                          required:
+                            - type
+                            - value
+            description: The unified hunks between two versions of one file, or the explicit outcome when there are no hunks to show.
+            example:
+                content:
+                    type: metadata_only
+                    value: {}
+            required:
+                - content
+        FileText:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: Exact text, absence, or the reason no text is shown.
+                    example:
+                        type: omitted
+                        value: non_text
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - text
+                            value:
+                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - absent
+                            value:
+                                $ref: '#/components/schemas/AbsentFile'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                $ref: '#/components/schemas/FileTextOmission'
+                          required:
+                            - type
+                            - value
+            description: 'One version of a file: its exact text, no file at the path, or the reason the text is not shown.'
+            example:
+                content:
+                    type: omitted
+                    value: non_text
+            required:
+                - content
+        FileTextOmission:
+            type: string
+            description: 'Why Highbay shows no text: the entry is a link, submodule or other non-regular file, its bytes are not UTF-8 text, or it is larger than the inline limit.'
+            example: non_text
+            enum:
+                - non_regular
+                - non_text
+                - too_large
         GenerateCodePayload:
             type: object
             description: Refreshes the external-client mocks for the calling builder's assigned service slice.
@@ -54188,6 +54307,26 @@ components:
                 resolution: keep_architect_version
             required:
                 - resolution
+        ResolvedWorkingCopyIndex:
+            type: object
+            properties:
+                staged:
+                    $ref: '#/components/schemas/FilePatch'
+                unstaged:
+                    $ref: '#/components/schemas/FilePatch'
+            description: The index has at most one entry for the path. An untracked path has no entry, so both comparisons are unchanged and its text is the current file.
+            example:
+                staged:
+                    content:
+                        type: metadata_only
+                        value: {}
+                unstaged:
+                    content:
+                        type: metadata_only
+                        value: {}
+            required:
+                - staged
+                - unstaged
         RestartForCurrentCommit:
             type: object
             properties:
@@ -76908,9 +77047,9 @@ components:
                 - flow_key
                 - tick_index
                 - steps
-        UnchangedWorkingCopyFile:
+        UnchangedFile:
             type: object
-            description: There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.
+            description: The two versions have the same text and Git metadata, so there are no changes to display.
             example: {}
         UndoDesignUpdateRequestBody:
             type: object
@@ -77006,6 +77145,10 @@ components:
                 - name
                 - message
                 - posted_message
+        UnresolvedWorkingCopyIndex:
+            type: object
+            description: The index holds unresolved merge stages for the path, so there is no single index version to compare with HEAD or with the working file. The current working file can still have text.
+            example: {}
         UnsubmittedBrief:
             type: object
             description: No brief has been accepted for this submission key.
@@ -80051,20 +80194,26 @@ components:
             type: object
             properties:
                 current:
+                    $ref: '#/components/schemas/FileText'
+                file:
+                    $ref: '#/components/schemas/WorkingCopyFile'
+                head:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                index:
                     type: object
-                    description: Text of the current working file, or the reason no text is available.
+                    description: 'The path''s index state: one entry with its staged and unstaged comparisons, or unresolved merge stages with neither.'
                     example:
-                        type: omitted
-                        value: metadata_only
+                        type: unresolved
+                        value: {}
                     anyOf:
                         - type: object
                           properties:
                             type:
                                 type: string
                                 enum:
-                                    - text
+                                    - resolved
                             value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
+                                $ref: '#/components/schemas/ResolvedWorkingCopyIndex'
                           required:
                             - type
                             - value
@@ -80073,56 +80222,32 @@ components:
                             type:
                                 type: string
                                 enum:
-                                    - absent
+                                    - unresolved
                             value:
-                                $ref: '#/components/schemas/AbsentWorkingCopyFile'
+                                $ref: '#/components/schemas/UnresolvedWorkingCopyIndex'
                           required:
                             - type
                             - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - omitted
-                            value:
-                                $ref: '#/components/schemas/WorkingCopyTextOmission'
-                          required:
-                            - type
-                            - value
-                file:
-                    $ref: '#/components/schemas/WorkingCopyFile'
-                head:
-                    $ref: '#/components/schemas/RepositoryCommit'
-                staged:
-                    $ref: '#/components/schemas/WorkingCopyPatch'
-                unstaged:
-                    $ref: '#/components/schemas/WorkingCopyPatch'
             description: One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
             example:
                 current:
-                    type: omitted
-                    value: metadata_only
+                    content:
+                        type: omitted
+                        value: non_text
                 file:
                     index_status: T
                     key: wb7
                     name: 4s
                     worktree_status: U
                 head: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                staged:
-                    content:
-                        type: omitted
-                        value: metadata_only
-                unstaged:
-                    content:
-                        type: omitted
-                        value: metadata_only
+                index:
+                    type: unresolved
+                    value: {}
             required:
                 - file
                 - head
                 - current
-                - staged
-                - unstaged
+                - index
         WorkingCopyFileKey:
             type: string
             description: File identity returned by a current working-copy listing. The browser uses it to select the file without copying or normalizing the display name.
@@ -80211,56 +80336,6 @@ components:
             description: Identity of a registered working copy and its current Git status. A changed listing requires the owner to reopen it before selecting another file.
             example: ad7bfae1b432561a55a4bc9a65e35d7ff20d1cb8b4f27d0a06cf9cd730f79869
             pattern: ^[0-9a-f]{64}$
-        WorkingCopyPatch:
-            type: object
-            properties:
-                content:
-                    type: object
-                    description: Text hunks, no changes, or a reason the comparison has no displayable text.
-                    example:
-                        type: omitted
-                        value: metadata_only
-                    anyOf:
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - patch
-                            value:
-                                $ref: '#/components/schemas/RepositoryFindingFileContentText'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - unchanged
-                            value:
-                                $ref: '#/components/schemas/UnchangedWorkingCopyFile'
-                          required:
-                            - type
-                            - value
-                        - type: object
-                          properties:
-                            type:
-                                type: string
-                                enum:
-                                    - omitted
-                            value:
-                                $ref: '#/components/schemas/WorkingCopyTextOmission'
-                          required:
-                            - type
-                            - value
-            description: The unified hunks for one comparison of current working-copy versions, or its explicit outcome without hunks.
-            example:
-                content:
-                    type: omitted
-                    value: metadata_only
-            required:
-                - content
         WorkingCopyPathMatch:
             type: object
             properties:
@@ -80283,16 +80358,6 @@ components:
             description: Identity of the same working copy review while Highbay rechecks it.
             example: 6fad45e3eaa8244c5dbc48e4091d2e07
             pattern: ^[0-9a-f]{32}$
-        WorkingCopyTextOmission:
-            type: string
-            description: A file or patch whose text was omitted due to kind, size, content or unresolved index entries.
-            example: metadata_only
-            enum:
-                - non_regular
-                - non_text
-                - too_large
-                - conflict
-                - metadata_only
         WorkspaceActivity:
             type: object
             properties:

@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 
-export type AbsentWorkingCopyFile = Record<string, never>;
+export type AbsentFile = Record<string, never>;
 
 export interface AcceptanceExample {
   expected_outcome: string;
@@ -602,6 +602,16 @@ export interface ExportAgreedDesignViewResponseBody {
   svg: string;
 }
 
+export type FileMetadataChange = Record<string, never>;
+
+export interface FilePatch {
+  content: ({ "type": "patch"; "value": string } | { "type": "unchanged"; "value": UnchangedFile } | { "type": "metadata_only"; "value": FileMetadataChange } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" });
+}
+
+export interface FileText {
+  content: ({ "type": "text"; "value": string } | { "type": "absent"; "value": AbsentFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" });
+}
+
 export interface GetRepositoryDocumentResponseBody {
   markdown: string;
 }
@@ -1074,6 +1084,11 @@ export interface RerunBaselineCheckRequestBody {
 
 export interface ResolveDesignUpdateRequestBody {
   resolution: "use_user_edit" | "keep_architect_version";
+}
+
+export interface ResolvedWorkingCopyIndex {
+  staged: FilePatch;
+  unstaged: FilePatch;
 }
 
 export interface RestoreDesignRevisionRequestBody {
@@ -2032,7 +2047,7 @@ export interface TraceTick {
   tick_index: number;
 }
 
-export type UnchangedWorkingCopyFile = Record<string, never>;
+export type UnchangedFile = Record<string, never>;
 
 export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
@@ -2053,6 +2068,8 @@ export interface UnrecordedPersonAnswer {
   name: string;
   posted_message: TeamMessage;
 }
+
+export type UnresolvedWorkingCopyIndex = Record<string, never>;
 
 export type UnsubmittedBrief = Record<string, never>;
 
@@ -2224,11 +2241,10 @@ export interface WorkingCopyFile {
 }
 
 export interface WorkingCopyFileDetail {
-  current: ({ "type": "text"; "value": string } | { "type": "absent"; "value": AbsentWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
+  current: FileText;
   file: WorkingCopyFile;
   head: string;
-  staged: WorkingCopyPatch;
-  unstaged: WorkingCopyPatch;
+  index: ({ "type": "resolved"; "value": ResolvedWorkingCopyIndex } | { "type": "unresolved"; "value": UnresolvedWorkingCopyIndex });
 }
 
 export interface WorkingCopyFiles {
@@ -2237,10 +2253,6 @@ export interface WorkingCopyFiles {
   next_cursor?: string;
   revision: string;
   total: number;
-}
-
-export interface WorkingCopyPatch {
-  content: ({ "type": "patch"; "value": string } | { "type": "unchanged"; "value": UnchangedWorkingCopyFile } | { "type": "omitted"; "value": "non_regular" | "non_text" | "too_large" | "conflict" | "metadata_only" });
 }
 
 export interface WorkingCopyPathMatch {
@@ -3874,7 +3886,7 @@ interface JSONSchemaNode {
 }
 
 const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
-  "AbsentWorkingCopyFile": {
+  "AbsentFile": {
     "type": "object",
     "additionalProperties": false
   },
@@ -8047,6 +8059,181 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "FileMetadataChange": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "FilePatch": {
+    "type": "object",
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "patch"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unchanged"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnchangedFile"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "metadata_only"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/FileMetadataChange"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_regular",
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "FileText": {
+    "type": "object",
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "absent"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AbsentFile"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "omitted"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "non_regular",
+                  "non_text",
+                  "too_large"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "GetRepositoryDocumentResponseBody": {
     "type": "object",
     "required": [
@@ -10471,6 +10658,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "use_user_edit",
           "keep_architect_version"
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ResolvedWorkingCopyIndex": {
+    "type": "object",
+    "required": [
+      "staged",
+      "unstaged"
+    ],
+    "properties": {
+      "staged": {
+        "$ref": "#/$defs/FilePatch"
+      },
+      "unstaged": {
+        "$ref": "#/$defs/FilePatch"
       }
     },
     "additionalProperties": false
@@ -15538,7 +15741,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "UnchangedWorkingCopyFile": {
+  "UnchangedFile": {
     "type": "object",
     "additionalProperties": false
   },
@@ -15600,6 +15803,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "$ref": "#/$defs/TeamMessage"
       }
     },
+    "additionalProperties": false
+  },
+  "UnresolvedWorkingCopyIndex": {
+    "type": "object",
     "additionalProperties": false
   },
   "UnsubmittedBrief": {
@@ -16879,11 +17086,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "file",
       "head",
       "current",
-      "staged",
-      "unstaged"
+      "index"
     ],
     "properties": {
       "current": {
+        "$ref": "#/$defs/FileText"
+      },
+      "file": {
+        "$ref": "#/$defs/WorkingCopyFile"
+      },
+      "head": {
+        "type": "string"
+      },
+      "index": {
         "type": "object",
         "anyOf": [
           {
@@ -16896,11 +17111,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "text"
+                  "resolved"
                 ]
               },
               "value": {
-                "type": "string"
+                "$ref": "#/$defs/ResolvedWorkingCopyIndex"
               }
             },
             "additionalProperties": false
@@ -16915,54 +17130,16 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "absent"
+                  "unresolved"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/AbsentWorkingCopyFile"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "omitted"
-                ]
-              },
-              "value": {
-                "type": "string",
-                "enum": [
-                  "non_regular",
-                  "non_text",
-                  "too_large",
-                  "conflict",
-                  "metadata_only"
-                ]
+                "$ref": "#/$defs/UnresolvedWorkingCopyIndex"
               }
             },
             "additionalProperties": false
           }
         ]
-      },
-      "file": {
-        "$ref": "#/$defs/WorkingCopyFile"
-      },
-      "head": {
-        "type": "string"
-      },
-      "staged": {
-        "$ref": "#/$defs/WorkingCopyPatch"
-      },
-      "unstaged": {
-        "$ref": "#/$defs/WorkingCopyPatch"
       }
     },
     "additionalProperties": false
@@ -16997,84 +17174,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "total": {
         "type": "integer",
         "minimum": 0
-      }
-    },
-    "additionalProperties": false
-  },
-  "WorkingCopyPatch": {
-    "type": "object",
-    "required": [
-      "content"
-    ],
-    "properties": {
-      "content": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "patch"
-                ]
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "unchanged"
-                ]
-              },
-              "value": {
-                "$ref": "#/$defs/UnchangedWorkingCopyFile"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "omitted"
-                ]
-              },
-              "value": {
-                "type": "string",
-                "enum": [
-                  "non_regular",
-                  "non_text",
-                  "too_large",
-                  "conflict",
-                  "metadata_only"
-                ]
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
       }
     },
     "additionalProperties": false

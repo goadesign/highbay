@@ -1307,8 +1307,7 @@ paths:
                             - file
                             - head
                             - current
-                            - staged
-                            - unstaged
+                            - index
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -10470,10 +10469,10 @@ paths:
             schemes:
                 - http
 definitions:
-    AbsentWorkingCopyFile:
-        title: AbsentWorkingCopyFile
+    AbsentFile:
+        title: AbsentFile
         type: object
-        description: The currently listed path has no file in the working tree. An authorized deletion can still have a comparison.
+        description: The path has no file in this version, for example after a deletion. A comparison with another version can still show the change.
         example: {}
     AcceptanceExample:
         title: AcceptanceExample
@@ -21811,6 +21810,132 @@ definitions:
             package_dir: lp
         required:
             - package_dir
+    FileMetadataChange:
+        title: FileMetadataChange
+        type: object
+        description: The two versions have the same text and differ only in Git metadata, such as the executable bit, so there are no hunks to display.
+        example: {}
+    FilePatch:
+        title: FilePatch
+        type: object
+        properties:
+            content:
+                type: object
+                description: Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.
+                example:
+                    type: metadata_only
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - patch
+                        value:
+                            type: string
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unchanged
+                        value:
+                            $ref: '#/definitions/UnchangedFile'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - metadata_only
+                        value:
+                            $ref: '#/definitions/FileMetadataChange'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - omitted
+                        value:
+                            type: string
+                            enum:
+                                - non_regular
+                                - non_text
+                                - too_large
+                      required:
+                        - type
+                        - value
+        description: The unified hunks between two versions of one file, or the explicit outcome when there are no hunks to show.
+        example:
+            content:
+                type: metadata_only
+                value: {}
+        required:
+            - content
+    FileText:
+        title: FileText
+        type: object
+        properties:
+            content:
+                type: object
+                description: Exact text, absence, or the reason no text is shown.
+                example:
+                    type: omitted
+                    value: non_text
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - text
+                        value:
+                            type: string
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - absent
+                        value:
+                            $ref: '#/definitions/AbsentFile'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - omitted
+                        value:
+                            type: string
+                            enum:
+                                - non_regular
+                                - non_text
+                                - too_large
+                      required:
+                        - type
+                        - value
+        description: 'One version of a file: its exact text, no file at the path, or the reason the text is not shown.'
+        example:
+            content:
+                type: omitted
+                value: non_text
+        required:
+            - content
     GenerateCodePayload:
         title: GenerateCodePayload
         type: object
@@ -53965,6 +54090,27 @@ definitions:
             - scenario
             - hook
             - touching_agreements
+    ResolvedWorkingCopyIndex:
+        title: ResolvedWorkingCopyIndex
+        type: object
+        properties:
+            staged:
+                $ref: '#/definitions/FilePatch'
+            unstaged:
+                $ref: '#/definitions/FilePatch'
+        description: The index has at most one entry for the path. An untracked path has no entry, so both comparisons are unchanged and its text is the current file.
+        example:
+            staged:
+                content:
+                    type: metadata_only
+                    value: {}
+            unstaged:
+                content:
+                    type: metadata_only
+                    value: {}
+        required:
+            - staged
+            - unstaged
     RestartForCurrentCommit:
         title: RestartForCurrentCommit
         type: object
@@ -74710,10 +74856,10 @@ definitions:
             - flow_key
             - tick_index
             - steps
-    UnchangedWorkingCopyFile:
-        title: UnchangedWorkingCopyFile
+    UnchangedFile:
+        title: UnchangedFile
         type: object
-        description: There are no changes to display for this pair of versions. An untracked file is read as current text and has no index comparison.
+        description: The two versions have the same text and Git metadata, so there are no changes to display.
         example: {}
     UnreadableRun:
         title: UnreadableRun
@@ -74798,6 +74944,11 @@ definitions:
             - name
             - message
             - posted_message
+    UnresolvedWorkingCopyIndex:
+        title: UnresolvedWorkingCopyIndex
+        type: object
+        description: The index holds unresolved merge stages for the path, so there is no single index version to compare with HEAD or with the working file. The current working file can still have text.
+        example: {}
     UnsubmittedBrief:
         title: UnsubmittedBrief
         type: object
@@ -77320,51 +77471,7 @@ definitions:
         type: object
         properties:
             current:
-                type: object
-                description: Text of the current working file, or the reason no text is available.
-                example:
-                    type: omitted
-                    value: metadata_only
-                anyOf:
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - text
-                        value:
-                            type: string
-                      required:
-                        - type
-                        - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - absent
-                        value:
-                            $ref: '#/definitions/AbsentWorkingCopyFile'
-                      required:
-                        - type
-                        - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - omitted
-                        value:
-                            type: string
-                            enum:
-                                - non_regular
-                                - non_text
-                                - too_large
-                                - conflict
-                                - metadata_only
-                      required:
-                        - type
-                        - value
+                $ref: '#/definitions/FileText'
             file:
                 $ref: '#/definitions/WorkingCopyFile'
             head:
@@ -77372,35 +77479,55 @@ definitions:
                 description: The current checked-out commit used for the staged comparison.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            staged:
-                $ref: '#/definitions/WorkingCopyPatch'
-            unstaged:
-                $ref: '#/definitions/WorkingCopyPatch'
+            index:
+                type: object
+                description: 'The path''s index state: one entry with its staged and unstaged comparisons, or unresolved merge stages with neither.'
+                example:
+                    type: unresolved
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - resolved
+                        value:
+                            $ref: '#/definitions/ResolvedWorkingCopyIndex'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unresolved
+                        value:
+                            $ref: '#/definitions/UnresolvedWorkingCopyIndex'
+                      required:
+                        - type
+                        - value
         description: One affected path read from the current Builder working copy and its exact Git entries. These versions describe a live read, not a historical snapshot.
         example:
             current:
-                type: omitted
-                value: metadata_only
+                content:
+                    type: omitted
+                    value: non_text
             file:
                 index_status: T
                 key: wb7
                 name: 4s
                 worktree_status: U
             head: 5774a94cd50f91930cbc7e8babc05b24303346c9
-            staged:
-                content:
-                    type: omitted
-                    value: metadata_only
-            unstaged:
-                content:
-                    type: omitted
-                    value: metadata_only
+            index:
+                type: unresolved
+                value: {}
         required:
             - file
             - head
             - current
-            - staged
-            - unstaged
+            - index
     WorkingCopyFiles:
         title: WorkingCopyFiles
         type: object
@@ -77482,63 +77609,6 @@ definitions:
             - files
             - total
             - last_check_matches
-    WorkingCopyPatch:
-        title: WorkingCopyPatch
-        type: object
-        properties:
-            content:
-                type: object
-                description: Text hunks, no changes, or a reason the comparison has no displayable text.
-                example:
-                    type: omitted
-                    value: metadata_only
-                anyOf:
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - patch
-                        value:
-                            type: string
-                      required:
-                        - type
-                        - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - unchanged
-                        value:
-                            $ref: '#/definitions/UnchangedWorkingCopyFile'
-                      required:
-                        - type
-                        - value
-                    - type: object
-                      properties:
-                        type:
-                            type: string
-                            enum:
-                                - omitted
-                        value:
-                            type: string
-                            enum:
-                                - non_regular
-                                - non_text
-                                - too_large
-                                - conflict
-                                - metadata_only
-                      required:
-                        - type
-                        - value
-        description: The unified hunks for one comparison of current working-copy versions, or its explicit outcome without hunks.
-        example:
-            content:
-                type: omitted
-                value: metadata_only
-        required:
-            - content
     WorkingCopyPathMatch:
         title: WorkingCopyPathMatch
         type: object

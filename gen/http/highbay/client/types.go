@@ -3368,12 +3368,11 @@ type GetBuildWorkingCopyFileResponseBody struct {
 	File *WorkingCopyFileResponseBody `form:"file,omitempty" json:"file,omitempty" xml:"file,omitempty"`
 	// The current checked-out commit used for the staged comparison.
 	Head *string `form:"head,omitempty" json:"head,omitempty" xml:"head,omitempty"`
-	// Text of the current working file, or the reason no text is available.
-	Current *WorkingCopyFileTextResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
-	// Changes from the current HEAD entry to the current stage-zero index entry.
-	Staged *WorkingCopyPatchResponseBody `form:"staged,omitempty" json:"staged,omitempty" xml:"staged,omitempty"`
-	// Changes from the current stage-zero index entry to the working file.
-	Unstaged *WorkingCopyPatchResponseBody `form:"unstaged,omitempty" json:"unstaged,omitempty" xml:"unstaged,omitempty"`
+	// The current working file.
+	Current *FileTextResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
+	// The path's index state: one entry with its staged and unstaged comparisons,
+	// or unresolved merge stages with neither.
+	Index *WorkingCopyIndexResponseBody `form:"index,omitempty" json:"index,omitempty" xml:"index,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -18122,20 +18121,44 @@ type WorkingCopyPathMatchResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 }
 
-// AbsentWorkingCopyFileResponseBody is used to define fields on response body
-// types.
-type AbsentWorkingCopyFileResponseBody struct {
+// FileTextResponseBody is used to define fields on response body types.
+type FileTextResponseBody struct {
+	// Exact text, absence, or the reason no text is shown.
+	Content *FileTextContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
 }
 
-// WorkingCopyPatchResponseBody is used to define fields on response body types.
-type WorkingCopyPatchResponseBody struct {
-	// Text hunks, no changes, or a reason the comparison has no displayable text.
-	Content *WorkingCopyPatchContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+// AbsentFileResponseBody is used to define fields on response body types.
+type AbsentFileResponseBody struct {
 }
 
-// UnchangedWorkingCopyFileResponseBody is used to define fields on response
+// ResolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
-type UnchangedWorkingCopyFileResponseBody struct {
+type ResolvedWorkingCopyIndexResponseBody struct {
+	// Changes from the current HEAD entry to the index entry.
+	Staged *FilePatchResponseBody `form:"staged,omitempty" json:"staged,omitempty" xml:"staged,omitempty"`
+	// Changes from the index entry to the working file.
+	Unstaged *FilePatchResponseBody `form:"unstaged,omitempty" json:"unstaged,omitempty" xml:"unstaged,omitempty"`
+}
+
+// FilePatchResponseBody is used to define fields on response body types.
+type FilePatchResponseBody struct {
+	// Text hunks, no changes, a metadata-only change, or the reason the comparison
+	// has no text.
+	Content *FilePatchContentResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
+// UnchangedFileResponseBody is used to define fields on response body types.
+type UnchangedFileResponseBody struct {
+}
+
+// FileMetadataChangeResponseBody is used to define fields on response body
+// types.
+type FileMetadataChangeResponseBody struct {
+}
+
+// UnresolvedWorkingCopyIndexResponseBody is used to define fields on response
+// body types.
+type UnresolvedWorkingCopyIndexResponseBody struct {
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -28092,6 +28115,433 @@ func (u *ExampleReviewResponseResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// FilePatchContentResponseBody holds exactly one of its branch values.
+type FilePatchContentResponseBody struct {
+	kind         FilePatchContentResponseBodyKind
+	patch        string
+	unchanged    *UnchangedFileResponseBody
+	metadataOnly *FileMetadataChangeResponseBody
+	omitted      string
+}
+
+// FilePatchContentResponseBodyKind records which FilePatchContentResponseBody branch is selected.
+type FilePatchContentResponseBodyKind string
+
+const (
+	// FilePatchContentResponseBodyKindPatch identifies the patch branch.
+	FilePatchContentResponseBodyKindPatch FilePatchContentResponseBodyKind = "patch"
+	// FilePatchContentResponseBodyKindUnchanged identifies the unchanged branch.
+	FilePatchContentResponseBodyKindUnchanged FilePatchContentResponseBodyKind = "unchanged"
+	// FilePatchContentResponseBodyKindMetadataOnly identifies the metadata_only branch.
+	FilePatchContentResponseBodyKindMetadataOnly FilePatchContentResponseBodyKind = "metadata_only"
+	// FilePatchContentResponseBodyKindOmitted identifies the omitted branch.
+	FilePatchContentResponseBodyKindOmitted FilePatchContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u FilePatchContentResponseBody) Kind() FilePatchContentResponseBodyKind {
+	return u.kind
+}
+
+// NewFilePatchContentResponseBodyPatch constructs FilePatchContentResponseBody with the patch branch set.
+func NewFilePatchContentResponseBodyPatch(v string) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:  FilePatchContentResponseBodyKindPatch,
+		patch: v,
+	}
+}
+
+// AsPatch returns the value when the patch branch is selected.
+func (u FilePatchContentResponseBody) AsPatch() (_ string, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindPatch {
+		return
+	}
+	return u.patch, true
+}
+
+// SetPatch selects the patch branch and stores v.
+func (u *FilePatchContentResponseBody) SetPatch(v string) {
+	*u = FilePatchContentResponseBody{
+		kind:  FilePatchContentResponseBodyKindPatch,
+		patch: v,
+	}
+}
+
+// NewFilePatchContentResponseBodyUnchanged constructs FilePatchContentResponseBody with the unchanged branch set.
+func NewFilePatchContentResponseBodyUnchanged(v *UnchangedFileResponseBody) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:      FilePatchContentResponseBodyKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// AsUnchanged returns the value when the unchanged branch is selected.
+func (u FilePatchContentResponseBody) AsUnchanged() (_ *UnchangedFileResponseBody, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindUnchanged {
+		return
+	}
+	return u.unchanged, true
+}
+
+// SetUnchanged selects the unchanged branch and stores v.
+func (u *FilePatchContentResponseBody) SetUnchanged(v *UnchangedFileResponseBody) {
+	*u = FilePatchContentResponseBody{
+		kind:      FilePatchContentResponseBodyKindUnchanged,
+		unchanged: v,
+	}
+}
+
+// NewFilePatchContentResponseBodyMetadataOnly constructs FilePatchContentResponseBody with the metadata_only branch set.
+func NewFilePatchContentResponseBodyMetadataOnly(v *FileMetadataChangeResponseBody) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:         FilePatchContentResponseBodyKindMetadataOnly,
+		metadataOnly: v,
+	}
+}
+
+// AsMetadataOnly returns the value when the metadata_only branch is selected.
+func (u FilePatchContentResponseBody) AsMetadataOnly() (_ *FileMetadataChangeResponseBody, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindMetadataOnly {
+		return
+	}
+	return u.metadataOnly, true
+}
+
+// SetMetadataOnly selects the metadata_only branch and stores v.
+func (u *FilePatchContentResponseBody) SetMetadataOnly(v *FileMetadataChangeResponseBody) {
+	*u = FilePatchContentResponseBody{
+		kind:         FilePatchContentResponseBodyKindMetadataOnly,
+		metadataOnly: v,
+	}
+}
+
+// NewFilePatchContentResponseBodyOmitted constructs FilePatchContentResponseBody with the omitted branch set.
+func NewFilePatchContentResponseBodyOmitted(v string) FilePatchContentResponseBody {
+	return FilePatchContentResponseBody{
+		kind:    FilePatchContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u FilePatchContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != FilePatchContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *FilePatchContentResponseBody) SetOmitted(v string) {
+	*u = FilePatchContentResponseBody{
+		kind:    FilePatchContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u FilePatchContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u FilePatchContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(FilePatchContentResponseBodyKindPatch),
+			string(FilePatchContentResponseBodyKindUnchanged),
+			string(FilePatchContentResponseBodyKindMetadataOnly),
+			string(FilePatchContentResponseBodyKindOmitted),
+		})
+	case FilePatchContentResponseBodyKindPatch:
+		return u.patch, nil
+	case FilePatchContentResponseBodyKindUnchanged:
+		if u.unchanged == nil {
+			return nil, goa.MissingFieldError("value", "FilePatchContentResponseBody")
+		}
+		return u.unchanged, nil
+	case FilePatchContentResponseBodyKindMetadataOnly:
+		if u.metadataOnly == nil {
+			return nil, goa.MissingFieldError("value", "FilePatchContentResponseBody")
+		}
+		return u.metadataOnly, nil
+	case FilePatchContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(FilePatchContentResponseBodyKindPatch),
+			string(FilePatchContentResponseBodyKindUnchanged),
+			string(FilePatchContentResponseBodyKindMetadataOnly),
+			string(FilePatchContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u FilePatchContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *FilePatchContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "FilePatchContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(FilePatchContentResponseBodyKindPatch):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPatch(v)
+	case string(FilePatchContentResponseBodyKindUnchanged):
+		var v *UnchangedFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnchanged(v)
+	case string(FilePatchContentResponseBodyKindMetadataOnly):
+		var v *FileMetadataChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMetadataOnly(v)
+	case string(FilePatchContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "FilePatchContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(FilePatchContentResponseBodyKindPatch),
+			string(FilePatchContentResponseBodyKindUnchanged),
+			string(FilePatchContentResponseBodyKindMetadataOnly),
+			string(FilePatchContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// FileTextContentResponseBody holds exactly one of its branch values.
+type FileTextContentResponseBody struct {
+	kind    FileTextContentResponseBodyKind
+	text    string
+	absent  *AbsentFileResponseBody
+	omitted string
+}
+
+// FileTextContentResponseBodyKind records which FileTextContentResponseBody branch is selected.
+type FileTextContentResponseBodyKind string
+
+const (
+	// FileTextContentResponseBodyKindText identifies the text branch.
+	FileTextContentResponseBodyKindText FileTextContentResponseBodyKind = "text"
+	// FileTextContentResponseBodyKindAbsent identifies the absent branch.
+	FileTextContentResponseBodyKindAbsent FileTextContentResponseBodyKind = "absent"
+	// FileTextContentResponseBodyKindOmitted identifies the omitted branch.
+	FileTextContentResponseBodyKindOmitted FileTextContentResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u FileTextContentResponseBody) Kind() FileTextContentResponseBodyKind {
+	return u.kind
+}
+
+// NewFileTextContentResponseBodyText constructs FileTextContentResponseBody with the text branch set.
+func NewFileTextContentResponseBodyText(v string) FileTextContentResponseBody {
+	return FileTextContentResponseBody{
+		kind: FileTextContentResponseBodyKindText,
+		text: v,
+	}
+}
+
+// AsText returns the value when the text branch is selected.
+func (u FileTextContentResponseBody) AsText() (_ string, ok bool) {
+	if u.kind != FileTextContentResponseBodyKindText {
+		return
+	}
+	return u.text, true
+}
+
+// SetText selects the text branch and stores v.
+func (u *FileTextContentResponseBody) SetText(v string) {
+	*u = FileTextContentResponseBody{
+		kind: FileTextContentResponseBodyKindText,
+		text: v,
+	}
+}
+
+// NewFileTextContentResponseBodyAbsent constructs FileTextContentResponseBody with the absent branch set.
+func NewFileTextContentResponseBodyAbsent(v *AbsentFileResponseBody) FileTextContentResponseBody {
+	return FileTextContentResponseBody{
+		kind:   FileTextContentResponseBodyKindAbsent,
+		absent: v,
+	}
+}
+
+// AsAbsent returns the value when the absent branch is selected.
+func (u FileTextContentResponseBody) AsAbsent() (_ *AbsentFileResponseBody, ok bool) {
+	if u.kind != FileTextContentResponseBodyKindAbsent {
+		return
+	}
+	return u.absent, true
+}
+
+// SetAbsent selects the absent branch and stores v.
+func (u *FileTextContentResponseBody) SetAbsent(v *AbsentFileResponseBody) {
+	*u = FileTextContentResponseBody{
+		kind:   FileTextContentResponseBodyKindAbsent,
+		absent: v,
+	}
+}
+
+// NewFileTextContentResponseBodyOmitted constructs FileTextContentResponseBody with the omitted branch set.
+func NewFileTextContentResponseBodyOmitted(v string) FileTextContentResponseBody {
+	return FileTextContentResponseBody{
+		kind:    FileTextContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u FileTextContentResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != FileTextContentResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *FileTextContentResponseBody) SetOmitted(v string) {
+	*u = FileTextContentResponseBody{
+		kind:    FileTextContentResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u FileTextContentResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u FileTextContentResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(FileTextContentResponseBodyKindText),
+			string(FileTextContentResponseBodyKindAbsent),
+			string(FileTextContentResponseBodyKindOmitted),
+		})
+	case FileTextContentResponseBodyKindText:
+		return u.text, nil
+	case FileTextContentResponseBodyKindAbsent:
+		if u.absent == nil {
+			return nil, goa.MissingFieldError("value", "FileTextContentResponseBody")
+		}
+		return u.absent, nil
+	case FileTextContentResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(FileTextContentResponseBodyKindText),
+			string(FileTextContentResponseBodyKindAbsent),
+			string(FileTextContentResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u FileTextContentResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *FileTextContentResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "FileTextContentResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(FileTextContentResponseBodyKindText):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetText(v)
+	case string(FileTextContentResponseBodyKindAbsent):
+		var v *AbsentFileResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAbsent(v)
+	case string(FileTextContentResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "FileTextContentResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(FileTextContentResponseBodyKindText),
+			string(FileTextContentResponseBodyKindAbsent),
+			string(FileTextContentResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
 // LastAgentReportResponseBody holds exactly one of its branch values.
 type LastAgentReportResponseBody struct {
 	kind     LastAgentReportResponseBodyKind
@@ -36489,139 +36939,111 @@ func (u *WorkingCopyCheckoutResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// WorkingCopyFileTextResponseBody holds exactly one of its branch values.
-type WorkingCopyFileTextResponseBody struct {
-	kind    WorkingCopyFileTextResponseBodyKind
-	text    string
-	absent  *AbsentWorkingCopyFileResponseBody
-	omitted string
+// WorkingCopyIndexResponseBody holds exactly one of its branch values.
+type WorkingCopyIndexResponseBody struct {
+	kind       WorkingCopyIndexResponseBodyKind
+	resolved   *ResolvedWorkingCopyIndexResponseBody
+	unresolved *UnresolvedWorkingCopyIndexResponseBody
 }
 
-// WorkingCopyFileTextResponseBodyKind records which WorkingCopyFileTextResponseBody branch is selected.
-type WorkingCopyFileTextResponseBodyKind string
+// WorkingCopyIndexResponseBodyKind records which WorkingCopyIndexResponseBody branch is selected.
+type WorkingCopyIndexResponseBodyKind string
 
 const (
-	// WorkingCopyFileTextResponseBodyKindText identifies the text branch.
-	WorkingCopyFileTextResponseBodyKindText WorkingCopyFileTextResponseBodyKind = "text"
-	// WorkingCopyFileTextResponseBodyKindAbsent identifies the absent branch.
-	WorkingCopyFileTextResponseBodyKindAbsent WorkingCopyFileTextResponseBodyKind = "absent"
-	// WorkingCopyFileTextResponseBodyKindOmitted identifies the omitted branch.
-	WorkingCopyFileTextResponseBodyKindOmitted WorkingCopyFileTextResponseBodyKind = "omitted"
+	// WorkingCopyIndexResponseBodyKindResolved identifies the resolved branch.
+	WorkingCopyIndexResponseBodyKindResolved WorkingCopyIndexResponseBodyKind = "resolved"
+	// WorkingCopyIndexResponseBodyKindUnresolved identifies the unresolved branch.
+	WorkingCopyIndexResponseBodyKindUnresolved WorkingCopyIndexResponseBodyKind = "unresolved"
 )
 
 // Kind returns the selected branch.
-func (u WorkingCopyFileTextResponseBody) Kind() WorkingCopyFileTextResponseBodyKind {
+func (u WorkingCopyIndexResponseBody) Kind() WorkingCopyIndexResponseBodyKind {
 	return u.kind
 }
 
-// NewWorkingCopyFileTextResponseBodyText constructs WorkingCopyFileTextResponseBody with the text branch set.
-func NewWorkingCopyFileTextResponseBodyText(v string) WorkingCopyFileTextResponseBody {
-	return WorkingCopyFileTextResponseBody{
-		kind: WorkingCopyFileTextResponseBodyKindText,
-		text: v,
+// NewWorkingCopyIndexResponseBodyResolved constructs WorkingCopyIndexResponseBody with the resolved branch set.
+func NewWorkingCopyIndexResponseBodyResolved(v *ResolvedWorkingCopyIndexResponseBody) WorkingCopyIndexResponseBody {
+	return WorkingCopyIndexResponseBody{
+		kind:     WorkingCopyIndexResponseBodyKindResolved,
+		resolved: v,
 	}
 }
 
-// AsText returns the value when the text branch is selected.
-func (u WorkingCopyFileTextResponseBody) AsText() (_ string, ok bool) {
-	if u.kind != WorkingCopyFileTextResponseBodyKindText {
+// AsResolved returns the value when the resolved branch is selected.
+func (u WorkingCopyIndexResponseBody) AsResolved() (_ *ResolvedWorkingCopyIndexResponseBody, ok bool) {
+	if u.kind != WorkingCopyIndexResponseBodyKindResolved {
 		return
 	}
-	return u.text, true
+	return u.resolved, true
 }
 
-// SetText selects the text branch and stores v.
-func (u *WorkingCopyFileTextResponseBody) SetText(v string) {
-	*u = WorkingCopyFileTextResponseBody{
-		kind: WorkingCopyFileTextResponseBodyKindText,
-		text: v,
+// SetResolved selects the resolved branch and stores v.
+func (u *WorkingCopyIndexResponseBody) SetResolved(v *ResolvedWorkingCopyIndexResponseBody) {
+	*u = WorkingCopyIndexResponseBody{
+		kind:     WorkingCopyIndexResponseBodyKindResolved,
+		resolved: v,
 	}
 }
 
-// NewWorkingCopyFileTextResponseBodyAbsent constructs WorkingCopyFileTextResponseBody with the absent branch set.
-func NewWorkingCopyFileTextResponseBodyAbsent(v *AbsentWorkingCopyFileResponseBody) WorkingCopyFileTextResponseBody {
-	return WorkingCopyFileTextResponseBody{
-		kind:   WorkingCopyFileTextResponseBodyKindAbsent,
-		absent: v,
+// NewWorkingCopyIndexResponseBodyUnresolved constructs WorkingCopyIndexResponseBody with the unresolved branch set.
+func NewWorkingCopyIndexResponseBodyUnresolved(v *UnresolvedWorkingCopyIndexResponseBody) WorkingCopyIndexResponseBody {
+	return WorkingCopyIndexResponseBody{
+		kind:       WorkingCopyIndexResponseBodyKindUnresolved,
+		unresolved: v,
 	}
 }
 
-// AsAbsent returns the value when the absent branch is selected.
-func (u WorkingCopyFileTextResponseBody) AsAbsent() (_ *AbsentWorkingCopyFileResponseBody, ok bool) {
-	if u.kind != WorkingCopyFileTextResponseBodyKindAbsent {
+// AsUnresolved returns the value when the unresolved branch is selected.
+func (u WorkingCopyIndexResponseBody) AsUnresolved() (_ *UnresolvedWorkingCopyIndexResponseBody, ok bool) {
+	if u.kind != WorkingCopyIndexResponseBodyKindUnresolved {
 		return
 	}
-	return u.absent, true
+	return u.unresolved, true
 }
 
-// SetAbsent selects the absent branch and stores v.
-func (u *WorkingCopyFileTextResponseBody) SetAbsent(v *AbsentWorkingCopyFileResponseBody) {
-	*u = WorkingCopyFileTextResponseBody{
-		kind:   WorkingCopyFileTextResponseBodyKindAbsent,
-		absent: v,
-	}
-}
-
-// NewWorkingCopyFileTextResponseBodyOmitted constructs WorkingCopyFileTextResponseBody with the omitted branch set.
-func NewWorkingCopyFileTextResponseBodyOmitted(v string) WorkingCopyFileTextResponseBody {
-	return WorkingCopyFileTextResponseBody{
-		kind:    WorkingCopyFileTextResponseBodyKindOmitted,
-		omitted: v,
-	}
-}
-
-// AsOmitted returns the value when the omitted branch is selected.
-func (u WorkingCopyFileTextResponseBody) AsOmitted() (_ string, ok bool) {
-	if u.kind != WorkingCopyFileTextResponseBodyKindOmitted {
-		return
-	}
-	return u.omitted, true
-}
-
-// SetOmitted selects the omitted branch and stores v.
-func (u *WorkingCopyFileTextResponseBody) SetOmitted(v string) {
-	*u = WorkingCopyFileTextResponseBody{
-		kind:    WorkingCopyFileTextResponseBodyKindOmitted,
-		omitted: v,
+// SetUnresolved selects the unresolved branch and stores v.
+func (u *WorkingCopyIndexResponseBody) SetUnresolved(v *UnresolvedWorkingCopyIndexResponseBody) {
+	*u = WorkingCopyIndexResponseBody{
+		kind:       WorkingCopyIndexResponseBodyKindUnresolved,
+		unresolved: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u WorkingCopyFileTextResponseBody) Validate() error {
+func (u WorkingCopyIndexResponseBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u WorkingCopyFileTextResponseBody) Value() (any, error) {
+func (u WorkingCopyIndexResponseBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(WorkingCopyFileTextResponseBodyKindText),
-			string(WorkingCopyFileTextResponseBodyKindAbsent),
-			string(WorkingCopyFileTextResponseBodyKindOmitted),
+			string(WorkingCopyIndexResponseBodyKindResolved),
+			string(WorkingCopyIndexResponseBodyKindUnresolved),
 		})
-	case WorkingCopyFileTextResponseBodyKindText:
-		return u.text, nil
-	case WorkingCopyFileTextResponseBodyKindAbsent:
-		if u.absent == nil {
-			return nil, goa.MissingFieldError("value", "WorkingCopyFileTextResponseBody")
+	case WorkingCopyIndexResponseBodyKindResolved:
+		if u.resolved == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyIndexResponseBody")
 		}
-		return u.absent, nil
-	case WorkingCopyFileTextResponseBodyKindOmitted:
-		return u.omitted, nil
+		return u.resolved, nil
+	case WorkingCopyIndexResponseBodyKindUnresolved:
+		if u.unresolved == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyIndexResponseBody")
+		}
+		return u.unresolved, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(WorkingCopyFileTextResponseBodyKindText),
-			string(WorkingCopyFileTextResponseBodyKindAbsent),
-			string(WorkingCopyFileTextResponseBodyKindOmitted),
+			string(WorkingCopyIndexResponseBodyKindResolved),
+			string(WorkingCopyIndexResponseBodyKindUnresolved),
 		})
 	}
 }
 
 // MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u WorkingCopyFileTextResponseBody) MarshalJSON() ([]byte, error) {
+func (u WorkingCopyIndexResponseBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -36636,7 +37058,7 @@ func (u WorkingCopyFileTextResponseBody) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *WorkingCopyFileTextResponseBody) UnmarshalJSON(data []byte) error {
+func (u *WorkingCopyIndexResponseBody) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Type  string          `json:"type"`
 		Value json.RawMessage `json:"value"`
@@ -36645,231 +37067,31 @@ func (u *WorkingCopyFileTextResponseBody) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "WorkingCopyFileTextResponseBody")
+		return goa.MissingFieldError("value", "WorkingCopyIndexResponseBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(WorkingCopyFileTextResponseBodyKindText):
-		var v string
+	case string(WorkingCopyIndexResponseBodyKindResolved):
+		var v *ResolvedWorkingCopyIndexResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetText(v)
-	case string(WorkingCopyFileTextResponseBodyKindAbsent):
-		var v *AbsentWorkingCopyFileResponseBody
+		u.SetResolved(v)
+	case string(WorkingCopyIndexResponseBodyKindUnresolved):
+		var v *UnresolvedWorkingCopyIndexResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetAbsent(v)
-	case string(WorkingCopyFileTextResponseBodyKindOmitted):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOmitted(v)
+		u.SetUnresolved(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("type", "WorkingCopyFileTextResponseBody")
+			return goa.MissingFieldError("type", "WorkingCopyIndexResponseBody")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(WorkingCopyFileTextResponseBodyKindText),
-			string(WorkingCopyFileTextResponseBodyKindAbsent),
-			string(WorkingCopyFileTextResponseBodyKindOmitted),
-		})
-	}
-	return nil
-}
-
-// WorkingCopyPatchContentResponseBody holds exactly one of its branch values.
-type WorkingCopyPatchContentResponseBody struct {
-	kind      WorkingCopyPatchContentResponseBodyKind
-	patch     string
-	unchanged *UnchangedWorkingCopyFileResponseBody
-	omitted   string
-}
-
-// WorkingCopyPatchContentResponseBodyKind records which WorkingCopyPatchContentResponseBody branch is selected.
-type WorkingCopyPatchContentResponseBodyKind string
-
-const (
-	// WorkingCopyPatchContentResponseBodyKindPatch identifies the patch branch.
-	WorkingCopyPatchContentResponseBodyKindPatch WorkingCopyPatchContentResponseBodyKind = "patch"
-	// WorkingCopyPatchContentResponseBodyKindUnchanged identifies the unchanged branch.
-	WorkingCopyPatchContentResponseBodyKindUnchanged WorkingCopyPatchContentResponseBodyKind = "unchanged"
-	// WorkingCopyPatchContentResponseBodyKindOmitted identifies the omitted branch.
-	WorkingCopyPatchContentResponseBodyKindOmitted WorkingCopyPatchContentResponseBodyKind = "omitted"
-)
-
-// Kind returns the selected branch.
-func (u WorkingCopyPatchContentResponseBody) Kind() WorkingCopyPatchContentResponseBodyKind {
-	return u.kind
-}
-
-// NewWorkingCopyPatchContentResponseBodyPatch constructs WorkingCopyPatchContentResponseBody with the patch branch set.
-func NewWorkingCopyPatchContentResponseBodyPatch(v string) WorkingCopyPatchContentResponseBody {
-	return WorkingCopyPatchContentResponseBody{
-		kind:  WorkingCopyPatchContentResponseBodyKindPatch,
-		patch: v,
-	}
-}
-
-// AsPatch returns the value when the patch branch is selected.
-func (u WorkingCopyPatchContentResponseBody) AsPatch() (_ string, ok bool) {
-	if u.kind != WorkingCopyPatchContentResponseBodyKindPatch {
-		return
-	}
-	return u.patch, true
-}
-
-// SetPatch selects the patch branch and stores v.
-func (u *WorkingCopyPatchContentResponseBody) SetPatch(v string) {
-	*u = WorkingCopyPatchContentResponseBody{
-		kind:  WorkingCopyPatchContentResponseBodyKindPatch,
-		patch: v,
-	}
-}
-
-// NewWorkingCopyPatchContentResponseBodyUnchanged constructs WorkingCopyPatchContentResponseBody with the unchanged branch set.
-func NewWorkingCopyPatchContentResponseBodyUnchanged(v *UnchangedWorkingCopyFileResponseBody) WorkingCopyPatchContentResponseBody {
-	return WorkingCopyPatchContentResponseBody{
-		kind:      WorkingCopyPatchContentResponseBodyKindUnchanged,
-		unchanged: v,
-	}
-}
-
-// AsUnchanged returns the value when the unchanged branch is selected.
-func (u WorkingCopyPatchContentResponseBody) AsUnchanged() (_ *UnchangedWorkingCopyFileResponseBody, ok bool) {
-	if u.kind != WorkingCopyPatchContentResponseBodyKindUnchanged {
-		return
-	}
-	return u.unchanged, true
-}
-
-// SetUnchanged selects the unchanged branch and stores v.
-func (u *WorkingCopyPatchContentResponseBody) SetUnchanged(v *UnchangedWorkingCopyFileResponseBody) {
-	*u = WorkingCopyPatchContentResponseBody{
-		kind:      WorkingCopyPatchContentResponseBodyKindUnchanged,
-		unchanged: v,
-	}
-}
-
-// NewWorkingCopyPatchContentResponseBodyOmitted constructs WorkingCopyPatchContentResponseBody with the omitted branch set.
-func NewWorkingCopyPatchContentResponseBodyOmitted(v string) WorkingCopyPatchContentResponseBody {
-	return WorkingCopyPatchContentResponseBody{
-		kind:    WorkingCopyPatchContentResponseBodyKindOmitted,
-		omitted: v,
-	}
-}
-
-// AsOmitted returns the value when the omitted branch is selected.
-func (u WorkingCopyPatchContentResponseBody) AsOmitted() (_ string, ok bool) {
-	if u.kind != WorkingCopyPatchContentResponseBodyKindOmitted {
-		return
-	}
-	return u.omitted, true
-}
-
-// SetOmitted selects the omitted branch and stores v.
-func (u *WorkingCopyPatchContentResponseBody) SetOmitted(v string) {
-	*u = WorkingCopyPatchContentResponseBody{
-		kind:    WorkingCopyPatchContentResponseBodyKindOmitted,
-		omitted: v,
-	}
-}
-
-// Validate ensures exactly one valid branch is selected.
-func (u WorkingCopyPatchContentResponseBody) Validate() error {
-	_, err := u.Value()
-	return err
-}
-
-// Value returns the selected branch value, or the same selection error as Validate.
-// Go templates can read this method directly; an invalid selection stops execution.
-func (u WorkingCopyPatchContentResponseBody) Value() (any, error) {
-	switch u.kind {
-	case "":
-		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(WorkingCopyPatchContentResponseBodyKindPatch),
-			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
-			string(WorkingCopyPatchContentResponseBodyKindOmitted),
-		})
-	case WorkingCopyPatchContentResponseBodyKindPatch:
-		return u.patch, nil
-	case WorkingCopyPatchContentResponseBodyKindUnchanged:
-		if u.unchanged == nil {
-			return nil, goa.MissingFieldError("value", "WorkingCopyPatchContentResponseBody")
-		}
-		return u.unchanged, nil
-	case WorkingCopyPatchContentResponseBodyKindOmitted:
-		return u.omitted, nil
-	default:
-		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(WorkingCopyPatchContentResponseBodyKindPatch),
-			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
-			string(WorkingCopyPatchContentResponseBodyKindOmitted),
-		})
-	}
-}
-
-// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u WorkingCopyPatchContentResponseBody) MarshalJSON() ([]byte, error) {
-	value, err := u.Value()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{
-		Type:  string(u.kind),
-		Value: value,
-	})
-}
-
-// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *WorkingCopyPatchContentResponseBody) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "WorkingCopyPatchContentResponseBody")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(WorkingCopyPatchContentResponseBodyKindPatch):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetPatch(v)
-	case string(WorkingCopyPatchContentResponseBodyKindUnchanged):
-		var v *UnchangedWorkingCopyFileResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetUnchanged(v)
-	case string(WorkingCopyPatchContentResponseBodyKindOmitted):
-		var v string
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetOmitted(v)
-	default:
-		if raw.Type == "" {
-			return goa.MissingFieldError("type", "WorkingCopyPatchContentResponseBody")
-		}
-		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(WorkingCopyPatchContentResponseBodyKindPatch),
-			string(WorkingCopyPatchContentResponseBodyKindUnchanged),
-			string(WorkingCopyPatchContentResponseBodyKindOmitted),
+			string(WorkingCopyIndexResponseBodyKindResolved),
+			string(WorkingCopyIndexResponseBodyKindUnresolved),
 		})
 	}
 	return nil
@@ -49738,33 +49960,27 @@ func NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(body *GetBuildWorkingCopy
 		Head: highbay.RepositoryCommit(*body.Head),
 	}
 	v.File = unmarshalWorkingCopyFileResponseBodyToHighbayWorkingCopyFile(body.File)
-	switch string(body.Current.Kind()) {
-	case "text":
-		actual, _ := body.Current.AsText()
-		obj := highbay.WorkingCopyFileTextBranchText(actual)
-
-		u := v.Current
-		u.SetText((highbay.WorkingCopyFileTextBranchText)(obj))
-		v.Current = u
-	case "absent":
-		actual, _ := body.Current.AsAbsent()
-		var obj *highbay.AbsentWorkingCopyFile
+	v.Current = unmarshalFileTextResponseBodyToHighbayFileText(body.Current)
+	switch string(body.Index.Kind()) {
+	case "resolved":
+		actual, _ := body.Index.AsResolved()
+		var obj *highbay.ResolvedWorkingCopyIndex
 		if actual != nil {
-			obj = unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile(actual)
+			obj = unmarshalResolvedWorkingCopyIndexResponseBodyToHighbayResolvedWorkingCopyIndex(actual)
 		}
-		u := v.Current
-		u.SetAbsent((*highbay.AbsentWorkingCopyFile)(obj))
-		v.Current = u
-	case "omitted":
-		actual, _ := body.Current.AsOmitted()
-		obj := highbay.WorkingCopyTextOmission(actual)
-
-		u := v.Current
-		u.SetOmitted((highbay.WorkingCopyTextOmission)(obj))
-		v.Current = u
+		u := v.Index
+		u.SetResolved((*highbay.ResolvedWorkingCopyIndex)(obj))
+		v.Index = u
+	case "unresolved":
+		actual, _ := body.Index.AsUnresolved()
+		var obj *highbay.UnresolvedWorkingCopyIndex
+		if actual != nil {
+			obj = unmarshalUnresolvedWorkingCopyIndexResponseBodyToHighbayUnresolvedWorkingCopyIndex(actual)
+		}
+		u := v.Index
+		u.SetUnresolved((*highbay.UnresolvedWorkingCopyIndex)(obj))
+		v.Index = u
 	}
-	v.Staged = unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch(body.Staged)
-	v.Unstaged = unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch(body.Unstaged)
 
 	return v
 }
@@ -59238,11 +59454,8 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 	if body.Current == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("current", "body"))
 	}
-	if body.Staged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "body"))
-	}
-	if body.Unstaged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "body"))
+	if body.Index == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("index", "body"))
 	}
 	if body.File != nil {
 		if err2 := validateWorkingCopyFileResponseBody(body.File, "body.file"); err2 != nil {
@@ -59253,29 +59466,26 @@ func ValidateGetBuildWorkingCopyFileResponseBody(body *GetBuildWorkingCopyFileRe
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.head", *body.Head, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	if body.Current != nil {
+		if err2 := validateFileTextResponseBody(body.Current, "body.current"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Index != nil {
 
-		if err2 := body.Current.Validate(); err2 != nil {
+		if err2 := body.Index.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		} else {
-			switch string(body.Current.Kind()) {
-			case "omitted":
-				actual, _ := body.Current.AsOmitted()
-				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large" || actual == "conflict" || actual == "metadata_only") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.current.value", actual, []any{"non_regular", "non_text", "too_large", "conflict", "metadata_only"}))
+			switch string(body.Index.Kind()) {
+			case "resolved":
+				actual, _ := body.Index.AsResolved()
+				if actual != nil {
+					if err2 := validateResolvedWorkingCopyIndexResponseBody(actual, "body.index.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
 				}
 			}
 		}
 
-	}
-	if body.Staged != nil {
-		if err2 := validateWorkingCopyPatchResponseBody(body.Staged, "body.staged"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Unstaged != nil {
-		if err2 := validateWorkingCopyPatchResponseBody(body.Unstaged, "body.unstaged"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
 	}
 	return
 }
@@ -91503,9 +91713,8 @@ func validateWorkingCopyPathMatchResponseBody(body *WorkingCopyPathMatchResponse
 	return
 }
 
-// ValidateWorkingCopyPatchResponseBody runs the validations defined on
-// WorkingCopyPatch
-func ValidateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody) (err error) {
+// ValidateFileTextResponseBody runs the validations defined on FileText
+func ValidateFileTextResponseBody(body *FileTextResponseBody) (err error) {
 	if body.Content == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
 	}
@@ -91517,8 +91726,8 @@ func ValidateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody) (e
 			switch string(body.Content.Kind()) {
 			case "omitted":
 				actual, _ := body.Content.AsOmitted()
-				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large" || actual == "conflict" || actual == "metadata_only") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_regular", "non_text", "too_large", "conflict", "metadata_only"}))
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_regular", "non_text", "too_large"}))
 				}
 			}
 		}
@@ -91527,9 +91736,9 @@ func ValidateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody) (e
 	return
 }
 
-// validateWorkingCopyPatchResponseBody checks WorkingCopyPatch and reports
-// errors using the path supplied by its caller
-func validateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody, path string) (err error) {
+// validateFileTextResponseBody checks FileText and reports errors using the
+// path supplied by its caller
+func validateFileTextResponseBody(body *FileTextResponseBody, path string) (err error) {
 	if body.Content == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
 	}
@@ -91541,8 +91750,99 @@ func validateWorkingCopyPatchResponseBody(body *WorkingCopyPatchResponseBody, pa
 			switch string(body.Content.Kind()) {
 			case "omitted":
 				actual, _ := body.Content.AsOmitted()
-				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large" || actual == "conflict" || actual == "metadata_only") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".content.value", actual, []any{"non_regular", "non_text", "too_large", "conflict", "metadata_only"}))
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".content.value", actual, []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateResolvedWorkingCopyIndexResponseBody runs the validations defined on
+// ResolvedWorkingCopyIndex
+func ValidateResolvedWorkingCopyIndexResponseBody(body *ResolvedWorkingCopyIndexResponseBody) (err error) {
+	if body.Staged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("staged", "body"))
+	}
+	if body.Unstaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", "body"))
+	}
+	if body.Staged != nil {
+		if err2 := validateFilePatchResponseBody(body.Staged, "body.staged"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Unstaged != nil {
+		if err2 := validateFilePatchResponseBody(body.Unstaged, "body.unstaged"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateResolvedWorkingCopyIndexResponseBody checks ResolvedWorkingCopyIndex
+// and reports errors using the path supplied by its caller
+func validateResolvedWorkingCopyIndexResponseBody(body *ResolvedWorkingCopyIndexResponseBody, path string) (err error) {
+	if body.Staged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("staged", path))
+	}
+	if body.Unstaged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unstaged", path))
+	}
+	if body.Staged != nil {
+		if err2 := validateFilePatchResponseBody(body.Staged, path+".staged"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Unstaged != nil {
+		if err2 := validateFilePatchResponseBody(body.Unstaged, path+".unstaged"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateFilePatchResponseBody runs the validations defined on FilePatch
+func ValidateFilePatchResponseBody(body *FilePatchResponseBody) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_regular", "non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateFilePatchResponseBody checks FilePatch and reports errors using the
+// path supplied by its caller
+func validateFilePatchResponseBody(body *FilePatchResponseBody, path string) (err error) {
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_regular" || actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".content.value", actual, []any{"non_regular", "non_text", "too_large"}))
 				}
 			}
 		}
