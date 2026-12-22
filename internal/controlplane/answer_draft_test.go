@@ -55,8 +55,8 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 			name:    "another option waits for the guide; an option the draft accepts does not",
 			answers: map[string]string{notice: "Nobody", payout: "  Store credit "},
 			sent: []RequestedAnswer{
-				{QuestionID: payout, Question: payoutQuestion, Answer: "Store credit"},
-				{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody", Implemented: true},
+				{QuestionID: payout, Question: payoutQuestion, Answer: "Store credit", Option: true},
+				{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody", Option: true, Implemented: true},
 			},
 			draft: map[string]string{notice: "Nobody"}, pending: map[string]string{payout: "Store credit"},
 		},
@@ -69,7 +69,7 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 		{
 			name:    "choosing the draft's option again takes the request back",
 			answers: map[string]string{payout: payoutDraft},
-			sent:    []RequestedAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft, Implemented: true}},
+			sent:    []RequestedAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft, Option: true, Implemented: true}},
 			draft:   map[string]string{payout: payoutDraft}, pending: map[string]string{notice: "Only the store manager"},
 		},
 	} {

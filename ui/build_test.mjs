@@ -5898,7 +5898,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     original: React.createElement("p", null, "Request"),
     disabled: false,
     error: null,
-    draft: { choice: "option:Yes", words: "" },
+    draft: { choice: "custom", words: "Yes" },
     activeNote: null,
     sendingNote: false,
     onDraft: () => {},
@@ -6348,7 +6348,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    questionDraft: { choice: "option:Yes", words: "" },
+    questionDraft: { choice: "custom", words: "Yes" },
     unsentAnswer: "",
     onDraftAnswer: noop,
     historyButton: null,
@@ -18474,9 +18474,6 @@ test("answers posted for the Architect quote its words and keep only typed words
     context: { type: "design_note", value: { reference, quotation: question } },
     attachments: [],
   });
-  const chosen = plain(unsentAnswerMessage("holds", { ...draft, choice: "option:" + option, words: "" }));
-  assert.equal(chosen.text, "I chose this option on an earlier proposal.", "an earlier option is not posted as the person's words");
-  assert.deepEqual(chosen.context.value, { reference, quotation: question + "\nChosen option: " + option });
   const unquoted = plain(unsentAnswerMessage("holds", { ...draft, question: undefined }));
   assert.deepEqual([unquoted.text, unquoted.context.value], [draft.words, { reference, quotation: "" }],
     "a draft saved without its question still names its saved proposal and question");

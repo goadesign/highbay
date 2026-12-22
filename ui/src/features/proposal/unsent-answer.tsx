@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { Button, ChannelPostAudience, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { clearProposalAnswer, type ProposalAnswerDraft } from "../../workspace-route";
-import { chosenOption, proposalAnswerWords } from "./proposal-answer-drafts";
 
 // UnsentAnswer lets the reader recover a draft that does not belong in a current editor.
 export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }: {
@@ -17,7 +16,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
   const questionID = useId();
   const [state, setState] = useState<"idle" | "sending" | "failed" | "discarded">("idle");
   if (state === "discarded") return null;
-  const words = proposalAnswerWords(draft);
+  const words = draft.words;
   const discard = () => {
     clearProposalAnswer(draft);
     setState("discarded");
@@ -33,7 +32,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
       <p className="overview-status">{removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal."}</p>
       {draft.question === undefined ? null : <strong id={questionID}>{draft.question}</strong>}
       <UnsentAnswerQuote words={words} describedBy={draft.question === undefined ? undefined : questionID} />
-      <ChannelPostAudience content="this" recipient="the Architect" mentions={chosenOption(draft) === undefined} />
+      <ChannelPostAudience content="this" recipient="the Architect" mentions />
       {state === "failed" ? <p role="alert">Highbay could not send the message. Try again.</p> : null}
       <div className="workspace-actions">
         {draft.revision === currentRevision ? null : <WorkspaceLink variant="quiet"

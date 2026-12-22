@@ -528,18 +528,22 @@ func literalMessageQuote(text string) string {
 // revise_change is refused until it does. Answers the revision already
 // implements follow, so the guide keeps accepting them, which revise_change
 // also requires; when there are no others, the user has taken back an earlier
-// request and no revision is needed. Each question and answer is a literal
-// quote: the Architect wrote the question and its options, so a mention in
-// them must not notify anyone, and the person's typed words already reach
-// the team as the message itself. get_change reports the exact answers.
+// request and no revision is needed. The Architect wrote each question and
+// option, so they are literal quotes and a mention in them notifies nobody.
+// An answer in the person's own words is left out: the person's words travel
+// as the message text, and get_change reports the exact answer, so the post
+// carries them once.
 func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []controlplane.RequestedAnswer) string {
 	var waiting, kept strings.Builder
 	for _, answer := range answers {
-		quote := literalMessageQuote(answer.Question + "\n→ " + answer.Answer)
+		quote, label := literalMessageQuote(answer.Question), ", answered in my own words"
+		if answer.Option {
+			quote, label = literalMessageQuote(answer.Question+"\n→ "+answer.Answer), ""
+		}
 		if answer.Implemented {
 			kept.WriteString("\n\n" + quote)
 		} else {
-			waiting.WriteString("\n\nQuestion `" + answer.QuestionID + "`:\n\n" + quote)
+			waiting.WriteString("\n\nQuestion `" + answer.QuestionID + "`" + label + ":\n\n" + quote)
 		}
 	}
 	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"

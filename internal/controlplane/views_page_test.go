@@ -550,13 +550,13 @@ if (input.fromWork && !input.hasNewDraft) {
   reopened.$('.ui-question-card button[type=submit]').click();
   await control(origin, "wait-held", { key: "POST " + path });
   const key = draftKey(input.revision);
-  const other = { ...JSON.parse(reopened.win.localStorage.getItem(key)), choice: "option:After 15 minutes" };
+  const other = { ...JSON.parse(reopened.win.localStorage.getItem(key)), words: words + " Text me too." };
   reopened.win.localStorage.setItem(key, JSON.stringify(other));
   await control(origin, "release", { key: "POST " + path });
   await until(() => reopened.sent("POST", path).some(request => request.status === 200),
     "submitting the reused answer did not succeed");
   expect(reopened.win.localStorage.getItem(key) === JSON.stringify(other),
-    "submitting cleared a different choice another tab saved with the same words");
+    "submitting cleared a different answer another tab saved");
   const answered = await openPage(origin, { search: current.win.location.search, storage: reopened.win.localStorage });
   await until(() => answered.text("main h1") === "Notify after the package leaves the depot",
     "reopening did not show the answered proposal");

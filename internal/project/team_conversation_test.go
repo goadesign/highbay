@@ -74,9 +74,9 @@ func TestMessageText(t *testing.T) {
 				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q3": "Nobody", "q2": "Manager approves", "q1": "Total charged"}},
 			)},
 			answers: []controlplane.RequestedAnswer{
-				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Total charged"},
-				{Question: "Who approves above the limit?", Answer: "Manager approves", Implemented: true},
-				{QuestionID: "q3", Question: "Who is told?", Answer: "Nobody"},
+				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Total charged", Option: true},
+				{Question: "Who approves above the limit?", Answer: "Manager approves", Option: true, Implemented: true},
+				{QuestionID: "q3", Question: "Who is told?", Answer: "Nobody", Option: true},
 			},
 			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
 				"\n\nQuestion `q1`:\n\n> What does the limit count?  \n> → Total charged" +
@@ -92,17 +92,29 @@ func TestMessageText(t *testing.T) {
 			)},
 			answers: []controlplane.RequestedAnswer{{
 				QuestionID: "q1", Question: "Should we notify @all members when a hold expires?", Answer: "Email @all waitlisted patrons.",
+				Option: true,
 			}},
 			want: "@guide-1 I chose this option.\n\n**Revise the draft to implement my answers** (change `holds`, request revision `rev-4`):" +
 				"\n\nQuestion `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\\.\n\n" +
 				answerInstructions,
 		},
 		{
+			// The person's words are the message text, so the post does not
+			// repeat them; get_change reports the exact answer.
+			name: "an answer in the person's own words",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Count refunds too.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Count refunds too."}},
+			)},
+			answers: []controlplane.RequestedAnswer{{QuestionID: "q1", Question: "What does the limit count?", Answer: "Count refunds too."}},
+			want: "@guide-1 Count refunds too.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`, answered in my own words:\n\n> What does the limit count?\n\n" + answerInstructions,
+		},
+		{
 			name: "answers taken back to what the draft implements",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Keep the plan.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
 				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Total charged"}},
 			)},
-			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Implemented: true}},
+			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Option: true, Implemented: true}},
 			want: "@guide-1 Keep the plan.\n\n**My answers are now what the draft already implements** (change `refunds`, request revision `rev-2`):" +
 				" no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused." +
 				"\n\n> What does the limit count?  \n> → Total charged",
@@ -567,15 +579,20 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 	question := "Should we notify @all members when a hold expires?"
 	for _, test := range []struct {
 		name, text, answer string
+		option             bool
+		// context is the quoted question, with the option the person chose.
+		context string
 		// started lists the design roles the send starts, in order.
 		started []string
 	}{
 		{
-			name: "a chosen option", text: "I chose this option.", answer: "Email @all waitlisted patrons",
+			name: "a chosen option", text: "I chose this option.", answer: "Email @all waitlisted patrons", option: true,
+			context: "Question `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\n\n",
 			started: []string{"guide"},
 		},
 		{
 			name: "the person's own words", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
+			context: "Question `q1`, answered in my own words:\n\n> Should we notify &#64;all members when a hold expires?\n\n",
 			started: []string{"guide", "skeptic"},
 		},
 	} {
@@ -590,15 +607,13 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 				To: "guide", Text: test.text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
 					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": test.answer},
 				}),
-			}, []controlplane.RequestedAnswer{{QuestionID: "q1", Question: question, Answer: test.answer}})
+			}, []controlplane.RequestedAnswer{{QuestionID: "q1", Question: question, Answer: test.answer, Option: test.option}})
 			require.NoError(t, err)
 
 			posts := fakes.chorus.posted()
 			require.Len(t, posts, 1)
 			assert.Equal(t, "#"+record.Team, posts[0].To)
-			quote := "Question `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → " +
-				strings.ReplaceAll(strings.ReplaceAll(test.answer, "@", "&#64;"), ".", "\\.") + "\n\n"
-			assert.Contains(t, posts[0].Text, quote)
+			assert.Contains(t, posts[0].Text, test.context)
 			var mentions []string
 			for _, mention := range message.Mentions {
 				mentions = append(mentions, mention.Role)
@@ -608,13 +623,14 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 				started = append(started, run.Labels[labelRole])
 			}
 			assert.Equal(t, test.started, started)
-			if test.text != test.answer {
+			if test.option {
 				assert.True(t, strings.HasPrefix(posts[0].Text, "@"+guide+" I chose this option.\n\n**Revise the draft"))
 				assert.Equal(t, []string{"guide"}, mentions)
 				assert.Equal(t, genhighbay.NewMessageRecipientOne(genhighbay.MessageRecipientBranchOne(guide)), message.Recipient)
 				return
 			}
 			assert.True(t, strings.HasPrefix(posts[0].Text, "@"+guide+" Ask @"+skeptic+" first.\n\n"))
+			assert.Equal(t, 1, strings.Count(posts[0].Text, "first."), "the post repeats the person's words")
 			assert.ElementsMatch(t, []string{"guide", "skeptic"}, mentions)
 		})
 	}

@@ -119333,21 +119333,12 @@ removed ? unplaced.push({ draft, removed: !0 }) : draft.revision !== revision &&
 return { carried, unplaced };
 }
 function stillAnswers(question, draft) {
-if (question.text !== draft.question || question.earlier !== void 0 || question.agreedObligations !== void 0 || question.answer !== void 0 || question.earlierAnswerReview !== void 0) return !1;
-let choice = chosenOption(draft);
-return choice === void 0 ? !0 : question.decision?.options.some((option) => option.label === choice) ?? question.ambiguity?.options.includes(choice) ?? !1;
-}
-function proposalAnswerWords(draft) {
-return chosenOption(draft) ?? draft.words;
-}
-function chosenOption(draft) {
-return draft.choice.startsWith("option:") ? draft.choice.slice(7) : void 0;
+return question.text === draft.question && question.earlier === void 0 && question.agreedObligations === void 0 && question.answer === void 0 && question.earlierAnswerReview === void 0;
 }
 function unsentAnswerMessage(changeID, draft) {
-let option = chosenOption(draft), quotation = [draft.question, option === void 0 ? void 0 : "Chosen option: " + option].filter((line) => line !== void 0).join("\n");
 return {
 to: "guide",
-text: option === void 0 ? draft.words : "I chose this option on an earlier proposal.",
+text: draft.words,
 context: {
 type: "design_note",
 value: {
@@ -119356,7 +119347,7 @@ kind: "change",
 id: changeID,
 proposal: { revision: draft.revision, saved: !0, decision: draft.decisionKey }
 }),
-quotation
+quotation: draft.question ?? ""
 }
 },
 attachments: []
@@ -119367,10 +119358,7 @@ if (address.kind !== "change") return [];
 let proposal = address.proposal;
 if (proposal?.decision !== void 0) {
 let decisionKey = proposal.decision, key = proposalDecisionStorageKey(draftScope, address.id, proposal.revision, decisionKey), draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-if (chosenOption(draft) !== void 0 || draft.words !== "") {
-let words = proposalAnswerWords(draft);
-return words === "" ? [] : [{ key, decisionKey, question: draft.question, words }];
-}
+if (draft.words !== "") return [{ key, decisionKey, question: draft.question, words: draft.words }];
 }
 let receipt = proposal?.receipt;
 return readProposalRevisionDrafts(
@@ -119378,7 +119366,7 @@ draftScope,
 address.id,
 proposal?.revision,
 receipt?.kind === "update" ? receipt.updateID : void 0
-).map((draft) => ({ key: draft.key, decisionKey: draft.decisionKey, question: draft.question, words: proposalAnswerWords(draft) })).filter((draft) => draft.words !== "");
+).map((draft) => ({ key: draft.key, decisionKey: draft.decisionKey, question: draft.question, words: draft.words })).filter((draft) => draft.words !== "");
 }
 
 var quietEditMS = 600;
@@ -128267,7 +128255,7 @@ var import_jsx_runtime81 = __toESM(require_jsx_runtime());
 function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }) {
 let questionID = (0, import_react55.useId)(), [state, setState] = (0, import_react55.useState)("idle");
 if (state === "discarded") return null;
-let words = proposalAnswerWords(draft), discard = () => {
+let words = draft.words, discard = () => {
 clearProposalAnswer(draft), setState("discarded");
 };
 async function send2() {
@@ -128277,7 +128265,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("section", { className: "p
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { className: "overview-status", children: removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal." }),
 draft.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("strong", { id: questionID, children: draft.question }),
 /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(UnsentAnswerQuote, { words, describedBy: draft.question === void 0 ? void 0 : questionID }),
-/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ChannelPostAudience, { content: "this", recipient: "the Architect", mentions: chosenOption(draft) === void 0 }),
+/* @__PURE__ */ (0, import_jsx_runtime81.jsx)(ChannelPostAudience, { content: "this", recipient: "the Architect", mentions: !0 }),
 state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime81.jsx)("p", { role: "alert", children: "Highbay could not send the message. Try again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("div", { className: "workspace-actions", children: [
 draft.revision === currentRevision ? null : /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(
