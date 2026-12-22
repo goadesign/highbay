@@ -994,6 +994,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectError === null ? undefined : () => agents.askArchitect(`Please check why Highbay could not read this request. ${subjectError}`)} />
+      onAsk={subjectError === null ? undefined : () => agents.askArchitect("Highbay couldn’t read this saved request. Can you check it?")} />
   );
 }

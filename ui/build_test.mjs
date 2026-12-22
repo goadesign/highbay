@@ -7334,6 +7334,16 @@ test("Project channel shortcuts preserve the draft until the person chooses wher
     return { open: () => createAgentsController(host), storage };
   }
 
+  await t.test("help prepares a fresh Architect draft and requests composer focus", () => {
+    const { open } = fixture();
+    const controller = open();
+    const focusBefore = controller.state.focusComposerSeq;
+    controller.askArchitect("Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.channelDraft.recipient.to, "guide");
+    assert.equal(controller.state.channelDraft.words, "Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.focusComposerSeq, focusBefore + 1);
+  });
+
   await t.test("help and quick message preserve the words, routing, and attachment", () => {
     const { open, storage } = fixture();
     const controller = open();
