@@ -56,12 +56,12 @@ type failingFirstNotice struct {
 
 // WakeArchitect records which change's notification failed.
 func (f *failingFirstNotice) WakeArchitect(
-	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+	ctx context.Context, task ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
 ) error {
-	if f.failed.CompareAndSwap(nil, &changeID) {
+	if f.failed.CompareAndSwap(nil, &task.ChangeID) {
 		return errors.New("the team call was interrupted")
 	}
-	return f.teamServiceFixture.WakeArchitect(ctx, changeID, adoption)
+	return f.teamServiceFixture.WakeArchitect(ctx, task, adoption)
 }
 
 // choiceSaveHook runs during as a request's model choices are saved: after
