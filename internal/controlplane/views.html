@@ -2042,7 +2042,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       --dock-place: right;
     }
-    :root:not([data-right-slot=detail]) #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])) {
+    #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden], [data-expanded=true])) {
       --workspace-dock-w: var(--dock-side-width);
     }
     #highbay-workspace-view {
@@ -2078,9 +2078,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .ui-dock[data-state=open]:not([data-expanded=true]) .ui-dock-window > .icon {
       transform: rotate(-90deg);
-    }
-    :root[data-right-slot=detail] .ui-dock[data-state=open]:not([data-expanded=true]) {
-      display: none;
     }
     @starting-style {
       .ui-dock[data-state=open]:not([data-expanded=true]) {
@@ -45229,12 +45226,12 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 }, [open2, mounted, ref]), { mounted: open2 || mounted, state: open2 ? "open" : "closing" };
 }
 
-var import_react6 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", holder = "agents", agentsOpen = !1, details = [], nextDetailID = 1, rightDock, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
+var import_react6 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", holder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, rightDock, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
 function claimAgentsSlot() {
 holder = "agents", publish();
 }
-function reportAgentsOpen(open2) {
-agentsOpen = open2, publish();
+function reportAgentsDocked(docked) {
+agentsDocked = docked, publish();
 }
 function openDetailSlot(title, opener, focus2) {
 let id = nextDetailID++, control = opener?.matches("button, a[href], [role='button']") ? opener : null;
@@ -45265,7 +45262,7 @@ return listeners.add(listener), () => listeners.delete(listener);
 }
 function publish() {
 if (typeof window > "u") return;
-let latest = details.at(-1), next = agentsOpen && latest !== void 0 && dockedAtRight() ? holder : void 0, waiting = next === "agents" ? latest : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
+let latest = details.at(-1), next = agentsDocked && latest !== void 0 && dockedAtRight() ? holder : void 0, waiting = next === "agents" ? latest : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
 if (!(next === shown && sameAside)) {
 if (next !== shown) {
 shown = next;
@@ -45652,12 +45649,22 @@ function boundedDockHeight(pixels, size4) {
 return Math.min(size4.maximum, Math.max(size4.minimum, Math.round(pixels)));
 }
 function Dock(props) {
-let pane = (0, import_react8.useRef)(null), [preferredHeight, setPreferredHeight] = (0, import_react8.useState)(storedDockHeight), { mounted, state } = usePresence2(props.open, pane);
-useStageScroll(props.open && !props.hidden), useIsomorphicLayoutEffect2(() => (reportAgentsOpen(props.open), () => reportAgentsOpen(!1)), [props.open]);
+let pane = (0, import_react8.useRef)(null), [preferredHeight, setPreferredHeight] = (0, import_react8.useState)(storedDockHeight), { mounted, state } = usePresence2(props.open, pane), waiting = useAgentsWaiting(), hidden = props.hidden || waiting, docked = props.open && !props.expanded;
+useStageScroll(props.open && !hidden), useIsomorphicLayoutEffect2(() => (reportAgentsDocked(docked), () => reportAgentsDocked(!1)), [docked]);
 let setHeight = (0, import_react8.useCallback)((height) => {
 setPreferredHeight(height), saveStoredValue(dockHeightKey, height === void 0 ? null : String(height));
 }, []);
-return mounted ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(DockPanel, { ...props, pane, state, preferredHeight, onHeightChange: setHeight }) : null;
+return mounted ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+DockPanel,
+{
+...props,
+hidden,
+pane,
+state,
+preferredHeight,
+onHeightChange: setHeight
+}
+) : null;
 }
 function useStageScroll(docked) {
 let reading = (0, import_react8.useRef)({
@@ -47407,14 +47414,14 @@ pausedBuild,
 showAgents,
 agentsAttention,
 agentsWorking = !1,
-agentsOpen: agentsOpen2,
+agentsOpen,
 onAgents,
 onNavigate,
 onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react14.useRef)(void 0), agentsWaiting2 = useAgentsWaiting(), agentsShown = agentsOpen2 && !agentsWaiting2, crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+let pendingOption = (0, import_react14.useRef)(void 0), agentsWaiting2 = useAgentsWaiting(), agentsShown = agentsOpen && !agentsWaiting2, crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(
@@ -120641,9 +120648,10 @@ return;
 let latestArrival = null;
 for (let [key, sentAtMs] of activeMessages)
 knownMessageKeys.has(key) || (knownMessageKeys.add(key), (latestArrival === null || sentAtMs > latestArrival.sentAtMs || sentAtMs === latestArrival.sentAtMs && key > latestArrival.key) && (latestArrival = { key, sentAtMs }));
-state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey) && (state.arrivalToastKey = null);
-let channelVisible = state.open && state.tab === "channel";
-latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused() && (state.arrivalToastKey = latestArrival.key, state.dismissQuestionError = null);
+state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey) && (state.arrivalToastKey = null), latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused() && (state.arrivalToastKey = latestArrival.key, state.dismissQuestionError = null);
+}
+function channelVisible(waiting) {
+return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
 state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpener = null, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
@@ -120972,6 +120980,7 @@ state,
 openPersonReply,
 resetSession,
 reconcileRoles,
+channelVisible,
 rememberChannelReading,
 hasUnsavedDraft,
 agentDraftWords,
@@ -125708,7 +125717,6 @@ function hasLayoutMetrics(pane) {
 return pane.scrollHeight > 0 || pane.clientHeight > 0;
 }
 function ProjectChannel({
-active,
 conversation,
 team,
 serviceTitles,
@@ -125743,7 +125751,7 @@ onWords,
 onFiles,
 onSend
 }) {
-let mentionListID = (0, import_react48.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => item.sender_role !== "service" || personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === !0) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react48.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react48.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react48.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react48.useState)(
+let active = (0, import_react48.useContext)(DockTabActive), mentionListID = (0, import_react48.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => item.sender_role !== "service" || personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === !0) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react48.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react48.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react48.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react48.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
 ), [fileError, setFileError] = (0, import_react48.useState)(null), [caret, setCaret] = (0, import_react48.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react48.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react48.useState)(), [highlightedID, setHighlightedID] = (0, import_react48.useState)(null), picker = (0, import_react48.useRef)(null), composer = (0, import_react48.useRef)(null), mentionList = (0, import_react48.useRef)(null), focusedSeq = (0, import_react48.useRef)(0), focusedMsgSeq = (0, import_react48.useRef)(0), sendSeq = (0, import_react48.useRef)(0), followSeqRef = (0, import_react48.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react48.useRef)(null), remembered = (0, import_react48.useRef)(readingPosition), earlierHeight = (0, import_react48.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react48.useEffect)(() => {
@@ -125943,6 +125951,7 @@ ref: scroller,
 tabIndex: 0,
 "aria-label": "Channel messages",
 onScroll: (event) => {
+if (!active) return;
 let pane = event.currentTarget, offscreen = isPaneScrolledUp(pane), atLatest = !offscreen;
 remembered.current.scrollTop = pane.scrollTop, remembered.current.following = atLatest, remembered.current.hasOffscreenLatest = offscreen, setFollowing(atLatest), setHasOffscreenLatest(offscreen), atLatest ? setSeenID(latest) : firstVisibleID === null && setFirstVisibleID(allMessages[start]?.id ?? null);
 },
@@ -126806,7 +126815,7 @@ finding_service_code: "Finding each service\u2019s code",
 finishing: "Finishing the check"
 };
 function WorkspaceActivity(props) {
-let restoreActivity = (0, import_react53.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react53.useRef)(void 0), keyboard = useStageKeyboard(), [openedResult, setOpenedResult] = (0, import_react53.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react53.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react53.useState)({ address: "" });
+let restoreActivity = (0, import_react53.useRef)(storedValue(activityPreferenceKey) === "open"), offeredRepair = (0, import_react53.useRef)(void 0), keyboard = useStageKeyboard(), waitingForSlot = useAgentsWaiting(), [openedResult, setOpenedResult] = (0, import_react53.useState)(() => storedValue(openedResultKey)), handoffDot = (0, import_react53.useRef)(null), [questionVisit, setQuestionVisit] = (0, import_react53.useState)({ address: "" });
 (0, import_react53.useEffect)(() => {
 function onStorage(event) {
 (event.key === openedResultKey || event.key === null) && setOpenedResult(storedValue(openedResultKey));
@@ -126989,7 +126998,7 @@ subjectID: id,
 title,
 emphasize: index2 === emphasizedIndex,
 role: item.role.composer === void 0 || index2 === composingIndex ? item.role : { ...item.role, composer: void 0 }
-})), activityActive = expanded && !keyboard && tab === "activity" && !terminalSelected, messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team), replies = drafts.map(({ key, draft, parent }) => ({
+})), activityActive = expanded && !keyboard && !waitingForSlot && tab === "activity" && !terminalSelected, messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team), replies = drafts.map(({ key, draft, parent }) => ({
 key,
 view: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
 UnsentActivityReply,
@@ -127591,7 +127600,7 @@ companion,
 onNavigate,
 onRender
 }) {
-let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agentsState.open && agentsState.tab === "channel", waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
+let { team } = workspace, roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles), agentsState = agents.state, companionState = companion.state, designNote = companionState.designNote, changeUpdates = card?.design_updates, latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision, addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document" ? address.proposal : void 0, addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : void 0, openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id ? companionState.openDesignUpdates : null, selectedUpdate = openedUpdates?.updateID ?? addressedUpdate, deliveryTracker = agents.deliveryTracker(team, roleAttention), quickStage = stageKeyFor(stage), backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : void 0, channelVisible = agents.channelVisible(useAgentsWaiting()), waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [teamMessageRefKey(request.value.message)] : [])), personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) => request.type === "person_question" && request.value.message !== void 0 ? [[teamMessageRefKey(request.value.message), {
 questionID: request.value.question_id,
 askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey)
 }]] : [])), quickReply = agentsState.quickMessageOpen ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey) : void 0, arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null ? workspace.waiting.find(
@@ -127965,7 +127974,6 @@ onNavigate,
 channel: /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 ProjectChannel,
 {
-active: channelVisible,
 conversation: agentsState.conversation,
 team,
 serviceTitles,
