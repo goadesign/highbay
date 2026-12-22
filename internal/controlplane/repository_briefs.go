@@ -97,9 +97,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 	if !created {
 		return brief, current, nil
 	}
-	if pickup {
-		c.startAcceptedBrief(ctx, brief.Delivery)
-	}
+	c.startAcceptedBrief(ctx, brief, pickup)
 	accepted, readinessErr := c.inspectedWorkspaceAdoption(insp, target, false)
 	return brief, func() (*genhighbay.WorkspaceAdoption, error) { return accepted, readinessErr }, nil
 }
@@ -152,7 +150,7 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 		if delivery.Migration != nil && !briefNeedsMigration(brief) {
 			c.work.start(checkWork, func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
 		} else {
-			c.startAcceptedBrief(ctx, brief.Delivery)
+			c.startAcceptedBrief(ctx, brief, true)
 		}
 	}
 	c.workspaceMu.RUnlock()
@@ -245,7 +243,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		if err != nil {
 			return briefRecord{}, false, err
 		}
-		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, nil) != "start" {
+		if c.briefNextAction(brief, adoption, nil) != "start" {
 			if adoption.NextAction == "fix_tests" {
 				return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("fix the baseline tests before starting this saved request"))
 			}
@@ -393,11 +391,14 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 }
 
 // briefNextAction derives the owner's next button from the same conditions
-// used when starting or retrying a saved request.
+// used when starting or retrying a saved request. Retry sends exactly one
+// notice Highbay could not confirm: the first notice of a request the
+// Architect does not hold yet, which can be retried while checks still run,
+// or the follow-up that its checks passed.
 func (c *ControlPlane) briefNextAction(
-	delivery *genhighbay.BriefDelivery, read bool, adoption *genhighbay.WorkspaceAdoption,
-	migration *genhighbay.RepositoryMigration,
+	brief briefRecord, adoption *genhighbay.WorkspaceAdoption, migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
+	delivery, held := brief.Delivery, brief.architectHasRequest()
 	if migration != nil && migration.State == migrationOriginalFolderRequired {
 		return "none"
 	}
@@ -426,7 +427,7 @@ func (c *ControlPlane) briefNextAction(
 		return "none"
 	}
 	if adoption == nil || adoption.NextAction == "write_request" {
-		if !read && (delivery == nil || delivery.State == "retry") {
+		if !held && (delivery == nil || delivery.State == "retry") {
 			return "retry"
 		}
 		return "none"
@@ -443,7 +444,11 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if !read && delivery.State == "retry" && adoption.NextAction == "send_request" {
+	ready := adoption.NextAction == "send_request"
+	if !held && delivery.State == "retry" && (ready || briefChecksInProgress(adoption, delivery) != nil) {
+		return "retry"
+	}
+	if ready && delivery.Resume == "retry" {
 		return "retry"
 	}
 	return "none"
@@ -570,17 +575,26 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 			}
 			continue
 		}
-		switch brief.Delivery.State {
-		case "queued":
-			if brief.Delivery.Migration != nil {
-				released = append(released, brief)
-			} else if target := brief.Delivery.DesignTarget; target == nil || c.matchesStartupAdoption(*target) {
-				queued[brief.Delivery.Commit] = struct{}{}
-			}
-		case "sending":
-			brief.Delivery.State = "retry"
+		// An interrupted notice may already have reached the Architect, so
+		// only the owner's retry sends it again.
+		interrupted := false
+		if brief.Delivery.State == "sending" {
+			brief.Delivery.State, interrupted = "retry", true
+		}
+		if brief.Delivery.Resume == "sending" {
+			brief.Delivery.Resume, interrupted = "retry", true
+		}
+		if interrupted {
 			if err := c.cards.replaceBriefManifest(brief); err != nil {
 				otel.Handle(err)
+			}
+		}
+		switch {
+		case brief.Delivery.State == "queued" && brief.Delivery.Migration != nil:
+			released = append(released, brief)
+		case repositoryBriefQueuedFor(brief, brief.Delivery.Commit):
+			if target := brief.Delivery.DesignTarget; target == nil || c.matchesStartupAdoption(*target) {
+				queued[brief.Delivery.Commit] = struct{}{}
 			}
 		}
 	}
@@ -808,9 +822,13 @@ func (c *ControlPlane) stepQueuedBriefs(
 }
 
 // repositoryBriefQueuedFor identifies an accepted request that still needs
-// work on this commit and has not claimed an Architect notification.
+// work on this commit: its first notice is unclaimed, or the Architect
+// received it while checks ran and those checks still owe a result or a
+// notice. Either one authorizes the request's checks to continue.
 func repositoryBriefQueuedFor(brief briefRecord, commit genhighbay.RepositoryCommit) bool {
-	return brief.Delivery != nil && brief.Delivery.Commit == commit && brief.Delivery.State == "queued"
+	delivery := brief.Delivery
+	return delivery != nil && delivery.Commit == commit &&
+		(delivery.State == "queued" || delivery.Resume == "checking" || delivery.Resume == "owed")
 }
 
 // belongsToTarget reports whether a request's saved design or migration
@@ -823,10 +841,12 @@ func (c *ControlPlane) belongsToTarget(brief briefRecord, target adoptionTarget)
 }
 
 // releaseForNotices frees the slot the step kept and lists, in the same
-// card-lock hold, the requests queued on commit for the inspected checkout.
-// A request saved before this hold is listed even when its own pickup ran
-// while the slot was held; one saved after it sees the slot free. The caller
-// makes each team call after the hold.
+// card-lock hold, the requests on commit for the inspected checkout that wait
+// for an Architect notice: a first notice, or a follow-up owed once checks
+// pass. A request saved or told to wait before this hold is listed even when
+// its own pickup ran while the slot was held; one saved or told after it sees
+// the slot change and reads readiness again (see current). The caller makes
+// each team call after the hold.
 func (c *ControlPlane) releaseForNotices(
 	held *checkHandoff, commit genhighbay.RepositoryCommit, target adoptionTarget,
 ) ([]briefRecord, error) {
@@ -848,59 +868,52 @@ func (c *ControlPlane) releaseForNotices(
 
 // deliverRepositoryBrief persists the exclusive right to post before calling
 // the team. A failed or uncertain post becomes eligible for explicit retry.
+// One message carries every notice the claim took; a follow-up alone uses its
+// own task, so an Architect launched for the first notice cannot absorb it.
 func (c *ControlPlane) deliverRepositoryBrief(
 	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
 	adoption *genhighbay.WorkspaceAdoption, explicit bool,
 ) error {
-	claimed, err := c.claimRepositoryBrief(changeID, commit, explicit)
-	if err != nil || !claimed {
+	claim, err := c.claimRepositoryBrief(changeID, commit, explicit)
+	if err != nil || claim == (briefNotice{}) {
 		return err
 	}
-	wakeErr := c.notifyArchitect(ctx, changeID, adoption)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	brief, found, err := c.cards.loadBrief(changeID)
-	if err != nil {
-		return errors.Join(wakeErr, err)
+	task := ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}
+	if !claim.first {
+		task.Kind = ArchitectBriefReady
 	}
-	if !found {
-		return errors.Join(wakeErr, errors.New("saved brief disappeared during Architect notification"))
-	}
-	brief.Delivery.State = "sent"
-	if wakeErr != nil {
-		brief.Delivery.State = "retry"
-	}
-	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return errors.Join(wakeErr, err)
-	}
-	return wakeErr
+	wakeErr := c.notifyArchitect(ctx, task, adoption)
+	return errors.Join(wakeErr, c.finishBriefNotice(changeID, commit, claim, wakeErr))
 }
 
-// claimRepositoryBrief admits one sender for a queued request or explicit retry.
+// claimRepositoryBrief admits one sender for the notices a request is owed on
+// this commit, or for an explicit retry; see claimBriefNotice.
 func (c *ControlPlane) claimRepositoryBrief(
 	changeID string, commit genhighbay.RepositoryCommit, explicit bool,
-) (bool, error) {
+) (briefNotice, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
-		return false, err
+		return briefNotice{}, err
 	}
 	if !found || brief.Owner != c.team.Owner || brief.Delivery == nil {
-		return false, genhighbay.MakeNotFound(errors.New("there is no saved repository brief for this change"))
+		return briefNotice{}, genhighbay.MakeNotFound(errors.New("there is no saved repository brief for this change"))
 	}
 	if briefNeedsMigration(brief) {
-		return false, migrationHoldsFeature()
+		return briefNotice{}, migrationHoldsFeature()
 	}
-	if brief.Delivery.Commit != commit ||
-		(brief.Delivery.State != "queued" && !(explicit && brief.Delivery.State == "retry")) {
-		return false, nil
+	if brief.Delivery.Commit != commit {
+		return briefNotice{}, nil
 	}
-	brief.Delivery.State = "sending"
+	claim, changed := brief.claimBriefNotice(explicit)
+	if !changed {
+		return claim, nil
+	}
 	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return false, err
+		return briefNotice{}, err
 	}
-	return true, nil
+	return claim, nil
 }
 
 // queuedRepositoryDelivery preserves omission for repositories with an entry point.

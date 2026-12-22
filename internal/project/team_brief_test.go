@@ -75,7 +75,7 @@ func TestArchitectFirstAssignedTurn(t *testing.T) {
 	const listChanges = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{}}}`
 	assert.Contains(t, frame(listChanges, launch), `"structuredContent"`, "an unrelated tool call preceded the brief")
 
-	require.NoError(t, server.WakeArchitect(ctx, "change-1", nil))
+	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}, nil))
 	finishTurn(1, "done")
 	finishTurn(2, "blocked")
 	assert.False(t, warning(), "an old completion or a permission pause should not ask for restart")
@@ -200,7 +200,7 @@ func TestWakeArchitect(t *testing.T) {
 				observeChorus(t, server, fakes)
 			}
 
-			require.NoError(t, server.WakeArchitect(userContext(server.state), "change-1", nil))
+			require.NoError(t, server.WakeArchitect(userContext(server.state), controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}, nil))
 			require.Len(t, fakes.core.runs, test.starts)
 			posts := fakes.chorus.posted()
 			if !test.attached && !test.running {
@@ -226,7 +226,7 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 	ctx := userContext(server.state)
 	task := controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}
 	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) { return task, nil })
-	require.NoError(t, server.WakeArchitect(ctx, task.ChangeID, nil))
+	require.NoError(t, server.WakeArchitect(ctx, task, nil))
 	record, _ := server.currentTeam()
 	guide := teamRole{Role: "guide", Handle: teamName("guide", record.ID)}
 
@@ -248,7 +248,7 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 	assert.Empty(t, fakes.chorus.posted(), "replacement recovers the saved request without another notice")
 
 	// An initial wake delayed behind Start must recognize the same request.
-	require.NoError(t, server.WakeArchitect(ctx, task.ChangeID, nil))
+	require.NoError(t, server.WakeArchitect(ctx, task, nil))
 	assert.Empty(t, fakes.chorus.posted(), "the replacement already carries this exact brief")
 
 	task = controlplane.ArchitectTask{}

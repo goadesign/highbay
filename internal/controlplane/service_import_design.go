@@ -24,13 +24,23 @@ func (saved savedAdoption) needsDesignCheck() bool {
 		saved.BaselineTarget.Class.IsGoa() && saved.ImportScan == needsDesignInventory
 }
 
-// startAcceptedBrief schedules the work whose scope and retry decision are saved.
-func (c *ControlPlane) startAcceptedBrief(ctx context.Context, delivery *briefDelivery) {
-	commit := delivery.Commit
-	if target := delivery.DesignTarget; target != nil {
+// startAcceptedBrief schedules the work whose scope and retry decision are
+// saved for a request the owner just started. pickup reports that the request
+// still needs the first-use step; otherwise its first check already started
+// in the acceptance hold. Either way, while Highbay's own checks then run,
+// the Architect is told about the request; see deliverEarly.
+func (c *ControlPlane) startAcceptedBrief(ctx context.Context, brief briefRecord, pickup bool) {
+	commit := brief.Delivery.Commit
+	if target := brief.Delivery.DesignTarget; target != nil {
 		commit = target.Commit
 	}
-	c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), commit, "") })
+	ctx = context.WithoutCancel(ctx)
+	c.work.start(checkWork, func() {
+		if pickup {
+			c.advanceRepositoryBriefs(ctx, commit, "")
+		}
+		c.deliverEarly(ctx, brief.ChangeID)
+	})
 }
 
 // acceptDesignCheckRetry clears the exact operation's failure while the caller

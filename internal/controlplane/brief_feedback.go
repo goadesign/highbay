@@ -254,16 +254,11 @@ func (brief briefRecord) correctionNextAction() *genhighbay.BriefNextActionOutco
 	return nil
 }
 
-// recordedOutcomes returns the next correction or setup step for the exact saved direction.
+// recordedOutcomes returns the Architect's next step for the exact saved
+// direction from the derivation get_brief uses. Saved outcomes mean it is
+// never record_outcomes.
 func (brief briefRecord) recordedOutcomes(adoption *genhighbay.WorkspaceAdoption) *genhighbay.RecordBriefOutcomesResult {
-	next := brief.correctionNextAction()
-	if next == nil && adoption != nil {
-		var scope *genhighbay.RepositoryScope
-		if brief.Delivery != nil {
-			scope = brief.Delivery.briefRepositoryScope.result()
-		}
-		next = briefSetupAction(adoption, scope)
-	}
+	next := brief.architectNextAction(adoption)
 	if next == nil {
 		next = &genhighbay.BriefNextActionOutcome{
 			Actor: "architect", Action: genhighbay.NewBriefNextActionReadyToDraft(&genhighbay.ReadyToDraft{}),

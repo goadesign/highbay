@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -18,6 +19,9 @@ type (
 		ChangeID       string
 		UpdateID       string
 		StartingCommit genhighbay.RepositoryCommit
+		// CorrectionID names the saved correction an ArchitectBriefCorrection
+		// task addresses; a newer correction is a new task.
+		CorrectionID string
 	}
 	// ArchitectTaskKind names the owner operation the Architect can start.
 	ArchitectTaskKind string
@@ -26,17 +30,23 @@ type (
 const (
 	// ArchitectBrief is a saved request with no recorded Architect read.
 	ArchitectBrief ArchitectTaskKind = "brief"
+	// ArchitectBriefCorrection is the person's saved correction to a brief's
+	// scope or outcomes that the Architect can address now.
+	ArchitectBriefCorrection ArchitectTaskKind = "brief-correction"
+	// ArchitectBriefReady tells an Architect that was told to wait that the
+	// request's checks passed and design can continue.
+	ArchitectBriefReady ArchitectTaskKind = "brief-ready"
 	// ArchitectDesignUpdate is the next eligible update on a saved change.
 	ArchitectDesignUpdate ArchitectTaskKind = "design-update"
 	// ArchitectMigration opens the separate migration for an authorized feature.
 	ArchitectMigration ArchitectTaskKind = "migration"
 )
 
-// NextArchitectTask chooses the oldest unopened brief, then the oldest
-// eligible Design update, then an unstarted repository migration that can
-// start on the current checkout. Its zero
-// result means there is no task. The card lock is the only lock taken here
-// because the project calls this while serializing terminal startup.
+// NextArchitectTask chooses saved brief work first (see architectBriefTask),
+// then the oldest eligible Design update, then an unstarted repository
+// migration that can start on the current checkout. Its zero result means
+// there is no task. The card lock is the only lock taken here because the
+// project calls this while serializing terminal startup.
 func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -51,43 +61,21 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if err != nil {
 		return ArchitectTask{}, err
 	}
-	var oldest briefRecord
-	var migration briefRecord
 	readAdoption := sync.OnceValues(func() (*genhighbay.WorkspaceAdoption, error) {
 		return c.architectTaskAdoption(ctx, cards)
 	})
-	for _, brief := range briefs.pending {
-		if briefNeedsMigration(brief) {
-			saved := brief.Delivery.Migration
-			if migration.ChangeID == "" && saved != nil && saved.Notice != "queued" {
-				migration = brief
-			}
-			continue
-		}
-		if brief.ArchitectReadAt != nil || brief.Outcomes != nil {
-			continue
-		}
-		if brief.Delivery != nil {
-			// The initial wake reads this while delivery is claimed, before it can be marked sent.
-			switch brief.Delivery.State {
-			case "sending", "sent", "retry":
-			default:
-				continue
-			}
-		}
-		adoption, err := readAdoption()
-		if err != nil {
-			return ArchitectTask{}, err
-		}
-		if requireBriefAdoption(brief, adoption) != nil {
-			continue
-		}
-		if oldest.ChangeID == "" || brief.SubmittedAt.Before(oldest.SubmittedAt) {
-			oldest = brief
-		}
+	if task, err := architectBriefTask(briefs.pending, readAdoption); err != nil || task.Kind != "" {
+		return task, err
 	}
-	if oldest.ChangeID != "" {
-		return ArchitectTask{Kind: ArchitectBrief, ChangeID: oldest.ChangeID}, nil
+	var migration briefRecord
+	for _, brief := range briefs.pending {
+		if !briefNeedsMigration(brief) {
+			continue
+		}
+		saved := brief.Delivery.Migration
+		if migration.ChangeID == "" && saved != nil && saved.Notice != "queued" {
+			migration = brief
+		}
 	}
 	var task ArchitectTask
 	var oldestUpdate time.Time
@@ -145,6 +133,64 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		Kind: ArchitectMigration, ChangeID: migration.ChangeID,
 		StartingCommit: migration.Delivery.Migration.Target.Commit,
 	}, nil
+}
+
+// architectBriefTask chooses the Architect's next saved brief work, oldest
+// request first within each kind: a correction it can address, then the
+// follow-up owed to a request whose checks passed, then a delivered request
+// it does not hold yet and can act on. Each kind is a separate task, so a
+// terminal started for one cannot absorb another. The caller holds the card
+// lock.
+func architectBriefTask(
+	pending []briefRecord, readAdoption func() (*genhighbay.WorkspaceAdoption, error),
+) (ArchitectTask, error) {
+	var correction, ready, first ArchitectTask
+	var correctionAt, readyAt, firstAt time.Time
+	older := func(task ArchitectTask, at time.Time, brief briefRecord) bool {
+		return task.Kind == "" || brief.SubmittedAt.Before(at)
+	}
+	for _, brief := range pending {
+		if briefNeedsMigration(brief) {
+			continue
+		}
+		if id := brief.firstActionableCorrectionID(); id != "" {
+			if older(correction, correctionAt, brief) {
+				correction = ArchitectTask{Kind: ArchitectBriefCorrection, ChangeID: brief.ChangeID, CorrectionID: id}
+				correctionAt = brief.SubmittedAt
+			}
+			continue
+		}
+		owed := brief.Delivery != nil && brief.Delivery.Resume == "owed"
+		if !owed && brief.architectHasRequest() {
+			continue
+		}
+		if !owed && brief.Delivery != nil && !slices.Contains([]string{"sending", "sent", "retry"}, brief.Delivery.State) {
+			// The initial wake reads this while delivery is claimed, before it can be marked sent.
+			continue
+		}
+		adoption, err := readAdoption()
+		if err != nil {
+			return ArchitectTask{}, err
+		}
+		next := brief.architectNextAction(adoption)
+		switch {
+		case owed:
+			if next != nil && next.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign &&
+				older(ready, readyAt, brief) {
+				ready, readyAt = ArchitectTask{Kind: ArchitectBriefReady, ChangeID: brief.ChangeID}, brief.SubmittedAt
+			}
+		case next == nil || next.Actor == "architect":
+			if older(first, firstAt, brief) {
+				first, firstAt = ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, brief.SubmittedAt
+			}
+		}
+	}
+	for _, task := range []ArchitectTask{correction, ready, first} {
+		if task.Kind != "" {
+			return task, nil
+		}
+	}
+	return ArchitectTask{}, nil
 }
 
 // architectTaskAdoption reads the repository requirements for opening a brief.

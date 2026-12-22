@@ -32,6 +32,14 @@ type (
 	// ObserveWorkspace supplies repository facts for the bound physical root.
 	ObserveWorkspace func(context.Context, string) (WorkspaceObservation, error)
 
+	// adoptionReading is one first-use readiness reading together with the
+	// operation ID that held the first-use check slot when it was taken. The
+	// adoption is nil once the workspace has an established design.
+	adoptionReading struct {
+		adoption *genhighbay.WorkspaceAdoption
+		slot     string
+	}
+
 	// adoptionTarget is the immutable module a baseline check applies to.
 	adoptionTarget struct {
 		Directory string                      `json:"directory"`
@@ -271,17 +279,27 @@ func (c *ControlPlane) requirePendingAdoption() error {
 func (c *ControlPlane) readWorkspaceAdoption(
 	ctx context.Context, baselineDetails bool,
 ) (*genhighbay.WorkspaceAdoption, error) {
+	reading, err := c.readAdoption(ctx, baselineDetails)
+	return reading.adoption, err
+}
+
+// readAdoption returns first-use readiness with the check slot it was derived
+// from. A caller that acts on it under the card lock compares that slot with
+// the current one (see current) instead of trusting a reading taken before
+// a check finished or started.
+func (c *ControlPlane) readAdoption(ctx context.Context, baselineDetails bool) (adoptionReading, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	established, err := c.workspaceHasDesign()
+	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil || established {
-		return nil, err
+		return adoptionReading{slot: active}, err
 	}
 	insp, target, err := c.inspectAdoption(ctx)
 	if err != nil {
-		return nil, err
+		return adoptionReading{}, err
 	}
 	return c.inspectedWorkspaceAdoption(insp, target, baselineDetails)
 }
@@ -295,14 +313,14 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 	insp repoclass.Inspection, target adoptionTarget, baselineDetails bool,
 ) (*genhighbay.WorkspaceAdoption, error) {
 	if insp.Class == "" {
-		return nil, nil
+		return adoptionReading{slot: active}, nil
 	}
 	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
-	active := c.activeAdoptionBaseline
+	active = c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {
-		return nil, err
+		return adoptionReading{}, err
 	}
 	state := c.adoptionForDesign(insp, target, saved, active)
 	if !baselineDetails {
@@ -314,7 +332,18 @@ func (c *ControlPlane) inspectedWorkspaceAdoption(
 			}
 		}
 	}
-	return state, nil
+	return adoptionReading{adoption: state, slot: active}, nil
+}
+
+// current reports whether the first-use check slot is unchanged since the
+// reading. Every running check holds the slot. A finished check frees it in
+// the card-lock hold that saves its result, or keeps it for the step after it,
+// which frees it in the hold where it lists the requests it notifies. So a
+// request updated while its reading is still current is always seen by the
+// step after the check that reading showed running. The caller holds the
+// card lock.
+func (c *ControlPlane) current(reading adoptionReading) bool {
+	return c.activeAdoptionBaseline == reading.slot
 }
 
 // adoptionForDesign projects the current commit's saved dependency and import
