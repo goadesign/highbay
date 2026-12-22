@@ -139,17 +139,24 @@ func TestRepositoryBriefAdmitsItsBaselineFromOneInspection(t *testing.T) {
 		}
 	}
 	// counted inspects the checkout like the server and counts each reading.
-	// after runs once that reading is taken, before the server uses it.
+	// after runs once that reading is taken, before the server uses it, with
+	// the context the reading was made in.
 	counted := func(
-		inspections *atomic.Int32, after func(int32),
+		inspections *atomic.Int32, after func(context.Context, int32),
 	) func(context.Context, string) (WorkspaceObservation, error) {
 		return func(ctx context.Context, dir string) (WorkspaceObservation, error) {
 			view, err := ObserveLocalWorkspace(ctx, dir)
 			if n := inspections.Add(1); after != nil {
-				after(n)
+				after(ctx, n)
 			}
 			return view, err
 		}
+	}
+	// serverStep reports a reading the server made for its own step, outside
+	// any request the person sent: the step after a finished check.
+	serverStep := func(ctx context.Context) bool {
+		_, person := PrincipalFromContext(ctx)
+		return !person
 	}
 	team := testTeamBinding()
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
@@ -223,17 +230,19 @@ var _ = Service("shop", func() {})
 		before := inspections.Load()
 		saved, err := cp.StartRepositoryBrief(user, request(commit))
 		require.NoError(t, err)
-		assert.EqualValues(t, 1, inspections.Load()-before, "the submit admits its baseline from its own reading")
+		assert.EqualValues(t, 1, inspections.Load()-before,
+			"the submit admits its baseline and answers from the same reading")
 		assert.EqualValues(t, "none", saved.Action, "the response offers no step while its baseline runs")
 		adoption, err := cp.readWorkspaceAdoption(user, false)
 		require.NoError(t, err)
 		assert.EqualValues(t, "wait_for_baseline", adoption.NextAction)
 		release()
 		cp.work.wait(checkWork)
+		served := inspections.Load() - before
 		require.NotNil(t, baseline(t, cp))
 		assert.Equal(t, "passed", baseline(t, cp).State)
 		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
-		assert.EqualValues(t, 3, inspections.Load()-before,
+		assert.EqualValues(t, 3, served,
 			"the submit, the read above and the step after the pass each read the checkout once")
 	})
 
@@ -256,10 +265,11 @@ var _ = Service("shop", func() {})
 			CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 		})
 		cp.work.wait(checkWork)
+		served := inspections.Load()
 		require.NotNil(t, baseline(t, cp))
 		assert.Equal(t, "passed", baseline(t, cp).State)
 		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
-		assert.EqualValues(t, 2, inspections.Load(),
+		assert.EqualValues(t, 2, served,
 			"after a restart only the step that starts the baseline and the step after it passes read the checkout")
 	})
 
@@ -290,7 +300,7 @@ var _ = Service("shop", func() {})
 		var inspections atomic.Int32
 		var moveErr error
 		// The person commits right after the restart's step reads the checkout.
-		moveAfterStep := func(n int32) {
+		moveAfterStep := func(_ context.Context, n int32) {
 			if n != 1 {
 				return
 			}
@@ -314,11 +324,18 @@ var _ = Service("shop", func() {})
 		repo, commit := goaRepo(t)
 		var inspections atomic.Int32
 		following, resume := make(chan struct{}), make(chan struct{})
-		// The follow-up step after the dependency pass is the second reading.
-		holdFollowUp := func(n int32) {
-			if n == 2 {
-				close(following)
-				<-resume
+		// The step after the dependency pass is the server's first reading of
+		// its own. Holding it is bounded, so a reading that reaches this point
+		// unexpectedly fails the waits below instead of hanging the test.
+		var held atomic.Bool
+		holdFollowUp := func(ctx context.Context, _ int32) {
+			if !serverStep(ctx) || !held.CompareAndSwap(false, true) {
+				return
+			}
+			close(following)
+			select {
+			case <-resume:
+			case <-time.After(time.Minute):
 			}
 		}
 		cp := newControlPlane(t, Options{
@@ -350,11 +367,12 @@ var _ = Service("shop", func() {})
 	t.Run("a follow-up that cannot read the checkout keeps the dependency result and offers the baseline", func(t *testing.T) {
 		startFakeGoTests(t, passing, 0)
 		repo, commit := goaRepo(t)
-		var inspections atomic.Int32
+		// The step after the dependency pass is the server's first reading of its own.
+		var failed atomic.Bool
 		cp := newControlPlane(t, Options{
 			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team,
 			ObserveWorkspace: func(ctx context.Context, dir string) (WorkspaceObservation, error) {
-				if inspections.Add(1) == 2 {
+				if serverStep(ctx) && failed.CompareAndSwap(false, true) {
 					return WorkspaceObservation{}, errors.New("the checkout could not be read")
 				}
 				return ObserveLocalWorkspace(ctx, dir)
@@ -383,7 +401,25 @@ var _ = Service("shop", func() {})
 		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State, "the owner's test resumes the request")
 	})
 
-	t.Run("a repeated submission answers without reading the checkout", func(t *testing.T) {
+	t.Run("a repeated submission is accepted while the checkout cannot be read", func(t *testing.T) {
+		repo, commit := newRepo(t)
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		})
+		first, err := cp.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		cp.work.wait(checkWork)
+		require.NoError(t, os.Rename(repo, repo+"-moved"))
+		replay, err := cp.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err, "the saved request answers even though the checkout is gone")
+		assert.Equal(t, first, replay)
+		changed := request(commit)
+		changed.Brief = "Add a liveness endpoint."
+		_, err = cp.StartRepositoryBrief(user, changed)
+		assertRefusalSays(t, err, "conflict", "this submission key already saved different input")
+	})
+
+	t.Run("a repeated submission answers with the readiness at the time of the replay", func(t *testing.T) {
 		repo, commit := newRepo(t)
 		var inspections atomic.Int32
 		cp := newControlPlane(t, Options{
@@ -392,16 +428,14 @@ var _ = Service("shop", func() {})
 		first, err := cp.StartRepositoryBrief(user, request(commit))
 		require.NoError(t, err)
 		cp.work.wait(checkWork)
-		require.NoError(t, os.Rename(repo, repo+"-moved"))
-		inspections.Store(0)
+		require.EqualValues(t, "none", first.Action, "a server without a check runner only saves the request")
+		adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Move on")
+		before := inspections.Load()
 		replay, err := cp.StartRepositoryBrief(user, request(commit))
-		require.NoError(t, err, "the saved request answers even though the checkout is gone")
-		assert.Equal(t, first, replay)
-		changed := request(commit)
-		changed.Brief = "Add a liveness endpoint."
-		_, err = cp.StartRepositoryBrief(user, changed)
-		assertRefusalSays(t, err, "conflict", "this submission key already saved different input")
-		assert.Zero(t, inspections.Load(), "neither the replay nor the refused resubmission reads the checkout")
+		require.NoError(t, err)
+		assert.Equal(t, first.ChangeID, replay.ChangeID)
+		assert.EqualValues(t, "start", replay.Action, "the replay offers to start the request on the new commit")
+		assert.EqualValues(t, 1, inspections.Load()-before, "the replay reads the checkout once, for its reply")
 	})
 
 	t.Run("a restart reads only HEAD when requests wait on other commits", func(t *testing.T) {

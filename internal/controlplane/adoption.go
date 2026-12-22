@@ -283,6 +283,17 @@ func (c *ControlPlane) readWorkspaceAdoption(
 	if err != nil {
 		return nil, err
 	}
+	return c.inspectedWorkspaceAdoption(insp, target, baselineDetails)
+}
+
+// inspectedWorkspaceAdoption returns first-use readiness for an inspection the
+// caller already holds, with the saved checks and the running baseline as
+// they are now. readWorkspaceAdoption reads the checkout for it; a new
+// repository request's reply uses the inspection that admitted it. The caller
+// holds the workspace read lock across the inspection and this call.
+func (c *ControlPlane) inspectedWorkspaceAdoption(
+	insp repoclass.Inspection, target adoptionTarget, baselineDetails bool,
+) (*genhighbay.WorkspaceAdoption, error) {
 	if insp.Class == "" {
 		return nil, nil
 	}

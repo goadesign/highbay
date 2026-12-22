@@ -475,9 +475,22 @@ func (c *ControlPlane) notifyArchitect(
 	return nil
 }
 
-// submittedBriefResponse keeps the accepted request readable even if current
-// workspace readiness cannot be observed. A proposal closes the brief's actions.
+// submittedBriefResponse answers with the action the workspace allows now,
+// reading the checkout for it: a replayed submission, a saved request's
+// start, or a later read of the request can come long after it was accepted.
 func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRecord) *genhighbay.SubmittedBrief {
+	return c.briefResponse(ctx, brief, func() (*genhighbay.WorkspaceAdoption, error) {
+		return c.readWorkspaceAdoption(ctx, false)
+	})
+}
+
+// briefResponse keeps the accepted request readable even if workspace
+// readiness cannot be observed. readiness yields the readiness its action
+// reflects, and runs only when that action depends on it. A proposal closes
+// the brief's actions.
+func (c *ControlPlane) briefResponse(
+	ctx context.Context, brief briefRecord, readiness func() (*genhighbay.WorkspaceAdoption, error),
+) *genhighbay.SubmittedBrief {
 	action := genhighbay.BriefAction("none")
 	c.mu.RLock()
 	_, proposed, err := c.cards.load(brief.ChangeID)
@@ -491,7 +504,7 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
 		}
 		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
-			adoption, err = c.readWorkspaceAdoption(ctx, false)
+			adoption, err = readiness()
 		}
 		if err == nil {
 			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, migration)
