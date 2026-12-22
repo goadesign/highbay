@@ -2154,7 +2154,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     }, tab.sessionId);
   }
   if ((await until(tab, `(${field})?.value === ''`)).timed_out) throw new Error("The draft did not clear");
-  await evaluate(tab, `(${designAgentsButton}).focus(), (${designAgentsButton}).click(), true`);
+  await evaluate(tab, `(${designAgentsButton}).focus(), true`);
+  await pressEnter(tab);
   const designAgentsMenu = `document.querySelector('[role=dialog][aria-label="Design agents"]')`;
   if ((await until(tab, `(${designAgentsMenu})?.querySelector('.model-picker') != null`)).timed_out ||
       catalogReads().filter(({ status }) => status === 200).length !== 1) {
