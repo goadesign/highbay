@@ -944,7 +944,7 @@ export interface RepositoryDocumentCatalog {
 }
 
 export interface RepositoryFinding {
-  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "missing_goa_project_design" | "missing_goa_service_design" | "custom_protoc_cmd" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete" | "dependency_resolution";
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "missing_goa_project_design" | "missing_goa_service_design" | "custom_protoc_cmd" | "unmarked_gen_files" | "non_highbay_eval_dir" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete" | "dependency_resolution";
   detail: string;
   files: ({ "type": "none"; "value": NoRepositoryFindingFiles } | { "type": "listed"; "value": RepositoryFindingFileSummary });
   severity: "blocker" | "warning" | "info";
@@ -9443,7 +9443,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "custom_protoc_cmd",
           "unmarked_gen_files",
           "non_highbay_eval_dir",
-          "unadopted_go_services",
           "missing_golden_path_assets",
           "existing_git_head_on_new",
           "unreadable_go_mod",

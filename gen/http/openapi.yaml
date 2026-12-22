@@ -10786,7 +10786,7 @@ definitions:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -10800,7 +10800,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -10814,7 +10814,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -11657,7 +11657,7 @@ definitions:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -11671,7 +11671,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -11685,7 +11685,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51138,7 +51138,7 @@ definitions:
             code:
                 type: string
                 description: Stable name of the observed condition.
-                example: scan_incomplete
+                example: local_replace
                 enum:
                     - no_git_head
                     - uncommitted_changes
@@ -51152,7 +51152,6 @@ definitions:
                     - custom_protoc_cmd
                     - unmarked_gen_files
                     - non_highbay_eval_dir
-                    - unadopted_go_services
                     - missing_golden_path_assets
                     - existing_git_head_on_new
                     - unreadable_go_mod
@@ -51214,7 +51213,7 @@ definitions:
                 example: Labore sed voluptatum et.
         description: A finding from inspection of the selected repository.
         example:
-            code: scan_incomplete
+            code: local_replace
             detail: Dolores dolorem nesciunt dicta.
             files:
                 type: listed
@@ -51454,7 +51453,7 @@ definitions:
                     $ref: '#/definitions/RepositoryFinding'
                 description: Observed findings that affect the next step, in inspection order.
                 example:
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51468,7 +51467,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51482,7 +51481,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51535,7 +51534,7 @@ definitions:
                       resolved_version: o
             dirty: true
             findings:
-                - code: scan_incomplete
+                - code: local_replace
                   detail: Dolores dolorem nesciunt dicta.
                   files:
                     type: listed
@@ -51549,7 +51548,7 @@ definitions:
                         total: 1130493473495954790
                   severity: info
                   title: Labore sed voluptatum et.
-                - code: scan_incomplete
+                - code: local_replace
                   detail: Dolores dolorem nesciunt dicta.
                   files:
                     type: listed
@@ -51563,7 +51562,7 @@ definitions:
                         total: 1130493473495954790
                   severity: info
                   title: Labore sed voluptatum et.
-                - code: scan_incomplete
+                - code: local_replace
                   detail: Dolores dolorem nesciunt dicta.
                   files:
                     type: listed
@@ -75385,7 +75384,7 @@ definitions:
                           resolved_version: o
                 dirty: true
                 findings:
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -75399,7 +75398,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -75413,7 +75412,7 @@ definitions:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -76376,7 +76375,7 @@ definitions:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -76390,7 +76389,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -76404,7 +76403,7 @@ definitions:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed

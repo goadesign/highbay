@@ -688,7 +688,7 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		assert.False(t, insp.HasFinding(FindingMissingGoldenPathAssets))
 	})
 
-	t.Run("polyglot golden path preserves non-go services and reports missing assets", func(t *testing.T) {
+	t.Run("polyglot golden path keeps its class and reports missing assets", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFiles(t, dir, map[string]string{
 			"go.mod":                           "module example.com/platform\n\ngo 1.24\n",
@@ -708,8 +708,6 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, ClassGoaGoldenPath, insp.Class)
 		assert.Equal(t, []string{"api"}, insp.Goa.ServiceDesignKeys)
-		assert.Equal(t, []string{"executor"}, insp.Backend.NonGoServices)
-		assert.Equal(t, []string{"legacyworker"}, insp.Backend.UnadoptedGoServices)
 		assert.Equal(t, []string{"ui"}, insp.Backend.NonGoSiblings)
 		assert.Empty(t, insp.NonGoEcosystems)
 		assert.True(t, insp.HasFinding(FindingMissingGoldenPathAssets))
@@ -722,9 +720,6 @@ func TestInspectGoaGoldenPath(t *testing.T) {
 		for _, finding := range insp.Findings {
 			assert.NotEqual(t, "custom_service_wiring", string(finding.Code))
 		}
-		unadopted, ok := insp.FindingByCode(FindingUnadoptedGoServices)
-		require.True(t, ok)
-		assert.Equal(t, SeverityWarning, unadopted.Severity)
 	})
 
 	t.Run("large generated gen files stay complete in committed and working trees", func(t *testing.T) {
