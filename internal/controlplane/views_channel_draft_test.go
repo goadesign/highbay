@@ -142,10 +142,17 @@ expect(request.body.attachments[0]?.name === attachment, "the sent draft lost it
 await chooseSkepticReply(page);
 await until(() => page.text(".channel-draft-feedback").includes("Next reply to “How should failed receipts be retried?” by direct message to Skeptic"),
   "the composer did not show the next reply");
+await new Promise(resolve => page.win.requestAnimationFrame(resolve));
+const focusedNext = page.doc.activeElement === composer(page);
 expect(composer(page).readOnly && sendButton().disabled && page.text(recipient).trim() === "To: Tester",
   "selecting the next reply changed the draft while the send was pending");
+const agentsToggle = page.$("#highbay-agents-toggle");
+agentsToggle.focus();
 await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");
+await new Promise(resolve => page.win.requestAnimationFrame(resolve));
+expect(focusedNext, "choosing the next reply did not focus the composer");
+expect(page.doc.activeElement === agentsToggle, "opening the queued reply moved focus back after the send");
 expect(composer(page).value === "", "changing the reply during a send kept the sent text");
 expect(!page.$(".workspace-channel .brief-files"), "changing the reply during a send kept the sent attachment");
 expect(page.text(recipient).trim() === "To: Skeptic", "sending cleared the recipient of the next reply");
@@ -155,4 +162,64 @@ expect((await openChannel(page)).value === "" && page.text(recipient).trim() ===
   "reopening changed the next reply or brought back the sent text");
 page.close();
 `)
+}
+
+// TestViewsPageKeepsComposerFocusWhenSending exercises both Send buttons.
+// The sender can write again after success or move focus during the request.
+func TestViewsPageKeepsComposerFocusWhenSending(t *testing.T) {
+	t.Parallel()
+	for _, editor := range []string{"Project channel", "Quick Message"} {
+		t.Run(editor, func(t *testing.T) {
+			t.Parallel()
+			earlier := fixtureTeamMessage("Earlier project note.")
+			earlier.ID = "earlier-note"
+			team := &teamServiceFixture{
+				snapshot: genhighbay.TeamSnapshot{
+					ChorusStatus:   "connected",
+					RecentMessages: []*genhighbay.TeamMessage{earlier},
+					Roles: []*genhighbay.TeamRoleState{
+						{Role: "guide", Handle: "guide-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+					},
+				},
+				conversation: genhighbay.TeamConversation{Messages: []*genhighbay.TeamMessage{earlier}},
+			}
+			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+			ps := startPageServer(t, cp)
+			runPageScript(t, ps, map[string]any{"quick": editor == "Quick Message"}, `
+const page = await openPage(origin, { link: input.link });
+const agents = await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear");
+if (input.quick) {
+  page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
+} else {
+  agents.click();
+  const channel = await until(() => page.$$("#highbay-agents [role=tab]").find(
+    tab => tab.textContent.trim() === "Project channel"), "Project channel did not appear");
+  channel.focus();
+}
+const form = input.quick ? ".quick-message-form" : ".workspace-channel-compose";
+const composer = await until(() => page.$(form + " textarea"), "the composer did not appear");
+const send = () => page.$(form + ' button[type="submit"]');
+const delivery = { key: "POST /team/messages" };
+for (const [text, moveFocus] of [["First message", false], ["Next message", true]]) {
+  page.type(composer, text);
+  const button = await until(() => !send()?.disabled && send(), "Send did not become available");
+  await control(origin, "hold", delivery);
+  button.focus();
+  button.click();
+  await control(origin, "wait-held", delivery);
+  expect(composer.readOnly && send().disabled, "a second send was available while the request was held");
+  if (moveFocus) agents.focus();
+  await control(origin, "release", delivery);
+  await until(() => !composer.readOnly && composer.value === "", "the accepted draft did not clear");
+  await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+  expect(page.doc.activeElement === (moveFocus ? agents : composer), moveFocus
+    ? "the send result took focus from the person who moved away"
+    : "the send button left focus outside the editor");
+}
+expect(page.sent("POST", "/team/messages").map(({ body }) => body.text).join("|") === "First message|Next message",
+  "Send did not submit each draft once");
+page.close();
+`)
+		})
+	}
 }

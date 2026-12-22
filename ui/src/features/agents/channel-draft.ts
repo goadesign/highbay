@@ -65,12 +65,16 @@ export function createChannelDraft(scope: string) {
 
   // selectReply either opens an empty composer, offers to move an existing
   // draft, or remembers a destination while a submitted draft is immutable.
+  // When the composer should take focus directly, return true at selection.
   function selectReply(reply: ChannelReply) {
     state.channelReplyChoice = null;
     state.channelDraftNotice = null;
-    if (state.sendingMessage) state.channelReplyChoice = { kind: "next", reply };
-    else if (sameRoute(state.channelDraft, reply)) return true;
-    else if (occupied()) state.channelReplyChoice = { kind: "move", reply, focusPending: true };
+    if (state.sendingMessage) {
+      state.channelReplyChoice = { kind: "next", reply };
+      return true;
+    }
+    if (sameRoute(state.channelDraft, reply)) return true;
+    if (occupied()) state.channelReplyChoice = { kind: "move", reply, focusPending: true };
     else if (anotherTabHasDraft()) state.channelDraftNotice = "other_tab";
     else {
       write({ ...emptyDraft, recipient: reply.recipient, replyTo: reply.replyTo });
@@ -124,15 +128,14 @@ export function createChannelDraft(scope: string) {
     const choice = state.channelReplyChoice;
     state.sendingMessage = false;
     clearChoice();
-    if (!posted) return false;
+    if (!posted) return;
     state.channelFiles = [];
     if (choice?.kind === "next") {
       const { recipient, replyTo } = choice.reply;
       write({ ...emptyDraft, recipient, replyTo });
-      return true;
+    } else {
+      write(emptyDraft);
     }
-    write(emptyDraft);
-    return false;
   }
 
   function occupied() {

@@ -700,7 +700,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     } catch {
       state.channelError = "A selected file could not be read. Remove it and attach it again.";
     } finally {
-      if (channel.finishSend(wasPosted) && state.open && state.tab === "channel") state.focusComposerSeq++;
+      channel.finishSend(wasPosted);
       host.render();
       if (wasPosted) void host.refresh();
     }

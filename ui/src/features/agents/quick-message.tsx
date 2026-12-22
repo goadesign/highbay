@@ -184,6 +184,12 @@ function focusDeliveryComposer(editor: HTMLTextAreaElement | null) {
   if (editor?.isConnected && editor.closest("[hidden], [inert]") === null) editor.focus({ preventScroll: true });
 }
 
+// focusEditorFromSend moves keyboard focus before Send becomes disabled.
+// A tap need not open the keyboard, and the response leaves newer focus alone.
+export function focusEditorFromSend(form: HTMLFormElement, editor: HTMLTextAreaElement | null) {
+  if (form.querySelector('button[type="submit"]:focus-visible') !== null) editor?.focus({ preventScroll: true });
+}
+
 export interface QuickMessagePopoverProps {
   open: boolean;
   stage: "project" | "discover" | "design" | "build" | "validate";
@@ -282,7 +288,6 @@ export function QuickMessagePopover({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const wasBusyRef = useRef(busy);
   const builders = roles.filter((role) => role.role === "builder");
   const tester = roles.find((role) => role.role === "test_writer");
   const suggestions = contextualQuickPrompts(stage, working.size > 0);
@@ -302,14 +307,6 @@ export function QuickMessagePopover({
       document.removeEventListener("keydown", onEscape);
     };
   }, [open]);
-
-  useEffect(() => {
-    const finishedSend = wasBusyRef.current && !busy;
-    wasBusyRef.current = busy;
-    if (open && finishedSend) {
-      window.requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [busy, open]);
 
   if (!open) return null;
 
@@ -399,7 +396,9 @@ export function QuickMessagePopover({
         className="quick-message-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSend) onSend();
+          if (!canSend) return;
+          focusEditorFromSend(event.currentTarget, inputRef.current);
+          onSend();
         }}
       >
         {reply === undefined ? null : (

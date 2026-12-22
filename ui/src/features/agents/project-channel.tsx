@@ -17,7 +17,9 @@ import {
 import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 import type { ChannelDraftNotice, ChannelReplyChoice } from "./channel-draft";
-import { ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, type DeliveryStartAction } from "./quick-message";
+import {
+  ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, focusEditorFromSend, type DeliveryStartAction,
+} from "./quick-message";
 
 interface MentionCandidate {
   key: string;
@@ -424,8 +426,9 @@ export function ProjectChannel({
     }
   }
 
-  function submitMessage() {
+  function submitMessage(form?: HTMLFormElement) {
     if (!canSend) return;
+    if (form !== undefined) focusEditorFromSend(form, composer.current);
     sendSeq.current++;
     setHighlightedID(null);
     jumpToLatest(false);
@@ -638,7 +641,10 @@ export function ProjectChannel({
           inChannel
         />
       )}
-      <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); submitMessage(); }}>
+      <form className="workspace-channel-compose" onSubmit={(event) => {
+        event.preventDefault();
+        submitMessage(event.currentTarget);
+      }}>
         {draftNotice ? <p className="channel-draft-feedback" role="status">{draftNotices[draftNotice]}</p> : null}
         {replyTo === undefined ? null : (
           <ChannelReplyDraft message={parentMessage} onRead={showReplyTarget} serviceTitles={serviceTitles}
