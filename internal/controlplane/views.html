@@ -12256,10 +12256,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .baseline-test-failures p {
     margin: 0;
-  }
-  .baseline-test-failures p {
     color: var(--muted);
     font-size: 13px;
+  }
+  .baseline-test-failures > button[data-exhausted]:not(:focus) {
+    display: none;
   }
   .baseline-test-failure-list {
     display: grid;
@@ -12277,7 +12278,36 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 0;
     list-style: none;
   }
-  .baseline-test-failure-list ul li {
+  .baseline-failure-group[data-grouped] {
+    border-block-end: 1px solid var(--border);
+  }
+  .baseline-failure-group[data-grouped] > ul {
+    border-inline-start: 1px solid var(--border);
+    margin-inline-start: var(--s2);
+    padding-inline-start: var(--s3);
+  }
+  .baseline-failure-group > button {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    inline-size: 100%;
+    padding-block: var(--s2);
+    font-size: 13px;
+  }
+  .baseline-failure-group > button code {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+  }
+  .baseline-failure-group > button small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .baseline-failure-group > button[aria-expanded=true] svg {
+    transform: rotate(90deg);
+  }
+  .baseline-failure-row {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -12296,7 +12326,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-block-size: 44px;
     overflow-wrap: anywhere;
   }
-  .baseline-test-failure-list li > button:only-child {
+  .baseline-failure-row > button:only-child {
     display: flex;
     justify-content: space-between;
     inline-size: 100%;
@@ -12304,14 +12334,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding-block: var(--s2);
     color: var(--text);
   }
-  .baseline-test-failure-list li > button:only-child code {
+  .baseline-failure-row > button:only-child code {
     background: transparent;
     padding: 0;
   }
-  .baseline-test-failure-list li > button:only-child svg {
+  .baseline-failure-row code > span {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .baseline-failure-row > button:only-child svg,
+  .baseline-failure-group > button > svg {
     flex: none;
   }
-  .baseline-test-failure-list li[data-returned] {
+  .baseline-failure-row[data-returned] {
     background: var(--accent-soft);
     box-shadow: inset 3px 0 var(--accent);
     border-radius: var(--r-sm);
@@ -12322,6 +12357,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s3);
     justify-items: start;
     min-inline-size: 0;
+  }
+  .baseline-source h3 {
+    overflow-wrap: anywhere;
   }
   .baseline-source-file {
     display: grid;
@@ -121040,11 +121078,13 @@ var import_react35 = __toESM(require_react());
 
 var import_react31 = __toESM(require_react());
 var import_jsx_runtime53 = __toESM(require_jsx_runtime());
-function BaselineTestFailures({ evidence, disabled, returned, onLoad, onRead, onSource }) {
-let { page, loading, error: error62 } = evidence, packages = /* @__PURE__ */ new Map();
-for (let failure2 of page?.failures ?? []) {
-let rows = packages.get(failure2.package);
-rows === void 0 ? packages.set(failure2.package, [failure2]) : rows.push(failure2);
+function BaselineTestFailures({ evidence, onLoad, viewport, ...actions }) {
+let { page, loading, error: error62 } = evidence, load = (0, import_react31.useRef)(null), hasContinuation = page?.next_cursor !== void 0 || error62 !== null, failures = page?.failures ?? [], packages = /* @__PURE__ */ new Map();
+for (let [index2, failure2] of failures.entries()) {
+let roots = packages.get(failure2.package);
+roots === void 0 && (roots = /* @__PURE__ */ new Map(), packages.set(failure2.package, roots));
+let [root] = failure2.test.split("/", 1), rows = roots.get(root);
+rows === void 0 ? roots.set(root, [{ failure: failure2, index: index2 }]) : rows.push({ failure: failure2, index: index2 });
 }
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("section", { className: "baseline-test-failures", "aria-label": "Reported test failures", children: [
 loading && page === null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { role: "status", children: "Loading failed tests\u2026" }) : null,
@@ -121052,22 +121092,112 @@ error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { r
 page?.capture === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { children: "A list of failed tests is unavailable." }) : null,
 page?.capture === "partial" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { children: "The failed-test list is incomplete." }) : null,
 page?.capture === "complete" && page.failures.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { children: "Go did not identify an individual failed test." }) : null,
-packages.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { className: "baseline-test-failure-list", children: Array.from(packages, ([pkg, failures]) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+BaselineFailureRows,
+{
+count: failures.length,
+viewport,
+load,
+hasContinuation,
+children: Array.from(packages, ([pkg, roots], packageIndex) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("h4", { children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: pkg }) }),
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { children: failures.map((failure2) => {
-let cursor = failure2.output_cursor;
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { children: Array.from(roots, ([root, rows], rootIndex) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+BaselineFailureGroup,
+{
+root,
+rows,
+...actions,
+first: packageIndex === 0 && rootIndex === 0
+},
+root
+)) })
+] }, pkg))
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+Button,
+{
+ref: load,
+variant: "secondary",
+disabled: actions.disabled,
+"data-exhausted": !hasContinuation || void 0,
+"aria-disabled": loading || !hasContinuation || void 0,
+onClick: loading || !hasContinuation ? void 0 : onLoad,
+children: loading ? "Loading\u2026" : hasContinuation ? error62 === null ? "Load more failed tests" : "Try again" : "All available failures loaded"
+}
+)
+] });
+}
+var BaselineFailureRows = class extends import_react31.default.Component {
+constructor() {
+super(...arguments);
+__publicField(this, "list", import_react31.default.createRef());
+}
+// Measure the current control immediately before React updates the list.
+getSnapshotBeforeUpdate(previous) {
+let viewport = this.props.viewport.current;
+if (previous.count >= this.props.count || viewport === null) return null;
+let control = viewport.ownerDocument.activeElement;
+return control !== null && control === this.props.load.current && !this.props.hasContinuation ? { kind: "continuation", index: previous.count } : !(control instanceof HTMLElement) || !this.list.current?.contains(control) ? null : { kind: "row", control, top: control.getBoundingClientRect().top - viewport.getBoundingClientRect().top };
+}
+// Keep a reader on the same row, or hand off focus before the exhausted action hides.
+componentDidUpdate(_previous, _state, position) {
+let viewport = this.props.viewport.current;
+if (!position || viewport === null) return;
+let active = viewport.ownerDocument.activeElement;
+if (position.kind === "continuation") {
+if (active !== this.props.load.current) return;
+let row = this.list.current?.querySelector('[data-failure-index="'.concat(position.index, '"]'));
+if (!row) return;
+(row.closest("ul[hidden]") === null ? row.querySelector("button") : row.closest(".baseline-failure-group")?.querySelector(":scope > button"))?.focus();
+return;
+}
+if (active !== position.control) return;
+let top = position.control.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+viewport.scrollTop += top - position.top;
+}
+render() {
+return this.props.count === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { className: "baseline-test-failure-list", ref: this.list, children: this.props.children });
+}
+};
+function BaselineFailureGroup({ root, rows, first, disabled, returned, onRead, onSource }) {
+let subtests = rows.filter(({ failure: failure2 }) => failure2.test !== root).length, grouped = subtests > 1, [open2, setOpen] = (0, import_react31.useState)(first || !grouped), listID = (0, import_react31.useId)();
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("li", { className: "baseline-failure-group", "data-grouped": grouped || void 0, children: [
+grouped ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+LinkButton,
+{
+variant: "quiet",
+"aria-expanded": open2,
+"aria-controls": listID,
+onClick: () => setOpen(!open2),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Icon, { name: "chevron" }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: root }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("small", { children: [
+subtests,
+" subtests loaded"
+] })
+] })
+]
+}
+) : null,
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { id: listID, hidden: grouped && !open2, children: rows.map(({ failure: failure2, index: index2 }) => {
+let cursor = failure2.output_cursor, { package: pkg, test } = failure2, name = grouped && test !== root ? test.slice(root.length + 1) : test, identifier = /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: name, root: grouped || name === root ? void 0 : root });
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 "li",
 {
-"data-returned": returned?.package === pkg && returned.test === failure2.test ? !0 : void 0,
+className: "baseline-failure-row",
+"data-failure-index": index2,
+"data-returned": returned?.package === pkg && returned.test === test ? !0 : void 0,
 children: cursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: failure2.test }),
+identifier,
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 LinkButton,
 {
 variant: "text",
 disabled,
-"aria-label": "View source for ".concat(failure2.test, " in ").concat(pkg),
+"aria-label": "View source for ".concat(test, " in ").concat(pkg),
 onClick: (event) => onSource(failure2, event.currentTarget),
 children: "View source"
 }
@@ -121075,30 +121205,34 @@ children: "View source"
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 LinkButton,
 {
-variant: "text",
+variant: "quiet",
 disabled,
-"aria-label": "Read output for ".concat(failure2.test, " in ").concat(pkg),
+"aria-label": "Read output for ".concat(test, " in ").concat(pkg),
 onClick: (event) => onRead(failure2, cursor, event.currentTarget),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: failure2.test }),
+identifier,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Icon, { name: "chevron" })
 ]
 }
 )
 },
-failure2.test
+test
 );
 }) })
-] }, pkg)) }),
-page?.next_cursor === void 0 && error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "secondary", disabled: disabled || loading, onClick: onLoad, children: loading ? "Loading\u2026" : error62 === null ? "Load more failed tests" : "Try again" })
 ] });
 }
-function CodeIdentifier({ value }) {
-return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: value.split(/([/_])/).map((part, index2) => part === "/" || part === "_" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_react31.default.Fragment, { children: [
+function CodeIdentifier({ value, root }) {
+return root === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: identifierParts(value) }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("code", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("strong", { children: identifierParts(root) }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: identifierParts(value.slice(root.length)) })
+] });
+}
+function identifierParts(value) {
+return value.split(/([/_])/).map((part, index2) => part === "/" || part === "_" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_react31.default.Fragment, { children: [
 part,
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("wbr", {})
-] }, index2) : part) });
+] }, index2) : part);
 }
 
 var import_react32 = __toESM(require_react());
@@ -121139,13 +121273,13 @@ both: "Failure and test declaration"
 };
 function BaselineTestSourceView({ source, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "baseline-source", children: [
-/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("code", { children: source.test }) }),
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(CodeIdentifier, { value: source.test }) }),
 source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { role: "status", children: "Loading source from the starting commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { className: "workspace-error", role: "alert", children: source.message }),
 /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "secondary", onClick: onRetry, children: "Try again" })
 ] }) : null,
-source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { children: "The saved check has no source locations to display. You can still view its output." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(BaselineSourceFile, { file: file2 }, file2.path))
+source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { children: "The saved check has no source locations to display." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(BaselineSourceFile, { file: file2 }, file2.path))
 ] });
 }
 function BaselineSourceFile({ file: file2 }) {
@@ -122070,6 +122204,7 @@ index2 === void 0 || details2 !== void 0 && index2.page?.capture === "unavailabl
 BaselineTestFailures,
 {
 evidence: index2,
+viewport: body,
 disabled,
 returned,
 onLoad: onLoadFailures,
