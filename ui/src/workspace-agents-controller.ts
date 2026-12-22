@@ -6,7 +6,7 @@ import { encodeAttachments } from "./domain/attachments";
 import {
   messageDeliveryStatus, replyRecipientForMessage,
   teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
-  type ChannelRecipientTarget, type MessageDeliveryTracker,
+  type ChannelRecipientTarget, type MessageDeliveryTracker, type QuestionDismissal,
 } from "./domain/conversation";
 import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
@@ -86,8 +86,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     activityFocusHandle: null as string | null,
     selectedAgentActivity: undefined as AgentActivitySelection | undefined,
     arrivalToastKey: null as string | null,
-    dismissingQuestionIDs: new Set<string>(),
-    dismissQuestionError: null as string | null,
+    questionDismissals: new Map<string, QuestionDismissal>(),
     // Message keys of every person question Needs you has shown this
     // session, so Project channel keeps their service posts visible after
     // the question settles.
@@ -156,14 +155,19 @@ export function createAgentsController(host: AgentsControllerHost) {
     }
 
     const activeMessages = new Map<string, number>();
+    // A settled question has no action to retry. Forget its failure or pending
+    // request before any response to the old action can come back.
+    const settledDismissals = new Set(state.questionDismissals.keys());
     for (const { request } of waiting) {
       if (request.type === "person_question") {
         const message = request.value.message;
         const key = teamMessageRefKey(message);
         activeMessages.set(key, message.sent_at_ms);
         state.personQuestionMessageKeys.add(key);
+        settledDismissals.delete(request.value.question_id);
       }
     }
+    for (const id of settledDismissals) state.questionDismissals.delete(id);
     if (!hasInitializedWaiting) {
       for (const key of activeMessages.keys()) knownMessageKeys.add(key);
       hasInitializedWaiting = true;
@@ -184,7 +188,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     }
     if (latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused()) {
       state.arrivalToastKey = latestArrival.key;
-      state.dismissQuestionError = null;
     }
   }
 
@@ -210,8 +213,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.focusTerminalHandle = null;
     state.terminalRevisions.clear();
     state.arrivalToastKey = null;
-    state.dismissingQuestionIDs = new Set<string>();
-    state.dismissQuestionError = null;
+    state.questionDismissals.clear();
     state.personQuestionMessageKeys = new Set<string>();
     hasInitializedWaiting = false;
     knownMessageKeys.clear();
@@ -286,7 +288,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.needsYouOpen = open;
     if (open) {
       state.arrivalToastKey = null;
-      state.dismissQuestionError = null;
       void host.refresh();
     }
     host.render();
@@ -299,28 +300,24 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function dismissQuestion(questionID: string, messageKey?: string): Promise<boolean> {
-    if (state.dismissingQuestionIDs.has(questionID) || !host.canAct()) return false;
-    const next = new Set(state.dismissingQuestionIDs);
-    next.add(questionID);
-    state.dismissingQuestionIDs = next;
-    state.dismissQuestionError = null;
+    if (state.questionDismissals.get(questionID)?.state === "pending" || !host.canAct()) return false;
+    const attempt: QuestionDismissal = { state: "pending" };
+    state.questionDismissals.set(questionID, attempt);
     host.render();
     try {
       const result = await host.request("dismiss_person_question", { question_id: questionID });
-      if (result.ok || result.status === 409) {
+      const settled = result.ok || result.status === 409;
+      if (state.questionDismissals.get(questionID) !== attempt) return settled;
+      if (settled) {
         if (messageKey !== undefined && state.arrivalToastKey === messageKey) state.arrivalToastKey = null;
         state.readConversationVersion = undefined;
         await host.refresh();
         return true;
       }
-      state.dismissQuestionError = result.message;
+      state.questionDismissals.set(questionID, { state: "failed", message: result.message });
       return false;
     } finally {
-      if (state.dismissingQuestionIDs.has(questionID)) {
-        const remaining = new Set(state.dismissingQuestionIDs);
-        remaining.delete(questionID);
-        state.dismissingQuestionIDs = remaining;
-      }
+      if (state.questionDismissals.get(questionID) === attempt) state.questionDismissals.delete(questionID);
       host.render();
     }
   }
@@ -422,7 +419,6 @@ export function createAgentsController(host: AgentsControllerHost) {
   function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
-    state.dismissQuestionError = null;
     openAgentActivity({ role: question, subject: questionActivitySubject(question) });
     openPersonReply(team, question);
   }

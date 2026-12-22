@@ -3545,7 +3545,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 12.5px;
   }
   .needs-you-tray-error {
-    margin: 10px 14px 0;
+    margin: 0;
     font-size: 13px;
   }
   .needs-you-tray-unreadable {
@@ -94289,8 +94289,7 @@ disabled = !1,
 showChannelLink = !0,
 serviceTitles,
 singleServiceKey,
-dismissingQuestionIDs,
-dismissQuestionError = null,
+questionDismissals,
 onNavigate,
 onOpenAgent,
 onFocusAgent,
@@ -94369,7 +94368,6 @@ children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Icon, { name: "close" })
 )
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "needs-you-tray-body", children: [
-dismissQuestionError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { className: "workspace-error needs-you-tray-error", role: "alert", children: dismissQuestionError }),
 reviewCount === 0 && unreadable.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "needs-you-tray-empty", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("strong", { children: "All caught up" }),
 disconnected ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { children: "Reconnect to check for new requests." }) : null
@@ -94390,7 +94388,7 @@ count3 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span",
 ] }) }) }, itemKey);
 }
 if (request.type === "person_question") {
-let question = request.value, name = formatSenderName(question.role, question.service_key, serviceTitles, singleServiceKey), subject = describeActivitySubject(questionActivitySubject(question), changes).title, ref = question.message, loaded = ref === void 0 ? void 0 : messages.find((item2) => teamMessageRefMatches(item2, ref)), when = ref !== void 0 ? formatRelativeTime(ref.sent_at_ms) : "", dismissing = dismissingQuestionIDs?.has(question.question_id) === !0;
+let question = request.value, name = formatSenderName(question.role, question.service_key, serviceTitles, singleServiceKey), subject = describeActivitySubject(questionActivitySubject(question), changes).title, ref = question.message, loaded = ref === void 0 ? void 0 : messages.find((item2) => teamMessageRefMatches(item2, ref)), when = ref !== void 0 ? formatRelativeTime(ref.sent_at_ms) : "", dismissal = questionDismissals?.get(question.question_id), dismissing = dismissal?.state === "pending";
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("li", { className: "needs-you-tray-item", "data-kind": "person_question", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "needs-you-tray-meta", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(RoleAvatar, { role: question.role }),
@@ -94431,7 +94429,8 @@ onClick: () => onDismissQuestion(question.question_id),
 children: dismissing ? "Dismissing\u2026" : "Dismiss"
 }
 )
-] })
+] }),
+dismissal?.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { className: "workspace-error needs-you-tray-error", role: "alert", children: dismissal.message }) : null
 ] }, itemKey);
 }
 if (request.type === "agent") {
@@ -94541,8 +94540,7 @@ request,
 message,
 extraCount,
 disabled = !1,
-dismissing = !1,
-dismissError = null,
+dismissal,
 autoHideMs = ARRIVAL_TOAST_DURATION_MS,
 serviceTitles,
 singleServiceKey,
@@ -94557,7 +94555,7 @@ let requestKey = open2 && request?.message !== void 0 ? teamMessageRefKey(reques
 (0, import_react29.useEffect)(() => {
 open2 || (setHovered(!1), setFocused(!1));
 }, [open2]);
-let paused = hovered || focused || dismissing || dismissError !== null;
+let paused = hovered || focused || dismissal !== void 0;
 if ((0, import_react29.useEffect)(() => {
 if (!open2 || requestKey === null || paused || autoHideMs <= 0) return;
 let timer = window.setTimeout(() => {
@@ -94607,7 +94605,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Icon, { name: "close" })
 )
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { className: "arrival-toast-body", children: renderProseWithMentions(request.question, message?.mentions ?? [], serviceTitles, singleServiceKey) }),
-dismissError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { className: "workspace-error arrival-toast-error", role: "alert", children: dismissError }),
+dismissal?.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { className: "workspace-error arrival-toast-error", children: dismissal.message }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "arrival-toast-foot", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "arrival-toast-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { variant: "primary", disabled, onClick: () => onReply(request), children: "Reply" }),
@@ -94615,10 +94613,10 @@ dismissError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p"
 Button,
 {
 variant: "ghost",
-"aria-label": "Dismiss from Needs you",
-disabled: disabled || dismissing,
+"aria-label": "Remove from Needs you",
+disabled: disabled || dismissal?.state === "pending",
 onClick: () => onDismiss(request.question_id),
-children: dismissing ? "Dismissing\u2026" : "Dismiss"
+children: dismissal?.state === "pending" ? "Removing\u2026" : "Remove from Needs you"
 }
 )
 ] }),
@@ -121663,8 +121661,7 @@ needsYouOpen: !1,
 activityFocusHandle: null,
 selectedAgentActivity: void 0,
 arrivalToastKey: null,
-dismissingQuestionIDs: /* @__PURE__ */ new Set(),
-dismissQuestionError: null,
+questionDismissals: /* @__PURE__ */ new Map(),
 // Message keys of every person question Needs you has shown this
 // session, so Project channel keeps their service posts visible after
 // the question settles.
@@ -121727,12 +121724,13 @@ if (failure2 !== null) {
 let matching = roles.find((item) => item.handle === failure2.handle);
 (matching === void 0 || matching.availability === "connected" || matching.state === "starting" || failure2.source === "workspace" && !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting))) && (state.restartFailure = null);
 }
-let activeMessages = /* @__PURE__ */ new Map();
+let activeMessages = /* @__PURE__ */ new Map(), settledDismissals = new Set(state.questionDismissals.keys());
 for (let { request } of waiting)
 if (request.type === "person_question") {
 let message = request.value.message, key = teamMessageRefKey(message);
-activeMessages.set(key, message.sent_at_ms), state.personQuestionMessageKeys.add(key);
+activeMessages.set(key, message.sent_at_ms), state.personQuestionMessageKeys.add(key), settledDismissals.delete(request.value.question_id);
 }
+for (let id of settledDismissals) state.questionDismissals.delete(id);
 if (!hasInitializedWaiting) {
 for (let key of activeMessages.keys()) knownMessageKeys.add(key);
 hasInitializedWaiting = !0;
@@ -121741,13 +121739,13 @@ return;
 let latestArrival = null;
 for (let [key, sentAtMs] of activeMessages)
 knownMessageKeys.has(key) || (knownMessageKeys.add(key), (latestArrival === null || sentAtMs > latestArrival.sentAtMs || sentAtMs === latestArrival.sentAtMs && key > latestArrival.key) && (latestArrival = { key, sentAtMs }));
-state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey) && (state.arrivalToastKey = null), latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused() && (state.arrivalToastKey = latestArrival.key, state.dismissQuestionError = null);
+state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey) && (state.arrivalToastKey = null), latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused() && (state.arrivalToastKey = latestArrival.key);
 }
 function channelVisible(waiting) {
 return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
-state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
+state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -121790,24 +121788,20 @@ let source = mergedMessages(team);
 return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention);
 }
 function setNeedsYouOpen(open2) {
-state.needsYouOpen !== open2 && (state.needsYouOpen = open2, open2 && (state.arrivalToastKey = null, state.dismissQuestionError = null, host.refresh()), host.render());
+state.needsYouOpen !== open2 && (state.needsYouOpen = open2, open2 && (state.arrivalToastKey = null, host.refresh()), host.render());
 }
 function hideArrivalToast() {
 state.arrivalToastKey !== null && (state.arrivalToastKey = null, host.render());
 }
 async function dismissQuestion(questionID, messageKey) {
-if (state.dismissingQuestionIDs.has(questionID) || !host.canAct()) return !1;
-let next = new Set(state.dismissingQuestionIDs);
-next.add(questionID), state.dismissingQuestionIDs = next, state.dismissQuestionError = null, host.render();
+if (state.questionDismissals.get(questionID)?.state === "pending" || !host.canAct()) return !1;
+let attempt = { state: "pending" };
+state.questionDismissals.set(questionID, attempt), host.render();
 try {
-let result = await host.request("dismiss_person_question", { question_id: questionID });
-return result.ok || result.status === 409 ? (messageKey !== void 0 && state.arrivalToastKey === messageKey && (state.arrivalToastKey = null), state.readConversationVersion = void 0, await host.refresh(), !0) : (state.dismissQuestionError = result.message, !1);
+let result = await host.request("dismiss_person_question", { question_id: questionID }), settled = result.ok || result.status === 409;
+return state.questionDismissals.get(questionID) !== attempt ? settled : settled ? (messageKey !== void 0 && state.arrivalToastKey === messageKey && (state.arrivalToastKey = null), state.readConversationVersion = void 0, await host.refresh(), !0) : (state.questionDismissals.set(questionID, { state: "failed", message: result.message }), !1);
 } finally {
-if (state.dismissingQuestionIDs.has(questionID)) {
-let remaining = new Set(state.dismissingQuestionIDs);
-remaining.delete(questionID), state.dismissingQuestionIDs = remaining;
-}
-host.render();
+state.questionDismissals.get(questionID) === attempt && state.questionDismissals.delete(questionID), host.render();
 }
 }
 function openQuickMessage(recipient) {
@@ -121858,7 +121852,7 @@ function focusChannelMessage(messageID, opener) {
 state.focusMessageID = messageID, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), state.open && opener !== void 0 && (state.opener = opener), reveal("channel", opener);
 }
 function replyToPersonQuestion(team, question) {
-state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), openPersonReply(team, question);
+state.needsYouOpen = !1, state.arrivalToastKey = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), openPersonReply(team, question);
 }
 function openPersonReply(team, question) {
 let selected = state.selectedAgentActivity;
@@ -127271,7 +127265,8 @@ focusMessageSeq = 0,
 waitingMessageKeys,
 personQuestionMessageKeys,
 personQuestionByRefKey,
-dismissingQuestionIDs,
+questionDismissals,
+announceDismissalFailures = !1,
 onDismissQuestion,
 deliveryTracker,
 offline = !1,
@@ -127498,7 +127493,7 @@ remembered.current.scrollTop = pane.scrollTop, remembered.current.following = at
 children: [
 start > 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "channel-earlier", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: showEarlier, children: "Load earlier messages" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("ol", { className: "workspace-messages", children: allMessages.slice(start).map((entry) => {
-let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, inboxRecipient = canChannelReply ? void 0 : replyRecipientForMessage(entry, roles), entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissingEntry = entryQuestionID !== void 0 && dismissingQuestionIDs?.has(entryQuestionID) === !0, parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
+let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, inboxRecipient = canChannelReply ? void 0 : replyRecipientForMessage(entry, roles), entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissal = needsYouDismiss ? questionDismissals?.get(entryQuestionID) : void 0, dismissingEntry = dismissal?.state === "pending", parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
 channelMessageContent(parent.text).prose,
 parent.mentions,
 serviceTitles,
@@ -127550,10 +127545,10 @@ needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
 Button,
 {
 variant: "ghost",
-"aria-label": "Dismiss from Needs you",
+"aria-label": "Remove from Needs you",
 disabled: disabled || dismissingEntry,
 onClick: () => entryQuestionID !== void 0 && onDismissQuestion(entryQuestionID),
-children: dismissingEntry ? "Dismissing\u2026" : "Dismiss"
+children: dismissingEntry ? "Removing\u2026" : "Remove from Needs you"
 }
 ) : null,
 canChannelReply || inboxRecipient !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: () => onReplyMessage(
@@ -127579,7 +127574,8 @@ content.files.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsx
 file2.name,
 " \xB7 ",
 file2.size
-] }, index2)) })
+] }, index2)) }),
+dismissal?.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { className: "workspace-error", role: announceDismissalFailures ? "alert" : void 0, children: dismissal.message }) : null
 ] })
 ] })
 ]
@@ -129610,8 +129606,7 @@ request: arrivalRequest,
 message: arrivalMessage,
 extraCount: arrivalExtraCount,
 disabled: disabled || disconnected,
-dismissing: arrivalRequest !== null && agentsState.dismissingQuestionIDs.has(arrivalRequest.question_id),
-dismissError: agentsState.dismissQuestionError,
+dismissal: arrivalRequest === null ? void 0 : agentsState.questionDismissals.get(arrivalRequest.question_id),
 serviceTitles,
 singleServiceKey,
 onReply: (req) => agents.replyToPersonQuestion(team, req),
@@ -129688,7 +129683,8 @@ focusMessageSeq: agentsState.focusMessageSeq,
 waitingMessageKeys,
 personQuestionMessageKeys: agentsState.personQuestionMessageKeys,
 personQuestionByRefKey,
-dismissingQuestionIDs: agentsState.dismissingQuestionIDs,
+questionDismissals: agentsState.questionDismissals,
+announceDismissalFailures: channelVisible && !agentsState.needsYouOpen,
 onDismissQuestion: (questionID) => void agents.dismissQuestion(questionID),
 deliveryTracker,
 offline: disconnected,
@@ -129696,7 +129692,7 @@ readingPosition: agentsState.channelReading,
 onRememberReading: agents.rememberChannelReading,
 busy: agentsState.sendingMessage,
 disabled: disabled || agentsState.channelReadError !== null,
-message: agentsState.channelError ?? agentsState.dismissQuestionError,
+message: agentsState.channelError,
 readError: agentsState.channelReadError,
 onRefresh: agents.forceChannelRefresh,
 replyTo: agentsState.channelDraft.replyTo,
@@ -129833,8 +129829,7 @@ disabled,
 showChannelLink,
 serviceTitles,
 singleServiceKey,
-dismissingQuestionIDs: agents.state.dismissingQuestionIDs,
-dismissQuestionError: agents.state.dismissQuestionError,
+questionDismissals: agents.state.questionDismissals,
 onNavigate: (next, proposal) => onNavigate(next, null, proposal === void 0 ? void 0 : {
 arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision }
 }),
