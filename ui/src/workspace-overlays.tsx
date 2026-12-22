@@ -509,9 +509,12 @@ export function WorkspaceOverlays({
       />
       <ModalDialog
         id="highbay-agents-models"
-        open={agentsState.modelsOpener !== null}
+        open={agentsState.modelsOpen}
         title="Models"
         variant="sheet"
+        returnFocusTo={() => document.querySelector<HTMLElement>(
+          '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]',
+        ) ?? document.getElementById("highbay-agents-toggle")}
         onClose={agents.closeModels}
       >
         <ModelsView

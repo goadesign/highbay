@@ -706,7 +706,7 @@ function describeAgent(
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
   } : undefined;
   const startFailure = agents.state.modelActionFailure;
-  const showStart = start !== undefined && agents.state.modelsOpener === null;
+  const showStart = start !== undefined && !agents.state.modelsOpen;
   const startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key)
     ? `Couldn't start ${name}. ${startFailure.message}` : undefined;
   const restartFailure = agents.state.restartFailure;

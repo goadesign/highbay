@@ -44958,9 +44958,23 @@ return (0, import_react4.useContext)(DialogPortalContext);
 }
 function resolveDialogReturnFocus(input2) {
 let { active, body, documentElement, dialog, opener, fallback } = input2;
-if (!(active === null || active === body || active === documentElement || !active.isConnected || dialog !== null && dialog.contains(active))) return null;
-let target = opener !== null && opener.isConnected ? opener : fallback?.() ?? null;
-return target !== null && target.isConnected ? target : null;
+if (!(active === body || active === documentElement || !isAvailableFocusTarget(active) || dialog !== null && dialog.contains(active))) return null;
+let target = isAvailableFocusTarget(opener) ? opener : fallback?.();
+return isAvailableFocusTarget(target) ? target : null;
+}
+function restoreDialogReturnFocus(doc, dialog, opener, fallback) {
+let input2 = {
+active: doc.activeElement,
+body: doc.body,
+documentElement: doc.documentElement,
+dialog,
+opener,
+fallback
+}, target = resolveDialogReturnFocus(input2);
+if (target !== null && (target.focus(), target === opener && doc.activeElement !== opener)) {
+let alternate = resolveDialogReturnFocus({ ...input2, active: doc.activeElement, opener: null });
+alternate !== opener && alternate?.focus();
+}
 }
 function ModalDialog({
 id,
@@ -44981,15 +44995,7 @@ let restoreFocus = (dialog) => {
 if (!wasOpenRef.current) return;
 wasOpenRef.current = !1;
 let opener = openerRef.current;
-if (openerRef.current = null, typeof document > "u") return;
-resolveDialogReturnFocus({
-active: document.activeElement,
-body: document.body,
-documentElement: document.documentElement,
-dialog,
-opener,
-fallback: returnFocusToRef.current
-})?.focus();
+openerRef.current = null, !(typeof document > "u") && restoreDialogReturnFocus(document, dialog, opener, returnFocusToRef.current);
 };
 (0, import_react4.useEffect)(() => {
 let dialog = dialogRef.current;
@@ -45080,6 +45086,9 @@ footer !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { class
 ] }) })
 }
 );
+}
+function isAvailableFocusTarget(element) {
+return element?.isConnected === !0 && element.closest("[hidden], [inert]") === null;
 }
 
 var import_react8 = __toESM(require_react());
@@ -45233,15 +45242,19 @@ holder = "agents", publish();
 function reportAgentsDocked(docked) {
 agentsDocked = docked, publish();
 }
-function openDetailSlot(title, opener, focus2) {
+function openDetailSlot(title, opener, heading) {
 let id = nextDetailID++, control = opener?.matches("button, a[href], [role='button']") ? opener : null;
-return details = [...details, { id, title, opener: control, focus: focus2 }], holder = "detail", !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
+return details = [...details, { id, title, opener: control, heading }], holder = "detail", !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
 }
 function retitleDetailSlot(id, title) {
 details.some((detail) => detail.id === id && detail.title !== title) && (details = details.map((detail) => detail.id === id ? { ...detail, title } : detail), publish());
 }
 function closeDetailSlot(id) {
+let heldSlot = shown === "detail" && details.at(-1)?.id === id;
 details = details.filter((detail) => detail.id !== id), publish();
+let remaining = details.at(-1);
+if (!(!heldSlot || shown !== "detail" || remaining === void 0))
+return () => shown === "detail" && details.at(-1)?.id === remaining.id ? remaining.heading() : null;
 }
 function agentsWaiting() {
 return shown === "detail";
@@ -45274,7 +45287,7 @@ title: waiting.title,
 // The control that restores the pane hides with Agents, so focus
 // moves into the pane it brought back.
 restore: () => {
-holder = "detail", publish(), waiting.focus();
+holder = "detail", publish(), waiting.heading()?.focus({ preventScroll: !0 });
 }
 });
 for (let listener of listeners) listener();
@@ -93527,33 +93540,25 @@ children
 }) {
 let asideRef = (0, import_react23.useRef)(null), headingRef = (0, import_react23.useRef)(null), openerRef = (0, import_react23.useRef)(null), onCloseRef = (0, import_react23.useRef)(onClose);
 onCloseRef.current = onClose;
-let slotRef = (0, import_react23.useRef)(null), headingID2 = "dp-h-" + import_react23.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay";
+let slotRef = (0, import_react23.useRef)(null), remainingHeading = (0, import_react23.useRef)(void 0), headingID2 = "dp-h-" + import_react23.default.useId().replace(/[^a-zA-Z0-9]/g, ""), sharesRightSlot = place === "side" || place === "overlay";
 return (0, import_react23.useLayoutEffect)(() => {
 let aside = asideRef.current, active = document.activeElement;
 openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
 }, []), (0, import_react23.useLayoutEffect)(() => {
-if (!sharesRightSlot) return;
-let id = openDetailSlot(title, openerRef.current, () => headingRef.current?.focus({ preventScroll: !0 }));
+if (remainingHeading.current = void 0, !sharesRightSlot) return;
+let id = openDetailSlot(title, openerRef.current, () => headingRef.current);
 return slotRef.current = id, () => {
-slotRef.current = null, closeDetailSlot(id);
+slotRef.current = null, remainingHeading.current = closeDetailSlot(id);
 };
 }, [sharesRightSlot]), (0, import_react23.useLayoutEffect)(() => {
 slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
 }, [title]), (0, import_react23.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
-let opener = openerRef.current, restore = () => {
-resolveDialogReturnFocus({
-active: document.activeElement,
-body: document.body,
-documentElement: document.documentElement,
-dialog: null,
-opener
-})?.focus();
-};
-if (opener?.closest("#highbay-agents[hidden]") != null) {
+let opener = openerRef.current, fallback = remainingHeading.current, restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
+if (fallback === void 0 && opener?.closest("#highbay-agents[hidden]") != null) {
 let previousFocus = document.activeElement;
 window.requestAnimationFrame(() => {
-document.activeElement === previousFocus && opener.closest("[hidden], [inert]") === null && restore();
+document.activeElement === previousFocus && restore();
 });
 } else
 restore();
@@ -120578,7 +120583,7 @@ restartFailure: null
 open: !1,
 tab: "activity",
 opener: null,
-modelsOpener: null,
+modelsOpen: !1,
 needsYouOpen: !1,
 activityFocusHandle: null,
 selectedAgentActivity: void 0,
@@ -120663,7 +120668,7 @@ function channelVisible(waiting) {
 return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
-state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpener = null, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
+state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -120739,9 +120744,9 @@ state.quickMessageOpen = !0, host.render();
 }
 function closeQuickMessage() {
 if (!state.quickMessageOpen) return;
-let opener = state.quickMessageOpener;
+let previousFocus = typeof document > "u" ? null : document.activeElement, opener = state.quickMessageOpener;
 state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), host.render(), typeof window < "u" && opener !== null && (quickMessageRestoreOpener = opener, quickMessageRestoreFrame = window.requestAnimationFrame(() => {
-quickMessageRestoreFrame = null, quickMessageRestoreOpener = null, !state.quickMessageOpen && !(state.open && state.tab === "channel") && opener.isConnected && opener.focus();
+quickMessageRestoreFrame = null, quickMessageRestoreOpener = null, !state.quickMessageOpen && !(state.open && state.tab === "channel") && opener.isConnected && stillOwnsFocus(previousFocus) && opener.focus();
 }));
 }
 function toggleQuickMessage() {
@@ -120797,22 +120802,18 @@ function openAgentActivity({ role: { handle, role, service_key }, subject }, ope
 state.agentComposerKey = null, state.selectedAgentActivity = { role: { handle, role, service_key }, subject }, agentActivityOpener = opener, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
 }
 function showAllActivity() {
-let opener = agentActivityOpener;
+let previousFocus = document.activeElement, opener = agentActivityOpener;
 state.agentComposerKey = null, state.selectedAgentActivity = void 0, agentActivityOpener = void 0, host.render(), window.requestAnimationFrame(() => {
-if (state.selectedAgentActivity !== void 0 || !state.open || state.tab !== "activity") return;
+if (state.selectedAgentActivity !== void 0 || !state.open || state.tab !== "activity" || !stillOwnsFocus(previousFocus)) return;
 let tab = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
 (opener?.isConnected && opener.closest("#highbay-agents") !== null ? opener : tab)?.focus({ preventScroll: !0 });
 });
 }
 function openModels(opener) {
-state.modelsOpener = opener, host.render(), loadPickerOptions();
+opener.focus({ preventScroll: !0 }), state.modelsOpen = !0, host.render(), loadPickerOptions();
 }
 function closeModels() {
-let opener = state.modelsOpener;
-state.modelsOpener = null, host.render(), window.requestAnimationFrame(() => {
-if (state.modelsOpener !== null || opener === null || (opener.focus({ preventScroll: !0 }), document.activeElement === opener)) return;
-(document.querySelector('#highbay-agents[data-state="open"] [role="tab"][aria-selected="true"]') ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
-});
+state.modelsOpen = !1, host.render();
 }
 function toggleChannel(trigger) {
 state.open && state.tab === "channel" ? close(trigger) : reveal("channel", trigger);
@@ -120924,19 +120925,20 @@ state.sendingMessage = !1, host.render();
 }
 }
 function openTerminal(role, opener) {
-let trigger = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : void 0), switching = trigger?.closest(".workspace-terminal") != null;
+let previousFocus = typeof document > "u" ? null : document.activeElement, trigger = opener ?? (previousFocus !== null && previousFocus instanceof HTMLElement ? previousFocus : void 0), switching = trigger?.closest(".workspace-terminal") != null;
 switching || (terminalOpener = trigger), (!state.open || state.terminal === null) && (state.terminalExpanded = !1), state.terminal = role, state.focusTerminalHandle = !switching && role.has_terminal && role.terminal_managed ? role.handle : null, reveal("activity", trigger), !switching && state.focusTerminalHandle === null && typeof window < "u" && window.requestAnimationFrame(() => {
-state.visibleTerminalHandle === role.handle && document.getElementById("highbay-terminal-back")?.focus({ preventScroll: !0 });
+state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus) && document.getElementById("highbay-terminal-back")?.focus({ preventScroll: !0 });
 });
 }
 function toggleTerminalSize() {
 state.terminalExpanded = !state.terminalExpanded, host.render();
 }
 function returnToAgents() {
+let previousFocus = document.activeElement;
 openActivity();
 let trigger = terminalOpener;
 terminalOpener = void 0, window.requestAnimationFrame(() => {
-if (!state.open || state.tab !== "activity" || state.terminal !== null) return;
+if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
 ((trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null) ?? document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]'))?.focus({ preventScroll: !0 });
 });
 }
@@ -120965,7 +120967,7 @@ return out.ok ? { ok: !0, ticket: out.result.ticket } : { ok: !1, message: out.m
 }
 async function restartTerminal(role, choice) {
 if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
-let roleKind = role.role, source = state.modelsOpener === null ? "workspace" : "models";
+let roleKind = role.role, source = state.modelsOpen ? "models" : "workspace";
 if (choice !== void 0 && !await saveModelChoice(roleKind, choice)) return;
 state.restartRole = !0, state.restartingHandle = role.handle, state.restartFailure?.handle === role.handle && (state.restartFailure = null), host.render();
 let out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key });
@@ -127284,7 +127286,7 @@ id: "recovery",
 label: "Start",
 disabled: disabled || agents.state.pendingModelAction !== null,
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
-} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && agents.state.modelsOpener === null, startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
+} : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError = showStart && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
 restartFailure?.handle === role.handle && (restartFailure.source === "workspace" ? restartError = restartFailure.message : showStart && (restartError = "Couldn't restart ".concat(name, ". ").concat(restartFailure.message)));
 let firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartLabel(role, state, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
@@ -127885,9 +127887,12 @@ onRefresh: () => void companion.readSupport(!0)
 ModalDialog,
 {
 id: "highbay-agents-models",
-open: agentsState.modelsOpener !== null,
+open: agentsState.modelsOpen,
 title: "Models",
 variant: "sheet",
+returnFocusTo: () => document.querySelector(
+'#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]'
+) ?? document.getElementById("highbay-agents-toggle"),
 onClose: agents.closeModels,
 children: /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 ModelsView,

@@ -95,7 +95,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     open: false,
     tab: "activity" as AgentsTab,
     opener: null as HTMLElement | null,
-    modelsOpener: null as HTMLButtonElement | null,
+    modelsOpen: false,
     needsYouOpen: false,
     activityFocusHandle: null as string | null,
     selectedAgentActivity: undefined as AgentActivitySelection | undefined,
@@ -224,7 +224,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.channelReadError = null;
     state.restartingHandle = null;
     state.needsYouOpen = false;
-    state.modelsOpener = null;
+    state.modelsOpen = false;
     state.activityFocusHandle = null;
     state.selectedAgentActivity = undefined;
     state.terminal = null;
@@ -375,6 +375,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function closeQuickMessage() {
     if (!state.quickMessageOpen) return;
+    const previousFocus = typeof document === "undefined" ? null : document.activeElement;
     const opener = state.quickMessageOpener;
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
@@ -385,7 +386,8 @@ export function createAgentsController(host: AgentsControllerHost) {
       quickMessageRestoreFrame = window.requestAnimationFrame(() => {
         quickMessageRestoreFrame = null;
         quickMessageRestoreOpener = null;
-        if (!state.quickMessageOpen && !(state.open && state.tab === "channel") && opener.isConnected) {
+        if (!state.quickMessageOpen && !(state.open && state.tab === "channel") &&
+            opener.isConnected && stillOwnsFocus(previousFocus)) {
           opener.focus();
         }
       });
@@ -521,13 +523,15 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function showAllActivity() {
+    const previousFocus = document.activeElement;
     const opener = agentActivityOpener;
     state.agentComposerKey = null;
     state.selectedAgentActivity = undefined;
     agentActivityOpener = undefined;
     host.render();
     window.requestAnimationFrame(() => {
-      if (state.selectedAgentActivity !== undefined || !state.open || state.tab !== "activity") return;
+      if (state.selectedAgentActivity !== undefined || !state.open ||
+          state.tab !== "activity" || !stillOwnsFocus(previousFocus)) return;
       const tab = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
       const back = opener?.isConnected && opener.closest('#highbay-agents') !== null ? opener : tab;
       back?.focus({ preventScroll: true });
@@ -536,22 +540,15 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // Settings preserve the selected tab and the current terminal or channel.
   function openModels(opener: HTMLButtonElement) {
-    state.modelsOpener = opener;
+    opener.focus({ preventScroll: true });
+    state.modelsOpen = true;
     host.render();
     loadPickerOptions();
   }
 
   function closeModels() {
-    const opener = state.modelsOpener;
-    state.modelsOpener = null;
+    state.modelsOpen = false;
     host.render();
-    window.requestAnimationFrame(() => {
-      if (state.modelsOpener !== null || opener === null) return;
-      opener.focus({ preventScroll: true });
-      if (document.activeElement === opener) return;
-      const selectedTab = document.querySelector<HTMLElement>('#highbay-agents[data-state="open"] [role="tab"][aria-selected="true"]');
-      (selectedTab ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
-    });
   }
 
   // The Project channel shortcut closes the dock only when the channel is visible.
@@ -745,8 +742,9 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function openTerminal(role: TeamRoleState, opener?: HTMLElement) {
-    const trigger = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
-      ? document.activeElement : undefined);
+    const previousFocus = typeof document === "undefined" ? null : document.activeElement;
+    const trigger = opener ?? (previousFocus !== null && previousFocus instanceof HTMLElement
+      ? previousFocus : undefined);
     const switching = trigger?.closest(".workspace-terminal") != null;
     if (!switching) {
       terminalOpener = trigger;
@@ -757,7 +755,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("activity", trigger);
     if (!switching && state.focusTerminalHandle === null && typeof window !== "undefined") {
       window.requestAnimationFrame(() => {
-        if (state.visibleTerminalHandle === role.handle) {
+        if (state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus)) {
           document.getElementById("highbay-terminal-back")?.focus({ preventScroll: true });
         }
       });
@@ -770,11 +768,12 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function returnToAgents() {
+    const previousFocus = document.activeElement;
     openActivity();
     const trigger = terminalOpener;
     terminalOpener = undefined;
     window.requestAnimationFrame(() => {
-      if (!state.open || state.tab !== "activity" || state.terminal !== null) return;
+      if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
       const back = trigger?.isConnected && trigger.closest("[hidden], [inert]") === null ? trigger : null;
       (back ?? document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]'))
         ?.focus({ preventScroll: true });
@@ -823,7 +822,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
     if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
     const roleKind = role.role;
-    const source = state.modelsOpener === null ? "workspace" : "models";
+    const source = state.modelsOpen ? "models" : "workspace";
     if (choice !== undefined && !await saveModelChoice(roleKind, choice)) return;
     state.restartRole = true;
     state.restartingHandle = role.handle;

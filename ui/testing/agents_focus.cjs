@@ -10,47 +10,99 @@ const view = `
   import React, { act } from "react";
   import { createRoot } from "react-dom/client";
   import { createAgentsController } from "./src/workspace-agents-controller";
-  import { ActivitySummary } from "./src/ui/activity-panel";
+  import { ActivityDetails, ActivitySummary } from "./src/ui/activity-panel";
   import { NeedsYouTray } from "./src/ui/attention";
+  import { ModalDialog } from "./src/ui/dialog";
   import { Dock } from "./src/ui/dock";
+  import { TerminalPane } from "./src/ui/terminal";
+  import { QuickMessagePopover } from "./src/features/agents/quick-message";
 
   const root = createRoot(document.getElementById("highbay-workspace-view"));
-  const waiting = [{ request: { type: "question", value: {
-    change_id: "notifications",
-    request_revision: "proposal",
-    decision_key: "when",
-    summary: "Notification design",
-    prompt: "When should the owner be notified?",
-  } } }];
+  const waiting = [{
+    request: { type: "question", value: {
+      change_id: "synthetic-change", request_revision: "synthetic-revision",
+      decision_key: "notify", summary: "Notification design",
+      prompt: "When should the owner be notified?",
+    } },
+  }];
+  const role = {
+    handle: "architect", role: "guide", availability: "stopped", state: "error",
+    attention: "none", has_terminal: false, terminal_managed: false, assignment: "unread",
+  };
   const idle = () => {};
+  export let selectedDecision;
+  let modelsButtonVisible = true;
   const agents = createAgentsController({
-    draftScope: "focus-proof",
-    request: async () => { throw new Error("Unexpected server request"); },
+    draftScope: "sibling-focus-fixture",
+    request: async (operation) => {
+      if (operation !== "list_team_agent_options") throw new Error("Unexpected request: " + operation);
+      return { ok: false, kind: "server", status: 500, message: "Fixture has no model discovery" };
+    },
     refresh: async () => true,
     render,
     canAct: () => true,
     isSessionActive: () => true,
   });
-  export let selectedDecision;
-  export { act };
-  export function unmount() { root.unmount(); }
+
   export function render() {
+    const { state } = agents;
     root.render(<>
+      <button id="quick-opener" onClick={() => agents.openQuickMessage()}>Quick message</button>
       <button id="highbay-agents-toggle" onClick={agents.toggle}>Agents</button>
-      <NeedsYouTray open={agents.state.needsYouOpen} onOpenChange={agents.setNeedsYouOpen}
+      <NeedsYouTray open={state.needsYouOpen} onOpenChange={agents.setNeedsYouOpen}
         waiting={waiting} changes={[]} unreadable={[]} roles={[]} messages={[]}
         statusUnknown={false} disconnected={false} showChannelLink={false}
         onNavigate={(address) => { selectedDecision = address.proposal?.decision; }}
         onOpenAgent={idle} onFocusAgent={idle} onOpenRecovery={idle}
         onOpenWorkingCopyReview={idle} onOpenChannel={idle}
         onReplyPersonQuestion={idle} onDismissQuestion={idle} onRetry={idle} />
-      {agents.state.open ? null : <ActivitySummary details onOpen={agents.openActivity}
+      <QuickMessagePopover open={state.quickMessageOpen} stage="project" roles={[role]}
+        working={new Set()} words="" recipient={{ to: "team" }} busy={false}
+        disabled={false} error={null} onClose={agents.closeQuickMessage}
+        onWords={idle} onRecipient={idle} onSend={idle} onOpenChannel={agents.openChannel} />
+      <ModalDialog id="fixture-models" title="Models" variant="sheet"
+        open={state.modelsOpen} onClose={agents.closeModels}
+        returnFocusTo={() => document.querySelector(
+          '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]',
+        ) ?? document.getElementById("highbay-agents-toggle")}>
+        <p>Model settings</p>
+      </ModalDialog>
+      {state.open ? null : <ActivitySummary details onOpen={agents.openActivity}
         row={{ title: "Architect", detail: "Proposal ready", tone: "you" }} />}
-      <Dock open={agents.state.open} expanded={false} hidden={false} label="Agents"
-        value={agents.state.tab} onChange={agents.selectTab} onClose={() => agents.close()}
-        tabs={[{ id: "activity", label: "Activity", content: <p>Agent activity</p> }]} />
+      <Dock open={state.open} expanded={false} hidden={false}
+        terminal={state.terminal !== null} label="Agents" value={state.tab}
+        onChange={agents.selectTab} onClose={() => agents.close()}
+        headerExtra={modelsButtonVisible ? <button id="models-opener"
+          onClick={(event) => agents.openModels(event.currentTarget)}>Models</button> : undefined}
+        tabs={[{ id: "activity", label: "Activity", content: state.terminal !== null
+          ? <section className="workspace-terminal">
+            <TerminalPane role="guide" roleState={state.terminal} working={false}
+              changes={[]} autoFocus={false} restartSeq={0} disabled={false}
+              restarting={false} showPaneLabel labelledByTab={false}
+              dockControls={{
+                navigation: <button id="highbay-terminal-back" onClick={agents.returnToAgents}>All agents</button>,
+                resize: null,
+              }}
+              onConsumeAutoFocus={idle} onCreateTicket={agents.createTerminalTicket}
+              onFocusEscape={idle} />
+          </section>
+          : <ActivityDetails active={state.open} hidden={false} focusHandle={null}
+            onFocusHandled={idle} cards={[{ subjectID: "project", role: {
+              handle: role.handle, title: "Architect",
+              onOpen: state.selectedAgentActivity === undefined ? (event) =>
+                agents.openAgentActivity({ role, subject: { type: "project", value: {} } }, event.currentTarget) : undefined,
+              onBack: state.selectedAgentActivity === undefined ? undefined : agents.showAllActivity,
+              actions: [{ id: "terminal", label: "Open terminal", onClick: (event) =>
+                agents.openTerminal(role, event.currentTarget) }],
+            } }]} /> }]}
+      />
     </>);
   }
+
+  export { act };
+  export function unmount() { root.unmount(); }
+  export function hideModelsOpener() { modelsButtonVisible = false; render(); }
+  export function collapseAgents() { agents.collapse(); }
 `;
 
 // Bundle once, then isolate state and focus for each interaction order.
@@ -60,15 +112,27 @@ async function testAgentsFocus(t) {
     bundle: true, format: "iife", globalName: "focusView", write: false,
     define: { "process.env.NODE_ENV": '"development"' },
   });
-  for (const action of ["open Activity", "collapse Agents"]) {
-    await t.test(action + " yields to the newer Needs you interaction", () =>
+  const agents = "#highbay-agents-toggle";
+  const tab = '#highbay-agents [role="tab"][aria-selected="true"]';
+  const terminal = ".activity-panel-actions button";
+  const cases = [
+    { name: "open Activity", action: "#highbay-activity-toggle", destination: tab },
+    { name: "collapse Agents", setup: [agents], action: "#highbay-dock-close", destination: agents },
+    { name: "close Quick Message", setup: ["#quick-opener"],
+      action: 'button[aria-label="Close quick message"]', destination: "#quick-opener" },
+    { name: "return to all Activity", setup: [agents, ".activity-panel-role-title strong button"],
+      action: "[data-activity-back]", destination: tab },
+    { name: "close Models", setup: [agents, "#models-opener"], action: "#fixture-models-close",
+      destination: "#models-opener" },
+    { name: "open terminal recovery", setup: [agents], action: terminal, destination: "#highbay-terminal-back" },
+    { name: "return from a terminal", setup: [agents, terminal], action: "#highbay-terminal-back",
+      destination: tab },
+  ];
+  for (const scenario of cases) {
+    await t.test(scenario.name + " yields to the newer Needs you interaction", () =>
       withView(outputFiles[0].text, async ({ win, fixture, find }) => {
-        const runFocus = await interleaveAgentsAction(win, fixture, find, action);
-        await fixture.act(() => {
-          const trigger = find("#highbay-needs-you-toggle");
-          trigger.focus();
-          trigger.click();
-        });
+        const runFocus = await interleaveAgentsAction(win, fixture, find, scenario);
+        await fixture.act(async () => activate(find("#highbay-needs-you-toggle")));
         const tray = find("#highbay-needs-you-tray");
         const decision = find("#highbay-needs-you-tray a[href*=decision]");
         assert.equal(win.document.activeElement.id, tray.id);
@@ -77,31 +141,75 @@ async function testAgentsFocus(t) {
         assert.equal(decision.isConnected, true, "the question link disappeared");
         assert.equal(find("#highbay-needs-you-toggle").getAttribute("aria-expanded"), "true");
         await fixture.act(() => decision.click());
-        assert.equal(fixture.selectedDecision, "when");
+        assert.equal(fixture.selectedDecision, "notify");
       }));
-    await t.test(action + " moves keyboard focus when uninterrupted", () =>
+    await t.test(scenario.name + " moves keyboard focus when uninterrupted", () =>
       withView(outputFiles[0].text, async ({ win, fixture, find }) => {
-        const runFocus = await interleaveAgentsAction(win, fixture, find, action);
+        const runFocus = await interleaveAgentsAction(win, fixture, find, scenario);
         await fixture.act(runFocus);
-        assert.ok(win.document.activeElement === find(action === "open Activity"
-          ? '#highbay-agents [role="tab"][aria-selected="true"]'
-          : "#highbay-agents-toggle"), "focus should reach the destination of the action");
+        assert.ok(win.document.activeElement === find(scenario.destination),
+          "focus should reach the destination of the action");
       }));
   }
+  for (const [description, makeOpenerUnavailable, expected] of [
+    ["its opener unmounts", "hideModelsOpener", tab],
+    ["Agents collapses", "collapseAgents", agents],
+  ]) {
+    await t.test("close Models after " + description, () =>
+      withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+        await fixture.act(async () => activate(find(agents)));
+        await fixture.act(async () => activate(find("#models-opener")));
+        await fixture.act(async () => fixture[makeOpenerUnavailable]());
+        const runFocus = await interleaveAgentsAction(win, fixture, find, { action: "#fixture-models-close" });
+        await fixture.act(runFocus);
+        assert.ok(win.document.activeElement === find(expected), "Models should use its visible fallback");
+      }));
+  }
+  for (const [description, redirect, expected] of [
+    ["its mounted opener cannot receive focus", null, tab],
+    ["the opener moves focus to a different control", "#quick-opener", "#quick-opener"],
+  ]) {
+    await t.test("close Models when " + description, () =>
+      withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+        await fixture.act(async () => activate(find(agents)));
+        const opener = find("#models-opener");
+        await fixture.act(async () => activate(opener));
+        // jsdom does not lay out the responsive dock. Reproduce the browser's
+        // failed focus attempt, with and without a newer focus destination.
+        opener.focus = () => {
+          if (redirect !== null) find(redirect).focus();
+        };
+        const runFocus = await interleaveAgentsAction(win, fixture, find, { action: "#fixture-models-close" });
+        await fixture.act(runFocus);
+        assert.ok(win.document.activeElement === find(expected),
+          "Models should restore Activity only when focus is still lost");
+      }));
+  }
+  await t.test("close Models after a pointer click that left focus elsewhere", () =>
+    withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+      await fixture.act(async () => activate(find(agents)));
+      await fixture.act(async () => {
+        find("#quick-opener").focus();
+        find("#models-opener").click();
+      });
+      const runFocus = await interleaveAgentsAction(win, fixture, find, { action: "#fixture-models-close" });
+      await fixture.act(runFocus);
+      assert.equal(win.document.activeElement.id, "models-opener");
+    }));
 }
 
 // Hold only the controller's frame while the real React and Radix effects run.
-async function interleaveAgentsAction(win, fixture, find, action) {
-  if (action === "collapse Agents") {
-    await fixture.act(() => {
-      const trigger = find("#highbay-agents-toggle");
-      trigger.focus();
-      trigger.click();
-    });
+async function interleaveAgentsAction(win, fixture, find, { setup = [], action }) {
+  for (const selector of setup) {
+    if (selector === ".activity-panel-actions button") {
+      await fixture.act(await interleaveAgentsAction(win, fixture, find, { action: selector }));
+    } else {
+      await fixture.act(async () => activate(find(selector)));
+    }
   }
-  const control = find(action === "open Activity" ? "#highbay-activity-toggle" : "#highbay-dock-close");
+  const control = find(action);
   const callbacks = [];
-  await fixture.act(() => {
+  await fixture.act(async () => {
     control.focus();
     const raf = win.requestAnimationFrame;
     win.requestAnimationFrame = (callback) => callbacks.push(callback);
@@ -111,11 +219,17 @@ async function interleaveAgentsAction(win, fixture, find, action) {
       win.requestAnimationFrame = raf;
     }
   });
-  assert.equal(callbacks.length, 1, "the action should queue a single focus transfer");
+  assert.ok(callbacks.length <= 1, "the action should queue at most one focus transfer");
+  if (action !== "#fixture-models-close") assert.equal(callbacks.length, 1);
   // jsdom does not blur a newly inert node as browsers do.
   if (control.closest("[inert]") !== null && control === win.document.activeElement) control.blur();
-  assert.ok(win.document.activeElement === win.document.body, "the old control released focus");
-  return () => callbacks[0](win.performance.now());
+  return () => callbacks[0]?.(win.performance.now());
+}
+
+// Give programmatic activation the focus a keyboard user would already have.
+function activate(control) {
+  control.focus();
+  control.click();
 }
 
 // Run the real focus and popover events without a browser or a server.
