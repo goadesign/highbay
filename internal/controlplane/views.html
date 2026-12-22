@@ -10807,7 +10807,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .workspace-messages {
     list-style: none;
-    padding: var(--s2) 0;
+    padding: var(--s2) 0 0;
     margin-block: 0;
     display: grid;
     gap: var(--s3);
@@ -10846,6 +10846,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: baseline;
     gap: 0 var(--s2);
     min-inline-size: 0;
+  }
+  .channel-message-head:has([data-direct-reply]) {
+    align-items: center;
   }
   .channel-from {
     min-inline-size: 0;
