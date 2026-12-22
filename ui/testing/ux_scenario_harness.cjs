@@ -3327,6 +3327,34 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     .some(button => !button.disabled && button.textContent.trim() === "Approve and merge")`, 8000);
   if (approvalReady.timed_out) throw new Error("the new result did not offer Approve and merge");
 
+  const reviewChanges = `Array.from(document.querySelectorAll("button"))
+    .find(button => !button.disabled && button.textContent.trim() === "Review changes")`;
+  if (!(await evaluate(tab, `Boolean(${reviewChanges})`))) {
+    throw new Error("Validate did not offer Review changes beside the merge decision");
+  }
+  await evaluate(tab, `(${reviewChanges}).focus(), (${reviewChanges}).click()`);
+  const firstPath = 'document.querySelector(".merge-review-path button")';
+  if ((await until(tab, `Boolean(${firstPath})`, 8000)).timed_out) {
+    throw new Error("Validate did not show the prepared integration's changed paths");
+  }
+  await measureAndCaptureViewports(tab, captureDir, scenarioName, "validate-merge-files", viewports, themes);
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await evaluate(tab, `(${firstPath}).click()`);
+  const readyFile = 'document.querySelector(".merge-review-file section") !== null';
+  if ((await until(tab, readyFile, 8000)).timed_out) {
+    throw new Error("Validate did not show the exact selected path's proposed patch");
+  }
+  await measureAndCaptureViewports(tab, captureDir, scenarioName, "validate-merge-file", viewports, themes);
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await evaluate(tab, 'document.querySelector(\'button[aria-label="Back to files"]\')?.click()');
+  if ((await until(tab, `${firstPath} !== null && document.activeElement === ${firstPath}`)).timed_out) {
+    throw new Error("Returning to the merge file list lost the opened path");
+  }
+  await evaluate(tab, 'document.querySelector(\'button[aria-label="Close Review changes"]\')?.click()');
+  if ((await until(tab, `document.activeElement === ${reviewChanges}`)).timed_out) {
+    throw new Error("Closing the merge comparison lost the Review changes control");
+  }
+
   const merged = await evaluate(
     tab,
     `(() => {

@@ -96,12 +96,13 @@ var operationRoles = map[string][]CallerKind{
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
-	"verify_change":                  {CallerBuilder},
-	"verify_build_target":            {CallerUser},
-	"check_build_working_copy":       {CallerUser},
-	"list_build_working_copy_files":  {CallerUser},
-	"get_build_working_copy_file":    {CallerUser},
-	"list_target_verifications":      {CallerUser},
+	"verify_change":                 {CallerBuilder},
+	"verify_build_target":           {CallerUser},
+	"check_build_working_copy":      {CallerUser},
+	"list_build_working_copy_files": {CallerUser},
+	"get_build_working_copy_file":   {CallerUser},
+	"list_target_verifications":     {CallerUser},
+	"prepare_merge_review":          {CallerUser}, "list_merge_review_files": {CallerUser}, "get_merge_review_file": {CallerUser},
 	"review_verification":            {CallerUser},
 	"get_change":                     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
 	"preview_architecture":           designEvidenceReaders,
@@ -337,6 +338,9 @@ func applyOperationPolicy(
 	e.AttachRoleTerminal = wrap("attach_role_terminal", e.AttachRoleTerminal)
 	e.StartTeamAgents = wrap("start_team_agents", e.StartTeamAgents)
 	e.OpenViews = wrap("open_views", e.OpenViews)
+	e.PrepareMergeReview = wrap("prepare_merge_review", e.PrepareMergeReview)
+	e.ListMergeReviewFiles = wrap("list_merge_review_files", e.ListMergeReviewFiles)
+	e.GetMergeReviewFile = wrap("get_merge_review_file", e.GetMergeReviewFile)
 	e.MergeChange = wrap("merge_change", e.MergeChange)
 	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)

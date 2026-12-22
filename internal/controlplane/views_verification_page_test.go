@@ -71,7 +71,9 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "earlier": fixture.earlier.RunID,
-		"target": fixture.current.TargetID, "tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+		"tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+		"review":      mergeReviewID(fixture.current.RunID, fixture.tip),
+		"newReview":   mergeReviewID(fixture.current.RunID, strings.Repeat("e", 40)),
 		"agreedTitle": agreed.Summary, "keptTitle": revised.ProposedRevision.Summary,
 	}, `
 const dialog = (page) => page.$('main[data-view="verdict"]');
@@ -136,12 +138,28 @@ refuseDetails();
 await new Promise(resolve => setTimeout(resolve, 0));
 expect(!page.$(detailRecovery) && page.sent("POST", "/team/messages").length === 0,
   "a late refusal opened recovery on another screen or sent a message");
+const open = await until(() => findButton(page, "Review changes"), "the comparison had no route from Validate");
+open.focus();
+open.click();
+const path = await until(() => page.$('button[aria-label="Open refund.txt"]'), "the comparison did not open its first page");
+path.focus();
+path.click();
+await until(() => page.text(".merge-review-file").includes("Apply the refund limit."), "the selected path did not show its proposed text");
+findButton(page, "Show before and after").click();
+await until(() => page.text(".merge-review-file").includes("After merge"), "the exact file versions did not open");
+page.$('button[aria-label="Back to files"]').click();
+await until(() => page.doc.activeElement === path, "returning to the file list did not restore the opened path");
+findButton(page, "Load more files").click();
+await until(() => page.$('button[aria-label="Open tests.txt"]'), "the next page of the same comparison did not open");
+page.$('button[aria-label="Close Review changes"]').click();
+await until(() => page.doc.activeElement === open, "closing the comparison did not return to its opener");
+expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
+  "reading the comparison posted an approval");
 restored.click();
 const initial = await until(() => page.sent("POST", "/changes/" + input.change + "/approve-and-merge")[0],
   "the current passed run was not sent for approval");
-expect(initial.body.run_id === input.run && initial.body.target_id === input.target &&
-  initial.body.expected_head_commit === input.tip && initial.body.target_branch === "main",
-  "approval did not name the exact run, target and observed destination");
+expect(initial.body.run_id === input.run && initial.body.review_id === input.review,
+  "approval did not name the exact run and reviewed comparison");
 await until(() => dialog(page) && page.text("main").includes("Your approval is saved.") &&
   page.text("main").includes("The branch moved"), "the refused merge did not retain the approval or explain the refusal");
 expect(!findButton(page, "Approve and merge"), "the saved approval offered to approve again");
@@ -152,9 +170,8 @@ const merge = await until(() => findButton(page, "Merge"), "reopening the approv
 expect(page.text("main").includes(input.newTip.slice(0, 8)), "the retry did not show the new destination commit");
 merge.click();
 const retry = await until(() => page.sent("POST", "/changes/" + input.change + "/merge")[0], "retry did not send Merge");
-expect(retry.body.run_id === input.run && retry.body.target_id === input.target &&
-  retry.body.expected_head_commit === input.newTip && retry.body.report_digest === initial.body.report_digest,
-  "retry did not keep the approval and use the newly observed tip");
+expect(retry.body.run_id === input.run && retry.body.review_id === input.newReview,
+  "retry did not use the new comparison with the saved approval");
 expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
   "retry recorded approval again");
 await until(() => page.$('main[data-view="project"]') && page.text(".project-merge-notice").includes("Merged into main"),
@@ -535,7 +552,7 @@ func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": failedRun.ChangeID, "run": failedRun.RunID, "earlier": fixture.earlier.RunID,
-		"earlierTarget": earlierTarget.ID, "tip": fixture.tip,
+		"review": mergeReviewID(fixture.earlier.RunID, fixture.tip),
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const find = (text, root = "") => page.$$(root + " button").find(button => button.textContent === text && !button.disabled);
@@ -548,8 +565,8 @@ const post = "/changes/" + input.change + "/approve-and-merge";
 expect(page.sent("POST", post).length === 0, "opening the confirmation approved the result");
 confirm.click();
 const request = await until(() => page.sent("POST", post)[0], "the earlier verification was not sent");
-expect(request.body.run_id === input.earlier && request.body.target_id === input.earlierTarget &&
-  request.body.expected_head_commit === input.tip, "the failed target's identity replaced the earlier result");
+expect(request.body.run_id === input.earlier && request.body.review_id === input.review,
+  "the failed target's identity replaced the earlier result's comparison");
 await until(() => page.$('main[data-view="project"]') && page.text(".project-merge-notice").includes("Merged into main") &&
   page.$('section[aria-label="Merged"] a[href="/views?change=' + input.change + '&verdict=' + input.earlier + '"]'),
   "the earlier result did not return home to Project Home with its landed verdict link");
@@ -717,6 +734,53 @@ func (fixture *verificationPageFixture) VerifyBuildTarget(
 	})
 	fixture.target, fixture.current = &progress, &run
 	return pageRunSummary(&run), nil
+}
+
+// PrepareMergeReview supplies the same deterministic browser fixture for the
+// selected run and tip, including one continuation page.
+func (fixture *verificationPageFixture) PrepareMergeReview(
+	_ context.Context, payload *genhighbay.PrepareMergeReviewPayload,
+) (*genhighbay.MergeReview, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	return &genhighbay.MergeReview{
+		ID:          genhighbay.MergeReviewID(mergeReviewID(payload.RunID, fixture.tip)),
+		Destination: &genhighbay.BranchCommit{Branch: "main", HeadCommit: fixture.tip},
+		Paths: &genhighbay.MergeReviewFiles{
+			Files:      []*genhighbay.MergeReviewFile{{File: "cmVmdW5kLnR4dA", Name: "refund.txt", Change: "added"}},
+			NextOffset: new(1),
+		},
+	}, nil
+}
+
+// ListMergeReviewFiles supplies the continuation of the prepared path list.
+func (fixture *verificationPageFixture) ListMergeReviewFiles(
+	_ context.Context, payload *genhighbay.ListMergeReviewFilesPayload,
+) (*genhighbay.MergeReviewFiles, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if string(payload.ReviewID) != mergeReviewID(payload.RunID, fixture.tip) || payload.Offset != 1 {
+		return nil, staleMergeReview()
+	}
+	return &genhighbay.MergeReviewFiles{Files: []*genhighbay.MergeReviewFile{
+		{File: "dGVzdHMudHh0", Name: "tests.txt", Change: "modified"},
+	}}, nil
+}
+
+// GetMergeReviewFile supplies one added file with its exact text and patch.
+func (fixture *verificationPageFixture) GetMergeReviewFile(
+	_ context.Context, payload *genhighbay.GetMergeReviewFilePayload,
+) (*genhighbay.FileChangeDetail, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if string(payload.ReviewID) != mergeReviewID(payload.RunID, fixture.tip) {
+		return nil, staleMergeReview()
+	}
+	before, after, patch := &genhighbay.FileText{}, &genhighbay.FileText{}, &genhighbay.FilePatch{}
+	before.Content.SetAbsent(&genhighbay.AbsentFile{})
+	after.Content.SetText("Apply the refund limit.\n")
+	patch.Content.SetPatch("@@ -0,0 +1 @@\n+Apply the refund limit.\n")
+	return &genhighbay.FileChangeDetail{Before: before, After: after, Patch: patch}, nil
 }
 
 // ApproveAndMerge records the approval and simulates a branch movement for the current result.

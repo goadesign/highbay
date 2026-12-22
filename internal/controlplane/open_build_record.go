@@ -29,6 +29,8 @@ type (
 		Finished []finishedBuild  `json:"finished,omitempty"`
 		// Startup holds the project's approval across numbered builds.
 		Startup serviceStartupRecord `json:"startup,omitzero"`
+		// retiredMergeReview names the private objects to release after this close becomes durable.
+		retiredMergeReview string
 	}
 
 	// finishedBuild keeps the build's exact targets and closure after a new
@@ -74,6 +76,7 @@ type (
 	buildMerge struct {
 		TargetID      string                   `json:"target_id"`
 		RunID         string                   `json:"run_id"`
+		ReviewID      genhighbay.MergeReviewID `json:"review_id,omitempty"`
 		Landing       *genhighbay.BranchCommit `json:"landing,omitempty"`
 		DesignDocPath string                   `json:"design_doc_path,omitempty"`
 	}
@@ -81,6 +84,8 @@ type (
 	// mergeAttempt records a prepared result the owner authorized before Git
 	// wrote anything. A divergent outcome stays open for the owner's recovery.
 	mergeAttempt struct {
+		// ReviewID identifies the exact owner decision these Git writes apply.
+		ReviewID genhighbay.MergeReviewID `json:"review_id,omitempty"`
 		// TargetID and RunID identify the exact eligible verification.
 		TargetID string `json:"target_id"`
 		RunID    string `json:"run_id"`
@@ -630,6 +635,7 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 		}
 		state.Finished = append(state.Finished, build)
 	}
+	state.retiredMergeReview = mergeReviewBuildKey(current.Number, current.StartedAt)
 	state.Current = nil
 }
 
@@ -710,6 +716,12 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 		return fmt.Errorf("project builds are saved but may not survive a crash: %w", err)
 	}
 	notifyAssignmentsChanged(s.assignmentsChanged)
+	if state.retiredMergeReview != "" {
+		dir := filepath.Join(s.dir, mergeReviewDirectory, state.retiredMergeReview)
+		if err := os.RemoveAll(dir); err != nil {
+			return fmt.Errorf("the build closed but its private merge comparison could not be removed: %w", err)
+		}
+	}
 	return nil
 }
 

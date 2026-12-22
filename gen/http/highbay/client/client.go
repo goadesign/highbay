@@ -216,6 +216,18 @@ type Client struct {
 	// approve_and_merge endpoint.
 	ApproveAndMergeDoer goahttp.Doer
 
+	// PrepareMergeReview Doer is the HTTP client used to make requests to the
+	// prepare_merge_review endpoint.
+	PrepareMergeReviewDoer goahttp.Doer
+
+	// ListMergeReviewFiles Doer is the HTTP client used to make requests to the
+	// list_merge_review_files endpoint.
+	ListMergeReviewFilesDoer goahttp.Doer
+
+	// GetMergeReviewFile Doer is the HTTP client used to make requests to the
+	// get_merge_review_file endpoint.
+	GetMergeReviewFileDoer goahttp.Doer
+
 	// RunBaselineCheck Doer is the HTTP client used to make requests to the
 	// run_baseline_check endpoint.
 	RunBaselineCheckDoer goahttp.Doer
@@ -644,6 +656,9 @@ func NewClient(
 		OpenViewsDoer:                     doer,
 		MergeChangeDoer:                   doer,
 		ApproveAndMergeDoer:               doer,
+		PrepareMergeReviewDoer:            doer,
+		ListMergeReviewFilesDoer:          doer,
+		GetMergeReviewFileDoer:            doer,
 		RunBaselineCheckDoer:              doer,
 		RerunBaselineCheckDoer:            doer,
 		GetBaselineTestFailuresDoer:       doer,
@@ -1852,6 +1867,73 @@ func (c *Client) ApproveAndMerge() goa.Endpoint {
 		resp, err := c.ApproveAndMergeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "approve_and_merge", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// PrepareMergeReview returns an endpoint that makes HTTP requests to the
+// highbay service prepare_merge_review server.
+func (c *Client) PrepareMergeReview() goa.Endpoint {
+	var (
+		decodeResponse = DecodePrepareMergeReviewResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildPrepareMergeReviewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.PrepareMergeReviewDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "prepare_merge_review", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMergeReviewFiles returns an endpoint that makes HTTP requests to the
+// highbay service list_merge_review_files server.
+func (c *Client) ListMergeReviewFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMergeReviewFilesRequest(c.encoder)
+		decodeResponse = DecodeListMergeReviewFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMergeReviewFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMergeReviewFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_merge_review_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetMergeReviewFile returns an endpoint that makes HTTP requests to the
+// highbay service get_merge_review_file server.
+func (c *Client) GetMergeReviewFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetMergeReviewFileRequest(c.encoder)
+		decodeResponse = DecodeGetMergeReviewFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetMergeReviewFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetMergeReviewFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_merge_review_file", err)
 		}
 		return decodeResponse(resp)
 	}

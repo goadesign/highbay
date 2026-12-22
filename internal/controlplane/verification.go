@@ -412,27 +412,9 @@ func (c *ControlPlane) GetVerification(ctx context.Context, p *genhighbay.GetVer
 func (c *ControlPlane) readVerificationRun(
 	principal Principal, runID string, span trace.Span,
 ) (verifyrun.Request, verifyrun.State, bool, error) {
-	runsDir := c.runsDir
-	if runsDir == "" {
-		return verifyrun.Request{}, verifyrun.State{}, false, genhighbay.MakeNotImplemented(errVerificationUnavailable)
-	}
-
-	c.mu.RLock()
-	req, state, err := verifyrun.Read(runsDir, runID)
-	c.mu.RUnlock()
-	switch {
-	case req.Owner == "" && errors.Is(err, fs.ErrNotExist):
-		return verifyrun.Request{}, verifyrun.State{}, false, genhighbay.MakeNotFound(fmt.Errorf("unknown run_id %q", runID))
-	case req.Owner != principal.ID && req.Owner != "":
-		// Checked before any later read error, whose text may name
-		// evaluator paths.
-		return verifyrun.Request{}, verifyrun.State{}, false, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of run_id %q", principal.ID, runID))
-	case req.ReplaysRunID != "" && principal.Kind != CallerUser:
-		return verifyrun.Request{}, verifyrun.State{}, false, genhighbay.MakeForbidden(errors.New("only the project owner can read this replay"))
-	case err != nil:
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "read verification run")
-		return verifyrun.Request{}, verifyrun.State{}, false, fmt.Errorf("read verification %q: saved verification record could not be read", runID)
+	req, state, err := c.readAuthorizedVerificationRun(principal, runID, span)
+	if err != nil {
+		return verifyrun.Request{}, verifyrun.State{}, false, err
 	}
 	if req.ReplaysRunID != "" {
 		return req, state, false, nil
@@ -464,6 +446,36 @@ func (c *ControlPlane) readVerificationRun(
 		return verifyrun.Request{}, verifyrun.State{}, false, fmt.Errorf("read verification %q: saved verification inputs could not be read", runID)
 	}
 	return req, state, inputsCurrent, nil
+}
+
+// readAuthorizedVerificationRun accesses the exact persisted run and authorizes
+// its caller before exposing its report to any internal read.
+func (c *ControlPlane) readAuthorizedVerificationRun(
+	principal Principal, runID string, span trace.Span,
+) (verifyrun.Request, verifyrun.State, error) {
+	runsDir := c.runsDir
+	if runsDir == "" {
+		return verifyrun.Request{}, verifyrun.State{}, genhighbay.MakeNotImplemented(errVerificationUnavailable)
+	}
+
+	c.mu.RLock()
+	req, state, err := verifyrun.Read(runsDir, runID)
+	c.mu.RUnlock()
+	switch {
+	case req.Owner == "" && errors.Is(err, fs.ErrNotExist):
+		return verifyrun.Request{}, verifyrun.State{}, genhighbay.MakeNotFound(fmt.Errorf("unknown run_id %q", runID))
+	case req.Owner != principal.ID && req.Owner != "":
+		// Checked before any later read error, whose text may name
+		// evaluator paths.
+		return verifyrun.Request{}, verifyrun.State{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of run_id %q", principal.ID, runID))
+	case req.ReplaysRunID != "" && principal.Kind != CallerUser:
+		return verifyrun.Request{}, verifyrun.State{}, genhighbay.MakeForbidden(errors.New("only the project owner can read this replay"))
+	case err != nil:
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "read verification run")
+		return verifyrun.Request{}, verifyrun.State{}, fmt.Errorf("read verification %q: saved verification record could not be read", runID)
+	}
+	return req, state, nil
 }
 
 // ListVerifications returns all Checkpoint 4 verification runs started by the

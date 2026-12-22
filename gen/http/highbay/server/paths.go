@@ -259,6 +259,21 @@ func ApproveAndMergeHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/approve-and-merge", changeID)
 }
 
+// PrepareMergeReviewHighbayPath returns the URL path to the highbay service prepare_merge_review HTTP endpoint.
+func PrepareMergeReviewHighbayPath(runID string) string {
+	return fmt.Sprintf("/verifications/%v/merge-review", runID)
+}
+
+// ListMergeReviewFilesHighbayPath returns the URL path to the highbay service list_merge_review_files HTTP endpoint.
+func ListMergeReviewFilesHighbayPath(runID string, reviewID string) string {
+	return fmt.Sprintf("/verifications/%v/merge-reviews/%v/files", runID, reviewID)
+}
+
+// GetMergeReviewFileHighbayPath returns the URL path to the highbay service get_merge_review_file HTTP endpoint.
+func GetMergeReviewFileHighbayPath(runID string, reviewID string) string {
+	return fmt.Sprintf("/verifications/%v/merge-reviews/%v/file", runID, reviewID)
+}
+
 // RunBaselineCheckHighbayPath returns the URL path to the highbay service run_baseline_check HTTP endpoint.
 func RunBaselineCheckHighbayPath() string {
 	return "/workspace/adoption/baseline"

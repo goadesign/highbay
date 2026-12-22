@@ -480,3 +480,29 @@
   color: var(--faint);
   opacity: 0.72;
 }
+
+/* The merge review keeps path labels and their change beside one another. */
+.merge-review-paths {
+  display: grid;
+  gap: var(--s1);
+  padding: 0;
+  list-style: none;
+}
+
+.merge-review-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.merge-review-path code,
+.merge-review-file > h3 code {
+  overflow-wrap: anywhere;
+}
+
+.merge-review-path > span,
+.merge-review-directory {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

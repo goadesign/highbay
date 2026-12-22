@@ -1603,12 +1603,12 @@ paths:
             tags:
                 - highbay
             summary: approve_and_merge highbay
-            description: 'The user''s one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge''s refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build''s workers stop, and Highbay prepares waiting agreements against the new project commit.'
+            description: 'The user''s one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into the destination of the selected comparison exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge''s refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build''s workers stop, and Highbay prepares waiting agreements against the new project commit.'
             operationId: highbay#approve_and_merge
             parameters:
                 - name: change_id
                   in: path
-                  description: Change identifier.
+                  description: Change that owns the selected run.
                   required: true
                   type: string
                   minLength: 1
@@ -1618,13 +1618,8 @@ paths:
                   schema:
                     $ref: '#/definitions/ApproveAndMergePayload'
                     required:
-                        - request_revision
-                        - candidate_commit
-                        - report_digest
-                        - target_id
                         - run_id
-                        - target_branch
-                        - expected_head_commit
+                        - review_id
             responses:
                 "200":
                     description: OK response.
@@ -1662,6 +1657,8 @@ paths:
                             timeout: false
                 "409":
                     description: |-
+                        stale_merge_review: The selected comparison changed. Reopen Review changes before merging.
+
                         conflict: The Change Card is not confirmed, its request_revision does not match, or the accepted tests changed while approving; read the current revision with get_change.
 
                         no_build: Without stored verification settings: the change's revision in force was not built with a test writer, so no tests are accepted for it.
@@ -1682,13 +1679,13 @@ paths:
 
                         working_copy_busy: The approval was saved, but a project operation owns a working-copy turn; merge again when it finishes.
                     schema:
-                        $ref: '#/definitions/HighbayApproveAndMergeConflictResponseBody'
+                        $ref: '#/definitions/HighbayApproveAndMergeStaleMergeReviewResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: conflict
+                            name: stale_merge_review
                             temporary: false
                             timeout: false
                 "422":
@@ -1713,6 +1710,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: not_implemented
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the pending merge comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayApproveAndMergeUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -3188,12 +3197,12 @@ paths:
             tags:
                 - highbay
             summary: merge_change highbay
-            description: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.
+            description: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the destination and complete tree still match the comparison, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.
             operationId: highbay#merge_change
             parameters:
                 - name: change_id
                   in: path
-                  description: Approved change identifier.
+                  description: Change that owns the selected run.
                   required: true
                   type: string
                   minLength: 1
@@ -3203,13 +3212,8 @@ paths:
                   schema:
                     $ref: '#/definitions/MergeChangePayload'
                     required:
-                        - request_revision
-                        - candidate_commit
-                        - report_digest
-                        - target_id
                         - run_id
-                        - target_branch
-                        - expected_head_commit
+                        - review_id
             responses:
                 "200":
                     description: OK response.
@@ -3247,6 +3251,8 @@ paths:
                             timeout: false
                 "409":
                     description: |-
+                        stale_merge_review: The selected comparison changed. Reopen Review changes before merging.
+
                         not_approved: The current live approval, verification report or open build does not match this request.
 
                         branch_changed: The checked-out branch or its tip changed before integration; the message names the expected and observed values. Review the destination again before merging.
@@ -3259,13 +3265,25 @@ paths:
 
                         working_copy_busy: A project operation currently owns a working-copy turn; try again when it finishes.
                     schema:
-                        $ref: '#/definitions/HighbayMergeChangeNotApprovedResponseBody'
+                        $ref: '#/definitions/HighbayMergeChangeStaleMergeReviewResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: not_approved
+                            name: stale_merge_review
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the pending merge comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayMergeChangeUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
                             temporary: false
                             timeout: false
             schemes:
@@ -7654,6 +7672,267 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /verifications/{run_id}/merge-review:
+        post:
+            tags:
+                - highbay
+            summary: prepare_merge_review highbay
+            description: Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Opening unchanged inputs reuses the same comparison. Preparation runs no hooks and changes no approval, branch, index or working files.
+            operationId: highbay#prepare_merge_review
+            parameters:
+                - name: run_id
+                  in: path
+                  description: Exact verification run selected in Validate.
+                  required: true
+                  type: string
+                  minLength: 1
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MergeReview'
+                        required:
+                            - id
+                            - destination
+                            - paths
+                "403":
+                    description: 'forbidden: Only the project owner may prepare and read this comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareMergeReviewForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The saved verification or selected changed file could not be found.'
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareMergeReviewNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: |-
+                        not_approved: The selected run is no longer eligible for approval and merge.
+
+                        merge_conflict: Git could not prepare the exact integration. The message explains the blocker.
+
+                        detached_head: Check out the local branch that should receive the verified result.
+
+                        stale_merge_review: The comparison inputs changed. Reopen Review changes.
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareMergeReviewNotApprovedResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_approved
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the project or its pending merge comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayPrepareMergeReviewUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /verifications/{run_id}/merge-reviews/{review_id}/file:
+        get:
+            tags:
+                - highbay
+            summary: get_merge_review_file highbay
+            description: Read the exact before and proposed after text and patch of one changed path in the selected comparison. The server never reads an unchanged path or a working-tree file.
+            operationId: highbay#get_merge_review_file
+            parameters:
+                - name: file
+                  in: query
+                  description: File identity returned by a merge comparison. Use it to open the path without copying or normalizing its display label.
+                  required: true
+                  type: string
+                  maxLength: 8192
+                  pattern: ^[A-Za-z0-9_-]+$
+                - name: run_id
+                  in: path
+                  description: Verification run selected in Validate.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: review_id
+                  in: path
+                  description: Identity returned when the project owner prepares a merge comparison. The same eligible inputs and proposed Git tree have the same identity.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/FileChangeDetail'
+                        required:
+                            - before
+                            - after
+                            - patch
+                "403":
+                    description: 'forbidden: Only the project owner may prepare and read this comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetMergeReviewFileForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The saved verification or selected changed file could not be found.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetMergeReviewFileNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'stale_merge_review: The comparison inputs changed. Reopen Review changes.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetMergeReviewFileStaleMergeReviewResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: stale_merge_review
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The requested file identity is malformed.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetMergeReviewFileUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the project or its pending merge comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetMergeReviewFileUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /verifications/{run_id}/merge-reviews/{review_id}/files:
+        get:
+            tags:
+                - highbay
+            summary: list_merge_review_files highbay
+            description: Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.
+            operationId: highbay#list_merge_review_files
+            parameters:
+                - name: offset
+                  in: query
+                  description: Next offset from the preceding page.
+                  required: true
+                  type: integer
+                  minimum: 1
+                - name: run_id
+                  in: path
+                  description: Verification run selected in Validate.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: review_id
+                  in: path
+                  description: Identity returned when the project owner prepares a merge comparison. The same eligible inputs and proposed Git tree have the same identity.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MergeReviewFiles'
+                        required:
+                            - files
+                "403":
+                    description: 'forbidden: Only the project owner may prepare and read this comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayListMergeReviewFilesForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The saved verification or selected changed file could not be found.'
+                    schema:
+                        $ref: '#/definitions/HighbayListMergeReviewFilesNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'stale_merge_review: The comparison inputs changed. Reopen Review changes.'
+                    schema:
+                        $ref: '#/definitions/HighbayListMergeReviewFilesStaleMergeReviewResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: stale_merge_review
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the project or its pending merge comparison.'
+                    schema:
+                        $ref: '#/definitions/HighbayListMergeReviewFilesUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /verifications/{run_id}/review:
         get:
             tags:
@@ -10947,57 +11226,22 @@ definitions:
         title: ApproveAndMergePayload
         type: object
         properties:
-            candidate_commit:
+            review_id:
                 type: string
-                description: Candidate commit of the passed result.
-                example: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            expected_head_commit:
-                type: string
-                description: Full commit ID at the tip of target_branch when the owner chose to merge.
-                example: 69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            report_digest:
-                type: string
-                description: Digest of the passed verification report.
-                example: lq5
-                minLength: 1
-            request_revision:
-                type: string
-                description: Confirmed revision the result was verified against.
-                example: da4
-                minLength: 1
+                description: Exact prepared comparison the person can inspect before merging.
+                example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+                pattern: ^[0-9a-f]{64}$
             run_id:
                 type: string
-                description: Exact verification run named for approval and merge.
+                description: Verified run opened in Validate.
                 example: l6
                 minLength: 1
-            target_branch:
-                type: string
-                description: Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs.
-                example: oge
-                minLength: 1
-            target_id:
-                type: string
-                description: Exact target the selected run checked.
-                example: 592dfbd056af2253afdd30b581624d0a
-                pattern: ^[0-9a-f]{32}$
         example:
-            candidate_commit: 22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41
-            expected_head_commit: 69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07
-            report_digest: lq5
-            request_revision: da4
+            review_id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
             run_id: l6
-            target_branch: oge
-            target_id: 592dfbd056af2253afdd30b581624d0a
         required:
-            - request_revision
-            - candidate_commit
-            - report_digest
-            - target_id
             - run_id
-            - target_branch
-            - expected_head_commit
+            - review_id
     ApproveMergePayload:
         title: ApproveMergePayload
         type: object
@@ -21810,6 +22054,34 @@ definitions:
             package_dir: lp
         required:
             - package_dir
+    FileChangeDetail:
+        title: FileChangeDetail
+        type: object
+        properties:
+            after:
+                $ref: '#/definitions/FileText'
+            before:
+                $ref: '#/definitions/FileText'
+            patch:
+                $ref: '#/definitions/FilePatch'
+        description: 'One file changed between two fixed versions: its text before and after the change, and the comparison between them.'
+        example:
+            after:
+                content:
+                    type: omitted
+                    value: non_text
+            before:
+                content:
+                    type: omitted
+                    value: non_text
+            patch:
+                content:
+                    type: metadata_only
+                    value: {}
+        required:
+            - before
+            - after
+            - patch
     FileMetadataChange:
         title: FileMetadataChange
         type: object
@@ -23927,6 +24199,49 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayApproveAndMergeStaleMergeReviewResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayApproveAndMergeTestsNotAcceptedResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -23963,6 +24278,49 @@ definitions:
             name: bad_request
             temporary: false
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayApproveAndMergeUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
         required:
             - name
             - id
@@ -30583,6 +30941,221 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayGetMergeReviewFileForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetMergeReviewFileNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetMergeReviewFileStaleMergeReviewResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetMergeReviewFileUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetMergeReviewFileUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayGetModelConnectionForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -33703,6 +34276,178 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayListMergeReviewFilesForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListMergeReviewFilesNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListMergeReviewFilesStaleMergeReviewResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListMergeReviewFilesUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayListRepositoryFindingFilesConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -35228,6 +35973,92 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayMergeChangeStaleMergeReviewResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayMergeChangeUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayMergeChangeWorkingCopyBusyResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -35628,6 +36459,307 @@ definitions:
             name: bad_request
             temporary: false
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewDetachedHeadResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewMergeConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewNotApprovedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewStaleMergeReviewResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayPrepareMergeReviewUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
         required:
             - name
             - id
@@ -47772,57 +48904,130 @@ definitions:
         title: MergeChangePayload
         type: object
         properties:
-            candidate_commit:
+            review_id:
                 type: string
-                description: Approved candidate commit.
-                example: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            expected_head_commit:
-                type: string
-                description: Full commit ID at the tip of target_branch when the owner chose to merge.
-                example: 1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e
-                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-            report_digest:
-                type: string
-                description: Approved report digest.
-                example: q6f
-                minLength: 1
-            request_revision:
-                type: string
-                description: Approved revision.
-                example: mww
-                minLength: 1
+                description: Exact prepared comparison the person can inspect before merging.
+                example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+                pattern: ^[0-9a-f]{64}$
             run_id:
                 type: string
-                description: Exact verification run named for approval and merge.
+                description: Verified run opened in Validate.
                 example: o8
                 minLength: 1
-            target_branch:
-                type: string
-                description: Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs. Git has no merge that names its target branch, so a checkout that runs concurrently with a write itself is outside this check.
-                example: uy
-                minLength: 1
-            target_id:
-                type: string
-                description: Exact target the selected run checked.
-                example: 592dfbd056af2253afdd30b581624d0a
-                pattern: ^[0-9a-f]{32}$
         example:
-            candidate_commit: 0b1e620a3dce5b5b5034ac0550ec82009884fddb
-            expected_head_commit: 1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e
-            report_digest: q6f
-            request_revision: mww
+            review_id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
             run_id: o8
-            target_branch: uy
-            target_id: 592dfbd056af2253afdd30b581624d0a
         required:
-            - request_revision
-            - candidate_commit
-            - report_digest
-            - target_id
             - run_id
-            - target_branch
-            - expected_head_commit
+            - review_id
+    MergeReview:
+        title: MergeReview
+        type: object
+        properties:
+            destination:
+                $ref: '#/definitions/BranchCommit'
+            id:
+                type: string
+                description: Use this comparison to read its files or apply the exact reviewed result.
+                example: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+                pattern: ^[0-9a-f]{64}$
+            paths:
+                $ref: '#/definitions/MergeReviewFiles'
+        description: The complete comparison prepared for one eligible verification. The first file page is included, and later reads use the same immutable tree.
+        example:
+            destination:
+                branch: 9n
+                head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+            id: 833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d
+            paths:
+                files:
+                    - change: added
+                      file: cl7
+                      name: cp
+                    - change: added
+                      file: cl7
+                      name: cp
+                    - change: added
+                      file: cl7
+                      name: cp
+                next_offset: 3577500243508343337
+        required:
+            - id
+            - destination
+            - paths
+    MergeReviewFile:
+        title: MergeReviewFile
+        type: object
+        properties:
+            change:
+                type: string
+                description: How this path changes between the destination and proposed result.
+                example: added
+                enum:
+                    - added
+                    - modified
+                    - deleted
+                    - type_changed
+            file:
+                type: string
+                description: Identity to send when opening this file.
+                example: cl7
+                pattern: ^[A-Za-z0-9_-]+$
+                maxLength: 8192
+            name:
+                type: string
+                description: Printable repository-relative path. Escapes preserve the difference between look-alike paths.
+                example: cp
+                minLength: 1
+        description: One changed path in the complete proposed merge tree. A rename appears as the removal of one path and addition of the other.
+        example:
+            change: added
+            file: cl7
+            name: cp
+        required:
+            - file
+            - name
+            - change
+    MergeReviewFiles:
+        title: MergeReviewFiles
+        type: object
+        properties:
+            files:
+                type: array
+                items:
+                    $ref: '#/definitions/MergeReviewFile'
+                description: Changed paths in this page.
+                example:
+                    - change: added
+                      file: cl7
+                      name: cp
+                    - change: added
+                      file: cl7
+                      name: cp
+                    - change: added
+                      file: cl7
+                      name: cp
+            next_offset:
+                type: integer
+                description: Offset for the next page, omitted when every changed path has been listed.
+                example: 3577500243508343337
+                format: int64
+                minimum: 1
+        description: A bounded page of changed paths in repository order. A continuation stays on the same prepared comparison.
+        example:
+            files:
+                - change: added
+                  file: cl7
+                  name: cp
+                - change: added
+                  file: cl7
+                  name: cp
+                - change: added
+                  file: cl7
+                  name: cp
+            next_offset: 3577500243508343337
+        required:
+            - files
     MergedBranch:
         title: MergedBranch
         type: object

@@ -5,12 +5,14 @@ import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { changeRevisionKey, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
   AgreedChangeSummary, BuildVerificationList, LiveTargetStatus, MergedBranch,
-  ModelConnection, Operations, VerificationReviewResult, WorkspaceVerdict,
+  MergeReview, ModelConnection, Operations, VerificationReviewResult, WorkspaceVerdict,
 } from "../../types";
 import {
-  Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, ModalDialog, ProgressChecklist, StageLead, StageRail,
+  Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, ProgressChecklist, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
+import type { WorkspaceRequest } from "../../workspace-route";
+import { MergeReviewPane, useMergeReview } from "./merge-review";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
@@ -22,8 +24,8 @@ import {
 // PreviousVerifiedResult contains the exact agreements on the earlier mergeable result.
 export interface PreviousVerifiedResult {
   agreements: readonly AgreedChangeSummary[];
-  branch: string;
-  merge: () => void;
+  runID: string;
+  merge: (review: MergeReview) => Promise<"stale" | "settled">;
 }
 
 // VerdictLiveTrial binds the inline Try it live tab to the observed candidate.
@@ -46,6 +48,7 @@ export interface VerdictLiveTrial {
 
 interface VerdictViewProps {
   address: VerdictAddress;
+  request: WorkspaceRequest;
   result: VerificationReviewResult;
   evidenceResult?: VerificationReviewResult;
   history: BuildVerificationList;
@@ -62,7 +65,7 @@ interface VerdictViewProps {
   liveTrial?: VerdictLiveTrial;
   replyDraftScope?: string;
   onNavigate: (address: WorkspaceAddress) => void;
-  onMerge?: () => void;
+  onMerge?: (review: MergeReview) => Promise<"stale" | "settled">;
   onCheckAgain?: () => void;
   offline: boolean;
   onSetAside?: (agreement: AgreedChangeSummary) => void;
@@ -73,11 +76,24 @@ interface VerdictViewProps {
 // VerdictView renders the three-tab Validate stage (Overview, Try it live, Evidence & runs)
 // and uses the server's observed approval state to label its merge action.
 export function VerdictView({
-  address, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
+  address, request, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
   nextProposal, buildAddress, repairing = false, previous, liveTrial, replyDraftScope,
   onNavigate, onMerge, onCheckAgain, onSetAside, offline, pending, error,
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
+  const [reviewPane, setReviewPane] = useState<{runID: string; opener: HTMLElement}>();
+  const reviewRunID = onMerge !== undefined ? result.run_id : previous?.runID;
+  const offer = merged !== undefined || reviewRunID === undefined || branch === undefined || branchCommit === undefined
+    ? undefined : { runID: reviewRunID, branch, head: branchCommit };
+  const reviewOpener = reviewPane?.runID === offer?.runID ? reviewPane?.opener : undefined;
+  const preparation = useMergeReview(request, offer, offline);
+  const review = preparation.review;
+  const previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : undefined;
+
+  async function applyReview(merge: ((prepared: MergeReview) => Promise<"stale" | "settled">) | undefined) {
+    if (merge === undefined || review === undefined) return;
+    if (await merge(review) === "stale") preparation.invalidate();
+  }
   const activeTab: VerdictTab = address.tab ?? "overview";
   const motionKey = activeTab + (address.evidenceRunID ?? "");
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
@@ -494,23 +510,37 @@ export function VerdictView({
           >
             <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
-                <Button variant="primary" disabled={pending} onClick={onMerge}>
+                <Button variant="primary" disabled={pending || review === undefined} onClick={() => void applyReview(onMerge)}>
                   {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
                 </Button>
               )}
               {previous === undefined ? null : (
-                <Button variant="secondary" disabled={pending} onClick={() => setConfirmPrevious(previous)}>
+                <Button variant="secondary" disabled={pending || review === undefined} onClick={() => setConfirmPrevious(previous)}>
                   Merge last verified result
                 </Button>
               )}
+              {offer === undefined ? null : (
+                <LinkButton variant="text" disabled={offline} onClick={(event) => {
+                  if (reviewOpener !== undefined) {
+                    setReviewPane(undefined);
+                    return;
+                  }
+                  setReviewPane({ runID: offer.runID, opener: event.currentTarget });
+                  preparation.refresh();
+                }}>
+                  Review changes
+                </LinkButton>
+              )}
             </div>
-            {onMerge === undefined || branch === undefined ? null : (
+            {review === undefined ? null : (
               <p className="verification-destination">
-                Merges this result into the checked-out branch (<code>{branch}</code>)
-                {!approvalSaved || branchCommit === undefined ? null : <> at <code>{branchCommit.slice(0, 8)}</code></>}.
+                Merges this result into <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.
                 <small>Merging deploys nothing.</small>
               </p>
             )}
+            {reviewOpener !== undefined ? null : preparation.loading ? (
+              <p role="status">Preparing the merge comparison…</p>
+            ) : preparation.message === undefined ? null : <p role="status">{preparation.message}</p>}
           </section>
         )}
         <div className="section-heading">
@@ -553,9 +583,14 @@ export function VerdictView({
           <p className="verdict-stamp">Check started {verificationTime(result.accepted_at)}</p>
         </div>
       </StageRail>
+      {offer === undefined || reviewOpener === undefined ? null : (
+        <MergeReviewPane runID={offer.runID} review={review} request={request}
+          loading={preparation.loading} message={preparation.message} opener={reviewOpener}
+          onClose={() => setReviewPane(undefined)} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
+      )}
       <ModalDialog
         id="verification-merge-earlier"
-        open={confirmPrevious !== undefined}
+        open={previousReview !== undefined}
         title={confirmPrevious === undefined
           ? "Merge the last verified result?"
           : `Merge the verified result for ${new Intl.ListFormat("en").format(confirmPrevious.agreements.map((item) => `“${item.summary}”`))}?`}
@@ -563,10 +598,10 @@ export function VerdictView({
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmPrevious(undefined)}>Cancel</Button>
-            <Button variant="primary" disabled={pending} onClick={() => {
-              const merge = confirmPrevious?.merge;
+            <Button variant="primary" disabled={pending || review === undefined} onClick={() => {
+              const merge = previousReview?.merge;
               setConfirmPrevious(undefined);
-              merge?.();
+              void applyReview(merge);
             }}>Merge verified result</Button>
           </>
         }
@@ -574,7 +609,8 @@ export function VerdictView({
         {confirmPrevious === undefined ? null : (
           <>
             <p>
-              Merges the verified result into the checked-out branch (<code>{confirmPrevious.branch}</code>).
+              {review === undefined ? "Review the new destination before merging."
+                : <>Merges the verified result into <code>{review.destination.branch}</code> at <code>{review.destination.head_commit.slice(0, 8)}</code>.</>}
               Highbay refreshes the newer requests against the merged project before building them.
             </p>
             <ul>

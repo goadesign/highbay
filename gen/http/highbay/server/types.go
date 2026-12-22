@@ -368,46 +368,19 @@ type WithdrawQuestionRequestBody struct {
 // MergeChangeRequestBody is the type of the "highbay" service "merge_change"
 // endpoint HTTP request body.
 type MergeChangeRequestBody struct {
-	// Approved revision.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Approved candidate commit.
-	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
-	// Approved report digest.
-	ReportDigest *string `form:"report_digest,omitempty" json:"report_digest,omitempty" xml:"report_digest,omitempty"`
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs. Git has no merge that names its target branch, so a
-	// checkout that runs concurrently with a write itself is outside this check.
-	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
-	// Exact target the selected run checked.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit *string `form:"expected_head_commit,omitempty" json:"expected_head_commit,omitempty" xml:"expected_head_commit,omitempty"`
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
 // ApproveAndMergeRequestBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP request body.
 type ApproveAndMergeRequestBody struct {
-	// Confirmed revision the result was verified against.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Candidate commit of the passed result.
-	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
-	// Digest of the passed verification report.
-	ReportDigest *string `form:"report_digest,omitempty" json:"report_digest,omitempty" xml:"report_digest,omitempty"`
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs.
-	TargetBranch *string `form:"target_branch,omitempty" json:"target_branch,omitempty" xml:"target_branch,omitempty"`
-	// Exact target the selected run checked.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit *string `form:"expected_head_commit,omitempty" json:"expected_head_commit,omitempty" xml:"expected_head_commit,omitempty"`
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
 // RunBaselineCheckRequestBody is the type of the "highbay" service
@@ -2125,6 +2098,38 @@ type ApproveAndMergeResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// Full commit ID on that branch.
 	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
+}
+
+// PrepareMergeReviewResponseBody is the type of the "highbay" service
+// "prepare_merge_review" endpoint HTTP response body.
+type PrepareMergeReviewResponseBody struct {
+	// Use this comparison to read its files or apply the exact reviewed result.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Local checked-out branch and tip the comparison starts from.
+	Destination *BranchCommitResponseBody `form:"destination" json:"destination" xml:"destination"`
+	// First page of changed repository paths, including generated review and
+	// layout files.
+	Paths *MergeReviewFilesResponseBody `form:"paths" json:"paths" xml:"paths"`
+}
+
+// ListMergeReviewFilesResponseBody is the type of the "highbay" service
+// "list_merge_review_files" endpoint HTTP response body.
+type ListMergeReviewFilesResponseBody struct {
+	// Changed paths in this page.
+	Files []*MergeReviewFileResponseBody `form:"files" json:"files" xml:"files"`
+	// Offset for the next page, omitted when every changed path has been listed.
+	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
+}
+
+// GetMergeReviewFileResponseBody is the type of the "highbay" service
+// "get_merge_review_file" endpoint HTTP response body.
+type GetMergeReviewFileResponseBody struct {
+	// The file in the earlier version.
+	Before *FileTextResponseBody `form:"before" json:"before" xml:"before"`
+	// The file in the later version.
+	After *FileTextResponseBody `form:"after" json:"after" xml:"after"`
+	// The changes from the earlier version to the later one.
+	Patch *FilePatchResponseBody `form:"patch" json:"patch" xml:"patch"`
 }
 
 // RunBaselineCheckResponseBody is the type of the "highbay" service
@@ -7578,9 +7583,10 @@ type OpenViewsForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// MergeChangeNotFoundResponseBody is the type of the "highbay" service
-// "merge_change" endpoint HTTP response body for the "not_found" error.
-type MergeChangeNotFoundResponseBody struct {
+// MergeChangeStaleMergeReviewResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "stale_merge_review"
+// error.
+type MergeChangeStaleMergeReviewResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7704,6 +7710,42 @@ type MergeChangeWorkingCopyBusyResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// MergeChangeUnavailableResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "unavailable" error.
+type MergeChangeUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// MergeChangeNotFoundResponseBody is the type of the "highbay" service
+// "merge_change" endpoint HTTP response body for the "not_found" error.
+type MergeChangeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // MergeChangeForbiddenResponseBody is the type of the "highbay" service
 // "merge_change" endpoint HTTP response body for the "forbidden" error.
 type MergeChangeForbiddenResponseBody struct {
@@ -7722,9 +7764,10 @@ type MergeChangeForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// ApproveAndMergeNotFoundResponseBody is the type of the "highbay" service
-// "approve_and_merge" endpoint HTTP response body for the "not_found" error.
-type ApproveAndMergeNotFoundResponseBody struct {
+// ApproveAndMergeStaleMergeReviewResponseBody is the type of the "highbay"
+// service "approve_and_merge" endpoint HTTP response body for the
+// "stale_merge_review" error.
+type ApproveAndMergeStaleMergeReviewResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7927,6 +7970,42 @@ type ApproveAndMergeWorkingCopyBusyResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ApproveAndMergeUnavailableResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "unavailable" error.
+type ApproveAndMergeUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ApproveAndMergeNotFoundResponseBody is the type of the "highbay" service
+// "approve_and_merge" endpoint HTTP response body for the "not_found" error.
+type ApproveAndMergeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ApproveAndMergeUnprocessableResponseBody is the type of the "highbay"
 // service "approve_and_merge" endpoint HTTP response body for the
 // "unprocessable" error.
@@ -7968,6 +8047,308 @@ type ApproveAndMergeNotImplementedResponseBody struct {
 // ApproveAndMergeForbiddenResponseBody is the type of the "highbay" service
 // "approve_and_merge" endpoint HTTP response body for the "forbidden" error.
 type ApproveAndMergeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewNotApprovedResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "not_approved" error.
+type PrepareMergeReviewNotApprovedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewMergeConflictResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "merge_conflict" error.
+type PrepareMergeReviewMergeConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewDetachedHeadResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "detached_head" error.
+type PrepareMergeReviewDetachedHeadResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewStaleMergeReviewResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "stale_merge_review" error.
+type PrepareMergeReviewStaleMergeReviewResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewNotFoundResponseBody is the type of the "highbay" service
+// "prepare_merge_review" endpoint HTTP response body for the "not_found" error.
+type PrepareMergeReviewNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewForbiddenResponseBody is the type of the "highbay" service
+// "prepare_merge_review" endpoint HTTP response body for the "forbidden" error.
+type PrepareMergeReviewForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// PrepareMergeReviewUnavailableResponseBody is the type of the "highbay"
+// service "prepare_merge_review" endpoint HTTP response body for the
+// "unavailable" error.
+type PrepareMergeReviewUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListMergeReviewFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_merge_review_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListMergeReviewFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListMergeReviewFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_merge_review_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListMergeReviewFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListMergeReviewFilesStaleMergeReviewResponseBody is the type of the
+// "highbay" service "list_merge_review_files" endpoint HTTP response body for
+// the "stale_merge_review" error.
+type ListMergeReviewFilesStaleMergeReviewResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListMergeReviewFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_merge_review_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListMergeReviewFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetMergeReviewFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_merge_review_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetMergeReviewFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetMergeReviewFileNotFoundResponseBody is the type of the "highbay" service
+// "get_merge_review_file" endpoint HTTP response body for the "not_found"
+// error.
+type GetMergeReviewFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetMergeReviewFileForbiddenResponseBody is the type of the "highbay" service
+// "get_merge_review_file" endpoint HTTP response body for the "forbidden"
+// error.
+type GetMergeReviewFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetMergeReviewFileStaleMergeReviewResponseBody is the type of the "highbay"
+// service "get_merge_review_file" endpoint HTTP response body for the
+// "stale_merge_review" error.
+type GetMergeReviewFileStaleMergeReviewResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetMergeReviewFileUnavailableResponseBody is the type of the "highbay"
+// service "get_merge_review_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetMergeReviewFileUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15900,6 +16281,51 @@ type PersonQuestionAnswerResponseBody struct {
 	AnsweredAt string `form:"answered_at" json:"answered_at" xml:"answered_at"`
 }
 
+// MergeReviewFilesResponseBody is used to define fields on response body types.
+type MergeReviewFilesResponseBody struct {
+	// Changed paths in this page.
+	Files []*MergeReviewFileResponseBody `form:"files" json:"files" xml:"files"`
+	// Offset for the next page, omitted when every changed path has been listed.
+	NextOffset *int `form:"next_offset,omitempty" json:"next_offset,omitempty" xml:"next_offset,omitempty"`
+}
+
+// MergeReviewFileResponseBody is used to define fields on response body types.
+type MergeReviewFileResponseBody struct {
+	// Identity to send when opening this file.
+	File string `form:"file" json:"file" xml:"file"`
+	// Printable repository-relative path. Escapes preserve the difference between
+	// look-alike paths.
+	Name string `form:"name" json:"name" xml:"name"`
+	// How this path changes between the destination and proposed result.
+	Change string `form:"change" json:"change" xml:"change"`
+}
+
+// FileTextResponseBody is used to define fields on response body types.
+type FileTextResponseBody struct {
+	// Exact text, absence, or the reason no text is shown.
+	Content FileTextContentResponseBody `form:"content" json:"content" xml:"content"`
+}
+
+// AbsentFileResponseBody is used to define fields on response body types.
+type AbsentFileResponseBody struct {
+}
+
+// FilePatchResponseBody is used to define fields on response body types.
+type FilePatchResponseBody struct {
+	// Text hunks, no changes, a metadata-only change, or the reason the comparison
+	// has no text.
+	Content FilePatchContentResponseBody `form:"content" json:"content" xml:"content"`
+}
+
+// UnchangedFileResponseBody is used to define fields on response body types.
+type UnchangedFileResponseBody struct {
+}
+
+// FileMetadataChangeResponseBody is used to define fields on response body
+// types.
+type FileMetadataChangeResponseBody struct {
+}
+
 // BaselineTestFailureResponseBody is used to define fields on response body
 // types.
 type BaselineTestFailureResponseBody struct {
@@ -18121,16 +18547,6 @@ type WorkingCopyPathMatchResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 }
 
-// FileTextResponseBody is used to define fields on response body types.
-type FileTextResponseBody struct {
-	// Exact text, absence, or the reason no text is shown.
-	Content FileTextContentResponseBody `form:"content" json:"content" xml:"content"`
-}
-
-// AbsentFileResponseBody is used to define fields on response body types.
-type AbsentFileResponseBody struct {
-}
-
 // ResolvedWorkingCopyIndexResponseBody is used to define fields on response
 // body types.
 type ResolvedWorkingCopyIndexResponseBody struct {
@@ -18138,22 +18554,6 @@ type ResolvedWorkingCopyIndexResponseBody struct {
 	Staged *FilePatchResponseBody `form:"staged" json:"staged" xml:"staged"`
 	// Changes from the index entry to the working file.
 	Unstaged *FilePatchResponseBody `form:"unstaged" json:"unstaged" xml:"unstaged"`
-}
-
-// FilePatchResponseBody is used to define fields on response body types.
-type FilePatchResponseBody struct {
-	// Text hunks, no changes, a metadata-only change, or the reason the comparison
-	// has no text.
-	Content FilePatchContentResponseBody `form:"content" json:"content" xml:"content"`
-}
-
-// UnchangedFileResponseBody is used to define fields on response body types.
-type UnchangedFileResponseBody struct {
-}
-
-// FileMetadataChangeResponseBody is used to define fields on response body
-// types.
-type FileMetadataChangeResponseBody struct {
 }
 
 // UnresolvedWorkingCopyIndexResponseBody is used to define fields on response
@@ -40599,6 +40999,58 @@ func NewApproveAndMergeResponseBody(res *highbay.MergedBranch) *ApproveAndMergeR
 	return body
 }
 
+// NewPrepareMergeReviewResponseBody builds the HTTP response body from the
+// result of the "prepare_merge_review" endpoint of the "highbay" service.
+func NewPrepareMergeReviewResponseBody(res *highbay.MergeReview) *PrepareMergeReviewResponseBody {
+	body := &PrepareMergeReviewResponseBody{
+		ID: string(res.ID),
+	}
+	if res.Destination != nil {
+		body.Destination = marshalHighbayBranchCommitToBranchCommitResponseBody(res.Destination)
+	}
+	if res.Paths != nil {
+		body.Paths = marshalHighbayMergeReviewFilesToMergeReviewFilesResponseBody(res.Paths)
+	}
+	return body
+}
+
+// NewListMergeReviewFilesResponseBody builds the HTTP response body from the
+// result of the "list_merge_review_files" endpoint of the "highbay" service.
+func NewListMergeReviewFilesResponseBody(res *highbay.MergeReviewFiles) *ListMergeReviewFilesResponseBody {
+	body := &ListMergeReviewFilesResponseBody{
+		NextOffset: res.NextOffset,
+	}
+	if res.Files != nil {
+		body.Files = make([]*MergeReviewFileResponseBody, len(res.Files))
+		for i, val := range res.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = marshalHighbayMergeReviewFileToMergeReviewFileResponseBody(val)
+		}
+	} else {
+		body.Files = []*MergeReviewFileResponseBody{}
+	}
+	return body
+}
+
+// NewGetMergeReviewFileResponseBody builds the HTTP response body from the
+// result of the "get_merge_review_file" endpoint of the "highbay" service.
+func NewGetMergeReviewFileResponseBody(res *highbay.FileChangeDetail) *GetMergeReviewFileResponseBody {
+	body := &GetMergeReviewFileResponseBody{}
+	if res.Before != nil {
+		body.Before = marshalHighbayFileTextToFileTextResponseBody(res.Before)
+	}
+	if res.After != nil {
+		body.After = marshalHighbayFileTextToFileTextResponseBody(res.After)
+	}
+	if res.Patch != nil {
+		body.Patch = marshalHighbayFilePatchToFilePatchResponseBody(res.Patch)
+	}
+	return body
+}
+
 // NewRunBaselineCheckResponseBody builds the HTTP response body from the
 // result of the "run_baseline_check" endpoint of the "highbay" service.
 func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineCheckResponseBody {
@@ -48220,10 +48672,10 @@ func NewOpenViewsForbiddenResponseBody(res *goa.ServiceError) *OpenViewsForbidde
 	return body
 }
 
-// NewMergeChangeNotFoundResponseBody builds the HTTP response body from the
-// result of the "merge_change" endpoint of the "highbay" service.
-func NewMergeChangeNotFoundResponseBody(res *goa.ServiceError) *MergeChangeNotFoundResponseBody {
-	body := &MergeChangeNotFoundResponseBody{
+// NewMergeChangeStaleMergeReviewResponseBody builds the HTTP response body
+// from the result of the "merge_change" endpoint of the "highbay" service.
+func NewMergeChangeStaleMergeReviewResponseBody(res *goa.ServiceError) *MergeChangeStaleMergeReviewResponseBody {
+	body := &MergeChangeStaleMergeReviewResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -48318,6 +48770,34 @@ func NewMergeChangeWorkingCopyBusyResponseBody(res *goa.ServiceError) *MergeChan
 	return body
 }
 
+// NewMergeChangeUnavailableResponseBody builds the HTTP response body from the
+// result of the "merge_change" endpoint of the "highbay" service.
+func NewMergeChangeUnavailableResponseBody(res *goa.ServiceError) *MergeChangeUnavailableResponseBody {
+	body := &MergeChangeUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewMergeChangeNotFoundResponseBody builds the HTTP response body from the
+// result of the "merge_change" endpoint of the "highbay" service.
+func NewMergeChangeNotFoundResponseBody(res *goa.ServiceError) *MergeChangeNotFoundResponseBody {
+	body := &MergeChangeNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewMergeChangeForbiddenResponseBody builds the HTTP response body from the
 // result of the "merge_change" endpoint of the "highbay" service.
 func NewMergeChangeForbiddenResponseBody(res *goa.ServiceError) *MergeChangeForbiddenResponseBody {
@@ -48332,10 +48812,10 @@ func NewMergeChangeForbiddenResponseBody(res *goa.ServiceError) *MergeChangeForb
 	return body
 }
 
-// NewApproveAndMergeNotFoundResponseBody builds the HTTP response body from
-// the result of the "approve_and_merge" endpoint of the "highbay" service.
-func NewApproveAndMergeNotFoundResponseBody(res *goa.ServiceError) *ApproveAndMergeNotFoundResponseBody {
-	body := &ApproveAndMergeNotFoundResponseBody{
+// NewApproveAndMergeStaleMergeReviewResponseBody builds the HTTP response body
+// from the result of the "approve_and_merge" endpoint of the "highbay" service.
+func NewApproveAndMergeStaleMergeReviewResponseBody(res *goa.ServiceError) *ApproveAndMergeStaleMergeReviewResponseBody {
+	body := &ApproveAndMergeStaleMergeReviewResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -48487,6 +48967,34 @@ func NewApproveAndMergeWorkingCopyBusyResponseBody(res *goa.ServiceError) *Appro
 	return body
 }
 
+// NewApproveAndMergeUnavailableResponseBody builds the HTTP response body from
+// the result of the "approve_and_merge" endpoint of the "highbay" service.
+func NewApproveAndMergeUnavailableResponseBody(res *goa.ServiceError) *ApproveAndMergeUnavailableResponseBody {
+	body := &ApproveAndMergeUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewApproveAndMergeNotFoundResponseBody builds the HTTP response body from
+// the result of the "approve_and_merge" endpoint of the "highbay" service.
+func NewApproveAndMergeNotFoundResponseBody(res *goa.ServiceError) *ApproveAndMergeNotFoundResponseBody {
+	body := &ApproveAndMergeNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewApproveAndMergeUnprocessableResponseBody builds the HTTP response body
 // from the result of the "approve_and_merge" endpoint of the "highbay" service.
 func NewApproveAndMergeUnprocessableResponseBody(res *goa.ServiceError) *ApproveAndMergeUnprocessableResponseBody {
@@ -48519,6 +49027,244 @@ func NewApproveAndMergeNotImplementedResponseBody(res *goa.ServiceError) *Approv
 // the result of the "approve_and_merge" endpoint of the "highbay" service.
 func NewApproveAndMergeForbiddenResponseBody(res *goa.ServiceError) *ApproveAndMergeForbiddenResponseBody {
 	body := &ApproveAndMergeForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewNotApprovedResponseBody builds the HTTP response body
+// from the result of the "prepare_merge_review" endpoint of the "highbay"
+// service.
+func NewPrepareMergeReviewNotApprovedResponseBody(res *goa.ServiceError) *PrepareMergeReviewNotApprovedResponseBody {
+	body := &PrepareMergeReviewNotApprovedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewMergeConflictResponseBody builds the HTTP response body
+// from the result of the "prepare_merge_review" endpoint of the "highbay"
+// service.
+func NewPrepareMergeReviewMergeConflictResponseBody(res *goa.ServiceError) *PrepareMergeReviewMergeConflictResponseBody {
+	body := &PrepareMergeReviewMergeConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewDetachedHeadResponseBody builds the HTTP response body
+// from the result of the "prepare_merge_review" endpoint of the "highbay"
+// service.
+func NewPrepareMergeReviewDetachedHeadResponseBody(res *goa.ServiceError) *PrepareMergeReviewDetachedHeadResponseBody {
+	body := &PrepareMergeReviewDetachedHeadResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewStaleMergeReviewResponseBody builds the HTTP response
+// body from the result of the "prepare_merge_review" endpoint of the "highbay"
+// service.
+func NewPrepareMergeReviewStaleMergeReviewResponseBody(res *goa.ServiceError) *PrepareMergeReviewStaleMergeReviewResponseBody {
+	body := &PrepareMergeReviewStaleMergeReviewResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewNotFoundResponseBody builds the HTTP response body from
+// the result of the "prepare_merge_review" endpoint of the "highbay" service.
+func NewPrepareMergeReviewNotFoundResponseBody(res *goa.ServiceError) *PrepareMergeReviewNotFoundResponseBody {
+	body := &PrepareMergeReviewNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewForbiddenResponseBody builds the HTTP response body
+// from the result of the "prepare_merge_review" endpoint of the "highbay"
+// service.
+func NewPrepareMergeReviewForbiddenResponseBody(res *goa.ServiceError) *PrepareMergeReviewForbiddenResponseBody {
+	body := &PrepareMergeReviewForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewPrepareMergeReviewUnavailableResponseBody builds the HTTP response body
+// from the result of the "prepare_merge_review" endpoint of the "highbay"
+// service.
+func NewPrepareMergeReviewUnavailableResponseBody(res *goa.ServiceError) *PrepareMergeReviewUnavailableResponseBody {
+	body := &PrepareMergeReviewUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListMergeReviewFilesNotFoundResponseBody builds the HTTP response body
+// from the result of the "list_merge_review_files" endpoint of the "highbay"
+// service.
+func NewListMergeReviewFilesNotFoundResponseBody(res *goa.ServiceError) *ListMergeReviewFilesNotFoundResponseBody {
+	body := &ListMergeReviewFilesNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListMergeReviewFilesForbiddenResponseBody builds the HTTP response body
+// from the result of the "list_merge_review_files" endpoint of the "highbay"
+// service.
+func NewListMergeReviewFilesForbiddenResponseBody(res *goa.ServiceError) *ListMergeReviewFilesForbiddenResponseBody {
+	body := &ListMergeReviewFilesForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListMergeReviewFilesStaleMergeReviewResponseBody builds the HTTP response
+// body from the result of the "list_merge_review_files" endpoint of the
+// "highbay" service.
+func NewListMergeReviewFilesStaleMergeReviewResponseBody(res *goa.ServiceError) *ListMergeReviewFilesStaleMergeReviewResponseBody {
+	body := &ListMergeReviewFilesStaleMergeReviewResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListMergeReviewFilesUnavailableResponseBody builds the HTTP response body
+// from the result of the "list_merge_review_files" endpoint of the "highbay"
+// service.
+func NewListMergeReviewFilesUnavailableResponseBody(res *goa.ServiceError) *ListMergeReviewFilesUnavailableResponseBody {
+	body := &ListMergeReviewFilesUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetMergeReviewFileUnprocessableResponseBody builds the HTTP response body
+// from the result of the "get_merge_review_file" endpoint of the "highbay"
+// service.
+func NewGetMergeReviewFileUnprocessableResponseBody(res *goa.ServiceError) *GetMergeReviewFileUnprocessableResponseBody {
+	body := &GetMergeReviewFileUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetMergeReviewFileNotFoundResponseBody builds the HTTP response body from
+// the result of the "get_merge_review_file" endpoint of the "highbay" service.
+func NewGetMergeReviewFileNotFoundResponseBody(res *goa.ServiceError) *GetMergeReviewFileNotFoundResponseBody {
+	body := &GetMergeReviewFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetMergeReviewFileForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_merge_review_file" endpoint of the "highbay"
+// service.
+func NewGetMergeReviewFileForbiddenResponseBody(res *goa.ServiceError) *GetMergeReviewFileForbiddenResponseBody {
+	body := &GetMergeReviewFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetMergeReviewFileStaleMergeReviewResponseBody builds the HTTP response
+// body from the result of the "get_merge_review_file" endpoint of the
+// "highbay" service.
+func NewGetMergeReviewFileStaleMergeReviewResponseBody(res *goa.ServiceError) *GetMergeReviewFileStaleMergeReviewResponseBody {
+	body := &GetMergeReviewFileStaleMergeReviewResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetMergeReviewFileUnavailableResponseBody builds the HTTP response body
+// from the result of the "get_merge_review_file" endpoint of the "highbay"
+// service.
+func NewGetMergeReviewFileUnavailableResponseBody(res *goa.ServiceError) *GetMergeReviewFileUnavailableResponseBody {
+	body := &GetMergeReviewFileUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -54104,13 +54850,8 @@ func NewWithdrawQuestionPayload(body *WithdrawQuestionRequestBody, questionID st
 // NewMergeChangePayload builds a highbay service merge_change endpoint payload.
 func NewMergeChangePayload(body *MergeChangeRequestBody, changeID string) *highbay.MergeChangePayload {
 	v := &highbay.MergeChangePayload{
-		RequestRevision:    *body.RequestRevision,
-		CandidateCommit:    *body.CandidateCommit,
-		ReportDigest:       *body.ReportDigest,
-		TargetBranch:       *body.TargetBranch,
-		TargetID:           highbay.BuildTargetID(*body.TargetID),
-		RunID:              *body.RunID,
-		ExpectedHeadCommit: *body.ExpectedHeadCommit,
+		RunID:    *body.RunID,
+		ReviewID: highbay.MergeReviewID(*body.ReviewID),
 	}
 	v.ChangeID = changeID
 
@@ -54121,15 +54862,41 @@ func NewMergeChangePayload(body *MergeChangeRequestBody, changeID string) *highb
 // endpoint payload.
 func NewApproveAndMergePayload(body *ApproveAndMergeRequestBody, changeID string) *highbay.ApproveAndMergePayload {
 	v := &highbay.ApproveAndMergePayload{
-		RequestRevision:    *body.RequestRevision,
-		CandidateCommit:    *body.CandidateCommit,
-		ReportDigest:       *body.ReportDigest,
-		TargetBranch:       *body.TargetBranch,
-		TargetID:           highbay.BuildTargetID(*body.TargetID),
-		RunID:              *body.RunID,
-		ExpectedHeadCommit: *body.ExpectedHeadCommit,
+		RunID:    *body.RunID,
+		ReviewID: highbay.MergeReviewID(*body.ReviewID),
 	}
 	v.ChangeID = changeID
+
+	return v
+}
+
+// NewPrepareMergeReviewPayload builds a highbay service prepare_merge_review
+// endpoint payload.
+func NewPrepareMergeReviewPayload(runID string) *highbay.PrepareMergeReviewPayload {
+	v := &highbay.PrepareMergeReviewPayload{}
+	v.RunID = runID
+
+	return v
+}
+
+// NewListMergeReviewFilesPayload builds a highbay service
+// list_merge_review_files endpoint payload.
+func NewListMergeReviewFilesPayload(runID string, reviewID string, offset int) *highbay.ListMergeReviewFilesPayload {
+	v := &highbay.ListMergeReviewFilesPayload{}
+	v.RunID = runID
+	v.ReviewID = highbay.MergeReviewID(reviewID)
+	v.Offset = offset
+
+	return v
+}
+
+// NewGetMergeReviewFilePayload builds a highbay service get_merge_review_file
+// endpoint payload.
+func NewGetMergeReviewFilePayload(runID string, reviewID string, file string) *highbay.GetMergeReviewFilePayload {
+	v := &highbay.GetMergeReviewFilePayload{}
+	v.RunID = runID
+	v.ReviewID = highbay.MergeReviewID(reviewID)
+	v.File = highbay.MergeReviewFileKey(file)
 
 	return v
 }
@@ -55818,55 +56585,19 @@ func ValidateWithdrawQuestionRequestBody(body *WithdrawQuestionRequestBody) (err
 // ValidateMergeChangeRequestBody runs the validations defined on
 // MergeChangeRequestBody
 func ValidateMergeChangeRequestBody(body *MergeChangeRequestBody) (err error) {
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.CandidateCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
-	}
-	if body.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
 	if body.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
-	if body.TargetBranch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
-	}
-	if body.ExpectedHeadCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("expected_head_commit", "body"))
-	}
-	if body.RequestRevision != nil {
-		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
-		}
-	}
-	if body.CandidateCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.ReportDigest != nil {
-		if utf8.RuneCountInString(*body.ReportDigest) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.report_digest", *body.ReportDigest, utf8.RuneCountInString(*body.ReportDigest), 1, true))
-		}
-	}
-	if body.TargetBranch != nil {
-		if utf8.RuneCountInString(*body.TargetBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", *body.TargetBranch, utf8.RuneCountInString(*body.TargetBranch), 1, true))
-		}
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
 	}
 	if body.RunID != nil {
 		if utf8.RuneCountInString(*body.RunID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
 		}
 	}
-	if body.ExpectedHeadCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^[0-9a-f]{64}$"))
 	}
 	return
 }
@@ -55874,55 +56605,19 @@ func ValidateMergeChangeRequestBody(body *MergeChangeRequestBody) (err error) {
 // ValidateApproveAndMergeRequestBody runs the validations defined on
 // ApproveAndMergeRequestBody
 func ValidateApproveAndMergeRequestBody(body *ApproveAndMergeRequestBody) (err error) {
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.CandidateCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
-	}
-	if body.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
 	if body.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
-	if body.TargetBranch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
-	}
-	if body.ExpectedHeadCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("expected_head_commit", "body"))
-	}
-	if body.RequestRevision != nil {
-		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
-		}
-	}
-	if body.CandidateCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if body.ReportDigest != nil {
-		if utf8.RuneCountInString(*body.ReportDigest) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.report_digest", *body.ReportDigest, utf8.RuneCountInString(*body.ReportDigest), 1, true))
-		}
-	}
-	if body.TargetBranch != nil {
-		if utf8.RuneCountInString(*body.TargetBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", *body.TargetBranch, utf8.RuneCountInString(*body.TargetBranch), 1, true))
-		}
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
 	}
 	if body.RunID != nil {
 		if utf8.RuneCountInString(*body.RunID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
 		}
 	}
-	if body.ExpectedHeadCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^[0-9a-f]{64}$"))
 	}
 	return
 }

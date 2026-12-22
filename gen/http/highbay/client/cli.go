@@ -1482,23 +1482,12 @@ func BuildMergeChangePayload(highbayMergeChangeBody *string, highbayMergeChangeC
 		}
 		err = json.Unmarshal([]byte(*highbayMergeChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"0b1e620a3dce5b5b5034ac0550ec82009884fddb\",\n      \"expected_head_commit\": \"1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e\",\n      \"report_digest\": \"q6f\",\n      \"request_revision\": \"mww\",\n      \"run_id\": \"o8\",\n      \"target_branch\": \"uy\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"review_id\": \"833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d\",\n      \"run_id\": \"o8\"\n   }'")
 		}
-		if utf8.RuneCountInString(body.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-		if utf8.RuneCountInString(body.ReportDigest) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.report_digest", body.ReportDigest, utf8.RuneCountInString(body.ReportDigest), 1, true))
-		}
-		if utf8.RuneCountInString(body.TargetBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", body.TargetBranch, utf8.RuneCountInString(body.TargetBranch), 1, true))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", body.TargetID, "^[0-9a-f]{32}$"))
 		if utf8.RuneCountInString(body.RunID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", body.ReviewID, "^[0-9a-f]{64}$"))
 		if err != nil {
 			return nil, err
 		}
@@ -1517,13 +1506,8 @@ func BuildMergeChangePayload(highbayMergeChangeBody *string, highbayMergeChangeC
 		}
 	}
 	v := &highbay.MergeChangePayload{
-		RequestRevision:    body.RequestRevision,
-		CandidateCommit:    body.CandidateCommit,
-		ReportDigest:       body.ReportDigest,
-		TargetBranch:       body.TargetBranch,
-		TargetID:           highbay.BuildTargetID(body.TargetID),
-		RunID:              body.RunID,
-		ExpectedHeadCommit: body.ExpectedHeadCommit,
+		RunID:    body.RunID,
+		ReviewID: highbay.MergeReviewID(body.ReviewID),
 	}
 	v.ChangeID = changeID
 
@@ -1541,23 +1525,12 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 		}
 		err = json.Unmarshal([]byte(*highbayApproveAndMergeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41\",\n      \"expected_head_commit\": \"69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07\",\n      \"report_digest\": \"lq5\",\n      \"request_revision\": \"da4\",\n      \"run_id\": \"l6\",\n      \"target_branch\": \"oge\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"review_id\": \"833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d\",\n      \"run_id\": \"l6\"\n   }'")
 		}
-		if utf8.RuneCountInString(body.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-		if utf8.RuneCountInString(body.ReportDigest) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.report_digest", body.ReportDigest, utf8.RuneCountInString(body.ReportDigest), 1, true))
-		}
-		if utf8.RuneCountInString(body.TargetBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", body.TargetBranch, utf8.RuneCountInString(body.TargetBranch), 1, true))
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", body.TargetID, "^[0-9a-f]{32}$"))
 		if utf8.RuneCountInString(body.RunID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", body.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", body.ReviewID, "^[0-9a-f]{64}$"))
 		if err != nil {
 			return nil, err
 		}
@@ -1576,15 +1549,137 @@ func BuildApproveAndMergePayload(highbayApproveAndMergeBody *string, highbayAppr
 		}
 	}
 	v := &highbay.ApproveAndMergePayload{
-		RequestRevision:    body.RequestRevision,
-		CandidateCommit:    body.CandidateCommit,
-		ReportDigest:       body.ReportDigest,
-		TargetBranch:       body.TargetBranch,
-		TargetID:           highbay.BuildTargetID(body.TargetID),
-		RunID:              body.RunID,
-		ExpectedHeadCommit: body.ExpectedHeadCommit,
+		RunID:    body.RunID,
+		ReviewID: highbay.MergeReviewID(body.ReviewID),
 	}
 	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildPrepareMergeReviewPayload builds the payload for the highbay
+// prepare_merge_review endpoint from CLI flags.
+func BuildPrepareMergeReviewPayload(highbayPrepareMergeReviewRunID *string) (*highbay.PrepareMergeReviewPayload, error) {
+	var err error
+	var runID string
+	{
+		if highbayPrepareMergeReviewRunID == nil {
+			return nil, fmt.Errorf("missing required flag --run-id")
+		}
+		runID = *highbayPrepareMergeReviewRunID
+		if utf8.RuneCountInString(runID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("run_id", runID, utf8.RuneCountInString(runID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.PrepareMergeReviewPayload{}
+	v.RunID = runID
+
+	return v, nil
+}
+
+// BuildListMergeReviewFilesPayload builds the payload for the highbay
+// list_merge_review_files endpoint from CLI flags.
+func BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunID *string, highbayListMergeReviewFilesReviewID *string, highbayListMergeReviewFilesOffset *string) (*highbay.ListMergeReviewFilesPayload, error) {
+	var err error
+	var runID string
+	{
+		if highbayListMergeReviewFilesRunID == nil {
+			return nil, fmt.Errorf("missing required flag --run-id")
+		}
+		runID = *highbayListMergeReviewFilesRunID
+		if utf8.RuneCountInString(runID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("run_id", runID, utf8.RuneCountInString(runID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var reviewID string
+	{
+		if highbayListMergeReviewFilesReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayListMergeReviewFilesReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var offset int
+	{
+		if highbayListMergeReviewFilesOffset == nil {
+			return nil, fmt.Errorf("missing required flag --offset")
+		}
+		var v int64
+		v, err = strconv.ParseInt(*highbayListMergeReviewFilesOffset, 10, strconv.IntSize)
+		offset = int(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for offset, must be INT")
+		}
+		if offset < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ListMergeReviewFilesPayload{}
+	v.RunID = runID
+	v.ReviewID = highbay.MergeReviewID(reviewID)
+	v.Offset = offset
+
+	return v, nil
+}
+
+// BuildGetMergeReviewFilePayload builds the payload for the highbay
+// get_merge_review_file endpoint from CLI flags.
+func BuildGetMergeReviewFilePayload(highbayGetMergeReviewFileRunID *string, highbayGetMergeReviewFileReviewID *string, highbayGetMergeReviewFileFile *string) (*highbay.GetMergeReviewFilePayload, error) {
+	var err error
+	var runID string
+	{
+		if highbayGetMergeReviewFileRunID == nil {
+			return nil, fmt.Errorf("missing required flag --run-id")
+		}
+		runID = *highbayGetMergeReviewFileRunID
+		if utf8.RuneCountInString(runID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("run_id", runID, utf8.RuneCountInString(runID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var reviewID string
+	{
+		if highbayGetMergeReviewFileReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayGetMergeReviewFileReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var file string
+	{
+		if highbayGetMergeReviewFileFile == nil {
+			return nil, fmt.Errorf("missing required flag --file")
+		}
+		file = *highbayGetMergeReviewFileFile
+		err = goa.MergeErrors(err, goa.ValidatePattern("file", file, "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(file) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("file", file, utf8.RuneCountInString(file), 8192, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetMergeReviewFilePayload{}
+	v.RunID = runID
+	v.ReviewID = highbay.MergeReviewID(reviewID)
+	v.File = highbay.MergeReviewFileKey(file)
 
 	return v, nil
 }

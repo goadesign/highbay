@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -252,6 +252,19 @@ func ParseEndpoint(
 		highbayApproveAndMergeFlags        = flag.NewFlagSet("approve-and-merge", flag.ExitOnError)
 		highbayApproveAndMergeBodyFlag     = new(cliStringFlag)
 		highbayApproveAndMergeChangeIDFlag = new(cliStringFlag)
+
+		highbayPrepareMergeReviewFlags     = flag.NewFlagSet("prepare-merge-review", flag.ExitOnError)
+		highbayPrepareMergeReviewRunIDFlag = new(cliStringFlag)
+
+		highbayListMergeReviewFilesFlags        = flag.NewFlagSet("list-merge-review-files", flag.ExitOnError)
+		highbayListMergeReviewFilesRunIDFlag    = new(cliStringFlag)
+		highbayListMergeReviewFilesReviewIDFlag = new(cliStringFlag)
+		highbayListMergeReviewFilesOffsetFlag   = new(cliStringFlag)
+
+		highbayGetMergeReviewFileFlags        = flag.NewFlagSet("get-merge-review-file", flag.ExitOnError)
+		highbayGetMergeReviewFileRunIDFlag    = new(cliStringFlag)
+		highbayGetMergeReviewFileReviewIDFlag = new(cliStringFlag)
+		highbayGetMergeReviewFileFileFlag     = new(cliStringFlag)
 
 		highbayRunBaselineCheckFlags    = flag.NewFlagSet("run-baseline-check", flag.ExitOnError)
 		highbayRunBaselineCheckBodyFlag = new(cliStringFlag)
@@ -615,9 +628,16 @@ func ParseEndpoint(
 	highbayWithdrawQuestionFlags.Var(highbayWithdrawQuestionBodyFlag, "body", "")
 	highbayWithdrawQuestionFlags.Var(highbayWithdrawQuestionQuestionIDFlag, "question-id", "Saved person question to withdraw.")
 	highbayMergeChangeFlags.Var(highbayMergeChangeBodyFlag, "body", "")
-	highbayMergeChangeFlags.Var(highbayMergeChangeChangeIDFlag, "change-id", "Approved change identifier.")
+	highbayMergeChangeFlags.Var(highbayMergeChangeChangeIDFlag, "change-id", "Change that owns the selected run.")
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeBodyFlag, "body", "")
-	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeChangeIDFlag, "change-id", "Change identifier.")
+	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeChangeIDFlag, "change-id", "Change that owns the selected run.")
+	highbayPrepareMergeReviewFlags.Var(highbayPrepareMergeReviewRunIDFlag, "run-id", "Exact verification run selected in Validate.")
+	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesRunIDFlag, "run-id", "Verification run selected in Validate.")
+	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesReviewIDFlag, "review-id", "Identity of the comparison already opened.")
+	highbayListMergeReviewFilesFlags.Var(highbayListMergeReviewFilesOffsetFlag, "offset", "")
+	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileRunIDFlag, "run-id", "Verification run selected in Validate.")
+	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileReviewIDFlag, "review-id", "Identity of the comparison already opened.")
+	highbayGetMergeReviewFileFlags.Var(highbayGetMergeReviewFileFileFlag, "file", "")
 	highbayRunBaselineCheckFlags.Var(highbayRunBaselineCheckBodyFlag, "body", "")
 	highbayRerunBaselineCheckFlags.Var(highbayRerunBaselineCheckBodyFlag, "body", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
@@ -821,6 +841,9 @@ func ParseEndpoint(
 	highbayOpenViewsFlags.Usage = highbayOpenViewsUsage
 	highbayMergeChangeFlags.Usage = highbayMergeChangeUsage
 	highbayApproveAndMergeFlags.Usage = highbayApproveAndMergeUsage
+	highbayPrepareMergeReviewFlags.Usage = highbayPrepareMergeReviewUsage
+	highbayListMergeReviewFilesFlags.Usage = highbayListMergeReviewFilesUsage
+	highbayGetMergeReviewFileFlags.Usage = highbayGetMergeReviewFileUsage
 	highbayRunBaselineCheckFlags.Usage = highbayRunBaselineCheckUsage
 	highbayRerunBaselineCheckFlags.Usage = highbayRerunBaselineCheckUsage
 	highbayGetBaselineTestFailuresFlags.Usage = highbayGetBaselineTestFailuresUsage
@@ -1130,6 +1153,15 @@ func ParseEndpoint(
 
 			case "approve-and-merge":
 				epf = highbayApproveAndMergeFlags
+
+			case "prepare-merge-review":
+				epf = highbayPrepareMergeReviewFlags
+
+			case "list-merge-review-files":
+				epf = highbayListMergeReviewFilesFlags
+
+			case "get-merge-review-file":
+				epf = highbayGetMergeReviewFileFlags
 
 			case "run-baseline-check":
 				epf = highbayRunBaselineCheckFlags
@@ -1580,6 +1612,15 @@ func ParseEndpoint(
 			case "approve-and-merge":
 				endpoint = c.ApproveAndMerge()
 				data, err = highbayc.BuildApproveAndMergePayload(highbayApproveAndMergeBodyFlag.value, highbayApproveAndMergeChangeIDFlag.value)
+			case "prepare-merge-review":
+				endpoint = c.PrepareMergeReview()
+				data, err = highbayc.BuildPrepareMergeReviewPayload(highbayPrepareMergeReviewRunIDFlag.value)
+			case "list-merge-review-files":
+				endpoint = c.ListMergeReviewFiles()
+				data, err = highbayc.BuildListMergeReviewFilesPayload(highbayListMergeReviewFilesRunIDFlag.value, highbayListMergeReviewFilesReviewIDFlag.value, highbayListMergeReviewFilesOffsetFlag.value)
+			case "get-merge-review-file":
+				endpoint = c.GetMergeReviewFile()
+				data, err = highbayc.BuildGetMergeReviewFilePayload(highbayGetMergeReviewFileRunIDFlag.value, highbayGetMergeReviewFileReviewIDFlag.value, highbayGetMergeReviewFileFileFlag.value)
 			case "run-baseline-check":
 				endpoint = c.RunBaselineCheck()
 				data, err = highbayc.BuildRunBaselineCheckPayload(highbayRunBaselineCheckBodyFlag.value)
@@ -2095,8 +2136,11 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    ask-person: Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.`)
 	fmt.Fprintln(os.Stderr, `    withdraw-question: Withdraw one of the calling agent's own open person questions because the person no longer needs to answer it. Highbay derives the asking agent from authentication and refuses any other agent's question. The result also carries every answer to this agent's questions that no earlier result delivered.`)
 	fmt.Fprintln(os.Stderr, `    open-views: Open Highbay's browser workspace at the user's request and return the project's Chorus team, #channel, and guide handle. The project owner mints and opens the private browser link locally; no browser credential is returned to the caller.`)
-	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
-	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
+	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the destination and complete tree still match the comparison, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
+	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into the destination of the selected comparison exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
+	fmt.Fprintln(os.Stderr, `    prepare-merge-review: Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Opening unchanged inputs reuses the same comparison. Preparation runs no hooks and changes no approval, branch, index or working files.`)
+	fmt.Fprintln(os.Stderr, `    list-merge-review-files: Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.`)
+	fmt.Fprintln(os.Stderr, `    get-merge-review-file: Read the exact before and proposed after text and patch of one changed path in the selected comparison. The server never reads an unchanged path or a working-tree file.`)
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server runs the committed module’s Go tests and reads any committed service inventory without evaluating the design. Read the workspace for progress and the outcome, even after disconnecting.`)
 	fmt.Fprintln(os.Stderr, `    rerun-baseline-check: Rerun the project owner's displayed test failure against the same committed Go module. An accepted action starts a new server-owned operation and keeps the previous check's output and source. Read get_workspace for progress and the new result.`)
 	fmt.Fprintln(os.Stderr, `    get-baseline-test-failures: Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.`)
@@ -3068,15 +3112,15 @@ func highbayMergeChangeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
+	fmt.Fprintln(os.Stderr, `Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the destination and complete tree still match the comparison, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-	fmt.Fprintln(os.Stderr, `    -change-id STRING: Approved change identifier.`)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change that owns the selected run.`)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay merge-change --body '{\n      \"candidate_commit\": \"0b1e620a3dce5b5b5034ac0550ec82009884fddb\",\n      \"expected_head_commit\": \"1f50873c8a89fae30502c905b93a6708b61c11235c5683057d97de34d6da0f4e\",\n      \"report_digest\": \"q6f\",\n      \"request_revision\": \"mww\",\n      \"run_id\": \"o8\",\n      \"target_branch\": \"uy\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }' --change-id \"0pm\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay merge-change --body '{\n      \"review_id\": \"833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d\",\n      \"run_id\": \"o8\"\n   }' --change-id \"0pm\"")
 }
 
 func highbayApproveAndMergeUsage() {
@@ -3088,15 +3132,77 @@ func highbayApproveAndMergeUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
+	fmt.Fprintln(os.Stderr, `The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into the destination of the selected comparison exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change identifier.`)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change that owns the selected run.`)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-and-merge --body '{\n      \"candidate_commit\": \"22206d37334c1e6ff76b01092e8a3140c78ee78f919e37c3b45e8710f465ae41\",\n      \"expected_head_commit\": \"69058bdc12312e14500d89a508eb496f921fe26b3f8750f5e336a53a4f116f07\",\n      \"report_digest\": \"lq5\",\n      \"request_revision\": \"da4\",\n      \"run_id\": \"l6\",\n      \"target_branch\": \"oge\",\n      \"target_id\": \"592dfbd056af2253afdd30b581624d0a\"\n   }' --change-id \"a\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay approve-and-merge --body '{\n      \"review_id\": \"833c30795d15d08f285362d8e84aa1578733c008cb3e6435223d38fb1703b35d\",\n      \"run_id\": \"l6\"\n   }' --change-id \"a\"")
+}
+
+func highbayPrepareMergeReviewUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay prepare-merge-review", os.Args[0])
+	fmt.Fprint(os.Stderr, " -run-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Prepare the exact result of an eligible passing run for the project owner's checked-out branch. Opening unchanged inputs reuses the same comparison. Preparation runs no hooks and changes no approval, branch, index or working files.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -run-id STRING: Exact verification run selected in Validate.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay prepare-merge-review --run-id \"z3\"")
+}
+
+func highbayListMergeReviewFilesUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-merge-review-files", os.Args[0])
+	fmt.Fprint(os.Stderr, " -run-id STRING")
+	fmt.Fprint(os.Stderr, " -review-id STRING")
+	fmt.Fprint(os.Stderr, " -offset INT")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Continue the path list for the selected prepared integration. The server refuses a comparison whose run, destination or other inputs changed.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -run-id STRING: Verification run selected in Validate.`)
+	fmt.Fprintln(os.Stderr, `    -review-id STRING: Identity of the comparison already opened.`)
+	fmt.Fprintln(os.Stderr, `    -offset INT: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-merge-review-files --run-id \"h8\" --review-id \"60cf4dd992c942e99e32e3af69940dbdca4d6d873ce8c769a2c2ea3333b18e23\" --offset 577945162636474821")
+}
+
+func highbayGetMergeReviewFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-merge-review-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -run-id STRING")
+	fmt.Fprint(os.Stderr, " -review-id STRING")
+	fmt.Fprint(os.Stderr, " -file STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the exact before and proposed after text and patch of one changed path in the selected comparison. The server never reads an unchanged path or a working-tree file.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -run-id STRING: Verification run selected in Validate.`)
+	fmt.Fprintln(os.Stderr, `    -review-id STRING: Identity of the comparison already opened.`)
+	fmt.Fprintln(os.Stderr, `    -file STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-merge-review-file --run-id \"yg\" --review-id \"3f6341f29e1e90ebcc116e46e28fda2d3d0d40b447d1e0efd0f4583feb86836b\" --file \"o6c\"")
 }
 
 func highbayRunBaselineCheckUsage() {

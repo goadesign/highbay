@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
 type (
@@ -41,6 +43,8 @@ type (
 		base     string
 		evidence mergedDesignEvidence
 		layouts  map[string]json.RawMessage
+		// recovery names the unresolved previous write this offer supersedes.
+		recovery genhighbay.MergeReviewID
 	}
 )
 
@@ -194,7 +198,7 @@ func mergeReviewSourceKey(ctx context.Context, inputs mergeReviewInputs) (string
 	run := inputs.evidence.run.Request
 	key := sha256.New()
 	for _, value := range []string{
-		inputs.repo, inputs.prefix, inputs.branch, inputs.base, ff,
+		inputs.repo, inputs.prefix, inputs.branch, inputs.base, ff, string(inputs.recovery),
 		run.Owner, run.RunID, run.Plan.CandidateCommit, run.Plan.SuiteCommit,
 		inputs.evidence.run.State.Report.Digest,
 	} {

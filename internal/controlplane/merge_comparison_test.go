@@ -123,7 +123,12 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	assert.Contains(t, layout, `"containers"`)
 
 	productionBuildGit(t, f.repo, "config", "commit.gpgsign", "false")
-	landed, err := f.cp.MergeChange(f.ctx, &f.payload)
+	// Use the public owner offer and apply it with its opaque review identity.
+	review, err := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
+	require.NoError(t, err)
+	landed, err := f.cp.MergeChange(f.ctx, &genhighbay.MergeChangePayload{
+		ChangeID: f.payload.ChangeID, RunID: f.payload.RunID, ReviewID: review.ID,
+	})
 	require.NoError(t, err)
 	assert.FileExists(t, filepath.Join(f.repo, "merge-hook-ran.txt"), "the real merge uses project hooks")
 	assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", landed.HeadCommit+"^{tree}"), comparison.tree)

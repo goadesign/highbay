@@ -489,23 +489,36 @@ type Service interface {
 	// Merge the user's current live-approved candidate and accepted tests into the
 	// clean checked-out local project branch the page showed. The page calls it to
 	// retry after approve_and_merge saved the approval but the merge was refused.
-	// Rechecks approval, report and build identity, and that the project is still
-	// on target_branch, before mutation. On failure restores the original branch
-	// and tracked state while preserving untracked files. After success stops only
-	// the merged build's workers and prepares waiting agreements against the new
-	// project commit. Repeating the exact already-taken approval is safe.
+	// Rechecks approval, report and build identity, and that the destination and
+	// complete tree still match the comparison, before mutation. On failure
+	// restores the original branch and tracked state while preserving untracked
+	// files. After success stops only the merged build's workers and prepares
+	// waiting agreements against the new project commit. Repeating the exact
+	// already-taken approval is safe.
 	MergeChange(context.Context, *MergeChangePayload) (res *MergedBranch, err error)
 	// The user's one final action on a passed result of the open build: record the
 	// Checkpoint 5 approval exactly as approve_merge does, then merge the approved
-	// candidate and accepted tests into target_branch exactly as merge_change
-	// does. Approval refusals return before anything is saved. Once the approval
-	// is saved, the merge runs to completion on the server even if the browser
-	// disconnects; when the merge is refused, the approval stays saved and the
-	// merge's refusal is returned, so the page shows the result as approved with
-	// the merge blocked and retries with merge_change. After a merge, only the
-	// merged build's workers stop, and Highbay prepares waiting agreements against
-	// the new project commit.
+	// candidate and accepted tests into the destination of the selected comparison
+	// exactly as merge_change does. Approval refusals return before anything is
+	// saved. Once the approval is saved, the merge runs to completion on the
+	// server even if the browser disconnects; when the merge is refused, the
+	// approval stays saved and the merge's refusal is returned, so the page shows
+	// the result as approved with the merge blocked and retries with merge_change.
+	// After a merge, only the merged build's workers stop, and Highbay prepares
+	// waiting agreements against the new project commit.
 	ApproveAndMerge(context.Context, *ApproveAndMergePayload) (res *MergedBranch, err error)
+	// Prepare the exact result of an eligible passing run for the project owner's
+	// checked-out branch. Opening unchanged inputs reuses the same comparison.
+	// Preparation runs no hooks and changes no approval, branch, index or working
+	// files.
+	PrepareMergeReview(context.Context, *PrepareMergeReviewPayload) (res *MergeReview, err error)
+	// Continue the path list for the selected prepared integration. The server
+	// refuses a comparison whose run, destination or other inputs changed.
+	ListMergeReviewFiles(context.Context, *ListMergeReviewFilesPayload) (res *MergeReviewFiles, err error)
+	// Read the exact before and proposed after text and patch of one changed path
+	// in the selected comparison. The server never reads an unchanged path or a
+	// working-tree file.
+	GetMergeReviewFile(context.Context, *GetMergeReviewFilePayload) (res *FileChangeDetail, err error)
 	// Start or rejoin a baseline check for the selected module and observed
 	// commit. The server runs the committed module’s Go tests and reads any
 	// committed service inventory without evaluating the design. Read the
@@ -949,7 +962,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [139]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [142]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1175,25 +1188,12 @@ type AnswerDecisionsResult struct {
 // ApproveAndMergePayload is the payload type of the highbay service
 // approve_and_merge method.
 type ApproveAndMergePayload struct {
-	// Change identifier.
+	// Change that owns the selected run.
 	ChangeID string
-	// Confirmed revision the result was verified against.
-	RequestRevision string
-	// Candidate commit of the passed result.
-	CandidateCommit string
-	// Digest of the passed verification report.
-	ReportDigest string
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs.
-	TargetBranch string
-	// Exact target the selected run checked.
-	TargetID BuildTargetID
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID string
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit string
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID MergeReviewID
 }
 
 // ApproveLegacyCleanupPayload is the payload type of the highbay service
@@ -3700,6 +3700,17 @@ type ExportAgreedDesignViewResult struct {
 	Svg string
 }
 
+// FileChangeDetail is the result type of the highbay service
+// get_merge_review_file method.
+type FileChangeDetail struct {
+	// The file in the earlier version.
+	Before *FileText
+	// The file in the later version.
+	After *FileText
+	// The changes from the earlier version to the later one.
+	Patch *FilePatch
+}
+
 // The two versions have the same text and differ only in Git metadata, such as
 // the executable bit, so there are no hunks to display.
 type FileMetadataChange struct {
@@ -3836,6 +3847,17 @@ type GetLegacyCleanupFileSourcePayload struct {
 	CandidateCommit RepositoryCommit
 	// Path in the candidate's saved list of retired files.
 	Path string
+}
+
+// GetMergeReviewFilePayload is the payload type of the highbay service
+// get_merge_review_file method.
+type GetMergeReviewFilePayload struct {
+	// Verification run selected in Validate.
+	RunID string
+	// Identity of the comparison already opened.
+	ReviewID MergeReviewID
+	// File identity from one page of this comparison.
+	File MergeReviewFileKey
 }
 
 // GetRepositoryDocumentPayload is the payload type of the highbay service
@@ -4205,6 +4227,17 @@ type ListBuildWorkingCopyFilesPayload struct {
 	Cursor *string
 }
 
+// ListMergeReviewFilesPayload is the payload type of the highbay service
+// list_merge_review_files method.
+type ListMergeReviewFilesPayload struct {
+	// Verification run selected in Validate.
+	RunID string
+	// Identity of the comparison already opened.
+	ReviewID MergeReviewID
+	// Next offset from the preceding page.
+	Offset int
+}
+
 // ListRepositoryFindingFilesPayload is the payload type of the highbay service
 // list_repository_finding_files method.
 type ListRepositoryFindingFilesPayload struct {
@@ -4414,27 +4447,54 @@ type ManagedAgentLaunch struct {
 // MergeChangePayload is the payload type of the highbay service merge_change
 // method.
 type MergeChangePayload struct {
-	// Approved change identifier.
+	// Change that owns the selected run.
 	ChangeID string
-	// Approved revision.
-	RequestRevision string
-	// Approved candidate commit.
-	CandidateCommit string
-	// Approved report digest.
-	ReportDigest string
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs. Git has no merge that names its target branch, so a
-	// checkout that runs concurrently with a write itself is outside this check.
-	TargetBranch string
-	// Exact target the selected run checked.
-	TargetID BuildTargetID
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID string
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit string
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID MergeReviewID
 }
+
+// MergeReview is the result type of the highbay service prepare_merge_review
+// method.
+type MergeReview struct {
+	// Use this comparison to read its files or apply the exact reviewed result.
+	ID MergeReviewID
+	// Local checked-out branch and tip the comparison starts from.
+	Destination *BranchCommit
+	// First page of changed repository paths, including generated review and
+	// layout files.
+	Paths *MergeReviewFiles
+}
+
+// One changed path in the complete proposed merge tree. A rename appears as
+// the removal of one path and addition of the other.
+type MergeReviewFile struct {
+	// Identity to send when opening this file.
+	File MergeReviewFileKey
+	// Printable repository-relative path. Escapes preserve the difference between
+	// look-alike paths.
+	Name string
+	// How this path changes between the destination and proposed result.
+	Change string
+}
+
+// File identity returned by a merge comparison. Use it to open the path
+// without copying or normalizing its display label.
+type MergeReviewFileKey string
+
+// MergeReviewFiles is the result type of the highbay service
+// list_merge_review_files method.
+type MergeReviewFiles struct {
+	// Changed paths in this page.
+	Files []*MergeReviewFile
+	// Offset for the next page, omitted when every changed path has been listed.
+	NextOffset *int
+}
+
+// Identity returned when the project owner prepares a merge comparison. The
+// same eligible inputs and proposed Git tree have the same identity.
+type MergeReviewID string
 
 // MergedBranch is the result type of the highbay service merge_change method.
 type MergedBranch struct {
@@ -4695,6 +4755,13 @@ type PersonQuestionRequest struct {
 type PersonQuestionSubject struct {
 	// Exactly one subject: a saved change, or the whole project.
 	Subject QuestionSubject
+}
+
+// PrepareMergeReviewPayload is the payload type of the highbay service
+// prepare_merge_review method.
+type PrepareMergeReviewPayload struct {
+	// Exact verification run selected in Validate.
+	RunID string
 }
 
 // PreviewArchitecturePayload is the payload type of the highbay service
@@ -9664,6 +9731,11 @@ func MakeMergeConflict(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "merge_conflict", false, false, false)
 }
 
+// MakeStaleMergeReview builds a goa.ServiceError from an error.
+func MakeStaleMergeReview(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "stale_merge_review", false, false, false)
+}
+
 // MakeWorkspaceReplaced builds a goa.ServiceError from an error.
 func MakeWorkspaceReplaced(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "workspace_replaced", false, false, false)
@@ -10603,25 +10675,12 @@ func validatejsonAmbiguityQuestionTransport(value *jsonAmbiguityQuestionTranspor
 
 // jsonApproveAndMergePayloadTransport stores JSON fields until they have been validated.
 type jsonApproveAndMergePayloadTransport struct {
-	// Change identifier.
+	// Change that owns the selected run.
 	ChangeID *string `json:"change_id"`
-	// Confirmed revision the result was verified against.
-	RequestRevision *string `json:"request_revision"`
-	// Candidate commit of the passed result.
-	CandidateCommit *string `json:"candidate_commit"`
-	// Digest of the passed verification report.
-	ReportDigest *string `json:"report_digest"`
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs.
-	TargetBranch *string `json:"target_branch"`
-	// Exact target the selected run checked.
-	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID *string `json:"run_id"`
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit *string `json:"expected_head_commit"`
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID *jsonMergeReviewIDTransport `json:"review_id"`
 }
 
 // validatejsonApproveAndMergePayloadTransport checks decoded JSON before it becomes a service value.
@@ -10632,60 +10691,24 @@ func validatejsonApproveAndMergePayloadTransport(value *jsonApproveAndMergePaylo
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.CandidateCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
-	}
-	if value.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if value.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
 	if value.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
-	if value.TargetBranch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
-	}
-	if value.ExpectedHeadCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("expected_head_commit", "body"))
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
 	}
 	if value.ChangeID != nil {
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
 		}
 	}
-	if value.RequestRevision != nil {
-		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
-		}
-	}
-	if value.CandidateCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.ReportDigest != nil {
-		if utf8.RuneCountInString(*value.ReportDigest) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.report_digest", *value.ReportDigest, utf8.RuneCountInString(*value.ReportDigest), 1, true))
-		}
-	}
-	if value.TargetBranch != nil {
-		if utf8.RuneCountInString(*value.TargetBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", *value.TargetBranch, utf8.RuneCountInString(*value.TargetBranch), 1, true))
-		}
-	}
-	if value.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
-	}
 	if value.RunID != nil {
 		if utf8.RuneCountInString(*value.RunID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
 		}
 	}
-	if value.ExpectedHeadCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *value.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -18109,6 +18132,48 @@ func validatejsonExistingServiceTransport(value *jsonExistingServiceTransport) (
 	return err
 }
 
+// jsonFileChangeDetailTransport stores JSON fields until they have been validated.
+type jsonFileChangeDetailTransport struct {
+	// The file in the earlier version.
+	Before *jsonFileTextTransport `json:"before"`
+	// The file in the later version.
+	After *jsonFileTextTransport `json:"after"`
+	// The changes from the earlier version to the later one.
+	Patch *jsonFilePatchTransport `json:"patch"`
+}
+
+// validatejsonFileChangeDetailTransport checks decoded JSON before it becomes a service value.
+func validatejsonFileChangeDetailTransport(value *jsonFileChangeDetailTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if value.Patch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("patch", "body"))
+	}
+	if value.Before != nil {
+		if err2 := validatejsonFileTextTransport(value.Before); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.After != nil {
+		if err2 := validatejsonFileTextTransport(value.After); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Patch != nil {
+		if err2 := validatejsonFilePatchTransport(value.Patch); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // jsonFileMetadataChangeTransport stores JSON fields until they have been validated.
 type jsonFileMetadataChangeTransport struct {
 }
@@ -19533,26 +19598,12 @@ func validatejsonManagedAgentLaunchTransport(value *jsonManagedAgentLaunchTransp
 
 // jsonMergeChangePayloadTransport stores JSON fields until they have been validated.
 type jsonMergeChangePayloadTransport struct {
-	// Approved change identifier.
+	// Change that owns the selected run.
 	ChangeID *string `json:"change_id"`
-	// Approved revision.
-	RequestRevision *string `json:"request_revision"`
-	// Approved candidate commit.
-	CandidateCommit *string `json:"candidate_commit"`
-	// Approved report digest.
-	ReportDigest *string `json:"report_digest"`
-	// Local branch the page showed as receiving the result, from the change list's
-	// target_branch. The merge checks the checked-out branch and its tip
-	// immediately before each Git write and is refused with branch_changed when
-	// the branch differs. Git has no merge that names its target branch, so a
-	// checkout that runs concurrently with a write itself is outside this check.
-	TargetBranch *string `json:"target_branch"`
-	// Exact target the selected run checked.
-	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
-	// Exact verification run named for approval and merge.
+	// Verified run opened in Validate.
 	RunID *string `json:"run_id"`
-	// Full commit ID at the tip of target_branch when the owner chose to merge.
-	ExpectedHeadCommit *string `json:"expected_head_commit"`
+	// Exact prepared comparison the person can inspect before merging.
+	ReviewID *jsonMergeReviewIDTransport `json:"review_id"`
 }
 
 // validatejsonMergeChangePayloadTransport checks decoded JSON before it becomes a service value.
@@ -19563,60 +19614,161 @@ func validatejsonMergeChangePayloadTransport(value *jsonMergeChangePayloadTransp
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.CandidateCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("candidate_commit", "body"))
-	}
-	if value.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if value.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
 	if value.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
-	if value.TargetBranch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_branch", "body"))
-	}
-	if value.ExpectedHeadCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("expected_head_commit", "body"))
+	if value.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
 	}
 	if value.ChangeID != nil {
 		if utf8.RuneCountInString(*value.ChangeID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
 		}
 	}
-	if value.RequestRevision != nil {
-		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
-		}
-	}
-	if value.CandidateCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.ReportDigest != nil {
-		if utf8.RuneCountInString(*value.ReportDigest) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.report_digest", *value.ReportDigest, utf8.RuneCountInString(*value.ReportDigest), 1, true))
-		}
-	}
-	if value.TargetBranch != nil {
-		if utf8.RuneCountInString(*value.TargetBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_branch", *value.TargetBranch, utf8.RuneCountInString(*value.TargetBranch), 1, true))
-		}
-	}
-	if value.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
-	}
 	if value.RunID != nil {
 		if utf8.RuneCountInString(*value.RunID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
 		}
 	}
-	if value.ExpectedHeadCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_head_commit", *value.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	if value.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", string(*value.ReviewID), "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// jsonMergeReviewFileKeyTransport stores JSON fields until they have been validated.
+type jsonMergeReviewFileKeyTransport string
+
+// validatejsonMergeReviewFileKeyTransport checks decoded JSON before it becomes a service value.
+func validatejsonMergeReviewFileKeyTransport(value jsonMergeReviewFileKeyTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 8192, false))
+	}
+	return err
+}
+
+// jsonMergeReviewFileTransport stores JSON fields until they have been validated.
+type jsonMergeReviewFileTransport struct {
+	// Identity to send when opening this file.
+	File *jsonMergeReviewFileKeyTransport `json:"file"`
+	// Printable repository-relative path. Escapes preserve the difference between
+	// look-alike paths.
+	Name *string `json:"name"`
+	// How this path changes between the destination and proposed result.
+	Change *string `json:"change"`
+}
+
+// validatejsonMergeReviewFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonMergeReviewFileTransport(value *jsonMergeReviewFileTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.File != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.file", string(*value.File), "^[A-Za-z0-9_-]+$"))
+		if utf8.RuneCountInString(string(*value.File)) > 8192 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", string(*value.File), utf8.RuneCountInString(string(*value.File)), 8192, false))
+		}
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "modified" || *value.Change == "deleted" || *value.Change == "type_changed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "modified", "deleted", "type_changed"}))
+		}
+	}
+	return err
+}
+
+// jsonMergeReviewFilesTransport stores JSON fields until they have been validated.
+type jsonMergeReviewFilesTransport struct {
+	// Changed paths in this page.
+	Files []*jsonMergeReviewFileTransport `json:"files"`
+	// Offset for the next page, omitted when every changed path has been listed.
+	NextOffset *mergeReviewIntTransport `json:"next_offset,omitempty"`
+}
+
+// validatejsonMergeReviewFilesTransport checks decoded JSON before it becomes a service value.
+func validatejsonMergeReviewFilesTransport(value *jsonMergeReviewFilesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validatejsonMergeReviewFileTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.NextOffset != nil {
+		if int(*value.NextOffset) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.next_offset", int(*value.NextOffset), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonMergeReviewIDTransport stores JSON fields until they have been validated.
+type jsonMergeReviewIDTransport string
+
+// validatejsonMergeReviewIDTransport checks decoded JSON before it becomes a service value.
+func validatejsonMergeReviewIDTransport(value jsonMergeReviewIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{64}$"))
+	return err
+}
+
+// jsonMergeReviewTransport stores JSON fields until they have been validated.
+type jsonMergeReviewTransport struct {
+	// Use this comparison to read its files or apply the exact reviewed result.
+	ID *jsonMergeReviewIDTransport `json:"id"`
+	// Local checked-out branch and tip the comparison starts from.
+	Destination *jsonBranchCommitTransport `json:"destination"`
+	// First page of changed repository paths, including generated review and
+	// layout files.
+	Paths *jsonMergeReviewFilesTransport `json:"paths"`
+}
+
+// validatejsonMergeReviewTransport checks decoded JSON before it becomes a service value.
+func validatejsonMergeReviewTransport(value *jsonMergeReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Destination == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("destination", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*value.ID), "^[0-9a-f]{64}$"))
+	}
+	if value.Destination != nil {
+		if err2 := validatejsonBranchCommitTransport(value.Destination); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Paths != nil {
+		if err2 := validatejsonMergeReviewFilesTransport(value.Paths); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -34382,6 +34534,26 @@ func ValidatelistTracesPayloadIntTransport(value listTracesPayloadIntTransport) 
 	return err
 }
 
+// mergeReviewIntTransport stores JSON fields until they have been validated.
+type mergeReviewIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *mergeReviewIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode mergeReviewIntTransport integer: %w", err)
+	}
+	*value = mergeReviewIntTransport(number)
+	return nil
+}
+
+// ValidatemergeReviewIntTransport checks decoded JSON before it becomes a service value.
+func ValidatemergeReviewIntTransport(value mergeReviewIntTransport) (err error) {
+
+	return err
+}
+
 // proposeChangePayloadInt64Transport stores JSON fields until they have been validated.
 type proposeChangePayloadInt64Transport int64
 
@@ -35133,21 +35305,10 @@ func validateApproveAndMergePayloadOriginal(value *ApproveAndMergePayload) (err 
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
-	if utf8.RuneCountInString(value.RequestRevision) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.request_revision", value.RequestRevision, utf8.RuneCountInString(value.RequestRevision), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	if utf8.RuneCountInString(value.ReportDigest) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.report_digest", value.ReportDigest, utf8.RuneCountInString(value.ReportDigest), 1, true))
-	}
-	if utf8.RuneCountInString(value.TargetBranch) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.target_branch", value.TargetBranch, utf8.RuneCountInString(value.TargetBranch), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
 	if utf8.RuneCountInString(value.RunID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.run_id", value.RunID, utf8.RuneCountInString(value.RunID), 1, true))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.expected_head_commit", value.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^[0-9a-f]{64}$"))
 	return err
 }
 
@@ -40148,8 +40309,37 @@ func validateExistingBriefWordingOriginal(value *ExistingBriefWording) (err erro
 	return err
 }
 
-// validateFilePatchOriginal checks the original typed value before JSON conversion.
-func validateFilePatchOriginal(value *FilePatch) (err error) {
+// validateFileChangeDetailOriginal checks the original typed value before JSON conversion.
+func validateFileChangeDetailOriginal(value *FileChangeDetail) (err error) {
+	if value.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "value"))
+	}
+	if value.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "value"))
+	}
+	if value.Patch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("patch", "value"))
+	}
+	if value.Before != nil {
+		if err2 := validateFileTextOriginal(value.Before); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.After != nil {
+		if err2 := validateFileTextOriginal(value.After); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Patch != nil {
+		if err2 := validateFilePatchOriginal(value.Patch); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateFileTextOriginal checks the original typed value before JSON conversion.
+func validateFileTextOriginal(value *FileText) (err error) {
 	if value.Content.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
 	}
@@ -40169,8 +40359,8 @@ func validateFilePatchOriginal(value *FilePatch) (err error) {
 	return err
 }
 
-// validateFileTextOriginal checks the original typed value before JSON conversion.
-func validateFileTextOriginal(value *FileText) (err error) {
+// validateFilePatchOriginal checks the original typed value before JSON conversion.
+func validateFilePatchOriginal(value *FilePatch) (err error) {
 	if value.Content.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("content", "value"))
 	}
@@ -40764,21 +40954,82 @@ func validateMergeChangePayloadOriginal(value *MergeChangePayload) (err error) {
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
-	if utf8.RuneCountInString(value.RequestRevision) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.request_revision", value.RequestRevision, utf8.RuneCountInString(value.RequestRevision), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	if utf8.RuneCountInString(value.ReportDigest) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.report_digest", value.ReportDigest, utf8.RuneCountInString(value.ReportDigest), 1, true))
-	}
-	if utf8.RuneCountInString(value.TargetBranch) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.target_branch", value.TargetBranch, utf8.RuneCountInString(value.TargetBranch), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
 	if utf8.RuneCountInString(value.RunID) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.run_id", value.RunID, utf8.RuneCountInString(value.RunID), 1, true))
 	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.expected_head_commit", value.ExpectedHeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateMergeReviewOriginal checks the original typed value before JSON conversion.
+func validateMergeReviewOriginal(value *MergeReview) (err error) {
+	if value.Destination == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("destination", "value"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.id", string(value.ID), "^[0-9a-f]{64}$"))
+	if value.Destination != nil {
+		if err2 := validateBranchCommitOriginal(value.Destination); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Paths != nil {
+		if err2 := validateMergeReviewFilesOriginal(value.Paths); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateMergeReviewFilesOriginal checks the original typed value before JSON conversion.
+func validateMergeReviewFilesOriginal(value *MergeReviewFiles) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := validateMergeReviewFileOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.NextOffset != nil {
+		if *value.NextOffset < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.next_offset", *value.NextOffset, 1, true))
+		}
+	}
+	return err
+}
+
+// validateMergeReviewFileOriginal checks the original typed value before JSON conversion.
+func validateMergeReviewFileOriginal(value *MergeReviewFile) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.file", string(value.File), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value.File)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.file", string(value.File), utf8.RuneCountInString(string(value.File)), 8192, false))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if !(value.Change == "added" || value.Change == "modified" || value.Change == "deleted" || value.Change == "type_changed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.change", value.Change, []any{"added", "modified", "deleted", "type_changed"}))
+	}
+	return err
+}
+
+// validateMergeReviewFileKeyOriginal checks the original typed value before JSON conversion.
+func validateMergeReviewFileKeyOriginal(value MergeReviewFileKey) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[A-Za-z0-9_-]+$"))
+	if utf8.RuneCountInString(string(value)) > 8192 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value", string(value), utf8.RuneCountInString(string(value)), 8192, false))
+	}
+	return err
+}
+
+// validateMergeReviewIDOriginal checks the original typed value before JSON conversion.
+func validateMergeReviewIDOriginal(value MergeReviewID) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[0-9a-f]{64}$"))
 	return err
 }
 
@@ -61230,16 +61481,11 @@ func EncodeApproveAndMergePayload(in *ApproveAndMergePayload) ([]byte, error) {
 	var body *jsonApproveAndMergePayloadTransport
 	{
 		body = &jsonApproveAndMergePayloadTransport{
-			ChangeID:           &in.ChangeID,
-			RequestRevision:    &in.RequestRevision,
-			CandidateCommit:    &in.CandidateCommit,
-			ReportDigest:       &in.ReportDigest,
-			TargetBranch:       &in.TargetBranch,
-			RunID:              &in.RunID,
-			ExpectedHeadCommit: &in.ExpectedHeadCommit,
+			ChangeID: &in.ChangeID,
+			RunID:    &in.RunID,
 		}
-		targetID := jsonBuildTargetIDTransport(in.TargetID)
-		body.TargetID = &targetID
+		reviewID := jsonMergeReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 	}
 	if err := validatejsonApproveAndMergePayloadTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ApproveAndMergePayload JSON: %w", err)
@@ -61269,16 +61515,11 @@ func ValidateApproveAndMergePayloadValue(in *ApproveAndMergePayload) error {
 	var body *jsonApproveAndMergePayloadTransport
 	{
 		body = &jsonApproveAndMergePayloadTransport{
-			ChangeID:           &in.ChangeID,
-			RequestRevision:    &in.RequestRevision,
-			CandidateCommit:    &in.CandidateCommit,
-			ReportDigest:       &in.ReportDigest,
-			TargetBranch:       &in.TargetBranch,
-			RunID:              &in.RunID,
-			ExpectedHeadCommit: &in.ExpectedHeadCommit,
+			ChangeID: &in.ChangeID,
+			RunID:    &in.RunID,
 		}
-		targetID := jsonBuildTargetIDTransport(in.TargetID)
-		body.TargetID = &targetID
+		reviewID := jsonMergeReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 	}
 	if err := validatejsonApproveAndMergePayloadTransport(body); err != nil {
 		return fmt.Errorf("validate ApproveAndMergePayload value: %w", err)
@@ -61312,14 +61553,9 @@ func DecodeApproveAndMergePayload(data []byte) (out *ApproveAndMergePayload, err
 	}
 	{
 		out = &ApproveAndMergePayload{
-			ChangeID:           *body.ChangeID,
-			RequestRevision:    *body.RequestRevision,
-			CandidateCommit:    *body.CandidateCommit,
-			ReportDigest:       *body.ReportDigest,
-			TargetBranch:       *body.TargetBranch,
-			TargetID:           BuildTargetID(*body.TargetID),
-			RunID:              *body.RunID,
-			ExpectedHeadCommit: *body.ExpectedHeadCommit,
+			ChangeID: *body.ChangeID,
+			RunID:    *body.RunID,
+			ReviewID: MergeReviewID(*body.ReviewID),
 		}
 	}
 	return out, nil
@@ -79922,6 +80158,92 @@ func DecodeExistingService(data []byte) (out *ExistingService, err error) {
 	return out, nil
 }
 
+// EncodeFileChangeDetail turns a service value into JSON using the field names in the Goa design.
+func EncodeFileChangeDetail(in *FileChangeDetail) ([]byte, error) {
+	if err := checkFileChangeDetailValue(in); err != nil {
+		return nil, fmt.Errorf("encode FileChangeDetail JSON: %w", err)
+	}
+	if err := validateFileChangeDetailOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate FileChangeDetail value: %w", err)
+	}
+	var body *jsonFileChangeDetailTransport
+	{
+		body = &jsonFileChangeDetailTransport{}
+		body.Before = encodeFileTextToFileTextTransport2(in.Before)
+		body.After = encodeFileTextToFileTextTransport(in.After)
+		body.Patch = encodeFilePatchToFilePatchTransport(in.Patch)
+	}
+	if err := validatejsonFileChangeDetailTransport(body); err != nil {
+		return nil, fmt.Errorf("validate FileChangeDetail JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode FileChangeDetail JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateFileChangeDetailValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateFileChangeDetailValue(in *FileChangeDetail) error {
+	if err := checkFileChangeDetailValue(in); err != nil {
+		return fmt.Errorf("validate FileChangeDetail value: %w", err)
+	}
+	if err := validateFileChangeDetailOriginal(in); err != nil {
+		return fmt.Errorf("validate FileChangeDetail value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "FileChangeDetail")
+	}
+
+	var body *jsonFileChangeDetailTransport
+	{
+		body = &jsonFileChangeDetailTransport{}
+		body.Before = encodeFileTextToFileTextTransport2(in.Before)
+		body.After = encodeFileTextToFileTextTransport(in.After)
+		body.Patch = encodeFilePatchToFilePatchTransport(in.Patch)
+	}
+	if err := validatejsonFileChangeDetailTransport(body); err != nil {
+		return fmt.Errorf("validate FileChangeDetail value: %w", err)
+	}
+	return nil
+}
+
+// DecodeFileChangeDetail checks JSON field names from the Goa design and returns a service value.
+func DecodeFileChangeDetail(data []byte) (out *FileChangeDetail, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode FileChangeDetail JSON: %w", err)
+	}
+	if err := validateFileChangeDetailJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode FileChangeDetail JSON: %w", err)
+	}
+	var body *jsonFileChangeDetailTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode FileChangeDetail JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode FileChangeDetail JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode FileChangeDetail JSON after first value: %w", err)
+	}
+	if err := validatejsonFileChangeDetailTransport(body); err != nil {
+		return out, fmt.Errorf("validate FileChangeDetail JSON: %w", err)
+	}
+	{
+		out = &FileChangeDetail{}
+		out.Before = decodeFileTextTransportToFileText(body.Before)
+		out.After = decodeFileTextTransportToFileText(body.After)
+		out.Patch = decodeFilePatchTransportToFilePatch(body.Patch)
+	}
+	return out, nil
+}
+
 // EncodeFileMetadataChange turns a service value into JSON using the field names in the Goa design.
 func EncodeFileMetadataChange(in *FileMetadataChange) ([]byte, error) {
 	if err := checkFileMetadataChangeValue(in); err != nil {
@@ -79969,7 +80291,7 @@ func DecodeFileMetadataChange(data []byte) (out *FileMetadataChange, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode FileMetadataChange JSON: %w", err)
 	}
-	if err := validateFileMetadataChangeJSONValue("", root, ""); err != nil {
+	if err := validateFileChangeDetailJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode FileMetadataChange JSON: %w", err)
 	}
 	var body *jsonFileMetadataChangeTransport
@@ -80118,7 +80440,7 @@ func DecodeFilePatch(data []byte) (out *FilePatch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode FilePatch JSON: %w", err)
 	}
-	if err := validateFilePatchJSONValue("", root, ""); err != nil {
+	if err := validateFileChangeDetailJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode FilePatch JSON: %w", err)
 	}
 	var body *jsonFilePatchTransport
@@ -80283,7 +80605,7 @@ func DecodeFileText(data []byte) (out *FileText, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode FileText JSON: %w", err)
 	}
-	if err := validateFileTextJSONValue("", root, ""); err != nil {
+	if err := validateFileChangeDetailJSONValue2("", root, ""); err != nil {
 		return out, fmt.Errorf("decode FileText JSON: %w", err)
 	}
 	var body *jsonFileTextTransport
@@ -83992,16 +84314,11 @@ func EncodeMergeChangePayload(in *MergeChangePayload) ([]byte, error) {
 	var body *jsonMergeChangePayloadTransport
 	{
 		body = &jsonMergeChangePayloadTransport{
-			ChangeID:           &in.ChangeID,
-			RequestRevision:    &in.RequestRevision,
-			CandidateCommit:    &in.CandidateCommit,
-			ReportDigest:       &in.ReportDigest,
-			TargetBranch:       &in.TargetBranch,
-			RunID:              &in.RunID,
-			ExpectedHeadCommit: &in.ExpectedHeadCommit,
+			ChangeID: &in.ChangeID,
+			RunID:    &in.RunID,
 		}
-		targetID := jsonBuildTargetIDTransport(in.TargetID)
-		body.TargetID = &targetID
+		reviewID := jsonMergeReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 	}
 	if err := validatejsonMergeChangePayloadTransport(body); err != nil {
 		return nil, fmt.Errorf("validate MergeChangePayload JSON: %w", err)
@@ -84031,16 +84348,11 @@ func ValidateMergeChangePayloadValue(in *MergeChangePayload) error {
 	var body *jsonMergeChangePayloadTransport
 	{
 		body = &jsonMergeChangePayloadTransport{
-			ChangeID:           &in.ChangeID,
-			RequestRevision:    &in.RequestRevision,
-			CandidateCommit:    &in.CandidateCommit,
-			ReportDigest:       &in.ReportDigest,
-			TargetBranch:       &in.TargetBranch,
-			RunID:              &in.RunID,
-			ExpectedHeadCommit: &in.ExpectedHeadCommit,
+			ChangeID: &in.ChangeID,
+			RunID:    &in.RunID,
 		}
-		targetID := jsonBuildTargetIDTransport(in.TargetID)
-		body.TargetID = &targetID
+		reviewID := jsonMergeReviewIDTransport(in.ReviewID)
+		body.ReviewID = &reviewID
 	}
 	if err := validatejsonMergeChangePayloadTransport(body); err != nil {
 		return fmt.Errorf("validate MergeChangePayload value: %w", err)
@@ -84074,15 +84386,449 @@ func DecodeMergeChangePayload(data []byte) (out *MergeChangePayload, err error) 
 	}
 	{
 		out = &MergeChangePayload{
-			ChangeID:           *body.ChangeID,
-			RequestRevision:    *body.RequestRevision,
-			CandidateCommit:    *body.CandidateCommit,
-			ReportDigest:       *body.ReportDigest,
-			TargetBranch:       *body.TargetBranch,
-			TargetID:           BuildTargetID(*body.TargetID),
-			RunID:              *body.RunID,
-			ExpectedHeadCommit: *body.ExpectedHeadCommit,
+			ChangeID: *body.ChangeID,
+			RunID:    *body.RunID,
+			ReviewID: MergeReviewID(*body.ReviewID),
 		}
+	}
+	return out, nil
+}
+
+// EncodeMergeReview turns a service value into JSON using the field names in the Goa design.
+func EncodeMergeReview(in *MergeReview) ([]byte, error) {
+	if err := checkMergeReviewValue(in); err != nil {
+		return nil, fmt.Errorf("encode MergeReview JSON: %w", err)
+	}
+	if err := validateMergeReviewOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MergeReview value: %w", err)
+	}
+	var body *jsonMergeReviewTransport
+	{
+		body = &jsonMergeReviewTransport{}
+		id := jsonMergeReviewIDTransport(in.ID)
+		body.ID = &id
+		body.Destination = encodeBranchCommitToBranchCommitTransport2(in.Destination)
+		body.Paths = encodeMergeReviewFilesToMergeReviewFilesTransport(in.Paths)
+	}
+	if err := validatejsonMergeReviewTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MergeReview JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MergeReview JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMergeReviewValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMergeReviewValue(in *MergeReview) error {
+	if err := checkMergeReviewValue(in); err != nil {
+		return fmt.Errorf("validate MergeReview value: %w", err)
+	}
+	if err := validateMergeReviewOriginal(in); err != nil {
+		return fmt.Errorf("validate MergeReview value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "MergeReview")
+	}
+
+	var body *jsonMergeReviewTransport
+	{
+		body = &jsonMergeReviewTransport{}
+		id := jsonMergeReviewIDTransport(in.ID)
+		body.ID = &id
+		body.Destination = encodeBranchCommitToBranchCommitTransport2(in.Destination)
+		body.Paths = encodeMergeReviewFilesToMergeReviewFilesTransport(in.Paths)
+	}
+	if err := validatejsonMergeReviewTransport(body); err != nil {
+		return fmt.Errorf("validate MergeReview value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMergeReview checks JSON field names from the Goa design and returns a service value.
+func DecodeMergeReview(data []byte) (out *MergeReview, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MergeReview JSON: %w", err)
+	}
+	if err := validateMergeReviewJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MergeReview JSON: %w", err)
+	}
+	var body *jsonMergeReviewTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MergeReview JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MergeReview JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MergeReview JSON after first value: %w", err)
+	}
+	if err := validatejsonMergeReviewTransport(body); err != nil {
+		return out, fmt.Errorf("validate MergeReview JSON: %w", err)
+	}
+	{
+		out = &MergeReview{
+			ID: MergeReviewID(*body.ID),
+		}
+		out.Destination = decodeBranchCommitTransportToBranchCommit(body.Destination)
+		out.Paths = decodeMergeReviewFilesTransportToMergeReviewFiles(body.Paths)
+	}
+	return out, nil
+}
+
+// EncodeMergeReviewFile turns a service value into JSON using the field names in the Goa design.
+func EncodeMergeReviewFile(in *MergeReviewFile) ([]byte, error) {
+	if err := checkMergeReviewFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode MergeReviewFile JSON: %w", err)
+	}
+	if err := validateMergeReviewFileOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewFile value: %w", err)
+	}
+	var body *jsonMergeReviewFileTransport
+	{
+		body = &jsonMergeReviewFileTransport{
+			Name:   &in.Name,
+			Change: &in.Change,
+		}
+		file := jsonMergeReviewFileKeyTransport(in.File)
+		body.File = &file
+	}
+	if err := validatejsonMergeReviewFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MergeReviewFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMergeReviewFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMergeReviewFileValue(in *MergeReviewFile) error {
+	if err := checkMergeReviewFileValue(in); err != nil {
+		return fmt.Errorf("validate MergeReviewFile value: %w", err)
+	}
+	if err := validateMergeReviewFileOriginal(in); err != nil {
+		return fmt.Errorf("validate MergeReviewFile value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "MergeReviewFile")
+	}
+
+	var body *jsonMergeReviewFileTransport
+	{
+		body = &jsonMergeReviewFileTransport{
+			Name:   &in.Name,
+			Change: &in.Change,
+		}
+		file := jsonMergeReviewFileKeyTransport(in.File)
+		body.File = &file
+	}
+	if err := validatejsonMergeReviewFileTransport(body); err != nil {
+		return fmt.Errorf("validate MergeReviewFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMergeReviewFile checks JSON field names from the Goa design and returns a service value.
+func DecodeMergeReviewFile(data []byte) (out *MergeReviewFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MergeReviewFile JSON: %w", err)
+	}
+	if err := validateMergeReviewJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MergeReviewFile JSON: %w", err)
+	}
+	var body *jsonMergeReviewFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MergeReviewFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MergeReviewFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MergeReviewFile JSON after first value: %w", err)
+	}
+	if err := validatejsonMergeReviewFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate MergeReviewFile JSON: %w", err)
+	}
+	{
+		out = &MergeReviewFile{
+			File:   MergeReviewFileKey(*body.File),
+			Name:   *body.Name,
+			Change: *body.Change,
+		}
+	}
+	return out, nil
+}
+
+// EncodeMergeReviewFileKey turns a service value into JSON using the field names in the Goa design.
+func EncodeMergeReviewFileKey(in MergeReviewFileKey) ([]byte, error) {
+	if err := checkMergeReviewFileKeyValue(in); err != nil {
+		return nil, fmt.Errorf("encode MergeReviewFileKey JSON: %w", err)
+	}
+	if err := validateMergeReviewFileKeyOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewFileKey value: %w", err)
+	}
+	var body jsonMergeReviewFileKeyTransport
+	{
+		body = jsonMergeReviewFileKeyTransport(in)
+	}
+	if err := validatejsonMergeReviewFileKeyTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewFileKey JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MergeReviewFileKey JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMergeReviewFileKeyValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMergeReviewFileKeyValue(in MergeReviewFileKey) error {
+	if err := checkMergeReviewFileKeyValue(in); err != nil {
+		return fmt.Errorf("validate MergeReviewFileKey value: %w", err)
+	}
+	if err := validateMergeReviewFileKeyOriginal(in); err != nil {
+		return fmt.Errorf("validate MergeReviewFileKey value: %w", err)
+	}
+
+	var body jsonMergeReviewFileKeyTransport
+	{
+		body = jsonMergeReviewFileKeyTransport(in)
+	}
+	if err := validatejsonMergeReviewFileKeyTransport(body); err != nil {
+		return fmt.Errorf("validate MergeReviewFileKey value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMergeReviewFileKey checks JSON field names from the Goa design and returns a service value.
+func DecodeMergeReviewFileKey(data []byte) (out MergeReviewFileKey, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MergeReviewFileKey JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MergeReviewFileKey JSON: %w", err)
+	}
+	var body jsonMergeReviewFileKeyTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MergeReviewFileKey JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MergeReviewFileKey JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MergeReviewFileKey JSON after first value: %w", err)
+	}
+	if err := validatejsonMergeReviewFileKeyTransport(body); err != nil {
+		return out, fmt.Errorf("validate MergeReviewFileKey JSON: %w", err)
+	}
+	{
+		out = MergeReviewFileKey(body)
+	}
+	return out, nil
+}
+
+// EncodeMergeReviewFiles turns a service value into JSON using the field names in the Goa design.
+func EncodeMergeReviewFiles(in *MergeReviewFiles) ([]byte, error) {
+	if err := checkMergeReviewFilesValue(in); err != nil {
+		return nil, fmt.Errorf("encode MergeReviewFiles JSON: %w", err)
+	}
+	if err := validateMergeReviewFilesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewFiles value: %w", err)
+	}
+	var body *jsonMergeReviewFilesTransport
+	{
+		body = &jsonMergeReviewFilesTransport{}
+		if in.NextOffset != nil {
+			nextOffset := mergeReviewIntTransport(*in.NextOffset)
+			body.NextOffset = &nextOffset
+		}
+		body.Files = make([]*jsonMergeReviewFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeMergeReviewFileToMergeReviewFileTransport(val)
+		}
+	}
+	if err := validatejsonMergeReviewFilesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewFiles JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MergeReviewFiles JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMergeReviewFilesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMergeReviewFilesValue(in *MergeReviewFiles) error {
+	if err := checkMergeReviewFilesValue(in); err != nil {
+		return fmt.Errorf("validate MergeReviewFiles value: %w", err)
+	}
+	if err := validateMergeReviewFilesOriginal(in); err != nil {
+		return fmt.Errorf("validate MergeReviewFiles value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "MergeReviewFiles")
+	}
+
+	var body *jsonMergeReviewFilesTransport
+	{
+		body = &jsonMergeReviewFilesTransport{}
+		if in.NextOffset != nil {
+			nextOffset := mergeReviewIntTransport(*in.NextOffset)
+			body.NextOffset = &nextOffset
+		}
+		body.Files = make([]*jsonMergeReviewFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			if val == nil {
+				body.Files[i] = nil
+				continue
+			}
+			body.Files[i] = encodeMergeReviewFileToMergeReviewFileTransport(val)
+		}
+	}
+	if err := validatejsonMergeReviewFilesTransport(body); err != nil {
+		return fmt.Errorf("validate MergeReviewFiles value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMergeReviewFiles checks JSON field names from the Goa design and returns a service value.
+func DecodeMergeReviewFiles(data []byte) (out *MergeReviewFiles, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MergeReviewFiles JSON: %w", err)
+	}
+	if err := validateMergeReviewJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MergeReviewFiles JSON: %w", err)
+	}
+	var body *jsonMergeReviewFilesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MergeReviewFiles JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MergeReviewFiles JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MergeReviewFiles JSON after first value: %w", err)
+	}
+	if err := validatejsonMergeReviewFilesTransport(body); err != nil {
+		return out, fmt.Errorf("validate MergeReviewFiles JSON: %w", err)
+	}
+	{
+		out = &MergeReviewFiles{}
+		if body.NextOffset != nil {
+			nextOffset := int(*body.NextOffset)
+			out.NextOffset = &nextOffset
+		}
+		out.Files = make([]*MergeReviewFile, len(body.Files))
+		for i, val := range body.Files {
+			if val == nil {
+				out.Files[i] = nil
+				continue
+			}
+			out.Files[i] = decodeMergeReviewFileTransportToMergeReviewFile(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeMergeReviewID turns a service value into JSON using the field names in the Goa design.
+func EncodeMergeReviewID(in MergeReviewID) ([]byte, error) {
+	if err := checkMergeReviewIDValue(in); err != nil {
+		return nil, fmt.Errorf("encode MergeReviewID JSON: %w", err)
+	}
+	if err := validateMergeReviewIDOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewID value: %w", err)
+	}
+	var body jsonMergeReviewIDTransport
+	{
+		body = jsonMergeReviewIDTransport(in)
+	}
+	if err := validatejsonMergeReviewIDTransport(body); err != nil {
+		return nil, fmt.Errorf("validate MergeReviewID JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode MergeReviewID JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateMergeReviewIDValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateMergeReviewIDValue(in MergeReviewID) error {
+	if err := checkMergeReviewIDValue(in); err != nil {
+		return fmt.Errorf("validate MergeReviewID value: %w", err)
+	}
+	if err := validateMergeReviewIDOriginal(in); err != nil {
+		return fmt.Errorf("validate MergeReviewID value: %w", err)
+	}
+
+	var body jsonMergeReviewIDTransport
+	{
+		body = jsonMergeReviewIDTransport(in)
+	}
+	if err := validatejsonMergeReviewIDTransport(body); err != nil {
+		return fmt.Errorf("validate MergeReviewID value: %w", err)
+	}
+	return nil
+}
+
+// DecodeMergeReviewID checks JSON field names from the Goa design and returns a service value.
+func DecodeMergeReviewID(data []byte) (out MergeReviewID, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode MergeReviewID JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode MergeReviewID JSON: %w", err)
+	}
+	var body jsonMergeReviewIDTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode MergeReviewID JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode MergeReviewID JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode MergeReviewID JSON after first value: %w", err)
+	}
+	if err := validatejsonMergeReviewIDTransport(body); err != nil {
+		return out, fmt.Errorf("validate MergeReviewID JSON: %w", err)
+	}
+	{
+		out = MergeReviewID(body)
 	}
 	return out, nil
 }
@@ -92991,8 +93737,8 @@ func EncodeResolvedWorkingCopyIndex(in *ResolvedWorkingCopyIndex) ([]byte, error
 	var body *jsonResolvedWorkingCopyIndexTransport
 	{
 		body = &jsonResolvedWorkingCopyIndexTransport{}
-		body.Staged = encodeFilePatchToFilePatchTransport(in.Staged)
-		body.Unstaged = encodeFilePatchToFilePatchTransport2(in.Unstaged)
+		body.Staged = encodeFilePatchToFilePatchTransport2(in.Staged)
+		body.Unstaged = encodeFilePatchToFilePatchTransport3(in.Unstaged)
 	}
 	if err := validatejsonResolvedWorkingCopyIndexTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ResolvedWorkingCopyIndex JSON: %w", err)
@@ -93022,8 +93768,8 @@ func ValidateResolvedWorkingCopyIndexValue(in *ResolvedWorkingCopyIndex) error {
 	var body *jsonResolvedWorkingCopyIndexTransport
 	{
 		body = &jsonResolvedWorkingCopyIndexTransport{}
-		body.Staged = encodeFilePatchToFilePatchTransport(in.Staged)
-		body.Unstaged = encodeFilePatchToFilePatchTransport2(in.Unstaged)
+		body.Staged = encodeFilePatchToFilePatchTransport2(in.Staged)
+		body.Unstaged = encodeFilePatchToFilePatchTransport3(in.Unstaged)
 	}
 	if err := validatejsonResolvedWorkingCopyIndexTransport(body); err != nil {
 		return fmt.Errorf("validate ResolvedWorkingCopyIndex value: %w", err)
@@ -114057,7 +114803,7 @@ func DecodeUnchangedFile(data []byte) (out *UnchangedFile, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode UnchangedFile JSON: %w", err)
 	}
-	if err := validateFilePatchJSONValue3("", root, ""); err != nil {
+	if err := validateFileChangeDetailJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnchangedFile JSON: %w", err)
 	}
 	var body *jsonUnchangedFileTransport
@@ -118111,7 +118857,7 @@ func EncodeWorkingCopyFileDetail(in *WorkingCopyFileDetail) ([]byte, error) {
 		head := jsonRepositoryCommitTransport(in.Head)
 		body.Head = &head
 		body.File = encodeWorkingCopyFileToWorkingCopyFileTransport(in.File)
-		body.Current = encodeFileTextToFileTextTransport(in.Current)
+		body.Current = encodeFileTextToFileTextTransport3(in.Current)
 		var indexValue jsonWorkingCopyIndexTransport
 		switch string(in.Index.Kind()) {
 		case "resolved":
@@ -118166,7 +118912,7 @@ func ValidateWorkingCopyFileDetailValue(in *WorkingCopyFileDetail) error {
 		head := jsonRepositoryCommitTransport(in.Head)
 		body.Head = &head
 		body.File = encodeWorkingCopyFileToWorkingCopyFileTransport(in.File)
-		body.Current = encodeFileTextToFileTextTransport(in.Current)
+		body.Current = encodeFileTextToFileTextTransport3(in.Current)
 		var indexValue jsonWorkingCopyIndexTransport
 		switch string(in.Index.Kind()) {
 		case "resolved":
@@ -124204,6 +124950,34 @@ func decodeManagedAgentLaunchTransportToManagedAgentLaunch(v *jsonManagedAgentLa
 	return res
 }
 
+func decodeMergeReviewFileTransportToMergeReviewFile(v *jsonMergeReviewFileTransport) *MergeReviewFile {
+	res := &MergeReviewFile{
+		File:   MergeReviewFileKey(*v.File),
+		Name:   *v.Name,
+		Change: *v.Change,
+	}
+
+	return res
+}
+
+func decodeMergeReviewFilesTransportToMergeReviewFiles(v *jsonMergeReviewFilesTransport) *MergeReviewFiles {
+	res := &MergeReviewFiles{}
+	if v.NextOffset != nil {
+		nextOffset := int(*v.NextOffset)
+		res.NextOffset = &nextOffset
+	}
+	res.Files = make([]*MergeReviewFile, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = decodeMergeReviewFileTransportToMergeReviewFile(val)
+	}
+
+	return res
+}
+
 func decodeMergedBranchTransportToMergedBranch(v *jsonMergedBranchTransport) *MergedBranch {
 	res := &MergedBranch{
 		TargetID:      BuildTargetID(*v.TargetID),
@@ -129138,6 +129912,15 @@ func encodeBranchCommitToBranchCommitTransport(v *BranchCommit) *jsonBranchCommi
 	return res
 }
 
+func encodeBranchCommitToBranchCommitTransport2(v *BranchCommit) *jsonBranchCommitTransport {
+	res := &jsonBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
 func encodeBriefAttachmentInfoToBriefAttachmentInfoTransport(v *BriefAttachmentInfo) *jsonBriefAttachmentInfoTransport {
 	res := &jsonBriefAttachmentInfoTransport{
 		Name:      &v.Name,
@@ -132467,7 +133250,115 @@ func encodeFilePatchToFilePatchTransport2(v *FilePatch) *jsonFilePatchTransport 
 	return res
 }
 
+func encodeFilePatchToFilePatchTransport3(v *FilePatch) *jsonFilePatchTransport {
+	res := &jsonFilePatchTransport{}
+	var contentValue jsonFilePatchContentTransport
+	switch string(v.Content.Kind()) {
+	case "patch":
+		actual, _ := v.Content.AsPatch()
+		obj := jsonFilePatchContentBranchPatchTransport(actual)
+
+		u := contentValue
+		u.SetPatch((jsonFilePatchContentBranchPatchTransport)(obj))
+		contentValue = u
+	case "unchanged":
+		actual, _ := v.Content.AsUnchanged()
+		var obj *jsonUnchangedFileTransport
+		if actual != nil {
+			obj = encodeUnchangedFileToUnchangedFileTransport(actual)
+		}
+		u := contentValue
+		u.SetUnchanged((*jsonUnchangedFileTransport)(obj))
+		contentValue = u
+	case "metadata_only":
+		actual, _ := v.Content.AsMetadataOnly()
+		var obj *jsonFileMetadataChangeTransport
+		if actual != nil {
+			obj = encodeFileMetadataChangeToFileMetadataChangeTransport(actual)
+		}
+		u := contentValue
+		u.SetMetadataOnly((*jsonFileMetadataChangeTransport)(obj))
+		contentValue = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := jsonFileTextOmissionTransport(actual)
+
+		u := contentValue
+		u.SetOmitted((jsonFileTextOmissionTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
+
+	return res
+}
+
 func encodeFileTextToFileTextTransport(v *FileText) *jsonFileTextTransport {
+	res := &jsonFileTextTransport{}
+	var contentValue jsonFileTextContentTransport
+	switch string(v.Content.Kind()) {
+	case "text":
+		actual, _ := v.Content.AsText()
+		obj := jsonFileTextContentBranchTextTransport(actual)
+
+		u := contentValue
+		u.SetText((jsonFileTextContentBranchTextTransport)(obj))
+		contentValue = u
+	case "absent":
+		actual, _ := v.Content.AsAbsent()
+		var obj *jsonAbsentFileTransport
+		if actual != nil {
+			obj = encodeAbsentFileToAbsentFileTransport(actual)
+		}
+		u := contentValue
+		u.SetAbsent((*jsonAbsentFileTransport)(obj))
+		contentValue = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := jsonFileTextOmissionTransport(actual)
+
+		u := contentValue
+		u.SetOmitted((jsonFileTextOmissionTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
+
+	return res
+}
+
+func encodeFileTextToFileTextTransport2(v *FileText) *jsonFileTextTransport {
+	res := &jsonFileTextTransport{}
+	var contentValue jsonFileTextContentTransport
+	switch string(v.Content.Kind()) {
+	case "text":
+		actual, _ := v.Content.AsText()
+		obj := jsonFileTextContentBranchTextTransport(actual)
+
+		u := contentValue
+		u.SetText((jsonFileTextContentBranchTextTransport)(obj))
+		contentValue = u
+	case "absent":
+		actual, _ := v.Content.AsAbsent()
+		var obj *jsonAbsentFileTransport
+		if actual != nil {
+			obj = encodeAbsentFileToAbsentFileTransport(actual)
+		}
+		u := contentValue
+		u.SetAbsent((*jsonAbsentFileTransport)(obj))
+		contentValue = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := jsonFileTextOmissionTransport(actual)
+
+		u := contentValue
+		u.SetOmitted((jsonFileTextOmissionTransport)(obj))
+		contentValue = u
+	}
+	res.Content = &contentValue
+
+	return res
+}
+
+func encodeFileTextToFileTextTransport3(v *FileText) *jsonFileTextTransport {
 	res := &jsonFileTextTransport{}
 	var contentValue jsonFileTextContentTransport
 	switch string(v.Content.Kind()) {
@@ -132841,6 +133732,35 @@ func encodeManagedAgentLaunchToManagedAgentLaunchTransport(v *ManagedAgentLaunch
 		Model:           v.Model,
 		Thinking:        v.Thinking,
 		SkipPermissions: &v.SkipPermissions,
+	}
+
+	return res
+}
+
+func encodeMergeReviewFileToMergeReviewFileTransport(v *MergeReviewFile) *jsonMergeReviewFileTransport {
+	res := &jsonMergeReviewFileTransport{
+		Name:   &v.Name,
+		Change: &v.Change,
+	}
+	file := jsonMergeReviewFileKeyTransport(v.File)
+	res.File = &file
+
+	return res
+}
+
+func encodeMergeReviewFilesToMergeReviewFilesTransport(v *MergeReviewFiles) *jsonMergeReviewFilesTransport {
+	res := &jsonMergeReviewFilesTransport{}
+	if v.NextOffset != nil {
+		nextOffset := mergeReviewIntTransport(*v.NextOffset)
+		res.NextOffset = &nextOffset
+	}
+	res.Files = make([]*jsonMergeReviewFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeMergeReviewFileToMergeReviewFileTransport(val)
 	}
 
 	return res
@@ -134378,8 +135298,8 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *jsonRequiredTes
 
 func encodeResolvedWorkingCopyIndexToResolvedWorkingCopyIndexTransport(v *ResolvedWorkingCopyIndex) *jsonResolvedWorkingCopyIndexTransport {
 	res := &jsonResolvedWorkingCopyIndexTransport{}
-	res.Staged = encodeFilePatchToFilePatchTransport(v.Staged)
-	res.Unstaged = encodeFilePatchToFilePatchTransport2(v.Unstaged)
+	res.Staged = encodeFilePatchToFilePatchTransport2(v.Staged)
+	res.Unstaged = encodeFilePatchToFilePatchTransport3(v.Unstaged)
 
 	return res
 }
@@ -140460,72 +141380,32 @@ func validateApproveAndMergePayloadJSONValue(path string, value any, description
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "candidate_commit":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Candidate commit of the passed result.",
-			); err != nil {
-				return err
-			}
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change identifier.",
+				typed[key], "Change that owns the selected run.",
 			); err != nil {
 				return err
 			}
-		case "expected_head_commit":
+		case "review_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Full commit ID at the tip of target_branch when the owner chose to merge.",
-			); err != nil {
-				return err
-			}
-		case "report_digest":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Digest of the passed verification report.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Confirmed revision the result was verified against.",
+				typed[key], "Exact prepared comparison the person can inspect before merging.",
 			); err != nil {
 				return err
 			}
 		case "run_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact verification run named for approval and merge.",
-			); err != nil {
-				return err
-			}
-		case "target_branch":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs.",
-			); err != nil {
-				return err
-			}
-		case "target_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact target the selected run checked.",
+				typed[key], "Verified run opened in Validate.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"candidate_commit",
 				"change_id",
-				"expected_head_commit",
-				"report_digest",
-				"request_revision",
+				"review_id",
 				"run_id",
-				"target_branch",
-				"target_id",
 			})
 		}
 	}
@@ -160911,8 +161791,8 @@ func validateExistingBriefWordingJSONValue(path string, value any, description s
 	return nil
 }
 
-// validateFileMetadataChangeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileMetadataChangeJSONValue(path string, value any, description string) error {
+// validateFileChangeDetailJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -160931,118 +161811,40 @@ func validateFileMetadataChangeJSONValue(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
-}
-
-// validateFilePatchJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFilePatchJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "content":
-			if err := validateFilePatchJSONValue2(
+		case "after":
+			if err := validateFileChangeDetailJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.",
+				typed[key], "The file in the later version.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateFileChangeDetailJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The file in the earlier version.",
+			); err != nil {
+				return err
+			}
+		case "patch":
+			if err := validateFileChangeDetailJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The changes from the earlier version to the later one.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"content",
+				"after",
+				"before",
+				"patch",
 			})
 		}
 	}
 	return nil
 }
 
-// validateFilePatchJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFilePatchJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	for key := range typed {
-		if key != "type" && key != "value" {
-			return unknownJSONFieldError(path, key, []string{"type", "value"})
-		}
-	}
-	discriminator, ok := typed["type"].(string)
-	if !ok {
-		return fmt.Errorf("%s: missing or invalid union discriminator", field)
-	}
-	branch, exists := typed["value"]
-	if !exists {
-		return fmt.Errorf("%s: missing union value", field)
-	}
-	switch discriminator {
-	case "patch":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The complete unified diff hunks for this file only, with original diff signs and line endings.")
-	case "unchanged":
-		return validateFilePatchJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
-	case "metadata_only":
-		return validateFileMetadataChangeJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
-	case "omitted":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
-	default:
-		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
-	}
-}
-
-// validateFilePatchJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFilePatchJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
-}
-
-// validateFileTextJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileTextJSONValue(path string, value any, description string) error {
+// validateFileChangeDetailJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue2(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -161062,7 +161864,7 @@ func validateFileTextJSONValue(path string, value any, description string) error
 	for _, key := range keys {
 		switch key {
 		case "content":
-			if err := validateFileTextJSONValue2(
+			if err := validateFileChangeDetailJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact text, absence, or the reason no text is shown.",
 			); err != nil {
@@ -161077,8 +161879,8 @@ func validateFileTextJSONValue(path string, value any, description string) error
 	return nil
 }
 
-// validateFileTextJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateFileTextJSONValue2(path string, value any, description string) error {
+// validateFileChangeDetailJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -161113,6 +161915,136 @@ func validateFileTextJSONValue2(path string, value any, description string) erro
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
+}
+
+// validateFileChangeDetailJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "content":
+			if err := validateFileChangeDetailJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Text hunks, no changes, a metadata-only change, or the reason the comparison has no text.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"content",
+			})
+		}
+	}
+	return nil
+}
+
+// validateFileChangeDetailJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "patch":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The complete unified diff hunks for this file only, with original diff signs and line endings.")
+	case "unchanged":
+		return validateFileChangeDetailJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
+	case "metadata_only":
+		return validateFileChangeDetailJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
+	case "omitted":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateFileChangeDetailJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateFileChangeDetailJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateFileChangeDetailJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
 }
 
 // validateGenerateCodePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -163725,72 +164657,207 @@ func validateMergeChangePayloadJSONValue(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "candidate_commit":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Approved candidate commit.",
-			); err != nil {
-				return err
-			}
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Approved change identifier.",
+				typed[key], "Change that owns the selected run.",
 			); err != nil {
 				return err
 			}
-		case "expected_head_commit":
+		case "review_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Full commit ID at the tip of target_branch when the owner chose to merge.",
-			); err != nil {
-				return err
-			}
-		case "report_digest":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Approved report digest.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Approved revision.",
+				typed[key], "Exact prepared comparison the person can inspect before merging.",
 			); err != nil {
 				return err
 			}
 		case "run_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact verification run named for approval and merge.",
-			); err != nil {
-				return err
-			}
-		case "target_branch":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Local branch the page showed as receiving the result, from the change list's target_branch. The merge checks the checked-out branch and its tip immediately before each Git write and is refused with branch_changed when the branch differs. Git has no merge that names its target branch, so a checkout that runs concurrently with a write itself is outside this check.",
-			); err != nil {
-				return err
-			}
-		case "target_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact target the selected run checked.",
+				typed[key], "Verified run opened in Validate.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"candidate_commit",
 				"change_id",
-				"expected_head_commit",
-				"report_digest",
-				"request_revision",
+				"review_id",
 				"run_id",
-				"target_branch",
-				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateMergeReviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateMergeReviewJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "destination":
+			if err := validateBranchCommitJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local checked-out branch and tip the comparison starts from.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Use this comparison to read its files or apply the exact reviewed result.",
+			); err != nil {
+				return err
+			}
+		case "paths":
+			if err := validateMergeReviewJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "First page of changed repository paths, including generated review and layout files.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"destination",
+				"id",
+				"paths",
+			})
+		}
+	}
+	return nil
+}
+
+// validateMergeReviewJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateMergeReviewJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "files":
+			if err := validateMergeReviewJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changed paths in this page.",
+			); err != nil {
+				return err
+			}
+		case "next_offset":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Offset for the next page, omitted when every changed path has been listed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"files",
+				"next_offset",
+			})
+		}
+	}
+	return nil
+}
+
+// validateMergeReviewJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateMergeReviewJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateMergeReviewJSONValue4(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateMergeReviewJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateMergeReviewJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How this path changes between the destination and proposed result.",
+			); err != nil {
+				return err
+			}
+		case "file":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identity to send when opening this file.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Printable repository-relative path. Escapes preserve the difference between look-alike paths.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change",
+				"file",
+				"name",
 			})
 		}
 	}
@@ -166382,14 +167449,14 @@ func validateResolvedWorkingCopyIndexJSONValue(path string, value any, descripti
 	for _, key := range keys {
 		switch key {
 		case "staged":
-			if err := validateFilePatchJSONValue(
+			if err := validateFileChangeDetailJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Changes from the current HEAD entry to the index entry.",
 			); err != nil {
 				return err
 			}
 		case "unstaged":
-			if err := validateFilePatchJSONValue(
+			if err := validateFileChangeDetailJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Changes from the index entry to the working file.",
 			); err != nil {
@@ -178226,7 +179293,7 @@ func validateWorkingCopyFileDetailJSONValue(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "current":
-			if err := validateFileTextJSONValue(
+			if err := validateFileChangeDetailJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The current working file.",
 			); err != nil {
@@ -180810,27 +181877,20 @@ func checkApproveAndMergePayloadApproveAndMergePayloadValue(in *ApproveAndMergeP
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.CandidateCommit)) {
-			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.ReportDigest)) {
-			return generatedJSONChildPath("", "report_digest", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.TargetBranch)) {
-			return generatedJSONChildPath("", "target_branch", false), fmt.Errorf("invalid UTF-8")
-		}
-		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
-			return generatedJSONChildPath("", "target_id", false) + suffix, err
-		}
 		if !utf8.ValidString(string(in.RunID)) {
 			return generatedJSONChildPath("", "run_id", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.ExpectedHeadCommit)) {
-			return generatedJSONChildPath("", "expected_head_commit", false), fmt.Errorf("invalid UTF-8")
+		if suffix, err := checkApproveAndMergePayloadMergeReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
 		}
+	}
+	return "", nil
+}
+
+// checkApproveAndMergePayloadMergeReviewIDValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkApproveAndMergePayloadMergeReviewIDValue(in MergeReviewID, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -191477,20 +192537,20 @@ func checkExistingServiceValue(in *ExistingService) error {
 	return nil
 }
 
-// checkFileMetadataChangeValue checks text and cycles before conversion.
-func checkFileMetadataChangeValue(in *FileMetadataChange) error {
+// checkFileChangeDetailValue checks text and cycles before conversion.
+func checkFileChangeDetailValue(in *FileChangeDetail) error {
 	if in == nil {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if suffix, err := checkFileMetadataChangeFileMetadataChangeValue(in, active); err != nil {
+	if suffix, err := checkFileChangeDetailFileChangeDetailValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
 }
 
-// checkFileMetadataChangeFileMetadataChangeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileMetadataChangeFileMetadataChangeValue(in *FileMetadataChange, active map[any]bool) (string, error) {
+// checkFileChangeDetailFileChangeDetailValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFileChangeDetailValue(in *FileChangeDetail, active map[any]bool) (string, error) {
 	if in == nil {
 		return "", nil
 	}
@@ -191500,106 +192560,21 @@ func checkFileMetadataChangeFileMetadataChangeValue(in *FileMetadataChange, acti
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-	}
-	return "", nil
-}
-
-// checkFilePatchValue checks text and cycles before conversion.
-func checkFilePatchValue(in *FilePatch) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkFilePatchFilePatchValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkFilePatchFilePatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFilePatchFilePatchValue(in *FilePatch, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if branch1, ok := in.Content.AsPatch(); ok {
-			_ = branch1
-			if suffix, err := checkFilePatchFilePatchContentPatchValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
+		if suffix, err := checkFileChangeDetailFileTextValue(in.Before, active); err != nil {
+			return generatedJSONChildPath("", "before", false) + suffix, err
 		}
-		if branch1, ok := in.Content.AsUnchanged(); ok {
-			_ = branch1
-			if suffix, err := checkFilePatchUnchangedFileValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
+		if suffix, err := checkFileChangeDetailFileTextValue(in.After, active); err != nil {
+			return generatedJSONChildPath("", "after", false) + suffix, err
 		}
-		if branch1, ok := in.Content.AsMetadataOnly(); ok {
-			_ = branch1
-			if suffix, err := checkFileMetadataChangeFileMetadataChangeValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
-		}
-		if branch1, ok := in.Content.AsOmitted(); ok {
-			_ = branch1
-			if suffix, err := checkFilePatchFileTextOmissionValue(branch1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
-			}
+		if suffix, err := checkFileChangeDetailFilePatchValue(in.Patch, active); err != nil {
+			return generatedJSONChildPath("", "patch", false) + suffix, err
 		}
 	}
 	return "", nil
 }
 
-// checkFilePatchFilePatchContentPatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFilePatchFilePatchContentPatchValue(in FilePatchContentBranchPatch, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
-	}
-	return "", nil
-}
-
-// checkFilePatchUnchangedFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFilePatchUnchangedFileValue(in *UnchangedFile, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-	}
-	return "", nil
-}
-
-// checkFilePatchFileTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFilePatchFileTextOmissionValue(in FileTextOmission, active map[any]bool) (string, error) {
-	if !utf8.ValidString(string(in)) {
-		return "", fmt.Errorf("invalid UTF-8")
-	}
-	return "", nil
-}
-
-// checkFileTextValue checks text and cycles before conversion.
-func checkFileTextValue(in *FileText) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkFileTextFileTextValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkFileTextFileTextValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileTextFileTextValue(in *FileText, active map[any]bool) (string, error) {
+// checkFileChangeDetailFileTextValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFileTextValue(in *FileText, active map[any]bool) (string, error) {
 	if in == nil {
 		return "", nil
 	}
@@ -191611,7 +192586,7 @@ func checkFileTextFileTextValue(in *FileText, active map[any]bool) (string, erro
 	if in != nil {
 		if branch1, ok := in.Content.AsText(); ok {
 			_ = branch1
-			if suffix, err := checkFileTextFileTextContentTextValue(branch1, active); err != nil {
+			if suffix, err := checkFileChangeDetailFileTextContentTextValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
 			}
 		}
@@ -191623,7 +192598,7 @@ func checkFileTextFileTextValue(in *FileText, active map[any]bool) (string, erro
 		}
 		if branch1, ok := in.Content.AsOmitted(); ok {
 			_ = branch1
-			if suffix, err := checkFilePatchFileTextOmissionValue(branch1, active); err != nil {
+			if suffix, err := checkFileChangeDetailFileTextOmissionValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
 			}
 		}
@@ -191631,18 +192606,139 @@ func checkFileTextFileTextValue(in *FileText, active map[any]bool) (string, erro
 	return "", nil
 }
 
-// checkFileTextFileTextContentTextValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkFileTextFileTextContentTextValue(in FileTextContentBranchText, active map[any]bool) (string, error) {
+// checkFileChangeDetailFileTextContentTextValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFileTextContentTextValue(in FileTextContentBranchText, active map[any]bool) (string, error) {
 	if !utf8.ValidString(string(in)) {
 		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
 
+// checkFileChangeDetailFileTextOmissionValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFileTextOmissionValue(in FileTextOmission, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkFileChangeDetailFilePatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFilePatchValue(in *FilePatch, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Content.AsPatch(); ok {
+			_ = branch1
+			if suffix, err := checkFileChangeDetailFilePatchContentPatchValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsUnchanged(); ok {
+			_ = branch1
+			if suffix, err := checkFileChangeDetailUnchangedFileValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsMetadataOnly(); ok {
+			_ = branch1
+			if suffix, err := checkFileChangeDetailFileMetadataChangeValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Content.AsOmitted(); ok {
+			_ = branch1
+			if suffix, err := checkFileChangeDetailFileTextOmissionValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "content", false), "value", false) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkFileChangeDetailFilePatchContentPatchValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFilePatchContentPatchValue(in FilePatchContentBranchPatch, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkFileChangeDetailUnchangedFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailUnchangedFileValue(in *UnchangedFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkFileChangeDetailFileMetadataChangeValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkFileChangeDetailFileMetadataChangeValue(in *FileMetadataChange, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkFileMetadataChangeValue checks text and cycles before conversion.
+func checkFileMetadataChangeValue(in *FileMetadataChange) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkFileChangeDetailFileMetadataChangeValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkFilePatchValue checks text and cycles before conversion.
+func checkFilePatchValue(in *FilePatch) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkFileChangeDetailFilePatchValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkFileTextValue checks text and cycles before conversion.
+func checkFileTextValue(in *FileText) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkFileChangeDetailFileTextValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkFileTextOmissionValue checks text and cycles before conversion.
 func checkFileTextOmissionValue(in FileTextOmission) error {
 	active := make(map[any]bool)
-	if suffix, err := checkFilePatchFileTextOmissionValue(in, active); err != nil {
+	if suffix, err := checkFileChangeDetailFileTextOmissionValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -193234,29 +194330,146 @@ func checkMergeChangePayloadMergeChangePayloadValue(in *MergeChangePayload, acti
 		if !utf8.ValidString(string(in.ChangeID)) {
 			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.CandidateCommit)) {
-			return generatedJSONChildPath("", "candidate_commit", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.ReportDigest)) {
-			return generatedJSONChildPath("", "report_digest", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.TargetBranch)) {
-			return generatedJSONChildPath("", "target_branch", false), fmt.Errorf("invalid UTF-8")
-		}
-		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
-			return generatedJSONChildPath("", "target_id", false) + suffix, err
-		}
 		if !utf8.ValidString(string(in.RunID)) {
 			return generatedJSONChildPath("", "run_id", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.ExpectedHeadCommit)) {
-			return generatedJSONChildPath("", "expected_head_commit", false), fmt.Errorf("invalid UTF-8")
+		if suffix, err := checkApproveAndMergePayloadMergeReviewIDValue(in.ReviewID, active); err != nil {
+			return generatedJSONChildPath("", "review_id", false) + suffix, err
 		}
 	}
 	return "", nil
+}
+
+// checkMergeReviewValue checks text and cycles before conversion.
+func checkMergeReviewValue(in *MergeReview) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkMergeReviewMergeReviewValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkMergeReviewMergeReviewValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkMergeReviewMergeReviewValue(in *MergeReview, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkApproveAndMergePayloadMergeReviewIDValue(in.ID, active); err != nil {
+			return generatedJSONChildPath("", "id", false) + suffix, err
+		}
+		if suffix, err := checkBranchCommitBranchCommitValue(in.Destination, active); err != nil {
+			return generatedJSONChildPath("", "destination", false) + suffix, err
+		}
+		if suffix, err := checkMergeReviewMergeReviewFilesValue(in.Paths, active); err != nil {
+			return generatedJSONChildPath("", "paths", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkMergeReviewMergeReviewFilesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkMergeReviewMergeReviewFilesValue(in *MergeReviewFiles, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if suffix, err := checkMergeReviewMergeReviewFileValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkMergeReviewMergeReviewFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkMergeReviewMergeReviewFileValue(in *MergeReviewFile, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkMergeReviewMergeReviewFileKeyValue(in.File, active); err != nil {
+			return generatedJSONChildPath("", "file", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.Name)) {
+			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Change)) {
+			return generatedJSONChildPath("", "change", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkMergeReviewMergeReviewFileKeyValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkMergeReviewMergeReviewFileKeyValue(in MergeReviewFileKey, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
+// checkMergeReviewFileValue checks text and cycles before conversion.
+func checkMergeReviewFileValue(in *MergeReviewFile) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkMergeReviewMergeReviewFileValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkMergeReviewFileKeyValue checks text and cycles before conversion.
+func checkMergeReviewFileKeyValue(in MergeReviewFileKey) error {
+	active := make(map[any]bool)
+	if suffix, err := checkMergeReviewMergeReviewFileKeyValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkMergeReviewFilesValue checks text and cycles before conversion.
+func checkMergeReviewFilesValue(in *MergeReviewFiles) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkMergeReviewMergeReviewFilesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkMergeReviewIDValue checks text and cycles before conversion.
+func checkMergeReviewIDValue(in MergeReviewID) error {
+	active := make(map[any]bool)
+	if suffix, err := checkApproveAndMergePayloadMergeReviewIDValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkMergedBranchValue checks text and cycles before conversion.
@@ -195368,10 +196581,10 @@ func checkResolvedWorkingCopyIndexResolvedWorkingCopyIndexValue(in *ResolvedWork
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if suffix, err := checkFilePatchFilePatchValue(in.Staged, active); err != nil {
+		if suffix, err := checkFileChangeDetailFilePatchValue(in.Staged, active); err != nil {
 			return generatedJSONChildPath("", "staged", false) + suffix, err
 		}
-		if suffix, err := checkFilePatchFilePatchValue(in.Unstaged, active); err != nil {
+		if suffix, err := checkFileChangeDetailFilePatchValue(in.Unstaged, active); err != nil {
 			return generatedJSONChildPath("", "unstaged", false) + suffix, err
 		}
 	}
@@ -201555,7 +202768,7 @@ func checkUnchangedFileValue(in *UnchangedFile) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if suffix, err := checkFilePatchUnchangedFileValue(in, active); err != nil {
+	if suffix, err := checkFileChangeDetailUnchangedFileValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -202414,7 +203627,7 @@ func checkWorkingCopyFileDetailWorkingCopyFileDetailValue(in *WorkingCopyFileDet
 		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Head, active); err != nil {
 			return generatedJSONChildPath("", "head", false) + suffix, err
 		}
-		if suffix, err := checkFileTextFileTextValue(in.Current, active); err != nil {
+		if suffix, err := checkFileChangeDetailFileTextValue(in.Current, active); err != nil {
 			return generatedJSONChildPath("", "current", false) + suffix, err
 		}
 		if branch1, ok := in.Index.AsResolved(); ok {

@@ -26,6 +26,17 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// mergeSelection holds the server-derived inputs of an authorized comparison.
+// ExpectedTree names the complete reviewed result. A completed selection
+// replays its saved receipt without approval or Git writes.
+type mergeSelection struct {
+	ChangeID, RequestRevision, CandidateCommit, ReportDigest string
+	RunID, TargetBranch, ExpectedHeadCommit, ExpectedTree    string
+	TargetID                                                 genhighbay.BuildTargetID
+	ReviewID                                                 genhighbay.MergeReviewID
+	completed                                                bool
+}
+
 const (
 	// mergeWriteTimeout bounds the two Git writes while the build and approval
 	// are reserved. Rollback gets its own time budget if that limit expires.
@@ -44,12 +55,7 @@ var (
 	errMergeOwnershipLost = errors.New("another Git operation changed the branch during the merge")
 )
 
-// MergeChange checks the exact live approval for the open build and merges its
-// candidate and any written tests into target_branch. Both commits must reach
-// the user's branch; a failed write rolls back to the original HEAD before the
-// copy turns release. A branch that already contains the result needs only
-// worker cleanup. The page calls it to retry a merge that approve_and_merge
-// left blocked after saving the approval.
+// MergeChange applies the exact comparison for an already approved run.
 func (c *ControlPlane) MergeChange(
 	ctx context.Context, p *genhighbay.MergeChangePayload,
 ) (*genhighbay.MergedBranch, error) {
@@ -57,18 +63,16 @@ func (c *ControlPlane) MergeChange(
 	if err != nil {
 		return nil, err
 	}
-	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the owner.
-	return c.mergeAndFinish(ctx, team, principal, p)
+	principal, _ := PrincipalFromContext(ctx)
+	selection, err := c.resolveMergeDecision(ctx, p.ChangeID, p.RunID, p.ReviewID)
+	if err != nil {
+		return nil, err
+	}
+	return c.mergeAndFinish(ctx, team, principal, &selection)
 }
 
-// ApproveAndMerge is the user's one final action on a passed result: it saves
-// the approval through ApproveMerge, then merges through the same path as
-// MergeChange. An approval refusal returns before anything is saved. Once the
-// approval is saved the merge no longer depends on the browser: it runs under
-// a context the request's cancellation cannot end, bounded by the merge's own
-// read and write timeouts. A refused merge leaves the approval saved and
-// returns the merge's refusal, which the page shows as approved with the merge
-// blocked and retries with MergeChange.
+// ApproveAndMerge approves the exact report behind the selected comparison
+// and applies that comparison. Ordinary Git refusals keep the saved approval.
 func (c *ControlPlane) ApproveAndMerge(
 	ctx context.Context, p *genhighbay.ApproveAndMergePayload,
 ) (*genhighbay.MergedBranch, error) {
@@ -76,20 +80,30 @@ func (c *ControlPlane) ApproveAndMerge(
 	if err != nil {
 		return nil, err
 	}
-	principal, _ := PrincipalFromContext(ctx) // ownedTeam established the owner.
-	merge := &genhighbay.MergeChangePayload{
-		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
-		TargetID: p.TargetID, RunID: p.RunID, CandidateCommit: p.CandidateCommit, ReportDigest: p.ReportDigest,
-		TargetBranch: p.TargetBranch, ExpectedHeadCommit: p.ExpectedHeadCommit,
-	}
-	if _, err := c.ApproveMerge(ctx, approvalFromMerge(merge)); err != nil {
+	principal, _ := PrincipalFromContext(ctx)
+	selection, err := c.resolveMergeDecision(ctx, p.ChangeID, p.RunID, p.ReviewID)
+	if err != nil {
 		return nil, err
+	}
+	return c.approveSelectedAndMerge(ctx, team, principal, &selection)
+}
+
+// approveSelectedAndMerge uses the same approval owner as ApproveMerge.
+// Once the approval is saved, Git integration completes independently of
+// the browser connection. An already completed review only reads the receipt.
+func (c *ControlPlane) approveSelectedAndMerge(
+	ctx context.Context, team Team, principal Principal, merge *mergeSelection,
+) (*genhighbay.MergedBranch, error) {
+	if !merge.completed {
+		if _, err := c.ApproveMerge(ctx, approvalFromMerge(merge)); err != nil {
+			return nil, err
+		}
 	}
 	return c.mergeAndFinish(context.WithoutCancel(ctx), team, principal, merge)
 }
 
 // approvalFromMerge names the same verification result across the two actions.
-func approvalFromMerge(p *genhighbay.MergeChangePayload) *genhighbay.ApproveMergePayload {
+func approvalFromMerge(p *mergeSelection) *genhighbay.ApproveMergePayload {
 	return &genhighbay.ApproveMergePayload{
 		ChangeID: p.ChangeID, RequestRevision: p.RequestRevision,
 		TargetID: p.TargetID, RunID: p.RunID, CandidateCommit: p.CandidateCommit, ReportDigest: p.ReportDigest,
@@ -100,7 +114,7 @@ func approvalFromMerge(p *genhighbay.MergeChangePayload) *genhighbay.ApproveMerg
 // workers once mergeApproved has released the locks the team's assignment
 // reads need.
 func (c *ControlPlane) mergeAndFinish(
-	ctx context.Context, team Team, principal Principal, p *genhighbay.MergeChangePayload,
+	ctx context.Context, team Team, principal Principal, p *mergeSelection,
 ) (*genhighbay.MergedBranch, error) {
 	result, build, err := c.mergeApproved(ctx, principal, p)
 	if err != nil {
@@ -165,7 +179,7 @@ func (c *ControlPlane) startWaitingAgreements(ctx context.Context, finish func()
 // transaction. The team calls back into the control plane to read assignments,
 // so cleanup must run after this returns and releases those locks.
 func (c *ControlPlane) mergeApproved(
-	ctx context.Context, principal Principal, p *genhighbay.MergeChangePayload,
+	ctx context.Context, principal Principal, p *mergeSelection,
 ) (*genhighbay.MergedBranch, BuildIdentity, error) {
 	busy := genhighbay.MakeWorkingCopyBusy(errors.New("Highbay is using the project or its build working copies. Try merging when that operation finishes."))
 	if !c.workspaceMu.TryRLock() {
@@ -212,7 +226,8 @@ func (c *ControlPlane) mergeApproved(
 	}
 	for _, build := range savedBuilds.Finished {
 		if build.Merge != nil && build.Merge.RunID == p.RunID && build.Merge.TargetID == string(p.TargetID) &&
-			build.Merge.Landing != nil && build.Merge.Landing.Branch == p.TargetBranch {
+			build.Merge.Landing != nil && build.Merge.Landing.Branch == p.TargetBranch &&
+			build.Merge.ReviewID == p.ReviewID {
 			result := mergedBranchResult(*build.Merge, run)
 			c.mu.RUnlock()
 			return result, BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}, nil
@@ -259,16 +274,9 @@ func (c *ControlPlane) mergeApproved(
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	layouts := now.record.diagramLayouts
-	if now.record.card.RequestRevision != now.card.RequestRevision {
-		archived := now.record.designHistory[now.card.RequestRevision]
-		layouts = archived.Layouts
-		if len(archived.AgreedLayout) != 0 {
-			layouts, err = decodeStrictRawObject(archived.AgreedLayout)
-			if err != nil {
-				return nil, BuildIdentity{}, fmt.Errorf("read the approved revision's diagram layout: %w", err)
-			}
-		}
+	layouts, err := mergeDesignLayouts(now.record, now.card.RequestRevision)
+	if err != nil {
+		return nil, BuildIdentity{}, err
 	}
 	previous := state.Current.MergeAttempt
 	landing, err := recoverMergeAttempt(work, repo, p, previous, run)
@@ -279,7 +287,11 @@ func (c *ControlPlane) mergeApproved(
 		var started *mergeAttempt
 		landing, err = c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch,
 			p.ExpectedHeadCommit, evidence, layouts, func(comparison mergeComparison) error {
+				if comparison.tree != p.ExpectedTree {
+					return staleMergeReview()
+				}
 				attempt := &mergeAttempt{
+					ReviewID: p.ReviewID,
 					TargetID: string(p.TargetID), RunID: p.RunID, Branch: p.TargetBranch,
 					BaseCommit: p.ExpectedHeadCommit, Tree: comparison.tree, DesignDocPath: comparison.designPath,
 				}
@@ -298,7 +310,7 @@ func (c *ControlPlane) mergeApproved(
 		}
 	}
 	proof := buildMerge{
-		TargetID: string(p.TargetID), RunID: p.RunID,
+		TargetID: string(p.TargetID), RunID: p.RunID, ReviewID: p.ReviewID,
 		Landing: &genhighbay.BranchCommit{Branch: landing.Branch, HeadCommit: landing.HeadCommit},
 	}
 	if landing.DesignDocPath != nil {
@@ -314,11 +326,11 @@ func (c *ControlPlane) mergeApproved(
 // recoverMergeAttempt confirms a result that reached the branch before Highbay
 // could save the receipt. It never runs Git writes or hooks.
 func recoverMergeAttempt(
-	ctx context.Context, repo string, p *genhighbay.MergeChangePayload,
+	ctx context.Context, repo string, p *mergeSelection,
 	attempt *mergeAttempt, run verifyrun.Run,
 ) (*genhighbay.MergedBranch, error) {
 	if attempt == nil || attempt.Unconfirmed || attempt.Branch != p.TargetBranch ||
-		attempt.RunID != p.RunID || attempt.TargetID != string(p.TargetID) {
+		attempt.RunID != p.RunID || attempt.TargetID != string(p.TargetID) || attempt.ReviewID != p.ReviewID {
 		return nil, nil
 	}
 	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+attempt.Branch)

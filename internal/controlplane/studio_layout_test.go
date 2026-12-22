@@ -976,7 +976,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		res, err := f.cp.MergeChange(f.ctx, &f.payload)
+		res, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.NoError(t, err)
 		assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", "HEAD"), res.HeadCommit)
 
@@ -988,7 +988,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		assert.Contains(t, merged, "containers", "per-card view layout must be merged into diagram/layout.json")
 
 		// Repeating MergeChange after completion is idempotent because HEAD's diagram/layout.json already matches.
-		second, err := f.cp.MergeChange(f.ctx, &f.payload)
+		second, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.NoError(t, err)
 		assert.Equal(t, res, second)
 	})
@@ -1005,7 +1005,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		productionBuildGit(t, f.repo, "config", "gpg.format", "openpgp")
 		productionBuildGit(t, f.repo, "config", "gpg.program", filepath.Join(t.TempDir(), "missing-signer"))
 
-		_, err = f.cp.MergeChange(f.ctx, &f.payload)
+		_, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.ErrorContains(t, err, "git commit-tree failed")
 		assert.ErrorContains(t, err, "missing-signer")
 		assert.Equal(t, f.payload.ExpectedHeadCommit, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
@@ -1030,7 +1030,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		untrackedContent := "{\"untracked\":true}\n"
 		f.write(t, "diagram/layout.json", untrackedContent)
 
-		_, err = f.cp.MergeChange(f.ctx, &f.payload)
+		_, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		var svcErr *goa.ServiceError
 		require.ErrorAs(t, err, &svcErr)
 		assert.Equal(t, "merge_conflict", svcErr.GoaErrorName())

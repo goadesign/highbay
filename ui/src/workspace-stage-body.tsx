@@ -103,7 +103,7 @@ export interface WorkspaceStageBodyProps {
     operation: "approve_and_merge" | "merge_change",
     payload: Operations["merge_change"]["request"],
     before: VerdictAddress,
-  ) => void;
+  ) => Promise<"stale" | "settled">;
   onCheckTargetAgain: (targetID: string, before: VerdictAddress) => void;
   selected: SelectedChangeContent | null;
   changeTitle?: string;
@@ -448,6 +448,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <VerdictView
         address={at}
+        request={request}
         result={run}
         evidenceResult={evidenceResult}
         history={history}
@@ -487,36 +488,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             }),
           });
         }}
-        onMerge={!canMerge ? undefined : () => onMergeVerdict(
+        onMerge={!canMerge ? undefined : (review) => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",
-          {
-            change_id: run.change_id,
-            request_revision: run.request_revision,
-            target_id: run.target_id,
-            run_id: run.run_id,
-            candidate_commit: run.candidate_commit,
-            report_digest: completed.report.report_digest,
-            target_branch: branch,
-            expected_head_commit: branchCommit,
-          },
+          { change_id: run.change_id, run_id: run.run_id, review_id: review.id },
           at,
         )}
         previous={completed !== undefined || earlierRun === undefined || earlier === undefined || branch === undefined ||
           branchCommit === undefined ? undefined : {
           agreements: earlierRun.agreements,
-          branch,
-          merge: () => onMergeVerdict(
+          runID: earlier.run_id,
+          merge: (review) => onMergeVerdict(
             "approve_and_merge",
-            {
-              change_id: earlierRun.change_id,
-              request_revision: earlierRun.request_revision,
-              target_id: earlier.target.id,
-              run_id: earlier.run_id,
-              candidate_commit: earlier.candidate_commit,
-              report_digest: earlier.report_digest,
-              target_branch: branch,
-              expected_head_commit: branchCommit,
-            },
+            { change_id: earlierRun.change_id, run_id: earlier.run_id, review_id: review.id },
             at,
           ),
         }}
