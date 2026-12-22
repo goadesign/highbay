@@ -99,8 +99,9 @@ The CLI, Studio, and Test Repair use `internal/genpublish` to stage the new
 `gen/` tree and exchange it with the previous tree in one rename. The
 publisher keeps other tools' files alongside the generated code and uses
 `gen/highbay_outputs.json` to remove obsolete outputs whose bytes still
-match. The separate `gen/highbay_manifest.json` lets Highbay finish updating
-files outside `gen/` after an interruption. Files under `gen/` and the
+match the record. With no output record, the publisher preserves files the
+current design does not generate. The separate `gen/highbay_manifest.json`
+lets Highbay finish updating files outside `gen/` after an interruption. Files under `gen/` and the
 files listed in that manifest are read-only for Builders. The
 [Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
 rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)

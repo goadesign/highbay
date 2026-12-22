@@ -710,10 +710,7 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		sum, found, err := readGitBlob(t.Context(), repo, base, "go.sum")
 		require.NoError(t, err)
 		require.True(t, found)
-		// A Build started before Highbay tracked outputs must still accept
-		// a dependency change without rewriting its generated contracts.
-		legacy := commitStudioDeletion(t, repo, base, "legacy-base", genpublish.OutputsPath)
-		changed, err := cp.verifyBaseManifestInvariants(t.Context(), repo, "", legacy, saved,
+		changed, err := cp.verifyBaseManifestInvariants(t.Context(), repo, "", base, saved,
 			map[string]string{
 				"go.mod": string(mod) + "\nrequire golang.org/x/time v0.16.0\n",
 				"go.sum": string(sum) +
@@ -724,19 +721,6 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		require.NoError(t, err)
 		assert.Equal(t, []string{"go.mod", "go.sum"}, changed)
 	})
-}
-
-// TestBaseContractsOnlyAllowTheFirstOutputRecord keeps a dependency-only
-// update from changing any existing file or adding another output.
-func TestBaseContractsOnlyAllowTheFirstOutputRecord(t *testing.T) {
-	const contract = "gen/shop/service.go"
-	legacy := map[string]string{contract: "original"}
-	current := map[string]string{contract: "original", genpublish.OutputsPath: "record"}
-	assert.True(t, sameBaseContracts(legacy, maps.Clone(current)))
-	assert.False(t, sameBaseContracts(legacy, map[string]string{contract: "changed", genpublish.OutputsPath: "record"}))
-	assert.False(t, sameBaseContracts(legacy, map[string]string{contract: "original", "gen/extra": "new"}))
-	assert.False(t, sameBaseContracts(current, map[string]string{contract: "original", genpublish.OutputsPath: "new"}))
-	assert.False(t, sameBaseContracts(current, legacy))
 }
 
 // TestBuildAdoptedProjectAddsNewService follows a hand-committed contract

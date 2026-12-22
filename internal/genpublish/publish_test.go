@@ -21,18 +21,22 @@ func TestPublishReportsWrittenFilesAndChanges(t *testing.T) {
 	dir, root := moduleRoot(t)
 	layout(t, dir, map[string]string{
 		"go.mod": "module example.com/shop\n", "go.sum": "untouched\n",
-		"gen/stale/old.go": goMarker + "old\n", "gen/orders/service.go": "old\n",
-		"gen/NOTES.md": "mine\n", "gen/goa.json": "{\"goa_version\": \"test\"}\n",
+		"gen/orders/service.go": "old\n",
+		"gen/NOTES.md":          "mine\n", "gen/goa.json": "{\"goa_version\": \"test\"}\n",
 		quickstartGuide: goaAgentTitle + "\n" + goaAgentGuide + "\n",
 	})
+	_, err := Publish(t.Context(), root, map[string][]byte{
+		"gen/stale/old.go": []byte("old\n"),
+	})
+	require.NoError(t, err)
 	generated := maps.Clone(generatedFiles)
 	generated[quickstartGuide] = []byte("new guide\n")
 	wantInput := maps.Clone(generated)
 	result, err := Publish(t.Context(), root, generated)
 	require.NoError(t, err)
 	assert.Equal(t, []string{quickstartGuide, "gen/goa.json", "gen/orders/service.go"}, result.WrittenFiles)
-	assert.Equal(t, []string{ManifestPath, OutputsPath}, result.Added)
-	assert.Equal(t, []string{"gen/orders/service.go"}, result.Changed)
+	assert.Equal(t, []string{ManifestPath}, result.Added)
+	assert.Equal(t, []string{OutputsPath, "gen/orders/service.go"}, result.Changed)
 	assert.Equal(t, []string{"gen/stale/old.go"}, result.Removed)
 	assert.Empty(t, result.Warnings)
 	assert.Equal(t, wantInput, generated, "the caller retains the complete generated output")
