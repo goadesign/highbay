@@ -5017,7 +5017,6 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   ];
 
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
-    active: true,
     conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: channelMessages },
     team: {
       team: "proj",
@@ -10180,7 +10179,7 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
 });
 
 test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
-test("an Agents panel behind Details keeps its channel unread", testWaitingChannel);
+test("a hidden Agents panel keeps its channel unread", testWaitingChannel);
 
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
@@ -13182,8 +13181,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const bundleModule = (entry, globals = {}) => {
+    const source = typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
+      : { stdin: { contents: entry.contents, resolveDir: dirname } };
     const built = buildSync({
-      entryPoints: [path.join(dirname, entry)],
+      ...source,
       bundle: true,
       format: "cjs",
       platform: "node",
@@ -13358,10 +13359,16 @@ test("Project channel and live workspace rows preserve reading and focus", async
   Object.assign(globalThis, domGlobals);
   let root = null;
   try {
-    const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx", domGlobals);
+    const { ProjectChannel, DockTabActive } = bundleModule({ contents: `
+      export { ProjectChannel } from "./src/features/agents/project-channel";
+      export { DockTabActive } from "./src/ui/dock";
+    ` }, domGlobals);
     const host = dom.window.document.getElementById("root");
     root = createRoot(host);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    const renderChannel = (props, visible = true) => root.render(
+      React.createElement(DockTabActive.Provider, { value: visible }, React.createElement(ProjectChannel, props)),
+    );
 
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
     const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
@@ -13604,7 +13611,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let sends = 0;
     let currentMessages = longMessages.slice(0, 2);
     const makeProps = (overrides = {}) => ({
-      active: true,
       conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: currentMessages },
       team: {
         team: "proj", channel: "#proj", chorus_status: "connected",
@@ -13634,13 +13640,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
 
     // Short feed (fits completely in 360px): focusing msg #1 does NOT show Jump to latest.
-    React.act(() => { root.render(React.createElement(ProjectChannel, makeProps())); });
+    React.act(() => renderChannel(makeProps()));
     const pane = host.querySelector(".workspace-transcript");
     let scrollHeightVal = 120;
     Object.defineProperty(pane, "scrollHeight", { configurable: true, get: () => scrollHeightVal });
     Object.defineProperty(pane, "clientHeight", { configurable: true, get: () => 360 });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 })));
+      renderChannel(makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 }));
       flushRAF();
     });
     assert.equal(host.querySelector(".channel-jump") === null, true,
@@ -13654,7 +13660,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     currentMessages = longMessages;
     scrollHeightVal = 960;
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps()));
+      renderChannel(makeProps());
     });
     // Quote of #proj:5 renders the person question's service post.
     const quoteText = host.querySelector(".channel-quote")?.textContent ?? "";
@@ -13687,12 +13693,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
     ];
     scrollHeightVal = 1040;
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
+      renderChannel(makeProps({
         words: "",
         deliveryTracker: {
           phase: "delivering", sent: currentMessages.at(-1), agent: guideRole, queuedCount: 1, readByAgent: false,
         },
-      })));
+      }));
     });
     assert.equal(pane.scrollTop, 1040,
       "sending a reply scrolls the user's new message into view even after delivery status mounts");
@@ -13705,19 +13711,17 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
     assert.ok(host.querySelector(".channel-jump button"), "scrolling up again shows Jump to latest");
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({ active: false })));
+      renderChannel(makeProps(), false);
     });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
-        active: false,
+      renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
-      })));
+      }), false);
     });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
-        active: true,
+      renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
-      })));
+      }));
     });
     assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
@@ -13730,9 +13734,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
       let inserted;
       const renderMentions = (roles) => {
         const props = makeProps({ words: "@", onWords: (words, recipient) => { inserted = { words, recipient }; } });
-        React.act(() => root.render(React.createElement(ProjectChannel, {
+        React.act(() => renderChannel({
           ...props, key: "mention-roster", team: { ...props.team, roles },
-        })));
+        }));
       };
       renderMentions([guideRole, builder]);
       const composer = host.querySelector('textarea[aria-label="Message the agents"]');
@@ -16095,7 +16099,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // no addressed-to-you cue: the post itself is the question thread.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
-    active: true,
     personQuestionMessageKeys: new Set(["#shop:1:1733800000000"]),
     conversation: {
       channel: "#shop",
@@ -17144,7 +17147,6 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
-        active: true,
         personQuestionMessageKeys: new Set(["#shop:1:1700000001000"]),
         personQuestionByRefKey: new Map([["#shop:1:1700000001000", { questionID: "q-1", askerName: "Architect" }]]),
         conversation: {

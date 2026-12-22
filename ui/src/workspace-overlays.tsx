@@ -596,7 +596,6 @@ export function WorkspaceOverlays({
         onNavigate={onNavigate}
         channel={(
           <ProjectChannel
-            active={channelVisible}
             conversation={agentsState.conversation}
             team={team}
             serviceTitles={serviceTitles}

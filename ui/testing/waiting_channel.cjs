@@ -44,20 +44,24 @@ const view = `
     detailsOpen = true;
     render();
   }
-  export function arrive() {
-    const question = message(2, "When should the owner be notified?");
-    waiting = [{ request: { type: "person_question", value: {
-      question_id: "notify", role: "guide", handle: "architect", question: question.text,
+  export function arrive(text) {
+    const messages = agents.state.conversation.messages;
+    const question = message(messages.length + 1, text);
+    waiting = [...waiting, { request: { type: "person_question", value: {
+      question_id: question.id, role: "guide", handle: "architect", question: question.text,
       asked_at: "2026-01-01T00:00:00Z", subject: { subject: { type: "project", value: {} } },
       message: { channel, seq: question.seq, sent_at_ms: question.sent_at_ms },
     } } }];
-    agents.state.conversation = { ...conversation, messages: [...conversation.messages, question] };
+    agents.state.conversation = { ...conversation, messages: [...messages, question] };
     agents.reconcileRoles(roles, waiting);
     render();
   }
   export function render() {
     root.render(<>
-      <main><button onClick={(event) => openDetails(event.currentTarget)}>Open details</button></main>
+      <main>
+        <button onClick={(event) => openDetails(event.currentTarget)}>Open details</button>
+        <textarea aria-label="Request" />
+      </main>
       {detailsOpen ? <DetailPane place="side" title="Details" returnTo="project" returnFocusTo={detailOpener}
         onClose={() => { detailsOpen = false; render(); }}><p>Project details</p></DetailPane> : null}
       <WorkspaceOverlays address={{ kind: "project" }} displayedChangeID={null} backgroundWork={[]}
@@ -78,6 +82,7 @@ module.exports = async function testWaitingChannel() {
     define: { "process.env.NODE_ENV": '"development"' },
   });
   const channels = [];
+  let width = 1440;
   const { window: win } = new JSDOM('<div id="highbay-workspace-view"></div>', {
     url: "http://fixture.test/views", pretendToBeVisual: true, runScripts: "outside-only",
     beforeParse(window) {
@@ -86,8 +91,19 @@ module.exports = async function testWaitingChannel() {
         constructor() { super(); channels.push(this); }
       };
       window.matchMedia = (media) => ({
-        media, matches: media.includes("min-width: 1360px"), addEventListener() {}, removeEventListener() {},
+        media,
+        get matches() {
+          if (media === "(min-width: 1360px)") return width >= 1360;
+          if (media === "(max-width: 600px)") return width <= 600;
+          if (media === "(max-width: 680px)") return width <= 680;
+          return false;
+        },
+        addEventListener() {}, removeEventListener() {},
       });
+      const viewport = new window.EventTarget();
+      viewport.height = window.innerHeight;
+      viewport.scale = 1;
+      Object.defineProperty(window, "visualViewport", { value: viewport });
       window.ResizeObserver = class { observe() {} disconnect() {} };
       window.HTMLCanvasElement.prototype.getContext = () => null;
       window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -118,7 +134,7 @@ module.exports = async function testWaitingChannel() {
     assert.ok(win.document.activeElement === detailHeading, "opening Details moves focus to its heading");
 
     height = 600;
-    await act(arrive);
+    await act(() => arrive("When should the owner be notified?"));
     assert.equal(transcript.scrollTop, 400, "a hidden transcript must not follow new messages");
     assert.equal(dock.hidden, true, "the waiting dock is hidden from its controls and focus restoration");
     assert.equal(dock.hasAttribute("inert"), true);
@@ -137,6 +153,29 @@ module.exports = async function testWaitingChannel() {
     await act(() => { composer.focus(); openDetails(composer); });
     await act(() => find('[aria-label="Close Details"]').click());
     assert.ok(win.document.activeElement === composer, "Details restores its opener after revealing the dock");
+
+    width = 390;
+    const request = find('textarea[aria-label="Request"]');
+    const viewport = win.visualViewport;
+    await act(() => {
+      request.focus();
+      viewport.height = win.innerHeight - 300;
+      viewport.dispatchEvent(new win.Event("resize"));
+    });
+    assert.equal(dock.hidden, true, "the phone keyboard hides the dock while the request editor has focus");
+    assert.equal(agents.state.tab, "channel", "the phone keeps the selected channel");
+    height = 800;
+    await act(() => arrive("Should the owner get a daily summary?"));
+    assert.equal(transcript.scrollTop, 600, "the keyboard-hidden channel must not follow new messages");
+    assert.ok(win.document.querySelector("#highbay-arrival-toast") === null, "a new question stays quiet while typing");
+    assert.ok(win.document.activeElement === request, "the editor keeps focus while a question arrives");
+    await act(() => {
+      viewport.height = win.innerHeight;
+      viewport.dispatchEvent(new win.Event("resize"));
+    });
+    assert.equal(dock.hidden, false, "the same dock returns when the keyboard closes");
+    assert.equal(transcript.scrollTop, 800, "reading resumes when the keyboard closes");
+    assert.equal(composer.value, "Keep this draft");
   } finally {
     await act(unmount);
     win.close();

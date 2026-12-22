@@ -105,7 +105,7 @@ function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size: D
   };
 }
 
-// DockTabActive tells portaled controls whether their anchor is visible.
+// DockTabActive tells tab content and portaled controls whether their tab is visible.
 export const DockTabActive = React.createContext(true);
 
 interface DockTab<T extends string> {
