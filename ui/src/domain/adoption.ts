@@ -136,7 +136,7 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 
-// adoptionLeadsProjectHome puts active repository setup above the request form.
+// adoptionLeadsProjectHome puts repository blockers and active repair above the request form.
 export function adoptionLeadsProjectHome(
   adoption: WorkspaceAdoption | undefined,
   repair: TestRepair | undefined,
@@ -145,7 +145,6 @@ export function adoptionLeadsProjectHome(
   if (isActiveTestRepair(repair) || hasMigration) return true;
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
-    adoption.next_action === "fix_tests" ||
     adoption.next_action === "retry_design_dependencies" ||
     adoption.next_action === "retry_service_imports"
   );
@@ -154,6 +153,13 @@ export function adoptionLeadsProjectHome(
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
 export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean {
   return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+
+// canRunFirstBaseline identifies a committed module that has yet to be tested.
+export function canRunFirstBaseline(adoption: WorkspaceAdoption | undefined): boolean {
+  return adoption !== undefined && adoption.next_action === "run_baseline" &&
+    adoption.baseline === undefined && adoption.repository.commit !== undefined &&
+    isGoRepositoryClass(adoption.repository.class);
 }
 
 // needsAdoptionStrategy reports whether the repository is an existing Go module
@@ -346,7 +352,7 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
   if (baseline.state === "interrupted") {
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
-      summary: "Highbay stopped the check at its time limit before it could report a result.",
+      summary: "The check reached its time limit before the tests reported a verdict.",
       diagnostic,
     } : {
       title: "Check interrupted",
@@ -366,12 +372,24 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
       summary: "The tests passed. Fix the file named in the original diagnostic, then commit your fix.",
       diagnostic,
     };
-    default: return {
-      title: "Check couldn’t finish",
-      summary: "Highbay couldn’t record a result for this check.",
-      diagnostic,
-    };
+    default: {
+      const excerpt = diagnosticExcerpt(diagnostic ?? "");
+      return {
+        title: "Check couldn’t finish",
+        summary: excerpt || "Retry the check to look for a result.",
+        diagnostic: excerpt === diagnostic?.trim() ? undefined : diagnostic,
+      };
+    }
   }
+}
+
+// diagnosticExcerpt keeps the first two lines readable and leaves the original
+// intact for the detail view when more text was saved.
+function diagnosticExcerpt(message: string): string {
+  const text = message.trim();
+  const lines = text.split("\n", 3);
+  const excerpt = Array.from(lines.slice(0, 2).join("\n")).slice(0, 240).join("").trimEnd();
+  return excerpt === text ? excerpt : `${excerpt}…`;
 }
 
 // findingBadge maps each finding severity to a closed Badge variant and label.
@@ -478,7 +496,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: adoption.next_action === "fix_tests"
-          ? `Checked commit ${checkedShort}. Rerun the tests locally, or commit a fix and check again.`
+          ? `Checked commit ${checkedShort}. Rerun the tests locally. Commit your fix to test it here.`
           : `Checked commit ${checkedShort}.`,
         stale: false,
       };

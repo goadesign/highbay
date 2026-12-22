@@ -93,7 +93,7 @@ func (op *checkOperation) updateDependencies(ctx context.Context) (checkHelperRe
 			return checkHelperResult{Update: &genhighbay.UpdateDependenciesResult{
 				OpID:         op.id,
 				FilesWritten: []string{},
-				Message:      clipText(err.Error(), maxCheckMessageBytes),
+				Message:      clipText(withCheckOutputReference(err, op.id).Error(), maxCheckMessageBytes),
 			}}, nil
 		}
 		return checkHelperResult{}, err

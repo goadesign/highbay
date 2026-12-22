@@ -242,15 +242,15 @@ func (c *ControlPlane) checkDeadline(ctx context.Context) (context.Context, cont
 // importguard checks on Studio builds, leaves out the starter test module eval when the project's
 // tests belong to the test writer, runs go list -deps -test then go test for
 // every remaining module with GOWORK=off, and finishes the
-// operation directory. Errors are the caller-facing errors, already joined
-// with the output ID by finish.
+// operation directory. The caller attaches the operation ID when presenting
+// an error.
 func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.ProjectCheckCompleted, error) {
 	if err := op.start(ctx); err != nil {
 		if errors.Is(err, errCheckSourceRefused) {
 			trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("highbay.check.passed", false))
 			return &genhighbay.ProjectCheckCompleted{
 				Passed:      false,
-				Message:     clipText(err.Error(), maxCheckMessageBytes),
+				Message:     clipText(withCheckOutputReference(err, op.id).Error(), maxCheckMessageBytes),
 				NextActions: []genhighbay.BuilderNextAction{},
 			}, nil
 		}
@@ -455,7 +455,8 @@ func (op *checkOperation) message(failures []moduleOutcome, leftOutTestModule bo
 // failed step's output when failed is non-nil, and the capture-gap note.
 // head and body are short fixed sentences; list (module names, written
 // files, refusal notes) and the output tail vary. list is cut to the room
-// left, or to a quarter of it when output follows. The tail gets the rest.
+// left, or to a quarter of it when output follows, with a pointer to
+// read_check_output, which holds the full list; the tail gets the rest.
 func (op *checkOperation) boundedMessage(head, list, body string, failed *moduleOutcome) string {
 	gap := op.gapNote()
 	room := maxCheckMessageBytes - len(head) - len(body) - len(gap)
@@ -672,10 +673,10 @@ func closeFD(fd int) error {
 	return unix.Close(fd)
 }
 
-// clipText returns s cut to at most n bytes on a UTF-8 boundary and marks
-// truncation without prescribing how a caller opens the retained output.
+// clipText returns s cut to at most n bytes on a UTF-8 boundary, ending with
+// a pointer to the full text in read_check_output when anything was cut.
 func clipText(s string, n int) string {
-	const more = " … (truncated)"
+	const more = " … (cut; read_check_output(op_id) has the full list)"
 	if len(s) <= n {
 		return s
 	}

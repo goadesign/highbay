@@ -667,7 +667,7 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	lock = nil
 	result, err := c.startCheckHelper(ctx, spec, helperLock, op)
 	if err != nil {
-		return result, builderCheckFailure(err, opID)
+		return result, err
 	}
 	if result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
@@ -688,9 +688,9 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	return result, nil
 }
 
-// builderCheckFailure gives the Builder the operation's output read without
-// mixing tool guidance into diagnostics stored for the project owner.
-func builderCheckFailure(err error, opID string) error {
+// withCheckOutputReference points tool callers to saved output without mixing
+// tool guidance into the diagnostics stored for a baseline check.
+func withCheckOutputReference(err error, opID string) error {
 	message := fmt.Errorf("%w\nRead saved output with read_check_output(op_id: %q); output may be incomplete.", err, opID)
 	var serviceErr *goa.ServiceError
 	if errors.As(err, &serviceErr) {
@@ -767,11 +767,17 @@ func (op *checkOperation) openBuilderLive(project *os.Root, ready builderReadyCo
 // startCheckHelper starts the helper for spec, handing it lock and copies
 // of op's held directories, sends the spec, closes the helper's stdin when
 // ctx ends, and waits for it to exit. The helper bounds every phase of its
-// own cleanup, so the wait ends once it has finished. A helper that ends
-// without a valid result is an error naming the operation's output.
+// own cleanup, so the wait ends once it has finished. Project and dependency
+// callers get a saved-output reference. Baseline and repair callers keep the
+// diagnostic separately from their output controls.
 func (c *ControlPlane) startCheckHelper(
 	ctx context.Context, spec checkHelperSpec, lock *os.File, op *checkOperation,
-) (checkHelperResult, error) {
+) (_ checkHelperResult, retErr error) {
+	defer func() {
+		if retErr != nil && (spec.Tool == checkToolProject || spec.Tool == checkToolDependencies) {
+			retErr = withCheckOutputReference(retErr, spec.OpID)
+		}
+	}()
 	spec.ScratchDir = op.workPath(".")
 	raw, err := json.Marshal(spec)
 	if err != nil {

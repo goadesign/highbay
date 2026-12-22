@@ -2313,14 +2313,53 @@ async function runFirstBriefScenario(dt, input, facts) {
   })()`);
   if (visibleEditor.timed_out) throw new Error("Opening Activity covered the focused request editor");
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  await setViewport(tab, 1280, 820);
+  const shortDraft = [
+    "Show warehouse staff which parcels arrive today.",
+    "Group the list by carrier and arrival window.",
+    "Show the tracking number for each parcel.",
+    "Flag parcels with missing scans.",
+    "Keep the last scan visible when the list refreshes.",
+    "Let staff open the shipment from the list.",
+  ].join("\n");
+  const longDraft = [
+    "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.",
+    ...Array.from({ length: 30 }, (_, index) =>
+      `Parcel row ${index + 1}: carrier, tracking number, arrival window and scan exceptions for warehouse staff.`),
+  ].join("\n\n");
+  for (const [index, words] of [shortDraft, longDraft].entries()) {
+    const before = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(0, field.value.length);
+      return { page: scrollY, stage: document.getElementById('highbay-workspace-view').scrollTop };
+    })()`);
+    await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+    const after = await evaluate(tab, `(() => {
+      const field = document.querySelector('textarea[name=brief]');
+      const start = field.form.querySelector('button[type=submit]');
+      return {
+        page: scrollY,
+        stage: document.getElementById('highbay-workspace-view').scrollTop,
+        focused: document.activeElement === field,
+        caretAtEnd: field.selectionStart === field.value.length && field.selectionEnd === field.value.length,
+        wordsKept: field.value === ${JSON.stringify(words)},
+        fits: field.scrollHeight <= field.clientHeight + 1,
+        top: field.scrollTop,
+        startVisible: !start.disabled && start.getBoundingClientRect().bottom <= innerHeight,
+      };
+    })()`);
+    if (after.page !== before.page || after.stage !== before.stage || !after.focused || !after.caretAtEnd ||
+        !after.wordsKept || !after.startVisible || (index === 0 ? !after.fits || after.top !== 0 : after.fits || after.top <= 0)) {
+      throw new Error("The request editor did not fit the draft with stable focus, caret and Start: " + JSON.stringify(after));
+    }
+    if (index === 0) {
+      await captureBriefScreens(tab, input.capture_directory, "brief-six-lines");
+      await setViewport(tab, 1280, 820);
+    }
+  }
   await setViewport(tab, 1440, 900);
   await evaluate(tab, `(() => {
-    const field = document.querySelector('textarea[name=brief]');
-    const details = Array.from({ length: 30 }, (_, index) =>
-      "Parcel row " + (index + 1) + ": carrier, tracking number, arrival window and scan exceptions for warehouse staff.").join(String.fromCharCode(10, 10));
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
-      "Show warehouse staff which parcels arrive today, and flag parcels with missing scans." + String.fromCharCode(10, 10) + details);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
     const picker = document.querySelector('[data-brief-form] input[type=file]');
     const files = new DataTransfer();
     files.items.add(new File(["Every parcel has a carrier and tracking number."], "parcel-notes.txt", { type: "text/plain" }));
@@ -3394,6 +3433,57 @@ async function checkWrappedFailureName(tab) {
   }
 }
 
+// checkFirstBaselineReadingPlace keeps the current draft and the next action
+// in reading order when another saved request appears on Work.
+async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, words) {
+  const field = "document.querySelector('textarea[name=brief]')";
+  const designing = "document.querySelector('section[aria-label=Designing]')";
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+  const readingPlace = `({
+    page: scrollY,
+    stage: document.getElementById('highbay-workspace-view').scrollTop,
+    editor: (${field}).getBoundingClientRect().top,
+    caret: (${field}).selectionStart,
+    focused: document.activeElement === (${field}),
+    words: (${field}).value,
+  })`;
+  const before = await evaluate(tab, readingPlace);
+  if (!before.focused || before.words !== words) throw new Error("Could not establish the request draft");
+  const added = await fetch(input.origin + "/changes/briefs", {
+    method: "POST",
+    headers: { Authorization: tab.session, Origin: input.origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      submission_key: "bfa08ea4-0134-412a-a293-000000000016",
+      brief: "A different saved request arrived.",
+      attachments: [],
+    }),
+    signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
+  if (!added.ok || (await until(tab, `(${designing})?.textContent.includes('A different saved request arrived.')`)).timed_out) {
+    throw new Error("The new saved request did not appear in Designing");
+  }
+  const after = await evaluate(tab, readingPlace);
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    throw new Error("New work moved focus, changed the draft, or shifted its reading position: " + JSON.stringify(after));
+  }
+  let visitedStart = false;
+  for (let step = 0; step < 16; step++) {
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, tab.sessionId);
+    const focus = await evaluate(tab, `({
+      start: document.activeElement === (${startButton}),
+      test: document.activeElement === (${baselineButton}),
+      designing: (${designing}).contains(document.activeElement),
+    })`);
+    if (focus.designing) break;
+    if (focus.start) visitedStart = true;
+    if (focus.test && visitedStart) return;
+  }
+  throw new Error("Tab from the request must reach Start, then Test this commit, before Designing");
+}
+
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
 // with two main packages through Radix service selection, baseline evidence,
 // scoped request submission, commit-change re-start, and Architect read.
@@ -3446,16 +3536,19 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Test this commit')";
   const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
+  const firstCommit = await evaluate(tab, `document.querySelector('.adoption-meta span code')?.textContent`);
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
   await setViewport(tab, 390, 844, true);
+  const unsentWords = "Show orders that need a delivery update.";
+  await checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, unsentWords);
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: theme }],
     }, tab.sessionId);
     for (const [name, button, copy] of [
-      ["check", baselineButton, "Run the tests locally before submitting a request."], ["start", startButton, baselinePurpose],
+      ["check", baselineButton, "Commit " + firstCommit], ["start", startButton, baselinePurpose],
     ]) {
       await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
       const checkGuidance = await until(tab, `(() => {
@@ -3467,7 +3560,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
         };
         const guidance = Array.from(document.querySelectorAll('.brief-submit-note, .adoption-baseline-copy'))
           .filter(item => item.textContent.trim() === ${JSON.stringify(baselinePurpose)});
-        return guidance.length === 1 && (notice?.textContent.trim() ?? '') === ${JSON.stringify(copy)} &&
+        const nextToCommit = ${name === "check"} ? button?.closest('.adoption-head')?.contains(notice) : true;
+        return nextToCommit && guidance.length === 1 && notice?.textContent.trim() === ${JSON.stringify(copy)} &&
           (!notice || visible(notice)) && visible(button);
       })()`);
       if (checkGuidance.timed_out) throw new Error(`The ${name} action or its test guidance did not fit on the phone`);
@@ -3480,9 +3574,6 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
   // Trigger standalone baseline check and observe failure + captured check output sheet.
-  const unsentWords = "Show orders that need a delivery update.";
-  await evaluate(tab, "document.querySelector('textarea[name=brief]').focus()");
-  await tab.dt.send("Input.insertText", { text: unsentWords }, tab.sessionId);
   const beforeStandalone = tab.requests.length;
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
@@ -3495,11 +3586,12 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const composer = await evaluate(tab, `({
       words: document.querySelector('textarea[name=brief]')?.value,
       note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
+      canStart: (${startButton})?.disabled === false,
     })`);
     const submitted = tab.requests.slice(beforeStandalone).some(({ method, url }) =>
       method === "POST" && (url.endsWith("/workspace/adoption/briefs") || url.endsWith("/workspace/briefs")));
-    if (composer.words !== unsentWords || submitted || composer.note.includes(baselinePurpose)) {
-      throw new Error("Test this commit must keep the draft unsent while the tests run: " + JSON.stringify(composer));
+    if (composer.words !== unsentWords || submitted || composer.note.includes(baselinePurpose) || !composer.canStart) {
+      throw new Error("The standalone test must keep the draft unsent and Start designing available: " + JSON.stringify(composer));
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
     await setViewport(tab, 1440, 900);
@@ -3520,6 +3612,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   try {
     await setViewport(arrival, 1440, 900);
     await navigate(arrival, input.origin + "/views");
+    const verdictBesideDraft = await until(arrival, `(() => {
+      const composer = document.querySelector('.project-composer-card');
+      const result = document.querySelector('.adoption-baseline-head');
+      const designing = document.querySelector('section[aria-label=Designing]');
+      return result?.textContent.includes('Tests failed') && composer !== null && designing !== null &&
+        Boolean(composer.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        Boolean(result.compareDocumentPosition(designing) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })()`);
+    if (verdictBesideDraft.timed_out) throw new Error("Reopened Work did not keep the failed result beside the draft");
+    await evaluate(arrival, `document.querySelector('.adoption-baseline-head')
+      .scrollIntoView({ block: 'center', behavior: 'instant' }), true`);
     const verdictVisible = await until(arrival, `(() => {
       const verdict = document.querySelector('.adoption-baseline-head');
       const action = Array.from(document.querySelectorAll('.adoption-actions button'))
@@ -3528,7 +3631,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       const header = document.querySelector('.workspace-topbar')?.getBoundingClientRect().bottom ?? 56;
       return verdict.getBoundingClientRect().top >= header && action.getBoundingClientRect().bottom <= innerHeight;
     })()`);
-    if (verdictVisible.timed_out) throw new Error("The reopened Discover page did not show the verdict and next action on arrival");
+    if (verdictVisible.timed_out) throw new Error("Reopened Work did not show the failed result and its next action together");
     await captureBriefScreens(arrival, input.capture_directory, "adoption-baseline-verdict");
   } finally {
     await closeTab(dt, tab, arrival);
@@ -3740,9 +3843,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await checkBaselineAfterDeviceChange(tab, input, savedAddress);
   await checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit);
 
-  // A later commit can become a known failure while this same request stays saved.
-  const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
-  if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  // A commit made while the tab is hidden appears when the saved request is visible again.
+  const laterTab = await openTab(dt);
+  try {
+    if ((await until(tab, "document.visibilityState === 'hidden'")).timed_out) {
+      throw new Error("The saved request tab did not become hidden");
+    }
+    const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+    if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  } finally {
+    await closeTab(dt, tab, laterTab);
+  }
   const newerCommit = await evaluate(tab,
     `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
       .then(async (response) => {
@@ -3759,12 +3870,15 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const failedAgain = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
     Boolean(document.querySelector('.adoption-baseline button[data-variant="primary"]'))`;
   if ((await until(tab, failedAgain)).timed_out) throw new Error("The newer commit did not report its failed baseline");
-  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Check for repository changes')?.click(), true`);
-  // The local go.work and its symlinks from the earlier blocker check are still untracked.
-  if ((await until(tab, `document.querySelector('.adoption-baseline [role="status"]')
-    ?.textContent === 'To check a local fix, commit it first.'`)).timed_out) {
-    throw new Error("Rechecking with uncommitted files did not say to commit a local fix");
+  const recoveryCopy = await evaluate(tab, `(() => {
+    const card = document.querySelector('.adoption-card');
+    return card?.innerText.includes('Checked commit ' + ${JSON.stringify(newerCommit.slice(0, 7))}) &&
+      card.innerText.includes('Commit your fix to test it here.') &&
+      !card.innerText.includes('Check for repository changes') &&
+      !card.innerText.includes('before starting a Build');
+  })()`);
+  if (!recoveryCopy) {
+    throw new Error("Failed tests did not name the checked commit and the next step for a local fix");
   }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
@@ -3794,11 +3908,26 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-newer-failed");
   await setViewport(tab, 1440, 900);
 
-  // Commit a fix in the repo; wait_for_changes refreshes the open brief with action: "start".
-  const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
-  if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+  // Drop the workspace read that follows the commit. Reconnect must show the new commit.
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  await evaluate(tab, `(() => {
+    const read = window.fetch;
+    window.__restoreAdoptionConnection = () => { window.fetch = read; };
+    window.fetch = (route, options) => route === '/workspace/overview'
+      ? Promise.reject(new TypeError('The workspace connection dropped'))
+      : read(route, options);
+    return true;
+  })()`);
+  try {
+    const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
+    if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+    if ((await until(tab, reconnecting)).timed_out) throw new Error("Discover did not show the dropped workspace connection");
+  } finally {
+    await evaluate(tab, "window.__restoreAdoptionConnection(); delete window.__restoreAdoptionConnection; true");
+  }
   const staleCommitOffered = await until(tab,
-    `Boolean(document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
+    `Boolean(!(${reconnecting}) && location.href === ${JSON.stringify(savedAddress)} &&
+      document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
       Array.from(document.querySelectorAll('.brief-delivery button')).some((b) => b.textContent.trim() === 'Start designing'))`);
   if (staleCommitOffered.timed_out) {
     throw new Error("Commit fix did not offer Start designing on new commit: " +
@@ -3852,6 +3981,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
   await checkBaselineEvidenceAvailability(tab, input);
+  await checkStandaloneBaselineRecovery(tab, input);
   facts.adoption = {
     class_shown: !classShown.timed_out,
     service_selected: serviceSelected,
@@ -3865,6 +3995,91 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// A standalone test can fail and pass on a fixed commit without moving the
+// next action below the saved requests or submitting the current draft.
+async function checkStandaloneBaselineRecovery(tab, input) {
+  const advance = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+  if (!advance.ok) throw new Error("Could not prepare a failing commit for the Work recovery");
+  await setViewport(tab, 390, 844, true);
+  await navigate(tab, input.origin + "/views");
+  const testCommit = `Array.from(document.querySelectorAll('.adoption-card button'))
+    .find(button => button.textContent.trim().startsWith('Check commit '))`;
+  const stateShown = (state) => `document.querySelector('.adoption-baseline-head')?.textContent.includes(${JSON.stringify(state)})`;
+  const nextToRequest = `(() => {
+    const composer = document.querySelector('.project-composer-card');
+    const check = document.querySelector('.adoption-card');
+    const rows = document.querySelector('section[aria-label=Designing]');
+    return composer !== null && check !== null && rows !== null &&
+      rows.querySelectorAll('.workspace-rows > li').length >= 16 &&
+      Boolean(composer.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      Boolean(check.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })()`;
+  const start = `(${testCommit}) ?? Array.from(document.querySelectorAll('.adoption-card button'))
+    .find(button => button.textContent.trim() === 'Test this commit')`;
+  if ((await until(tab, `Boolean(${start}) && ${nextToRequest}`)).timed_out) {
+    throw new Error("Work did not offer a check on the failing commit");
+  }
+  const field = "document.querySelector('textarea[name=brief]')";
+  const draft = "Keep tracking details in the next request.";
+  await evaluate(tab, `(${field}).focus(), (${field}).select(), true`);
+  await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+  const editorTop = `(() => {
+    let top = 0;
+    for (let element = ${field}; element !== null; element = element.offsetParent) top += element.offsetTop;
+    return top;
+  })()`;
+  const startTop = await evaluate(tab, editorTop);
+  const sameDraft = `(${field}).value === ${JSON.stringify(draft)} && ${editorTop} === ${startTop}`;
+  const context = async () => ({
+    ...await evaluate(tab, `({
+      editorTop: ${editorTop},
+      sameDraft: (${field}).value === ${JSON.stringify(draft)},
+      nextToRequest: ${nextToRequest},
+      action: (${testCommit})?.textContent.trim(),
+      result: document.querySelector('.adoption-baseline-head')?.textContent,
+    })`),
+    initialEditorTop: startTop,
+  });
+  const requestOffset = tab.requests.length;
+  await activateLogControl(tab, start);
+  if ((await until(tab, `${stateShown("Tests failed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
+    throw new Error("The standalone failure did not stay between the unchanged Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+
+  await evaluate(tab, `(() => {
+    const editor = ${field};
+    editor.scrollIntoView({ block: 'center', behavior: 'instant' });
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+    return true;
+  })()`);
+  const editorOnScreen = `Math.round((${field}).getBoundingClientRect().top)`;
+  const beforeFix = await evaluate(tab, editorOnScreen);
+  const fix = await fetch(input.origin + "/__test/commit-fix?standalone=true", { method: "POST" });
+  if (!fix.ok) throw new Error("Could not commit the standalone test fix");
+  if ((await until(tab, `Boolean(${testCommit}) && ${nextToRequest} && ${sameDraft} &&
+    ${editorOnScreen} === ${beforeFix} && document.activeElement === (${field}) &&
+    (${field}).selectionStart === (${field}).value.length`)).timed_out) {
+    throw new Error("The check for the fixed commit did not stay between the Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+  await activateLogControl(tab, testCommit);
+  if ((await until(tab, `${stateShown("Passed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
+    throw new Error("The standalone passing result did not stay between the Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+  const { repository, baseline } = (await readBrowserWorkspace(tab, input)).adoption;
+  const posted = tab.requests.slice(requestOffset).some(({ method, url }) =>
+    method === "POST" && (url.endsWith("/workspace/adoption/briefs") ||
+      url.endsWith("/workspace/briefs") || url.endsWith("/changes/briefs")));
+  if (baseline.commit !== repository.commit || baseline.state !== "passed" ||
+      posted || await evaluate(tab, `(${field}).value`) !== draft) {
+    throw new Error("The standalone pass did not preserve the unsent Work draft and exact checked commit");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-work-standalone-passed");
 }
 
 // Reopen checks with missing or partial evidence. The owner can read what
@@ -3881,8 +4096,10 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
       diagnostic: "Go test ended before reporting a verdict.", detail: "starting failure" },
-    { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details", diagnostic: "Go toolchain unavailable." },
-    { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details", diagnostic: "Go toolchain unavailable." },
+    { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "Install a Go toolchain and try again." },
+    { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "The preparation command stopped.", remainder: "End of the original diagnostic." },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -3900,9 +4117,9 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
     }
-    if (await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(
-      ${JSON.stringify(test.diagnostic ?? test.detail)})`)) {
-      throw new Error("The " + test.mode + " verdict showed raw output on the main view");
+    if (test.diagnostic !== undefined && !await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(
+      ${JSON.stringify(test.diagnostic)})`)) {
+      throw new Error("The " + test.mode + " result hid its reason on the main view");
     }
     await evaluate(tab, `(${button(test.open)}).click(), true`);
     if (test.mode === "partial") {
@@ -3933,12 +4150,24 @@ async function checkBaselineEvidenceAvailability(tab, input) {
       }
     }
     if (test.diagnostic !== undefined) {
-      if (await evaluate(tab, visibleOutput(test.diagnostic))) {
-        throw new Error("The original diagnostic appeared before the owner opened it");
+      const summary = "document.querySelector('.check-output-diagnostic p')?.textContent";
+      if ((await until(tab, `(${summary})?.includes(${JSON.stringify(test.diagnostic)})`)).timed_out) {
+        throw new Error("The " + test.mode + " details hid the recovery information");
       }
-      await evaluate(tab, `(${paneButton("Show original diagnostic")}).click(), true`);
-      if ((await until(tab, visibleOutput(test.diagnostic))).timed_out) {
-        throw new Error("The original " + test.mode + " diagnostic could not be opened");
+      if (await evaluate(tab, `document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes(
+          'A list of failed tests is unavailable.')`)) {
+        throw new Error("The " + test.mode + " details showed an unavailable failed-test list");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-details");
+      if (test.remainder !== undefined) {
+        if (await evaluate(tab, `(${summary})?.includes(${JSON.stringify(test.remainder)}) || ${visibleOutput(test.remainder)}`)) {
+          throw new Error("The full diagnostic appeared before opening it");
+        }
+        await evaluate(tab, `(${paneButton("Show original diagnostic")}).click(), true`);
+        if ((await until(tab, visibleOutput(test.remainder))).timed_out) {
+          throw new Error("The original " + test.mode + " diagnostic could not be opened");
+        }
+        await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-diagnostic");
       }
       await evaluate(tab, `(${paneButton("View saved log")}).click(), true`);
     }

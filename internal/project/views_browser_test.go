@@ -507,11 +507,13 @@ rl.once("line", async (line) => {
       failures,
     }));
   }
+  const diagnostic = incomplete ? "Go test ended before reporting a verdict."
+    : damagedLog ? "The preparation command stopped.\n" + "Additional command output.\n".repeat(64) + "End of the original diagnostic."
+    : "Go toolchain unavailable.\nInstall a Go toolchain and try again.";
   const result = passing
     ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
     : setupFailed || incomplete
-      ? { error: { message: incomplete ? "Go test ended before reporting a verdict." :
-          "Go toolchain unavailable.\nInstall a Go toolchain and try again." } }
+      ? { error: { message: diagnostic } }
       : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module.\n" + output.slice(-6000) } };
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
@@ -525,8 +527,7 @@ rl.once("line", async (line) => {
 		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile, releaseFile) },
 		CheckTimeout: time.Minute,
 	})
-	// Leave the current commit unchecked and put saved requests between the
-	// composer and the repository's manual check on the Discover page.
+	// Leave the current commit unchecked and fill Designing with saved requests.
 	for i := range 16 {
 		_, err := vp.cp.Load().SubmitBrief(userContext(vp.state), &genhighbay.SubmitBriefPayload{
 			SubmissionKey: fmt.Sprintf("bfa08ea4-0134-412a-a293-%012d", i),
@@ -677,7 +678,11 @@ rl.once("line", async (line) => {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte("package main\n// fixed\nfunc main() {}\n"), 0o600); err != nil {
+			fix := "package main\n// fixed\nfunc main() {}\n"
+			if r.URL.Query().Get("standalone") == "true" {
+				fix = "package main\n// follow-up fix\nfunc main() {}\n"
+			}
+			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte(fix), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}

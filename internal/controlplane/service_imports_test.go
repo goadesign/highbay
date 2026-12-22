@@ -295,10 +295,12 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	require.NotNil(t, failed.Message)
 	want := pass.baseline
 	want.State, want.Message = "setup_failed", failed.Message
+	want.FailureReason = new(genhighbay.BaselineFailureReason("service_imports_unreadable"))
 	assert.Equal(t, &want, failed)
 	assert.True(t, strings.HasPrefix(*failed.Message, "the tests passed, but Highbay could not check this commit's "+
 		"service imports: check committed service imports: read source imports of "+broken+": "), *failed.Message)
-	view, err := cp.GetWorkspace(pass.user, nil)
+	withDetails := &genhighbay.GetWorkspacePayload{BaselineDetails: new(true)}
+	view, err := cp.GetWorkspace(pass.user, withDetails)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 	assert.Equal(t, failed, view.Adoption.Baseline)
@@ -307,7 +309,7 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	// A restart keeps the record, and the earlier output continues unchanged.
 	reopened := newControlPlane(t, pass.opts)
 	reopened.work.wait(checkWork)
-	view, err = reopened.GetWorkspace(pass.user, nil)
+	view, err = reopened.GetWorkspace(pass.user, withDetails)
 	require.NoError(t, err)
 	assert.Equal(t, failed, view.Adoption.Baseline)
 	next, err := reopened.ReadCheckOutput(pass.user, &genhighbay.ReadCheckOutputPayload{Cursor: pass.page.NextCursor})
@@ -320,9 +322,10 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, failed.OpID, again.OpID)
 	reopened.work.wait(checkWork)
-	view, err = reopened.GetWorkspace(pass.user, nil)
+	view, err = reopened.GetWorkspace(pass.user, withDetails)
 	require.NoError(t, err)
 	assert.Equal(t, "setup_failed", view.Adoption.Baseline.State)
+	assert.Equal(t, want.FailureReason, view.Adoption.Baseline.FailureReason)
 	require.NotNil(t, view.Adoption.Baseline.Message)
 	assert.Equal(t, *failed.Message, *view.Adoption.Baseline.Message)
 	require.NoError(t, reopened.Close())

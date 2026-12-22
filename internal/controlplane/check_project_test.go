@@ -526,6 +526,8 @@ func TestCheckFinishPreservesFailureCauses(t *testing.T) {
 				}
 				err = op.finish(cause)
 				require.Error(t, err)
+				assert.NotContains(t, err.Error(), "read_check_output")
+				err = withCheckOutputReference(err, op.id)
 				assert.ErrorIs(t, err, context.DeadlineExceeded)
 				assert.ErrorIs(t, err, captureErr)
 				assert.Contains(t, err.Error(), `read_check_output(op_id: "`+op.id+`")`)
