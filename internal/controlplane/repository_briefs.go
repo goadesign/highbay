@@ -41,11 +41,14 @@ func (c *ControlPlane) StartRepositoryBrief(
 // repeated submission, with the readiness its reply reflects. A repeated
 // submission is accepted without reading the checkout, so a slow or
 // unreadable checkout cannot refuse it; its reply reads current readiness,
-// because it can come long after the request was accepted. A new request
-// reads the checkout before taking the card lock, so other card reads continue
-// meanwhile; admission under the lock then refuses a checkout whose commit
-// moved since that reading, and the reply reflects that same reading with the
-// check the admission started.
+// because it can come long after the request was accepted. That includes a
+// submission that finds the request saved by a concurrent one after its first
+// lookup missed. A new request reads the checkout before taking the card
+// lock, so other card reads continue meanwhile; admission under the lock then
+// refuses a checkout whose commit moved since that reading, and the reply
+// reflects that same reading with the check the admission started. Once the
+// request is saved, its first check belongs to the server: the claim outlives
+// the browser's request and stops with the server or the checkout timeout.
 func (c *ControlPlane) acceptRepositoryBrief(
 	ctx context.Context, p *genhighbay.StartRepositoryBriefPayload,
 ) (briefRecord, func() (*genhighbay.WorkspaceAdoption, error), error) {
@@ -59,6 +62,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
 		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
 	}
+	current := func() (*genhighbay.WorkspaceAdoption, error) { return c.readWorkspaceAdoption(ctx, false) }
 	c.mu.RLock()
 	saved, found, err := c.cards.loadBrief(changeID)
 	c.mu.RUnlock()
@@ -70,7 +74,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 		if err := matchBrowserSubmission(saved, owner, key, submission.Brief, attachments, delivery); err != nil {
 			return briefRecord{}, nil, err
 		}
-		return saved, func() (*genhighbay.WorkspaceAdoption, error) { return c.readWorkspaceAdoption(ctx, false) }, nil
+		return saved, current, nil
 	}
 	insp, target, inspectErr := c.inspectAdoption(ctx)
 	pickup := false
@@ -81,12 +85,19 @@ func (c *ControlPlane) acceptRepositoryBrief(
 		_, err := c.admitRepositoryBrief(ctx, insp, target, delivery, p.ImportCheckOpID)
 		return err
 	}, func() {
-		pickup = c.claimRequestedCheck(ctx, insp, target, delivery.DesignTarget != nil)
+		claim, cancel := context.WithTimeout(context.WithoutCancel(ctx), workspaceGitTimeout)
+		stop := context.AfterFunc(c.serverCtx, cancel)
+		defer cancel()
+		defer stop()
+		pickup = c.claimRequestedCheck(claim, insp, target, delivery.DesignTarget != nil)
 	})
 	if err != nil {
 		return brief, nil, err
 	}
-	if created && pickup {
+	if !created {
+		return brief, current, nil
+	}
+	if pickup {
 		c.startAcceptedBrief(ctx, brief.Delivery)
 	}
 	accepted, readinessErr := c.inspectedWorkspaceAdoption(insp, target, false)
@@ -723,9 +734,7 @@ func (c *ControlPlane) stepQueuedBriefs(
 	// physical checkout. Only its own saved target can authorize a restart.
 	queuedCount := len(queued)
 	queued = slices.DeleteFunc(queued, func(brief briefRecord) bool {
-		delivery := brief.Delivery
-		return (delivery.DesignTarget != nil && !c.sameAdoptionTarget(*delivery.DesignTarget, target)) ||
-			(delivery.Migration != nil && !c.sameAdoptionTarget(delivery.Migration.Target, target))
+		return !c.belongsToTarget(brief, target)
 	})
 	authorizedDesign := slices.ContainsFunc(briefs.pending, func(brief briefRecord) bool {
 		return brief.Delivery != nil && brief.Delivery.DesignTarget != nil && c.sameAdoptionTarget(*brief.Delivery.DesignTarget, target)
@@ -767,7 +776,14 @@ func (c *ControlPlane) stepQueuedBriefs(
 		return &queuedBaseline{insp: insp, target: target}
 	}
 	// Delivery is no check: the saved sending claim keeps it to one notice.
-	c.releaseHandoff(held)
+	// The requests are listed again in the hold that frees the slot: one saved
+	// while this step held it deferred to this step, and one saved after the
+	// release finds the slot free and schedules its own delivery.
+	queued, err = c.releaseForNotices(held, commit, target)
+	if err != nil {
+		otel.Handle(err)
+		return nil
+	}
 	for _, brief := range queued {
 		probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
 		err := c.requireCurrentAdoption(probe, target)
@@ -795,6 +811,39 @@ func (c *ControlPlane) stepQueuedBriefs(
 // work on this commit and has not claimed an Architect notification.
 func repositoryBriefQueuedFor(brief briefRecord, commit genhighbay.RepositoryCommit) bool {
 	return brief.Delivery != nil && brief.Delivery.Commit == commit && brief.Delivery.State == "queued"
+}
+
+// belongsToTarget reports whether a request's saved design or migration
+// target, when it has one, is the inspected checkout. A queued request for
+// the same Git commit can still belong to another physical checkout.
+func (c *ControlPlane) belongsToTarget(brief briefRecord, target adoptionTarget) bool {
+	delivery := brief.Delivery
+	return (delivery.DesignTarget == nil || c.sameAdoptionTarget(*delivery.DesignTarget, target)) &&
+		(delivery.Migration == nil || c.sameAdoptionTarget(delivery.Migration.Target, target))
+}
+
+// releaseForNotices frees the slot the step kept and lists, in the same
+// card-lock hold, the requests queued on commit for the inspected checkout.
+// A request saved before this hold is listed even when its own pickup ran
+// while the slot was held; one saved after it sees the slot free. The caller
+// makes each team call after the hold.
+func (c *ControlPlane) releaseForNotices(
+	held *checkHandoff, commit genhighbay.RepositoryCommit, target adoptionTarget,
+) ([]briefRecord, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.handOn(held)
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var waiting []briefRecord
+	for _, brief := range briefs.pending {
+		if repositoryBriefQueuedFor(brief, commit) && c.belongsToTarget(brief, target) {
+			waiting = append(waiting, brief)
+		}
+	}
+	return waiting, nil
 }
 
 // deliverRepositoryBrief persists the exclusive right to post before calling
