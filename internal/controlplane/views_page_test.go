@@ -991,14 +991,16 @@ expect(latest.querySelector(".channel-attachments").textContent.includes("policy
   !latest.textContent.includes("/fixture/files"), "the channel did not show cleaned attachment metadata");
 expect(latest.querySelector(".channel-message-head").textContent.includes("Skeptic"), "the review message did not identify the Skeptic");
 latest.querySelector('button[aria-label="Reply to Skeptic"]').click();
-await until(() => page.text(".workspace-channel-compose").includes("Replying to Skeptic"), "reply context did not identify the Skeptic");
+await until(() => page.text(".channel-reply-draft").includes("ready for review"), "reply context did not identify the review message");
 const picker = page.$(".workspace-channel input[type=file]");
 Object.defineProperty(picker, "files", { value: [new page.win.File(["limit"], "rule.txt", { type: "text/plain" })] });
 picker.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+const earlierReply = messages().at(-2).querySelector('button[aria-label^="Reply to "]');
+earlierReply.click();
 const send = await until(() => {
   const button = page.$(".workspace-channel button[type=submit]");
-  return button && !button.disabled && button;
-}, "the attachment alone did not enable Send");
+  return button && !button.disabled && button.textContent.includes("Send current draft") && button;
+}, "the attachment alone did not enable sending the current draft while a switch was offered");
 send.click();
 await until(() => !page.$(".workspace-channel .brief-files"), "sending the attachment did not clear it from the draft");
 page.close();
@@ -1773,13 +1775,15 @@ expect(freshReq.body.to === "team" && freshReq.body.reply_to === undefined &&
   "fresh composer manual mention must send to:team so the server owns default routing");
 await until(() => composer.value === "", "fresh composer did not clear after send");
 
-// 2. Replying to a departed Builder's retained channel post sends to:"team" + reply_to:1
-//    and @mention autocomplete inserts @Architect cleanly.
+// 2. Replying to a departed Builder quotes the retained post, sends to:"team"
+//    with reply_to:1, and allows @mention autocomplete.
+const builderReplyQuote = "“Finished the initial schema migration slice.”";
+const replyParentButton = ".channel-reply-message button";
 const departedReply = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
   "departed Builder channel message did not expose Reply");
 departedReply.click();
-await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
-  "clicking Reply on departed Builder did not show reply banner");
+await until(() => page.text(".channel-reply-draft " + replyParentButton) === builderReplyQuote,
+  "the reply banner did not quote the departed Builder's post");
 expect(page.text('.channel-recipient-select [role="combobox"]') === "To: Project channel",
   "reply to a departed Builder did not keep the Project channel route");
 page.type(composer, "Following up @ar");
@@ -1881,7 +1885,8 @@ channelTab.dispatchEvent(new page.win.MouseEvent("mousedown", { button: 0, bubbl
 const replyAgain = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
   "the departed Builder reply action did not reappear");
 replyAgain.click();
-await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"), "the channel reply did not reopen");
+await until(() => page.text(".channel-reply-draft " + replyParentButton) === builderReplyQuote,
+  "reopening the channel reply did not quote the same post");
 const recipientPicker = page.$('.channel-recipient-select [role="combobox"]');
 recipientPicker.focus();
 recipientPicker.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -1895,10 +1900,13 @@ page.$("#highbay-dock-close").click();
 await until(() => page.$(".workspace-channel") === null, "the channel dock did not close");
 page.win.document.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
 const quickReply = await until(() => page.$(".quick-message-popover .channel-reply-draft"), "Quick message lost the reply context");
-expect(quickReply.textContent.includes("Replying to Builder"), "Quick message did not name the reply parent");
+expect(quickReply.querySelector(replyParentButton)?.textContent === builderReplyQuote,
+  "Quick message did not quote the same post");
 const quickComposer = page.$(".quick-message-popover textarea");
 expect(quickComposer.value === "Keep these words.", "Quick message did not restore the shared draft");
-quickReply.querySelector("button").click();
+const cancelReply = Array.from(quickReply.querySelectorAll("button")).find(button => button.textContent === "Cancel reply");
+expect(cancelReply, "Quick message did not offer Cancel reply");
+cancelReply.click();
 await until(() => page.$(".quick-message-popover .channel-reply-draft") === null, "Quick message did not cancel the reply");
 expect(quickComposer.value === "Keep these words." && page.text('.quick-message-popover [role="combobox"]') === "Skeptic" &&
   page.sent("POST", "/team/messages").length === messagesBeforeDismiss,

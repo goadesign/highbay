@@ -110,7 +110,6 @@ export interface WorkspaceStageBodyProps {
   subjectError: string | null;
   proposalError: string | null;
   proposalPending: boolean;
-  currentChangeID: string | null;
   questionDraft: StoredProposalAnswer;
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
@@ -167,7 +166,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
-    currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
+    questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
@@ -759,7 +758,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         busy: buildBusy,
-        onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
+        onAskArchitect: buildRecovery.message === undefined ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: blockingRequest !== undefined
@@ -994,6 +993,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />
+      onAsk={subjectError === null ? undefined : () => agents.askArchitect("Highbay couldn’t read this saved request. Can you check it?")} />
   );
 }

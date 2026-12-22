@@ -2920,7 +2920,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     const requestedPreview = `(${receipt})?.querySelector('[data-brief-correction-preview]')`;
     const compactReceipt = `(${receipt})?.textContent.includes("Outcome 2 correction") &&
       (${receipt})?.textContent.includes("Waiting for the Architect") &&
-      (${requestedPreview})?.textContent === "Include only missed arrival scans." &&
+      (${requestedPreview})?.textContent === "Include only missed arrival scans. …" &&
+      (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.includes("Find parcels with a missing scan. …") &&
       (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.split("Find parcels with a missing scan.").length === 2 &&
       !(${receipt})?.querySelector('[data-brief-correction-words]') && Boolean(${wordingButton})`;
     const visibleReceipt = `(() => {

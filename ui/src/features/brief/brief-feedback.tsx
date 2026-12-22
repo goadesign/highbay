@@ -29,7 +29,8 @@ export function briefWordingExcerpt(words: string): string | undefined {
   const text = words.trim();
   const firstLine = text.split(/\r?\n/, 1)[0];
   const excerpt = firstLine?.match(/^.{1,80}(?=\s|$)/u)?.[0]?.trimEnd();
-  return excerpt === undefined || excerpt === text || /[.!?…]$/u.test(excerpt) ? excerpt : excerpt + "…";
+  if (excerpt === undefined || excerpt === text) return excerpt;
+  return excerpt + (/[.!?…]$/u.test(excerpt) ? " …" : "…");
 }
 
 // BriefCorrectionReceipt shows the person's words and the actual disposition of the saved correction.
