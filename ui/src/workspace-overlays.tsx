@@ -16,7 +16,7 @@ import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
-import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
+import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout, useAgentsWaiting } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
@@ -243,7 +243,7 @@ export function WorkspaceOverlays({
   const deliveryTracker = agents.deliveryTracker(team, roleAttention);
   const quickStage = stageKeyFor(stage);
   const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
-  const channelVisible = agentsState.open && agentsState.tab === "channel";
+  const channelVisible = agents.channelVisible(useAgentsWaiting());
   const waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) =>
     request.type === "person_question" && request.value.message !== undefined
       ? [teamMessageRefKey(request.value.message)]
@@ -596,7 +596,6 @@ export function WorkspaceOverlays({
         onNavigate={onNavigate}
         channel={(
           <ProjectChannel
-            active={channelVisible}
             conversation={agentsState.conversation}
             team={team}
             serviceTitles={serviceTitles}

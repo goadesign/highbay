@@ -8,10 +8,11 @@ import {
   teamMessageRefKey, teamMessageRefMatches,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
-import { modelForSave, type AgentChoices, type AgentRestartFailure, type ModelAction, type ModelActionFailure } from "./domain/launch-choices";
+import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
+import { createModelActions } from "./features/agents/model-actions";
 import {
   isConfigurableAgentRole, roleOwesRestart, serverRoleAttentionByHandle,
   type ConfigurableAgentRole, type RoleAttentionMap,
@@ -25,7 +26,7 @@ import {
   activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
-import { isNarrowEditableFocused } from "./ui";
+import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 
 // ChannelDraft keeps the text and routing of one unsent channel message together.
@@ -203,11 +204,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey)) {
       state.arrivalToastKey = null;
     }
-    const channelVisible = state.open && state.tab === "channel";
-    if (latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
+    if (latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused()) {
       state.arrivalToastKey = latestArrival.key;
       state.dismissQuestionError = null;
     }
+  }
+
+  // channelVisible distinguishes a reader who can see the selected channel
+  // from one reading the detail pane that covers it.
+  function channelVisible(waiting: boolean): boolean {
+    return state.open && state.tab === "channel" && !waiting;
   }
 
   function resetSession() {
@@ -346,6 +352,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       updateChannelDraft({ ...state.channelDraft, recipient });
     }
     if (state.open && state.tab === "channel") {
+      claimAgentsSlot();
       state.quickMessageOpen = false;
       state.quickMessageOpener = null;
       cancelQuickMessageRestore();
@@ -387,6 +394,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function toggleQuickMessage() {
     if (state.open && state.tab === "channel") {
+      claimAgentsSlot();
       state.quickMessageOpen = false;
       state.quickMessageOpener = null;
       cancelQuickMessageRestore();
@@ -444,7 +452,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     activityDrafts.openPersonReply(team, question);
   }
 
+  // reveal shows the tab the person asked for, taking the right slot back
+  // from a detail pane they opened after Agents (right-slot.ts).
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
+    claimAgentsSlot();
+    show(tab, opener);
+  }
+
+  // show opens a tab without taking the right slot: a detail pane the person
+  // is reading stays in view and the panel waits behind it.
+  function show(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
       if (tab === "channel") state.terminal = null;
       state.opener = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
@@ -480,6 +497,14 @@ export function createAgentsController(host: AgentsControllerHost) {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       }
     });
+  }
+
+  // offerActivity opens Activity on Highbay's own initiative, such as a
+  // repair agent starting or a saved open panel on reload.
+  function offerActivity() {
+    state.terminal = null;
+    state.terminalExpanded = false;
+    show("activity");
   }
 
   // Open the agent's work in Activity while leaving the stage in place.
@@ -568,8 +593,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     });
   }
 
+  // toggle answers the Agents button: it brings back a panel waiting behind a
+  // detail pane on the tab it was left on, and otherwise opens or closes it.
   function toggle() {
-    if (state.open) close();
+    if (state.open && agentsWaiting()) {
+      claimAgentsSlot();
+      host.render();
+    } else if (state.open) close();
     else {
       saveStoredValue(activityPreferenceKey, "open");
       openActivity();
@@ -626,42 +656,6 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.channelReadError = chat.message;
     }
     return true;
-  }
-
-  // Read the executable choices used to enable Work and Agreement actions.
-  async function refreshInstalledChoices() {
-    if (state.checkingInstalledChoices || !host.isSessionActive()) return;
-    state.checkingInstalledChoices = true;
-    state.installedChoicesError = null;
-    host.render();
-    const result = await host.request("list_team_installed_agents", {});
-    state.checkingInstalledChoices = false;
-    if (result.ok) state.installedChoices = result.result;
-    else if (result.kind !== "session") state.installedChoicesError = result.message;
-    host.render();
-  }
-
-  // Opening either picker asks for models and sign-in once per workspace.
-  function loadPickerOptions() {
-    if (!state.optionsChecked) void refreshOptions();
-  }
-
-  // An explicit installed-agent refresh updates both views independently.
-  async function refreshPickerOptions() {
-    await Promise.all([refreshInstalledChoices(), refreshOptions()]);
-  }
-
-  async function refreshOptions() {
-    if (state.refreshingOptions || !host.isSessionActive()) return;
-    state.optionsChecked = true;
-    state.refreshingOptions = true;
-    state.optionsError = null;
-    host.render();
-    const result = await host.request("list_team_agent_options", {});
-    state.refreshingOptions = false;
-    if (result.ok) state.options = result.result;
-    else state.optionsError = result.message;
-    host.render();
   }
 
   function setChannelWords(words: string, recipient?: ChannelRecipientTarget) {
@@ -848,66 +842,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     void host.refresh();
   }
 
-  async function applyAgentChange<K extends "start_team_role" | "set_team_agent_choice" | "set_parallel_builder_limit">(
-    operation: K,
-    payload: Operations[K]["request"],
-    target: ModelAction,
-  ) {
-    if (state.pendingModelAction !== null || !host.canAct()) return false;
-    state.pendingModelAction = target;
-    state.modelActionFailure = null;
-    if (target.kind === "start" && state.restartFailure?.role === target.role &&
-      state.restartFailure.serviceKey === target.serviceKey) {
-      state.restartFailure = null;
-    }
-    host.render();
-    const result = await host.request(operation, payload);
-    if (result.ok || result.status === 409) await host.refresh();
-    if (!result.ok) state.modelActionFailure = { target, message: result.message };
-    state.pendingModelAction = null;
-    host.render();
-    return result.ok;
-  }
-
-  function setModelDraftChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    state.modelDraft = { ...state.modelDraft, [role]: choice };
-    if (state.restartFailure?.source === "models" && state.restartFailure.role === role) state.restartFailure = null;
-    host.render();
-  }
-
-  async function saveModelChoice(role: ConfigurableAgentRole, choice: RoleAgentChoice) {
-    const saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
-    if (saved && state.options?.suggested_choices[role]?.program !== choice.program) {
-      void refreshInstalledChoices();
-      await refreshOptions();
-    }
-    if (saved && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
-    }
-    return saved;
-  }
-
-  function saveModelPermissions(role: ConfigurableAgentRole, choice: RoleAgentChoice, unattended: boolean) {
-    const { client, program } = choice;
-    return applyAgentChange("set_team_agent_choice", { role, choice: { client, program }, unattended }, { kind: "permissions", role });
-  }
-
-  async function startModelRole(
-    role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice, deliveryMessageKey?: string,
-  ) {
-    if (choice !== undefined && !await saveModelChoice(role, choice)) return;
-    const started = await applyAgentChange("start_team_role", { role, service_key: serviceKey },
-      { kind: "start", role, serviceKey, deliveryMessageKey });
-    if (started && choice !== undefined && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
-    }
-  }
-
-  function setParallelBuilderLimit(limit: number) {
-    void applyAgentChange("set_parallel_builder_limit", { limit }, { kind: "builder-limit" });
-  }
+  const modelActions = createModelActions(state, host);
+  const { loadPickerOptions, saveModelChoice } = modelActions;
 
   const activityDrafts = createActivityDraftActions(state, {
     ...host,
@@ -933,6 +869,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openPersonReply,
     resetSession,
     reconcileRoles,
+    channelVisible,
     rememberChannelReading,
     hasUnsavedDraft,
     agentDraftWords,
@@ -945,6 +882,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openQuickMessage,
     closeQuickMessage,
     toggleQuickMessage,
+    offerActivity,
     focusAgentInChannel,
     focusChannelMessage,
     replyToPersonQuestion,
@@ -962,9 +900,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     selectTab,
     askArchitect,
     refreshConversationIfNeeded,
-    refreshInstalledChoices,
-    loadPickerOptions,
-    refreshPickerOptions,
     setChannelWords,
     setChannelFiles,
     setChannelReply,
@@ -981,11 +916,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     consumeTerminalAutoFocus,
     createTerminalTicket,
     restartTerminal,
-    setModelDraftChoice,
-    saveModelChoice,
-    saveModelPermissions,
-    startModelRole,
-    setParallelBuilderLimit,
+    ...modelActions,
   };
 }
 

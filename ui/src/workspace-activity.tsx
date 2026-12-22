@@ -17,7 +17,7 @@ import type {
 } from "./types";
 import {
   ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, renderMessageMarkdown,
-  Textarea, useOpenListOrder, WorkspaceLink,
+  Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
@@ -77,6 +77,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const restoreActivity = useRef(storedValue(activityPreferenceKey) === "open");
   const offeredRepair = useRef<string | undefined>(undefined);
   const keyboard = useStageKeyboard();
+  const waitingForSlot = useAgentsWaiting();
   const [openedResult, setOpenedResult] = useState(() => storedValue(openedResultKey));
   const handoffDot = useRef<HTMLSpanElement>(null);
   const [questionVisit, setQuestionVisit] = useState<{ address: string; question?: string }>({ address: "" });
@@ -310,9 +311,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (kind === "error" || kind === "first_turn_without_tools") blockedAgents.add(handle);
     else terminalRequests++;
   }
-  const attention = [
-    { kind: "blocked", label: blockedAgents.size === 0 ? "" : blockedAgents.size === 1
-      ? "1 agent blocked" : `${blockedAgents.size} agents blocked` },
+  // The counts share the panel's header row with its tabs and Models. Beside
+  // the stage that row is 440 px wide, so the blocked count reads like the
+  // working count ("1 blocked") and names the agents for screen readers only.
+  const attention: { kind: string; label: React.ReactNode }[] = [
+    { kind: "blocked", label: blockedAgents.size === 0 ? "" : <>
+      {blockedAgents.size}<span className="highbay-visually-hidden">{blockedAgents.size === 1 ? " agent" : " agents"}</span> blocked
+    </> },
     { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
     { kind: "terminal", label: terminalRequests === 0 ? "" : `${terminalRequests} in terminal` },
   ].filter(({ label }) => label !== "");
@@ -339,7 +344,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     subjectID: id, title, emphasize: index === emphasizedIndex,
     role: item.role.composer === undefined || index === composingIndex ? item.role : { ...item.role, composer: undefined },
   }));
-  const activityActive = expanded && !keyboard && tab === "activity" && !terminalSelected;
+  const activityActive = expanded && !keyboard && !waitingForSlot && tab === "activity" && !terminalSelected;
   const messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team);
   const replies = drafts.map(({ key, draft, parent }) => ({
     key,
@@ -391,13 +396,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       offeredRepair.current = repair.repair_id;
       if (!expanded && storedValue(activityPreferenceKey) !== "closed") {
         restoreActivity.current = false;
-        agents.openActivity();
+        agents.offerActivity();
         return;
       }
     }
     if (!restoreActivity.current || row === undefined) return;
     restoreActivity.current = false;
-    if (!expanded && storedValue(activityPreferenceKey) === "open") agents.openActivity();
+    if (!expanded && storedValue(activityPreferenceKey) === "open") agents.offerActivity();
   });
   function acknowledgeResult(runID: string) {
     setOpenedResult(runID);
@@ -433,20 +438,21 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         agents.close();
       }}
       headerExtra={<LinkButton variant="text" onClick={(event) => agents.openModels(event.currentTarget)}>Models</LinkButton>}
+      status={workingAgents === 0 && !hasAttention ? undefined : <span className="activity-panel-working">
+        {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
+          {index === 0 ? "" : " · "}{label}
+        </span>)}
+        {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
+          {hasAttention ? " · " : ""}{workingAgents} working
+        </span>}
+      </span>}
       tabs={[
         {
           id: "activity",
           label: <>
             <span className="activity-panel-dot" data-working={workingAgents > 0 && !hasAttention || undefined}
               data-needs-you={hasAttention || undefined} aria-hidden="true" />
-            Activity{workingAgents === 0 && !hasAttention ? null : <span className="activity-panel-working">
-              {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
-                {index === 0 ? "" : " · "}{label}
-              </span>)}
-              {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
-                {hasAttention ? " · " : ""}{workingAgents} working
-              </span>}
-            </span>}
+            Activity
           </>,
           content: <>
             <ActivityDetails hidden={terminalSelected || showingSelection}
@@ -810,11 +816,12 @@ function describeAgent(
 }
 
 // terminalAction opens the observed terminal from its owner's Activity entry.
+// The action already names the terminal, so its activity reads "Active".
 function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, label: string): ActivityPanelAction & { id: string } {
-  const notice = props.disconnected || props.working.has(role.handle) ? undefined : terminalActivityNotice(role);
+  const active = !props.disconnected && !props.working.has(role.handle) && terminalActivityNotice(role) !== undefined;
   return {
     id: "terminal",
-    label: notice === undefined ? label : `${label} · ${notice}`,
+    label: active ? `${label} · Active` : label,
     disabled: props.disabled,
     onClick: (event) => props.agents.openTerminal(role, event.currentTarget),
   };

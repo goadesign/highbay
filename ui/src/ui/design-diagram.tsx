@@ -147,18 +147,31 @@ function FittedDiagram({
       setPaneInsetRight(0);
       return;
     }
+    const stage = host.current;
+    const pane = stage?.ownerDocument.querySelector<HTMLElement>('.dp[data-place="overlay"]') ?? null;
+    if (stage === null || pane === null) return;
     const measure = () => {
-      const stage = host.current;
-      if (stage === null) return;
-      const pane = stage.ownerDocument.querySelector<HTMLElement>('.dp[data-place="overlay"]');
-      if (pane === null) return;
+      // A pane waiting behind the docked Agents panel covers nothing, and
+      // the panel narrows the stage instead (right-slot.ts).
+      if (pane.getClientRects().length === 0) {
+        setPaneInsetRight(0);
+        return;
+      }
       const stageRect = stage.getBoundingClientRect();
       const paneRect = pane.getBoundingClientRect();
       setPaneInsetRight(Math.min(Math.max(stageRect.right - paneRect.left, 0), stageRect.width));
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    // Agents taking or returning the place hides or shows the pane and
+    // resizes the stage without resizing the window.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(stage);
+    observer?.observe(pane);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
   }, [overlayOpen]);
   const selectedKey = selection === undefined ? previewKey : selection.key;
   const select = selection === undefined ? setPreviewKey : selection.onChange;

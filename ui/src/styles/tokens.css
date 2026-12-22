@@ -114,8 +114,13 @@
   /* The horizontal inset every design tab's content shares (flows,
      architecture, contracts, Goa source, design doc, stepper) and the
      project header above them, so the tabs cannot drift apart. */
-  --design-tab-inset: clamp(16px, 3vw, 40px);
+  --design-tab-inset: clamp(16px, 3cqi, 40px);
   --workspace-dock-h: 0px;
+  /* The Agents panel's width while it docks at the stage's right (dock.css). */
+  --workspace-dock-w: 0px;
+  --dock-side-width: 440px;
+  /* Project channel's reading column; the panel header below the stage aligns to it. */
+  --channel-column-w: 840px;
   --workspace-activity-h: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;
