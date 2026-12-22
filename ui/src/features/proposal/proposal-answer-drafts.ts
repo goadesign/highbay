@@ -1,5 +1,6 @@
 // Place each unsent answer without changing the revision under which it was written.
-import type { WorkspaceAddress } from "../../domain/journey";
+import { workspaceURL, type WorkspaceAddress } from "../../domain/journey";
+import type { Operations } from "../../types";
 import type { QuestionDraft } from "../../ui";
 import {
   proposalDecisionStorageKey, readProposalAnswer, readProposalDrafts, readProposalRevisionDrafts,
@@ -42,8 +43,8 @@ export function proposalAnswerDrafts(
 function stillAnswers(question: ProposalQuestionItem, draft: ProposalAnswerDraft): boolean {
   if (question.text !== draft.question || question.earlier !== undefined || question.agreedObligations !== undefined ||
     question.answer !== undefined || question.earlierAnswerReview !== undefined) return false;
-  if (!draft.choice.startsWith("option:")) return true;
-  const choice = draft.choice.slice("option:".length);
+  const choice = chosenOption(draft);
+  if (choice === undefined) return true;
   return question.decision?.options.some((option) => option.label === choice)
     ?? question.ambiguity?.options.includes(choice) ?? false;
 }
@@ -55,7 +56,38 @@ export type UnsentProposalAnswer = Pick<ProposalAnswerDraft, "key" | "decisionKe
 // proposalAnswerWords returns the words the reader entered or the label of
 // their selected option.
 export function proposalAnswerWords(draft: QuestionDraft): string {
-  return draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words;
+  return chosenOption(draft) ?? draft.words;
+}
+
+// chosenOption returns the option label a draft saved before choices were
+// sent on selection, or undefined for words the reader typed.
+export function chosenOption(draft: QuestionDraft): string | undefined {
+  return draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : undefined;
+}
+
+// unsentAnswerMessage asks the Architect about an answer drafted on an
+// earlier proposal. The question and a chosen option are the Architect's
+// words, so they travel as the quoted design reference, which names the
+// saved proposal and question; only words the reader typed become the
+// message text, with their mentions.
+export function unsentAnswerMessage(changeID: string, draft: ProposalAnswerDraft): Operations["send_team_message"]["request"] {
+  const option = chosenOption(draft);
+  const quotation = [draft.question, option === undefined ? undefined : "Chosen option: " + option]
+    .filter((line) => line !== undefined).join("\n");
+  return {
+    to: "guide",
+    text: option === undefined ? draft.words : "I chose this option on an earlier proposal.",
+    context: {
+      type: "design_note",
+      value: {
+        reference: "Earlier proposal question: " + workspaceURL({
+          kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true, decision: draft.decisionKey },
+        }),
+        quotation,
+      },
+    },
+    attachments: [],
+  };
 }
 
 // unsentProposalAnswers reads the focused draft or the drafts saved under
@@ -71,7 +103,7 @@ export function unsentProposalAnswers(
     const decisionKey = proposal.decision;
     const key = proposalDecisionStorageKey(draftScope, address.id, proposal.revision, decisionKey);
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    if (draft.choice.startsWith("option:") || draft.words !== "") {
+    if (chosenOption(draft) !== undefined || draft.words !== "") {
       const words = proposalAnswerWords(draft);
       return words === "" ? [] : [{ key, decisionKey, question: draft.question, words }];
     }

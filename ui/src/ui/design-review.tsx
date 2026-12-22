@@ -2,6 +2,7 @@
 // change a specific outcome, flow step, or assumption directly inline.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { storedValue } from "../browser-storage";
+import { ChannelPostAudience } from "./channel-post-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
 import type { DecisionSubmission } from "../types";
 import { ModalDialog } from "./dialog";
@@ -205,6 +206,7 @@ export function RowRequest({
           }
         }}
       />
+      {intent === "ask" ? <ChannelPostAudience content="this" recipient="the Architect" mentions /> : null}
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
         <Button variant="secondary" type="submit" disabled={!canSend && !savingCorrection}
@@ -239,6 +241,8 @@ interface QuestionCardProps {
   options: readonly QuestionChoice[];
   answer?: string;
   answerNotice?: React.ReactNode;
+  // audience says who reads an answer the card posts to Project channel.
+  audience?: React.ReactNode;
   draft: QuestionDraft;
   draftSaveFailed: boolean;
   disabled: boolean;
@@ -257,7 +261,7 @@ export interface QuestionDraft {
 
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 export function QuestionCard({
-  question, explanation, progress, headerAction, options, answer, answerNotice, draft, draftSaveFailed, disabled,
+  question, explanation, progress, headerAction, options, answer, answerNotice, audience, draft, draftSaveFailed, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -334,6 +338,7 @@ export function QuestionCard({
             }} />
           <Button type="submit" variant="primary" disabled={disabled || words === ""}>Send</Button>
         </div>
+        {audience}
         {draftSaveFailed ? <p id={`${id}-save-warning`} className="workspace-error" role="alert">
           Your changes couldn’t be saved. Copy your answer before leaving this page.
         </p> : null}

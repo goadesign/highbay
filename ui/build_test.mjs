@@ -8783,6 +8783,17 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(stepperHtml.includes('class="ui-question-pick"') && !stepperHtml.includes('role="radio"'));
   assert.ok(stepperHtml.includes("See what changes") && stepperHtml.includes("Route tasks to their owner."));
   assert.ok(!stepperHtml.includes("Send answers") && stepperHtml.includes(">Send<"));
+  assert.ok(!stepperHtml.includes("ui-channel-audience"), "a Story Decision answer is saved on the proposal, not posted");
+  const cardQuestion = {
+    key: "q-hold", text: "Should we notify @all members when a hold expires?", fromFlow: false,
+    ambiguity: { id: "q-hold", question: "Should we notify @all members when a hold expires?", options: ["Email @all waitlisted patrons", "Send nothing"] },
+  };
+  const channelHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
+    snapshot: snap, questions: [cardQuestion], activeKey: cardQuestion.key, draft: { choice: "", words: "" }, disabled: false,
+    onPreview: () => {}, onDraft: () => {}, onAnswer: () => {},
+  }));
+  assert.ok(channelHtml.includes("Everyone in Project channel can read your answer. It notifies the Architect and anyone you @mention."),
+    "a Change Card question says its answer is posted to Project channel before the person answers");
   const [firstQuestion] = items;
   const changedQuestion = {
     ...firstQuestion,
@@ -18435,6 +18446,40 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
   assert.ok(replyHtml.indexOf("Second failed check") < replyHtml.indexOf("Open saved reply"),
     "recovery belongs to the exact run and saved check index, including earlier passed checks");
+});
+
+// Answers posted to Project channel keep the Architect's question and option
+// labels out of the person's words, where the server would treat their
+// mentions as the person's, and keep the exact answer the server records.
+test("answers posted for the Architect quote its words and keep only typed words live", () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const { reviseAnswersMessage } = bundleForTest("src/workspace-route.ts");
+  const { unsentAnswerMessage } = bundleForTest("src/features/proposal/proposal-answer-drafts.ts");
+  const option = "Email @all waitlisted patrons";
+  assert.deepEqual(plain(reviseAnswersMessage("holds", "rev-4", "q1", { type: "selected_option", value: option })), {
+    to: "guide", text: "I chose this option.",
+    context: { type: "revise_answers", value: { change_id: "holds", request_revision: "rev-4", answers: { q1: option } } },
+  });
+  assert.equal(reviseAnswersMessage("holds", "rev-4", "q1", { type: "custom_answer", value: "Ask @Skeptic first." }).text,
+    "Ask @Skeptic first.", "the person's own answer keeps its mentions");
+
+  const question = "Should we notify @all members when a hold expires?";
+  const draft = {
+    key: "draft", revision: "rev-3", decisionKey: "hold_notice", question,
+    choice: "custom", words: "Yes, 48 hours, then release to the waitlist.",
+  };
+  const reference = "Earlier proposal question: /views?change=holds&revision=rev-3&version=saved&decision=hold_notice";
+  assert.deepEqual(plain(unsentAnswerMessage("holds", draft)), {
+    to: "guide", text: draft.words,
+    context: { type: "design_note", value: { reference, quotation: question } },
+    attachments: [],
+  });
+  const chosen = plain(unsentAnswerMessage("holds", { ...draft, choice: "option:" + option, words: "" }));
+  assert.equal(chosen.text, "I chose this option on an earlier proposal.", "an earlier option is not posted as the person's words");
+  assert.deepEqual(chosen.context.value, { reference, quotation: question + "\nChosen option: " + option });
+  const unquoted = plain(unsentAnswerMessage("holds", { ...draft, question: undefined }));
+  assert.deepEqual([unquoted.text, unquoted.context.value], [draft.words, { reference, quotation: "" }],
+    "a draft saved without its question still names its saved proposal and question");
 });
 
 // B93: the Current design landing carries no tab, resolves to the first tab

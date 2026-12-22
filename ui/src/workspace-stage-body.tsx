@@ -17,7 +17,8 @@ import {
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
-import type { UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
+import { unsentAnswerMessage, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
+import { answerPostsToChannel } from "./features/proposal/decision-stepper";
 import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ProposalView } from "./features/proposal/proposal-view";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
@@ -885,9 +886,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
         onDraft={onDraftAnswer}
-        onSendUnsentAnswer={async (question, words) => {
-          const text = question === undefined ? words : "> " + question.replaceAll("\n", "\n> ") + "\n\n" + words;
-          const posted = await request("send_team_message", { to: "guide", text, attachments: [] });
+        onSendUnsentAnswer={async (draft) => {
+          const posted = await request("send_team_message", unsentAnswerMessage(changeID, draft));
           if (posted.ok) agents.openChannel();
           return posted.ok;
         }}
@@ -902,15 +902,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onAnswer={async (question, answer, nextDecision, submittedDraft) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
-          if (question.fromFlow || question.earlierAnswerReview !== undefined || question.agreedObligations !== undefined ||
-            answer.type === "resolve_example" || answer.type === "resolve_preserved") {
-            return onUpdateProposal("answer_decisions", {
-              change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
-            }, afterAnswer, submittedDraft);
+          if (answerPostsToChannel(question) && (answer.type === "selected_option" || answer.type === "custom_answer")) {
+            return onUpdateProposal("send_team_message",
+              reviseAnswersMessage(changeID, requestRevision, question.key, answer), afterAnswer, submittedDraft);
           }
-          if (answer.type !== "resolve_removal") {
-            return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer, submittedDraft);
-          }
+          return onUpdateProposal("answer_decisions", {
+            change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
+          }, afterAnswer, submittedDraft);
         }}
         onChangeAnswer={(updateID, answer, submittedDraft) => onUpdateProposal("change_design_answer", {
           change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,

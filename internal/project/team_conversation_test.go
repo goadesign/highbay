@@ -40,6 +40,10 @@ func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 // TestMessageText checks the text Chorus stores for each recipient and each
 // kind of page context.
 func TestMessageText(t *testing.T) {
+	answerInstructions := "get_change reports each exact answer in pending_answers." +
+		" Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
+		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
+		" which is refused until it implements every answer above."
 	guide := teamRole{Role: "guide", Handle: "guide-1"}
 	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
 	roles := []teamRole{guide, {Role: "builder", Handle: "builder-1"}}
@@ -74,12 +78,24 @@ func TestMessageText(t *testing.T) {
 				{Question: "Who approves above the limit?", Answer: "Manager approves", Implemented: true},
 				{QuestionID: "q3", Question: "Who is told?", Answer: "Nobody"},
 			},
-			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):\n" +
-				"- What does the limit count? → Total charged (question `q1`)\n- Who is told? → Nobody (question `q3`)\n" +
-				"Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
-				" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
-				" which is refused until it implements every answer above.\n\n" +
-				"The draft already implements these answers; keep accepting them:\n- Who approves above the limit? → Manager approves",
+			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`:\n\n> What does the limit count?  \n> → Total charged" +
+				"\n\nQuestion `q3`:\n\n> Who is told?  \n> → Nobody\n\n" + answerInstructions +
+				"\n\nThe draft already implements these answers; keep accepting them:\n\n> Who approves above the limit?  \n> → Manager approves",
+		},
+		{
+			// The Architect wrote the question and the option, so the
+			// broadcast in them is quoted as text.
+			name: "a chosen option",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "I chose this option.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": "Email @all waitlisted patrons."}},
+			)},
+			answers: []controlplane.RequestedAnswer{{
+				QuestionID: "q1", Question: "Should we notify @all members when a hold expires?", Answer: "Email @all waitlisted patrons.",
+			}},
+			want: "@guide-1 I chose this option.\n\n**Revise the draft to implement my answers** (change `holds`, request revision `rev-4`):" +
+				"\n\nQuestion `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\\.\n\n" +
+				answerInstructions,
 		},
 		{
 			name: "answers taken back to what the draft implements",
@@ -88,7 +104,8 @@ func TestMessageText(t *testing.T) {
 			)},
 			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Implemented: true}},
 			want: "@guide-1 Keep the plan.\n\n**My answers are now what the draft already implements** (change `refunds`, request revision `rev-2`):" +
-				" no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused.\n- What does the limit count? → Total charged",
+				" no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused." +
+				"\n\n> What does the limit count?  \n> → Total charged",
 		},
 		{
 			name: "an architecture element of a change",
@@ -539,6 +556,66 @@ func TestSendMessageBroadcastStartsRegisteredDesignRoles(t *testing.T) {
 				started = append(started, run.Labels[labelRole])
 			}
 			assert.Equal(t, want, started)
+		})
+	}
+}
+
+// TestSendMessageQuotesSavedAnswers posts answers in Project channel for the
+// Architect. A broadcast in the Architect's question or option notifies
+// nobody and starts no role, while a mention in the person's own words does.
+func TestSendMessageQuotesSavedAnswers(t *testing.T) {
+	question := "Should we notify @all members when a hold expires?"
+	for _, test := range []struct {
+		name, text, answer string
+		// started lists the design roles the send starts, in order.
+		started []string
+	}{
+		{
+			name: "a chosen option", text: "I chose this option.", answer: "Email @all waitlisted patrons",
+			started: []string{"guide"},
+		},
+		{
+			name: "the person's own words", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
+			started: []string{"guide", "skeptic"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			record, _ := server.currentTeam()
+			guide, skeptic := teamName("guide", record.ID), teamName("skeptic", record.ID)
+			_, err := registerTestAgent(server, skeptic, "skeptic", server.state.SkepticDir())
+			require.NoError(t, err)
+
+			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+				To: "guide", Text: test.text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
+					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": test.answer},
+				}),
+			}, []controlplane.RequestedAnswer{{QuestionID: "q1", Question: question, Answer: test.answer}})
+			require.NoError(t, err)
+
+			posts := fakes.chorus.posted()
+			require.Len(t, posts, 1)
+			assert.Equal(t, "#"+record.Team, posts[0].To)
+			quote := "Question `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → " +
+				strings.ReplaceAll(strings.ReplaceAll(test.answer, "@", "&#64;"), ".", "\\.") + "\n\n"
+			assert.Contains(t, posts[0].Text, quote)
+			var mentions []string
+			for _, mention := range message.Mentions {
+				mentions = append(mentions, mention.Role)
+			}
+			var started []string
+			for _, run := range fakes.core.runs {
+				started = append(started, run.Labels[labelRole])
+			}
+			assert.Equal(t, test.started, started)
+			if test.text != test.answer {
+				assert.True(t, strings.HasPrefix(posts[0].Text, "@"+guide+" I chose this option.\n\n**Revise the draft"))
+				assert.Equal(t, []string{"guide"}, mentions)
+				assert.Equal(t, genhighbay.NewMessageRecipientOne(genhighbay.MessageRecipientBranchOne(guide)), message.Recipient)
+				return
+			}
+			assert.True(t, strings.HasPrefix(posts[0].Text, "@"+guide+" Ask @"+skeptic+" first.\n\n"))
+			assert.ElementsMatch(t, []string{"guide", "skeptic"}, mentions)
 		})
 	}
 }

@@ -16,7 +16,10 @@ import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
-import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout, useAgentsWaiting } from "./ui";
+import {
+  ArrivalToast, Button, ChannelPostAudience, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea,
+  TextInput, finishLiveLayout, useAgentsWaiting,
+} from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
@@ -467,9 +470,8 @@ export function WorkspaceOverlays({
       >
         {designNote?.context.kind !== "inspection" ? null : (
           <>
-            <p>{designNote.context.position.kind === "document" ?
-              "Your question and the selected passage will appear in Project channel." :
-              "Your question and this contract reference will appear in Project channel."}</p>
+            <ChannelPostAudience recipient="the Architect" mentions content={designNote.context.position.kind === "document"
+              ? "your question and the selected passage" : "your question and this contract reference"} />
             <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
               aria-label={designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}>{designNote.subject}</blockquote>
             <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />

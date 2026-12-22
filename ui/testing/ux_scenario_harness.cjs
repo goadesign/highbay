@@ -6876,7 +6876,7 @@ async function exerciseInspectionQuestion(tab, proposalURL, viewports, themes, c
   await evaluate(tab, "document.querySelector('.document-question button').click()");
   const modal = "document.querySelector('#workspace-design-note[open]')";
   const preview = await until(tab, `${modal}?.querySelector('blockquote')?.textContent === ${JSON.stringify(passage)} &&
-    ${modal}?.innerText.includes('the selected passage will appear in Project channel')`);
+    ${modal}?.innerText.includes('Everyone in Project channel can read your question and the selected passage. It notifies the Architect')`);
   if (preview.timed_out) throw new Error("The send dialog did not show exactly what it shares and where");
   const phone = viewports.filter(viewport => viewport.mobile).at(-1) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);

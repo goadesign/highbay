@@ -528,15 +528,18 @@ func literalMessageQuote(text string) string {
 // revise_change is refused until it does. Answers the revision already
 // implements follow, so the guide keeps accepting them, which revise_change
 // also requires; when there are no others, the user has taken back an earlier
-// request and no revision is needed.
+// request and no revision is needed. Each question and answer is a literal
+// quote: the Architect wrote the question and its options, so a mention in
+// them must not notify anyone, and the person's typed words already reach
+// the team as the message itself. get_change reports the exact answers.
 func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []controlplane.RequestedAnswer) string {
 	var waiting, kept strings.Builder
 	for _, answer := range answers {
-		line := "\n- " + answer.Question + " → " + answer.Answer
+		quote := literalMessageQuote(answer.Question + "\n→ " + answer.Answer)
 		if answer.Implemented {
-			kept.WriteString(line)
+			kept.WriteString("\n\n" + quote)
 		} else {
-			waiting.WriteString(line + " (question `" + answer.QuestionID + "`)")
+			waiting.WriteString("\n\nQuestion `" + answer.QuestionID + "`:\n\n" + quote)
 		}
 	}
 	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"
@@ -547,7 +550,8 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 		return text.String()
 	}
 	text.WriteString("\n\n**Revise the draft to implement my answers**" + where + ":" + waiting.String() +
-		"\nEdit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
+		"\n\nget_change reports each exact answer in pending_answers." +
+		" Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
 		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
 		" which is refused until it implements every answer above.")
 	if kept.Len() > 0 {

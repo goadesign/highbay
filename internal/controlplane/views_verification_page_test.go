@@ -306,8 +306,13 @@ const open = await until(() => page.$$(".verdict-tabs a").find(link => link.text
 open.click();
 await until(() => page.$(panel) && page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
 expect(!page.text(panel).includes("127.0.0.1") && !button("Stop running result", panel), "the trial exposed another candidate");
+const startAudience = page.text(panel + " .ui-channel-audience");
 button("Ask a Builder to start it", panel).click();
 const request = await until(() => page.sent("POST", "/team/messages")[0], "the browser did not ask the Builder to start the result");
+const startedService = request.body.context.value.service_key;
+expect(startAudience === "Everyone in Project channel can read this request. It notifies " +
+  (startedService === undefined ? "the Builder" : "Builder · " + startedService) + ".",
+  "the start request did not name the Builder it notifies");
 expect(request.body.to === "builder" && request.body.context.type === "live_target" &&
   request.body.context.value.target_id === input.target && request.body.context.value.candidate_commit === input.candidate,
   "the trial request did not name the selected build and candidate");
@@ -324,6 +329,9 @@ const setWords = Object.getOwnPropertyDescriptor(page.win.HTMLTextAreaElement.pr
 setWords.call(message, "Try sending a receipt.");
 message.dispatchEvent(new page.win.Event("input", {bubbles: true}));
 const ask = await until(() => button("Ask Builder", panel), "the specific service request was unavailable");
+expect(page.text(panel + " .trial-form .ui-channel-audience") ===
+  "Everyone in Project channel can read this. It notifies Builder · receipts and anyone you @mention.",
+  "the request did not name the selected service's Builder");
 ask.click();
 const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");
 expect(selected.body.service_key === undefined && selected.body.context.value.service_key === "receipts",

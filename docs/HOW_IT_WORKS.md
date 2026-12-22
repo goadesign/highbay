@@ -335,9 +335,10 @@ tests**. Use **Request a change** to ask the Architect to finish the flow, or
 leave it unfinished when you agree to the proposal.
 
 From the proposal or its Walk, **Ask the Architect** sends a question linked
-to the design you are reading. Replies linked to that post appear with the
-question. **View question in Project channel** opens the original post and
-the conversation around it.
+to the design you are reading. Everyone in Project channel can read it. It
+notifies the Architect and any agent you mention. Replies linked to that post
+appear with the question. **View question in Project channel** opens the
+original post and the conversation around it.
 **Request a change** saves your words and the part of the proposal you chose.
 Agreement waits for a revised proposal or until you withdraw the request in
 **History**.
@@ -364,9 +365,9 @@ to edit it in place, or open **Markdown** to edit the authored text of the file.
 Highbay saves the words as a pending update. Generated sections stay readable
 while you edit. **Copy path** gives you the proposal's editable file for your
 own editor. Select a passage and use **Ask Architect**. The dialog shows the
-passage that will accompany your question in Project channel. The message
-includes the address of the revision you were reading. That address still opens
-the same revision after a newer one is saved.
+passage that will accompany your question. Everyone in Project channel can
+read both. The message includes the address of the revision you were reading.
+That address still opens the same revision after a newer one is saved.
 
 When the current design has already been agreed, **Edit document** opens the
 editable text. **Read agreed design** returns to the saved version.
@@ -410,6 +411,9 @@ shows the alternatives and records your choice as a **design decision**.
 When a proposal has open questions, the **Design** overview shows the first
 question. Select an option to send it. Use **See what changes** to preview an
 option's effect before choosing it, or enter your own words and select **Send**.
+A question that is not linked to a flow says before you answer that your
+answer goes to the Architect in Project channel. The post quotes the question
+and a chosen option as text, so only mentions in your own words notify agents.
 The answer appears where the question was, and the next open question appears
 below it. The activity panel shows when the Architect can take the work. When
 the updated design is ready, the answer links to the parts that changed.
@@ -495,8 +499,9 @@ Open a question from **Needs you** to jump straight to it in the
 proposal it came from. If the proposal changes while you are answering,
 open the latest proposal to continue the question with your unsent answer.
 If the Architect removed the question, Highbay shows it with your draft.
-Use **Send as a message** to send both to the Architect, or **Discard** to
-remove the draft.
+Use **Send to Architect** to post both to Project channel, or **Discard** to
+remove the draft. The post quotes the question and links to the proposal you
+answered, so only mentions in words you typed notify agents.
 **Skip for now** leaves the question open. **Not now** keeps the whole
 proposal for later and removes its questions from **Needs you**. Open the
 **Kept for later** row in Work to answer the remaining questions. Answering
@@ -575,7 +580,8 @@ Open the **Try it live** tab in **Validate** to see whether that candidate is
 running. The panel shows its services, environment, prompts, and the model
 chosen when it started. If a different candidate is running, ask a Builder to
 start or try the one you selected. Choose a service to send the request to its
-Builder. Changes to the app's model settings apply on its next start.
+Builder. Everyone in Project channel can read the request. Changes to the
+app's model settings apply on its next start.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.
