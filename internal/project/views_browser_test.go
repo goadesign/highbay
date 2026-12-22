@@ -523,8 +523,7 @@ rl.once("line", async (line) => {
 		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile, releaseFile) },
 		CheckTimeout: time.Minute,
 	})
-	// Leave the current commit unchecked and put saved requests between the
-	// composer and the repository's manual check on the Discover page.
+	// Leave the current commit unchecked and fill Designing with saved requests.
 	for i := range 16 {
 		_, err := vp.cp.Load().SubmitBrief(userContext(vp.state), &genhighbay.SubmitBriefPayload{
 			SubmissionKey: fmt.Sprintf("bfa08ea4-0134-412a-a293-%012d", i),

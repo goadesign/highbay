@@ -8,7 +8,7 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
+  adoptionReadinessBadge, baselineSummary, canRunFirstBaseline, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
@@ -162,7 +162,7 @@ export function AdoptionPanel({
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
-  const firstCommitTest = canRunBaseline && baseline === undefined && !requestSaved && !primaryBaselineAction;
+  const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;

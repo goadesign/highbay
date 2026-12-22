@@ -149,6 +149,13 @@ export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean
   return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
 }
 
+// canRunFirstBaseline identifies a committed module that has yet to be tested.
+export function canRunFirstBaseline(adoption: WorkspaceAdoption | undefined): boolean {
+  return adoption !== undefined && adoption.next_action === "run_baseline" &&
+    adoption.baseline === undefined && adoption.repository.commit !== undefined &&
+    isGoRepositoryClass(adoption.repository.class);
+}
+
 // needsAdoptionStrategy reports whether the repository is an existing Go module
 // outside the Golden Path where the owner chooses between adopting with their
 // request or migrating existing behavior first.

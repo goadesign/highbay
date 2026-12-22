@@ -118730,6 +118730,9 @@ return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && 
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
 }
+function canRunFirstBaseline(adoption) {
+return adoption !== void 0 && adoption.next_action === "run_baseline" && adoption.baseline === void 0 && adoption.repository.commit !== void 0 && isGoRepositoryClass(adoption.repository.class);
+}
 function needsAdoptionStrategy(adoption) {
 return adoption === void 0 || currentServiceImports(adoption) !== void 0 ? !1 : adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
 }
@@ -119138,12 +119141,13 @@ mergeChecks,
 onNavigate,
 onRetry
 }) {
-let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("section", { className: "project-composer-card", children: composer });
+let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("section", { className: "project-composer-card", children: composer }), showTestBesideRequest = !adoptionFirst && (canRunFirstBaseline(workspace.adoption) || workspace.adoption?.next_action === "wait_for_baseline");
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(WorkspaceStage, { layout: "project", view: "project", children: [
 repair === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(import_jsx_runtime51.Fragment, { children: [
 adoptionFirst ? adoptionPanel : null,
 discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
-request
+request,
+showTestBesideRequest ? adoptionPanel : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("h1", { children: "Highbay is fixing the failing tests" }),
 request,
@@ -119219,7 +119223,7 @@ title
 ] }, id)) })
 ] }),
 setAside,
-repair === void 0 && !adoptionFirst ? adoptionPanel : null
+repair === void 0 && !adoptionFirst && !showTestBesideRequest ? adoptionPanel : null
 ] });
 }
 function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }) {
@@ -121154,7 +121158,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", firstCommitTest = canRunBaseline && baseline === void 0 && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",

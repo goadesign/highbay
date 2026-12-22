@@ -1,7 +1,7 @@
 // This view presents the project changes and workspace reference.
 import React from "react";
 import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage } from "../../ui";
-import { deliveryRowLabel } from "../../domain/adoption";
+import { canRunFirstBaseline, deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
@@ -141,12 +141,15 @@ export function ProjectHome({
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
   const discardedNotice = discardedRepairNotice(workspace.test_repair);
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
+  const showTestBesideRequest = !adoptionFirst &&
+    (canRunFirstBaseline(workspace.adoption) || workspace.adoption?.next_action === "wait_for_baseline");
   return (
     <WorkspaceStage layout="project" view="project">
       {repair === undefined ? <>
         {adoptionFirst ? adoptionPanel : null}
         {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
         {request}
+        {showTestBesideRequest ? adoptionPanel : null}
       </> : (
         <StageLead>
           <h1>Highbay is fixing the failing tests</h1>
@@ -217,7 +220,7 @@ export function ProjectHome({
         </div>}
       </section>}
       {setAside}
-      {repair === undefined && !adoptionFirst ? adoptionPanel : null}
+      {repair === undefined && !adoptionFirst && !showTestBesideRequest ? adoptionPanel : null}
     </WorkspaceStage>
   );
 }

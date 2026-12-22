@@ -3433,6 +3433,57 @@ async function checkWrappedFailureName(tab) {
   }
 }
 
+// checkFirstBaselineReadingPlace keeps the current draft and the next action
+// in reading order when another saved request appears on Work.
+async function checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, words) {
+  const field = "document.querySelector('textarea[name=brief]')";
+  const designing = "document.querySelector('section[aria-label=Designing]')";
+  await evaluate(tab, `(${field}).focus(), true`);
+  await tab.dt.send("Input.insertText", { text: words }, tab.sessionId);
+  const readingPlace = `({
+    page: scrollY,
+    stage: document.getElementById('highbay-workspace-view').scrollTop,
+    editor: (${field}).getBoundingClientRect().top,
+    caret: (${field}).selectionStart,
+    focused: document.activeElement === (${field}),
+    words: (${field}).value,
+  })`;
+  const before = await evaluate(tab, readingPlace);
+  if (!before.focused || before.words !== words) throw new Error("Could not establish the request draft");
+  const added = await fetch(input.origin + "/changes/briefs", {
+    method: "POST",
+    headers: { Authorization: tab.session, Origin: input.origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      submission_key: "bfa08ea4-0134-412a-a293-000000000016",
+      brief: "A different saved request arrived.",
+      attachments: [],
+    }),
+    signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
+  if (!added.ok || (await until(tab, `(${designing})?.textContent.includes('A different saved request arrived.')`)).timed_out) {
+    throw new Error("The new saved request did not appear in Designing");
+  }
+  const after = await evaluate(tab, readingPlace);
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    throw new Error("New work moved focus, changed the draft, or shifted its reading position: " + JSON.stringify(after));
+  }
+  let visitedStart = false;
+  for (let step = 0; step < 16; step++) {
+    await tab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+    }, tab.sessionId);
+    const focus = await evaluate(tab, `({
+      start: document.activeElement === (${startButton}),
+      test: document.activeElement === (${baselineButton}),
+      designing: (${designing}).contains(document.activeElement),
+    })`);
+    if (focus.designing) break;
+    if (focus.start) visitedStart = true;
+    if (focus.test && visitedStart) return;
+  }
+  throw new Error("Tab from the request must reach Start, then Test this commit, before Designing");
+}
+
 // runRepositoryAdoptionScenario drives Discover on an existing Go repository
 // with two main packages through Radix service selection, baseline evidence,
 // scoped request submission, commit-change re-start, and Architect read.
@@ -3490,6 +3541,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
   await setViewport(tab, 390, 844, true);
+  const unsentWords = "Show orders that need a delivery update.";
+  await checkFirstBaselineReadingPlace(tab, input, startButton, baselineButton, unsentWords);
   for (const theme of ["light", "dark"]) {
     await tab.dt.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: theme }],
@@ -3521,9 +3574,6 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
 
   // Trigger standalone baseline check and observe failure + captured check output sheet.
-  const unsentWords = "Show orders that need a delivery update.";
-  await evaluate(tab, "document.querySelector('textarea[name=brief]').focus()");
-  await tab.dt.send("Input.insertText", { text: unsentWords }, tab.sessionId);
   const beforeStandalone = tab.requests.length;
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Test this commit')?.click(), true`);
