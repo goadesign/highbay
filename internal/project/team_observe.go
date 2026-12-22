@@ -838,7 +838,7 @@ func terminalState(
 		return "ended", "none", time.Time{}
 	case !terminal.Reported || terminal.Status == nil:
 		if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 ||
-			SilentAgentTerminal(terminal.Terminal, shell, now) {
+			silentAgentTerminal(terminal.Terminal, shell, now) {
 			return "unknown", "none", time.Time{}
 		}
 		return "starting", "none", time.Time{}
@@ -869,4 +869,15 @@ func terminalState(
 func terminalProgramFailed(terminal hc.Terminal) bool {
 	return terminal.ExitCode != nil && *terminal.ExitCode != 0 || terminal.Signal != nil ||
 		terminal.Reason == "signaled" || terminal.Reason == "holder_lost"
+}
+
+// silentAgentTerminal reports whether a live agent has passed its startup
+// window without ever reporting status so the workspace can show the gap.
+func silentAgentTerminal(terminal hc.Terminal, shell string, now time.Time) bool {
+	if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 ||
+		terminal.Reason == "spawn_pending" || terminal.PID == 0 && terminal.Reason != "" ||
+		!hc.RoleRunning(terminal, shell) {
+		return false
+	}
+	return now.Sub(time.UnixMilli(int64(terminal.CreatedMS))) >= teamSilentBound
 }

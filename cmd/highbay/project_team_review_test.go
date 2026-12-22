@@ -72,14 +72,20 @@ func testBuild(t *testing.T) string {
 }
 
 // serveFixtureIdentity serves the given build and its current change while the
-// project card store is held, as a build without replace_build or
-// stop_for_upgrade. Stop requests release the store.
-func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
+// project card store is held. The stand-in serves identity, status and stop.
+// The returned channel closes when the fixture stops and releases the store.
+func serveFixtureIdentity(t *testing.T, state *project.State, build string) <-chan struct{} {
 	t.Helper()
 	cp, err := openFixtureProjectCards(state)
 	require.NoError(t, err)
+	done := make(chan struct{})
 	var closeOnce sync.Once
-	closeStore := func() { closeOnce.Do(func() { assert.NoError(t, cp.Close()) }) }
+	closeStore := func() {
+		closeOnce.Do(func() {
+			close(done)
+			assert.NoError(t, cp.Close())
+		})
+	}
 	t.Cleanup(closeStore)
 	api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -100,10 +106,6 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 		case "/project/stop":
 			w.WriteHeader(http.StatusAccepted)
 			go closeStore()
-		case "/project/stop-for-upgrade":
-			w.WriteHeader(http.StatusNotFound)
-		case "/project/replace-build":
-			http.NotFound(w, r)
 		default:
 			t.Errorf("unexpected request: %s", r.URL.Path)
 		}
@@ -114,6 +116,7 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 	api.Start()
 	t.Cleanup(api.Close)
 	require.NoError(t, state.SaveRunning(project.Running{ManagementCredential: strings.Repeat("b", 64)}))
+	return done
 }
 
 // TestServerOfAnotherBuildNamesRestartStep refuses to attach to a running server that
@@ -138,7 +141,7 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 			_, _, err = attachOrStartProject(ctx, state, createOrLoadProject, confirmBuild, func(context.Context, *project.State) (string, error) {
 				t.Error("a running server is never started again")
 				return "", nil
-			}, nil)
+			})
 			if tc.name == "same build" {
 				assert.NoError(t, err)
 				return

@@ -67,31 +67,6 @@ func BuildAttachGuidePayload(projectAttachGuideBody *string) (*project.AttachGui
 	return v, nil
 }
 
-// BuildStopForUpgradePayload builds the payload for the project
-// stop_for_upgrade endpoint from CLI flags.
-func BuildStopForUpgradePayload(projectStopForUpgradeBody *string) (*project.StopForUpgradePayload, error) {
-	var err error
-	var body StopForUpgradeRequestBody
-	{
-		if projectStopForUpgradeBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*projectStopForUpgradeBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"build\": \"f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18\"\n   }'")
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.build", body.Build, "^[0-9a-f]{64}$"))
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &project.StopForUpgradePayload{
-		Build: body.Build,
-	}
-
-	return v, nil
-}
-
 // BuildReplaceBuildPayload builds the payload for the project replace_build
 // endpoint from CLI flags.
 func BuildReplaceBuildPayload(projectReplaceBuildBody *string) (*project.ReplaceBuildPayload, error) {

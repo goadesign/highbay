@@ -1,6 +1,5 @@
 // This file holds the server handoff on macOS in a socket pair whose buffers
-// are sized to hold all of it, since macOS has no sealed memory file. It also
-// reads the handoff v0.4.0 leaves in a pipe.
+// are sized to hold all of it, since macOS has no sealed memory file.
 package main
 
 import (
@@ -46,11 +45,8 @@ func holdHandoff(raw []byte) (*os.File, error) {
 	return os.NewFile(uintptr(read), "server handoff"), nil
 }
 
-// handoffContent returns what file holds: what a socket that
-// holdHandoff filled and closed holds, or what a pipe that v0.4.0 wrote and
-// closed holds (readClosedStream). Any other descriptor is refused before
-// anything is read. The pipe is read for one release: delete it in the
-// release after the one that holds handoffs in sockets.
+// handoffContent reads a socket whose writer has closed it. It refuses
+// other descriptors before reading any content.
 func handoffContent(file *os.File) (io.Reader, error) {
 	var stat unix.Stat_t
 	if err := unix.Fstat(int(file.Fd()), &stat); err != nil {
@@ -63,8 +59,6 @@ func handoffContent(file *os.File) (io.Reader, error) {
 			return nil, fmt.Errorf("read the handoff socket's buffer size: %w", err)
 		}
 		return readClosedStream(file, budget)
-	case unix.S_IFIFO:
-		return readClosedStream(file, handoffPipeLimit)
 	}
 	return nil, errors.New("the descriptor holds no server handoff")
 }
