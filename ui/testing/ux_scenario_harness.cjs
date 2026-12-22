@@ -8375,15 +8375,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const [stepped, evaluating] = await Promise.all([
         advanceStep(origin, "answer-receipt/architect-evaluated-draft"),
         until(tab, `(() => {
-          // The Agents box names the check while it is the most urgent item;
-          // otherwise the open panel shows it as Highbay's card.
+          // The closed Agents box names the check once it runs; an open panel
+          // shows it as Highbay's card. Opening the panel here would move the
+          // stage at desktop widths.
           const card = document.querySelector("#highbay-agents[data-state=open][data-tab=activity] [data-activity-role=design_check]");
           const shown = card === null ? document.getElementById("highbay-agents-toggle")?.textContent
             : "Highbay " + card.querySelector(".activity-panel-state")?.textContent;
-          if (!${runningDesignCheck("shown")}) {
-            document.getElementById("highbay-agents-toggle")?.click();
-            return false;
-          }
+          if (!${runningDesignCheck("shown")}) return false;
           const evaluating = document.querySelector(".proposal-agreement-reason")?.innerText.includes("Highbay is checking the design…") &&
             !document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
             document.querySelector(".proposal-agreement button:disabled") !== null &&

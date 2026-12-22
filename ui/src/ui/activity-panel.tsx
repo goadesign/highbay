@@ -58,6 +58,16 @@ export interface ActivityPanelCard {
   emphasize?: boolean;
 }
 
+// rowOffsets records where each agent's row starts along the direction the
+// panel lists them: top to bottom in a narrow panel, side by side in a wide one.
+function rowOffsets(viewport: HTMLDivElement, vertical: boolean): Map<HTMLElement, number> {
+  const offsets = new Map<HTMLElement, number>();
+  for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
+    offsets.set(row, vertical ? row.offsetTop : row.offsetLeft);
+  }
+  return offsets;
+}
+
 // workingRowsBelow returns the working roles whose names are below the
 // scroll viewport. The footer disappears if its own height would reveal them.
 function workingRowsBelow(viewport: HTMLDivElement, footerHeight: number): HTMLElement[] {
@@ -283,14 +293,11 @@ export function ActivityDetails({
     const viewport = list.current;
     if (!active || viewport === null || viewport.getClientRects().length === 0) return;
     const before = rowPositions.current;
-    const after = new Map<HTMLElement, number>();
-    rowPositions.current = after;
     // A narrow panel lists agents top to bottom (activity-panel.css); a wide
     // one lays them side by side, so rows move along that direction.
     const vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
-    for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      after.set(row, vertical ? row.offsetTop : row.offsetLeft);
-    }
+    const after = rowOffsets(viewport, vertical);
+    rowPositions.current = after;
     const arrival = focusHandle ? undefined
       : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
     if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
@@ -303,7 +310,15 @@ export function ActivityDetails({
     const viewport = list.current;
     if (!active || viewport === null) return;
     const measure = () => measureWorkingRows(viewport);
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    // Larger text or a resized window moves rows without an update. Record
+    // where they are now, so the next update slides only the rows it moved.
+    // A hidden panel keeps its last positions.
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => {
+      if (viewport.getClientRects().length > 0) {
+        rowPositions.current = rowOffsets(viewport, window.getComputedStyle(viewport).gridAutoFlow !== "column");
+      }
+      measure();
+    });
     observer?.observe(viewport);
     for (const group of viewport.children) observer?.observe(group);
     measure();

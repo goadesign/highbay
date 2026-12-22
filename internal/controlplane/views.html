@@ -118464,6 +118464,12 @@ children
 
 var import_react30 = __toESM(require_react());
 var import_jsx_runtime51 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect4 = typeof window > "u" ? import_react30.useEffect : import_react30.useLayoutEffect;
+function rowOffsets(viewport, vertical) {
+let offsets = /* @__PURE__ */ new Map();
+for (let row of viewport.querySelectorAll("[data-activity-role]"))
+offsets.set(row, vertical ? row.offsetTop : row.offsetLeft);
+return offsets;
+}
 function workingRowsBelow(viewport, footerHeight) {
 let bottom = viewport.scrollTop + viewport.clientHeight, hidden = [], overflows = !1;
 for (let role of viewport.querySelectorAll("[data-activity-working]")) {
@@ -118618,17 +118624,16 @@ clipped > 0 && (viewport.scrollTop += Math.ceil(clipped) + 1);
 }, [active, aboveLabel]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 if (!active || viewport === null || viewport.getClientRects().length === 0) return;
-let before = rowPositions.current, after = /* @__PURE__ */ new Map();
+let before = rowPositions.current, vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column", after = rowOffsets(viewport, vertical);
 rowPositions.current = after;
-let vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
-for (let row of viewport.querySelectorAll("[data-activity-role]"))
-after.set(row, vertical ? row.offsetTop : row.offsetLeft);
 let arrival = focusHandle ? void 0 : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
 vertical && arrival !== void 0 && (arrivalAbove.current = arrival), focusHandle || arrival !== void 0 ? finishLiveLayout(viewport) : animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x"), scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
 }, [active, cards, focusHandle]), useIsomorphicLayoutEffect4(() => {
 let viewport = list2.current;
 if (!active || viewport === null) return;
-let measure = () => measureWorkingRows(viewport), observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(measure);
+let measure = () => measureWorkingRows(viewport), observer = typeof ResizeObserver > "u" ? void 0 : new ResizeObserver(() => {
+viewport.getClientRects().length > 0 && (rowPositions.current = rowOffsets(viewport, window.getComputedStyle(viewport).gridAutoFlow !== "column")), measure();
+});
 observer?.observe(viewport);
 for (let group of viewport.children) observer?.observe(group);
 return measure(), () => observer?.disconnect();
