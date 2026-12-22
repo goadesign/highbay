@@ -120,6 +120,17 @@
   white-space: pre-wrap;
 }
 
+.brief-replacement-prompt > p {
+  margin: 0;
+  scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+}
+
+.brief-replacement-prompt > p:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 .brief-correction-receipt {
   display: grid;
   gap: var(--s2);

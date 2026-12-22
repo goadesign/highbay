@@ -159,6 +159,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     return updated.ok;
   }
 
+  // openDesignNote opens the note editor for one subject. A saved draft wins;
+  // otherwise initialWords, when given, start the draft.
   function openDesignNote(changeID: string, subject: string, context: DesignNoteContext, initialWords = "") {
     let key: string;
     switch (context.kind) {

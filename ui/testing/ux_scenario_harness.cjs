@@ -62,15 +62,23 @@ const BOOTSTRAP_COLLECTORS =
               const sources = entry.sources || [];
               const activityOnly = sources.length > 0 && sources.every(({ node }) =>
                 (node instanceof Element ? node : node?.parentElement)?.closest(".workspace-activity-panel"));
+              // Each source names its element, how far it moved on each axis,
+              // and its visible size before and after, so a reported shift says
+              // what moved without a rerun.
               shifts.push({
                 value: entry.value || 0,
                 start_time: entry.startTime || 0,
                 activity_only: activityOnly,
+                viewport: innerWidth + "×" + innerHeight,
                 sources: sources.map(({ node, previousRect, currentRect }) => {
-                  const move = Math.round(currentRect.y - previousRect.y);
+                  const moveX = Math.round(currentRect.x - previousRect.x);
+                  const moveY = Math.round(currentRect.y - previousRect.y);
+                  const size = (rect) => Math.round(rect.width) + "×" + Math.round(rect.height);
                   const element = node instanceof Element ? node : node?.parentElement;
                   const activity = element?.closest("[data-activity-role]")?.querySelector(".activity-panel-role-title strong");
-                  return node?.nodeName + "." + (node?.className || "") + (move === 0 ? "" : " Δy=" + move) +
+                  const className = typeof node?.className === "string" ? node.className : node?.getAttribute?.("class") ?? "";
+                  return node?.nodeName + "." + className + (moveX === 0 ? "" : " Δx=" + moveX) + (moveY === 0 ? "" : " Δy=" + moveY) +
+                    " " + size(previousRect) + "→" + size(currentRect) +
                     (activity === null || activity === undefined ? "" : " (" + activity.textContent.trim() + ")");
                 }),
               });
@@ -850,7 +858,7 @@ async function collectMetrics(tab) {
         anchors,
         checklist_count: checklistSteps.length,
         shift_sources: shifts.slice(-4).map((shift) =>
-          (shift.value || 0).toFixed(4) + " " + (shift.sources || []).join(", ")),
+          (shift.value || 0).toFixed(4) + " at " + shift.viewport + ": " + (shift.sources || []).join(", ")),
         stage_scroll_top: Math.round(document.querySelector("main")?.scrollTop || 0),
         body_scroll_top: (document.body && document.body !== document.scrollingElement &&
           document.body.scrollTop !== document.scrollingElement?.scrollTop) ? Math.round(document.body.scrollTop || 0) : 0,
@@ -4914,7 +4922,9 @@ async function checkDesignCheckOnBrief(tab, origin, captureDir) {
 // checkQuestionFlowList opens a flow from the proposal's flow list while a
 // question about that flow is open, then returns with All flows. The list
 // shows only what the person picked: the question's flow stays beside the
-// question and is not repeated, and the question stays open throughout.
+// question and is not repeated, and the question stays open throughout. Each
+// press keeps the reader with it: the flow's heading, then the flow's title.
+// The person then returns to the top of the proposal for the next checks.
 async function checkQuestionFlowList(tab) {
   const flowTitle = "Check a reservation after the pickup deadline";
   const section = `Array.from(document.querySelectorAll("main .proposal-section"))
@@ -4932,13 +4942,38 @@ async function checkQuestionFlowList(tab) {
     throw new Error("answer-receipt: with a question about a flow open, the proposal must list every flow instead of repeating the flow beside the question: " +
       JSON.stringify(await evaluate(tab, heading)));
   }
-  await evaluate(tab, `(${section}).querySelector('button[aria-label=${JSON.stringify(flowTitle)}]').click()`);
+  const title = `(${section}).querySelector('button[aria-label=${JSON.stringify(flowTitle)}]')`;
+  const focusedOnScreen = (element) => `(() => {
+    const target = ${element};
+    const box = target?.getBoundingClientRect();
+    return target === document.activeElement && box.top >= 0 && box.bottom <= innerHeight;
+  })()`;
+  await evaluate(tab, `(${title}).click()`);
   if ((await until(tab, shows(flowTitle, false))).timed_out) {
     throw new Error("answer-receipt: choosing a flow from the list did not open it while answering: " + JSON.stringify(await evaluate(tab, heading)));
+  }
+  if ((await until(tab, focusedOnScreen(`(${section}).querySelector(".section-heading h2")`))).timed_out) {
+    throw new Error("answer-receipt: the opened flow's heading did not take focus on screen");
   }
   await evaluate(tab, `Array.from((${section}).querySelectorAll(".section-heading button")).find((button) => button.textContent.trim() === "All flows").click()`);
   if ((await until(tab, shows("Flows", true))).timed_out) {
     throw new Error("answer-receipt: All flows did not return to the flow list while answering: " + JSON.stringify(await evaluate(tab, heading)));
+  }
+  if ((await until(tab, focusedOnScreen(title))).timed_out) {
+    throw new Error("answer-receipt: All flows did not return focus to the flow's title on screen");
+  }
+  // The person scrolls back up with the mouse wheel over the flow list.
+  const studioHeadInView = `(document.querySelector("main .design-studio-head")?.getBoundingClientRect().top ?? -1) >= 0`;
+  for (let turn = 0; turn < 10 && !(await evaluate(tab, studioHeadInView)); turn++) {
+    const point = await evaluate(tab, `(() => {
+      const box = (${section}).getBoundingClientRect();
+      return { x: Math.round(box.left + box.width / 2), y: Math.round(Math.min(Math.max(box.top, 0) + 40, innerHeight - 40)) };
+    })()`);
+    await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: point.x, y: point.y, deltaX: 0, deltaY: -600 }, tab.sessionId);
+    await until(tab, studioHeadInView, 500);
+  }
+  if (!(await evaluate(tab, studioHeadInView))) {
+    throw new Error("answer-receipt: scrolling up with the mouse wheel did not return to the top of the proposal");
   }
 }
 

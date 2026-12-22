@@ -1,8 +1,8 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
-  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, StageLead, StageRail,
-  WorkspaceLink, WorkspaceStage,
+  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
+  StageLead, StageRail, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
@@ -24,7 +24,7 @@ import type { DesignNoteDraft } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
-import { BriefCorrectionReceipt, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
+import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -103,6 +103,9 @@ export function BriefView({
   const hasArchitectProgress = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
   const [replacing, setReplacing] = useState<BriefCorrection>();
+  // replaceOpener is the Replace correction button that started the choice in
+  // replacing, so Cancel replacement can return focus to it.
+  const replaceOpener = useRef<HTMLButtonElement | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
   const canCorrect = !hasDesign && !disabled && !sendingNote && !withdrawing;
@@ -122,6 +125,10 @@ export function BriefView({
     }
     earlierFeedback.push(correction);
   }
+  // offersRequest owns when a scope (row 0) or outcome row shows the request
+  // icon: before a design exists, while no saved request is being moved, and
+  // only where the row's own saved request is not already shown.
+  const offersRequest = (row: number) => !hasDesign && replacing === undefined && !pendingByRow.has(row);
   const requestLeads = direction === undefined && !hasDesign;
   const blockedByTests = !hasDesign && adoption?.next_action === "fix_tests";
   const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption);
@@ -301,6 +308,23 @@ export function BriefView({
     setReplacing(undefined);
   }
 
+  // cancelReplacement ends the choice that Replace correction in Corrections
+  // started and returns focus to that Replace correction, or to its receipt
+  // when the button is gone or no longer available.
+  function cancelReplacement() {
+    const correctionID = replacing?.correction_id;
+    const opener = replaceOpener.current;
+    replaceOpener.current = null;
+    setReplacing(undefined);
+    if (correctionID === undefined) return;
+    window.requestAnimationFrame(() => {
+      const target = opener?.isConnected === true && !opener.disabled
+        ? opener : document.getElementById(briefCorrectionReceiptID(correctionID));
+      target?.scrollIntoView({ block: "center", inline: "nearest" });
+      target?.focus({ preventScroll: true });
+    });
+  }
+
   function renderCorrection(correction: BriefCorrection, row?: CorrectionRow<DiscoverCorrectionTarget>) {
     const originalSubject = correction.subject.target;
     const currentWording = row?.subject ?? (originalSubject.type === "scope"
@@ -308,10 +332,11 @@ export function BriefView({
     return <BriefCorrectionReceipt key={correction.correction_id} correction={correction}
       currentWording={currentWording}
       canEdit={canCorrect && replacing === undefined}
-      onReplace={() => {
+      onReplace={(opener) => {
         if (row !== undefined) openCorrection(row, correction);
         else {
           onCancelNote();
+          replaceOpener.current = opener;
           setReplacing(correction);
         }
       }} onWithdraw={() => void withdraw(correction.correction_id)} />;
@@ -320,11 +345,12 @@ export function BriefView({
   function renderDirectionRow(row: CorrectionRow<DiscoverCorrectionTarget>, index?: number) {
     const pending = pendingByRow.get(index ?? 0);
     const label = index === undefined ? "system scope" : `outcome ${index}: ${row.subject}`;
-    const text = replacing === undefined ? "Request a change" : index === undefined ? "Use scope" : "Use outcome";
+    const choosingReplacement = !hasDesign && replacing !== undefined;
+    const text = index === undefined ? "Use scope" : "Use outcome";
     const replacementSubject = index === undefined ? text : `${text} ${index}: ${row.subject}`;
-    const correction = hasDesign || (pending !== undefined && replacing === undefined) ? undefined : {
-      label: replacing === undefined ? `${text} to ${label}` : `${replacementSubject} for the replacement correction`,
-      text,
+    const correction = !offersRequest(index ?? 0) && !choosingReplacement ? undefined : {
+      label: choosingReplacement ? `${replacementSubject} for the replacement correction` : `Request a change to ${label}`,
+      text: choosingReplacement ? text : undefined,
       expanded: rowNoteFor(row.target) !== null,
       disabled: !canCorrect,
       onClick: () => openCorrection(row, replacing),
@@ -446,12 +472,8 @@ export function BriefView({
             {!hasDesign && checkingRequest ? (
               <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
             ) : null}
-            {replacing === undefined || hasDesign ? null : (
-              <div className="workspace-actions">
-                <span role="status">Choose a scope or outcome for the replacement correction.</span>
-                <LinkButton variant="text" onClick={() => setReplacing(undefined)}>Cancel replacement</LinkButton>
-              </div>
-            )}
+            {[direction.system_scope, ...direction.outcomes].some((_, row) => offersRequest(row)) ? <RowRequestLegend /> : null}
+            {replacing === undefined || hasDesign ? null : <ReplacementPrompt onCancel={cancelReplacement} />}
             {withdrawalError === null ? null : <p className="workspace-error" role="alert">{withdrawalError}</p>}
             <Ledger label="System scope and outcomes">
               {renderDirectionRow({ target: ["scope"], subject: direction.system_scope })}
@@ -582,5 +604,25 @@ export function BriefSources({ sources }: { sources: readonly BriefSourceRead[] 
         </Ledger>
       </ModalDialog>
     </>
+  );
+}
+
+// ReplacementPrompt asks which row a replacement correction belongs to, the
+// choice that Replace correction in Corrections starts. Only that press mounts
+// it, so its question takes focus and comes into view once, above the scope
+// and outcomes it asks about; later updates never move the page.
+function ReplacementPrompt({ onCancel }: { onCancel: () => void }) {
+  const question = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    question.current?.scrollIntoView({ block: "start", inline: "nearest" });
+    question.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className="workspace-actions brief-replacement-prompt">
+      <p ref={question} tabIndex={-1}>Which part should change?</p>
+      <LinkButton variant="text" onClick={onCancel}>Cancel replacement</LinkButton>
+    </div>
   );
 }

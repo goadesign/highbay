@@ -43,6 +43,8 @@ import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices,
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
+import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
+import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -54,8 +56,7 @@ import type { designBuildRecovery } from "./workspace-build-admission";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage,
-  selectedDesignRevisionFor,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
@@ -107,7 +108,7 @@ export interface WorkspaceStageBodyProps {
   onCheckTargetAgain: (targetID: string, before: VerdictAddress) => void;
   selected: SelectedChangeContent | null;
   changeTitle?: string;
-  subjectError: string | null;
+  subjectError: SubjectReadError | null;
   proposalError: string | null;
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
@@ -175,6 +176,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
+  const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
   const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting")
@@ -311,7 +313,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testFindings={testFindings}
         testFindingsError={testFindingsError}
         buildError={buildError}
-        subjectError={subjectError}
+        subjectError={subjectError?.message ?? null}
         buildBusy={buildBusy}
         disconnected={disconnected}
         agents={agents}
@@ -359,7 +361,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         {subjectError === null ? <p role="status">Opening Current design…</p> : (
           <>
             <h1>Current design could not be opened</h1>
-            <p role="alert">{subjectError}</p>
+            <p role="alert">{subjectError.message}</p>
             <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
           </>
         )}
@@ -538,7 +540,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const receiptDrafts: ReceiptDraftActions | undefined = card === undefined || disabled
     ? undefined : {
       readCurrent: () => request("get_studio_snapshot", {
-        change_id: card.change_id, request_revision: (successor ?? card).request_revision,
+        change_id: card.change_id, request_revision: (successor ?? card).request_revision, earlier_request_states: true,
       }),
       send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
         change_id: card.change_id, request_revision: revision, answers: [answer],
@@ -731,17 +733,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
-    const proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item]));
-    const includedProposals = pendingPredecessors.flatMap((ref) => {
-      const proposal = proposalsByRevision.get(changeRevisionKey(ref));
-      return proposal === undefined ? [] : [{
-        id: changeRevisionKey(proposal),
-        title: proposal.summary,
-        address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } } satisfies WorkspaceAddress,
-      }];
-    });
-    const includes = [...readyPredecessors.map(agreementRow), ...includedProposals];
-    const waitingForProposals = includedProposals.length !== pendingPredecessors.length;
+    const { included, ...waiting } = earlierRequestStates(pendingPredecessors, workspace);
+    const includes = [...readyPredecessors.map((agreement) => ({ ...agreementRow(agreement), changeID: agreement.change_id })), ...included];
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
@@ -753,7 +746,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ?? placement.service_key,
       })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
-      disabled: proposalDisabled || waitingForProposals,
+      disabled: proposalDisabled || Object.values(waiting).some((requests) => requests.length > 0),
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
         ...buildRecovery,
@@ -770,7 +763,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       updating: target !== undefined,
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
-      waitingForProposals,
+      waiting,
+      // Never from a design a failed reread left on screen. The change request lives on the proposal overview, so a walk or design tab moves there.
+      onRequestUpdate: !editableFeedback || subjectError !== null ? undefined : () => {
+        companion.openDesignNote(changeID, design.revision.summary,
+          { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, earlierRequestUpdateWords(waiting.changed));
+        if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+      },
       onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
@@ -881,7 +880,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onOpenChannel={askAboutPendingAnswer}
         onOpenUpdate={(id) => companion.showDesignUpdates(changeID, id)}
         disabled={proposalDisabled}
-        error={subjectError ?? proposalError}
+        error={subjectNotice?.message ?? proposalError} errorDetails={subjectNotice?.details}
         draft={questionDraft}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
@@ -987,13 +986,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
         <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
-          compact={false} disabled onChange={() => {}}
-          onOpenChannel={askAboutPendingAnswer}
+          compact={false} disabled onChange={() => {}} onOpenChannel={askAboutPendingAnswer}
           onOpenUpdate={(id) => companion.showDesignUpdates(address.id, id)} onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
-      onRetry={subjectError === null || disabled ? undefined : onRefresh}
+      earlierRequests={subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn
+        ? unavailableEarlierRequests(subjectError.failure.basedOn, workspace) : undefined}
+      onNavigate={onNavigate} onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectError === null ? undefined : () => agents.askArchitect("Highbay couldn’t read this saved request. Can you check it?")} />
+      onAsk={subjectNotice === null ? undefined : () => agents.askArchitect(subjectNotice.architectRequest)} />
   );
 }

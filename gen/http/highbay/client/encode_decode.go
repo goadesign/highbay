@@ -17465,6 +17465,9 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 		if p.RequestRevision != nil {
 			values.Add("request_revision", *p.RequestRevision)
 		}
+		if p.EarlierRequestStates != nil {
+			values.Add("earlier_request_states", strconv.FormatBool(*p.EarlierRequestStates))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -28915,6 +28918,96 @@ func unmarshalRunApprovalBlockedResponseBodyToHighbayRunApprovalBlocked(v *RunAp
 	res := &highbay.RunApprovalBlocked{
 		Reason: *v.Reason,
 	}
+
+	return res
+}
+
+// unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest builds a value of
+// type *highbay.EarlierRequest from a value of type
+// *EarlierRequestResponseBody.
+func unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(v *EarlierRequestResponseBody) *highbay.EarlierRequest {
+	res := &highbay.EarlierRequest{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+	if v.State != nil {
+		switch string(v.State.Kind()) {
+		case "agreed":
+			actual, _ := v.State.AsAgreed()
+			var obj *highbay.EarlierRequestAgreement
+			if actual != nil {
+				obj = unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(actual)
+			}
+			u := res.State
+			u.SetAgreed((*highbay.EarlierRequestAgreement)(obj))
+			res.State = u
+		case "proposal":
+			actual, _ := v.State.AsProposal()
+			var obj *highbay.EarlierProposal
+			if actual != nil {
+				obj = unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(actual)
+			}
+			u := res.State
+			u.SetProposal((*highbay.EarlierProposal)(obj))
+			res.State = u
+		case "revised":
+			actual, _ := v.State.AsRevised()
+			var obj *highbay.RevisedEarlierRequest
+			if actual != nil {
+				obj = unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(actual)
+			}
+			u := res.State
+			u.SetRevised((*highbay.RevisedEarlierRequest)(obj))
+			res.State = u
+		case "unavailable":
+			actual, _ := v.State.AsUnavailable()
+			var obj *highbay.UnavailableEarlierRequest
+			if actual != nil {
+				obj = unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(actual)
+			}
+			u := res.State
+			u.SetUnavailable((*highbay.UnavailableEarlierRequest)(obj))
+			res.State = u
+		}
+	}
+
+	return res
+}
+
+// unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement
+// builds a value of type *highbay.EarlierRequestAgreement from a value of type
+// *EarlierRequestAgreementResponseBody.
+func unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(v *EarlierRequestAgreementResponseBody) *highbay.EarlierRequestAgreement {
+	res := &highbay.EarlierRequestAgreement{
+		AgreedRevision: *v.AgreedRevision,
+	}
+
+	return res
+}
+
+// unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal builds a value
+// of type *highbay.EarlierProposal from a value of type
+// *EarlierProposalResponseBody.
+func unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(v *EarlierProposalResponseBody) *highbay.EarlierProposal {
+	res := &highbay.EarlierProposal{}
+
+	return res
+}
+
+// unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest
+// builds a value of type *highbay.RevisedEarlierRequest from a value of type
+// *RevisedEarlierRequestResponseBody.
+func unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(v *RevisedEarlierRequestResponseBody) *highbay.RevisedEarlierRequest {
+	res := &highbay.RevisedEarlierRequest{}
+
+	return res
+}
+
+// unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest
+// builds a value of type *highbay.UnavailableEarlierRequest from a value of
+// type *UnavailableEarlierRequestResponseBody.
+func unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(v *UnavailableEarlierRequestResponseBody) *highbay.UnavailableEarlierRequest {
+	res := &highbay.UnavailableEarlierRequest{}
 
 	return res
 }

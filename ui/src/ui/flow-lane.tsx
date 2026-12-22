@@ -1,5 +1,5 @@
 // FlowStepLane renders a horizontal flow step lane with actor, Start/Outcome,
-// owning service contract badges, assumption markers, open decision links, and optional inline correction.
+// owning service contract badges, assumption markers, open decision links, and an optional request icon.
 import React, { useMemo } from "react";
 import { designPath } from "../domain/design-path";
 import type { WorkspaceAddress } from "../domain/journey";
@@ -164,7 +164,7 @@ export function FlowStepLane({
               disabled={correction.disabled}
               onClick={correction.onClick}
             >
-              <Icon name="edit" />
+              <Icon name="request" />
             </Button>
           </div>
         )}

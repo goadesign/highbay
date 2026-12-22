@@ -38,7 +38,7 @@ export function BriefCorrectionReceipt({ correction, currentWording, canEdit, on
   correction: BriefCorrection;
   currentWording?: string;
   canEdit: boolean;
-  onReplace: () => void;
+  onReplace: (opener: HTMLButtonElement) => void;
   onWithdraw: () => void;
 }) {
   const labelID = useId();
@@ -89,7 +89,9 @@ export function BriefCorrectionReceipt({ correction, currentWording, canEdit, on
       {open || long ? (
         <div className="workspace-actions">
           {open ? <>
-            <LinkButton variant="text" disabled={!canEdit} onClick={onReplace}>Replace correction</LinkButton>
+            <LinkButton variant="text" disabled={!canEdit} onClick={(event) => onReplace(event.currentTarget)}>
+              Replace correction
+            </LinkButton>
             <LinkButton variant="text" disabled={!canEdit} onClick={onWithdraw}>Withdraw correction</LinkButton>
           </> : null}
           {long ? <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setReading(true)}>Read full wording</LinkButton> : null}

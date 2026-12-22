@@ -23089,6 +23089,15 @@ paths:
                     description: Exact saved revision on change_id. Omit to open the latest revision.
                     example: Labore nesciunt dolor incidunt autem provident.
                   example: Labore nesciunt dolor incidunt autem provident.
+                - name: earlier_request_states
+                  in: query
+                  description: Return the state of every earlier request in based_on. Omit to receive based_on without states.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Return the state of every earlier request in based_on. Omit to receive based_on without states.
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -23138,14 +23147,26 @@ paths:
                                       title: "8"
                                 base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                                 based_on:
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                    - change_id: q
-                                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
+                                    - change_id: psv
+                                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                                      state:
+                                        agreed_revision: 28v
+                                        kind: agreed
                                 baseline_layout_dirty: true
                                 change_id: Est saepe nulla vitae sit.
                                 changes:
@@ -46741,6 +46762,80 @@ components:
             required:
                 - previous
                 - current
+        EarlierRequest:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Identifier of the Change Card.
+                    example: psv
+                    minLength: 1
+                    maxLength: 128
+                request_revision:
+                    type: string
+                    description: Identifier of the exact saved revision.
+                    example: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                    pattern: ^[0-9a-f]{64}$
+                state:
+                    type: object
+                    description: What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.
+                    example:
+                        agreed_revision: 28v
+                        kind: agreed
+                    anyOf:
+                        - type: object
+                          properties:
+                            agreed_revision:
+                                type: string
+                                description: The request_revision of that agreement. It can differ from the recorded revision when the agreement was saved as a later revision. Open it to read what Agree relies on.
+                                example: q
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - agreed
+                          example:
+                            agreed_revision: q
+                          required:
+                            - agreed_revision
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - proposal
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - revised
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - unavailable
+                          example: {}
+                          required:
+                            - kind
+            description: An earlier request this design was made on, at the exact revision Highbay recorded with the design. Agreeing to the design needs each earlier request agreed with the commitments of that revision.
+            example:
+                change_id: psv
+                request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                state:
+                    agreed_revision: 28v
+                    kind: agreed
+            required:
+                - change_id
+                - request_revision
         EarlyAgreementReview:
             type: object
             properties:
@@ -64024,17 +64119,29 @@ components:
                 based_on:
                     type: array
                     items:
-                        $ref: '#/components/schemas/ChangeRevision'
+                        $ref: '#/components/schemas/EarlierRequest'
                     description: Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.
                     example:
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        - change_id: q
-                          request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
+                        - change_id: psv
+                          request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                          state:
+                            agreed_revision: 28v
+                            kind: agreed
                 baseline_layout_dirty:
                     type: boolean
                     description: True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.
@@ -67392,14 +67499,26 @@ components:
                       title: "8"
                 base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                 based_on:
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                    - change_id: q
-                      request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
+                    - change_id: psv
+                      request_revision: a2190e1f084713fd7622fda3c40a67f2cd086cdd1f35d286637ab954bed6e6a9
+                      state:
+                        agreed_revision: 28v
+                        kind: agreed
                 baseline_layout_dirty: true
                 change_id: Est saepe nulla vitae sit.
                 changes:

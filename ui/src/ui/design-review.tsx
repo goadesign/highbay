@@ -24,7 +24,15 @@ interface LedgerRowProps {
   request?: React.ReactNode;
 }
 
-// LedgerRow keeps an optional number or status mark, a correction pen, and an inline request box beneath the item.
+// RowRequestLegend names the request icon in words, once, above the first list
+// that offers it. Each icon button carries its own full name, so assistive
+// technology skips this visual key.
+export function RowRequestLegend() {
+  return <p className="row-request-legend" aria-hidden="true">Use <Icon name="request" /> to request a change.</p>;
+}
+
+// LedgerRow keeps an optional number or status mark, the request icon (or a
+// short label for a different choice), and an inline request box beneath the item.
 export function LedgerRow({ index, icon, tone, children, correction, request }: LedgerRowProps) {
   return (
     <li
@@ -46,7 +54,7 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
           disabled={correction.disabled}
           onClick={correction.onClick}
         >
-          {correction.text ?? <Icon name="edit" />}
+          {correction.text ?? <Icon name="request" />}
         </Button>
       )}
       {request === undefined ? null : <div className="row-request-slot">{request}</div>}

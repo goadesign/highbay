@@ -551,6 +551,12 @@ export interface EarlierPreservedReview {
   previous: RecordedPreservedBehavior;
 }
 
+export interface EarlierRequest {
+  change_id: string;
+  request_revision: string;
+  state?: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+}
+
 export interface EarlyAgreementReview {
   late_findings: SkepticFinding[];
   proposal_revision: string;
@@ -1710,7 +1716,7 @@ export interface StudioSnapshot {
   agreement?: StudioAgreementReadiness;
   areas: StudioArea[];
   base_commit?: string;
-  based_on: ChangeRevision[];
+  based_on: EarlierRequest[];
   baseline_layout_dirty: boolean;
   change_id?: string;
   changes: StudioChange[];
@@ -2600,6 +2606,7 @@ export type ConfigureModelRequest = ConfigureModelPayload;
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
+  "earlier_request_states"?: boolean;
 }
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
@@ -3182,6 +3189,9 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   if (request.request_revision !== undefined) {
     query.set("request_revision", String(request.request_revision));
+  }
+  if (request.earlier_request_states !== undefined) {
+    query.set("earlier_request_states", String(request.earlier_request_states));
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
@@ -7793,6 +7803,91 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "previous": {
         "$ref": "#/$defs/RecordedPreservedBehavior"
+      }
+    },
+    "additionalProperties": false
+  },
+  "EarlierRequest": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "agreed_revision",
+              "kind"
+            ],
+            "properties": {
+              "agreed_revision": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "agreed"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "proposal"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "revised"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -13592,7 +13687,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "based_on": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/ChangeRevision"
+          "$ref": "#/$defs/EarlierRequest"
         }
       },
       "baseline_layout_dirty": {

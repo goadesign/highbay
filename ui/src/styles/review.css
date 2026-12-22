@@ -69,28 +69,29 @@
   margin-block: -3px;
 }
 
+/* The request icon reads at 20 px inside a 40 px wide target. */
+.ui-ledger-row > .ui-button > .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* RowRequestLegend names the request icon in words, once per view. */
+.row-request-legend {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.row-request-legend .icon {
+  vertical-align: -3px;
+}
+
 .ui-ledger-row:not([data-indexed="true"])[data-has-request="true"] {
   flex-wrap: wrap;
 }
 
 .ui-ledger-row:not([data-indexed="true"]) > .row-request-slot {
   grid-column: 1 / -1;
-}
-
-@media (max-width: 480px) {
-  [data-view="brief"] .ui-ledger-row:not([data-indexed="true"]):has(> .ui-button) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  [data-view="brief"] .ui-ledger-row[data-indexed="true"]:has(> .ui-button) {
-    grid-template-columns: 22px minmax(0, 1fr);
-  }
-
-  [data-view="brief"] .ui-ledger-row > .ui-button {
-    grid-column: -2 / -1;
-    justify-self: start;
-  }
 }
 
 /* Unified Elevated Question Card (DDD .hb-q / .hb-opt / .hb-q-foot) */
