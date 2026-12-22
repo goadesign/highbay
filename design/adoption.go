@@ -325,6 +325,11 @@ var BriefChecksInProgress = Type("BriefChecksInProgress", func() {
 	Required("commit")
 })
 
+// ReadyToDraft is the ordinary next action for a brief in an established project.
+var ReadyToDraft = Type("ReadyToDraft", func() {
+	Description("The project is already ready for design work. The Architect can draft the first proposal for this brief.")
+})
+
 // BriefNextActionOutcome states who acts next for one brief and the exact step they take.
 var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 	Description("Who acts next on a saved brief and the exact step. The server derives both fields together. The Architect uses this result when starting a change, reading a brief or saving outcomes.")
@@ -336,6 +341,7 @@ var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
 		Attribute("restart_for_current_commit", RestartForCurrentCommit)
 		Attribute("choose_service", ChooseService)
 		Attribute("continue_design", ContinueDesign)
+		Attribute("ready_to_draft", ReadyToDraft)
 		Attribute("initialize_project", InitializeProject)
 		Attribute("workspace", BriefWorkspaceAction)
 		Attribute("record_outcomes", BriefChecksInProgress, "Read the submitted words and files and record the initial scope and outcomes while Highbay checks this commit.")

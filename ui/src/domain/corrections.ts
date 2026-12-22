@@ -1,21 +1,24 @@
 import { draftKey } from "../browser-storage";
-import type { DesignNoteReference } from "../types";
+import type { BriefCorrectionSubject } from "../types";
 import type { DesignNoteDraft } from "../workspace-route";
-import { addressFromURL, workspaceURL } from "./journey";
+import { addressFromURL } from "./journey";
 
 // CorrectionVersion is the saved design or direction the person is reading.
 export type CorrectionVersion = { kind: "proposal"; revision: string } | { kind: "discover"; revision: number };
 
 // CorrectionTarget identifies one row within the saved version.
-export type CorrectionTarget =
+export type DiscoverCorrectionTarget =
   | readonly ["scope"]
-  | readonly ["outcome", number]
+  | readonly ["outcome", number];
+
+export type CorrectionTarget =
+  | DiscoverCorrectionTarget
   | readonly ["flow", string]
   | readonly ["example" | "step", string, string]
   | readonly ["assumption", string, string, string];
 
-export interface CorrectionRow {
-  target: CorrectionTarget;
+export interface CorrectionRow<Target extends CorrectionTarget = CorrectionTarget> {
+  target: Target;
   subject: string;
 }
 
@@ -78,20 +81,8 @@ export function* earlierCorrectionKeys(matches: (key: string) => boolean): Itera
   }
 }
 
-// correctionReference quotes the subject the person saw and identifies its saved row.
-export function correctionReference(changeID: string, version: CorrectionVersion, target: CorrectionTarget, subject: string): DesignNoteReference {
-  const [kind, key, child] = target;
-  if (version.kind === "discover") {
-    const row = kind === "outcome" ? `outcome ${key}` : "system scope";
-    return { reference: `Discover v${version.revision}, ${row} (${changeID})`, quotation: subject };
-  }
-  if (kind === "scope" || kind === "outcome") return { reference: `Proposal revision ${version.revision}.`, quotation: "" };
-  const address = workspaceURL({ kind: "change", id: changeID, proposal: {
-    revision: version.revision, saved: true, walk: { kind: "flow", flowKey: key,
-      path: kind === "example" ? { kind: "example", key: child } : undefined },
-  } });
-  const reference = `Design in view: ${address}`;
-  if (kind === "step") return { reference: `${reference}\nStep key: ${child}`, quotation: subject };
-  if (kind === "assumption") return { reference: `${reference}\nAssumption on step: ${child}`, quotation: target[3] };
-  return { reference, quotation: subject };
+// briefCorrectionSubject identifies a selected Discover row for the generated correction operation.
+export function briefCorrectionSubject(target: DiscoverCorrectionTarget): BriefCorrectionSubject {
+  return target[0] === "scope" ? { target: { type: "scope", value: {} } }
+    : { target: { type: "outcome", value: { number: target[1] } } };
 }

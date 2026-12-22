@@ -1268,6 +1268,8 @@ all act for that owner.
 | [`check_legacy_cleanup`](#check_legacy_cleanup) |  |  | | | | | MCP tool and HTTP (`legacy_cleanup` worker) |
 | [`recover_brief_submission`](#recover_brief_submission) | ✓ |  | | | | | HTTP |
 | [`read_submitted_brief`](#read_submitted_brief) | ✓ |  | | | | | HTTP |
+| [`submit_brief_correction`](#submit_brief_correction) | ✓ |  | | | | | HTTP |
+| [`withdraw_brief_correction`](#withdraw_brief_correction) | ✓ |  | | | | | HTTP |
 | [`send_brief_to_architect`](#send_brief_to_architect) | ✓ |  | | | | | HTTP |
 | [`begin_change`](#begin_change) |  | ✓ | | | | | MCP tool and HTTP |
 | [`get_brief`](#get_brief) |  | ✓ | ✓ | | | | MCP tool and HTTP |
@@ -2035,8 +2037,28 @@ accepted brief for that owner.
 `GET /changes/briefs/{change_id}`, the browser user. Returns the saved brief,
 the Architect's first read time, any outcomes and private source notes it
 recorded, any `delivery` scope/state, and the server-computed `action` (`start`,
-`retry`, or `none`). This read does not mark the brief as opened. Returns
-`not_found` if the caller has no such brief.
+`retry`, or `none`). With `correction_details=true`, the response includes
+the saved corrections and their current dispositions. This read does not
+mark the brief as opened. Returns `not_found` if the caller has no such brief.
+
+#### `submit_brief_correction`
+
+`POST /changes/briefs/{change_id}/corrections`, the browser user. Send the
+`outcomes_revision` you reviewed, the `subject` (scope or one-based outcome
+number), the requested `text`, and a stable `idempotency_key`. Include
+`replaces` to close an earlier open correction and submit new words in the
+same save. Highbay returns the saved correction and its disposition. A retry
+of identical input returns that correction. A stale revision, an existing
+proposal, or reuse of the key with different input returns `conflict`.
+
+#### `withdraw_brief_correction`
+
+`DELETE /changes/briefs/{change_id}/corrections/{correction_id}`, the browser
+user. Send the displayed `outcomes_revision` as a query parameter. Highbay
+closes an open correction and returns its withdrawn disposition. The saved
+direction stays intact. A retry of a successful withdrawal returns the same
+disposition. If the request has already been applied, reopen the brief to
+submit a new correction or request a change on the proposal.
 
 #### `send_brief_to_architect`
 
@@ -2066,9 +2088,11 @@ Architect and Skeptic can read the person's original words and local attachment
 paths. During first-use repository setup, the Architect also receives `adoption`,
 `next_action` (who acts next for this request's setup and the exact step,
 including both commits when the saved commit is stale), and the request's
-`repository_scope`. The browser records delivery when the
-Architect first opens the brief once repository setup permits design work for
-that request. The Architect also receives any saved outcome report and a window
+`repository_scope`. When Highbay is running the checks for an explicitly
+started feature, the Architect can receive `record_outcomes` before drafting
+is available. `address_correction` names the saved correction to address.
+The browser records when the Architect first opens the brief at its current
+scope. The Architect also receives any saved outcome report and a window
 of `repository_documents` from the saved repository scope or the current
 commit. The window gives the first 40 Markdown paths within 4 KiB and reports
 how many remain, including counts by folder. The Skeptic
@@ -2078,11 +2102,15 @@ state. A missing or unowned brief returns `not_found`.
 #### `record_brief_outcomes`
 
 `PUT /changes/briefs/{change_id}/outcomes` or MCP tool `record_brief_outcomes`,
-the Architect. Save what the design should cover while the first proposal is
-being drafted. Send the full scope and outcomes and the last saved report's
-`previous_revision`. Use zero for the first report. An identical retry returns
-the current report. Changing a report with an older revision or after the first
-proposal returns `conflict`. The person's brief and files remain available.
+the Architect. Save what the first proposal should cover. Send the full scope
+and outcomes and the `previous_revision` from `get_brief`. Use zero for the
+first report. The revision covers the direction and its corrections. When
+`next_action` names a correction, edit the selected scope or outcome. To
+explain why the text already covers it or what the person needs to clarify,
+keep the saved direction and send `correction_explanation`. The result names
+the next step, including when Highbay is still running checks. An older
+revision or an existing proposal returns `conflict`. The person's brief and
+files remain available.
 The project's private report can include source reads. The evaluated design
 document carries the facts the proposal relies on. Use repository-relative
 paths or shared URLs in design-document links. `refresh_story` refuses links to
@@ -2412,7 +2440,7 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
-`analysis`. **Output:** `ChangeCard`.
+`outcomes_revision?`, `analysis`. **Output:** `ChangeCard`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
@@ -2439,6 +2467,12 @@ design, Stories, architecture, `go.mod` and made-from record—without rereading
 the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
+
+If the brief has accepted a correction, send the `outcomes_revision` used
+for the analysis. Highbay refuses a superseded revision or a correction that
+still needs a response. Reopen `get_brief` to read the current direction. If
+addressing the correction changes the design, edit the draft and refresh the
+Story before submitting the proposal.
 
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be

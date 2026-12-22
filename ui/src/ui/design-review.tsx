@@ -57,7 +57,7 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
 export interface RowRequestProps {
   words: string;
   help?: string;
-  intent?: "ask" | "request";
+  intent?: "ask" | "request" | "correction";
   saving: boolean;
   disabled: boolean;
   error: string | null;
@@ -197,7 +197,8 @@ export function RowRequest({
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
         <Button variant="secondary" type="submit" disabled={!canSend}>
-          {saving ? "Sending…" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
+          {intent === "correction" ? (saving ? "Saving…" : "Save correction") : saving ? "Sending…"
+            : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
         </Button>
         <Button variant="ghost" type="button" disabled={saving} onClick={onCancel}>
           Cancel

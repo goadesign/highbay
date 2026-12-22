@@ -323,15 +323,16 @@ authenticates with its role's credential file.
 
 An inline correction draft belongs to the displayed version of a request and
 the row the person selected. The browser saves it under that version and the
-row's identity. When the person sends the correction, the Architect receives
-the readable subject and its exact reference. The affected request keeps
-earlier drafts available to copy, including drafts for paths in a previous Walk
-and drafts saved before the browser recorded a row.
+row's identity. Earlier drafts remain available to copy, including drafts for
+paths in a previous Walk and drafts saved before the browser recorded a row.
 
 The control plane stores the person's brief and attachments before a Change
 Card exists. The Architect can save the intended outcomes and private source
-reads on that brief while drafting. The browser reads this report with the same
-brief ID. The evaluated proposal carries the authored boundary document in
+reads on that brief. A Discover correction and its disposition use the same
+brief record. A single revision covers the direction and its corrections, so
+the owner can check that revision under the lock that saves the first
+proposal. The team reads the saved correction to wake the Architect along the
+existing assignment route. The evaluated proposal carries the authored boundary document in
 `docs/design/boundary/report.md` when the draft includes one. Its scope and
 claims travel with the design revision. The private brief record owns local
 source locators and recorded read times.

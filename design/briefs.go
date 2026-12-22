@@ -276,7 +276,7 @@ func briefMethods() {
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("unprocessable", ErrorResult, "The owner selected migration before this feature can be read for design.")
-		Tool("get_brief", "Read the person's original words, local attachment paths, and the Architect's committed repository Markdown references for a change.")
+		Tool("get_brief", "Read the saved request, attachments, and current direction. Follow next_action when present, including any saved correction to address before drafting. Use the returned outcomes revision when reporting direction or proposing against a corrected brief.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)

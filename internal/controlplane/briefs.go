@@ -71,7 +71,11 @@ func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.Rea
 	if err != nil {
 		return nil, err
 	}
-	return c.submittedBriefResponse(ctx, brief), nil
+	result := c.submittedBriefResponse(ctx, brief)
+	if p.CorrectionDetails != nil && *p.CorrectionDetails {
+		result.Feedback = brief.feedback()
+	}
+	return result, nil
 }
 
 // SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
@@ -212,9 +216,15 @@ func (c *ControlPlane) readBriefForRole(
 			Path: filepath.Join(c.cards.dir, briefsDirectory, briefDirectoryName(brief.ChangeID), briefFileName(i)),
 		})
 	}
+	nextAction := briefSetupAction(adoption, scope)
+	if principal.Kind == CallerGuide {
+		if correction := brief.correctionNextAction(); correction != nil {
+			nextAction = correction
+		}
+	}
 	return &genhighbay.ArchitectBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
-		Adoption: adoption, NextAction: briefSetupAction(adoption, scope), RepositoryScope: scope,
+		Adoption: adoption, NextAction: nextAction, RepositoryScope: scope,
 	}, nil
 }
 
@@ -222,10 +232,18 @@ func (c *ControlPlane) readBriefForRole(
 // A revision mismatch or an existing proposal refuses a change to the saved plan.
 func (c *ControlPlane) RecordBriefOutcomes(
 	ctx context.Context, p *genhighbay.RecordBriefOutcomesPayload,
-) (*genhighbay.BriefOutcomes, error) {
+) (*genhighbay.RecordBriefOutcomesResult, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	var adoption *genhighbay.WorkspaceAdoption
+	if principal.ID == c.team.Owner {
+		var err error
+		adoption, err = c.readWorkspaceAdoption(ctx, false)
+		if err != nil {
+			return nil, err
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -239,32 +257,20 @@ func (c *ControlPlane) RecordBriefOutcomes(
 	if briefNeedsMigration(brief) {
 		return nil, migrationHoldsFeature()
 	}
-	var revision int64
-	if saved := brief.Outcomes; saved != nil {
-		if saved.Direction.SystemScope == p.Direction.SystemScope &&
-			slices.Equal(saved.Direction.Outcomes, p.Direction.Outcomes) &&
-			slices.EqualFunc(saved.Direction.SourceReads, p.Direction.SourceReads, func(a, b *genhighbay.BriefSourceRead) bool {
-				return reflect.DeepEqual(a, b)
-			}) {
-			return saved, nil
-		}
-		revision = saved.Revision
-	}
-	if p.PreviousRevision != revision {
-		return nil, genhighbay.MakeConflict(errors.New("the brief has newer outcomes; reopen it with get_brief"))
-	}
-	_, hasProposal, err := c.cards.load(p.ChangeID)
+	resolving := brief.hasOpenCorrection()
+	changed, err := c.recordBriefDirection(&brief, p)
 	if err != nil {
 		return nil, err
 	}
-	if hasProposal {
-		return nil, genhighbay.MakeConflict(errors.New("the brief already has a proposal; use revise_change"))
+	if changed {
+		if err := c.cards.replaceBriefManifest(brief); err != nil {
+			return nil, err
+		}
+		if resolving {
+			notifyAssignmentsChanged(c.cards.assignmentsChanged)
+		}
 	}
-	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: p.Direction}
-	if err := c.cards.replaceBriefManifest(brief); err != nil {
-		return nil, err
-	}
-	return brief.Outcomes, nil
+	return brief.recordedOutcomes(adoption), nil
 }
 
 // acceptBrowserBrief validates a replay against the immutable request under the store lock.
@@ -347,7 +353,7 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 // checkProposalBrief verifies the scope the Architect read before publishing
 // the proposal. The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposalBrief(
-	before briefRecord, madeFrom *madeFromSnapshot, authored map[string]string,
+	before briefRecord, madeFrom *madeFromSnapshot, authored map[string]string, outcomesRevision *int64,
 ) error {
 	current, found, err := c.cards.loadBrief(before.ChangeID)
 	if err != nil {
@@ -355,6 +361,9 @@ func (c *ControlPlane) checkProposalBrief(
 	}
 	if !found {
 		return genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if err := current.checkProposalOutcomes(outcomesRevision); err != nil {
+		return err
 	}
 	if (before.Delivery == nil) != (current.Delivery == nil) || before.Delivery != nil &&
 		!reflect.DeepEqual(before.Delivery.briefRepositoryScope, current.Delivery.briefRepositoryScope) {

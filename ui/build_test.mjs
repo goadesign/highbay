@@ -1638,8 +1638,25 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(afterMergedRepair, /View test results[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
   assert.equal((afterMergedRepair.match(/View starting test results/g) ?? []).length, 1);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
-  assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
+  assert.match(afterMergedRepair, /The first proposal waits while this correction is open\.[\s\S]*Show who requested it\.[\s\S]*Save correction/);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
+
+  const scope = { target: { type: "scope", value: {} } };
+  const outcome = { target: { type: "outcome", value: { number: 1 } } };
+  const savedFeedback = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...sentBrief, outcomes: direction, feedback: { corrections: [
+      { correction_id: "waiting", subject: outcome, original: "See the refund status.",
+        text: "Show who requested it.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: outcome } } },
+      { correction_id: "edited", subject: scope, original: "Check all payments.", text: "Limit it to refunds.",
+        outcomes_revision: 3, disposition: { type: "reworded", value: { wording: direction.direction.system_scope } } },
+      { correction_id: "question", subject: scope, original: "Check all payments.", text: "Refund card payments only.",
+        outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
+    ] } },
+  }));
+  assert.match(savedFeedback, /See the refund status[\s\S]*Show who requested it\.[\s\S]*Waiting for the Architect[\s\S]*Withdraw correction/);
+  assert.match(savedFeedback, /Check all payments\.[\s\S]*Limit it to refunds\.[\s\S]*Updated to/);
+  assert.match(savedFeedback, /Refund card payments only\.[\s\S]*Needs clarification\.[\s\S]*Should gift cards be included\?/);
 
   const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
     renderToStaticMarkup(React.createElement(BriefView, {
@@ -7755,6 +7772,46 @@ test("inspection questions preserve existing drafts and send the selected source
   });
 });
 
+test("Discover resumes the same saved correction submission without posting a chat note", async () => {
+  const storage = new Map();
+  let sequence = 0;
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
+    crypto: { randomUUID: () => "correction-" + ++sequence },
+  });
+  const sent = [];
+  let reloads = 0;
+  function controller() {
+    return createCompanionController({
+      draftScope: "original", canAct: () => true, render() {}, announceStatus() {},
+      agents: { openChannel() { assert.fail("a saved correction stays in Discover"); } },
+      async refresh() { reloads++; return true; },
+      async request(op, payload) {
+        assert.equal(op, "submit_brief_correction");
+        sent.push(JSON.parse(JSON.stringify(payload)));
+        return sent.length === 1 ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
+          : { ok: true, result: { correction_id: "saved" } };
+      },
+    });
+  }
+  const context = { kind: "correction", version: { kind: "discover", revision: 2 }, target: ["outcome", 3], replaces: "earlier" };
+  const first = controller();
+  first.openDesignNote("orders", "Anyone can read the report.", context);
+  first.draftDesignNote("Only its owner can read it.");
+  await first.sendDesignNote();
+  assert.equal(first.state.designNote.error, "Response interrupted.");
+  const reopened = controller();
+  reopened.openDesignNote("orders", "Anyone can read the report.", context);
+  assert.equal(reopened.state.designNote.words, "Only its owner can read it.");
+  await reopened.sendDesignNote();
+  assert.deepEqual(sent, Array(2).fill({
+    change_id: "orders", outcomes_revision: 2, subject: { target: { type: "outcome", value: { number: 3 } } },
+    text: "Only its owner can read it.", idempotency_key: "correction-1", replaces: "earlier",
+  }));
+  assert.equal(reopened.state.designNote, null);
+  assert.equal(storage.size, 0);
+  assert.equal(reloads, 1);
+});
+
 test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
   const storage = new Map();
   const team = { team: "team-original", channel: "#design" };
@@ -8380,7 +8437,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     snapshot: { ...snap, flows: duplicate },
     questionsToAnswer: new Set(),
     activeNote: { key: "one-draft", changeID: "chg-1", subject: "Checkout · Order checkout · flow-retry",
-      context: { kind: "correction", version: { kind: "proposal", revision: "rev-1" }, target: ["flow", "flow-retry"] },
+      context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-retry"] },
       words: "Show who was charged.", error: null },
   }));
   assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);

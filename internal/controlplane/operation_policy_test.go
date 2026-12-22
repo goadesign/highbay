@@ -215,6 +215,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"review_verification":        {CallerUser},
 		"submit_brief":               {CallerUser}, "recover_brief_submission": {CallerUser},
 		"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
+		"submit_brief_correction": {CallerUser}, "withdraw_brief_correction": {CallerUser},
 		"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
 		"get_brief":             {CallerGuide, CallerSkeptic},
 		"record_brief_outcomes": {CallerGuide},

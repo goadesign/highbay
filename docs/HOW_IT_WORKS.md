@@ -14,7 +14,8 @@ system should do and which verified result to merge.
 flowchart LR
     Request["You submit a request"] --> Saved["Highbay saves the request and files"]
     Saved --> Architect["The Architect opens the request"]
-    Architect --> Proposal["The Architect saves a proposal"]
+    Architect --> Outcomes["You can correct the scope and outcomes"]
+    Outcomes --> Proposal["The Architect saves a proposal"]
     Proposal --> Review["The Skeptic reviews the design"]
     Review --> Agreement["You agree to a version of the proposal"]
     Agreement --> Build["Builders and Tester work in parallel"]
@@ -50,6 +51,11 @@ it reports after opening it. **Project channel** shows the
 conversation with the agents. If the project channel or Architect is
 unavailable, the page offers **Send to Architect** on the same saved request. A
 reopened tab can recover a request whose save reply was lost.
+
+When the Architect records the scope and outcomes, use **Correct** beside the
+item you want to change. Discover shows your saved correction and its result.
+The first proposal waits while a correction still needs a response. You can
+replace or withdraw an open correction from the same request.
 
 ### Existing Go and Goa repositories
 
@@ -108,7 +114,9 @@ observed repository class, module path, commit, and any readiness findings:
   Highbay generates the list in a temporary copy. If the check fails, open
   the saved request and select **Retry boundary check** to try the same commit
   again. If you changed the design, commit the fix and start on the new commit.
-  Highbay contacts the Architect once the checks and any review are complete.
+  The Architect can read your request and report what the change should cover
+  while Highbay runs the checks. Drafting and proposing start after the checks
+  pass and you finish any required review.
 - When you start designing in a project that has no test module or configured
   evaluator, Highbay prepares `eval/` in the Architect's draft. Highbay
   resolves the test module's dependencies when it checks the design, and the

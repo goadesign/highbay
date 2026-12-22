@@ -85,6 +85,7 @@ var operationRoles = map[string][]CallerKind{
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
+	"submit_brief_correction": {CallerUser}, "withdraw_brief_correction": {CallerUser},
 	"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
 	"get_brief":             {CallerGuide, CallerSkeptic},
 	"record_brief_outcomes": {CallerGuide},
@@ -253,6 +254,8 @@ func applyOperationPolicy(
 	e.SubmitBrief = wrap("submit_brief", e.SubmitBrief)
 	e.RecoverBriefSubmission = wrap("recover_brief_submission", e.RecoverBriefSubmission)
 	e.ReadSubmittedBrief = wrap("read_submitted_brief", e.ReadSubmittedBrief)
+	e.SubmitBriefCorrection = wrap("submit_brief_correction", e.SubmitBriefCorrection)
+	e.WithdrawBriefCorrection = wrap("withdraw_brief_correction", e.WithdrawBriefCorrection)
 	e.SendBriefToArchitect = wrap("send_brief_to_architect", e.SendBriefToArchitect)
 	e.BeginChange = wrap("begin_change", e.BeginChange)
 	e.BeginMigrationChange = wrap("begin_migration_change", e.BeginMigrationChange)

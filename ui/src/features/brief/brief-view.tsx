@@ -18,12 +18,13 @@ import {
 import { agentIsRunning } from "../../domain/launch-choices";
 import { canStartRoleSession, formatShortDateTime } from "../../domain/roles";
 import type {
-  BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
+  BriefCorrection, BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "../../types";
 import type { DesignNoteDraft } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
-import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
+import { BriefCorrectionReceipt } from "./brief-feedback";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -52,7 +53,8 @@ interface BriefViewProps {
   onSend: () => void;
   onStartSaved?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
-  onCorrect: (row: CorrectionRow, revision: number) => void;
+  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
+  onWithdrawCorrection: (correctionID: string, revision: number) => Promise<string | null>;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
@@ -89,6 +91,7 @@ export function BriefView({
   onStartSaved,
   onOpenModels,
   onCorrect,
+  onWithdrawCorrection,
   onDraftNote,
   onCancelNote,
   onSendNote,
@@ -99,6 +102,26 @@ export function BriefView({
   const version: CorrectionVersion | undefined = revision === undefined ? undefined : { kind: "discover", revision };
   const read = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
+  const [replacing, setReplacing] = useState<BriefCorrection>();
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
+  const canCorrect = !hasDesign && !disabled && !sendingNote && !withdrawing;
+  const pendingByRow = new Map<number, BriefCorrection[]>();
+  const earlierFeedback: BriefCorrection[] = [];
+  for (const correction of brief.feedback?.corrections ?? []) {
+    const disposition = correction.disposition;
+    if (disposition.type === "pending" && direction !== undefined) {
+      const target = disposition.value.subject.target;
+      const row = target.type === "scope" ? 0 : target.value.number;
+      if (row <= direction.outcomes.length) {
+        const receipts = pendingByRow.get(row);
+        if (receipts === undefined) pendingByRow.set(row, [correction]);
+        else receipts.push(correction);
+        continue;
+      }
+    }
+    earlierFeedback.push(correction);
+  }
   const requestLeads = direction === undefined && !hasDesign;
   const blockedByTests = !hasDesign && adoption?.next_action === "fix_tests";
   const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption);
@@ -237,30 +260,52 @@ export function BriefView({
         ? direction !== undefined ? "What the design covers" : "Your request"
         : direction !== undefined ? "What the proposal will cover" : "Your request");
 
-  function rowNoteFor(target: CorrectionTarget): DesignNoteDraft | null {
+  function rowNoteFor(target: DiscoverCorrectionTarget): DesignNoteDraft | null {
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
   }
 
-  function toggleCorrection(row: CorrectionRow) {
-    if (rowNoteFor(row.target) !== null) onCancelNote();
-    else if (revision !== undefined) onCorrect(row, revision);
+  function toggleCorrection(row: CorrectionRow<DiscoverCorrectionTarget>) {
+    if (replacing === undefined && rowNoteFor(row.target) !== null) onCancelNote();
+    else if (revision !== undefined) {
+      onCorrect(row, revision, replacing);
+      setReplacing(undefined);
+    }
   }
 
-  function renderCorrectionBox(target: CorrectionTarget): React.ReactNode | undefined {
+  function renderCorrectionBox(target: DiscoverCorrectionTarget): React.ReactNode | undefined {
     const current = rowNoteFor(target);
     if (current === null) return undefined;
     return (
       <RowRequest
         words={current.words}
-        help={waitingOnAdoption ? "Posts to Project channel." : undefined}
+        help="The first proposal waits while this correction is open."
+        intent="correction"
         saving={sendingNote}
-        disabled={disabled}
+        disabled={hasDesign || disabled}
         error={current.error}
         onWords={onDraftNote}
         onCancel={onCancelNote}
         onSend={onSendNote}
       />
     );
+  }
+
+  function renderCorrection(correction: BriefCorrection) {
+    return <BriefCorrectionReceipt key={correction.correction_id} correction={correction} canEdit={canCorrect}
+      onReplace={() => setReplacing(correction)} onWithdraw={() => void withdraw(correction.correction_id)} />;
+  }
+
+  async function withdraw(correctionID: string) {
+    if (!canCorrect || revision === undefined) return;
+    setWithdrawing(true);
+    setWithdrawalError(null);
+    try {
+      const error = await onWithdrawCorrection(correctionID, revision);
+      setWithdrawalError(error);
+      if (error === null) setReplacing((current) => current?.correction_id === correctionID ? undefined : current);
+    } finally {
+      setWithdrawing(false);
+    }
   }
 
   return (
@@ -342,43 +387,62 @@ export function BriefView({
             </WorkspaceLink>
           </div>
         ) : null}
-        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={version} />
+        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={hasDesign ? undefined : version} />
+        {activeNote?.context.kind === "correction" && activeNote.changeID === brief.change_id &&
+          activeNote.context.version.revision !== revision && activeNote.error !== null ? (
+            <p className="workspace-error" role="alert">{activeNote.error}</p>
+          ) : null}
         {direction !== undefined ? (
           <>
             {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}
-            <p className="stage-subtitle">
-              Correct anything that misses what you meant.
-            </p>
+            {hasDesign ? null : <p className="stage-subtitle">Correct anything that misses what you meant.</p>}
+            {replacing === undefined || hasDesign ? null : (
+              <div className="workspace-actions">
+                <span role="status">Choose a scope or outcome for the replacement correction.</span>
+                <LinkButton variant="text" onClick={() => setReplacing(undefined)}>Cancel replacement</LinkButton>
+              </div>
+            )}
+            {withdrawalError === null ? null : <p className="workspace-error" role="alert">{withdrawalError}</p>}
             <Ledger label="System scope and outcomes">
               <LedgerRow
-                correction={{
+                correction={hasDesign ? undefined : {
                   label: "Correct system scope",
                   expanded: rowNoteFor(["scope"]) !== null,
-                  disabled,
+                  disabled: !canCorrect,
                   onClick: () => toggleCorrection({ target: ["scope"], subject: direction.system_scope }),
                 }}
                 request={renderCorrectionBox(["scope"])}
               >
                 <strong>{direction.system_scope}</strong>
+                {pendingByRow.get(0)?.map(renderCorrection)}
               </LedgerRow>
               {direction.outcomes.map((outcome, index) => (
                 <LedgerRow
                   key={index}
                   index={index + 1}
-                  correction={{
+                  correction={hasDesign ? undefined : {
                     label: `Correct outcome ${index + 1}: ${outcome}`,
                     expanded: rowNoteFor(["outcome", index + 1]) !== null,
-                    disabled,
+                    disabled: !canCorrect,
                     onClick: () => toggleCorrection({ target: ["outcome", index + 1], subject: outcome }),
                   }}
                   request={renderCorrectionBox(["outcome", index + 1])}
                 >
                   {outcome}
+                  {pendingByRow.get(index + 1)?.map(renderCorrection)}
                 </LedgerRow>
               ))}
             </Ledger>
           </>
         ) : null}
+        {earlierFeedback.length === 0 ? null : (
+          <section aria-label="Corrections to this request">
+            <h2>Corrections</h2>
+            <Ledger label="Saved corrections">
+              {earlierFeedback.map((correction) => <LedgerRow key={correction.correction_id}>{renderCorrection(correction)}</LedgerRow>)}
+            </Ledger>
+          </section>
+        )}
         <BriefSources sources={direction?.source_reads} />
         {!showEarlierRepair && repairLeads && settledRepair?.state === "merged" ? originalRepairEvidence : null}
         {showEarlierRepair ? (

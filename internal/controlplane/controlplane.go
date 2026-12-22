@@ -1001,6 +1001,9 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if err := c.requireProposalAdoption(ctx, brief); err != nil {
 		return nil, err
 	}
+	if err := brief.checkProposalOutcomes(p.OutcomesRevision); err != nil {
+		return nil, err
+	}
 	var snapshot refreshedSnapshot
 	if p.StoryRefreshOpID != nil {
 		var err error
@@ -1086,7 +1089,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		span.SetAttributes(attribute.String("highbay.public_summary", "This brief already has a Change Card. Read it with get_change and update it with revise_change."))
 		return nil, genhighbay.MakeConflict(fmt.Errorf("change_id %q already exists", p.ChangeID))
 	}
-	if err := c.checkProposalBrief(brief, snapshot.madeFrom, authored); err != nil {
+	if err := c.checkProposalBrief(brief, snapshot.madeFrom, authored, p.OutcomesRevision); err != nil {
 		unlockLocks()
 		return nil, err
 	}

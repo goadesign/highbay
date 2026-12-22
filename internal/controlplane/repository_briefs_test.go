@@ -512,10 +512,10 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	cp.mu.Lock()
-	assert.ErrorContains(t, cp.checkProposalBrief(before, nil, nil), "repository scope")
+	assert.ErrorContains(t, cp.checkProposalBrief(before, nil, nil, nil), "repository scope")
 	assert.ErrorContains(t, cp.checkProposalBrief(after, &madeFromSnapshot{
 		ProjectCommit: string(newCommit),
-	}, nil), "older repository commit")
+	}, nil, nil), "older repository commit")
 	cp.mu.Unlock()
 
 	restarted, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{

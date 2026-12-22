@@ -115,6 +115,11 @@
   white-space: pre-wrap;
 }
 
+.brief-correction-receipt p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .brief-original .brief-files {
   padding: 10px 0 0;
 }

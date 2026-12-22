@@ -31,7 +31,9 @@ type (
 		SubmittedAt     time.Time                 `json:"submitted_at"`
 		ArchitectReadAt *time.Time                `json:"architect_read_at,omitempty"`
 		Outcomes        *genhighbay.BriefOutcomes `json:"outcomes,omitempty"`
-		Delivery        *briefDelivery            `json:"delivery,omitempty"`
+		// Corrections retains accepted feedback and its disposition in submission order.
+		Corrections []briefCorrection `json:"corrections,omitempty"`
+		Delivery    *briefDelivery    `json:"delivery,omitempty"`
 		// OriginalSubmission keeps browser replay stable after the owner explicitly
 		// starts a saved request or replaces an earlier scope.
 		OriginalSubmission *briefSubmissionScope `json:"original_submission,omitempty"`
@@ -150,6 +152,9 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 		if err := genhighbay.ValidateBriefOutcomesValue(brief.Outcomes); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief outcomes: %w", err)
 		}
+	}
+	if err := brief.validateBriefCorrections(); err != nil {
+		return briefRecord{}, false, fmt.Errorf("decode brief corrections: %w", err)
 	}
 	if delivery := brief.Delivery; delivery != nil {
 		if err := genhighbay.ValidateBriefDeliveryValue(delivery.result()); err != nil {
