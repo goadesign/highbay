@@ -29,7 +29,7 @@ func (c *ControlPlane) SubmitBrief(ctx context.Context, p *genhighbay.SubmitBrie
 	}
 	key := strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(principal.ID, "browser", key, 0)
-	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p, nil, nil)
+	brief, created, err := c.acceptBrowserBrief(ctx, principal.ID, changeID, key, p, nil, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -273,10 +273,13 @@ func (c *ControlPlane) RecordBriefOutcomes(
 	return brief.recordedOutcomes(adoption), nil
 }
 
-// acceptBrowserBrief validates a replay against the immutable request under the store lock.
+// acceptBrowserBrief validates a replay against the immutable request under the
+// store lock. A repository request passes admit, which refuses it before
+// anything is saved, and claim, which starts its first check after the save in
+// the same lock hold and cannot fail the saved request.
 func (c *ControlPlane) acceptBrowserBrief(
 	ctx context.Context, owner, changeID, key string, p *genhighbay.SubmitBriefPayload,
-	delivery *briefDelivery, admit func() error,
+	delivery *briefDelivery, admit func() error, claim func(),
 ) (briefRecord, bool, error) {
 	attachments := briefAttachmentInfo(p.Attachments)
 	choices := make(map[string]*genhighbay.RoleAgentModel, 2)
@@ -294,9 +297,8 @@ func (c *ControlPlane) acceptBrowserBrief(
 		return briefRecord{}, false, err
 	}
 	if found {
-		if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != p.Brief ||
-			!slices.Equal(brief.Attachments, attachments) || !sameSubmissionScope(brief, delivery) {
-			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
+		if err := matchBrowserSubmission(brief, owner, key, p.Brief, attachments, delivery); err != nil {
+			return briefRecord{}, false, err
 		}
 		return brief, false, nil
 	}
@@ -323,7 +325,23 @@ func (c *ControlPlane) acceptBrowserBrief(
 	if err := c.acceptDesignCheckRetry(delivery); err != nil {
 		return briefRecord{}, false, err
 	}
+	if claim != nil {
+		claim()
+	}
 	return brief, true, nil
+}
+
+// matchBrowserSubmission accepts a repeated submission of the saved request
+// and refuses one whose key already saved a different owner, words, files or
+// repository scope.
+func matchBrowserSubmission(
+	brief briefRecord, owner, key, words string, attachments []briefAttachment, delivery *briefDelivery,
+) error {
+	if brief.Owner != owner || brief.SubmissionKey != key || brief.Brief != words ||
+		!slices.Equal(brief.Attachments, attachments) || !sameSubmissionScope(brief, delivery) {
+		return genhighbay.MakeConflict(errors.New("this submission key already saved different input"))
+	}
+	return nil
 }
 
 // readOwnedBrief admits reads only for the authenticated project owner.
@@ -466,9 +484,22 @@ func (c *ControlPlane) notifyArchitect(
 	return nil
 }
 
-// submittedBriefResponse keeps the accepted request readable even if current
-// workspace readiness cannot be observed. A proposal closes the brief's actions.
+// submittedBriefResponse answers with the action the workspace allows now,
+// reading the checkout for it: a replayed submission, a saved request's
+// start, or a later read of the request can come long after it was accepted.
 func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRecord) *genhighbay.SubmittedBrief {
+	return c.briefResponse(ctx, brief, func() (*genhighbay.WorkspaceAdoption, error) {
+		return c.readWorkspaceAdoption(ctx, false)
+	})
+}
+
+// briefResponse keeps the accepted request readable even if workspace
+// readiness cannot be observed. readiness yields the readiness its action
+// reflects, and runs only when that action depends on it. A proposal closes
+// the brief's actions.
+func (c *ControlPlane) briefResponse(
+	ctx context.Context, brief briefRecord, readiness func() (*genhighbay.WorkspaceAdoption, error),
+) *genhighbay.SubmittedBrief {
 	action := genhighbay.BriefAction("none")
 	c.mu.RLock()
 	_, proposed, err := c.cards.load(brief.ChangeID)
@@ -482,7 +513,7 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
 		}
 		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
-			adoption, err = c.readWorkspaceAdoption(ctx, false)
+			adoption, err = readiness()
 		}
 		if err == nil {
 			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, migration)
