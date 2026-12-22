@@ -6,7 +6,10 @@
 
 .ui-dock {
   position: relative;
-  flex: none;
+  /* The stage above shrinks first. In a window too short for the stage's
+     padding and the panel's height, the panel takes the height left rather
+     than running below the window. */
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
@@ -358,6 +361,12 @@
     max-block-size: 72dvh;
   }
 
+  /* Project channel opens as tall as Activity's sheet, so a phone shows the
+     conversation above its composer, not two lines of it. A height the
+     person chose by dragging still wins. Whole pixels match the opening
+     height the panel records, so switching tabs never moves it. */
+  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
+
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
     block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
     border-start-start-radius: var(--r-lg);
@@ -387,7 +396,9 @@
   .ui-dock-extra > .ui-link-button { padding-inline: var(--s1); }
 }
 
+/* The tabs keep their labels' width; a count after them takes the rest and
+   ends in an ellipsis rather than running under a tab. */
 @media (max-width: 360px) {
-  .ui-dock-tab-list { flex: 1; flex-wrap: nowrap; gap: 0; justify-content: space-between; }
+  .ui-dock-tab-list { flex-wrap: nowrap; gap: 0; }
   .ui-dock-tab { padding-inline: 2px; font-size: 12px; }
 }

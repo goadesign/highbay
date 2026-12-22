@@ -2001,7 +2001,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .ui-dock {
     position: relative;
-    flex: none;
+    flex: 0 1 auto;
     display: flex;
     flex-direction: column;
     block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-default-height)));
@@ -2308,6 +2308,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-dock[data-state=open] {
       max-block-size: 72dvh;
     }
+    .ui-dock[data-tab=channel] {
+      --dock-default-height: round(down, 72dvh, 1px);
+    }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
       block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
       border-start-start-radius: var(--r-lg);
@@ -2348,10 +2351,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 360px) {
     .ui-dock-tab-list {
-      flex: 1;
       flex-wrap: nowrap;
       gap: 0;
-      justify-content: space-between;
     }
     .ui-dock-tab {
       padding-inline: 2px;
@@ -3630,12 +3631,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .workspace-activity-panel[data-quiet] {
     inline-size: max-content;
   }
-  #highbay-workspace-view:has(> .workspace-activity-panel) {
+  body:has(#highbay-workspace-view > .workspace-activity-panel) {
     --workspace-activity-h: 58px;
+    scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
   }
   #highbay-workspace-view > main {
     margin-block-end: var(--workspace-activity-h);
-    scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
   }
   #highbay-workspace-view [data-proposal-arrival] {
     scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
@@ -4188,8 +4189,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   @media (max-width: 600px) {
-    #highbay-workspace-view:has(> .workspace-activity-panel) {
+    body:has(#highbay-workspace-view > .workspace-activity-panel) {
       --workspace-activity-h: 64px;
+      scroll-padding-block-end: var(--workspace-activity-h);
     }
     .workspace-activity-panel,
     .workspace-activity-panel[data-quiet] {
@@ -4222,7 +4224,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     #highbay-workspace-view > main {
       margin-block-end: 0;
-      scroll-padding-block-end: var(--workspace-activity-h);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -10738,7 +10739,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13px;
   }
   .workspace-transcript-stage {
-    position: relative;
     flex: 1;
     min-block-size: 0;
     display: flex;
@@ -10842,26 +10842,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   .channel-jump {
-    position: absolute;
-    inset-block-end: var(--s3);
-    inset-inline-start: 50%;
-    transform: translate(-50%);
-    z-index: 10;
-    pointer-events: none;
+    flex: none;
+    display: flex;
+    justify-content: center;
+    padding-block-start: var(--s1);
     transition: translate var(--dur-short) var(--ease-decel), opacity var(--dur-short) var(--ease-standard);
   }
-  .channel-jump[data-state=closing] {
-    opacity: 0;
-    translate: 0 var(--motion-y-sm);
-  }
   @starting-style {
-    .channel-jump[data-state=open] {
+    .channel-jump {
       opacity: 0;
       translate: 0 var(--motion-y-sm);
     }
-  }
-  .channel-jump[data-state=closing] .ui-button {
-    pointer-events: none;
   }
   .workspace-channel-compose {
     flex: none;
@@ -121933,7 +121924,7 @@ reveal("channel");
 }
 function openActivity(trigger) {
 let previousFocus = trigger?.ownerDocument.activeElement ?? null;
-state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), window.requestAnimationFrame(() => {
+state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), !(previousFocus !== trigger && previousFocus !== trigger.ownerDocument.body) && window.requestAnimationFrame(() => {
 state.open && state.tab === "activity" && stillOwnsFocus(previousFocus) && document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
 }));
 }
@@ -127311,8 +127302,8 @@ existing_draft: "Your draft is already open. Finish it here, or change its recip
 other_tab: "A draft is saved in another tab. You can finish it there.",
 sending: "Your message is still sending. Wait for it to finish before starting a new draft here."
 };
-function isPaneScrolledUp(pane) {
-return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= 24;
+function isPaneScrolledUp(pane, jumpBar) {
+return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= Math.max(24, jumpBar?.offsetHeight ?? 0);
 }
 function hasLayoutMetrics(pane) {
 return pane.scrollHeight > 0 || pane.clientHeight > 0;
@@ -127362,7 +127353,7 @@ onSend
 }) {
 let active = (0, import_react52.useContext)(DockTabActive), mentionListID = (0, import_react52.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react52.useState)(readingPosition.firstVisibleID), [following, setFollowing] = (0, import_react52.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react52.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react52.useState)(null), [caret, setCaret] = (0, import_react52.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react52.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react52.useState)(), [highlightedID, setHighlightedID] = (0, import_react52.useState)(null), picker = (0, import_react52.useRef)(null), composer = (0, import_react52.useRef)(null), moveDraftButton = (0, import_react52.useRef)(null), mentionList = (0, import_react52.useRef)(null), focusedSeq = (0, import_react52.useRef)(0), focusedMsgSeq = (0, import_react52.useRef)(0), sendSeq = (0, import_react52.useRef)(0), followSeqRef = (0, import_react52.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react52.useRef)(null), remembered = (0, import_react52.useRef)(readingPosition), earlierHeight = (0, import_react52.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, shown2 = allMessages.slice(start), shownRef = (0, import_react52.useRef)(shown2), parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+), [fileError, setFileError] = (0, import_react52.useState)(null), [caret, setCaret] = (0, import_react52.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react52.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react52.useState)(), [highlightedID, setHighlightedID] = (0, import_react52.useState)(null), picker = (0, import_react52.useRef)(null), composer = (0, import_react52.useRef)(null), moveDraftButton = (0, import_react52.useRef)(null), mentionList = (0, import_react52.useRef)(null), focusedSeq = (0, import_react52.useRef)(0), focusedMsgSeq = (0, import_react52.useRef)(0), sendSeq = (0, import_react52.useRef)(0), followSeqRef = (0, import_react52.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react52.useRef)(null), jumpBar = (0, import_react52.useRef)(null), remembered = (0, import_react52.useRef)(readingPosition), earlierHeight = (0, import_react52.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, shown2 = allMessages.slice(start), shownRef = (0, import_react52.useRef)(shown2), parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react52.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
 }, [focusSeq, active]), (0, import_react52.useEffect)(() => {
@@ -127391,7 +127382,7 @@ let el2 = document.getElementById("channel-message-" + focusMessageID), containe
 if (el2 !== null && container !== null) {
 let paneRect = container.getBoundingClientRect(), itemRect = el2.getBoundingClientRect(), delta = itemRect.top - paneRect.top - Math.max(0, (container.clientHeight - itemRect.height) / 2);
 container.scrollTop = Math.max(0, container.scrollTop + delta);
-let offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container) : !1;
+let offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container, jumpBar.current) : !1;
 setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.following = !offscreen, remembered.current.hasOffscreenLatest = offscreen, remembered.current.scrollTop = container.scrollTop, el2.focus({ preventScroll: !0 });
 }
 };
@@ -127423,7 +127414,7 @@ let deliveryPhase = deliveryTracker?.phase, messageCount = allMessages.length;
 let pane = scroller.current;
 if (!active || pane === null) return;
 let nextOffscreen = hasOffscreenLatest;
-earlierHeight.current !== null ? (pane.scrollTop += pane.scrollHeight - earlierHeight.current, earlierHeight.current = null, hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), setHasOffscreenLatest(nextOffscreen))) : following && remembered.current.following ? (pane.scrollTop = pane.scrollHeight, onRead(shown2), hasOffscreenLatest && (nextOffscreen = !1, setHasOffscreenLatest(!1))) : hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), nextOffscreen !== hasOffscreenLatest && setHasOffscreenLatest(nextOffscreen)), shownRef.current = shown2, remembered.current = {
+earlierHeight.current !== null ? (pane.scrollTop += pane.scrollHeight - earlierHeight.current, earlierHeight.current = null, hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane, jumpBar.current), setHasOffscreenLatest(nextOffscreen))) : following && remembered.current.following ? (pane.scrollTop = pane.scrollHeight, onRead(shown2), hasOffscreenLatest && (nextOffscreen = !1, setHasOffscreenLatest(!1))) : hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane, jumpBar.current), nextOffscreen !== hasOffscreenLatest && setHasOffscreenLatest(nextOffscreen)), shownRef.current = shown2, remembered.current = {
 firstVisibleID,
 scrollTop: pane.scrollTop,
 following,
@@ -127443,7 +127434,7 @@ let observer = new ResizeObserver(() => {
 if (remembered.current.following)
 pane.scrollTop = pane.scrollHeight, remembered.current.scrollTop = pane.scrollTop, remembered.current.hasOffscreenLatest = !1;
 else if (hasLayoutMetrics(pane)) {
-let offscreen = isPaneScrolledUp(pane);
+let offscreen = isPaneScrolledUp(pane, jumpBar.current);
 remembered.current.hasOffscreenLatest = offscreen, setHasOffscreenLatest(offscreen);
 }
 });
@@ -127545,12 +127536,12 @@ window.requestAnimationFrame(() => {
 if (sendSeq.current !== startedSendSeq || document.activeElement !== previousFocus) return;
 let el2 = document.getElementById("channel-message-" + target.id), container = scroller.current;
 if (el2 !== null && (el2.scrollIntoView({ block: "center" }), el2.focus({ preventScroll: !0 })), container !== null && hasLayoutMetrics(container)) {
-let offscreen = isPaneScrolledUp(container);
+let offscreen = isPaneScrolledUp(container, jumpBar.current);
 setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.following = !offscreen, remembered.current.hasOffscreenLatest = offscreen, remembered.current.scrollTop = container.scrollTop;
 }
 });
 }
-let showJumpToLatest = active && !following && (hasOffscreenLatest || unreadCount2 > 0), jumpButton = (0, import_react52.useRef)(null), jumpPresence = usePresence2(showJumpToLatest, jumpButton);
+let showJumpToLatest = active && !following && (hasOffscreenLatest || unreadCount2 > 0);
 return /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "workspace-channel", children: [
 readError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "channel-offline", role: "status", children: [
 readError,
@@ -127567,7 +127558,7 @@ tabIndex: 0,
 "aria-label": "Channel messages",
 onScroll: (event) => {
 if (!active) return;
-let pane = event.currentTarget, offscreen = isPaneScrolledUp(pane), atLatest = !offscreen;
+let pane = event.currentTarget, offscreen = isPaneScrolledUp(pane, jumpBar.current), atLatest = !offscreen;
 remembered.current.scrollTop = pane.scrollTop, remembered.current.following = atLatest, remembered.current.hasOffscreenLatest = offscreen, setFollowing(atLatest), setHasOffscreenLatest(offscreen), atLatest ? onRead(shown2) : firstVisibleID === null && setFirstVisibleID(allMessages[start]?.id ?? null);
 },
 children: [
@@ -127666,7 +127657,7 @@ entry.id
 ]
 }
 ),
-jumpPresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { ref: jumpButton, className: "channel-jump ui-scroll-jump", "data-state": jumpPresence.state, inert: !showJumpToLatest, children: /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(Button, { variant: "secondary", onClick: () => jumpToLatest(!0), children: [
+showJumpToLatest ? /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("div", { ref: jumpBar, className: "channel-jump ui-scroll-jump", children: /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(Button, { variant: "secondary", onClick: () => jumpToLatest(!0), children: [
 "Jump to latest",
 unreadCount2 === 0 ? "" : " \xB7 ".concat(unreadCount2, " new")
 ] }) }) : null

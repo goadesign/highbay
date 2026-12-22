@@ -8118,6 +8118,52 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
 
+test("the Agents box hands its focus to Activity's tab and leaves an editor's focus alone", async (t) => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM(`<textarea name="brief"></textarea><button id="highbay-agents-toggle">Agents</button>
+    <div id="highbay-agents"><button role="tab" aria-selected="true">Activity</button></div>`, { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = [];
+  window.requestAnimationFrame = (callback) => frames.push(callback);
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    requestAnimationFrame: window.requestAnimationFrame,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
+    const box = document.getElementById("highbay-agents-toggle");
+    const editor = document.querySelector("textarea");
+    const tab = document.querySelector('[role="tab"]');
+    const cases = [
+      { name: "a click or key on the box's button moves focus into the panel", focused: box, expected: tab },
+      { name: "a click that left focus on the page moves it into the panel", focused: null, expected: tab },
+      { name: "an editor that kept focus keeps it", focused: editor, expected: editor },
+      { name: "a move to an editor before the next frame keeps the editor", focused: box, movedTo: editor, expected: editor },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, () => {
+      document.activeElement?.blur();
+      scenario.focused?.focus();
+      const agents = createAgentsController({
+        draftScope: "box-focus", canAct: () => true, isSessionActive: () => true,
+        render: () => {}, refresh: async () => true, request: async () => ({ ok: true, result: {} }),
+      });
+      agents.openPanel(box);
+      assert.equal(agents.state.tab, "activity");
+      scenario.movedTo?.focus();
+      frames.splice(0).forEach((frame) => frame());
+      assert.equal(document.activeElement, scenario.expected);
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
@@ -14763,7 +14809,25 @@ test("Project channel and live workspace rows preserve reading and focus", async
       pane.dispatchEvent(new dom.window.Event("scroll"));
     });
     assert.ok(host.querySelector(".channel-jump button"),
-      "scrolling up with offscreen messages shows floating Jump to latest pill");
+      "scrolling up with offscreen messages shows Jump to latest under them");
+    // While it shows, the bar's row counts toward the end: it steps aside once
+    // what is left below fits the space it frees, so leaving moves no message.
+    Object.defineProperty(host.querySelector(".channel-jump"), "offsetHeight", { configurable: true, get: () => 44 });
+    React.act(() => {
+      pane.scrollTop = 960 - 360 - 50;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"), "Jump to latest stays while more than its row lies below");
+    React.act(() => {
+      pane.scrollTop = 960 - 360 - 30;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.equal(host.querySelector(".channel-jump"), null, "Jump to latest steps aside once what is below fits its row");
+    React.act(() => {
+      pane.scrollTop = 80;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"), "scrolling back up shows Jump to latest again");
 
     // Submitting reply re-anchors following=true, hides Jump to latest, and scrolls new message into view!
     const form = host.querySelector(".workspace-channel-compose");
@@ -14771,8 +14835,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
     });
     assert.equal(sends, 1, "submitting composer calls onSend");
-    assert.ok(host.querySelector(".channel-jump[data-state='closing'][inert]"),
-      "sending a reply immediately makes Jump to latest inert during its exit");
+    assert.equal(host.querySelector(".channel-jump"), null,
+      "sending a reply removes Jump to latest at once, so the messages fill its row before they scroll");
 
     currentMessages = [
       ...longMessages,
@@ -14813,7 +14877,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }));
     });
-    assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
+    assert.equal(host.querySelector(".channel-jump"), null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
@@ -15036,8 +15100,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
     /\.channel-compose-bar\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css),
     "channel composer grids constrain tracks with minmax(0, 1fr)");
-  assert.ok(/\.channel-jump\{[^}]*position:absolute[^}]*inset-block-end:[^}]*inset-inline-start:50%[^}]*transform:translateX?\(-50%\)/.test(css),
-    "Jump to latest floats at bottom-center of the transcript");
+  assert.ok(/\.ui-dock\{[^}]*flex:0 1 auto/.test(css),
+    "a window too short for the stage and the panel's height fits the panel to what is left");
+  assert.ok(/\.channel-jump\{[^}]*flex:none/.test(css) && !/\.channel-jump\{[^}]*position:absolute/.test(css),
+    "Jump to latest is a row under the messages, never a layer over them");
+  assert.equal(css.match(/body:has\(#highbay-workspace-view>\.workspace-activity-panel\)\{[^}]*scroll-padding-block-end:/g)?.length, 2,
+    "body, which scrolls while the Agents box shows, stops focused controls clear of the box at every width");
   assert.equal(/\.agent-you-callout/.test(css), false,
     "deleted .agent-you-callout must not linger in compiled views.html CSS");
   assert.ok(/\.arrival-toast::?before\{[^}]*inline-size:3px[^}]*background:var\(--accent\)/.test(css),

@@ -20,14 +20,18 @@
 
 .workspace-activity-panel[data-quiet] { inline-size: max-content; }
 
-#highbay-workspace-view:has(> .workspace-activity-panel) {
+/* While the box shows, the Agents panel is closed and the page scrolls in
+   body, so body holds the box's rest height: whatever scrolls into view there
+   (a focused control, an opened editor) stops clear of the box, and the
+   workspace inherits the height until the box measures its own. */
+body:has(#highbay-workspace-view > .workspace-activity-panel) {
   --workspace-activity-h: 58px;
+  scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
 }
 
 #highbay-workspace-view > main {
-  /* Keep the last stage content and scroll targets clear of the panel. */
+  /* Keep the last stage content clear of the box. */
   margin-block-end: var(--workspace-activity-h);
-  scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
 }
 
 #highbay-workspace-view [data-proposal-arrival] {
@@ -643,8 +647,9 @@
 }
 
 @media (max-width: 600px) {
-  #highbay-workspace-view:has(> .workspace-activity-panel) {
+  body:has(#highbay-workspace-view > .workspace-activity-panel) {
     --workspace-activity-h: 64px;
+    scroll-padding-block-end: var(--workspace-activity-h);
   }
 
   .workspace-activity-panel,
@@ -682,10 +687,7 @@
     white-space: nowrap;
   }
 
-  #highbay-workspace-view > main {
-    margin-block-end: 0;
-    scroll-padding-block-end: var(--workspace-activity-h);
-  }
+  #highbay-workspace-view > main { margin-block-end: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

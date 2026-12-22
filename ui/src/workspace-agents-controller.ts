@@ -523,7 +523,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  // The floating summary opens the same Activity tab as the Agents control.
+  // openActivity opens the Activity tab. Opened from the Agents box, whose
+  // button leaves with the box, it moves focus that was on that button, or
+  // that the click left on the page, to the selected tab. An editor that
+  // still holds focus keeps it.
   function openActivity(trigger?: HTMLElement) {
     const previousFocus = trigger?.ownerDocument.activeElement ?? null;
     state.terminal = null;
@@ -531,6 +534,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("activity", trigger);
     if (trigger === undefined) return;
     saveStoredValue(activityPreferenceKey, "open");
+    if (previousFocus !== trigger && previousFocus !== trigger.ownerDocument.body) return;
     window.requestAnimationFrame(() => {
       if (state.open && state.tab === "activity" && stillOwnsFocus(previousFocus)) {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });

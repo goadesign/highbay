@@ -2347,8 +2347,10 @@ async function runFirstBriefScenario(dt, input, facts) {
   await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
   await setViewport(tab, 1440, 520);
   // Opening Activity can also come from the workspace while an editor holds focus.
+  // The panel moves focus one frame after it opens, so the check waits two.
   await evaluate(tab, `document.querySelector('textarea[name=brief]').focus(),
-    document.getElementById('highbay-agents-toggle').click(), true`);
+    document.getElementById('highbay-agents-toggle').click(),
+    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
   const visibleEditor = await until(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     const stage = field?.closest('main');

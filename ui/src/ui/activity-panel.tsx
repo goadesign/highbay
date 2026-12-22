@@ -127,8 +127,9 @@ function keepFocusedActionVisible(
 // The box owns its height: it publishes the measured height as
 // --workspace-activity-h on the workspace root (updated on resize, removed
 // on unmount), the same way the Agents dock publishes --workspace-dock-h
-// (dock.tsx). Panes and stage scrolling read the published value; the
-// stylesheet's :has rule is only the pre-measurement fallback.
+// (dock.tsx). Panes and the stage's end margin read the published value; the
+// stylesheet's rest height on body is their pre-measurement fallback and
+// sets body's scroll padding, since body scrolls while the box shows.
 export function AgentsBox({
   row, beacon, onOpen, onNewMessages,
 }: {
