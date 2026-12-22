@@ -1,11 +1,13 @@
-// This file decides the Architect's next step on a saved brief while
-// Highbay's own repository checks run, and keeps the one notice Highbay
-// owes the Architect once those checks pass.
+// This file owns the Architect's notices for a saved repository request: the
+// first notice, sent while a check of the request's own checkout runs or once
+// its checks pass, and one follow-up only when the Architect was told to
+// wait. It also decides the Architect's next step while those checks run.
 package controlplane
 
 import (
 	"context"
 	"errors"
+	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"go.opentelemetry.io/otel"
@@ -21,12 +23,34 @@ type (
 	}
 )
 
-// architectHasRequest reports whether the Architect already holds this
-// request: it opened the request, or it reported outcomes for it directly.
-// Either one satisfies the first notice, so the owner is never offered a
-// retry for a request the Architect already answered.
-func (brief briefRecord) architectHasRequest() bool {
-	return brief.ArchitectReadAt != nil || brief.Outcomes != nil
+// confirmFirstNotice settles the first notice in the hold that saves any
+// Architect read or outcome report of the request, whatever step it returns:
+// the Architect has the request, and a wait it was told leaves its follow-up
+// owed (see noteArchitectStep). A notice not yet sent, still sending or failed
+// is then no longer owed, so neither the step after the checks nor the
+// owner's retry sends another, and a retry left on the request always means
+// the follow-up. A request the Architect reached before Highbay sent it keeps
+// its checks authorized as "checking". A migration keeps its own notice
+// order. It reports whether the record changed.
+func (brief *briefRecord) confirmFirstNotice() bool {
+	delivery := brief.Delivery
+	if delivery == nil || delivery.Migration != nil ||
+		!slices.Contains([]string{"queued", "sending", "retry"}, delivery.State) {
+		return false
+	}
+	if delivery.State == "queued" && delivery.Resume == "" {
+		delivery.Resume = "checking"
+	}
+	delivery.State = "sent"
+	return true
+}
+
+// firstNoticeUnconfirmed reports whether the owner's retry would send the
+// first notice: Highbay could not confirm it, and the Architect has not opened
+// the request at this scope. Older records can hold a retry the Architect
+// read before reads settled it.
+func (brief briefRecord) firstNoticeUnconfirmed() bool {
+	return brief.Delivery.State == "retry" && brief.ArchitectReadAt == nil
 }
 
 // briefChecksInProgress names the commit Highbay is still checking for a
@@ -78,12 +102,11 @@ func (brief briefRecord) architectNextAction(
 
 // noteArchitectStep keeps the saved follow-up in step with the step the
 // Architect was just given, in the same card-lock hold that returns it.
-// Continuing design settles the follow-up. A wait for Highbay's checks, or for
-// an owner step that ends in a check (fixing tests, reviewing service imports,
-// retrying a check), leaves one notice owed for when the checks next pass.
-// Choosing a service or restarting on a newer commit replaces the delivery
-// itself, and corrections and project initialization have their own owners,
-// so those leave it unchanged. It reports whether the record changed.
+// Continuing design settles the follow-up. A wait for Highbay's checks or for
+// the owner leaves one notice owed for when the checks next pass, so "owed"
+// means exactly that the Architect was told to wait. Recording outcomes,
+// corrections and project initialization are the Architect's own steps and
+// leave it unchanged. It reports whether the record changed.
 func (brief *briefRecord) noteArchitectStep(next *genhighbay.BriefNextActionOutcome) bool {
 	delivery := brief.Delivery
 	if delivery == nil || next == nil {
@@ -91,13 +114,11 @@ func (brief *briefRecord) noteArchitectStep(next *genhighbay.BriefNextActionOutc
 	}
 	resume := delivery.Resume
 	switch next.Action.Kind() {
-	case genhighbay.BriefNextActionKindContinueDesign:
+	case genhighbay.BriefNextActionKindContinueDesign, genhighbay.BriefNextActionKindReadyToDraft:
 		resume = ""
-	case genhighbay.BriefNextActionKindRecordOutcomes, genhighbay.BriefNextActionKindWaitForChecks,
-		genhighbay.BriefNextActionKindWorkspace:
-		if resume != "sending" {
-			resume = "owed"
-		}
+	case genhighbay.BriefNextActionKindWaitForChecks, genhighbay.BriefNextActionKindWorkspace,
+		genhighbay.BriefNextActionKindChooseService, genhighbay.BriefNextActionKindRestartForCurrentCommit:
+		resume = "owed"
 	}
 	if resume == delivery.Resume {
 		return false
@@ -117,7 +138,7 @@ func (brief *briefRecord) claimBriefNotice(explicit bool) (briefNotice, bool) {
 	delivery := brief.Delivery
 	var claim briefNotice
 	if explicit {
-		claim.first = delivery.State == "retry"
+		claim.first = brief.firstNoticeUnconfirmed()
 		claim.followup = delivery.Resume == "retry"
 	} else {
 		claim.first = delivery.State == "queued"
@@ -139,21 +160,93 @@ func (brief *briefRecord) claimBriefNotice(explicit bool) (briefNotice, bool) {
 	return claim, changed
 }
 
-// deliverEarly tells the Architect about a request the owner just started
-// while Highbay's own checks on its commit still run, so the Architect can
-// record the scope and outcomes meanwhile. Only an explicit start calls it:
-// a request saved earlier, or one waiting on the owner, is delivered when its
-// checks pass, as before. The request then owes a follow-up only if the
-// Architect is told to wait.
-func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
-	reading, err := c.readAdoption(ctx, false)
+// releaseForNotices frees the slot the step kept and lists, in the same
+// card-lock hold, the requests on commit for the inspected checkout that wait
+// for an Architect notice: a first notice, or a follow-up owed once checks
+// pass. A request saved or told to wait before this hold is listed even when
+// its own pickup ran while the slot was held; one saved or told after it sees
+// the slot change and reads readiness again (see current). The caller makes
+// each team call after the hold.
+func (c *ControlPlane) releaseForNotices(
+	held *checkHandoff, commit genhighbay.RepositoryCommit, target adoptionTarget,
+) ([]briefRecord, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.handOn(held)
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
 	if err != nil {
-		if ctx.Err() == nil {
-			otel.Handle(err)
-		}
-		return
+		return nil, err
 	}
-	commit, claimed, err := c.claimEarlyNotice(changeID, reading)
+	var waiting []briefRecord
+	for _, brief := range briefs.pending {
+		if repositoryBriefQueuedFor(brief, commit) && c.belongsToTarget(brief, target) {
+			waiting = append(waiting, brief)
+		}
+	}
+	return waiting, nil
+}
+
+// deliverRepositoryBrief persists the exclusive right to post before calling
+// the team. A failed or uncertain post becomes eligible for explicit retry.
+// One message carries every notice the claim took; a follow-up alone uses its
+// own task, so an Architect launched for the first notice cannot absorb it.
+func (c *ControlPlane) deliverRepositoryBrief(
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
+	adoption *genhighbay.WorkspaceAdoption, explicit bool,
+) error {
+	claim, err := c.claimRepositoryBrief(changeID, commit, explicit)
+	if err != nil || claim == (briefNotice{}) {
+		return err
+	}
+	task := ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}
+	if !claim.first {
+		task.Kind = ArchitectBriefReady
+	}
+	wakeErr := c.notifyArchitect(ctx, task, adoption)
+	return errors.Join(wakeErr, c.finishBriefNotice(changeID, commit, claim, wakeErr))
+}
+
+// claimRepositoryBrief admits one sender for the notices a request is owed on
+// this commit, or for an explicit retry; see claimBriefNotice.
+func (c *ControlPlane) claimRepositoryBrief(
+	changeID string, commit genhighbay.RepositoryCommit, explicit bool,
+) (briefNotice, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return briefNotice{}, err
+	}
+	if !found || brief.Owner != c.team.Owner || brief.Delivery == nil {
+		return briefNotice{}, genhighbay.MakeNotFound(errors.New("there is no saved repository brief for this change"))
+	}
+	if briefNeedsMigration(brief) {
+		return briefNotice{}, migrationHoldsFeature()
+	}
+	if brief.Delivery.Commit != commit {
+		return briefNotice{}, nil
+	}
+	claim, changed := brief.claimBriefNotice(explicit)
+	if !changed {
+		return claim, nil
+	}
+	if err := c.cards.replaceBriefManifest(brief); err != nil {
+		return briefNotice{}, err
+	}
+	return claim, nil
+}
+
+// deliverEarly tells the Architect about a request the owner just started
+// while a first-use check of the request's own checkout holds the check slot,
+// so the Architect can record the scope and outcomes meanwhile. The check can
+// be the one the start began, one already running when the owner started it
+// (such as a test the owner ran first), or the next check that one handed the
+// slot to. Only an explicit start calls it: recovery and requests saved
+// earlier are delivered when their checks pass, as before. The request then
+// owes a follow-up only if the Architect is told to wait. It reads no
+// readiness, and the first-notice wording is the same for every running check.
+func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
+	commit, claimed, err := c.claimEarlyNotice(changeID)
 	if err != nil {
 		otel.Handle(err)
 		return
@@ -161,19 +254,18 @@ func (c *ControlPlane) deliverEarly(ctx context.Context, changeID string) {
 	if !claimed {
 		return
 	}
-	wakeErr := c.notifyArchitect(ctx, ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}, reading.adoption)
+	wakeErr := c.notifyArchitect(ctx, ArchitectTask{Kind: ArchitectBrief, ChangeID: changeID}, nil)
 	if err := c.finishBriefNotice(changeID, commit, briefNotice{first: true}, wakeErr); err != nil {
 		otel.Handle(err)
 	}
 }
 
-// claimEarlyNotice claims the first notice of a queued request whose checks
-// are still running according to a reading that is still current. A stale
-// reading, a migration or any other state leaves the request to the step that
-// follows its checks.
-func (c *ControlPlane) claimEarlyNotice(
-	changeID string, reading adoptionReading,
-) (genhighbay.RepositoryCommit, bool, error) {
+// claimEarlyNotice claims the first notice of a queued request while the
+// operation holding the check slot is a saved check of the request's commit
+// and checkout; see checkSlotTarget and checksRequestCheckout. A free slot,
+// another checkout or module on the same commit, a migration or any other
+// state leaves the request to the step that follows its checks.
+func (c *ControlPlane) claimEarlyNotice(changeID string) (genhighbay.RepositoryCommit, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(changeID)
@@ -182,8 +274,15 @@ func (c *ControlPlane) claimEarlyNotice(
 	}
 	delivery := brief.Delivery
 	if delivery == nil || delivery.State != "queued" || delivery.Migration != nil || briefNeedsMigration(brief) ||
-		(delivery.Strategy != nil && *delivery.Strategy == "migrate_first") || !c.current(reading) ||
-		briefChecksInProgress(reading.adoption, delivery) == nil {
+		(delivery.Strategy != nil && *delivery.Strategy == "migrate_first") {
+		return "", false, nil
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return "", false, err
+	}
+	target, running := checkSlotTarget(saved, c.activeAdoptionBaseline)
+	if !running || delivery.Commit != target.Commit || !c.checksRequestCheckout(brief, target) {
 		return "", false, nil
 	}
 	if _, proposed, err := c.cards.load(changeID); err != nil || proposed {
@@ -192,6 +291,18 @@ func (c *ControlPlane) claimEarlyNotice(
 	delivery.State = "sending"
 	delivery.Resume = "checking"
 	return delivery.Commit, true, c.cards.replaceBriefManifest(brief)
+}
+
+// checksRequestCheckout reports whether target is the checkout the owner
+// accepted the request on. A request saved with a design target names it. A
+// request without one (a service that is not a Goa design) was accepted on
+// the bound project folder, so only that folder's checks are its own. The
+// caller holds the card lock.
+func (c *ControlPlane) checksRequestCheckout(brief briefRecord, target adoptionTarget) bool {
+	if design := brief.Delivery.DesignTarget; design != nil {
+		return c.sameAdoptionTarget(*design, target)
+	}
+	return c.matchesStartupAdoption(target)
 }
 
 // finishBriefNotice saves the result of the message a claim sent. It writes

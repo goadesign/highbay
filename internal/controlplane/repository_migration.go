@@ -335,7 +335,7 @@ func (c *ControlPlane) reviewRerunMigration(
 		}
 	}
 	if sameCommit {
-		delivery.State, delivery.DesignTarget = prior.State, prior.DesignTarget
+		delivery.State, delivery.Resume, delivery.DesignTarget = prior.State, prior.Resume, prior.DesignTarget
 	} else {
 		feature.ArchitectReadAt = nil
 	}

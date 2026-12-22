@@ -161,7 +161,7 @@ func architectBriefTask(
 			continue
 		}
 		owed := brief.Delivery != nil && brief.Delivery.Resume == "owed"
-		if !owed && brief.architectHasRequest() {
+		if !owed && brief.ArchitectReadAt != nil {
 			continue
 		}
 		if !owed && brief.Delivery != nil && !slices.Contains([]string{"sending", "sent", "retry"}, brief.Delivery.State) {
@@ -175,7 +175,8 @@ func architectBriefTask(
 		next := brief.architectNextAction(adoption)
 		switch {
 		case owed:
-			if next != nil && next.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign &&
+			// No setup step (an established project) also lets design continue.
+			if (next == nil || next.Action.Kind() == genhighbay.BriefNextActionKindContinueDesign) &&
 				older(ready, readyAt, brief) {
 				ready, readyAt = ArchitectTask{Kind: ArchitectBriefReady, ChangeID: brief.ChangeID}, brief.SubmittedAt
 			}

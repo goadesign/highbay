@@ -224,9 +224,14 @@ func (c *ControlPlane) readBriefForRole(
 	if principal.Kind == CallerGuide {
 		outcomes = brief.Outcomes
 		nextAction = brief.architectNextAction(adoption)
-		changed := brief.noteArchitectStep(nextAction)
+		changed := brief.confirmFirstNotice()
+		if brief.noteArchitectStep(nextAction) {
+			changed = true
+		}
 		// The first read whose step belongs to the Architect, or to Highbay's
-		// running checks, is the read the owner sees as the request reaching it.
+		// running checks, is the read the owner sees as the Architect working
+		// on the request. A read while the owner must act still settles the
+		// first notice above.
 		if brief.ArchitectReadAt == nil &&
 			(requireBriefAdoption(brief, adoption) == nil || briefChecksInProgress(adoption, brief.Delivery) != nil) {
 			readAt := time.Now().UTC()
@@ -306,6 +311,10 @@ func (c *ControlPlane) recordBriefOutcomes(
 		return nil, true, err
 	}
 	result := brief.recordedOutcomes(reading.adoption)
+	// A report is the Architect holding the request, even without a read.
+	if brief.confirmFirstNotice() {
+		changed = true
+	}
 	if brief.noteArchitectStep(result.NextAction) {
 		changed = true
 	}

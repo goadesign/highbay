@@ -336,3 +336,25 @@ func TestArchitectLaunchNotifiesDistinctDesignUpdate(t *testing.T) {
 	require.Len(t, posts, 1)
 	assert.Contains(t, posts[0].Text, "Call take_design_update for change `change-update`.")
 }
+
+// TestArchitectBriefTaskKeys gives the first notice, the follow-up that checks
+// passed and each correction their own launch identity, so a terminal started
+// for one cannot absorb another, and tells the Architect which tool to call.
+func TestArchitectBriefTaskKeys(t *testing.T) {
+	t.Parallel()
+	tasks := []controlplane.ArchitectTask{
+		{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"},
+		{Kind: controlplane.ArchitectBriefReady, ChangeID: "change-1"},
+		{Kind: controlplane.ArchitectBriefCorrection, ChangeID: "change-1", CorrectionID: "correction-1"},
+		{Kind: controlplane.ArchitectBriefCorrection, ChangeID: "change-1", CorrectionID: "correction-2"},
+	}
+	keys := map[string]struct{}{}
+	for _, task := range tasks {
+		launch, notice := architectLaunchTask(task, nil)
+		keys[launch.key.String()] = struct{}{}
+		assert.Equal(t, launchTaskKey(task), launch.key)
+		assert.Contains(t, notice, "Call get_brief", task.Kind)
+		assert.Contains(t, notice, "`change-1`", task.Kind)
+	}
+	assert.Len(t, keys, len(tasks))
+}

@@ -232,22 +232,47 @@ func projectRoleErrorAttention(role string) string {
 
 // architectOwesWork reports whether the Architect currently owes work based on
 // persisted unevaluated briefs and owned Change Cards. Both GetWorkspace and
-// ProjectStatus call this single owner over the same saved records.
+// ProjectStatus call this single owner over the same saved records, so an
+// errored or blocked Architect is offered for recovery only while it owes
+// work, never while only Highbay or the person can act.
 func architectOwesWork(briefs []briefRecord, records []storedChangeCard) bool {
 	for _, brief := range briefs {
-		if brief.ArchitectReadAt != nil || brief.Delivery == nil {
+		if brief.architectActsNext() {
 			return true
 		}
-		if brief.Delivery.State == "sent" || brief.Delivery.State == "sending" {
-			return true
-		}
-		if brief.Delivery.Migration != nil &&
+		if brief.Delivery != nil && brief.Delivery.Migration != nil &&
 			(brief.Delivery.Migration.Notice == "sent" || brief.Delivery.Migration.Notice == "sending") &&
 			!migrationChangeOpened(migrationChangeID(brief), briefs, records) {
 			return true
 		}
 	}
 	return architectOwesCardWork(records)
+}
+
+// architectActsNext reports whether the last step Highbay gave the Architect
+// for this pending request asks it to act. It reads saved records only: a
+// correction's own step comes first, as in the Architect's next step; a
+// follow-up owed or awaiting the owner's retry means the Architect was told
+// to wait; otherwise a request the Architect opened, or was sent, is its work.
+// A request without a delivery is the Architect's until it proposes.
+func (brief briefRecord) architectActsNext() bool {
+	if briefNeedsMigration(brief) {
+		return false
+	}
+	if next := brief.correctionNextAction(); next != nil {
+		return next.Actor == "architect"
+	}
+	delivery := brief.Delivery
+	if delivery == nil {
+		return true
+	}
+	switch delivery.Resume {
+	case "owed", "retry":
+		return false
+	case "sending":
+		return true
+	}
+	return brief.ArchitectReadAt != nil || delivery.State == "sent" || delivery.State == "sending"
 }
 
 // migrationChangeOpened reports whether the separate migration change for a

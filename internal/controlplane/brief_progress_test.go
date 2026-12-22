@@ -1,0 +1,360 @@
+// This file tests which running first-use check a newly started request may
+// join for its early Architect notice.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
+)
+
+type (
+	// heldBaselineProject is a project server on a plain Go service whose
+	// baseline test waits until release, with a team that records each wake.
+	heldBaselineProject struct {
+		cp          *ControlPlane
+		opts        Options
+		team        *teamServiceFixture
+		user, guide context.Context
+		commit      genhighbay.RepositoryCommit
+		started     <-chan struct{}
+		release     func()
+	}
+)
+
+// TestStartedRequestReachesArchitectWhileChecksRun follows requests the owner
+// starts while Highbay's baseline test runs, through each order of the
+// Architect's read, its outcome report and the passing test. The Architect
+// hears about the request once while the test runs, and gets one follow-up
+// exactly when it was told to wait.
+func TestStartedRequestReachesArchitectWhileChecksRun(t *testing.T) {
+	t.Run("the test passes before the Architect reads", func(t *testing.T) {
+		p := newHeldBaselineProject(t)
+		id := p.start(t, "6f1d9c3e-2a4b-4c5d-8e9f-0a1b2c3d4e5f")
+		p.awaitWakes(t, "wake:"+id, 1)
+		require.Eventually(t, func() bool { return p.read(t, id).Delivery.State == "sent" }, 15*time.Second, 10*time.Millisecond)
+		p.pass()
+		opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, opened.NextAction.Action.Kind())
+		assert.Zero(t, p.wakes("wake-brief-ready:"+id), "the first read reports the passed test")
+	})
+
+	t.Run("the test passes between the read and the report", func(t *testing.T) {
+		p := newHeldBaselineProject(t)
+		id := p.start(t, "7a2e0d4f-3b5c-4d6e-9f0a-1b2c3d4e5f60")
+		p.awaitWakes(t, "wake:"+id, 1)
+		opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		assert.Equal(t, "architect", opened.NextAction.Actor)
+		assert.Equal(t, genhighbay.BriefNextActionKindRecordOutcomes, opened.NextAction.Action.Kind())
+		p.pass()
+		recorded, err := p.cp.RecordBriefOutcomes(p.guide, healthOutcomes(id))
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, recorded.NextAction.Action.Kind())
+		assert.Zero(t, p.wakes("wake-brief-ready:"+id), "an Architect never told to wait needs no follow-up")
+	})
+
+	t.Run("a report while the test runs owes one follow-up", func(t *testing.T) {
+		p := newHeldBaselineProject(t)
+		id := p.start(t, "8b3f1e50-4c6d-4e7f-a01b-2c3d4e5f6071")
+		p.awaitWakes(t, "wake:"+id, 1)
+		_, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		recorded, err := p.cp.RecordBriefOutcomes(p.guide, healthOutcomes(id))
+		require.NoError(t, err)
+		assert.Equal(t, "highbay", recorded.NextAction.Actor)
+		assert.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, recorded.NextAction.Action.Kind())
+		again, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, again.NextAction.Action.Kind())
+		p.pass()
+		assert.Equal(t, 1, p.wakes("wake-brief-ready:"+id))
+		opened, err := p.cp.GetBrief(p.guide, &genhighbay.GetBriefPayload{ChangeID: id})
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.BriefNextActionKindContinueDesign, opened.NextAction.Action.Kind())
+
+		// A follow-up interrupted by a stop becomes the owner's retry.
+		p.cp.mu.Lock()
+		brief, found, err := p.cp.cards.loadBrief(id)
+		if err == nil && found {
+			brief.Delivery.Resume = "sending"
+			err = p.cp.cards.replaceBriefManifest(brief)
+		}
+		p.cp.mu.Unlock()
+		require.NoError(t, err)
+		require.True(t, found)
+		require.NoError(t, p.cp.Close())
+		p.cp = newControlPlane(t, p.opts)
+		p.cp.work.wait(checkWork)
+		interrupted := p.read(t, id)
+		assert.Equal(t, genhighbay.BriefAction("retry"), interrupted.Action)
+		assert.Equal(t, "sent", interrupted.Delivery.State, "the first notice stays settled")
+		assert.Equal(t, 1, p.wakes("wake-brief-ready:"+id), "startup never repeats an uncertain notice")
+		require.NoError(t, p.cp.SendBriefToArchitect(p.user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
+		assert.Equal(t, 2, p.wakes("wake-brief-ready:"+id))
+		assert.Equal(t, 1, p.wakes("wake:"+id))
+		assert.Equal(t, genhighbay.BriefAction("none"), p.read(t, id).Action)
+	})
+
+	t.Run("a report after a failed first notice settles it", func(t *testing.T) {
+		p := newHeldBaselineProject(t)
+		p.setWakeErr(errors.New("channel unavailable"))
+		id := p.start(t, "9c40227f-5d7e-4f80-b12c-3d4e5f607182")
+		require.Eventually(t, func() bool { return p.read(t, id).Delivery.State == "retry" }, 15*time.Second, 10*time.Millisecond)
+		assert.Equal(t, genhighbay.BriefAction("retry"), p.read(t, id).Action, "a failed first notice can be resent while the test runs")
+		recorded, err := p.cp.RecordBriefOutcomes(p.guide, healthOutcomes(id))
+		require.NoError(t, err)
+		assert.Equal(t, genhighbay.BriefNextActionKindWaitForChecks, recorded.NextAction.Action.Kind())
+		reported := p.read(t, id)
+		assert.Equal(t, "sent", reported.Delivery.State)
+		assert.Nil(t, reported.ArchitectReadAt, "a report is not a read")
+		assert.Equal(t, genhighbay.BriefAction("none"), reported.Action)
+		p.pass()
+		assert.Equal(t, 1, p.wakes("wake-brief-ready:"+id))
+		failed := p.read(t, id)
+		assert.Equal(t, genhighbay.BriefAction("retry"), failed.Action)
+		assert.Equal(t, "sent", failed.Delivery.State, "the retry is the follow-up")
+		p.setWakeErr(nil)
+		require.NoError(t, p.cp.SendBriefToArchitect(p.user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
+		assert.Equal(t, 2, p.wakes("wake-brief-ready:"+id))
+		assert.Equal(t, 1, p.wakes("wake:"+id), "no second first notice")
+	})
+
+	t.Run("a request joins the owner's own running test", func(t *testing.T) {
+		p := newHeldBaselineProject(t)
+		_, err := p.cp.RunBaselineCheck(p.user, &genhighbay.RunBaselineCheckPayload{Commit: p.commit})
+		require.NoError(t, err)
+		p.awaitStart(t)
+		id := p.start(t, "ad51338a-6e8f-4a91-b23d-4e5f60718293")
+		p.awaitWakes(t, "wake:"+id, 1)
+		p.team.mu.Lock()
+		wakes := slices.DeleteFunc(slices.Clone(p.team.calls), func(call string) bool { return !strings.HasPrefix(call, "wake") })
+		p.team.mu.Unlock()
+		assert.Equal(t, []string{"wake:" + id}, wakes, "the owner's test alone notifies nobody")
+		p.pass()
+		assert.Equal(t, 1, p.wakes("wake:"+id))
+	})
+
+	t.Run("a request recovered at startup waits for its test", func(t *testing.T) {
+		p := newHeldBaselineProject(t)
+		const recovered = "recovered-request"
+		delivery := queuedRepositoryDelivery(p.commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))
+		delivery.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+		require.NoError(t, p.cp.cards.saveBrief(briefRecord{
+			ChangeID: recovered, Owner: p.cp.team.Owner, SubmissionKey: recovered, Brief: "Add a status page.",
+			SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
+		}, nil))
+		require.NoError(t, p.cp.Close())
+		p.cp = newControlPlane(t, p.opts)
+		p.awaitStart(t)
+		started := p.start(t, "be624490-7f90-4ba2-834e-5f6071829304")
+		p.awaitWakes(t, "wake:"+started, 1)
+		assert.Zero(t, p.wakes("wake:"+recovered), "recovery delivers only after its test")
+		p.pass()
+		assert.Equal(t, 1, p.wakes("wake:"+recovered))
+		assert.Equal(t, 1, p.wakes("wake:"+started))
+	})
+}
+
+// newHeldBaselineProject commits a plain Go service and opens a project
+// server whose baseline test holds until pass.
+func newHeldBaselineProject(t *testing.T) *heldBaselineProject {
+	t.Helper()
+	goCommands := newFakeCheckGo(t)
+	repo := realTempDir(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/service\n\ngo 1.27\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc main() {}\n"), 0o600))
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "go.mod", "main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Existing Go service")
+	started, held := make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(held) })
+	t.Cleanup(release)
+	var announce sync.Once
+	goCommands.setBeforeRun(func(ctx context.Context, command string) {
+		if command != "test" {
+			return
+		}
+		announce.Do(func() { close(started) })
+		select {
+		case <-held:
+		case <-ctx.Done():
+		}
+	})
+	binding := testTeamBinding()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: binding, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	p := &heldBaselineProject{
+		cp: newControlPlane(t, opts), opts: opts, team: binding.Service.(*teamServiceFixture),
+		user:    WithPrincipal(t.Context(), Principal{ID: binding.Owner, Kind: CallerUser}),
+		guide:   WithPrincipal(t.Context(), Principal{ID: binding.Owner, CallerID: "guide", Kind: CallerGuide}),
+		started: started, release: release,
+	}
+	workspace, err := p.cp.GetWorkspace(p.user, &genhighbay.GetWorkspacePayload{})
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Adoption)
+	require.NotNil(t, workspace.Adoption.Repository.Commit)
+	p.commit = *workspace.Adoption.Repository.Commit
+	return p
+}
+
+// healthOutcomes is the Architect's first outcome report for a request.
+func healthOutcomes(changeID string) *genhighbay.RecordBriefOutcomesPayload {
+	return &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: changeID,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Add a health page.", Outcomes: []string{"An operator can see whether the service is up."},
+		},
+	}
+}
+
+// start sends the owner's request for the existing service and waits until
+// the baseline test runs.
+func (p *heldBaselineProject) start(t *testing.T, key string) string {
+	t.Helper()
+	accepted, err := p.cp.StartRepositoryBrief(p.user, &genhighbay.StartRepositoryBriefPayload{
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")), SubmissionKey: key,
+		Commit: p.commit, Brief: "Add a health page.", Attachments: []*genhighbay.TeamMessageAttachment{},
+		Service: genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}),
+	})
+	require.NoError(t, err)
+	p.awaitStart(t)
+	return accepted.ChangeID
+}
+
+// awaitStart waits until the held baseline test runs.
+func (p *heldBaselineProject) awaitStart(t *testing.T) {
+	t.Helper()
+	select {
+	case <-p.started:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the baseline test did not start")
+	}
+}
+
+// pass lets the baseline test finish and waits for the steps after it.
+func (p *heldBaselineProject) pass() {
+	p.release()
+	p.cp.work.wait(checkWork)
+}
+
+// read returns the owner's view of a saved request.
+func (p *heldBaselineProject) read(t *testing.T, changeID string) *genhighbay.SubmittedBrief {
+	t.Helper()
+	brief, err := p.cp.ReadSubmittedBrief(p.user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
+	require.NoError(t, err)
+	return brief
+}
+
+// wakes counts the team calls recorded for one wake.
+func (p *heldBaselineProject) wakes(call string) int {
+	p.team.mu.Lock()
+	defer p.team.mu.Unlock()
+	return slicesCount(p.team.calls, call)
+}
+
+// awaitWakes waits until the team recorded a wake n times.
+func (p *heldBaselineProject) awaitWakes(t *testing.T, call string, n int) {
+	t.Helper()
+	require.Eventually(t, func() bool { return p.wakes(call) == n }, 15*time.Second, 10*time.Millisecond, call)
+}
+
+// setWakeErr makes later wakes fail with err, or succeed when err is nil.
+func (p *heldBaselineProject) setWakeErr(err error) {
+	p.team.mu.Lock()
+	defer p.team.mu.Unlock()
+	p.team.wakeErr = err
+}
+
+// TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck checks the claim against the
+// saved record of the operation holding the check slot: a check of the
+// request's own checkout counts, including one that moved on to its next
+// check, while another module or folder on the same commit, a free slot, or a
+// request saved earlier with a migration strategy does not.
+func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
+	t.Parallel()
+	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
+	cp := newControlPlane(t, Options{})
+	design := adoptionTarget{
+		Directory: "/work/shop", Device: 1, Inode: 7, Class: repoclass.ClassGoaGoldenPath,
+		Commit: commit, Module: "example.com/shop",
+	}
+	otherModule := design
+	otherModule.Module = "example.com/shop/admin"
+	bound := adoptionTarget{
+		Directory: cp.initialWorkspaceRoot, Device: cp.initialWorkspaceDev, Inode: cp.initialWorkspaceIno,
+		VolumeID: cp.initialWorkspaceVolumeID, Class: repoclass.ClassGo, Commit: commit, Module: "example.com/service",
+	}
+	otherFolder := bound
+	otherFolder.Directory, otherFolder.Inode = "/work/copy", bound.Inode+1
+	dependencies, baseline := newOperationID(), newOperationID()
+	passedDependencies := &adoptionDependencies{Target: design, OpID: dependencies, State: "passed"}
+	running := &genhighbay.BaselineCheck{OpID: baseline, Commit: commit, ModulePath: design.Module, State: "running"}
+	for i, tc := range []struct {
+		name     string
+		target   *adoptionTarget
+		strategy genhighbay.RepositoryStrategy
+		saved    savedAdoption
+		slot     string
+		claims   bool
+	}{
+		{name: "the design's dependency check", target: &design, slot: dependencies, claims: true,
+			saved: savedAdoption{Dependencies: &adoptionDependencies{Target: design, OpID: dependencies, State: "checking"}}},
+		{name: "the baseline that check handed the slot to", target: &design, slot: baseline, claims: true,
+			saved: savedAdoption{Dependencies: passedDependencies, Baseline: running, BaselineTarget: design}},
+		{name: "another module's baseline on the same commit", target: &design, slot: baseline,
+			saved: savedAdoption{Baseline: running, BaselineTarget: otherModule}},
+		{name: "a free slot", target: &design,
+			saved: savedAdoption{Baseline: running, BaselineTarget: design}},
+		{name: "a migration first", target: &design, strategy: "migrate_first", slot: baseline,
+			saved: savedAdoption{Baseline: running, BaselineTarget: design}},
+		{name: "the bound folder's check for a service without a design", slot: baseline, claims: true,
+			saved: savedAdoption{Baseline: running, BaselineTarget: bound}},
+		{name: "another folder's check for a service without a design", slot: baseline,
+			saved: savedAdoption{Baseline: running, BaselineTarget: otherFolder}},
+	} {
+		changeID := "request-" + string(rune('a'+i))
+		delivery := queuedRepositoryDelivery(commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))
+		delivery.DesignTarget = tc.target
+		delivery.Strategy = new(genhighbay.RepositoryStrategy("adopt_with_request"))
+		if tc.strategy != "" {
+			delivery.Strategy = &tc.strategy
+			delivery.Migration = &repositoryMigration{Repo: design.Directory, Ref: "refs/heads/main", Target: design, Notice: "queued"}
+		}
+		require.NoError(t, cp.cards.saveBrief(briefRecord{
+			ChangeID: changeID, Owner: cp.team.Owner, SubmissionKey: changeID, Brief: "Add a health page.",
+			SubmittedAt: time.Now().UTC(), Attachments: []briefAttachment{}, Delivery: delivery,
+		}, nil), tc.name)
+		require.NoError(t, cp.cards.saveAdoption(tc.saved), tc.name)
+		cp.mu.Lock()
+		cp.activeAdoptionBaseline = tc.slot
+		cp.mu.Unlock()
+
+		_, claimed, err := cp.claimEarlyNotice(changeID)
+		require.NoError(t, err, tc.name)
+		assert.Equal(t, tc.claims, claimed, tc.name)
+		saved, found, err := cp.cards.loadBrief(changeID)
+		require.NoError(t, err, tc.name)
+		require.True(t, found, tc.name)
+		want := briefDelivery{State: "queued"}
+		if tc.claims {
+			want = briefDelivery{State: "sending", Resume: "checking"}
+		}
+		assert.Equal(t, [2]string{want.State, want.Resume}, [2]string{saved.Delivery.State, saved.Delivery.Resume}, tc.name)
+	}
+}

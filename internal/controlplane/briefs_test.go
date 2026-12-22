@@ -42,7 +42,8 @@ func TestSubmitBriefHTTP(t *testing.T) {
 }
 
 // TestOldestUnopenedBrief selects the project's first eligible request and
-// skips it once the project Architect opens it.
+// skips it once the project Architect opens it, then checks the task order:
+// a correction, then a follow-up owed once checks pass, then a first read.
 func TestOldestUnopenedBrief(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
@@ -82,6 +83,40 @@ func TestOldestUnopenedBrief(t *testing.T) {
 	task, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, task)
+
+	// A follow-up owed once checks pass comes before a newer unopened request,
+	// and a correction the Architect can address comes before both.
+	readAt := now.Add(4 * time.Second)
+	require.NoError(t, cp.cards.saveBrief(briefRecord{
+		ChangeID: "waiting", Owner: cp.team.Owner, SubmissionKey: "waiting",
+		Brief: "Describe the requested result", SubmittedAt: now.Add(4 * time.Second), ArchitectReadAt: &readAt,
+		Delivery:    &briefDelivery{briefRepositoryScope: queued.briefRepositoryScope, State: "sent", Resume: "owed"},
+		Attachments: []briefAttachment{},
+	}, nil))
+	require.NoError(t, cp.cards.saveBrief(briefRecord{
+		ChangeID: "newest", Owner: cp.team.Owner, SubmissionKey: "newest",
+		Brief: "Describe the requested result", SubmittedAt: now.Add(5 * time.Second), Attachments: []briefAttachment{},
+	}, nil))
+	task, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBriefReady, ChangeID: "waiting"}, task)
+	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track parcels."})
+	require.NoError(t, err)
+	recorded, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: begun.ChangeID,
+		Direction: &genhighbay.BriefDesignDirection{
+			SystemScope: "Track parcels.", Outcomes: []string{"Anyone can see each parcel's scan."},
+		},
+	})
+	require.NoError(t, err)
+	person := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "browser", Kind: CallerUser})
+	correction, err := cp.submitBriefCorrection(person, begun.ChangeID, briefCorrectionSubmission{
+		Revision: recorded.Revision, Target: 1, Words: "Only the parcel owner can see its scan.", RetryKey: "owner-only",
+	})
+	require.NoError(t, err)
+	task, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBriefCorrection, ChangeID: begun.ChangeID, CorrectionID: correction.ID}, task)
 }
 
 // TestBriefSurvivesWakeFailureAndRestart follows the original words and file through

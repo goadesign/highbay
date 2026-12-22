@@ -346,6 +346,23 @@ func (c *ControlPlane) current(reading adoptionReading) bool {
 	return c.activeAdoptionBaseline == reading.slot
 }
 
+// checkSlotTarget names the checkout of the first-use check whose operation
+// holds the slot, from that check's saved record: the dependency check, or the
+// baseline and the design-import check that reuses its operation. A finished
+// check can keep the slot for the step after it, which then claims the next
+// check or frees the slot. It reports false for a free slot.
+func checkSlotTarget(saved savedAdoption, op string) (adoptionTarget, bool) {
+	switch {
+	case op == "":
+		return adoptionTarget{}, false
+	case saved.Dependencies != nil && saved.Dependencies.OpID == op:
+		return saved.Dependencies.Target, true
+	case saved.Baseline != nil && saved.Baseline.OpID == op:
+		return saved.BaselineTarget, true
+	}
+	return adoptionTarget{}, false
+}
+
 // adoptionForDesign projects the current commit's saved dependency and import
 // checks without running Go. Baseline tests use workspaceAdoption directly.
 func (c *ControlPlane) adoptionForDesign(

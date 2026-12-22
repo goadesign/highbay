@@ -27,8 +27,8 @@ func (saved savedAdoption) needsDesignCheck() bool {
 // startAcceptedBrief schedules the work whose scope and retry decision are
 // saved for a request the owner just started. pickup reports that the request
 // still needs the first-use step; otherwise its first check already started
-// in the acceptance hold. Either way, while Highbay's own checks then run,
-// the Architect is told about the request; see deliverEarly.
+// in the acceptance hold. Either way, while a check of the request's checkout
+// then runs, the Architect is told about the request; see deliverEarly.
 func (c *ControlPlane) startAcceptedBrief(ctx context.Context, brief briefRecord, pickup bool) {
 	commit := brief.Delivery.Commit
 	if target := brief.Delivery.DesignTarget; target != nil {

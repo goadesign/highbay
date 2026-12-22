@@ -384,3 +384,49 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		assert.Equal(t, "unknown", status.Roles[0].Attention)
 	})
 }
+
+// TestArchitectOwesWorkFollowsItsLastStep checks the owed-work predicate both
+// recovery prompts use against the step Highbay last gave the Architect: a
+// wait for Highbay or the person, or a follow-up only the owner can resend,
+// is no Architect work, while a request it was sent or opened, a follow-up in
+// flight and a correction it can address are.
+func TestArchitectOwesWorkFollowsItsLastStep(t *testing.T) {
+	t.Parallel()
+	const commit genhighbay.RepositoryCommit = "1111111111111111111111111111111111111111"
+	readAt := time.Now().UTC()
+	for _, tc := range []struct {
+		name, state, resume string
+		read                bool
+		correction          briefCorrectionState
+		owes                bool
+	}{
+		{name: "queued", state: "queued"},
+		{name: "first notice failed", state: "retry"},
+		{name: "sent before its checks finish", state: "sent", resume: "checking", owes: true},
+		{name: "opened to record outcomes", state: "sent", resume: "checking", read: true, owes: true},
+		{name: "opened to continue design", state: "sent", read: true, owes: true},
+		{name: "told to wait for checks or the person", state: "sent", resume: "owed", read: true},
+		{name: "follow-up in flight", state: "sent", resume: "sending", read: true, owes: true},
+		{name: "follow-up awaits the owner's retry", state: "sent", resume: "retry", read: true},
+		{name: "correction to address while waiting", state: "sent", resume: "owed", read: true,
+			correction: correctionPending, owes: true},
+		{name: "correction awaits the person", state: "sent", read: true, correction: correctionClarify},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			delivery := queuedRepositoryDelivery(commit, genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "."}))
+			delivery.State, delivery.Resume = tc.state, tc.resume
+			brief := briefRecord{ChangeID: "refunds", Delivery: delivery}
+			if tc.read {
+				brief.ArchitectReadAt = &readAt
+			}
+			if tc.correction != "" {
+				brief.Outcomes = &genhighbay.BriefOutcomes{Revision: 1}
+				brief.Corrections = []briefCorrection{{ID: "correction-1", Original: "Refund within a day.", State: tc.correction}}
+			}
+			assert.Equal(t, tc.owes, architectOwesWork([]briefRecord{brief}, nil))
+		})
+	}
+	assert.True(t, architectOwesWork([]briefRecord{{ChangeID: "begun"}}, nil),
+		"a request without a delivery is the Architect's until it proposes")
+}
