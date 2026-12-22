@@ -17653,6 +17653,38 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 	return err
 }
 
+// GetBuildResultVerificationCheckLocationTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationCheckLocationTransport struct {
+	// Identifier of the public scenario that ran the check.
+	ScenarioID *string `json:"scenario_id"`
+	// Zero-based position in the saved scenario's complete, unfiltered check list.
+	CheckIndex *int `json:"check_index"`
+}
+
+// ValidateGetBuildResultVerificationCheckLocationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationCheckLocationTransport(value *GetBuildResultVerificationCheckLocationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ScenarioID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_id", "body"))
+	}
+	if value.CheckIndex == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_index", "body"))
+	}
+	if value.ScenarioID != nil {
+		if utf8.RuneCountInString(*value.ScenarioID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.scenario_id", *value.ScenarioID, utf8.RuneCountInString(*value.ScenarioID), 1, true))
+		}
+	}
+	if value.CheckIndex != nil {
+		if *value.CheckIndex < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.check_index", *value.CheckIndex, 0, true))
+		}
+	}
+	return err
+}
+
 // GetBuildResultVerificationFailureTransport stores JSON fields until they have been validated.
 type GetBuildResultVerificationFailureTransport struct {
 	// The reason this attempt could not pass or finish.
@@ -17662,6 +17694,12 @@ type GetBuildResultVerificationFailureTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `json:"service_key,omitempty"`
+	// Check represented by this row, when the reason comes from one public
+	// assertion.
+	Check *GetBuildResultVerificationCheckLocationTransport `json:"check,omitempty"`
+	// Builder who can receive a reply about this check. Omitted when there is no
+	// single current repair assignment.
+	Builder *GetBuildResultVerificationRepairBuilderTransport `json:"builder,omitempty"`
 }
 
 // ValidateGetBuildResultVerificationFailureTransport checks decoded JSON before it becomes a service value.
@@ -17678,6 +17716,16 @@ func ValidateGetBuildResultVerificationFailureTransport(value *GetBuildResultVer
 		}
 		if utf8.RuneCountInString(*value.Reason) > 240 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 240, false))
+		}
+	}
+	if value.Check != nil {
+		if err2 := ValidateGetBuildResultVerificationCheckLocationTransport(value.Check); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Builder != nil {
+		if err2 := ValidateGetBuildResultVerificationRepairBuilderTransport(value.Builder); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -17701,6 +17749,44 @@ func ValidateGetBuildResultVerificationPreparationTransport(value *GetBuildResul
 		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
+	}
+	return err
+}
+
+// GetBuildResultVerificationRepairBuilderTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationRepairBuilderTransport struct {
+	// Registered Builder handle that owns the repair.
+	Handle *string `json:"handle"`
+	// Service the Builder is repairing.
+	ServiceKey *string `json:"service_key"`
+	// Identity derived from the saved repair assignment.
+	Generation *string `json:"generation"`
+}
+
+// ValidateGetBuildResultVerificationRepairBuilderTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationRepairBuilderTransport(value *GetBuildResultVerificationRepairBuilderTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Generation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("generation", "body"))
+	}
+	if value.Handle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.handle", *value.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.Generation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.generation", *value.Generation, "^[0-9a-f]{64}$"))
 	}
 	return err
 }
@@ -91410,6 +91496,24 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *h
 	return res
 }
 
+func encodeVerificationCheckLocationToGetBuildResultVerificationCheckLocationTransport(v *highbay.VerificationCheckLocation) *GetBuildResultVerificationCheckLocationTransport {
+	res := &GetBuildResultVerificationCheckLocationTransport{
+		ScenarioID: &v.ScenarioID,
+		CheckIndex: &v.CheckIndex,
+	}
+
+	return res
+}
+
+func encodeVerificationCheckLocationToGetBuildResultVerificationCheckLocationTransport2(v *highbay.VerificationCheckLocation) *GetBuildResultVerificationCheckLocationTransport {
+	res := &GetBuildResultVerificationCheckLocationTransport{
+		ScenarioID: &v.ScenarioID,
+		CheckIndex: &v.CheckIndex,
+	}
+
+	return res
+}
+
 func encodeVerificationCheckToGetVerificationResultVerificationCheckTransport(v *highbay.VerificationCheck) *GetVerificationResultVerificationCheckTransport {
 	res := &GetVerificationResultVerificationCheckTransport{
 		Name:       &v.Name,
@@ -91544,6 +91648,12 @@ func encodeVerificationFailureToGetBuildResultVerificationFailureTransport(v *hi
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
 	}
+	if v.Check != nil {
+		res.Check = encodeVerificationCheckLocationToGetBuildResultVerificationCheckLocationTransport(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = encodeVerificationRepairBuilderToGetBuildResultVerificationRepairBuilderTransport(v.Builder)
+	}
 
 	return res
 }
@@ -91553,6 +91663,12 @@ func encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(v *h
 		Reason:     &v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+	if v.Check != nil {
+		res.Check = encodeVerificationCheckLocationToGetBuildResultVerificationCheckLocationTransport2(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = encodeVerificationRepairBuilderToGetBuildResultVerificationRepairBuilderTransport2(v.Builder)
 	}
 
 	return res
@@ -91666,6 +91782,26 @@ func encodeVerificationPreparationToVerifyChangeResultVerificationPreparationTra
 	res := &VerifyChangeResultVerificationPreparationTransport{}
 	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationRepairBuilderToGetBuildResultVerificationRepairBuilderTransport(v *highbay.VerificationRepairBuilder) *GetBuildResultVerificationRepairBuilderTransport {
+	res := &GetBuildResultVerificationRepairBuilderTransport{
+		Handle:     &v.Handle,
+		ServiceKey: &v.ServiceKey,
+		Generation: &v.Generation,
+	}
+
+	return res
+}
+
+func encodeVerificationRepairBuilderToGetBuildResultVerificationRepairBuilderTransport2(v *highbay.VerificationRepairBuilder) *GetBuildResultVerificationRepairBuilderTransport {
+	res := &GetBuildResultVerificationRepairBuilderTransport{
+		Handle:     &v.Handle,
+		ServiceKey: &v.ServiceKey,
+		Generation: &v.Generation,
+	}
 
 	return res
 }

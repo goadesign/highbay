@@ -4615,6 +4615,13 @@ type (
 		// Why the check failed; empty when it passed.
 		Diagnostic *string
 	}
+	// VerificationCheckLocation is a nested type used by the generated JSON contract.
+	VerificationCheckLocation = struct {
+		// Identifier of the public scenario that ran the check.
+		ScenarioID string
+		// Zero-based position in the saved scenario's complete, unfiltered check list.
+		CheckIndex int
+	}
 	// VerificationCompleted is a nested type used by the generated JSON contract.
 	VerificationCompleted = struct {
 		// Evaluator suite the report was produced by.
@@ -4646,6 +4653,12 @@ type (
 		FlowKey *string
 		// Agreed service checked by the failure, when the run records an exact match.
 		ServiceKey *string
+		// Check represented by this row, when the reason comes from one public
+		// assertion.
+		Check *VerificationCheckLocation
+		// Builder who can receive a reply about this check. Omitted when there is no
+		// single current repair assignment.
+		Builder *VerificationRepairBuilder
 	}
 	// VerificationNotCompleted is a nested type used by the generated JSON contract.
 	VerificationNotCompleted = struct {
@@ -4663,6 +4676,15 @@ type (
 	VerificationPreparation = struct {
 		// Current work before the scenario total is known.
 		Stage VerificationStage
+	}
+	// VerificationRepairBuilder is a nested type used by the generated JSON contract.
+	VerificationRepairBuilder = struct {
+		// Registered Builder handle that owns the repair.
+		Handle string
+		// Service the Builder is repairing.
+		ServiceKey string
+		// Identity derived from the saved repair assignment.
+		Generation string
 	}
 	// VerificationReview is a nested type used by the generated JSON contract.
 	VerificationReview = struct {

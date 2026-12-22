@@ -60,6 +60,7 @@ interface VerdictViewProps {
   repairing?: boolean;
   previous?: PreviousVerifiedResult;
   liveTrial?: VerdictLiveTrial;
+  replyDraftScope?: string;
   onNavigate: (address: WorkspaceAddress) => void;
   onMerge?: () => void;
   onCheckAgain?: () => void;
@@ -73,7 +74,7 @@ interface VerdictViewProps {
 // and uses the server's observed approval state to label its merge action.
 export function VerdictView({
   address, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
-  nextProposal, buildAddress, repairing = false, previous, liveTrial,
+  nextProposal, buildAddress, repairing = false, previous, liveTrial, replyDraftScope,
   onNavigate, onMerge, onCheckAgain, onSetAside, offline, pending, error,
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
@@ -173,6 +174,7 @@ export function VerdictView({
           originRunID={result.run_id}
           history={history}
           currentResult={currentResult}
+          replyDraftScope={replyDraftScope}
           onNavigate={onNavigate}
           onCheckAgain={onCheckAgain}
           pending={pending}

@@ -54,6 +54,22 @@ func (c *ControlPlane) targetProgress(
 		if err != nil {
 			return nil, err
 		}
+		if causedRepair && !reviewReady {
+			for _, failure := range attempt.FailureReasons {
+				if failure.Check == nil {
+					continue
+				}
+				builder, err := c.verificationRepairBuilder(build, &record, run, failure.Check.ScenarioID)
+				if err != nil {
+					return nil, err
+				}
+				if builder != nil && team.Snapshot != nil && slices.ContainsFunc(team.Snapshot.Roles, func(role *genhighbay.TeamRoleState) bool {
+					return role.Role == "builder" && role.Handle == builder.Handle
+				}) {
+					failure.Builder = builder
+				}
+			}
+		}
 		if latest == nil {
 			latest = attempt
 		}
@@ -133,7 +149,8 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 			hiddenFailure = true
 			continue
 		}
-		failure := &genhighbay.VerificationFailure{Reason: scenarioFailureReason(scenario)}
+		reason, check := scenarioFailureReason(scenario)
+		failure := &genhighbay.VerificationFailure{Reason: reason, Check: check}
 		if i := slices.IndexFunc(scenarios, func(s designeval.StoryScenario) bool { return s.Scenario == scenario.ID }); i >= 0 {
 			failure.FlowKey = &scenarios[i].Key
 		}
@@ -155,25 +172,27 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 	return reasons, nil
 }
 
-// scenarioFailureReason names the first failed public check or the suite's safe error.
-func scenarioFailureReason(s verify.BuilderScenario) string {
+// scenarioFailureReason gives the same line for the UI and the quoted post.
+// Only a public failed assertion can carry a location in the saved check list.
+func scenarioFailureReason(s verify.BuilderScenario) (string, *genhighbay.VerificationCheckLocation) {
 	switch {
 	case strings.TrimSpace(s.Error) != "":
-		return conciseVerificationReason(s.Error)
+		return conciseVerificationReason(s.Error), nil
 	case s.Outcome == verify.OutcomeNotRun:
-		return "An acceptance test did not run."
+		return "An acceptance test did not run.", nil
 	case s.Outcome == verify.OutcomeHarnessError:
-		return "An acceptance test could not finish."
+		return "An acceptance test could not finish.", nil
 	}
-	for _, check := range s.Checks {
+	for i, check := range s.Checks {
 		if !check.Passed {
-			if strings.TrimSpace(check.Diagnostic) != "" {
-				return conciseVerificationReason(check.Diagnostic)
+			line := check.Diagnostic
+			if strings.TrimSpace(line) == "" {
+				line = "Check failed: " + check.Name
 			}
-			return conciseVerificationReason("Check failed: " + check.Name)
+			return conciseVerificationReason(line), &genhighbay.VerificationCheckLocation{ScenarioID: s.ID, CheckIndex: i}
 		}
 	}
-	return "An acceptance test did not pass."
+	return "An acceptance test did not pass.", nil
 }
 
 // conciseVerificationReason keeps detailed diagnostics in the full result.

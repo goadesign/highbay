@@ -587,13 +587,22 @@ startup before the first run or when its inputs change. **Try it live** uses the
 same approved startup. A configured external evaluator starts services itself.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
-service. **Check again** starts another run for the current candidate.
+service. In **Build**, choose **Reply** beside a failed check to address its
+assigned Builder. **Send** posts the check, your reply, and any attached files
+in **Project channel**. **Close** keeps your draft on the check. **Check again**
+starts another run for the current candidate.
 **Overview** marks the current step and shows the scenario total once the test
 suite declares it. The previous result stays available while the check runs.
 When the check ends, **Overview** shows the new result.
 Open an earlier run to compare its evidence. A run can finish after you close
 the browser or add another request to the build. It still belongs to the
 target it checked.
+
+If a failed check leaves Build while you have a saved reply, open **Evidence &
+runs** and choose the earlier run marked **Saved reply**. Select **Open saved
+reply** beside the check to read your words and download the files you attached.
+The draft shows the Builder you addressed. Use **Discard draft** to remove the
+saved words and files after confirming.
 
 ## Approving and merging
 

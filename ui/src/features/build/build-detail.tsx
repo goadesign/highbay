@@ -2,7 +2,7 @@
 // List-Detail Build selection: setup preparation, service slices, acceptance
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
-import React from "react";
+import React, { useState } from "react";
 import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
 import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -19,6 +19,7 @@ import {
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
 import { ServiceStartupReviewCard } from "./service-startup-review";
+import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
 import {
   Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, WorkspaceLink,
   useCheckSettling,
@@ -73,6 +74,7 @@ export interface BuildDetailPaneProps {
   testerReport?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
+  verificationReplies?: VerificationReplyActions;
   serviceStartup?: BuildTargetProgress["service_startup"];
   startupChanges?: StartupChanges;
   autoVerifyFailure?: AutoVerifyFailure;
@@ -138,7 +140,7 @@ function failureTargetLabel(
 
 // VerificationAttemptSummary renders one verification attempt and its holdout-safe failure reasons.
 function VerificationAttemptSummary({
-  attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels,
+  attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels, verificationReplies, singleServiceKey,
 }: {
   attempt: VerificationAttempt;
   label: string;
@@ -147,16 +149,20 @@ function VerificationAttemptSummary({
   showAge?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   flowLabels?: ReadonlyMap<string, string>;
+  verificationReplies?: VerificationReplyActions;
+  singleServiceKey?: string;
 }) {
+  const [openedReply, setOpenedReply] = useState<string>();
   const acceptedMs = Date.parse(attempt.accepted_at);
   const age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "";
-  // A truncated or unattributed reason may describe different failures.
-  // Keep those separate, and only group neighbors to retain report order.
+  // A check has its own saved identity even when another reason looks the same.
+  // Group only neighboring, attributed reasons without a check location.
   const failures: [VerificationFailure, ...VerificationFailure[]][] = [];
   for (const failure of attempt.failure_reasons) {
     const group = failures.at(-1);
     const previous = group?.[0];
-    if (group !== undefined && previous !== undefined && failure.reason === previous.reason &&
+    if (group !== undefined && previous !== undefined && failure.check === undefined && previous.check === undefined &&
+        failure.reason === previous.reason &&
         !failure.reason.endsWith("…") && (failure.service_key !== undefined || failure.flow_key !== undefined) &&
         (previous.service_key !== undefined || previous.flow_key !== undefined)) {
       group.push(failure);
@@ -177,14 +183,36 @@ function VerificationAttemptSummary({
         <ul className="build-failure-list">
           {failures.map((group, index) => {
             const labels = group.flatMap(item => failureTargetLabel(item, serviceTitles, flowLabels) ?? []);
+            const check = group[0].check;
+            const rowKey = check === undefined ? `${index}-${group[0].reason}`
+              : JSON.stringify([attempt.run_id, check.scenario_id, check.check_index]);
             return (
-              <li key={`${index}-${group[0].reason}`}>
+              <li
+                key={rowKey}
+                data-verification-run={check === undefined ? undefined : attempt.run_id}
+                data-verification-scenario={check?.scenario_id}
+                data-verification-check={check?.check_index}
+                tabIndex={check === undefined ? undefined : -1}
+              >
                 <span>{group[0].reason}</span>
                 {labels.length > 0 ? (
                   <span className="build-failure-meta">
                     {labels.map((label, position) => <Badge key={`${position}-${label}`} variant="outline">{label}</Badge>)}
                   </span>
                 ) : null}
+                {verificationReplies === undefined || check === undefined ? null : (
+                  <VerificationFailureReply
+                    key={verificationReplies.draftScope}
+                    actions={verificationReplies}
+                    runID={attempt.run_id}
+                    check={check}
+                    builder={group[0].builder}
+                    nameBuilder={(builder) => formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey)}
+                    open={openedReply === rowKey}
+                    onOpen={() => setOpenedReply(rowKey)}
+                    onClose={() => setOpenedReply((current) => current === rowKey ? undefined : current)}
+                  />
+                )}
               </li>
             );
           })}
@@ -212,7 +240,7 @@ function filterServiceFailureReasons(
 export function BuildDetailPane({
   selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, autoVerifyFailure, hasRecovery,
+  testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
   onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup, startupChanges,
 }: BuildDetailPaneProps) {
@@ -318,6 +346,8 @@ export function BuildDetailPane({
             showAge={false}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
+            verificationReplies={verificationReplies}
+            singleServiceKey={singleServiceKey}
           />
         ) : verdict?.kind === "verdict" ? (
           <p className="build-detail-note">
@@ -499,6 +529,8 @@ export function BuildDetailPane({
         nowMs={nowMs}
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
+        verificationReplies={verificationReplies}
+        singleServiceKey={singleServiceKey}
       />
     ) : blocked === undefined && latest !== undefined &&
         (latest.state === "failed" || latest.state === "not_completed") ? (
@@ -511,6 +543,8 @@ export function BuildDetailPane({
         nowMs={nowMs}
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
+        verificationReplies={verificationReplies}
+        singleServiceKey={singleServiceKey}
       />
     ) : null}
     {!paused && phase === "verification_failed" ? (

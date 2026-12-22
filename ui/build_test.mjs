@@ -15830,7 +15830,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   };
 
   // 1. Clean Validate URLs round-trip Overview, Try it live, and Evidence & runs (with optional earlier run).
-  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  const { addressFromURL, workspaceURL, verificationReplyAddress } = bundleModule("src/domain/journey.ts");
   assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2" }), "/views?change=chg-1&verdict=run-2");
   assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" }), "/views?change=chg-1&verdict=run-2&tab=try");
   assert.equal(
@@ -15845,6 +15845,21 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     JSON.parse(JSON.stringify(addressFromURL("?change=chg-1&verdict=run-2&tab=evidence&run=run-1"))),
     { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
   );
+  const origin = "http://127.0.0.1:8160";
+  const replyLink = "/views?change=chg-1&verdict=run-1&tab=evidence&project=shop&scenario=checkout%2Frefuse&check=0";
+  assert.equal(workspaceURL(verificationReplyAddress(origin + replyLink, origin)), replyLink);
+  for (const destination of [
+    "http://127.0.0.1:8161" + replyLink,
+    "http://localhost:8160" + replyLink,
+    origin + replyLink + "&run=run-2",
+    origin + replyLink + "&check=1",
+    origin + replyLink.replace("tab=evidence", "tab=overview"),
+    origin + replyLink.replace("check=0", "check=-1"),
+    origin + replyLink.replace("/views?", "/other?"),
+    origin + replyLink + "#link=unrelated",
+  ]) {
+    assert.equal(verificationReplyAddress(destination, origin), undefined, destination);
+  }
 
   // 2. ProjectTabsHeader & post-merge confirmation banner on Project Home.
   const { ProjectHome, ProjectTabsHeader } = bundleModule("src/features/project/project-view.tsx");
@@ -17781,6 +17796,33 @@ test("person-facing copy removes internal plumbing words", () => {
   );
   assert.ok(mixedHtml.includes("Alpha reason"), mixedHtml);
   assert.ok(mixedHtml.includes("2 more checks passed"), mixedHtml);
+
+  const replyResult = structuredClone(mixedResult);
+  replyResult.state.value.report.passed = false;
+  replyResult.state.value.report.scenarios[0] = {
+    id: "scenario-alpha",
+    outcome: "failed",
+    checks: [
+      { name: "Passed check", passed: true },
+      { name: "First failed check", passed: false },
+      { name: "Second failed check", passed: false },
+    ],
+  };
+  const replyHtml = renderToStaticMarkup(React.createElement(VerificationGroups, {
+    result: replyResult,
+    onNavigate: () => {},
+    savedReplies: {
+      scope: "fixture-project",
+      keys: new Set([
+        'highbay.fixture-project.verification-reply.["other-run","scenario-alpha",1]',
+        'highbay.fixture-project.verification-reply.["run-1","scenario-alpha",2]',
+      ]),
+      forget: () => {},
+    },
+  }));
+  assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
+  assert.ok(replyHtml.indexOf("Second failed check") < replyHtml.indexOf("Open saved reply"),
+    "recovery belongs to the exact run and saved check index, including earlier passed checks");
 });
 
 // B93: the Current design landing carries no tab, resolves to the first tab

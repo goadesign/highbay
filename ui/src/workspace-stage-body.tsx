@@ -295,7 +295,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (showBuild) {
     return (
       <WorkspaceBuildStage
-        workspace={workspace}
+        workspace={workspace} draftScope={draftScope}
         focusStartupReview={address.kind === "build" && address.focus === "service-startup"}
         proposalArrival={proposalArrival}
         heading={heading}
@@ -408,14 +408,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
     const trialMatchesRun = companionState.trialCommit === run.candidate_commit;
-    const trialChecking = target?.id === run.target_id &&
-      assembledCommit === run.candidate_commit &&
-      latestRun?.state === "running";
     const liveTrial: VerdictLiveTrial | undefined = completed === undefined || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
       builderServices,
-      checking: trialChecking,
+      checking: target?.id === run.target_id && assembledCommit === run.candidate_commit &&
+        latestRun?.state === "running",
       verified: true,
       pending: companionState.trialPending || disabled,
       error: trialMatchesRun ? (companionState.trialActionError ?? companionState.trialReadError) : undefined,
@@ -462,6 +460,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: waitingProposal.change_id, proposal: { revision: waitingProposal.request_revision },
         }}
         liveTrial={liveTrial}
+        replyDraftScope={draftScope}
         offline={disconnected}
         pending={verdictPending || buildBusy || disabled}
         error={verdictActionError ?? buildError}

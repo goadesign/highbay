@@ -6611,6 +6611,25 @@ type SendTeamMessageTeamUnavailableResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// SendTeamMessageDeliveryUnknownResponseBody is the type of the "highbay"
+// service "send_team_message" endpoint HTTP response body for the
+// "delivery_unknown" error.
+type SendTeamMessageDeliveryUnknownResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // SendTeamMessageNotFoundResponseBody is the type of the "highbay" service
 // "send_team_message" endpoint HTTP response body for the "not_found" error.
 type SendTeamMessageNotFoundResponseBody struct {
@@ -16528,6 +16547,32 @@ type VerificationFailureResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Check represented by this row, when the reason comes from one public
+	// assertion.
+	Check *VerificationCheckLocationResponseBody `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
+	// Builder who can receive a reply about this check. Omitted when there is no
+	// single current repair assignment.
+	Builder *VerificationRepairBuilderResponseBody `form:"builder,omitempty" json:"builder,omitempty" xml:"builder,omitempty"`
+}
+
+// VerificationCheckLocationResponseBody is used to define fields on response
+// body types.
+type VerificationCheckLocationResponseBody struct {
+	// Identifier of the public scenario that ran the check.
+	ScenarioID *string `form:"scenario_id,omitempty" json:"scenario_id,omitempty" xml:"scenario_id,omitempty"`
+	// Zero-based position in the saved scenario's complete, unfiltered check list.
+	CheckIndex *int `form:"check_index,omitempty" json:"check_index,omitempty" xml:"check_index,omitempty"`
+}
+
+// VerificationRepairBuilderResponseBody is used to define fields on response
+// body types.
+type VerificationRepairBuilderResponseBody struct {
+	// Registered Builder handle that owns the repair.
+	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
+	// Service the Builder is repairing.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Identity derived from the saved repair assignment.
+	Generation *string `form:"generation,omitempty" json:"generation,omitempty" xml:"generation,omitempty"`
 }
 
 // ServiceStartupStatusResponseBody is used to define fields on response body
@@ -19383,6 +19428,37 @@ type LiveTargetTrialRefRequestBody struct {
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
 	// Service the owner chose when asking about one service.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// VerificationFailureReplyRequestBody is used to define fields on request body
+// types.
+type VerificationFailureReplyRequestBody struct {
+	// Identifier of the saved verification attempt.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Check the person is replying to.
+	Check *VerificationCheckLocationRequestBody `form:"check" json:"check" xml:"check"`
+	// Repair assignment the person saw when opening their reply.
+	Builder *VerificationRepairBuilderRequestBody `form:"builder" json:"builder" xml:"builder"`
+}
+
+// VerificationCheckLocationRequestBody is used to define fields on request
+// body types.
+type VerificationCheckLocationRequestBody struct {
+	// Identifier of the public scenario that ran the check.
+	ScenarioID string `form:"scenario_id" json:"scenario_id" xml:"scenario_id"`
+	// Zero-based position in the saved scenario's complete, unfiltered check list.
+	CheckIndex int `form:"check_index" json:"check_index" xml:"check_index"`
+}
+
+// VerificationRepairBuilderRequestBody is used to define fields on request
+// body types.
+type VerificationRepairBuilderRequestBody struct {
+	// Registered Builder handle that owns the repair.
+	Handle string `form:"handle" json:"handle" xml:"handle"`
+	// Service the Builder is repairing.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// Identity derived from the saved repair assignment.
+	Generation string `form:"generation" json:"generation" xml:"generation"`
 }
 
 // RoleAgentModelRequestBody is used to define fields on request body types.
@@ -34004,6 +34080,7 @@ type TeamMessageSubjectRequestBody struct {
 	storyFlow           *StoryFlowRefRequestBody
 	designNote          *DesignNoteReferenceRequestBody
 	liveTarget          *LiveTargetTrialRefRequestBody
+	verificationFailure *VerificationFailureReplyRequestBody
 }
 
 // TeamMessageSubjectRequestBodyKind records which TeamMessageSubjectRequestBody branch is selected.
@@ -34022,6 +34099,8 @@ const (
 	TeamMessageSubjectRequestBodyKindDesignNote TeamMessageSubjectRequestBodyKind = "design_note"
 	// TeamMessageSubjectRequestBodyKindLiveTarget identifies the live_target branch.
 	TeamMessageSubjectRequestBodyKindLiveTarget TeamMessageSubjectRequestBodyKind = "live_target"
+	// TeamMessageSubjectRequestBodyKindVerificationFailure identifies the verification_failure branch.
+	TeamMessageSubjectRequestBodyKindVerificationFailure TeamMessageSubjectRequestBodyKind = "verification_failure"
 )
 
 // Kind returns the selected branch.
@@ -34173,6 +34252,30 @@ func (u *TeamMessageSubjectRequestBody) SetLiveTarget(v *LiveTargetTrialRefReque
 	}
 }
 
+// NewTeamMessageSubjectRequestBodyVerificationFailure constructs TeamMessageSubjectRequestBody with the verification_failure branch set.
+func NewTeamMessageSubjectRequestBodyVerificationFailure(v *VerificationFailureReplyRequestBody) TeamMessageSubjectRequestBody {
+	return TeamMessageSubjectRequestBody{
+		kind:                TeamMessageSubjectRequestBodyKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
+// AsVerificationFailure returns the value when the verification_failure branch is selected.
+func (u TeamMessageSubjectRequestBody) AsVerificationFailure() (_ *VerificationFailureReplyRequestBody, ok bool) {
+	if u.kind != TeamMessageSubjectRequestBodyKindVerificationFailure {
+		return
+	}
+	return u.verificationFailure, true
+}
+
+// SetVerificationFailure selects the verification_failure branch and stores v.
+func (u *TeamMessageSubjectRequestBody) SetVerificationFailure(v *VerificationFailureReplyRequestBody) {
+	*u = TeamMessageSubjectRequestBody{
+		kind:                TeamMessageSubjectRequestBodyKindVerificationFailure,
+		verificationFailure: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u TeamMessageSubjectRequestBody) Validate() error {
 	_, err := u.Value()
@@ -34191,6 +34294,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
 			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
+			string(TeamMessageSubjectRequestBodyKindVerificationFailure),
 		})
 	case TeamMessageSubjectRequestBodyKindRefineChange:
 		if u.refineChange == nil {
@@ -34222,6 +34326,11 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
 		}
 		return u.liveTarget, nil
+	case TeamMessageSubjectRequestBodyKindVerificationFailure:
+		if u.verificationFailure == nil {
+			return nil, goa.MissingFieldError("value", "TeamMessageSubjectRequestBody")
+		}
+		return u.verificationFailure, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(TeamMessageSubjectRequestBodyKindRefineChange),
@@ -34230,6 +34339,7 @@ func (u TeamMessageSubjectRequestBody) Value() (any, error) {
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
 			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
+			string(TeamMessageSubjectRequestBodyKindVerificationFailure),
 		})
 	}
 }
@@ -34301,6 +34411,12 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetLiveTarget(v)
+	case string(TeamMessageSubjectRequestBodyKindVerificationFailure):
+		var v *VerificationFailureReplyRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerificationFailure(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "TeamMessageSubjectRequestBody")
@@ -34312,6 +34428,7 @@ func (u *TeamMessageSubjectRequestBody) UnmarshalJSON(data []byte) error {
 			string(TeamMessageSubjectRequestBodyKindStoryFlow),
 			string(TeamMessageSubjectRequestBodyKindDesignNote),
 			string(TeamMessageSubjectRequestBodyKindLiveTarget),
+			string(TeamMessageSubjectRequestBodyKindVerificationFailure),
 		})
 	}
 	return nil
@@ -37902,6 +38019,15 @@ func NewSendTeamMessageRequestBody(p *highbay.SendTeamMessagePayload) *SendTeamM
 			}
 			u := contextValue
 			u.SetLiveTarget((*LiveTargetTrialRefRequestBody)(obj))
+			contextValue = u
+		case "verification_failure":
+			actual, _ := p.Context.AsVerificationFailure()
+			var obj *VerificationFailureReplyRequestBody
+			if actual != nil {
+				obj = marshalHighbayVerificationFailureReplyToVerificationFailureReplyRequestBody(actual)
+			}
+			u := contextValue
+			u.SetVerificationFailure((*VerificationFailureReplyRequestBody)(obj))
 			contextValue = u
 		}
 		body.Context = &contextValue
@@ -42503,6 +42629,21 @@ func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *hi
 // NewSendTeamMessageTeamUnavailable builds a highbay service send_team_message
 // endpoint team_unavailable error.
 func NewSendTeamMessageTeamUnavailable(body *SendTeamMessageTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSendTeamMessageDeliveryUnknown builds a highbay service send_team_message
+// endpoint delivery_unknown error.
+func NewSendTeamMessageDeliveryUnknown(body *SendTeamMessageDeliveryUnknownResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -64516,6 +64657,30 @@ func ValidateSendTeamMessageTeamUnavailableResponseBody(body *SendTeamMessageTea
 	return
 }
 
+// ValidateSendTeamMessageDeliveryUnknownResponseBody runs the validations
+// defined on SendTeamMessageDeliveryUnknownResponseBody
+func ValidateSendTeamMessageDeliveryUnknownResponseBody(body *SendTeamMessageDeliveryUnknownResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateSendTeamMessageNotFoundResponseBody runs the validations defined on
 // SendTeamMessageNotFoundResponseBody
 func ValidateSendTeamMessageNotFoundResponseBody(body *SendTeamMessageNotFoundResponseBody) (err error) {
@@ -84152,6 +84317,16 @@ func ValidateVerificationFailureResponseBody(body *VerificationFailureResponseBo
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
 		}
 	}
+	if body.Check != nil {
+		if err2 := validateVerificationCheckLocationResponseBody(body.Check, "body.check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := validateVerificationRepairBuilderResponseBody(body.Builder, "body.builder"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -84168,6 +84343,114 @@ func validateVerificationFailureResponseBody(body *VerificationFailureResponseBo
 		if utf8.RuneCountInString(*body.Reason) > 240 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
 		}
+	}
+	if body.Check != nil {
+		if err2 := validateVerificationCheckLocationResponseBody(body.Check, path+".check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := validateVerificationRepairBuilderResponseBody(body.Builder, path+".builder"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationCheckLocationResponseBody runs the validations defined
+// on VerificationCheckLocation
+func ValidateVerificationCheckLocationResponseBody(body *VerificationCheckLocationResponseBody) (err error) {
+	if body.ScenarioID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_id", "body"))
+	}
+	if body.CheckIndex == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_index", "body"))
+	}
+	if body.ScenarioID != nil {
+		if utf8.RuneCountInString(*body.ScenarioID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.scenario_id", *body.ScenarioID, utf8.RuneCountInString(*body.ScenarioID), 1, true))
+		}
+	}
+	if body.CheckIndex != nil {
+		if *body.CheckIndex < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.check_index", *body.CheckIndex, 0, true))
+		}
+	}
+	return
+}
+
+// validateVerificationCheckLocationResponseBody checks
+// VerificationCheckLocation and reports errors using the path supplied by its
+// caller
+func validateVerificationCheckLocationResponseBody(body *VerificationCheckLocationResponseBody, path string) (err error) {
+	if body.ScenarioID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_id", path))
+	}
+	if body.CheckIndex == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check_index", path))
+	}
+	if body.ScenarioID != nil {
+		if utf8.RuneCountInString(*body.ScenarioID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".scenario_id", *body.ScenarioID, utf8.RuneCountInString(*body.ScenarioID), 1, true))
+		}
+	}
+	if body.CheckIndex != nil {
+		if *body.CheckIndex < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".check_index", *body.CheckIndex, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateVerificationRepairBuilderResponseBody runs the validations defined
+// on VerificationRepairBuilder
+func ValidateVerificationRepairBuilderResponseBody(body *VerificationRepairBuilderResponseBody) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Generation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("generation", "body"))
+	}
+	if body.Handle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.handle", *body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Generation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.generation", *body.Generation, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateVerificationRepairBuilderResponseBody checks
+// VerificationRepairBuilder and reports errors using the path supplied by its
+// caller
+func validateVerificationRepairBuilderResponseBody(body *VerificationRepairBuilderResponseBody, path string) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", path))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.Generation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("generation", path))
+	}
+	if body.Handle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".handle", *body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Generation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".generation", *body.Generation, "^[0-9a-f]{64}$"))
 	}
 	return
 }
@@ -96003,6 +96286,104 @@ func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, 
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
+	return
+}
+
+// ValidateVerificationFailureReplyRequestBody runs the validations defined on
+// VerificationFailureReply
+func ValidateVerificationFailureReplyRequestBody(body *VerificationFailureReplyRequestBody) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", "body"))
+	}
+	if body.Builder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("builder", "body"))
+	}
+	if utf8.RuneCountInString(body.RunID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
+	}
+	if body.Check != nil {
+		if err2 := validateVerificationCheckLocationRequestBody(body.Check, "body.check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := validateVerificationRepairBuilderRequestBody(body.Builder, "body.builder"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateVerificationFailureReplyRequestBody checks VerificationFailureReply
+// and reports errors using the path supplied by its caller
+func validateVerificationFailureReplyRequestBody(body *VerificationFailureReplyRequestBody, path string) (err error) {
+	if body.Check == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("check", path))
+	}
+	if body.Builder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("builder", path))
+	}
+	if utf8.RuneCountInString(body.RunID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
+	}
+	if body.Check != nil {
+		if err2 := validateVerificationCheckLocationRequestBody(body.Check, path+".check"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Builder != nil {
+		if err2 := validateVerificationRepairBuilderRequestBody(body.Builder, path+".builder"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationCheckLocationRequestBody runs the validations defined on
+// VerificationCheckLocation
+func ValidateVerificationCheckLocationRequestBody(body *VerificationCheckLocationRequestBody) (err error) {
+	if utf8.RuneCountInString(body.ScenarioID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.scenario_id", body.ScenarioID, utf8.RuneCountInString(body.ScenarioID), 1, true))
+	}
+	if body.CheckIndex < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.check_index", body.CheckIndex, 0, true))
+	}
+	return
+}
+
+// validateVerificationCheckLocationRequestBody checks
+// VerificationCheckLocation and reports errors using the path supplied by its
+// caller
+func validateVerificationCheckLocationRequestBody(body *VerificationCheckLocationRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.ScenarioID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".scenario_id", body.ScenarioID, utf8.RuneCountInString(body.ScenarioID), 1, true))
+	}
+	if body.CheckIndex < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".check_index", body.CheckIndex, 0, true))
+	}
+	return
+}
+
+// ValidateVerificationRepairBuilderRequestBody runs the validations defined on
+// VerificationRepairBuilder
+func ValidateVerificationRepairBuilderRequestBody(body *VerificationRepairBuilderRequestBody) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.handle", body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	if utf8.RuneCountInString(body.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", body.ServiceKey, utf8.RuneCountInString(body.ServiceKey), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.generation", body.Generation, "^[0-9a-f]{64}$"))
+	return
+}
+
+// validateVerificationRepairBuilderRequestBody checks
+// VerificationRepairBuilder and reports errors using the path supplied by its
+// caller
+func validateVerificationRepairBuilderRequestBody(body *VerificationRepairBuilderRequestBody, path string) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".handle", body.Handle, "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$"))
+	if utf8.RuneCountInString(body.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", body.ServiceKey, utf8.RuneCountInString(body.ServiceKey), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".generation", body.Generation, "^[0-9a-f]{64}$"))
 	return
 }
 

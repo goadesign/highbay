@@ -22,6 +22,7 @@ import { WorkspaceLink, WorkspaceStage } from "./ui";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
+  draftScope: string;
   focusStartupReview?: boolean;
   proposalArrival?: ProposalArrival;
   heading?: string;
@@ -52,7 +53,7 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
+  workspace, draftScope, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
@@ -252,6 +253,13 @@ export function WorkspaceBuildStage({
       testerReport={testerReport}
       testerBlocker={testerBlocker}
       verification={verification}
+      verificationReplies={{
+        draftScope,
+        disabled: disconnected || team.chorus_status !== "connected",
+        request,
+        rememberPost: agents.rememberAcceptedMessage,
+        viewChannel: (id, opener) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id, opener),
+      }}
       serviceStartup={targetProgress.service_startup}
       focusStartupReview={focusStartupReview}
       autoVerifyFailure={autoVerifyFailure}

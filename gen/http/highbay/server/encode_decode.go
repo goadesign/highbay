@@ -3353,6 +3353,19 @@ func EncodeSendTeamMessageError(encoder func(context.Context, http.ResponseWrite
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
+		case "delivery_unknown":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSendTeamMessageDeliveryUnknownResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
+			return enc.Encode(body)
 		case "not_found":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -17579,6 +17592,44 @@ func unmarshalLiveTargetTrialRefRequestBodyToHighbayLiveTargetTrialRef(v *LiveTa
 	return res
 }
 
+// unmarshalVerificationFailureReplyRequestBodyToHighbayVerificationFailureReply
+// builds a value of type *highbay.VerificationFailureReply from a value of
+// type *VerificationFailureReplyRequestBody.
+func unmarshalVerificationFailureReplyRequestBodyToHighbayVerificationFailureReply(v *VerificationFailureReplyRequestBody) *highbay.VerificationFailureReply {
+	res := &highbay.VerificationFailureReply{
+		RunID: *v.RunID,
+	}
+	res.Check = unmarshalVerificationCheckLocationRequestBodyToHighbayVerificationCheckLocation(v.Check)
+	res.Builder = unmarshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuilder(v.Builder)
+
+	return res
+}
+
+// unmarshalVerificationCheckLocationRequestBodyToHighbayVerificationCheckLocation
+// builds a value of type *highbay.VerificationCheckLocation from a value of
+// type *VerificationCheckLocationRequestBody.
+func unmarshalVerificationCheckLocationRequestBodyToHighbayVerificationCheckLocation(v *VerificationCheckLocationRequestBody) *highbay.VerificationCheckLocation {
+	res := &highbay.VerificationCheckLocation{
+		ScenarioID: *v.ScenarioID,
+		CheckIndex: *v.CheckIndex,
+	}
+
+	return res
+}
+
+// unmarshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuilder
+// builds a value of type *highbay.VerificationRepairBuilder from a value of
+// type *VerificationRepairBuilderRequestBody.
+func unmarshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuilder(v *VerificationRepairBuilderRequestBody) *highbay.VerificationRepairBuilder {
+	res := &highbay.VerificationRepairBuilder{
+		Handle:     *v.Handle,
+		ServiceKey: *v.ServiceKey,
+		Generation: *v.Generation,
+	}
+
+	return res
+}
+
 // marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody builds a value of
 // type *ProjectTeamRoleResponseBody from a value of type
 // *highbay.ProjectTeamRole.
@@ -19198,6 +19249,37 @@ func marshalHighbayVerificationFailureToVerificationFailureResponseBody(v *highb
 		Reason:     v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+	if v.Check != nil {
+		res.Check = marshalHighbayVerificationCheckLocationToVerificationCheckLocationResponseBody(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = marshalHighbayVerificationRepairBuilderToVerificationRepairBuilderResponseBody(v.Builder)
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationCheckLocationToVerificationCheckLocationResponseBody
+// builds a value of type *VerificationCheckLocationResponseBody from a value
+// of type *highbay.VerificationCheckLocation.
+func marshalHighbayVerificationCheckLocationToVerificationCheckLocationResponseBody(v *highbay.VerificationCheckLocation) *VerificationCheckLocationResponseBody {
+	res := &VerificationCheckLocationResponseBody{
+		ScenarioID: v.ScenarioID,
+		CheckIndex: v.CheckIndex,
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationRepairBuilderToVerificationRepairBuilderResponseBody
+// builds a value of type *VerificationRepairBuilderResponseBody from a value
+// of type *highbay.VerificationRepairBuilder.
+func marshalHighbayVerificationRepairBuilderToVerificationRepairBuilderResponseBody(v *highbay.VerificationRepairBuilder) *VerificationRepairBuilderResponseBody {
+	res := &VerificationRepairBuilderResponseBody{
+		Handle:     v.Handle,
+		ServiceKey: v.ServiceKey,
+		Generation: v.Generation,
 	}
 
 	return res
