@@ -19,10 +19,9 @@ export interface ChannelReply {
 
 // ChannelReplyChoice describes either a move awaiting consent or an empty reply
 // that can open when the submitted message is confirmed.
-export interface ChannelReplyChoice {
-  kind: "move" | "next";
-  reply: ChannelReply;
-}
+export type ChannelReplyChoice =
+  | { kind: "move"; reply: ChannelReply; focusPending: boolean }
+  | { kind: "next"; reply: ChannelReply };
 
 // ChannelDraftNotice tells the composer why a shortcut left the draft intact.
 export type ChannelDraftNotice = "existing_draft" | "other_tab" | "sending";
@@ -69,13 +68,21 @@ export function createChannelDraft(scope: string) {
     state.channelDraftNotice = null;
     if (state.sendingMessage) state.channelReplyChoice = { kind: "next", reply };
     else if (sameRoute(state.channelDraft, reply)) return true;
-    else if (occupied()) state.channelReplyChoice = { kind: "move", reply };
+    else if (occupied()) state.channelReplyChoice = { kind: "move", reply, focusPending: true };
     else if (anotherTabHasDraft()) state.channelDraftNotice = "other_tab";
     else {
       write({ ...emptyDraft, recipient: reply.recipient, replyTo: reply.replyTo });
       return true;
     }
     return false;
+  }
+
+  // consumeMoveDraftFocus lets the visible composer focus an explicit reply
+  // choice once, even when Agents closes and its controls mount again.
+  function consumeMoveDraftFocus(choice: ChannelReplyChoice): boolean {
+    if (state.channelReplyChoice !== choice || choice.kind !== "move" || !choice.focusPending) return false;
+    choice.focusPending = false;
+    return true;
   }
 
   function moveToReply() {
@@ -155,7 +162,8 @@ export function createChannelDraft(scope: string) {
     saveStoredValue(recipientKey, recipient === "team" ? null : recipient);
   }
 
-  return { state, prepareMessage, selectReply, moveToReply, edit, setFiles, occupied, clearChoice, startSend, finishSend };
+  return { state, prepareMessage, selectReply, consumeMoveDraftFocus, moveToReply, edit, setFiles, occupied,
+    clearChoice, startSend, finishSend };
 }
 
 function sameDraft(left: ChannelDraft, right: ChannelDraft) {

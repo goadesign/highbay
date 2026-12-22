@@ -857,6 +857,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     closeModels,
     toggleChannel,
     replyToMessage,
+    consumeMoveDraftFocus: channel.consumeMoveDraftFocus,
     moveChannelDraftToReply,
     dismissChannelReplyChoice,
     collapse,

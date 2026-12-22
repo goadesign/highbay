@@ -629,6 +629,7 @@ export function WorkspaceOverlays({
             replyChoice={agentsState.channelReplyChoice}
             onCancelReply={agents.cancelChannelReply}
             onReplyMessage={(entry, name) => agents.replyToMessage(entry, team.roles, name)}
+            onConsumeMoveDraftFocus={agents.consumeMoveDraftFocus}
             onMoveDraft={agents.moveChannelDraftToReply}
             onDismissReplyChoice={agents.dismissChannelReplyChoice}
             recipient={agentsState.channelDraft.recipient}

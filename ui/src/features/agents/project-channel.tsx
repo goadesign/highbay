@@ -57,6 +57,7 @@ interface ProjectChannelProps {
   replyChoice: ChannelReplyChoice | null;
   onCancelReply: () => void;
   onReplyMessage: (message: TeamMessage, name: string) => void;
+  onConsumeMoveDraftFocus: (choice: ChannelReplyChoice) => boolean;
   onMoveDraft: () => void;
   onDismissReplyChoice: () => void;
   onRecipient: (recipient: ChannelRecipientTarget) => void;
@@ -92,7 +93,7 @@ export function ProjectChannel({
   dismissingQuestionIDs, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
-  message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onMoveDraft,
+  message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus, onMoveDraft,
   onDismissReplyChoice, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
@@ -149,8 +150,11 @@ export function ProjectChannel({
   }, [focusSeq, active]);
 
   useEffect(() => {
-    if (active && replyChoice?.kind === "move") moveDraftButton.current?.focus({ preventScroll: true });
-  }, [active, replyChoice]);
+    const button = moveDraftButton.current;
+    if (active && button !== null && replyChoice?.kind === "move" && onConsumeMoveDraftFocus(replyChoice)) {
+      button.focus({ preventScroll: true });
+    }
+  }, [active, replyChoice, onConsumeMoveDraftFocus]);
 
   useLayoutEffect(() => {
     if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;

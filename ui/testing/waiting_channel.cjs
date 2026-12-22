@@ -232,25 +232,50 @@ module.exports = async function testWaitingChannel() {
     assert.equal(transcript.scrollTop, 800, "reading resumes when the keyboard closes");
     assert.equal(composer.value, "Keep this draft");
 
+    width = 1440;
+    const reply = () => find('.workspace-transcript button[aria-label="Reply to Architect"]');
+    const moveDraft = () => find(".channel-draft-feedback .workspace-actions button");
+    await act(() => { reply().focus(); reply().click(); });
+    assert.ok(win.document.activeElement === moveDraft(), "an explicit reply focuses the new draft choice");
+    await act(() => { details.focus(); details.click(); });
+    await act(() => find('[aria-label="Close Details"]').click());
+    assert.ok(win.document.activeElement === details, "revealing a pending draft choice does not focus it again");
+    assert.equal(composer.value, "Keep this draft");
+
+    await act(agents.collapse);
+    await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
+    assert.ok(!dock.isConnected, "the closed dock releases its mounted controls");
+    await act(agents.openChannel);
+    assert.ok(win.document.activeElement === details, "remounting the channel does not repeat the draft choice's focus");
+    assert.equal(moveDraft().textContent, "Move draft to this reply");
+
+    await act(() => { reply().focus(); reply().click(); });
+    assert.ok(win.document.activeElement === moveDraft(), "a new explicit reply can focus its choice again");
+    const keep = find(".channel-draft-feedback .workspace-actions button:last-child");
+    await act(() => keep.click());
+    assert.equal(find('textarea[aria-label="Message the agents"]').value, "Keep this draft");
+    assert.ok(win.document.querySelector(".channel-draft-feedback") === null, "cancelling clears only the choice");
+
     // Back reopens the same proposal's review, while Reference stays open
     // behind the dock and the composer still has focus.
-    width = 1440;
+    const reopenedDock = find("#highbay-agents");
+    const reopenedComposer = find('textarea[aria-label="Message the agents"]');
     await act(prepareReviewHistory);
     const reference = find('[data-detail-pane][data-place="side"] h2');
     assert.equal(reference.textContent, "How Highbay designs your system");
     await act(agents.toggle);
-    await act(() => composer.focus());
+    await act(() => reopenedComposer.focus());
     await act(() => traverseHistory(-1));
     const reviewHeading = find('[data-detail-pane][data-place="overlay"] h2');
     assert.ok(win.document.activeElement === reviewHeading, "Back opens the same proposal’s review from the dock");
-    assert.equal(dock.hidden, true);
+    assert.equal(reopenedDock.hidden, true);
     assert.equal(reference.isConnected, true, "Reference remains mounted beside the review");
     await act(() => traverseHistory(1));
-    assert.equal(dock.hidden, true, "Reference still holds the slot when the review leaves");
+    assert.equal(reopenedDock.hidden, true, "Reference still holds the slot when the review leaves");
     assert.ok(win.document.activeElement === reference, "leaving the review returns focus to visible Reference");
 
     await act(agents.toggle);
-    await act(() => composer.focus());
+    await act(() => reopenedComposer.focus());
     await act(() => traverseHistory(-1));
     await act(() => details.focus());
     await act(() => traverseHistory(1));
