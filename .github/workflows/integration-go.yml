@@ -115,7 +115,7 @@ jobs:
             archive="temporal_cli_${TEMPORAL_CLI_VERSION}_darwin_arm64.tar.gz"
             sha256="$TEMPORAL_CLI_SHA256"
           fi
-          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+          curl -fsSL --retry 2 --retry-max-time 100 --max-time 45 -o "$RUNNER_TEMP/$archive" \
             "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/$archive"
           echo "$sha256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/bin"
