@@ -45,14 +45,18 @@ export function buildWorkspaceAgreementLists(
   const blockerTitle = blockerKey === undefined ? undefined : agreementTitles.get(blockerKey);
   const readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey));
   const approvalBlockers = new Set(details?.approval_blockers.map(changeRevisionKey));
+  const earlierRequests = activeTarget !== undefined && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests";
+  const orderNext = "Set it aside to check which request can be added next.";
 
   // An outside agreement is set aside by revision without replacing the current target.
   const waitingRow = (agreement: BuildAgreement, detail: string | undefined): BuildAgreementRow => {
     const row = agreementRow(agreement);
+    const holdsApproval = approvalBlockers.has(row.id);
+    const approval = holdsApproval ? "This fix blocks approval." : undefined;
     return {
-      ...row, detail,
+      ...row, detail: [detail, approval].filter(Boolean).join(" ") || undefined,
       setAside: missingAgreementTitle || details === undefined ? undefined : {
-        kind: "waiting", id: row.id, title: row.title, holdsApproval: approvalBlockers.has(row.id),
+        kind: "waiting", id: row.id, title: row.title, holdsApproval, blocksOrder: row.id === blockerKey,
         confirm: () => onSetAside({ agreement, from: { kind: "waiting" } }),
       },
     };
@@ -60,15 +64,15 @@ export function buildWorkspaceAgreementLists(
 
   const waitingAgreements = workspace.waiting_agreements.map((agreement) => {
     const key = changeRevisionKey(agreement);
-    if (key === blockerKey) return waitingRow(agreement, "Agreed against a different set of earlier requests");
-    if (readyKeys.has(key)) return waitingRow(agreement, blocker === undefined ? undefined : "Ready to add");
-    return waitingRow(agreement, blockerTitle === undefined ? undefined : `Waiting behind “${blockerTitle}”`);
+    if (key === blockerKey) return waitingRow(agreement, `This design doesn’t include ${earlierRequests}. ${orderNext}`);
+    if (readyKeys.has(key)) return waitingRow(agreement, "Ready to add.");
+    return waitingRow(agreement, blockerTitle === undefined ? undefined : `Waiting behind “${blockerTitle}”.`);
   });
   const preparingAgreements = workspace.preparing_agreements.map((agreement) => {
     const key = changeRevisionKey(agreement);
-    return key === blockerKey || approvalBlockers.has(key)
-      ? waitingRow(agreement, "Needs review with the earlier requests")
-      : agreementRow(agreement);
+    if (key === blockerKey) return waitingRow(agreement, `Review this design with the earlier changes. ${orderNext}`);
+    if (approvalBlockers.has(key)) return waitingRow(agreement, "This design still needs review with the earlier changes.");
+    return agreementRow(agreement);
   });
   const preparingBlocker = preparingAgreements.find((row) => row.id === blockerKey);
   const buildWaitingAgreements = [

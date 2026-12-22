@@ -2,7 +2,7 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -41,7 +41,7 @@ export type SetAsideSelection = {
   confirm: () => void;
 } & (
   { kind: "included"; endsBuild: boolean; hasDependentChanges: boolean } |
-  { kind: "waiting"; id: string; holdsApproval: boolean }
+  { kind: "waiting"; id: string; holdsApproval: boolean; blocksOrder: boolean }
 );
 
 // A service row displays its latest observed progress, pinned slice owner, and any active blocker.
@@ -227,7 +227,7 @@ interface ProjectBuildBandProps {
 export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy = false, onStart }: ProjectBuildBandProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const groups = [
-    { title: "Agreed for the next build", agreements: waiting, start: onStart },
+    { title: "Waiting requests", agreements: waiting, start: onStart },
     { title: "Preparing the next build", agreements: preparing },
   ];
   return <>
@@ -241,15 +241,15 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
       </div>
       <div className="project-build-card">
         {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
-        <ProjectAgreementList label="Requests in this build" agreements={current.agreements} onNavigate={onNavigate}
+        <BuildAgreementList label="Requests in this build" agreements={current.agreements} onNavigate={onNavigate}
           onSetAside={busy ? undefined : setChangeToSetAside} />
       </div>
     </section>}
     {groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : (
       <section key={title} className="project-band" aria-label={title}>
         <h2>{title}</h2>
-        <ProjectAgreementList label={title} agreements={agreements} onNavigate={onNavigate}
-          onSetAside={busy ? undefined : setChangeToSetAside} />
+        <BuildAgreementList label={title} agreements={agreements} onNavigate={onNavigate}
+          onSetAside={setChangeToSetAside} busy={busy} />
         {start === undefined ? null : <Button variant="primary" onClick={start} disabled={busy}>Start build</Button>}
       </section>
     ))}
@@ -278,7 +278,7 @@ export function BuildRequestsView({ build, included, setAside, busy, onNavigate 
         </div>
         <h1>Requests in this build</h1>
         {included.length === 0 ? <p>There are no requests in an active build.</p> : (
-          <ProjectAgreementList label="Requests in this build" agreements={included}
+          <BuildAgreementList label="Requests in this build" agreements={included}
             onNavigate={onNavigate} onSetAside={busy ? undefined : select} />
         )}
         <ProjectSetAside agreements={setAside} onNavigate={onNavigate} busy={busy} />
@@ -358,7 +358,9 @@ export function BuildView({
     const rail = railRef.current;
     if (rail === null) return;
     const previous = railLayout.current;
-    const items = rail.querySelectorAll<HTMLElement>(".build-waiting > h2, .build-proposal-card, .build-agreement-card");
+    const items = rail.querySelectorAll<HTMLElement>(
+      ".build-waiting > h2, .build-waiting .project-build-agreement, .build-proposal-card, .build-agreement-card",
+    );
     const positions = new Map<HTMLElement, number>();
     for (const item of items) positions.set(item, item.offsetTop);
     const width = rail.offsetWidth;
@@ -618,9 +620,9 @@ export function BuildView({
               );
             })}
           </ul>
-          {proposals.length === 0 && waiting.length === 0 && discarded === undefined ? null : (
-            <section className="build-waiting" aria-label="Proposed during this build">
-              <h2>Proposed during this build</h2>
+          {proposals.length === 0 && discarded === undefined ? null : (
+            <section className="build-waiting" aria-label="Proposals">
+              <h2>Proposals</h2>
               {discarded === undefined ? null : (
                 <div className="build-proposal-card" tabIndex={-1} data-proposal-arrival={`discarded:${discarded.id}`}>
                   <h3>Discarded</h3>
@@ -640,21 +642,14 @@ export function BuildView({
                   </li>;
                 })}
               </ul>}
-              {waiting.length === 0 ? null : <>
-                <ul aria-label="Requests for the next build">
-                  {waiting.map((item) => <li className="build-proposal-card" key={item.id} tabIndex={-1}
-                    data-proposal-arrival={`agreed:${item.id}`}>
-                    <h3>Agreed for the next build</h3>
-                    <div className="build-waiting-request-title">
-                      <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-                      <BuildChangeMenu item={item} disabled={busy} onSelect={setChangeToSetAside} />
-                    </div>
-                    {item.detail === undefined ? null : <small>{item.detail}</small>}
-                    {waiting.length === 1 ? addWaiting : null}
-                  </li>)}
-                </ul>
-                {waiting.length > 1 ? addWaiting : null}
-              </>}
+            </section>
+          )}
+          {waiting.length === 0 ? null : (
+            <section className="build-waiting" aria-label="Waiting requests">
+              <h2>Waiting requests</h2>
+              <BuildAgreementList label="Waiting requests" agreements={waiting} onNavigate={onNavigate}
+                onSetAside={setChangeToSetAside} busy={busy} focusArrival />
+              {addWaiting}
             </section>
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
@@ -662,11 +657,11 @@ export function BuildView({
               requests={included.slice(0, 3).map((item) => ({
                 ...item,
                 action: busy || included.length === 1 ? null :
-                  <BuildChangeMenu item={item} onSelect={setChangeToSetAside} />,
+                  <BuildChangeAction item={item} onSelect={setChangeToSetAside} />,
               }))}
               onNavigate={onNavigate}
               headerAction={included.length === 1 && !busy ? (
-                <BuildChangeMenu item={included[0]} onSelect={setChangeToSetAside} />
+                <BuildChangeAction item={included[0]} onSelect={setChangeToSetAside} />
               ) : null}
             >
               {included.length <= 3 ? null : (
@@ -812,32 +807,45 @@ export function BuildView({
   </>;
 }
 
-// ProjectAgreementList keeps each entry on its saved agreement address and omits empty lists.
-function ProjectAgreementList({ label, agreements, onNavigate, onSetAside }: {
+// BuildAgreementList keeps each entry on its saved agreement address and omits empty lists.
+function BuildAgreementList({ label, agreements, onNavigate, onSetAside, busy, focusArrival }: {
   label: string;
   agreements: readonly BuildAgreementRow[];
   onNavigate: (address: WorkspaceAddress) => void;
   onSetAside?: (selection: SetAsideSelection) => void;
+  busy?: boolean;
+  focusArrival?: boolean;
 }) {
+  const listID = useId();
   return agreements.length === 0 ? null : <ul className="workspace-rows" aria-label={label}>
-    {agreements.map((item) => <li key={item.id} className="project-build-agreement">
-      <WorkspaceLink address={item.address} onNavigate={onNavigate}>
-        <strong>{item.title}</strong>
-        {item.detail === undefined ? null : <span>{item.detail}</span>}
-      </WorkspaceLink>
-      {onSetAside === undefined ? null : <BuildChangeMenu item={item} onSelect={onSetAside} />}
-    </li>)}
+    {agreements.map((item, index) => {
+      const noteID = item.detail === undefined ? undefined : `${listID}-${index}`;
+      return <li key={item.id} className="project-build-agreement"
+        tabIndex={focusArrival ? -1 : undefined} data-proposal-arrival={focusArrival ? `agreed:${item.id}` : undefined}>
+        <WorkspaceLink address={item.address} onNavigate={onNavigate}>
+          <strong>{item.title}</strong>
+        </WorkspaceLink>
+        {onSetAside === undefined ? null : <BuildChangeAction item={item} description={noteID}
+          disabled={busy} onSelect={onSetAside} />}
+        {item.detail === undefined ? null : <p id={noteID} className="project-build-agreement-note">{item.detail}</p>}
+      </li>;
+    })}
   </ul>;
 }
 
-// BuildChangeMenu opens a confirmation for the agreement and build shown on the row.
-function BuildChangeMenu({ item, disabled, onSelect }: {
+// BuildChangeAction puts Set aside on the row when it can unlock another decision.
+function BuildChangeAction({ item, description, disabled, onSelect }: {
   item: BuildAgreementRow;
+  description?: string;
   disabled?: boolean;
   onSelect: (selection: SetAsideSelection) => void;
 }) {
   const selection = item.setAside;
   if (selection === undefined) return null;
+  if (selection.kind === "waiting" && (selection.blocksOrder || selection.holdsApproval)) {
+    return <Button variant="ghost" aria-label={`Set aside ${item.title}`} aria-describedby={description} disabled={disabled}
+      onClick={() => onSelect(selection)}>Set aside</Button>;
+  }
   const label = selection.kind === "waiting" ? `Actions for waiting request ${item.title}` : `Actions for ${item.title}`;
   return <BuildActionMenu label={label} action="Set aside" disabled={disabled} onSelect={() => onSelect(selection)} />;
 }
@@ -865,7 +873,8 @@ export function SetAsideDialog({ selection, waiting, busy, onClose }: {
   onClose: () => void;
 }) {
   const stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside }) =>
-    id === selection.id && setAside?.kind === "waiting" && setAside.holdsApproval === selection.holdsApproval);
+    id === selection.id && setAside?.kind === "waiting" && setAside.holdsApproval === selection.holdsApproval &&
+    setAside.blocksOrder === selection.blocksOrder);
   const keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
     title={selection === undefined ? "Set this request aside?" : `Set aside “${selection.title}”?`}
@@ -881,7 +890,7 @@ export function SetAsideDialog({ selection, waiting, busy, onClose }: {
       {selection.kind === "included" ? <strong>{selection.title}</strong> : null}
       {stale ? <p>This request changed. Close this dialog and review the request again.</p> : selection.kind === "waiting" ? <>
         <p>You can resume this request from Set aside in Work.</p>
-        {selection.holdsApproval ? <p>This fix will no longer block approval of the verified build.</p> : null}
+        {selection.holdsApproval ? <p>This fix will no longer block approval of this build.</p> : null}
       </> : selection.endsBuild ? <p>
         This build will end. Its working copies and commits will be kept.
         {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}

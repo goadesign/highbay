@@ -185,12 +185,14 @@
   color: var(--faint);
 }
 .build-waiting ul {
+  inline-size: 100%;
+}
+.build-waiting ul:not(.workspace-rows) {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   gap: 6px;
-  inline-size: 100%;
 }
 .build-waiting small {
   display: block;
@@ -220,14 +222,6 @@
 .build-proposal-card p {
   margin: 0;
   font-size: 14px;
-}
-
-.build-waiting-request-title {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s2);
-  inline-size: 100%;
 }
 
 .build-membership {
@@ -264,7 +258,7 @@
   display: block;
   color: var(--muted);
 }
-:is(.build-membership, .build-waiting-request-title) button.workspace-link {
+.build-membership button.workspace-link {
   min-inline-size: 32px;
   min-block-size: 32px;
   justify-content: center;
@@ -309,7 +303,7 @@
   .brief-field textarea {
     resize: none;
   }
-  :is(.build-membership, .build-waiting-request-title) button.workspace-link {
+  .build-membership button.workspace-link {
     min-inline-size: 44px;
     min-block-size: 44px;
   }

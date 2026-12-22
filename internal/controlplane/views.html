@@ -8873,6 +8873,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: center;
     padding-inline-end: 6px;
   }
+  .project-build-agreement-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0 10px 12px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
   .project-build-agreement button.workspace-link {
     width: 36px;
     min-height: 36px;
@@ -8995,7 +9003,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: min(100%, 700px);
   }
   @media (pointer: coarse) {
-    .project-build-agreement button.workspace-link {
+    .project-build-agreement > button {
       min-inline-size: 44px;
       min-block-size: 44px;
     }
@@ -9169,12 +9177,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--faint);
   }
   .build-waiting ul {
+    inline-size: 100%;
+  }
+  .build-waiting ul:not(.workspace-rows) {
     margin: 0;
     padding: 0;
     list-style: none;
     display: grid;
     gap: 6px;
-    inline-size: 100%;
   }
   .build-waiting small {
     display: block;
@@ -9201,13 +9211,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .build-proposal-card p {
     margin: 0;
     font-size: 14px;
-  }
-  .build-waiting-request-title {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--s2);
-    inline-size: 100%;
   }
   .build-membership {
     display: grid;
@@ -9243,7 +9246,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: block;
     color: var(--muted);
   }
-  :is(.build-membership, .build-waiting-request-title) button.workspace-link {
+  .build-membership button.workspace-link {
     min-inline-size: 32px;
     min-block-size: 32px;
     justify-content: center;
@@ -9283,7 +9286,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .brief-field textarea {
       resize: none;
     }
-    :is(.build-membership, .build-waiting-request-title) button.workspace-link {
+    .build-membership button.workspace-link {
       min-inline-size: 44px;
       min-block-size: 44px;
     }
@@ -122758,25 +122761,26 @@ return [
 ].some((agreement) => !titles.has(changeRevisionKey(agreement)));
 }
 function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
-let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2?.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2?.approval_blockers.map(changeRevisionKey)), waitingRow = (agreement, detail) => {
-let row = agreementRow(agreement);
+let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2?.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2?.approval_blockers.map(changeRevisionKey)), earlierRequests = activeTarget !== void 0 && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests", orderNext = "Set it aside to check which request can be added next.", waitingRow = (agreement, detail) => {
+let row = agreementRow(agreement), holdsApproval = approvalBlockers.has(row.id);
 return {
 ...row,
-detail,
+detail: [detail, holdsApproval ? "This fix blocks approval." : void 0].filter(Boolean).join(" ") || void 0,
 setAside: missingAgreementTitle || details2 === void 0 ? void 0 : {
 kind: "waiting",
 id: row.id,
 title: row.title,
-holdsApproval: approvalBlockers.has(row.id),
+holdsApproval,
+blocksOrder: row.id === blockerKey,
 confirm: () => onSetAside({ agreement, from: { kind: "waiting" } })
 }
 };
 }, waitingAgreements = workspace.waiting_agreements.map((agreement) => {
 let key = changeRevisionKey(agreement);
-return key === blockerKey ? waitingRow(agreement, "Agreed against a different set of earlier requests") : readyKeys.has(key) ? waitingRow(agreement, blocker === void 0 ? void 0 : "Ready to add") : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D"));
+return key === blockerKey ? waitingRow(agreement, "This design doesn\u2019t include ".concat(earlierRequests, ". ").concat(orderNext)) : readyKeys.has(key) ? waitingRow(agreement, "Ready to add.") : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D."));
 }), preparingAgreements = workspace.preparing_agreements.map((agreement) => {
 let key = changeRevisionKey(agreement);
-return key === blockerKey || approvalBlockers.has(key) ? waitingRow(agreement, "Needs review with the earlier requests") : agreementRow(agreement);
+return key === blockerKey ? waitingRow(agreement, "Review this design with the earlier changes. ".concat(orderNext)) : approvalBlockers.has(key) ? waitingRow(agreement, "This design still needs review with the earlier changes.") : agreementRow(agreement);
 }), preparingBlocker = preparingAgreements.find((row) => row.id === blockerKey), buildWaitingAgreements = [
 ...waitingAgreements.slice(0, readyKeys.size),
 ...preparingBlocker === void 0 ? [] : [preparingBlocker],
@@ -123744,7 +123748,7 @@ flows.length,
 }
 function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy = !1, onStart }) {
 let [changeToSetAside, setChangeToSetAside] = (0, import_react38.useState)(), groups = [
-{ title: "Agreed for the next build", agreements: waiting, start: onStart },
+{ title: "Waiting requests", agreements: waiting, start: onStart },
 { title: "Preparing the next build", agreements: preparing }
 ];
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
@@ -123762,7 +123766,7 @@ current.verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "project-build-card", children: [
 current.progress === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "project-build-progress", children: current.progress }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
-ProjectAgreementList,
+BuildAgreementList,
 {
 label: "Requests in this build",
 agreements: current.agreements,
@@ -123775,12 +123779,13 @@ onSetAside: busy ? void 0 : setChangeToSetAside
 groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "project-band", "aria-label": title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h2", { children: title }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
-ProjectAgreementList,
+BuildAgreementList,
 {
 label: title,
 agreements,
 onNavigate,
-onSetAside: busy ? void 0 : setChangeToSetAside
+onSetAside: setChangeToSetAside,
+busy
 }
 ),
 start === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "primary", onClick: start, disabled: busy, children: "Start build" })
@@ -123803,7 +123808,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceLink, { address: build ?? { kind: "project" }, onNavigate, children: build === void 0 ? "Back to Work" : "Back to Build" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h1", { children: "Requests in this build" }),
 included.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "There are no requests in an active build." }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
-ProjectAgreementList,
+BuildAgreementList,
 {
 label: "Requests in this build",
 agreements: included,
@@ -123909,7 +123914,9 @@ let [checkingCopy, setCheckingCopy] = (0, import_react38.useState)(), [changeToS
 (0, import_react38.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
-let previous = railLayout.current, items = rail.querySelectorAll(".build-waiting > h2, .build-proposal-card, .build-agreement-card"), positions = /* @__PURE__ */ new Map();
+let previous = railLayout.current, items = rail.querySelectorAll(
+".build-waiting > h2, .build-waiting .project-build-agreement, .build-proposal-card, .build-agreement-card"
+), positions = /* @__PURE__ */ new Map();
 for (let item of items) positions.set(item, item.offsetTop);
 let width = rail.offsetWidth;
 railLayout.current = { width, positions }, !(previous === void 0 || previous.width !== width) && animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
@@ -124075,8 +124082,8 @@ row.currentStep?.count === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtim
 }
 ) }, row.key);
 }) }),
-proposals.length === 0 && waiting.length === 0 && discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "build-waiting", "aria-label": "Proposed during this build", children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h2", { children: "Proposed during this build" }),
+proposals.length === 0 && discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "build-waiting", "aria-label": "Proposals", children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h2", { children: "Proposals" }),
 discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "build-proposal-card", tabIndex: -1, "data-proposal-arrival": "discarded:".concat(discarded.id), children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { children: "Discarded" }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: discarded.title }),
@@ -124107,38 +124114,32 @@ children: action
 },
 id
 );
-}) }),
-waiting.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("ul", { "aria-label": "Requests for the next build", children: waiting.map((item) => /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
-"li",
-{
-className: "build-proposal-card",
-tabIndex: -1,
-"data-proposal-arrival": "agreed:".concat(item.id),
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { children: "Agreed for the next build" }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "build-waiting-request-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceLink, { address: item.address, onNavigate, children: item.title }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, disabled: busy, onSelect: setChangeToSetAside })
+}) })
 ] }),
-item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("small", { children: item.detail }),
-waiting.length === 1 ? addWaiting : null
-]
-},
-item.id
-)) }),
-waiting.length > 1 ? addWaiting : null
-] })
+waiting.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "build-waiting", "aria-label": "Waiting requests", children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h2", { children: "Waiting requests" }),
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+BuildAgreementList,
+{
+label: "Waiting requests",
+agreements: waiting,
+onNavigate,
+onSetAside: setChangeToSetAside,
+busy,
+focusArrival: !0
+}
+),
+addWaiting
 ] }),
 included.length === 0 && agreedDesign === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
 BuildScopeCard,
 {
 requests: included.slice(0, 3).map((item) => ({
 ...item,
-action: busy || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, onSelect: setChangeToSetAside })
+action: busy || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeAction, { item, onSelect: setChangeToSetAside })
 })),
 onNavigate,
-headerAction: included.length === 1 && !busy ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item: included[0], onSelect: setChangeToSetAside }) : null,
+headerAction: included.length === 1 && !busy ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeAction, { item: included[0], onSelect: setChangeToSetAside }) : null,
 children: [
 included.length <= 3 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "quiet", address: { kind: "build-requests" }, onNavigate, children: [
 "All ",
@@ -124301,18 +124302,49 @@ onClose: () => setChangeToSetAside(void 0)
 )
 ] });
 }
-function ProjectAgreementList({ label, agreements, onNavigate, onSetAside }) {
-return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item) => /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("li", { className: "project-build-agreement", children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { address: item.address, onNavigate, children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: item.title }),
-item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("span", { children: item.detail })
-] }),
-onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, onSelect: onSetAside })
-] }, item.id)) });
+function BuildAgreementList({ label, agreements, onNavigate, onSetAside, busy, focusArrival }) {
+let listID = (0, import_react38.useId)();
+return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item, index2) => {
+let noteID = item.detail === void 0 ? void 0 : "".concat(listID, "-").concat(index2);
+return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
+"li",
+{
+className: "project-build-agreement",
+tabIndex: focusArrival ? -1 : void 0,
+"data-proposal-arrival": focusArrival ? "agreed:".concat(item.id) : void 0,
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceLink, { address: item.address, onNavigate, children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: item.title }) }),
+onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+BuildChangeAction,
+{
+item,
+description: noteID,
+disabled: busy,
+onSelect: onSetAside
 }
-function BuildChangeMenu({ item, disabled, onSelect }) {
+),
+item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { id: noteID, className: "project-build-agreement-note", children: item.detail })
+]
+},
+item.id
+);
+}) });
+}
+function BuildChangeAction({ item, description, disabled, onSelect }) {
 let selection = item.setAside;
 if (selection === void 0) return null;
+if (selection.kind === "waiting" && (selection.blocksOrder || selection.holdsApproval))
+return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+Button,
+{
+variant: "ghost",
+"aria-label": "Set aside ".concat(item.title),
+"aria-describedby": description,
+disabled,
+onClick: () => onSelect(selection),
+children: "Set aside"
+}
+);
 let label = selection.kind === "waiting" ? "Actions for waiting request ".concat(item.title) : "Actions for ".concat(item.title);
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildActionMenu, { label, action: "Set aside", disabled, onSelect: () => onSelect(selection) });
 }
@@ -124335,7 +124367,7 @@ pending.current = onSelect;
 );
 }
 function SetAsideDialog({ selection, waiting, busy, onClose }) {
-let stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside: setAside2 }) => id === selection.id && setAside2?.kind === "waiting" && setAside2.holdsApproval === selection.holdsApproval), keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", dialog = /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+let stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside: setAside2 }) => id === selection.id && setAside2?.kind === "waiting" && setAside2.holdsApproval === selection.holdsApproval && setAside2.blocksOrder === selection.blocksOrder), keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", dialog = /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 ModalDialog,
 {
 id: "build-set-aside",
@@ -124352,7 +124384,7 @@ children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61
 selection.kind === "included" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: selection.title }) : null,
 stale ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "This request changed. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "You can resume this request from Set aside in Work." }),
-selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "This fix will no longer block approval of the verified build." }) : null
+selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "This fix will no longer block approval of this build." }) : null
 ] }) : selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("p", { children: [
 "This build will end. Its working copies and commits will be kept.",
 selection.hasDependentChanges ? " You\u2019ll review the requests that depend on it before building them again." : null

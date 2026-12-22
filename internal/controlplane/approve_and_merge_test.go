@@ -598,9 +598,17 @@ func waitingFixMergeFixture(
 	f := newUnapprovedStudioMergeFixture(t)
 	f.writeReport(t, passingReport)
 	included = &genhighbay.BuildAgreement{ChangeID: f.payload.ChangeID, RequestRevision: f.payload.RequestRevision}
-	older = orderedAgreementFixture(t, f.cp, "older-refund-notice").reference()
+	const olderID, olderTitle = "older-refund-notice", "Send a receipt after each refund"
+	saveProposedCardFixture(t, f.cp, f.cp.team.Owner, olderID, olderTitle, refundAnalysis(olderTitle))
+	proposal := attachBuildSnapshot(t, f.cp, olderID)
+	agreed, err := f.cp.ConfirmIntent(f.ctx, &genhighbay.ConfirmIntentPayload{
+		ChangeID: olderID, RequestRevision: proposal.RequestRevision,
+		Answers: map[string]string{}, Examples: proposal.Examples,
+	})
+	require.NoError(t, err)
+	older = &genhighbay.BuildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}
 	markRequiredFix(t, f.cp, included)
-	_, err := f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
+	_, err = f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
 		Agreement: older, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
 	require.NoError(t, err)
