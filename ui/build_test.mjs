@@ -12436,7 +12436,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.ok(modelStatuses(renderModelSettings([liveOscErrorBuilder, attachedBuilder]))
     .includes("1 running · 1 reported an error · Includes your Codex session"),
     "a good attached session retains its identity without obscuring the other Builder's error");
-  ctrl.openModels({});
+  ctrl.openModels({ focus() {} });
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
