@@ -5139,7 +5139,11 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
 }
 
 // checkActivityOverflow keeps Activity open in two real readers while the
-// Tester joins below the visible Builder, then exercises the scroll cue.
+// Tester joins below the visible Builder, then exercises the scroll cue. It
+// returns the published state and the desktop reader's metrics taken just
+// before the Tester's next report, after the panel it opened has settled, so
+// the transition's stage checks compare the server's update, not the reader's
+// own opening of Activity beside the stage.
 async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports, themes, captureDir) {
   const phone = viewports.find(viewport => viewport.mobile);
   if (phone === undefined) throw new Error("Activity overflow requires a phone viewport");
@@ -5328,6 +5332,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       };
     })()`;
     const reading = await evaluate(tab, readingPosition);
+    const beforeMetrics = await collectMetrics(tab);
     await advanceStep(origin, scenario + "/tester-reports-next-step");
     const published = await waitForRenderedVersion(tab, origin, scenario + "/tester-reports-next-step");
     const updated = await evaluate(tab, readingPosition);
@@ -5339,7 +5344,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         before ${JSON.stringify(reading)}; after ${JSON.stringify(updated)}`);
     }
     await capture(tab, "desktop-tester-reported-next-step");
-    return published;
+    return { nextState: published, beforeMetrics };
   } finally {
     await closeTab(reader);
     await dt.send("Target.disposeBrowserContext", { browserContextId });
@@ -5409,7 +5414,9 @@ const dockHeaderRow = `(() => {
 })()`;
 
 // checkActivityRecovery follows Needs you to the Builder below the visible
-// cards in the phone panel, then opens the same recovery action in Build.
+// cards in the phone panel, then opens the same recovery action in Build. It
+// returns the published state and the reader's metrics once the Activity it
+// opened has settled, so the transition's stage checks start from there.
 async function checkActivityRecovery(tab, origin, captureDir, theme) {
   await setQuestionActivity(tab, true);
   const entry = await evaluate(tab, "({ name: 'entry', width: innerWidth, height: innerHeight })");
@@ -5420,6 +5427,8 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
   await waitForFiniteAnimations(tab, dockAnimations, "Agents header before the recovery");
   const tabsBefore = (await evaluate(tab, dockHeaderRow)).tabs;
   await setViewportAndTheme(tab, entry, theme);
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Activity open before the recovery");
+  const beforeMetrics = await collectMetrics(tab);
   const scenario = "build-activity-recovery";
   const phone = await openTab(tab.dt);
   const recoveryStep = scenario + "/builder-recovery-needed";
@@ -5506,7 +5515,7 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
     await closeTab(buildReader);
     await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
   }
-  return state;
+  return { nextState: state, beforeMetrics };
 }
 
 // openBuilderCopyReview follows the saved request from Needs you to Build
@@ -7606,9 +7615,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       phoneDraftCheck = res.check;
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
     } else if (scenarioName === "build-activity-overflow" && state.step_name === "builder-reports-first") {
-      state = await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir);
+      // These steps open Activity themselves, so they report where the stage
+      // settled beside it before the server's update.
+      ({ nextState: state, beforeMetrics: beforeSnapshot } =
+        await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir));
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
-      state = await checkActivityRecovery(tab, origin, captureDir, primaryTheme);
+      ({ nextState: state, beforeMetrics: beforeSnapshot } = await checkActivityRecovery(tab, origin, captureDir, primaryTheme));
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
       state = await checkHeldActivityRecovery(tab, origin, captureDir);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
