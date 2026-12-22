@@ -5326,7 +5326,9 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       if (viewport.mobile) {
         // A height fitted to the phone's stacked cards is fitted again below
         // the stage, where the same cards sit side by side with no empty
-        // band under them, and again on the phone.
+        // band under them, and again on the phone. Below the stage the moved
+        // panel matches Activity opened there afresh, the product's own fit
+        // for the same cards and window.
         for (const next of [viewports.find(entry => entry.name === "laptop"), phone]) {
           await setViewportAndTheme(target, next, themes[0]);
           const refitted = await until(target, `(() => {
@@ -5336,6 +5338,16 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
           })()`);
           if (refitted.timed_out) {
             throw new Error(`Activity kept another place's height at ${next.name}: ${JSON.stringify(await evaluate(target, measure))}`);
+          }
+          if (next.mobile) continue;
+          await waitForFiniteAnimations(target, "document.getAnimations()", `Activity moved to ${next.name}`);
+          const moved = await evaluate(target, measure);
+          await setQuestionActivity(target, false);
+          await setQuestionActivity(target, true);
+          await waitForFiniteAnimations(target, "document.getAnimations()", `Activity reopened at ${next.name}`);
+          const opened = await evaluate(target, measure);
+          if (Math.abs(moved.panelHeight - opened.panelHeight) > 1) {
+            throw new Error(`Activity kept another place's height at ${next.name}: ` + JSON.stringify({ moved, opened }));
           }
         }
         // Widened past 1360 px the panel docks at the stage's right and still
@@ -5410,21 +5422,31 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         const laptop = viewports.find(entry => entry.name === "laptop");
         await setViewportAndTheme(target, laptop, themes[0]);
         const height = 'document.getElementById("highbay-agents").offsetHeight';
-        const automatic = await evaluate(target, height);
+        // The grip steps from the height it reports, so each press waits
+        // until the grip reports the panel's height, and the next press waits
+        // for that one to show. It grows the panel, or shrinks it when there
+        // is no room to grow.
+        const grip = `(() => {
+          const grip = document.querySelector("#highbay-agents .ui-dock-grip");
+          return { height: ${height}, now: Number(grip.getAttribute("aria-valuenow")),
+            minimum: Number(grip.getAttribute("aria-valuemin")), maximum: Number(grip.getAttribute("aria-valuemax")) };
+        })()`;
+        if ((await until(target, `(() => { const state = ${grip}; return state.now === state.height; })()`)).timed_out) {
+          throw new Error(`Activity's resize control at ${laptop.name} did not report its height: ${JSON.stringify(await evaluate(target, grip))}`);
+        }
+        const automatic = await evaluate(target, grip);
+        const step = automatic.now + 48 <= automatic.maximum ? 24 : automatic.now - 48 >= automatic.minimum ? -24 : 0;
+        if (step === 0) throw new Error(`Activity at ${laptop.name} had no room to resize: ${JSON.stringify(automatic)}`);
+        const [key, code] = step > 0 ? ["ArrowUp", 38] : ["ArrowDown", 40];
         await evaluate(target, 'document.querySelector("#highbay-agents .ui-dock-grip").focus()');
-        const press = async (key, code, times) => {
-          for (let i = 0; i < times; i++) {
-            for (const type of ["keyDown", "keyUp"]) {
-              await target.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code }, target.sessionId);
-            }
+        for (const presses of [1, 2]) {
+          for (const type of ["keyDown", "keyUp"]) {
+            await target.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code }, target.sessionId);
           }
-        };
-        // Grow it, or shrink it when it already stands at its tallest.
-        await press("ArrowUp", 38, 3);
-        if ((await until(target, `${height} >= ${automatic} + 40`, 3000)).timed_out) {
-          await press("ArrowDown", 40, 6);
-          if ((await until(target, `${height} <= ${automatic} - 40`)).timed_out) {
-            throw new Error(`Resizing Activity by keyboard at ${laptop.name} did not change its ${automatic} px height`);
+          const expected = automatic.now + presses * step;
+          if ((await until(target, `(() => { const state = ${grip}; return state.now === ${expected} && state.height === ${expected}; })()`)).timed_out) {
+            throw new Error(`${key} ${presses}× at ${laptop.name} did not resize Activity from ${automatic.now} to ${expected} px: ` +
+              JSON.stringify(await evaluate(target, grip)));
           }
         }
         await waitForFiniteAnimations(target, "document.getAnimations()", "the chosen height");
