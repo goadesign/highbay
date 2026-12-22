@@ -20,7 +20,8 @@ import (
 // The page reads the review record from the actual saved agreement.
 type earlyReviewPageFixture struct {
 	*ControlPlane
-	build buildFile
+	build      buildFile
+	acceptedAt string
 }
 
 // GetWorkspace adds this test's passed build through the normal Verdict projection.
@@ -45,13 +46,15 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context, _ *genhi
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}
 	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
-	setFixtureVerification(target, genhighbay.VerificationAttempt{RunID: "passed-build", State: "passed", InputsCurrent: true, AcceptedAt: open.StartedAt})
-	enhancement, fix, err := fixture.waitingUpdates()
+	setFixtureVerification(target, genhighbay.VerificationAttempt{
+		RunID: "passed-build", State: "passed", InputsCurrent: true, AcceptedAt: fixture.acceptedAt,
+	})
+	enhancement, fixes, err := fixture.waitingUpdates()
 	if err != nil {
 		return nil, err
 	}
 	addWorkspaceBuild(overview, record.card.Summary, open, &projectChanges{
-		held: view, target: target, waitingEnhancement: enhancement, blockingDefect: fix,
+		held: view, target: target, waitingEnhancement: enhancement, requiredFixes: fixes,
 	})
 	overview.AgreementSummaries = summaries
 	return overview, nil
@@ -60,7 +63,7 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context, _ *genhi
 // waitingUpdates uses the same decision as the workspace and approval reads
 // for the agreement verified by the fixture's passing run.
 func (fixture earlyReviewPageFixture) waitingUpdates() (
-	enhancement, fix *genhighbay.WorkspaceProposal, err error,
+	enhancement *genhighbay.WorkspaceProposal, fixes []*genhighbay.WorkspaceProposal, err error,
 ) {
 	fixture.mu.RLock()
 	defer fixture.mu.RUnlock()
@@ -82,13 +85,14 @@ func (fixture earlyReviewPageFixture) ReviewVerification(
 	}
 	progress, agreements := viewsBuildTargetFixture(card.ChangeID, fixture.build.RequestRevision, card.Summary, "main")
 	result := pageVerification(payload.RunID, progress.Target.ID, agreements, true)
-	_, fix, err := fixture.waitingUpdates()
+	result.AcceptedAt = fixture.acceptedAt
+	_, fixes, err := fixture.waitingUpdates()
 	if err != nil {
 		return nil, err
 	}
-	if fix != nil {
+	if len(fixes) > 0 {
 		result.Review.Approval = genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{
-			Reason: fmt.Sprintf("%q has a waiting fix for a confirmed defect in this result. Adopt the fix or set it aside before approving.", fix.Summary),
+			Reason: fmt.Sprintf("A confirmed defect blocks approval of this result. The required fix is “%s”.", fixes[0].Summary),
 		})
 	}
 	return result, nil
@@ -223,6 +227,10 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 		t.Run(check.name, func(t *testing.T) {
 			cp, proposal, agreed := agreementBeforeReviewFixture(t, pageOwner)
 			var nextRevision string
+			nextTitle := "Explain where the rollback approval is checked"
+			if check.name == "finding" {
+				nextTitle = "Run queued rollbacks before their approval expires"
+			}
 			if len(check.findings) > 0 {
 				design := baseStudioSystemEval()
 				design.Decisions = nil
@@ -238,7 +246,7 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				}}
 				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "approval-current", design)
 				analysis := studioCP1RevisionAnalysis(agreed.Examples)
-				analysis.Summary = "Explain where the rollback approval is checked."
+				analysis.Summary = nextTitle
 				next, err := cp.ReviseChange(asCaller(pageOwner, CallerGuide), &genhighbay.ReviseChangePayload{
 					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 					RevisionNote: analysis.Summary, Analysis: analysis, StoryRefreshOpID: &op,
@@ -247,11 +255,13 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				require.NotNil(t, next.ProposedRevision)
 				nextRevision = next.ProposedRevision.RequestRevision
 			}
+			buildStarted := time.Date(2026, time.December, 21, 16, 30, 0, 0, time.UTC)
 			ps := startPageServer(t, earlyReviewPageFixture{
 				ControlPlane: cp,
+				acceptedAt:   buildStarted.Add(12 * time.Minute).Format(time.RFC3339),
 				build: buildFile{
 					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
-					StartedAt: time.Now().UTC(), Number: 1,
+					StartedAt: buildStarted, Number: 1,
 				},
 			})
 			skeptic := asCaller(pageOwner, CallerSkeptic)
@@ -270,7 +280,8 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 			})
 			runPageScript(t, ps, map[string]any{
 				"change": agreed.ChangeID, "want": check.want, "nextRevision": nextRevision, "agreedRevision": agreed.RequestRevision,
-				"agreedSummary": agreed.Summary, "nextReady": check.name == "dissent", "requiredFix": check.name == "finding",
+				"agreedSummary": agreed.Summary, "nextTitle": nextTitle,
+				"nextReady": check.name == "dissent", "requiredFix": check.name == "finding",
 			}, `
 let page = await openPage(origin, { link: input.link });
 const review = () => page.$('section[aria-labelledby="review-after-agreement-title"]');
@@ -296,7 +307,7 @@ if (input.nextRevision) {
   expect(query.get("change") === input.change && query.get("revision") === input.nextRevision,
     "the review must link to the exact waiting proposal");
   next.click();
-  await until(() => page.text("main h1") === "Explain where the rollback approval is checked." &&
+  await until(() => page.text("main h1") === input.nextTitle &&
     review() === null && page.win.location.search === next.search, "the addressed proposal did not open from the verdict");
   page.win.history.back();
   await until(() => review()?.textContent.includes(input.want), "back did not recover the same verdict");
@@ -330,17 +341,18 @@ if (input.nextRevision) {
     const fix = updateAfterDeferral?.querySelector("a");
     expect(fix?.textContent.trim() === "Review required fix" && fix?.search === "?change=" + input.change + "&revision=" + input.nextRevision,
       "Validate did not keep the exact required fix reachable after deferral");
+    const expectedReason = 'A confirmed defect blocks approval of this result. The required fix is “' + input.nextTitle + '”.';
     const approvalReasons = page.$$('main [role="status"]').filter(item =>
-      item.textContent.includes("has a waiting fix for a confirmed defect in this result."));
+      item.textContent.includes("A confirmed defect blocks approval of this result."));
     expect(approvalReasons.length === 1 && updateAfterDeferral.contains(approvalReasons[0]) &&
-      approvalReasons[0].textContent.includes("Adopt the fix or set it aside before approving.") &&
+      approvalReasons[0].textContent === expectedReason &&
       updateAfterDeferral.querySelectorAll("a").length === 1,
       "Validate did not show the approval refusal once beside its exact recovery link");
     expect(page.text("main h1") === "1 scenario passed" &&
       !page.$$("main button").some(button => button.textContent.trim() === "Approve and merge"),
       "The required fix lost the passing result or enabled approval");
     fix.click();
-    await until(() => page.text("main h1") === "Explain where the rollback approval is checked.",
+    await until(() => page.text("main h1") === input.nextTitle,
       "the required fix did not reopen from Validate after deferral");
   } else {
     await until(() => review()?.textContent.includes(input.want) && page.$(".verification-update") === null,

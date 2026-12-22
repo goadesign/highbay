@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -64,7 +65,7 @@ func (c *ControlPlane) buildAtTarget(
 	if !found {
 		return buildFile{}, nil, buildTargetChanged(nil)
 	}
-	current, history, err := c.openTargetInProject(ctx, workspace, saved)
+	current, _, history, err := c.observeTargetsInProject(ctx, workspace, saved)
 	if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 		return buildFile{}, nil, err
 	}
@@ -74,27 +75,27 @@ func (c *ControlPlane) buildAtTarget(
 	return buildFile{}, nil, buildTargetChanged(current)
 }
 
-// openTargetInProject returns the saved target if its build still accepts
-// work. It uses the same proof and Git history as get_build, including merges
-// performed outside Highbay. The caller holds the card lock.
-func (c *ControlPlane) openTargetInProject(
+// observeTargetsInProject returns the open target, or the exact target found
+// in Git history if the build was merged outside Highbay. The caller holds the
+// card lock. Only an open target accepts more work.
+func (c *ControlPlane) observeTargetsInProject(
 	ctx context.Context, workspace string, saved buildFile,
-) (*buildTarget, []verifyrun.Run, error) {
+) (open, mergedTarget *buildTarget, history []verifyrun.Run, err error) {
 	active, err := c.activeBuildFound(saved, true)
 	target := saved.newestAcceptedTarget()
 	if err != nil || !active || target == nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	history, err := c.readBuildRuns(ctx, c.team.Owner, saved)
+	history, err = c.readBuildRuns(ctx, c.team.Owner, saved)
 	if errors.Is(err, errBuildRunsUnreadable) {
-		return target, nil, genhighbay.MakeUnavailable(err)
+		return target, nil, nil, genhighbay.MakeUnavailable(err)
 	}
 	if err != nil {
-		return nil, nil, genhighbay.MakeUnavailable(err)
+		return nil, nil, nil, genhighbay.MakeUnavailable(err)
 	}
 	runs := eligibleBuildRuns(saved, history)
 	if len(runs) == 0 {
-		return target, history, nil
+		return target, nil, history, nil
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_target_merge")
 	defer span.End()
@@ -102,20 +103,24 @@ func (c *ControlPlane) openTargetInProject(
 	defer cancel()
 	repo, _, err := resolveStarterRepo(work, workspace)
 	if err != nil {
-		return nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "open the project repository"))
+		return nil, nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "open the project repository"))
 	}
 	head, err := runGitRead(work, repo, "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
-		return nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "read the project checkout"))
+		return nil, nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "read the project checkout"))
 	}
 	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), runs)
 	if err != nil {
-		return nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "check merged verification runs"))
+		return nil, nil, nil, genhighbay.MakeUnavailable(recordBuildError(span, err, "check merged verification runs"))
 	}
 	if merged != nil {
-		return nil, nil, nil
+		// eligibleBuildRuns only admits runs with a matching saved target.
+		index := slices.IndexFunc(saved.Targets, func(candidate publishedBuildTarget) bool {
+			return candidate.ID == merged.Request.StoryContext.TargetID
+		})
+		return nil, &saved.Targets[index].buildTarget, nil, nil
 	}
-	return target, history, nil
+	return target, nil, history, nil
 }
 
 // buildTargetChanged returns the target the owner can review after a stale action.
