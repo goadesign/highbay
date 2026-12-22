@@ -276,7 +276,7 @@ export function createCompanionController(host: CompanionControllerHost) {
           if (document.activeElement !== document.body && !editor?.contains(document.activeElement)) return;
           const receipt = document.getElementById(briefCorrectionReceiptID(result.result.correction_id));
           receipt?.focus({ preventScroll: true });
-          receipt?.scrollIntoView({ block: "nearest" });
+          receipt?.scrollIntoView({ block: "center", inline: "nearest" });
         });
       }
     } else {
