@@ -147,11 +147,12 @@
 
 .baseline-test-failures p {
   margin: 0;
-}
-
-.baseline-test-failures p {
   color: var(--muted);
   font-size: 13px;
+}
+
+.baseline-test-failures > button[data-exhausted]:not(:focus) {
+  display: none;
 }
 
 .baseline-test-failure-list {
@@ -173,7 +174,42 @@
   list-style: none;
 }
 
-.baseline-test-failure-list ul li {
+.baseline-failure-group[data-grouped] {
+  border-block-end: 1px solid var(--border);
+}
+
+.baseline-failure-group[data-grouped] > ul {
+  border-inline-start: 1px solid var(--border);
+  margin-inline-start: var(--s2);
+  padding-inline-start: var(--s3);
+}
+
+.baseline-failure-group > button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  inline-size: 100%;
+  padding-block: var(--s2);
+  font-size: 13px;
+}
+
+.baseline-failure-group > button code {
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+}
+
+.baseline-failure-group > button small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.baseline-failure-group > button[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.baseline-failure-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -194,7 +230,7 @@
   overflow-wrap: anywhere;
 }
 
-.baseline-test-failure-list li > button:only-child {
+.baseline-failure-row > button:only-child {
   display: flex;
   justify-content: space-between;
   inline-size: 100%;
@@ -203,16 +239,22 @@
   color: var(--text);
 }
 
-.baseline-test-failure-list li > button:only-child code {
+.baseline-failure-row > button:only-child code {
   background: transparent;
   padding: 0;
 }
 
-.baseline-test-failure-list li > button:only-child svg {
+.baseline-failure-row code > span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.baseline-failure-row > button:only-child svg,
+.baseline-failure-group > button > svg {
   flex: none;
 }
 
-.baseline-test-failure-list li[data-returned] {
+.baseline-failure-row[data-returned] {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 var(--accent);
   border-radius: var(--r-sm);
@@ -224,6 +266,10 @@
   gap: var(--s3);
   justify-items: start;
   min-inline-size: 0;
+}
+
+.baseline-source h3 {
+  overflow-wrap: anywhere;
 }
 
 .baseline-source-file {

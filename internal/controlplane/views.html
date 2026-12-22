@@ -12112,10 +12112,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .baseline-test-failures p {
     margin: 0;
-  }
-  .baseline-test-failures p {
     color: var(--muted);
     font-size: 13px;
+  }
+  .baseline-test-failures > button[data-exhausted]:not(:focus) {
+    display: none;
   }
   .baseline-test-failure-list {
     display: grid;
@@ -12133,7 +12134,36 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 0;
     list-style: none;
   }
-  .baseline-test-failure-list ul li {
+  .baseline-failure-group[data-grouped] {
+    border-block-end: 1px solid var(--border);
+  }
+  .baseline-failure-group[data-grouped] > ul {
+    border-inline-start: 1px solid var(--border);
+    margin-inline-start: var(--s2);
+    padding-inline-start: var(--s3);
+  }
+  .baseline-failure-group > button {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    inline-size: 100%;
+    padding-block: var(--s2);
+    font-size: 13px;
+  }
+  .baseline-failure-group > button code {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+  }
+  .baseline-failure-group > button small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .baseline-failure-group > button[aria-expanded=true] svg {
+    transform: rotate(90deg);
+  }
+  .baseline-failure-row {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -12152,7 +12182,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-block-size: 44px;
     overflow-wrap: anywhere;
   }
-  .baseline-test-failure-list li > button:only-child {
+  .baseline-failure-row > button:only-child {
     display: flex;
     justify-content: space-between;
     inline-size: 100%;
@@ -12160,14 +12190,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding-block: var(--s2);
     color: var(--text);
   }
-  .baseline-test-failure-list li > button:only-child code {
+  .baseline-failure-row > button:only-child code {
     background: transparent;
     padding: 0;
   }
-  .baseline-test-failure-list li > button:only-child svg {
+  .baseline-failure-row code > span {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .baseline-failure-row > button:only-child svg,
+  .baseline-failure-group > button > svg {
     flex: none;
   }
-  .baseline-test-failure-list li[data-returned] {
+  .baseline-failure-row[data-returned] {
     background: var(--accent-soft);
     box-shadow: inset 3px 0 var(--accent);
     border-radius: var(--r-sm);
@@ -12178,6 +12213,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: var(--s3);
     justify-items: start;
     min-inline-size: 0;
+  }
+  .baseline-source h3 {
+    overflow-wrap: anywhere;
   }
   .baseline-source-file {
     display: grid;
@@ -12552,29 +12590,29 @@ enqueueReplaceState: function() {
 enqueueSetState: function() {
 }
 }, assign = Object.assign, emptyObject = {};
-function Component(props, context, updater) {
+function Component2(props, context, updater) {
 this.props = props, this.context = context, this.refs = emptyObject, this.updater = updater || ReactNoopUpdateQueue;
 }
-Component.prototype.isReactComponent = {};
-Component.prototype.setState = function(partialState, callback) {
+Component2.prototype.isReactComponent = {};
+Component2.prototype.setState = function(partialState, callback) {
 if (typeof partialState != "object" && typeof partialState != "function" && partialState != null)
 throw Error(
 "takes an object of state variables to update or a function which returns an object of state variables."
 );
 this.updater.enqueueSetState(this, partialState, callback, "setState");
 };
-Component.prototype.forceUpdate = function(callback) {
+Component2.prototype.forceUpdate = function(callback) {
 this.updater.enqueueForceUpdate(this, callback, "forceUpdate");
 };
 function ComponentDummy() {
 }
-ComponentDummy.prototype = Component.prototype;
+ComponentDummy.prototype = Component2.prototype;
 function PureComponent(props, context, updater) {
 this.props = props, this.context = context, this.refs = emptyObject, this.updater = updater || ReactNoopUpdateQueue;
 }
 var pureComponentPrototype = PureComponent.prototype = new ComponentDummy();
 pureComponentPrototype.constructor = PureComponent;
-assign(pureComponentPrototype, Component.prototype);
+assign(pureComponentPrototype, Component2.prototype);
 pureComponentPrototype.isPureReactComponent = !0;
 var isArrayImpl = Array.isArray, ReactSharedInternals = { H: null, A: null, T: null, S: null, V: null }, hasOwnProperty = Object.prototype.hasOwnProperty;
 function ReactElement(type, key, self2, source, owner, props) {
@@ -12776,7 +12814,7 @@ throw Error(
 return children;
 }
 };
-exports.Component = Component;
+exports.Component = Component2;
 exports.Fragment = REACT_FRAGMENT_TYPE;
 exports.Profiler = REACT_PROFILER_TYPE;
 exports.PureComponent = PureComponent;
@@ -14663,8 +14701,8 @@ this.tag = tag, this.key = key, this.sibling = this.child = this.return = this.s
 function createFiberImplClass(tag, pendingProps, key, mode) {
 return new FiberNode(tag, pendingProps, key, mode);
 }
-function shouldConstruct(Component) {
-return Component = Component.prototype, !(!Component || !Component.isReactComponent);
+function shouldConstruct(Component2) {
+return Component2 = Component2.prototype, !(!Component2 || !Component2.isReactComponent);
 }
 function createWorkInProgress(current, pendingProps) {
 var workInProgress2 = current.alternate;
@@ -15302,10 +15340,10 @@ for (var i2 = 0; i2 < prevDeps.length && i2 < nextDeps.length; i2++)
 if (!objectIs(nextDeps[i2], prevDeps[i2])) return !1;
 return !0;
 }
-function renderWithHooks(current, workInProgress2, Component, props, secondArg, nextRenderLanes) {
-return renderLanes = nextRenderLanes, currentlyRenderingFiber = workInProgress2, workInProgress2.memoizedState = null, workInProgress2.updateQueue = null, workInProgress2.lanes = 0, ReactSharedInternals.H = current === null || current.memoizedState === null ? HooksDispatcherOnMount : HooksDispatcherOnUpdate, shouldDoubleInvokeUserFnsInHooksDEV = !1, nextRenderLanes = Component(props, secondArg), shouldDoubleInvokeUserFnsInHooksDEV = !1, didScheduleRenderPhaseUpdateDuringThisPass && (nextRenderLanes = renderWithHooksAgain(
+function renderWithHooks(current, workInProgress2, Component2, props, secondArg, nextRenderLanes) {
+return renderLanes = nextRenderLanes, currentlyRenderingFiber = workInProgress2, workInProgress2.memoizedState = null, workInProgress2.updateQueue = null, workInProgress2.lanes = 0, ReactSharedInternals.H = current === null || current.memoizedState === null ? HooksDispatcherOnMount : HooksDispatcherOnUpdate, shouldDoubleInvokeUserFnsInHooksDEV = !1, nextRenderLanes = Component2(props, secondArg), shouldDoubleInvokeUserFnsInHooksDEV = !1, didScheduleRenderPhaseUpdateDuringThisPass && (nextRenderLanes = renderWithHooksAgain(
 workInProgress2,
-Component,
+Component2,
 props,
 secondArg
 )), finishRenderingHooks(current), nextRenderLanes;
@@ -15316,7 +15354,7 @@ var didRenderTooFewHooks = currentHook !== null && currentHook.next !== null;
 if (renderLanes = 0, workInProgressHook = currentHook = currentlyRenderingFiber = null, didScheduleRenderPhaseUpdate = !1, thenableIndexCounter$1 = 0, thenableState$1 = null, didRenderTooFewHooks) throw Error(formatProdErrorMessage(300));
 current === null || didReceiveUpdate || (current = current.dependencies, current !== null && checkIfContextChanged(current) && (didReceiveUpdate = !0));
 }
-function renderWithHooksAgain(workInProgress2, Component, props, secondArg) {
+function renderWithHooksAgain(workInProgress2, Component2, props, secondArg) {
 currentlyRenderingFiber = workInProgress2;
 var numberOfReRenders = 0;
 do {
@@ -15325,7 +15363,7 @@ if (numberOfReRenders += 1, workInProgressHook = currentHook = null, workInProgr
 var children = workInProgress2.updateQueue;
 children.lastEffect = null, children.events = null, children.stores = null, children.memoCache != null && (children.memoCache.index = 0);
 }
-ReactSharedInternals.H = HooksDispatcherOnRerender, children = Component(props, secondArg);
+ReactSharedInternals.H = HooksDispatcherOnRerender, children = Component2(props, secondArg);
 } while (didScheduleRenderPhaseUpdateDuringThisPass);
 return children;
 }
@@ -16739,17 +16777,17 @@ return workInProgress2 = workInProgress2.stateNode, typeof workInProgress2.shoul
 function callComponentWillReceiveProps(workInProgress2, instance, newProps, nextContext) {
 workInProgress2 = instance.state, typeof instance.componentWillReceiveProps == "function" && instance.componentWillReceiveProps(newProps, nextContext), typeof instance.UNSAFE_componentWillReceiveProps == "function" && instance.UNSAFE_componentWillReceiveProps(newProps, nextContext), instance.state !== workInProgress2 && classComponentUpdater.enqueueReplaceState(instance, instance.state, null);
 }
-function resolveClassComponentProps(Component, baseProps) {
+function resolveClassComponentProps(Component2, baseProps) {
 var newProps = baseProps;
 if ("ref" in baseProps) {
 newProps = {};
 for (var propName in baseProps)
 propName !== "ref" && (newProps[propName] = baseProps[propName]);
 }
-if (Component = Component.defaultProps) {
+if (Component2 = Component2.defaultProps) {
 newProps === baseProps && (newProps = assign({}, newProps));
-for (var propName$73 in Component)
-newProps[propName$73] === void 0 && (newProps[propName$73] = Component[propName$73]);
+for (var propName$73 in Component2)
+newProps[propName$73] === void 0 && (newProps[propName$73] = Component2[propName$73]);
 }
 return newProps;
 }
@@ -16888,8 +16926,8 @@ nextChildren,
 renderLanes2
 );
 }
-function updateForwardRef(current, workInProgress2, Component, nextProps, renderLanes2) {
-Component = Component.render;
+function updateForwardRef(current, workInProgress2, Component2, nextProps, renderLanes2) {
+Component2 = Component2.render;
 var ref = workInProgress2.ref;
 if ("ref" in nextProps) {
 var propsWithoutRef = {};
@@ -16899,23 +16937,23 @@ key !== "ref" && (propsWithoutRef[key] = nextProps[key]);
 return prepareToReadContext(workInProgress2), nextProps = renderWithHooks(
 current,
 workInProgress2,
-Component,
+Component2,
 propsWithoutRef,
 ref,
 renderLanes2
 ), key = checkDidRenderIdHook(), current !== null && !didReceiveUpdate ? (bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2)) : (isHydrating && key && pushMaterializedTreeId(workInProgress2), workInProgress2.flags |= 1, reconcileChildren(current, workInProgress2, nextProps, renderLanes2), workInProgress2.child);
 }
-function updateMemoComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
+function updateMemoComponent(current, workInProgress2, Component2, nextProps, renderLanes2) {
 if (current === null) {
-var type = Component.type;
-return typeof type == "function" && !shouldConstruct(type) && type.defaultProps === void 0 && Component.compare === null ? (workInProgress2.tag = 15, workInProgress2.type = type, updateSimpleMemoComponent(
+var type = Component2.type;
+return typeof type == "function" && !shouldConstruct(type) && type.defaultProps === void 0 && Component2.compare === null ? (workInProgress2.tag = 15, workInProgress2.type = type, updateSimpleMemoComponent(
 current,
 workInProgress2,
 type,
 nextProps,
 renderLanes2
 )) : (current = createFiberFromTypeAndProps(
-Component.type,
+Component2.type,
 null,
 nextProps,
 workInProgress2,
@@ -16925,12 +16963,12 @@ renderLanes2
 }
 if (type = current.child, !checkScheduledUpdateOrContext(current, renderLanes2)) {
 var prevProps = type.memoizedProps;
-if (Component = Component.compare, Component = Component !== null ? Component : shallowEqual2, Component(prevProps, nextProps) && current.ref === workInProgress2.ref)
+if (Component2 = Component2.compare, Component2 = Component2 !== null ? Component2 : shallowEqual2, Component2(prevProps, nextProps) && current.ref === workInProgress2.ref)
 return bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2);
 }
 return workInProgress2.flags |= 1, current = createWorkInProgress(type, nextProps), current.ref = workInProgress2.ref, current.return = workInProgress2, workInProgress2.child = current;
 }
-function updateSimpleMemoComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
+function updateSimpleMemoComponent(current, workInProgress2, Component2, nextProps, renderLanes2) {
 if (current !== null) {
 var prevProps = current.memoizedProps;
 if (shallowEqual2(prevProps, nextProps) && current.ref === workInProgress2.ref)
@@ -16942,7 +16980,7 @@ return workInProgress2.lanes = current.lanes, bailoutOnAlreadyFinishedWork(curre
 return updateFunctionComponent(
 current,
 workInProgress2,
-Component,
+Component2,
 nextProps,
 renderLanes2
 );
@@ -16996,40 +17034,40 @@ throw Error(formatProdErrorMessage(284));
 (current === null || current.ref !== ref) && (workInProgress2.flags |= 4194816);
 }
 }
-function updateFunctionComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
-return prepareToReadContext(workInProgress2), Component = renderWithHooks(
+function updateFunctionComponent(current, workInProgress2, Component2, nextProps, renderLanes2) {
+return prepareToReadContext(workInProgress2), Component2 = renderWithHooks(
 current,
 workInProgress2,
-Component,
+Component2,
 nextProps,
 void 0,
 renderLanes2
-), nextProps = checkDidRenderIdHook(), current !== null && !didReceiveUpdate ? (bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2)) : (isHydrating && nextProps && pushMaterializedTreeId(workInProgress2), workInProgress2.flags |= 1, reconcileChildren(current, workInProgress2, Component, renderLanes2), workInProgress2.child);
+), nextProps = checkDidRenderIdHook(), current !== null && !didReceiveUpdate ? (bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2)) : (isHydrating && nextProps && pushMaterializedTreeId(workInProgress2), workInProgress2.flags |= 1, reconcileChildren(current, workInProgress2, Component2, renderLanes2), workInProgress2.child);
 }
-function replayFunctionComponent(current, workInProgress2, nextProps, Component, secondArg, renderLanes2) {
+function replayFunctionComponent(current, workInProgress2, nextProps, Component2, secondArg, renderLanes2) {
 return prepareToReadContext(workInProgress2), workInProgress2.updateQueue = null, nextProps = renderWithHooksAgain(
 workInProgress2,
-Component,
+Component2,
 nextProps,
 secondArg
-), finishRenderingHooks(current), Component = checkDidRenderIdHook(), current !== null && !didReceiveUpdate ? (bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2)) : (isHydrating && Component && pushMaterializedTreeId(workInProgress2), workInProgress2.flags |= 1, reconcileChildren(current, workInProgress2, nextProps, renderLanes2), workInProgress2.child);
+), finishRenderingHooks(current), Component2 = checkDidRenderIdHook(), current !== null && !didReceiveUpdate ? (bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2)) : (isHydrating && Component2 && pushMaterializedTreeId(workInProgress2), workInProgress2.flags |= 1, reconcileChildren(current, workInProgress2, nextProps, renderLanes2), workInProgress2.child);
 }
-function updateClassComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
+function updateClassComponent(current, workInProgress2, Component2, nextProps, renderLanes2) {
 if (prepareToReadContext(workInProgress2), workInProgress2.stateNode === null) {
-var context = emptyContextObject, contextType = Component.contextType;
-typeof contextType == "object" && contextType !== null && (context = readContext(contextType)), context = new Component(nextProps, context), workInProgress2.memoizedState = context.state !== null && context.state !== void 0 ? context.state : null, context.updater = classComponentUpdater, workInProgress2.stateNode = context, context._reactInternals = workInProgress2, context = workInProgress2.stateNode, context.props = nextProps, context.state = workInProgress2.memoizedState, context.refs = {}, initializeUpdateQueue(workInProgress2), contextType = Component.contextType, context.context = typeof contextType == "object" && contextType !== null ? readContext(contextType) : emptyContextObject, context.state = workInProgress2.memoizedState, contextType = Component.getDerivedStateFromProps, typeof contextType == "function" && (applyDerivedStateFromProps(
+var context = emptyContextObject, contextType = Component2.contextType;
+typeof contextType == "object" && contextType !== null && (context = readContext(contextType)), context = new Component2(nextProps, context), workInProgress2.memoizedState = context.state !== null && context.state !== void 0 ? context.state : null, context.updater = classComponentUpdater, workInProgress2.stateNode = context, context._reactInternals = workInProgress2, context = workInProgress2.stateNode, context.props = nextProps, context.state = workInProgress2.memoizedState, context.refs = {}, initializeUpdateQueue(workInProgress2), contextType = Component2.contextType, context.context = typeof contextType == "object" && contextType !== null ? readContext(contextType) : emptyContextObject, context.state = workInProgress2.memoizedState, contextType = Component2.getDerivedStateFromProps, typeof contextType == "function" && (applyDerivedStateFromProps(
 workInProgress2,
-Component,
+Component2,
 contextType,
 nextProps
-), context.state = workInProgress2.memoizedState), typeof Component.getDerivedStateFromProps == "function" || typeof context.getSnapshotBeforeUpdate == "function" || typeof context.UNSAFE_componentWillMount != "function" && typeof context.componentWillMount != "function" || (contextType = context.state, typeof context.componentWillMount == "function" && context.componentWillMount(), typeof context.UNSAFE_componentWillMount == "function" && context.UNSAFE_componentWillMount(), contextType !== context.state && classComponentUpdater.enqueueReplaceState(context, context.state, null), processUpdateQueue(workInProgress2, nextProps, context, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction(), context.state = workInProgress2.memoizedState), typeof context.componentDidMount == "function" && (workInProgress2.flags |= 4194308), nextProps = !0;
+), context.state = workInProgress2.memoizedState), typeof Component2.getDerivedStateFromProps == "function" || typeof context.getSnapshotBeforeUpdate == "function" || typeof context.UNSAFE_componentWillMount != "function" && typeof context.componentWillMount != "function" || (contextType = context.state, typeof context.componentWillMount == "function" && context.componentWillMount(), typeof context.UNSAFE_componentWillMount == "function" && context.UNSAFE_componentWillMount(), contextType !== context.state && classComponentUpdater.enqueueReplaceState(context, context.state, null), processUpdateQueue(workInProgress2, nextProps, context, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction(), context.state = workInProgress2.memoizedState), typeof context.componentDidMount == "function" && (workInProgress2.flags |= 4194308), nextProps = !0;
 } else if (current === null) {
 context = workInProgress2.stateNode;
-var unresolvedOldProps = workInProgress2.memoizedProps, oldProps = resolveClassComponentProps(Component, unresolvedOldProps);
+var unresolvedOldProps = workInProgress2.memoizedProps, oldProps = resolveClassComponentProps(Component2, unresolvedOldProps);
 context.props = oldProps;
-var oldContext = context.context, contextType$jscomp$0 = Component.contextType;
+var oldContext = context.context, contextType$jscomp$0 = Component2.contextType;
 contextType = emptyContextObject, typeof contextType$jscomp$0 == "object" && contextType$jscomp$0 !== null && (contextType = readContext(contextType$jscomp$0));
-var getDerivedStateFromProps = Component.getDerivedStateFromProps;
+var getDerivedStateFromProps = Component2.getDerivedStateFromProps;
 contextType$jscomp$0 = typeof getDerivedStateFromProps == "function" || typeof context.getSnapshotBeforeUpdate == "function", unresolvedOldProps = workInProgress2.pendingProps !== unresolvedOldProps, contextType$jscomp$0 || typeof context.UNSAFE_componentWillReceiveProps != "function" && typeof context.componentWillReceiveProps != "function" || (unresolvedOldProps || oldContext !== contextType) && callComponentWillReceiveProps(
 workInProgress2,
 context,
@@ -17039,12 +17077,12 @@ contextType
 var oldState = workInProgress2.memoizedState;
 context.state = oldState, processUpdateQueue(workInProgress2, nextProps, context, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction(), oldContext = workInProgress2.memoizedState, unresolvedOldProps || oldState !== oldContext || hasForceUpdate ? (typeof getDerivedStateFromProps == "function" && (applyDerivedStateFromProps(
 workInProgress2,
-Component,
+Component2,
 getDerivedStateFromProps,
 nextProps
 ), oldContext = workInProgress2.memoizedState), (oldProps = hasForceUpdate || checkShouldComponentUpdate(
 workInProgress2,
-Component,
+Component2,
 oldProps,
 nextProps,
 oldState,
@@ -17052,7 +17090,7 @@ oldContext,
 contextType
 )) ? (contextType$jscomp$0 || typeof context.UNSAFE_componentWillMount != "function" && typeof context.componentWillMount != "function" || (typeof context.componentWillMount == "function" && context.componentWillMount(), typeof context.UNSAFE_componentWillMount == "function" && context.UNSAFE_componentWillMount()), typeof context.componentDidMount == "function" && (workInProgress2.flags |= 4194308)) : (typeof context.componentDidMount == "function" && (workInProgress2.flags |= 4194308), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = oldContext), context.props = nextProps, context.state = oldContext, context.context = contextType, nextProps = oldProps) : (typeof context.componentDidMount == "function" && (workInProgress2.flags |= 4194308), nextProps = !1);
 } else {
-context = workInProgress2.stateNode, cloneUpdateQueue(current, workInProgress2), contextType = workInProgress2.memoizedProps, contextType$jscomp$0 = resolveClassComponentProps(Component, contextType), context.props = contextType$jscomp$0, getDerivedStateFromProps = workInProgress2.pendingProps, oldState = context.context, oldContext = Component.contextType, oldProps = emptyContextObject, typeof oldContext == "object" && oldContext !== null && (oldProps = readContext(oldContext)), unresolvedOldProps = Component.getDerivedStateFromProps, (oldContext = typeof unresolvedOldProps == "function" || typeof context.getSnapshotBeforeUpdate == "function") || typeof context.UNSAFE_componentWillReceiveProps != "function" && typeof context.componentWillReceiveProps != "function" || (contextType !== getDerivedStateFromProps || oldState !== oldProps) && callComponentWillReceiveProps(
+context = workInProgress2.stateNode, cloneUpdateQueue(current, workInProgress2), contextType = workInProgress2.memoizedProps, contextType$jscomp$0 = resolveClassComponentProps(Component2, contextType), context.props = contextType$jscomp$0, getDerivedStateFromProps = workInProgress2.pendingProps, oldState = context.context, oldContext = Component2.contextType, oldProps = emptyContextObject, typeof oldContext == "object" && oldContext !== null && (oldProps = readContext(oldContext)), unresolvedOldProps = Component2.getDerivedStateFromProps, (oldContext = typeof unresolvedOldProps == "function" || typeof context.getSnapshotBeforeUpdate == "function") || typeof context.UNSAFE_componentWillReceiveProps != "function" && typeof context.componentWillReceiveProps != "function" || (contextType !== getDerivedStateFromProps || oldState !== oldProps) && callComponentWillReceiveProps(
 workInProgress2,
 context,
 nextProps,
@@ -17061,12 +17099,12 @@ oldProps
 var newState = workInProgress2.memoizedState;
 contextType !== getDerivedStateFromProps || oldState !== newState || hasForceUpdate || current !== null && current.dependencies !== null && checkIfContextChanged(current.dependencies) ? (typeof unresolvedOldProps == "function" && (applyDerivedStateFromProps(
 workInProgress2,
-Component,
+Component2,
 unresolvedOldProps,
 nextProps
 ), newState = workInProgress2.memoizedState), (contextType$jscomp$0 = hasForceUpdate || checkShouldComponentUpdate(
 workInProgress2,
-Component,
+Component2,
 contextType$jscomp$0,
 nextProps,
 oldState,
@@ -17078,7 +17116,7 @@ newState,
 oldProps
 )), typeof context.componentDidUpdate == "function" && (workInProgress2.flags |= 4), typeof context.getSnapshotBeforeUpdate == "function" && (workInProgress2.flags |= 1024)) : (typeof context.componentDidUpdate != "function" || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 4), typeof context.getSnapshotBeforeUpdate != "function" || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 1024), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = newState), context.props = nextProps, context.state = newState, context.context = oldProps, nextProps = contextType$jscomp$0) : (typeof context.componentDidUpdate != "function" || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 4), typeof context.getSnapshotBeforeUpdate != "function" || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 1024), nextProps = !1);
 }
-return context = nextProps, markRef(current, workInProgress2), nextProps = (workInProgress2.flags & 128) !== 0, context || nextProps ? (context = workInProgress2.stateNode, Component = nextProps && typeof Component.getDerivedStateFromError != "function" ? null : context.render(), workInProgress2.flags |= 1, current !== null && nextProps ? (workInProgress2.child = reconcileChildFibers(
+return context = nextProps, markRef(current, workInProgress2), nextProps = (workInProgress2.flags & 128) !== 0, context || nextProps ? (context = workInProgress2.stateNode, Component2 = nextProps && typeof Component2.getDerivedStateFromError != "function" ? null : context.render(), workInProgress2.flags |= 1, current !== null && nextProps ? (workInProgress2.child = reconcileChildFibers(
 workInProgress2,
 current.child,
 null,
@@ -17086,9 +17124,9 @@ renderLanes2
 ), workInProgress2.child = reconcileChildFibers(
 workInProgress2,
 null,
-Component,
+Component2,
 renderLanes2
-)) : reconcileChildren(current, workInProgress2, Component, renderLanes2), workInProgress2.memoizedState = context.state, current = workInProgress2.child) : current = bailoutOnAlreadyFinishedWork(
+)) : reconcileChildren(current, workInProgress2, Component2, renderLanes2), workInProgress2.memoizedState = context.state, current = workInProgress2.child) : current = bailoutOnAlreadyFinishedWork(
 current,
 workInProgress2,
 renderLanes2
@@ -120785,11 +120823,13 @@ var import_react34 = __toESM(require_react());
 
 var import_react30 = __toESM(require_react());
 var import_jsx_runtime53 = __toESM(require_jsx_runtime());
-function BaselineTestFailures({ evidence, disabled, returned, onLoad, onRead, onSource }) {
-let { page, loading, error: error62 } = evidence, packages = /* @__PURE__ */ new Map();
-for (let failure2 of page?.failures ?? []) {
-let rows = packages.get(failure2.package);
-rows === void 0 ? packages.set(failure2.package, [failure2]) : rows.push(failure2);
+function BaselineTestFailures({ evidence, onLoad, viewport, ...actions }) {
+let { page, loading, error: error62 } = evidence, load = (0, import_react30.useRef)(null), hasContinuation = page?.next_cursor !== void 0 || error62 !== null, failures = page?.failures ?? [], packages = /* @__PURE__ */ new Map();
+for (let [index2, failure2] of failures.entries()) {
+let roots = packages.get(failure2.package);
+roots === void 0 && (roots = /* @__PURE__ */ new Map(), packages.set(failure2.package, roots));
+let [root] = failure2.test.split("/", 1), rows = roots.get(root);
+rows === void 0 ? roots.set(root, [{ failure: failure2, index: index2 }]) : rows.push({ failure: failure2, index: index2 });
 }
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("section", { className: "baseline-test-failures", "aria-label": "Reported test failures", children: [
 loading && page === null ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { role: "status", children: "Loading failed tests\u2026" }) : null,
@@ -120797,22 +120837,112 @@ error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { r
 page?.capture === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { children: "A list of failed tests is unavailable." }) : null,
 page?.capture === "partial" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { children: "The failed-test list is incomplete." }) : null,
 page?.capture === "complete" && page.failures.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("p", { children: "Go did not identify an individual failed test." }) : null,
-packages.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { className: "baseline-test-failure-list", children: Array.from(packages, ([pkg, failures]) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("li", { children: [
+packages.size === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+BaselineFailureRows,
+{
+count: failures.length,
+viewport,
+load,
+hasContinuation,
+children: Array.from(packages, ([pkg, roots], packageIndex) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("h4", { children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: pkg }) }),
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { children: failures.map((failure2) => {
-let cursor = failure2.output_cursor;
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { children: Array.from(roots, ([root, rows], rootIndex) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+BaselineFailureGroup,
+{
+root,
+rows,
+...actions,
+first: packageIndex === 0 && rootIndex === 0
+},
+root
+)) })
+] }, pkg))
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
+Button,
+{
+ref: load,
+variant: "secondary",
+disabled: actions.disabled,
+"data-exhausted": !hasContinuation || void 0,
+"aria-disabled": loading || !hasContinuation || void 0,
+onClick: loading || !hasContinuation ? void 0 : onLoad,
+children: hasContinuation ? loading ? "Loading\u2026" : error62 === null ? "Load more failed tests" : "Try again" : "All available failures loaded"
+}
+)
+] });
+}
+var BaselineFailureRows = class extends import_react30.Component {
+constructor() {
+super(...arguments);
+__publicField(this, "list", (0, import_react30.createRef)());
+}
+// Measure the current control immediately before React updates the list.
+getSnapshotBeforeUpdate(previous) {
+let viewport = this.props.viewport.current;
+if (previous.count >= this.props.count || viewport === null) return null;
+let control = viewport.ownerDocument.activeElement;
+return control !== null && control === this.props.load.current && !this.props.hasContinuation ? { kind: "continuation", index: previous.count } : !(control instanceof HTMLElement) || !this.list.current?.contains(control) ? null : { kind: "row", control, top: control.getBoundingClientRect().top - viewport.getBoundingClientRect().top };
+}
+// Keep a reader on the same row, or hand off focus before the exhausted action hides.
+componentDidUpdate(_previous, _state, position) {
+let viewport = this.props.viewport.current;
+if (!position || viewport === null) return;
+let active = viewport.ownerDocument.activeElement;
+if (position.kind === "continuation") {
+if (active !== this.props.load.current) return;
+let row = this.list.current?.querySelector('[data-failure-index="'.concat(position.index, '"]'));
+if (!row) return;
+(row.closest("ul[hidden]") === null ? row.querySelector("button") : row.closest(".baseline-failure-group")?.querySelector(":scope > button"))?.focus();
+return;
+}
+if (active !== position.control) return;
+let top = position.control.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+viewport.scrollTop += top - position.top;
+}
+render() {
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { className: "baseline-test-failure-list", ref: this.list, children: this.props.children });
+}
+};
+function BaselineFailureGroup({ root, rows, first, disabled, returned, onRead, onSource }) {
+let subtests = rows.filter(({ failure: failure2 }) => failure2.test !== root).length, grouped = subtests > 1, [open2, setOpen] = (0, import_react30.useState)(first || !grouped), listID = (0, import_react30.useId)();
+return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("li", { className: "baseline-failure-group", "data-grouped": grouped || void 0, children: [
+grouped ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
+LinkButton,
+{
+variant: "quiet",
+"aria-expanded": open2,
+"aria-controls": listID,
+onClick: () => setOpen(!open2),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Icon, { name: "chevron" }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: root }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("small", { children: [
+subtests,
+" subtests loaded"
+] })
+] })
+]
+}
+) : null,
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("ul", { id: listID, hidden: grouped && !open2, children: rows.map(({ failure: failure2, index: index2 }) => {
+let cursor = failure2.output_cursor, { package: pkg, test } = failure2, name = grouped && test !== root ? test.slice(root.length + 1) : test, identifier = /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: name, root: grouped || name === root ? void 0 : root });
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 "li",
 {
-"data-returned": returned?.package === pkg && returned.test === failure2.test ? !0 : void 0,
+className: "baseline-failure-row",
+"data-failure-index": index2,
+"data-returned": returned?.package === pkg && returned.test === test ? !0 : void 0,
 children: cursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_jsx_runtime53.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: failure2.test }),
+identifier,
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(
 LinkButton,
 {
 variant: "text",
 disabled,
-"aria-label": "View source for ".concat(failure2.test, " in ").concat(pkg),
+"aria-label": "View source for ".concat(test, " in ").concat(pkg),
 onClick: (event) => onSource(failure2, event.currentTarget),
 children: "View source"
 }
@@ -120820,30 +120950,34 @@ children: "View source"
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 LinkButton,
 {
-variant: "text",
+variant: "quiet",
 disabled,
-"aria-label": "Read output for ".concat(failure2.test, " in ").concat(pkg),
+"aria-label": "Read output for ".concat(test, " in ").concat(pkg),
 onClick: (event) => onRead(failure2, cursor, event.currentTarget),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime53.jsx)(CodeIdentifier, { value: failure2.test }),
+identifier,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Icon, { name: "chevron" })
 ]
 }
 )
 },
-failure2.test
+test
 );
 }) })
-] }, pkg)) }),
-page?.next_cursor === void 0 && error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "secondary", disabled: disabled || loading, onClick: onLoad, children: loading ? "Loading\u2026" : error62 === null ? "Load more failed tests" : "Try again" })
 ] });
 }
-function CodeIdentifier({ value }) {
-return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: value.split(/([/_])/).map((part, index2) => part === "/" || part === "_" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_react30.default.Fragment, { children: [
+function CodeIdentifier({ value, root }) {
+return root === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("code", { children: identifierParts(value) }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("code", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("strong", { children: identifierParts(root) }),
+/* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: identifierParts(value.slice(root.length)) })
+] });
+}
+function identifierParts(value) {
+return value.split(/([/_])/).map((part, index2) => part === "/" || part === "_" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(import_react30.default.Fragment, { children: [
 part,
 /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("wbr", {})
-] }, index2) : part) });
+] }, index2) : part);
 }
 
 var import_react31 = __toESM(require_react());
@@ -120884,13 +121018,13 @@ both: "Failure and test declaration"
 };
 function BaselineTestSourceView({ source, onRetry }) {
 return /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { className: "baseline-source", children: [
-/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("code", { children: source.test }) }),
+/* @__PURE__ */ (0, import_jsx_runtime54.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(CodeIdentifier, { value: source.test }) }),
 source.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { role: "status", children: "Loading source from the starting commit\u2026" }) : null,
 source.state === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { className: "workspace-error", role: "alert", children: source.message }),
 /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(Button, { variant: "secondary", onClick: onRetry, children: "Try again" })
 ] }) : null,
-source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { children: "The saved check has no source locations to display. You can still view its output." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(BaselineSourceFile, { file: file2 }, file2.path))
+source.state !== "ready" ? null : source.result.files.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("p", { children: "The saved check has no source locations to display." }) : source.result.files.map((file2) => /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(BaselineSourceFile, { file: file2 }, file2.path))
 ] });
 }
 function BaselineSourceFile({ file: file2 }) {
@@ -121815,6 +121949,7 @@ index2 === void 0 || details !== void 0 && index2.page?.capture === "unavailable
 BaselineTestFailures,
 {
 evidence: index2,
+viewport: body,
 disabled,
 returned,
 onLoad: onLoadFailures,

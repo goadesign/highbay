@@ -479,6 +479,34 @@ rl.once("line", async (line) => {
         failures.push(failure);
         output += "--- FAIL: " + test + " (0.00s)\n";
       }
+      if (mode === "partial-fail" && index === 0) {
+        // Related subtests include repeated leaf names and a test whose
+        // committed source cannot be located.
+        for (const subtest of [
+          "missing_order/when_the_customer_changes_the_delivery_window_and_pickup_address",
+          "first_attempt/network_timeout", "retry/network_timeout",
+          "retry/missing_currency", "retry/carrier_closed", "retry/invalid_address",
+          "pickup/no_window", "pickup/window_expired", "pickup/unknown_depot",
+          "delivery/no_driver", "delivery/duplicate_scan", "delivery/missing_signature",
+          "shipment/incorrect_weight", "shipment/no_tracking_number", "shipment/already_delivered",
+          "return/no_label", "return/unknown_shipment",
+        ]) {
+          const test = "TestReconcileDelivery/" + subtest;
+          const failure = { package: "example.com/orders/" + pkg, test };
+          if (!subtest.startsWith("missing_order/")) failure.output_offset = Buffer.byteLength(output);
+          failures.push(failure);
+          output += "--- FAIL: " + test + " (0.00s)\n";
+        }
+      }
+    }
+    if (mode === "partial-fail") {
+      // The first page has one TestReport2 failure in cmd/worker.
+      // Its second report is stored after the first page boundary.
+      const test = "TestReport2/after_another_attempt";
+      failures.push({
+        package: "example.com/orders/cmd/worker", test, output_offset: Buffer.byteLength(output),
+      });
+      output += "--- FAIL: " + test + " (0.00s)\n";
     }
     if (mode === "hold-fail") {
       // Put diagnostic text across the direct-browser page boundary.
