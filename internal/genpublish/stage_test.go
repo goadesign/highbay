@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -37,6 +38,15 @@ var generatedFiles = map[string][]byte{
 
 // TestStagePublishesGeneratedFilesAndTheirDigests checks the exchanged tree.
 func TestStagePublishesGeneratedFilesAndTheirDigests(t *testing.T) {
+	const (
+		stalePath    = "gen/stale/old.go"
+		staleContent = "package stale\n"
+	)
+	digest, err := fileDigest(strings.NewReader(staleContent))
+	require.NoError(t, err)
+	previous, err := encodeOutputs(map[string]string{stalePath: digest})
+	require.NoError(t, err)
+
 	cases := []struct {
 		name string
 		// before lays out the module's gen/ before publishing.
@@ -51,9 +61,10 @@ func TestStagePublishesGeneratedFilesAndTheirDigests(t *testing.T) {
 		{
 			name: "stale subdirectory removed, top-level user file kept, goa.json rewritten",
 			before: map[string]string{
-				"gen/stale/old.go": goMarker + "package stale\n",
-				"gen/NOTES.md":     "mine\n",
-				"gen/goa.json":     "old\n",
+				stalePath:      staleContent,
+				OutputsPath:    string(previous),
+				"gen/NOTES.md": "mine\n",
+				"gen/goa.json": "old\n",
 			},
 			want: map[string]string{
 				"gen/orders/service.go": "package orders\n",

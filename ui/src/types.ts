@@ -559,7 +559,7 @@ export interface EarlierPreservedReview {
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
-  state?: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
 }
 
 export interface EarlyAgreementReview {
@@ -2220,6 +2220,11 @@ export interface VerifiedBuildTarget {
   target: BuildTarget;
 }
 
+export interface WaitingAgreementDetails {
+  approval_blockers: BuildAgreement[];
+  order_blocker?: BuildAgreement;
+}
+
 export interface WorkingCopyFile {
   index_status: " " | "M" | "T" | "A" | "D" | "U" | "?";
   key: string;
@@ -2345,6 +2350,7 @@ export interface WorkspaceOverview {
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
+  waiting_agreement_details: WaitingAgreementDetails;
   waiting_agreements: BuildAgreement[];
 }
 
@@ -2392,9 +2398,7 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export interface GetWorkspaceRequest {
-  "baseline_details"?: boolean;
-}
+export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2615,7 +2619,6 @@ export type ConfigureModelRequest = ConfigureModelPayload;
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
-  "earlier_request_states"?: boolean;
 }
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
@@ -2865,13 +2868,8 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  if (request.baseline_details !== undefined) {
-    query.set("baseline_details", String(request.baseline_details));
-  }
-  const search = query.toString();
-  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
+function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
+  return { path: "/workspace/overview", body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -3198,9 +3196,6 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   if (request.request_revision !== undefined) {
     query.set("request_revision", String(request.request_revision));
-  }
-  if (request.earlier_request_states !== undefined) {
-    query.set("earlier_request_states", String(request.earlier_request_states));
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
@@ -7842,6 +7837,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "EarlierRequest": {
     "type": "object",
     "required": [
+      "state",
       "change_id",
       "request_revision"
     ],
@@ -16917,6 +16913,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WaitingAgreementDetails": {
+    "type": "object",
+    "required": [
+      "approval_blockers"
+    ],
+    "properties": {
+      "approval_blockers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "order_blocker": {
+        "$ref": "#/$defs/BuildAgreement"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkingCopyFile": {
     "type": "object",
     "required": [
@@ -17858,6 +17872,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "ready_agreements",
       "waiting_agreements",
       "preparing_agreements",
+      "waiting_agreement_details",
       "set_aside_agreements",
       "checkable_merges",
       "agreement_summaries",
@@ -17965,6 +17980,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/WorkspaceAttention"
         }
+      },
+      "waiting_agreement_details": {
+        "$ref": "#/$defs/WaitingAgreementDetails"
       },
       "waiting_agreements": {
         "type": "array",

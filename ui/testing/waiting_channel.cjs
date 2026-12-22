@@ -28,7 +28,8 @@ const view = `
   const conversation = { ...team, messages: [message(1, "First message")] };
   const workspace = { team, activity: [], agreement_summaries: [], checkable_merges: [], designing: [],
     has_current_design: false, merged: [], preparing_agreements: [], ready_agreements: [], ready_proposals: [],
-    set_aside_agreements: [], unreadable: [], version: "fixture", waiting_agreements: [] };
+    set_aside_agreements: [], unreadable: [], version: "fixture", waiting_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] } };
   let detailsOpen = false;
   let detailOpener;
   let waiting = [];

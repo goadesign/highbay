@@ -213,7 +213,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "guide").Availability)
 	next := progressControlPlane(t, reopened, fakes)
 	t.Cleanup(func() { assert.NoError(t, next.Close()) })
-	workspace, err := next.GetWorkspace(userContext(saved), nil)
+	workspace, err := next.GetWorkspace(userContext(saved))
 	require.NoError(t, err)
 	require.Len(t, workspace.Activity, 1, "the browser can read the Architect's last report after reopening")
 	require.Len(t, workspace.Activity[0].Work, 1)
@@ -244,7 +244,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	changeChorus(t, reopened, fakes, func(view *genchorus.SwarmView) {
 		view.Agents = []*genchorus.Agent{{Handle: guide.Handle, LastSeenUnix: reopened.now().Unix()}}
 	})
-	duringAttach, err := next.GetWorkspace(userContext(saved), nil)
+	duringAttach, err := next.GetWorkspace(userContext(saved))
 	require.NoError(t, err)
 	assert.Empty(t, duringAttach.Activity, "the stopped report does not become live when the role attaches")
 
@@ -256,7 +256,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	})
 	require.NoError(t, err)
 	changeChorus(t, reopened, fakes, func(view *genchorus.SwarmView) { view.Agents = nil })
-	afterReplacement, err := next.GetWorkspace(userContext(saved), nil)
+	afterReplacement, err := next.GetWorkspace(userContext(saved))
 	require.NoError(t, err)
 	require.Len(t, afterReplacement.Activity, 1)
 	replacementActor, ok := afterReplacement.Activity[0].Work[0].Actor.AsAgent()

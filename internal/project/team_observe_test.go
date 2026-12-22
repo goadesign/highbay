@@ -579,3 +579,45 @@ func TestApplyTerminals(t *testing.T) {
 		assert.Empty(t, observed.terminals)
 	})
 }
+
+// TestSilentAgentTerminal checks when a live agent's lack of reports
+// qualifies for the workspace notice.
+func TestSilentAgentTerminal(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	for _, test := range []struct {
+		name   string
+		age    time.Duration
+		change func(*hc.Terminal)
+		want   bool
+	}{
+		{name: "under the bound", age: teamSilentBound - time.Millisecond},
+		{name: "at the bound", age: teamSilentBound, want: true},
+		{name: "past the bound", age: teamSilentBound + time.Millisecond, want: true},
+		{name: "reported and cleared", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.Reported = true
+		}},
+		{name: "pending spawn", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.Reason = "spawn_pending"
+		}},
+		{name: "foreground is a shell", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.Foreground = &hc.Foreground{Argv: []string{"/bin/zsh"}}
+		}},
+		{name: "ended", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.State = hc.StateFinished
+		}},
+		{name: "missing creation time", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.CreatedMS = 0
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			term := hc.Terminal{
+				State: hc.StateLive, CreatedMS: uint64(now.Add(-test.age).UnixMilli()),
+				Foreground: &hc.Foreground{Argv: []string{"cursor-agent"}},
+			}
+			if test.change != nil {
+				test.change(&term)
+			}
+			assert.Equal(t, test.want, silentAgentTerminal(term, "/bin/zsh", now))
+		})
+	}
+}

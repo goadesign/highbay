@@ -19,8 +19,8 @@ type supportPageFixture struct {
 }
 
 // GetWorkspace returns the project entry alongside a build with checked services.
-func (fixture *supportPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
+func (fixture *supportPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}

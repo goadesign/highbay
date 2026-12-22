@@ -755,8 +755,8 @@ type runningDesignPageFixture struct {
 	change *genhighbay.ChangeCard
 }
 
-func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
+func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}

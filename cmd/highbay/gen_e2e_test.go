@@ -28,7 +28,6 @@ import (
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/genpublish"
-	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
@@ -106,22 +105,16 @@ func TestHighbayInitBlankProjectCommitsAndRegeneratesUnchanged(t *testing.T) {
 	assert.Contains(t, created["eval/gen/evals/continuity_acceptance/suite.go"], "StartsAndListens(context.Context) (eval.Result, error)",
 		"the blank project's suite has the one test that the program starts")
 
-	// Highbay at commit e6748c06 generated these records for this same blank project.
-	for _, record := range []string{genpublish.ManifestPath, importguard.InventoryPath} {
-		data, err := os.ReadFile(filepath.Join("testdata", "e6748c06", filepath.Base(record)))
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(dir, record), data, 0o644))
-		created[record] = string(data)
-	}
+	require.Contains(t, created, genpublish.OutputsPath)
+	require.Contains(t, created, "eval/"+genpublish.OutputsPath)
 	for _, module := range []string{dir, filepath.Join(dir, "eval")} {
-		// The previous version had no record of the paths it generated in gen/.
-		require.NoError(t, os.Remove(filepath.Join(module, genpublish.OutputsPath)))
 		var out, warnings bytes.Buffer
 		require.NoError(t, runGen([]string{"-dir", module}, &out, &warnings))
-		assert.Contains(t, out.String(), "added: 1\n  "+genpublish.OutputsPath+"\nchanged: 0\nremoved: 0\n", module)
+		assert.Contains(t, out.String(), "added: 0\nchanged: 0\nremoved: 0\n", module)
 		assert.Empty(t, warnings.String(), module)
 	}
-	assert.Equal(t, created, files(t, dir, "."), "the only addition to the previous records is the same output record as a fresh project")
+	assert.Equal(t, created, files(t, dir, "."))
+	assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"))
 }
 
 // TestGenOnAFreshStarterChangesNothingAndKeepsModulesApart creates a

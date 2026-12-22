@@ -362,7 +362,7 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 	}
 	readSkeptic := func(cp *ControlPlane, progress *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleState {
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{skepticRole(progress)}
-		ws, err := cp.GetWorkspace(asCaller("alice@example.com", CallerUser), nil)
+		ws, err := cp.GetWorkspace(asCaller("alice@example.com", CallerUser))
 		require.NoError(t, err)
 		for _, role := range ws.Team.Roles {
 			if role.Role == string(CallerSkeptic) {
@@ -455,7 +455,7 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 			ActiveChangeID: active, Activity: &skepticActivity, ActivitySince: &skepticActivitySince,
 			Progress: progress,
 		}}
-		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser), nil)
+		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
 		require.NoError(t, err)
 		for _, role := range ws.Team.Roles {
 			if role.Role == string(CallerSkeptic) {
@@ -493,7 +493,7 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 	// workspace activity, not under Project.
 	readActivity := func() (string, *genhighbay.WorkspaceAgentActivity, *genhighbay.TeamRoleState) {
 		t.Helper()
-		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser), nil)
+		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
 		require.NoError(t, err)
 		for _, entry := range ws.Activity {
 			for _, item := range entry.Work {

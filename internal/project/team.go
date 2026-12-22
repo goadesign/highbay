@@ -203,6 +203,16 @@ func builderSlotHandle(slot int, id string) string {
 	return teamName(fmt.Sprintf("builder-%d", slot), id)
 }
 
+// ManagedTerminalRoleTitle displays a managed terminal's registered role.
+// Older or changed terminal labels can leave the role unknown.
+func ManagedTerminalRoleTitle(terminal hc.Terminal) string {
+	role := terminal.Labels[labelRole]
+	if validAgentRole(role) {
+		return roleTitle(role)
+	}
+	return "Managed agent"
+}
+
 // roleTitle is the name a role shows next to its handle in Chorus.
 func roleTitle(role string) string {
 	switch role {

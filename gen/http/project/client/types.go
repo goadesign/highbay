@@ -33,13 +33,6 @@ type AttachGuideRequestBody struct {
 	ProgramID string `form:"program_id" json:"program_id" xml:"program_id"`
 }
 
-// StopForUpgradeRequestBody is the type of the "project" service
-// "stop_for_upgrade" endpoint HTTP request body.
-type StopForUpgradeRequestBody struct {
-	// Executable digest reported by the running server's identity.
-	Build string `form:"build" json:"build" xml:"build"`
-}
-
 // ReplaceBuildRequestBody is the type of the "project" service "replace_build"
 // endpoint HTTP request body.
 type ReplaceBuildRequestBody struct {
@@ -407,52 +400,6 @@ type StopUnprocessableResponseBody struct {
 	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
 	// Is the error a server-side fault?
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StopForUpgradeForbiddenResponseBody is the type of the "project" service
-// "stop_for_upgrade" endpoint HTTP response body for the "forbidden" error.
-type StopForUpgradeForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StopForUpgradeUnprocessableResponseBody is the type of the "project" service
-// "stop_for_upgrade" endpoint HTTP response body for the "unprocessable" error.
-type StopForUpgradeUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// StopForUpgradeUpgradeBlockedResponseBody is the type of the "project"
-// service "stop_for_upgrade" endpoint HTTP response body for the
-// "upgrade_blocked" error.
-type StopForUpgradeUpgradeBlockedResponseBody struct {
-	// Error name.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The operation or observation that prevents the server from stopping.
-	Cause *string `form:"cause,omitempty" json:"cause,omitempty" xml:"cause,omitempty"`
 }
 
 // ReplaceBuildForbiddenResponseBody is the type of the "project" service
@@ -1157,15 +1104,6 @@ func NewAttachGuideRequestBody(p *project.AttachGuidePayload) *AttachGuideReques
 	return body
 }
 
-// NewStopForUpgradeRequestBody builds the HTTP request body from the payload
-// of the "stop_for_upgrade" endpoint of the "project" service.
-func NewStopForUpgradeRequestBody(p *project.StopForUpgradePayload) *StopForUpgradeRequestBody {
-	body := &StopForUpgradeRequestBody{
-		Build: p.Build,
-	}
-	return body
-}
-
 // NewReplaceBuildRequestBody builds the HTTP request body from the payload of
 // the "replace_build" endpoint of the "project" service.
 func NewReplaceBuildRequestBody(p *project.ReplaceBuildPayload) *ReplaceBuildRequestBody {
@@ -1432,47 +1370,6 @@ func NewStopUnprocessable(body *StopUnprocessableResponseBody) *goa.ServiceError
 		Temporary: *body.Temporary,
 		Timeout:   *body.Timeout,
 		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStopForUpgradeForbidden builds a project service stop_for_upgrade
-// endpoint forbidden error.
-func NewStopForUpgradeForbidden(body *StopForUpgradeForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStopForUpgradeUnprocessable builds a project service stop_for_upgrade
-// endpoint unprocessable error.
-func NewStopForUpgradeUnprocessable(body *StopForUpgradeUnprocessableResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewStopForUpgradeUpgradeBlocked builds a project service stop_for_upgrade
-// endpoint upgrade_blocked error.
-func NewStopForUpgradeUpgradeBlocked(body *StopForUpgradeUpgradeBlockedResponseBody) *project.UpgradeStopRefusal {
-	v := &project.UpgradeStopRefusal{
-		Name:  *body.Name,
-		Cause: *body.Cause,
 	}
 
 	return v
@@ -2343,71 +2240,6 @@ func ValidateStopUnprocessableResponseBody(body *StopUnprocessableResponseBody) 
 	}
 	if body.Fault == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStopForUpgradeForbiddenResponseBody runs the validations defined on
-// StopForUpgradeForbiddenResponseBody
-func ValidateStopForUpgradeForbiddenResponseBody(body *StopForUpgradeForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStopForUpgradeUnprocessableResponseBody runs the validations defined
-// on StopForUpgradeUnprocessableResponseBody
-func ValidateStopForUpgradeUnprocessableResponseBody(body *StopForUpgradeUnprocessableResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateStopForUpgradeUpgradeBlockedResponseBody runs the validations
-// defined on StopForUpgradeUpgradeBlockedResponseBody
-func ValidateStopForUpgradeUpgradeBlockedResponseBody(body *StopForUpgradeUpgradeBlockedResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.Cause == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
-	}
-	if body.Cause != nil {
-		if !(*body.Cause == "build_changed" || *body.Cause == "requests_active" || *body.Cause == "team_active" || *body.Cause == "agent_active" || *body.Cause == "agent_state_unknown" || *body.Cause == "check" || *body.Cause == "build_preparation" || *body.Cause == "story_refresh" || *body.Cause == "test_report" || *body.Cause == "initialization" || *body.Cause == "live_target" || *body.Cause == "verification" || *body.Cause == "work_state_unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *body.Cause, []any{"build_changed", "requests_active", "team_active", "agent_active", "agent_state_unknown", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification", "work_state_unknown"}))
-		}
 	}
 	return
 }

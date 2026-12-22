@@ -5,11 +5,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"time"
@@ -34,7 +32,6 @@ func projectClient(state *project.State) *genproject.Client {
 		managementEndpoint(state, teamClient, (*genprojectclient.Client).AttachGuide),
 		managementEndpoint(state, client, (*genprojectclient.Client).Status),
 		managementEndpoint(state, client, (*genprojectclient.Client).Stop),
-		managementEndpoint(state, client, (*genprojectclient.Client).StopForUpgrade),
 		managementEndpoint(state, updateHTTPClient(), (*genprojectclient.Client).ReplaceBuild),
 		managementEndpoint(state, client, (*genprojectclient.Client).BrowserLink),
 		managementEndpoint(state, client, (*genprojectclient.Client).ExchangeBrowserLink),
@@ -99,9 +96,6 @@ func managementCall(
 		if doer.lastStatus == 0 {
 			return nil, err
 		}
-		if doer.missingRoute {
-			return nil, errRouteMissing
-		}
 		var responseErr *goahttp.ClientError
 		if errors.As(err, &responseErr) && responseErr.Name == "invalid_response" {
 			if responseErr.Method == "hand_over_model_settings" && doer.lastStatus == http.StatusBadRequest {
@@ -113,10 +107,6 @@ func managementCall(
 		var unavailable *genproject.TeamUnavailable
 		if errors.As(err, &unavailable) {
 			return nil, fmt.Errorf("%s (HTTP %d)", teamUnavailableStep(state, unavailable.Cause), doer.lastStatus)
-		}
-		var upgradeBlocked *genproject.UpgradeStopRefusal
-		if errors.As(err, &upgradeBlocked) {
-			return nil, upgradeBlocked
 		}
 		var replacementRefused *genproject.BuildReplacementRefusal
 		if errors.As(err, &replacementRefused) {
@@ -210,9 +200,6 @@ type managementDoer struct {
 	// sent reports that a request went to the transport, so the server may
 	// have received it.
 	sent bool
-	// missingRoute reports net/http's own not-found answer to an
-	// authenticated request: the server has no route for it.
-	missingRoute bool
 }
 
 // unansweredCall is a management call that may have reached the project
@@ -241,7 +228,7 @@ func (d *managementDoer) Do(r *http.Request) (*http.Response, error) {
 		return nil, managementConnectionError(r.Context(), err)
 	}
 	if response.StatusCode != http.StatusUnauthorized {
-		return d.answered(r.Context(), response)
+		return response, nil
 	}
 	current, readErr := d.state.ReadRunning()
 	if readErr != nil || current.ManagementCredential == running.ManagementCredential {
@@ -272,27 +259,6 @@ func (d *managementDoer) Do(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, managementConnectionError(r.Context(), err)
 	}
-	return d.answered(r.Context(), response)
-}
-
-// answered records whether an authenticated request got net/http's own
-// not-found answer. The project server authenticates every /project/ request
-// before routing it, so that answer means its build has no such route. The
-// body stays readable for the generated decoder.
-func (d *managementDoer) answered(ctx context.Context, response *http.Response) (*http.Response, error) {
-	const notFound = "404 page not found\n"
-	if response.StatusCode != http.StatusNotFound {
-		return response, nil
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, int64(len(notFound))+1))
-	if err != nil {
-		return nil, managementConnectionError(ctx, errors.Join(err, response.Body.Close()))
-	}
-	d.missingRoute = string(body) == notFound
-	response.Body = struct {
-		io.Reader
-		io.Closer
-	}{io.MultiReader(bytes.NewReader(body), response.Body), response.Body}
 	return response, nil
 }
 
@@ -342,7 +308,3 @@ func waitForRunning(ctx context.Context, state *project.State) (project.Running,
 		}
 	}
 }
-
-// errRouteMissing reports that the authenticated project server has no route
-// for a management request: its build does not offer that operation.
-var errRouteMissing = errors.New("the running project server does not offer this request (HTTP 404)")

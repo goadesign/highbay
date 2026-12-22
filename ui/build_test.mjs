@@ -669,7 +669,7 @@ test("dismissed notices are an array of enum values in types and results", () =>
   const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
   const overview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
-    ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [],
+    ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [],
     checkable_merges: [],
   };
   const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
@@ -990,12 +990,14 @@ test("workspace reads explain known recovery failures and preserve other errors"
     // A design recorded "pickup@1" before a waiting proposal. The person
     // agreed "pickup@2", so the Agreement panel lists it under Already agreed.
     const { earlierRequestStates } = bundleChannelModule("src/domain/earlier-requests.ts");
-    const agreement = { change_id: "pickup", request_revision: "pickup@2", summary: "Email a pickup code" };
-    const listed = { designing: [], agreement_summaries: [agreement], merged: [], unreadable: [] };
-    const [{ address }] = earlierRequestStates([
+    const { buildWorkspaceAgreementLists, waitingBuildActions } = bundleChannelModule("src/workspace-build-agreements.ts");
+    const agreement = { change_id: "pickup", request_revision: "pickup@2" };
+    const listed = { designing: [], agreement_summaries: [{ ...agreement, summary: "Email a pickup code" }],
+      ready_proposals: [], merged: [], unreadable: [] };
+    const basedOn = [
       { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal" } },
       { change_id: "pickup", request_revision: "pickup@1", state: { kind: "agreed", agreed_revision: "pickup@2" } },
-    ], { ...listed, ready_proposals: [] }).alreadyAgreed;
+    ];
     const agreed = { change_id: "pickup", request_revision: "pickup@2", status: "confirmed", based_on: [] };
     const newer = { change_id: "pickup", request_revision: "pickup@3", status: "needs_confirmation", based_on: [] };
     for (const [name, card, latest, bare] of [
@@ -1006,6 +1008,8 @@ test("workspace reads explain known recovery failures and preserve other errors"
         ...listed, waiting: [{ request: { type: "verdict", value: { change_id: "pickup", request_revision: "pickup@2", run_id: "run-1" } } }],
       }, { kind: "verdict" }],
     ]) {
+      const [{ address, title }] = earlierRequestStates(basedOn, latest).alreadyAgreed;
+      assert.equal(title, "Email a pickup code", name);
       const requested = [];
       const reading = async (op, payload) => {
         if (op === "get_change") return { ok: true, result: card };
@@ -1023,6 +1027,31 @@ test("workspace reads explain known recovery failures and preserve other errors"
       const plain = await open({ kind: "change", id: "pickup" });
       assert.equal(plain.kind, bare.kind, `${name}: the change's own address opens what the change shows now`);
       if (bare.revision !== undefined) assert.equal(plain.selected.design.revision.request_revision, bare.revision, name);
+
+      const followUp = { change_id: "reminder", request_revision: "reminder@1" };
+      const ready = [agreement, followUp];
+      const workspace = { ...latest, ready_agreements: ready, waiting_agreements: ready,
+        preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [agreement] },
+        open_build: { target_progress: { target: { id: "current-build", agreements: [] } } } };
+      const sent = [];
+      const titles = new Map([['["pickup","pickup@2"]', title], ['["reminder","reminder@1"]', "Send a reminder"]]);
+      const rows = buildWorkspaceAgreementLists(workspace, titles, false,
+        payload => sent.push({ operation: "set_aside_change", payload }), () => {});
+      assert.equal(rows.waitingAgreements[0].title, title);
+      assert.equal(rows.waitingAgreements[0].detail, "Ready to add. Before approval, include this fix or set it aside.");
+      assert.deepEqual(structuredClone(rows.waitingAgreements[0].address), structuredClone(address));
+      waitingBuildActions(workspace, false, action => sent.push(action)).addWaiting.run();
+      rows.waitingAgreements[0].setAside.confirm();
+      assert.deepEqual(structuredClone(sent), [
+        { operation: "add_to_build", payload: { agreements: ready, base: { kind: "current_target", target_id: "current-build" } } },
+        { operation: "set_aside_change", payload: { agreement, from: { kind: "waiting" } } },
+      ]);
+
+      const underReview = { ...workspace, ready_agreements: [], waiting_agreements: [], preparing_agreements: [agreement] };
+      const preparing = buildWorkspaceAgreementLists(underReview, titles, false, () => {}, () => {}).buildWaitingAgreements[0];
+      assert.equal(preparing.detail, "This design still needs review with the earlier changes. Before approval, include this fix or set it aside.");
+      assert.equal(preparing.setAside.kind, "waiting");
+      assert.equal(waitingBuildActions(underReview, false, () => {}).addWaiting, undefined);
     }
   });
 });
@@ -2115,6 +2144,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
       checkable_merges: [],
     },
@@ -4542,6 +4572,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       checkable_merges: [],
       agreement_summaries: [],
       merged: [],
@@ -4673,6 +4704,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       checkable_merges: [],
       agreement_summaries: [],
       merged: [],
@@ -7164,6 +7196,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         ],
       },
       designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
     },
     changes: [],
     buildStatus: undefined,
@@ -7293,6 +7326,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
       ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [], checkable_merges: [],
     },
     disconnected: false,
@@ -8285,12 +8319,12 @@ test("Discover resumes the same saved correction submission without posting a ch
   const first = controller();
   first.openDesignNote("orders", "Anyone can read the report.", context);
   first.draftDesignNote("Only its owner can read it.");
-  await first.sendDesignNote();
+  assert.equal(await first.sendDesignNote(), undefined);
   assert.equal(first.state.designNote.error, "Response interrupted.");
   const reopened = controller();
   reopened.openDesignNote("orders", "Anyone can read the report.", context);
   assert.equal(reopened.state.designNote.words, "Only its owner can read it.");
-  await reopened.sendDesignNote();
+  assert.equal(await reopened.sendDesignNote(), "saved");
   assert.deepEqual(sent, Array(2).fill({
     change_id: "orders", outcomes_revision: 2, subject: { target: { type: "outcome", value: { number: 3 } } },
     text: "Only its owner can read it.", idempotency_key: "correction-1", replaces: "earlier",
@@ -9465,6 +9499,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
       checkable_merges: [],
     },
@@ -10590,6 +10625,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
     passedHtml.includes("Review result") && !passedHtml.includes("Try it live"),
     "the completed build names the exact run and offers Review result");
+  assert.match(passedHtml, /Open the result to see which checks passed\./);
 
   // defaultSelectedBuildRow follows active phase and prioritizes blocked workers.
   assert.equal(defaultSelectedBuildRow([
@@ -11201,12 +11237,11 @@ test("earlier requests say what Agree needs and what a failed design read builds
   // Design order, with the state the server read for each: a ready proposal,
   // one blocked at the recorded revision, two revised since with the same
   // long title, one sent back for redesign, two unreadable (one without a
-  // summary), and one Highbay no longer lists, whose state is absent.
+  // summary), and one Highbay no longer lists. The last three are unavailable.
   const recorded = [lookup, holds, refunds, partial, notes, broken, untitled, gone]
     .map((id) => ({ change_id: id, request_revision: id + "@1" }));
-  const serverStates = ["proposal", "proposal", "revised", "revised", "revised", "unavailable", "unavailable", undefined];
-  const pending = recorded.map((request, index) => serverStates[index] === undefined ? request
-    : { ...request, state: { kind: serverStates[index] } });
+  const serverStates = ["proposal", "proposal", "revised", "revised", "revised", "unavailable", "unavailable", "unavailable"];
+  const pending = recorded.map((request, index) => ({ ...request, state: { kind: serverStates[index] } }));
   const workspace = {
     ready_proposals: [
       { change_id: refunds, request_revision: refunds + "@2", summary: refundTitle },
@@ -12306,7 +12341,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       open_build: { ...openBuildFixture, target_progress: blockedTargetFixture },
       team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
     },
     serviceTitles: new Map(),
     singleServiceKey: "orders",
@@ -12932,7 +12967,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       },
       open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
     adoption: { state: { evidence: null } },
@@ -13362,7 +13397,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       roles: [crashedManagedBuilder, attachedErrorGuide, nonConfigurableRepair, terminalQuestionTester],
     },
     designing: [], merged: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
     waiting: [
       { request: { type: "agent", value: { role: "builder", handle: "builder-billing", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
       { request: { type: "agent", value: { role: "guide", handle: "guide-1", kind: "error", summary: "Agent session failed" } } },
@@ -13606,7 +13641,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           },
           open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
         adoption: { state: { evidence: null } },
@@ -16353,7 +16388,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
             dismissed_notices: [], recent_messages: [], roles },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [],
         },
         serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
         agents: {
@@ -16563,6 +16598,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
       checkable_merges: [],
       team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
@@ -17391,6 +17427,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
       team: { channel: "#team", roles: [], recent_messages: [] },
     },
@@ -17447,6 +17484,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       waiting_agreements: [],
       preparing_agreements: [],
       set_aside_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
       open_build: openBuildReady,
       team: { channel: "#team", roles: [finishedCatalogBuilder], recent_messages: [] },

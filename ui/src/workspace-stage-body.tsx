@@ -8,6 +8,7 @@ import {
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import { waitingBuildActions } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
@@ -45,10 +46,7 @@ import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
 import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
-import type {
-  BuildAgreement, ChangeRevision,
-  Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview,
-} from "./types";
+import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -84,6 +82,7 @@ export interface WorkspaceStageBodyProps {
   included: readonly BuildAgreementRow[];
   waitingAgreements: readonly BuildAgreementRow[];
   preparingAgreements: readonly BuildAgreementRow[];
+  buildWaitingAgreements: readonly BuildAgreementRow[];
   setAsideAgreements: readonly BuildAgreementRow[];
   buildWork: ReturnType<typeof buildStageWork>;
   guideWork?: GuideStageWork;
@@ -163,7 +162,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const {
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
-    included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
+    included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
@@ -219,6 +218,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const targetProgress = openBuild?.target_progress;
   const target = targetProgress?.target;
   const readyAgreements = workspace.ready_agreements;
+  const { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild);
   const latestRun = targetProgress?.verification?.latest_attempt;
   const assembledCommit = targetProgress?.assembled_commit;
   const agreementNames = new Intl.ListFormat("en");
@@ -245,11 +245,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           }}
           waiting={waitingAgreements}
           preparing={preparingAgreements}
+          readyToAdd={addWaiting}
           onNavigate={onNavigate}
           busy={buildBusy || missingAgreementTitle}
-          onStart={target === undefined && readyAgreements.length > 0
-            ? () => onUpdateBuild({ operation: "add_to_build", payload: { agreements: readyAgreements, base: { kind: "no_open_build" } } })
-            : undefined}
+          onStart={start}
         />
       </>
     );
@@ -298,7 +297,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBuildStage
         workspace={workspace} draftScope={draftScope}
-        focusStartupReview={address.kind === "build" && address.focus === "service-startup"}
+        buildFocus={address.kind === "build" ? address : undefined} addWaiting={addWaiting}
         proposalArrival={proposalArrival}
         heading={heading}
         buildTitle={buildTitle}
@@ -307,7 +306,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         missingAgreementTitle={missingAgreementTitle}
         agreementRow={agreementRow}
         included={included}
-        waitingAgreements={waitingAgreements}
+        waitingAgreements={buildWaitingAgreements}
         work={buildWork}
         buildDesign={buildDesign}
         testFindings={testFindings}
@@ -475,6 +474,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
           if (index < 0) return;
           onSelectVerdictSetAside({
+            kind: "included",
             title: agreement.summary,
             endsBuild: index === 0,
             hasDependentChanges: index < target.agreements.length - 1,
@@ -540,7 +540,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const receiptDrafts: ReceiptDraftActions | undefined = card === undefined || disabled
     ? undefined : {
       readCurrent: () => request("get_studio_snapshot", {
-        change_id: card.change_id, request_revision: (successor ?? card).request_revision, earlier_request_states: true,
+        change_id: card.change_id, request_revision: (successor ?? card).request_revision,
       }),
       send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
         change_id: card.change_id, request_revision: revision, answers: [answer],
@@ -971,7 +971,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         }, replaces?.text)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
-        onSendNote={() => void companion.sendDesignNote()}
+        onSendNote={companion.sendDesignNote}
         onOpenModels={agents.openModels}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}

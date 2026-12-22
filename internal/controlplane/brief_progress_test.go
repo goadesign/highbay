@@ -218,7 +218,7 @@ func newHeldBaselineProject(t *testing.T) *heldBaselineProject {
 		guide:   WithPrincipal(t.Context(), Principal{ID: binding.Owner, CallerID: "guide", Kind: CallerGuide}),
 		started: started, release: release,
 	}
-	workspace, err := p.cp.GetWorkspace(p.user, &genhighbay.GetWorkspacePayload{})
+	workspace, err := p.cp.GetWorkspace(p.user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
 	require.NotNil(t, workspace.Adoption.Repository.Commit)

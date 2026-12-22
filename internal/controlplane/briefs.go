@@ -97,7 +97,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx, false)
+	adoption, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 		var reading adoptionReading
 		if owner {
 			var err error
-			if reading, err = c.readAdoption(ctx, false); err != nil {
+			if reading, err = c.readAdoption(ctx); err != nil {
 				return nil, err
 			}
 		}
@@ -324,7 +324,7 @@ func (c *ControlPlane) updateBriefDirection(
 		var reading adoptionReading
 		if owner {
 			var err error
-			if reading, err = c.readAdoption(ctx, false); err != nil {
+			if reading, err = c.readAdoption(ctx); err != nil {
 				return nil, err
 			}
 		}
@@ -549,7 +549,7 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
 		return c.deliverMigratedFeature(ctx, brief, true)
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx, false)
+	adoption, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return err
 	}
@@ -596,7 +596,7 @@ func (c *ControlPlane) notifyArchitect(
 // start, or a later read of the request can come long after it was accepted.
 func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRecord) *genhighbay.SubmittedBrief {
 	return c.briefResponse(ctx, brief, func() (*genhighbay.WorkspaceAdoption, error) {
-		return c.readWorkspaceAdoption(ctx, false)
+		return c.readWorkspaceAdoption(ctx)
 	})
 }
 

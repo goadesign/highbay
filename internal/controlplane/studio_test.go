@@ -256,7 +256,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		require.Len(t, before.DecisionRemovals, 1)
 		assert.Equal(t, widened, before.DecisionRemovals[0].Previous.Commitment)
 		assert.Contains(t, decisionBlockerKeys(before.Agreement), decisionKey)
-		workspace, err := cp.GetWorkspace(user, nil)
+		workspace, err := cp.GetWorkspace(user)
 		require.NoError(t, err)
 		assert.True(t, slices.ContainsFunc(workspace.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
 			question, ok := attention.Request.AsQuestion()
@@ -698,7 +698,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.True(t, ok)
 	require.Len(t, original.Choices, 1)
 	assert.Equal(t, ansPending.Answer, original.Choices[0].Answer)
-	workspace, err := cp.GetWorkspace(userCtx, nil)
+	workspace, err := cp.GetWorkspace(userCtx)
 	require.NoError(t, err)
 	for _, entry := range workspace.Waiting {
 		question, ok := entry.Request.AsQuestion()
