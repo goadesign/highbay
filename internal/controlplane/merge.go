@@ -369,8 +369,10 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	// tip is the commit the branch must still be at when the next write
 	// starts: the original HEAD, then each merge's result.
 	tip := origHEAD
+	var expectedTree string
 	for i, commit := range commits {
-		if err := checkMergeOverwrites(write, repo, branch, commit); err != nil {
+		tree, err := mergeTreeWithoutOverwrites(write, repo, branch, commit)
+		if err != nil {
 			if i == 0 {
 				return nil, genhighbay.MakeMergeConflict(err)
 			}
@@ -390,7 +392,10 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		if err != nil {
 			return nil, mergeInterrupted(span, branch, commits[0], err)
 		}
-		tip = merged
+		if err := checkIntegratedTree(write, repo, branch, merged, tree); err != nil {
+			return nil, mergeUnconfirmed(span, branch, err)
+		}
+		tip, expectedTree = merged, tree
 	}
 	// Save the diagram layout and the review record together in one generated
 	// commit. The existing Git merge and rollback keep the project's hooks,
@@ -403,7 +408,8 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, buildErr)
 	}
 	if docCommit != tip {
-		if err := checkMergeOverwrites(write, repo, branch, docCommit); err != nil {
+		tree, err := mergeTreeWithoutOverwrites(write, repo, branch, docCommit)
+		if err != nil {
 			if tip == origHEAD {
 				return nil, genhighbay.MakeMergeConflict(err)
 			}
@@ -419,6 +425,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 			return nil, rollbackMerge(ctx, span, repo, hooks, branch, origHEAD, tip, err)
 		}
 		commits = append(commits, docCommit)
+		tip, expectedTree = docCommit, tree
 	}
 	requiredCommits := commits
 	if len(requiredCommits) == 0 {
@@ -426,16 +433,10 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	}
 	// The target branch's own tip, never HEAD, proves completion: a hook may
 	// have switched branches after the last write. Success requires that tip
-	// to hold every approved commit.
-	landed, err := mergedTarget(write, repo, branch, requiredCommits)
+	// to hold every approved commit and the content prepared for it.
+	landed, err := mergedTarget(write, repo, branch, tip, expectedTree, requiredCommits)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "confirm the merged branch")
-		return nil, genhighbay.MakeMergeConflict(fmt.Errorf(
-			"Highbay could not confirm that branch %q holds the approved result, and undid nothing. "+
-				"Another Git operation may have changed the project during the merge. Inspect the branch before merging again.\n%w",
-			branch, err,
-		))
+		return nil, mergeUnconfirmed(span, branch, err)
 	}
 	result := &genhighbay.MergedBranch{Branch: branch, HeadCommit: landed}
 	if designPath != "" {
@@ -465,9 +466,11 @@ func mergeRunCommits(run verifyrun.Run) []string {
 	return commits
 }
 
-// mergedTarget returns branch's tip once it holds every one of commits, and
-// an error naming the first commit it does not hold.
-func mergedTarget(ctx context.Context, repo, branch string, commits []string) (string, error) {
+// mergedTarget returns the named tip only when that exact result holds every
+// required commit and matches the tree prepared for the last merge.
+func mergedTarget(
+	ctx context.Context, repo, branch, expectedCommit, expectedTree string, commits []string,
+) (string, error) {
 	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", "refs/heads/"+branch)
 	if err != nil {
 		return "", err
@@ -483,7 +486,40 @@ func mergedTarget(ctx context.Context, repo, branch string, commits []string) (s
 			return "", err
 		}
 	}
+	if tip != expectedCommit {
+		return "", fmt.Errorf("branch %q at %s differs from the prepared result at %s", branch, tip, expectedCommit)
+	}
+	// With no writes, the exact original tip already identifies the tree.
+	if expectedTree != "" {
+		if err := checkIntegratedTree(ctx, repo, branch, tip, expectedTree); err != nil {
+			return "", err
+		}
+	}
 	return tip, nil
+}
+
+// checkIntegratedTree compares an observed commit's complete contents with
+// the tree Git prepared before writing the branch.
+func checkIntegratedTree(ctx context.Context, repo, branch, tip, expected string) error {
+	out, err := runGitRead(ctx, repo, "rev-parse", "--verify", tip+"^{tree}")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(out)) != expected {
+		return fmt.Errorf("branch %q at %s has a tree that differs from the prepared result", branch, tip)
+	}
+	return nil
+}
+
+// mergeUnconfirmed leaves an observed divergent branch or checkout untouched.
+func mergeUnconfirmed(span trace.Span, branch string, err error) error {
+	span.RecordError(err)
+	span.SetStatus(codes.Error, "confirm the merged branch")
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Highbay could not confirm that branch %q holds the approved result, and undid nothing. "+
+			"Another Git operation may have changed the project during the merge. Inspect the branch before merging again.\n%w",
+		branch, err,
+	))
 }
 
 // checkedOutBranch names the local branch checked out in repo. attached is
@@ -525,13 +561,13 @@ func mergeInterrupted(span trace.Span, branch, candidate string, cause error) er
 // operation, such as a hook, changed the branch during the write, so the next
 // write must not build on it.
 func mergedTip(ctx context.Context, repo, branch, before, commit string) (string, error) {
-	out, err := runGitRead(ctx, repo, "rev-list", "--parents", "-n", "1", "HEAD")
+	out, err := runGitRead(ctx, repo, "rev-list", "--parents", "-n", "1", "refs/heads/"+branch)
 	if err != nil {
 		return "", err
 	}
 	fields := strings.Fields(string(out))
 	if len(fields) == 0 {
-		return "", errors.New("git rev-list returned no HEAD commit")
+		return "", errors.New("git rev-list returned no target branch commit")
 	}
 	head, parents := fields[0], fields[1:]
 	if head == commit || head == before || slices.Equal(parents, []string{before, commit}) {
@@ -768,39 +804,39 @@ func refuseMergeAttributes(source string) error {
 	return genhighbay.MakeMergeConflict(fmt.Errorf("Git can read attribute rules from %s. Review the attributes and merge the approved commits manually.", source))
 }
 
-// checkMergeOverwrites checks the paths that Git's computed merge tree adds.
+// mergeTreeWithoutOverwrites returns the prospective tree after checking the paths it adds.
 // The ort strategy can overwrite ignored files during a true merge even when
 // --no-overwrite-ignore protects fast-forwards.
 // merge-tree also produces a tree for conflicts, which is checked because
 // Git can update other paths in the worktree before reporting the conflict.
-func checkMergeOverwrites(ctx context.Context, repo, branch, commit string) (retErr error) {
+func mergeTreeWithoutOverwrites(ctx context.Context, repo, branch, commit string) (_ string, retErr error) {
 	out, err := runMergeGit(ctx, repo, "/dev/null", branch,
 		"merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "HEAD", commit)
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1 ||
 		errors.Is(err, errMergeGitProcessActive)) {
-		return err
+		return "", err
 	}
 	tree, _, _ := strings.Cut(strings.TrimSuffix(out, "\n"), "\x00")
 	if !commitIDPattern.MatchString(tree) {
-		return errors.Join(errors.New("Git did not return the prospective merge tree"), err)
+		return "", errors.Join(errors.New("Git did not return the prospective merge tree"), err)
 	}
 	paths, err := runGitRead(ctx, repo, "diff-tree", "-r", "--no-renames", "--no-ext-diff", "--no-textconv",
 		"--ignore-submodules=none", "--name-only", "--diff-filter=A", "-z", "HEAD", tree)
 	if err != nil || len(paths) == 0 {
-		return err
+		return tree, err
 	}
 	root, err := os.OpenRoot(repo)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() { retErr = errors.Join(retErr, root.Close()) }()
 	for _, path := range strings.Split(strings.TrimSuffix(string(paths), "\x00"), "\x00") {
 		if err := checkMergeAddedPath(ctx, root, path); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return nil
+	return tree, nil
 }
 
 // checkMergeAddedPath protects ignored files blocking a newly tracked path.

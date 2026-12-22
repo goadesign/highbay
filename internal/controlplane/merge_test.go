@@ -823,10 +823,38 @@ func TestMergeChangeReceiptNamesTheTargetBranch(t *testing.T) {
 				return
 			}
 			requireMergeRefusal(t, err, "merge_conflict", "could not confirm that branch")
-			assert.Contains(t, err.Error(), "does not hold approved commit "+f.payload.CandidateCommit)
+			assert.Contains(t, err.Error(), "differs from the prepared result")
 			assert.Nil(t, result)
 			assert.Empty(t, f.team.stopped, "workers stay while the outcome is unconfirmed")
 			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", f.branch), "Highbay undid nothing more")
 		})
 	}
+}
+
+// TestMergeChangeRefusesLaterHookCommit verifies that ancestry alone cannot
+// certify a later change after Git applied the generated review document.
+func TestMergeChangeRefusesLaterHookCommit(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "evaluator", "")
+	require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "docs", "design"), 0o700))
+	f.write(t, "docs/design/index.md", "# Design\n")
+	productionBuildGit(t, f.repo, "add", "--", "docs/design/index.md")
+	productionBuildGit(t, f.repo, "commit", "-m", "Create the project design")
+	f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+	hooks := t.TempDir()
+	productionBuildGit(t, f.repo, "config", "core.hooksPath", hooks)
+	hook := "#!/bin/sh\n" +
+		"grep -q 'Review and verification' docs/design/index.md || exit 0\n" +
+		"printf 'work recorded by the local hook\\n' > follow-up.txt\n" +
+		"git add -- follow-up.txt && git commit --quiet -m 'Follow-up from the hook'\n"
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, "post-merge"), []byte(hook), 0o700))
+
+	result, err := f.cp.MergeChange(f.ctx, &f.payload)
+	requireMergeRefusal(t, err, "merge_conflict", "differs from the prepared result")
+	assert.Nil(t, result)
+	assert.Empty(t, f.team.stopped)
+	assert.Equal(t, "Follow-up from the hook", productionBuildGit(t, f.repo, "log", "-1", "--format=%s", f.branch))
+	assert.Equal(t, "Record build review and verification",
+		productionBuildGit(t, f.repo, "log", "-1", "--format=%s", f.branch+"^"))
+	assert.FileExists(t, filepath.Join(f.repo, "follow-up.txt"))
 }
