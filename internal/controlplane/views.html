@@ -3789,6 +3789,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
   }
   .activity-panel-terminal-entry {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     margin: 12px 16px;
     align-self: start;
   }
@@ -37684,6 +37687,9 @@ for (let { actor } of group.work)
 actor.type === "agent" && agentActivityIsWorking(actor.value.state) && handles.add(actor.value.handle);
 return handles;
 }
+function terminalActivityNotice(role) {
+return role.has_terminal && role.state === "working" ? "Terminal active" : void 0;
+}
 function hasAgentAttentionWaiting(waiting, settledWorkerHandles) {
 return waiting.some(({ request }) => request.type === "person_question" ? !0 : !(request.type !== "agent" || request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)));
 }
@@ -45898,7 +45904,14 @@ if (follow.reply_to === sent.seq && sameHandle(follow.sender, agent.handle))
 return;
 }
 let blockedReason = roleAttentionKind(agent, roleAttention);
-return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: !0 } : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
+return readByAgent ? blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !0, blockedReason } : {
+phase: !agent.has_terminal && agent.availability === "connected" && agent.state === "working" ? "working" : "read",
+sent,
+agent,
+queuedCount,
+readByAgent: !0,
+terminalActivity: terminalActivityNotice(agent)
+} : blockedReason !== void 0 ? { phase: "blocked", sent, agent, queuedCount, readByAgent: !1, blockedReason } : agent.state === "starting" ? { phase: "waking", sent, agent, queuedCount, readByAgent: !1 } : agent.availability === "stopped" || agent.availability === "unknown" ? { phase: "offline", sent, agent, queuedCount, readByAgent: !1 } : { phase: readSeq === void 0 ? "read_unknown" : "unread", sent, agent, queuedCount, readByAgent: !1 };
 }
 function contextualQuickPrompts(stage, hasWorkingAgent) {
 switch (stage) {
@@ -124809,7 +124822,7 @@ recovery,
 compact = !1,
 inChannel = !1
 }) {
-let { phase, agent, queuedCount, sent } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking"), countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
+let { phase, agent, queuedCount, sent, terminalActivity } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react46.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = start?.failure, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && phase === "waking", countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.state === "waiting" && agent.has_terminal, summary;
 switch (phase) {
 case "waking":
 summary = "".concat(countPrefix, " \xB7 Starting the ").concat(name, "\u2026");
@@ -124821,7 +124834,7 @@ case "read_unknown":
 summary = "".concat(countPrefix, " \xB7 Read status unavailable");
 break;
 case "working":
-summary = "Read by ".concat(name, " \xB7 Working\u2026");
+summary = "Read by ".concat(name, " \xB7 Project work in progress");
 break;
 case "blocked":
 if (tracker.blockedReason === "error") {
@@ -124833,7 +124846,7 @@ case "offline":
 summary = agent.availability === "unknown" ? "".concat(countPrefix, " \xB7 ").concat(name, " status unavailable") : "".concat(countPrefix, " \xB7 ").concat(name, " isn\u2019t running");
 break;
 case "read":
-summary = "Read by ".concat(name);
+summary = terminalActivity === void 0 || offline ? "Read by ".concat(name) : "Read by ".concat(name, " \xB7 ").concat(terminalActivity);
 break;
 }
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(
@@ -126360,7 +126373,12 @@ onDiscard: () => agents.discardAgentMessage(key)
 },
 key
 )
-})), terminalEntry = details.some(({ role }) => role.actions?.some(({ id }) => id === "terminal")) ? void 0 : props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal), stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
+})), rowTerminals = new Set(details.flatMap(({ role }) => role.actions?.some(({ id }) => id === "terminal") ? [role.handle] : [])), terminalEntries = props.disconnected ? [] : workspace.team.roles.filter((role) => !rowTerminals.has(role.handle) && !props.working.has(role.handle) && terminalActivityNotice(role) !== void 0);
+if (terminalEntries.length === 0 && rowTerminals.size === 0) {
+let entry = props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal);
+entry !== void 0 && terminalEntries.push(entry);
+}
+let stageNames = props.stageAgents.map((role) => formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey)), stageWorkMessage = stageNames.length === 0 ? void 0 : stageNames.length === 1 ? "The ".concat(stageNames[0], "\u2019s work is on this page.") : "This page shows work from ".concat(new Intl.ListFormat("en").format(stageNames), ".");
 (0, import_react52.useLayoutEffect)(() => {
 let question = document.querySelector("[data-activity-question]")?.dataset.activityQuestion, newVisit = questionVisit.address !== url2 || question !== void 0 && question !== questionVisit.question;
 if (newVisit && setQuestionVisit({ address: url2, question }), newVisit && question !== void 0 && (expanded || restoreActivity.current) && tab === "activity" && !terminalSelected && focusHandle === null && window.matchMedia(phoneQuery).matches) {
@@ -126434,19 +126452,10 @@ stageWorkMessage,
 focusHandle,
 focusSubjectID: focusSubject === void 0 ? void 0 : describeActivitySubject(focusSubject, props.changes).id,
 onFocusHandled: agents.consumeActivityFocus,
-terminalEntry: terminalEntry === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(
-Button,
-{
-variant: "secondary",
-disabled: props.disabled,
-onClick: (event) => agents.openTerminal(terminalEntry, event.currentTarget),
-children: [
-"Open ",
-formatSenderName(terminalEntry.role, terminalEntry.service_key, props.serviceTitles, props.singleServiceKey),
-" terminal"
-]
-}
-)
+terminalEntry: terminalEntries.length === 0 ? void 0 : terminalEntries.map((role) => {
+let name = formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey), action = terminalAction(props, role, "Open ".concat(name, " terminal"));
+return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(Button, { variant: "secondary", disabled: action.disabled, onClick: action.onClick, children: action.label }, role.handle);
+})
 }
 ),
 showingSelection ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(
@@ -126495,12 +126504,7 @@ let saved = questionActivitySubject(question);
 return describeActivitySubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
 }), openedIndex = scopedQuestions.findIndex(({ question_id }) => question_id === openedQuestion?.question_id);
 openedIndex > 0 && scopedQuestions.unshift(...scopedQuestions.splice(openedIndex, 1));
-let observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, subject, role, work.value).role : void 0, composing = observed?.composer !== void 0 || scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = composing ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [{
-id: "terminal",
-label: "Open terminal",
-disabled,
-onClick: (event) => agents.openTerminal(role, event.currentTarget)
-}] : []), card = {
+let observed = role !== void 0 && work?.type === "agent" ? describeAgent(props, subject, role, work.value).role : void 0, composing = observed?.composer !== void 0 || scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey), primaryAction = composing ? void 0 : observed?.primaryAction, actions = observed?.actions ?? (role?.has_terminal ? [terminalAction(props, role, "Open terminal")] : []), card = {
 subjectID: id,
 title,
 role: {
@@ -126610,12 +126614,7 @@ question.context === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(
 );
 }
 function describeAgent(props, subject, role, work) {
-let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? {
-id: "terminal",
-label: "Open terminal",
-disabled,
-onClick: (event) => agents.openTerminal(role, event.currentTarget)
-} : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
+let { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props, name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey), { state } = work, roleKind = role.role, terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : void 0, start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
 id: "recovery",
 label: "Start",
 disabled: disabled || agents.state.pendingModelAction !== null,
@@ -126701,6 +126700,15 @@ announcement: tone === "working" ? "".concat(name, " has work in progress") : de
 // only on derived completed rows); marking it keeps its later
 // completion path from being mistaken for lost live work.
 role: { ...roleView, settled: state.type === "idle" && roleView.error == null }
+};
+}
+function terminalAction(props, role, label) {
+let notice = props.disconnected || props.working.has(role.handle) ? void 0 : terminalActivityNotice(role);
+return {
+id: "terminal",
+label: notice === void 0 ? label : "".concat(label, " \xB7 ").concat(notice),
+disabled: props.disabled,
+onClick: (event) => props.agents.openTerminal(role, event.currentTarget)
 };
 }
 function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, send: send2 }) {
@@ -127297,6 +127305,7 @@ stage,
 displayedChangeID,
 observed: backgroundWork,
 stageAgents,
+working,
 answerHandoff,
 workspace,
 delivery: backgroundDelivery,

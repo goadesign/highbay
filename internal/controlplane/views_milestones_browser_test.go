@@ -45,6 +45,7 @@ type milestoneBrowserFacts struct {
 		VerificationRunningAgain bool `json:"verification_running_again"`
 		ReviewSubmitted          bool `json:"review_submitted"`
 		SkepticNoStatus          bool `json:"skeptic_no_status"`
+		SkepticTerminalAndRead   bool `json:"skeptic_terminal_and_read"`
 	} `json:"milestones"`
 }
 
@@ -76,8 +77,8 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	// The Skeptic reviewed a second change whose proposal still awaits the
 	// person's confirmation. Its last saved report predates the submission
 	// (one step still in progress); the completed review retires that
-	// checklist in the workspace read, leaving the derived row beside the
-	// observed activity label.
+	// checklist in the workspace read. The terminal still reports a live
+	// turn after submission, while the workspace shows the completed review.
 	reviewChange := saveProposedCardFixture(t, cp, "alice@example.com", "chg-review",
 		"Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
 	reviewChangeID := reviewChange.ChangeID
@@ -95,10 +96,22 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	}
 	team.snapshot.Roles = []*genhighbay.TeamRoleState{
 		{Role: "guide", Handle: "guide-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work"},
-		{Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting", Attention: "none", Assignment: "no_work", ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, Progress: skepticProgress},
+		{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "working",
+			Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true,
+			ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, ObservedActivity: new("Working"),
+			Progress: skepticProgress, ChannelReadSeq: new(1),
+		},
 		{Role: "builder", Handle: "builder-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed", Activity: &builderActivity},
 		{Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed"},
 	}
+	followUp := &genhighbay.TeamMessage{
+		ID: fixtureTeamChannel + ":1", Target: fixtureTeamChannel, Seq: 1, Sender: "you", SenderRole: "you",
+		Text: "What would make the refund design safe to retry?", SentAtMs: time.Now().UnixMilli(),
+		Recipient: genhighbay.NewMessageRecipientOne("skeptic-1"), Mentions: []*genhighbay.TeamMessageMention{},
+	}
+	team.snapshot.RecentMessages = []*genhighbay.TeamMessage{followUp}
+	team.conversation.Messages = team.snapshot.RecentMessages
 
 	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
 	build.WorkerSlots[0].Handle = "builder-1"
@@ -201,6 +214,7 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	assert.True(t, facts.Milestones.VerificationRunningAgain, "attempt 3 running did not replace the failed row")
 	assert.True(t, facts.Milestones.ReviewSubmitted, "no Review submitted row rendered for the Skeptic")
 	assert.True(t, facts.Milestones.SkepticNoStatus, "the idle Skeptic entry still renders a status label")
+	assert.True(t, facts.Milestones.SkepticTerminalAndRead, "the saved review should keep an active terminal route and a truthful read receipt")
 }
 
 // startMilestoneBrowser launches a headless Chromium-family browser and

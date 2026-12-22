@@ -52,15 +52,15 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 	var entries []activityWork
 	for _, role := range state.workspaceTeam.Snapshot.Roles {
 		facts := state.workspaceTeam.ObservedWork[role.Handle]
-		work, changeID := selectAgentActivity(role, facts, briefs, updates, attention[role.Handle])
+		pending := state.workspaceTeam.PendingActivities[RoleActivityKey(role.Role, role.Handle)]
+		work, changeID := selectAgentActivity(role, facts, briefs, updates, attention[role.Handle], pending)
 		if work == nil {
 			continue
 		}
-		// A Skeptic entry carrying only derived completed rows groups
-		// under the reviewed card that binding selected, not the project
-		// and not the card its idle session happens to be attached to:
-		// the rows are about the reviewed card.
-		if role.Role == string(CallerSkeptic) && role.Progress == nil && len(role.Milestones) > 0 {
+		// A completed Skeptic review belongs to the card the review covered.
+		// Live work retains its own subject even if an earlier review exists.
+		if role.Role == string(CallerSkeptic) && role.Progress == nil && len(role.Milestones) > 0 &&
+			work.State.Kind() != genhighbay.AgentActivityStateKindCurrent {
 			if bound := skepticBoundChangeID(role, recordsByID); bound != "" {
 				changeID = bound
 			}
@@ -204,11 +204,11 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 // an ended terminal is still applying an update or reading a request.
 func selectAgentActivity(
 	role *genhighbay.TeamRoleState, facts ObservedWorkspaceWork, briefs map[string]briefRecord,
-	updates map[string]*savedDesignUpdate, attention string,
+	updates map[string]*savedDesignUpdate, attention string, pendingActivity bool,
 ) (*genhighbay.WorkspaceAgentActivity, string) {
 	launch := facts.LaunchTask
-	_, pending := briefs[launch.ChangeID]
-	changeID := workspaceAgentChange(role, launch, pending, updates[launch.ChangeID])
+	_, pendingBrief := briefs[launch.ChangeID]
+	changeID := workspaceAgentChange(role, launch, pendingBrief, updates[launch.ChangeID])
 	brief, hasBrief := briefs[changeID]
 	unopened := role.Role == "guide" && hasBrief && brief.ArchitectReadAt == nil
 	reading := role.Role == "guide" && hasBrief && brief.ArchitectReadAt != nil && brief.Outcomes == nil && role.Progress == nil
@@ -255,14 +255,14 @@ func selectAgentActivity(
 		current.Headline = &role.Progress.Headline
 		current.Steps = nonNilSlice(role.Progress.Steps)
 	}
+	if current.Status == "working" && role.Role == string(CallerSkeptic) && pendingActivity && current.Headline == nil {
+		current.Headline = role.Activity
+	}
 	if current.Status == "working" && current.Headline == nil {
 		// A role Highbay does not see working shows its last report as dated
-		// history when the project server holds one. Otherwise derived
-		// milestone rows keep the entry visible with no status; the rows are
-		// saved state. A working terminal keeps its current entry even when
-		// its assignment is complete: it is doing something, just not owed
-		// work.
-		if role.State != "working" {
+		// history when available. A submitted review with no new assignment
+		// or pending operation stays visible as a completed milestone.
+		if role.State != "working" || settledSkepticReview(role, pendingActivity) {
 			if report := facts.LastReport; report != nil {
 				if request, ok := report.Subject.AsRequest(); ok && changeID == "" {
 					changeID = string(request)
@@ -286,6 +286,15 @@ func selectAgentActivity(
 	}
 	result.State = genhighbay.NewAgentActivityStateCurrent(current)
 	return result, changeID
+}
+
+// settledSkepticReview recognizes a submitted review that is no longer work.
+// Terminal activity can outlast the review without opening another assignment.
+func settledSkepticReview(role *genhighbay.TeamRoleState, pending bool) bool {
+	return role.Role == string(CallerSkeptic) && role.Assignment == "no_work" && !pending &&
+		slices.ContainsFunc(role.Milestones, func(milestone *genhighbay.ProgressMilestone) bool {
+			return milestone.Kind == milestoneKindReviewSubmitted && milestone.Status == "done"
+		})
 }
 
 // workspaceAgentChange associates a role's progress or its checked launch

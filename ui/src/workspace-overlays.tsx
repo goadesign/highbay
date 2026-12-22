@@ -583,6 +583,7 @@ export function WorkspaceOverlays({
         displayedChangeID={displayedChangeID}
         observed={backgroundWork}
         stageAgents={stageAgents}
+        working={working}
         answerHandoff={answerHandoff}
         workspace={workspace}
         delivery={backgroundDelivery}
