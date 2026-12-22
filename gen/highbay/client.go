@@ -824,9 +824,9 @@ func (c *Client) GetTeam(ctx context.Context) (res *TeamSnapshot, err error) {
 // GetTeamConversation may return the following errors:
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetTeamConversation(ctx context.Context) (res *TeamConversation, err error) {
+func (c *Client) GetTeamConversation(ctx context.Context, p *GetTeamConversationPayload) (res *TeamConversation, err error) {
 	var ires any
-	ires, err = c.GetTeamConversationEndpoint(ctx, nil)
+	ires, err = c.GetTeamConversationEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

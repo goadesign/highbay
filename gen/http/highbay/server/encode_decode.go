@@ -3259,6 +3259,34 @@ func EncodeGetTeamConversationResponse(encoder func(context.Context, http.Respon
 	}
 }
 
+// DecodeGetTeamConversationRequest returns a decoder for requests sent to the
+// highbay get_team_conversation endpoint.
+func DecodeGetTeamConversationRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetTeamConversationPayload, error) {
+	return func(r *http.Request) (*highbay.GetTeamConversationPayload, error) {
+		var payload *highbay.GetTeamConversationPayload
+		var (
+			conversationActivity *bool
+			err                  error
+		)
+		{
+			conversationActivityRaw := r.URL.Query().Get("conversation_activity")
+			if conversationActivityRaw != "" {
+				v, err2 := strconv.ParseBool(conversationActivityRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("conversation_activity", conversationActivityRaw, "boolean"))
+				}
+				conversationActivity = &v
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetTeamConversationPayload(conversationActivity)
+
+		return payload, nil
+	}
+}
+
 // EncodeGetTeamConversationError returns an encoder for errors returned by the
 // get_team_conversation highbay endpoint.
 func EncodeGetTeamConversationError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
@@ -6332,11 +6360,13 @@ func DecodeGetWorkspaceRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 	return func(r *http.Request) (*highbay.GetWorkspacePayload, error) {
 		var payload *highbay.GetWorkspacePayload
 		var (
-			baselineDetails *bool
-			err             error
+			baselineDetails      *bool
+			conversationActivity *bool
+			err                  error
 		)
+		qp := r.URL.Query()
 		{
-			baselineDetailsRaw := r.URL.Query().Get("baseline_details")
+			baselineDetailsRaw := qp.Get("baseline_details")
 			if baselineDetailsRaw != "" {
 				v, err2 := strconv.ParseBool(baselineDetailsRaw)
 				if err2 != nil {
@@ -6345,10 +6375,20 @@ func DecodeGetWorkspaceRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 				baselineDetails = &v
 			}
 		}
+		{
+			conversationActivityRaw := qp.Get("conversation_activity")
+			if conversationActivityRaw != "" {
+				v, err2 := strconv.ParseBool(conversationActivityRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("conversation_activity", conversationActivityRaw, "boolean"))
+				}
+				conversationActivity = &v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetWorkspacePayload(baselineDetails)
+		payload = NewGetWorkspacePayload(baselineDetails, conversationActivity)
 
 		return payload, nil
 	}
@@ -17368,15 +17408,16 @@ func marshalHighbayProgressMilestoneToProgressMilestoneResponseBody(v *highbay.P
 // *TeamMessageResponseBody from a value of type *highbay.TeamMessage.
 func marshalHighbayTeamMessageToTeamMessageResponseBody(v *highbay.TeamMessage) *TeamMessageResponseBody {
 	res := &TeamMessageResponseBody{
-		ID:         v.ID,
-		Target:     v.Target,
-		Seq:        v.Seq,
-		Sender:     v.Sender,
-		SenderRole: v.SenderRole,
-		Model:      v.Model,
-		Text:       v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   v.SentAtMs,
+		ID:                 v.ID,
+		Target:             v.Target,
+		Seq:                v.Seq,
+		Sender:             v.Sender,
+		SenderRole:         v.SenderRole,
+		Model:              v.Model,
+		Text:               v.Text,
+		ReplyTo:            v.ReplyTo,
+		SentAtMs:           v.SentAtMs,
+		IncomingGeneration: v.IncomingGeneration,
 	}
 	if v.Mentions != nil {
 		res.Mentions = make([]*TeamMessageMentionResponseBody, len(v.Mentions))
@@ -18090,6 +18131,34 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 		}
 	} else {
 		res.DismissedNotices = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayConversationActivityToConversationActivityResponseBody builds
+// a value of type *ConversationActivityResponseBody from a value of type
+// *highbay.ConversationActivity.
+func marshalHighbayConversationActivityToConversationActivityResponseBody(v *highbay.ConversationActivity) *ConversationActivityResponseBody {
+	res := &ConversationActivityResponseBody{}
+	if v.Channel != nil {
+		res.Channel = marshalHighbayConversationPositionToConversationPositionResponseBody(v.Channel)
+	}
+	if v.Inbox != nil {
+		res.Inbox = marshalHighbayConversationPositionToConversationPositionResponseBody(v.Inbox)
+	}
+
+	return res
+}
+
+// marshalHighbayConversationPositionToConversationPositionResponseBody builds
+// a value of type *ConversationPositionResponseBody from a value of type
+// *highbay.ConversationPosition.
+func marshalHighbayConversationPositionToConversationPositionResponseBody(v *highbay.ConversationPosition) *ConversationPositionResponseBody {
+	res := &ConversationPositionResponseBody{
+		Target:            v.Target,
+		Generation:        v.Generation,
+		LatestIncomingSeq: v.LatestIncomingSeq,
 	}
 
 	return res

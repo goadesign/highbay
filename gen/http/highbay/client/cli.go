@@ -698,6 +698,27 @@ func BuildRefreshDesignUpdatePayload(highbayRefreshDesignUpdateBody *string, hig
 	return v, nil
 }
 
+// BuildGetTeamConversationPayload builds the payload for the highbay
+// get_team_conversation endpoint from CLI flags.
+func BuildGetTeamConversationPayload(highbayGetTeamConversationConversationActivity *string) (*highbay.GetTeamConversationPayload, error) {
+	var err error
+	var conversationActivity *bool
+	{
+		if highbayGetTeamConversationConversationActivity != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayGetTeamConversationConversationActivity)
+			conversationActivity = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for conversationActivity, must be BOOL")
+			}
+		}
+	}
+	v := &highbay.GetTeamConversationPayload{}
+	v.ConversationActivity = conversationActivity
+
+	return v, nil
+}
+
 // BuildSendTeamMessagePayload builds the payload for the highbay
 // send_team_message endpoint from CLI flags.
 func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.SendTeamMessagePayload, error) {
@@ -1883,7 +1904,7 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 
 // BuildGetWorkspacePayload builds the payload for the highbay get_workspace
 // endpoint from CLI flags.
-func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string) (*highbay.GetWorkspacePayload, error) {
+func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string, highbayGetWorkspaceConversationActivity *string) (*highbay.GetWorkspacePayload, error) {
 	var err error
 	var baselineDetails *bool
 	{
@@ -1896,8 +1917,20 @@ func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string) (*high
 			}
 		}
 	}
+	var conversationActivity *bool
+	{
+		if highbayGetWorkspaceConversationActivity != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayGetWorkspaceConversationActivity)
+			conversationActivity = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for conversationActivity, must be BOOL")
+			}
+		}
+	}
 	v := &highbay.GetWorkspacePayload{}
 	v.BaselineDetails = baselineDetails
+	v.ConversationActivity = conversationActivity
 
 	return v, nil
 }

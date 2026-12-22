@@ -1423,10 +1423,15 @@ func (c *Client) GetTeam() goa.Endpoint {
 // highbay service get_team_conversation server.
 func (c *Client) GetTeamConversation() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeGetTeamConversationRequest(c.encoder)
 		decodeResponse = DecodeGetTeamConversationResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTeamConversationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}

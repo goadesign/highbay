@@ -188,7 +188,8 @@ func ParseEndpoint(
 
 		highbayGetTeamFlags = flag.NewFlagSet("get-team", flag.ExitOnError)
 
-		highbayGetTeamConversationFlags = flag.NewFlagSet("get-team-conversation", flag.ExitOnError)
+		highbayGetTeamConversationFlags                    = flag.NewFlagSet("get-team-conversation", flag.ExitOnError)
+		highbayGetTeamConversationConversationActivityFlag = new(cliStringFlag)
 
 		highbaySendTeamMessageFlags    = flag.NewFlagSet("send-team-message", flag.ExitOnError)
 		highbaySendTeamMessageBodyFlag = new(cliStringFlag)
@@ -290,8 +291,9 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
-		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
+		highbayGetWorkspaceFlags                    = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceBaselineDetailsFlag      = new(cliStringFlag)
+		highbayGetWorkspaceConversationActivityFlag = new(cliStringFlag)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -596,6 +598,7 @@ func ParseEndpoint(
 	highbayRefreshDesignUpdateFlags.Var(highbayRefreshDesignUpdateBodyFlag, "body", "")
 	highbayRefreshDesignUpdateFlags.Var(highbayRefreshDesignUpdateChangeIDFlag, "change-id", "Change Card owning the update.")
 	highbayRefreshDesignUpdateFlags.Var(highbayRefreshDesignUpdateUpdateIDFlag, "update-id", "Saved Design update to act on.")
+	highbayGetTeamConversationFlags.Var(highbayGetTeamConversationConversationActivityFlag, "conversation-activity", "")
 	highbaySendTeamMessageFlags.Var(highbaySendTeamMessageBodyFlag, "body", "")
 	highbayDismissPersonQuestionFlags.Var(highbayDismissPersonQuestionQuestionIDFlag, "question-id", "Saved person question to dismiss.")
 	highbayStartTeamAgentsFlags.Var(highbayStartTeamAgentsBodyFlag, "body", "")
@@ -642,6 +645,7 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
 	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
+	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceConversationActivityFlag, "conversation-activity", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -1542,6 +1546,7 @@ func ParseEndpoint(
 				endpoint = c.GetTeam()
 			case "get-team-conversation":
 				endpoint = c.GetTeamConversation()
+				data, err = highbayc.BuildGetTeamConversationPayload(highbayGetTeamConversationConversationActivityFlag.value)
 			case "send-team-message":
 				endpoint = c.SendTeamMessage()
 				data, err = highbayc.BuildSendTeamMessagePayload(highbaySendTeamMessageBodyFlag.value)
@@ -1619,7 +1624,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
-				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
+				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value, highbayGetWorkspaceConversationActivityFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -2771,6 +2776,7 @@ func highbayGetTeamUsage() {
 func highbayGetTeamConversationUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-team-conversation", os.Args[0])
+	fmt.Fprint(os.Stderr, " -conversation-activity BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -2778,10 +2784,11 @@ func highbayGetTeamConversationUsage() {
 	fmt.Fprintln(os.Stderr, `Read the project's Chorus conversation messages and active pin for the browser workspace. Only the user's browser session may call it; wait_for_changes advances whenever new Chorus messages arrive.`)
 
 	// Flags list
+	fmt.Fprintln(os.Stderr, `    -conversation-activity BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-team-conversation")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-team-conversation --conversation-activity true")
 }
 
 func highbaySendTeamMessageUsage() {
@@ -3300,6 +3307,7 @@ func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
 	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
+	fmt.Fprint(os.Stderr, " -conversation-activity BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3308,10 +3316,11 @@ func highbayGetWorkspaceUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
+	fmt.Fprintln(os.Stderr, `    -conversation-activity BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false --conversation-activity false")
 }
 
 func highbayListChangesUsage() {

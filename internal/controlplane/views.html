@@ -102637,7 +102637,7 @@ return { path: "/project/update", body: JSON.stringify(request) };
 }
 function encodeGetWorkspace(request) {
 let query = new URLSearchParams();
-request.baseline_details !== void 0 && query.set("baseline_details", String(request.baseline_details));
+request.baseline_details !== void 0 && query.set("baseline_details", String(request.baseline_details)), request.conversation_activity !== void 0 && query.set("conversation_activity", String(request.conversation_activity));
 let search = query.toString();
 return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -102942,8 +102942,11 @@ function encodeDeferProposal(request) {
 let { change_id: _change_id, ...payload } = request;
 return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/defer", body: JSON.stringify(payload) };
 }
-function encodeGetTeamConversation(_request) {
-return { path: "/team/conversation", body: void 0 };
+function encodeGetTeamConversation(request) {
+let query = new URLSearchParams();
+request.conversation_activity !== void 0 && query.set("conversation_activity", String(request.conversation_activity));
+let search = query.toString();
+return { path: "/team/conversation" + (search === "" ? "" : "?" + search), body: void 0 };
 }
 function encodeSendTeamMessage(request) {
 return { path: "/team/messages", body: JSON.stringify(request) };
@@ -105865,6 +105868,42 @@ id: {
 type: "string"
 },
 question: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+ConversationActivity: {
+type: "object",
+required: [
+"channel",
+"inbox"
+],
+properties: {
+channel: {
+$ref: "#/$defs/ConversationPosition"
+},
+inbox: {
+$ref: "#/$defs/ConversationPosition"
+}
+},
+additionalProperties: !1
+},
+ConversationPosition: {
+type: "object",
+required: [
+"target",
+"latest_incoming_seq"
+],
+properties: {
+generation: {
+type: "string"
+},
+latest_incoming_seq: {
+type: "integer",
+minimum: 0
+},
+target: {
 type: "string"
 }
 },
@@ -113686,6 +113725,9 @@ properties: {
 id: {
 type: "string"
 },
+incoming_generation: {
+type: "string"
+},
 mentions: {
 type: "array",
 items: {
@@ -117112,6 +117154,9 @@ type: "array",
 items: {
 $ref: "#/$defs/BuildTarget"
 }
+},
+conversation_activity: {
+$ref: "#/$defs/ConversationActivity"
 },
 current_design_source: {
 $ref: "#/$defs/CurrentDesignSource"

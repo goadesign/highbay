@@ -115,7 +115,9 @@ func awaitBuilderCopyNotice(ctx context.Context, ws *workspace, handle string) e
 		if err != nil {
 			return err
 		}
-		channel, err := invoke[genhighbay.TeamConversation](ctx, ws.user.GetTeamConversation(), nil)
+		channel, err := invoke[genhighbay.TeamConversation](
+			ctx, ws.user.GetTeamConversation(), &genhighbay.GetTeamConversationPayload{},
+		)
 		if err != nil {
 			return err
 		}

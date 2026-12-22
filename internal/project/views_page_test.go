@@ -764,7 +764,9 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context, _ *genhigh
 }
 
 // GetTeamConversation returns an empty Chorus conversation for the workspace page test.
-func (f *viewsWorkspacePageFixture) GetTeamConversation(context.Context) (*genhighbay.TeamConversation, error) {
+func (f *viewsWorkspacePageFixture) GetTeamConversation(
+	context.Context, *genhighbay.GetTeamConversationPayload,
+) (*genhighbay.TeamConversation, error) {
 	return &genhighbay.TeamConversation{
 		Team:         "refunds-team",
 		Channel:      "#refunds-team",

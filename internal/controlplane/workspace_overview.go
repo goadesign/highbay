@@ -38,6 +38,9 @@ func (c *ControlPlane) GetWorkspace(
 		span.SetStatus(codes.Error, "read saved changes")
 	}
 	overview := c.workspaceOverview(ctx, state)
+	if p != nil && p.ConversationActivity != nil && *p.ConversationActivity {
+		overview.ConversationActivity = state.workspaceTeam.ConversationActivity
+	}
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {

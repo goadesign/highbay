@@ -1970,6 +1970,12 @@ type SendTeamMessageResponseBody struct {
 	Recipient MessageRecipientResponseBody `form:"recipient" json:"recipient" xml:"recipient"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person in an opted-in conversation read. Service and system notices are
+	// excluded. The target, generation, and sequence identify what the person can
+	// mark seen after displaying this message. Absence cannot advance that
+	// position.
+	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -2254,6 +2260,10 @@ type GetWorkspaceResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// The latest readable incoming positions, included when requested and Highbay
+	// has a connected Chorus observation. Absent activity gives no evidence that
+	// either target is empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3078,6 +3088,10 @@ type DeferProposalResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// The latest readable incoming positions, included when requested and Highbay
+	// has a connected Chorus observation. Absent activity gives no evidence that
+	// either target is empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3379,6 +3393,10 @@ type SetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// The latest readable incoming positions, included when requested and Highbay
+	// has a connected Chorus observation. Absent activity gives no evidence that
+	// either target is empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -3445,6 +3463,10 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// The latest readable incoming positions, included when requested and Highbay
+	// has a connected Chorus observation. Absent activity gives no evidence that
+	// either target is empty.
+	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
@@ -15680,6 +15702,12 @@ type TeamMessageResponseBody struct {
 	Recipient MessageRecipientResponseBody `form:"recipient" json:"recipient" xml:"recipient"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+	// Chorus stream generation, included on retained posts by someone other than
+	// the person in an opted-in conversation read. Service and system notices are
+	// excluded. The target, generation, and sequence identify what the person can
+	// mark seen after displaying this message. Absence cannot advance that
+	// position.
+	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -15969,6 +15997,30 @@ type TeamSnapshotResponseBody struct {
 	DismissedNotices []string `form:"dismissed_notices" json:"dismissed_notices" xml:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus string `form:"chorus_status" json:"chorus_status" xml:"chorus_status"`
+}
+
+// ConversationActivityResponseBody is used to define fields on response body
+// types.
+type ConversationActivityResponseBody struct {
+	// Project channel and its latest retained, readable incoming position.
+	Channel *ConversationPositionResponseBody `form:"channel" json:"channel" xml:"channel"`
+	// The person's inbox and its latest retained, readable incoming position.
+	Inbox *ConversationPositionResponseBody `form:"inbox" json:"inbox" xml:"inbox"`
+}
+
+// ConversationPositionResponseBody is used to define fields on response body
+// types.
+type ConversationPositionResponseBody struct {
+	// Exact Chorus #channel or @inbox address.
+	Target string `form:"target" json:"target" xml:"target"`
+	// Chorus stream generation, required whenever latest_incoming_seq is positive.
+	// Absent when the current view does not identify the stream, which gives no
+	// evidence of a replacement.
+	Generation *string `form:"generation,omitempty" json:"generation,omitempty" xml:"generation,omitempty"`
+	// Sequence of the latest retained, readable post by someone other than the
+	// person, excluding service and system notices. Zero when the observed target
+	// has no such post.
+	LatestIncomingSeq int `form:"latest_incoming_seq" json:"latest_incoming_seq" xml:"latest_incoming_seq"`
 }
 
 // WorkspaceActivityResponseBody is used to define fields on response body
@@ -39578,15 +39630,16 @@ func NewGetTeamConversationResponseBody(res *highbay.TeamConversation) *GetTeamC
 // of the "send_team_message" endpoint of the "highbay" service.
 func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageResponseBody {
 	body := &SendTeamMessageResponseBody{
-		ID:         res.ID,
-		Target:     res.Target,
-		Seq:        res.Seq,
-		Sender:     res.Sender,
-		SenderRole: res.SenderRole,
-		Model:      res.Model,
-		Text:       res.Text,
-		ReplyTo:    res.ReplyTo,
-		SentAtMs:   res.SentAtMs,
+		ID:                 res.ID,
+		Target:             res.Target,
+		Seq:                res.Seq,
+		Sender:             res.Sender,
+		SenderRole:         res.SenderRole,
+		Model:              res.Model,
+		Text:               res.Text,
+		ReplyTo:            res.ReplyTo,
+		SentAtMs:           res.SentAtMs,
+		IncomingGeneration: res.IncomingGeneration,
 	}
 	if res.Mentions != nil {
 		body.Mentions = make([]*TeamMessageMentionResponseBody, len(res.Mentions))
@@ -40153,6 +40206,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
+	}
+	if res.ConversationActivity != nil {
+		body.ConversationActivity = marshalHighbayConversationActivityToConversationActivityResponseBody(res.ConversationActivity)
 	}
 	if res.Activity != nil {
 		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
@@ -41795,6 +41851,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
 	}
+	if res.ConversationActivity != nil {
+		body.ConversationActivity = marshalHighbayConversationActivityToConversationActivityResponseBody(res.ConversationActivity)
+	}
 	if res.Activity != nil {
 		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
 		for i, val := range res.Activity {
@@ -42370,6 +42429,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
 	}
+	if res.ConversationActivity != nil {
+		body.ConversationActivity = marshalHighbayConversationActivityToConversationActivityResponseBody(res.ConversationActivity)
+	}
 	if res.Activity != nil {
 		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
 		for i, val := range res.Activity {
@@ -42544,6 +42606,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
+	}
+	if res.ConversationActivity != nil {
+		body.ConversationActivity = marshalHighbayConversationActivityToConversationActivityResponseBody(res.ConversationActivity)
 	}
 	if res.Activity != nil {
 		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
@@ -53095,6 +53160,15 @@ func NewRefreshDesignUpdatePayload(body *RefreshDesignUpdateRequestBody, changeI
 	return v
 }
 
+// NewGetTeamConversationPayload builds a highbay service get_team_conversation
+// endpoint payload.
+func NewGetTeamConversationPayload(conversationActivity *bool) *highbay.GetTeamConversationPayload {
+	v := &highbay.GetTeamConversationPayload{}
+	v.ConversationActivity = conversationActivity
+
+	return v
+}
+
 // NewSendTeamMessagePayload builds a highbay service send_team_message
 // endpoint payload.
 func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTeamMessagePayload {
@@ -53502,9 +53576,10 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 
 // NewGetWorkspacePayload builds a highbay service get_workspace endpoint
 // payload.
-func NewGetWorkspacePayload(baselineDetails *bool) *highbay.GetWorkspacePayload {
+func NewGetWorkspacePayload(baselineDetails *bool, conversationActivity *bool) *highbay.GetWorkspacePayload {
 	v := &highbay.GetWorkspacePayload{}
 	v.BaselineDetails = baselineDetails
+	v.ConversationActivity = conversationActivity
 
 	return v
 }

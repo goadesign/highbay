@@ -39,7 +39,7 @@ func TestTeamOperationsForwardToTheOwner(t *testing.T) {
 		{
 			name: "get_team_conversation",
 			call: func(ctx context.Context, cp *ControlPlane) (any, error) {
-				return cp.GetTeamConversation(ctx)
+				return cp.GetTeamConversation(ctx, &genhighbay.GetTeamConversationPayload{})
 			},
 			calls: []string{"conversation"}, result: &conversation,
 		},

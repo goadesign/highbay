@@ -52,29 +52,40 @@ const (
 // ReadConversation returns the project's Chorus channel and the direct
 // messages sent to the user, oldest first, as last read from Chorus. It calls
 // nothing: before the first read, and for a project nobody has joined, the
-// conversation is empty.
-func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversation, error) {
+// conversation is empty. When includeActivity is true and Chorus is
+// connected, it identifies the incoming messages the person can mark seen.
+func (s *Server) ReadConversation(
+	ctx context.Context, includeActivity bool,
+) (*genhighbay.TeamConversation, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	record, roles := s.currentTeam()
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
+	view, chorusStatus := s.team.observed.chorusView()
 	conversation := &genhighbay.TeamConversation{
-		Team: record.Team, Channel: channel, ChorusStatus: s.team.observed.chorusStatus(), Messages: []*genhighbay.TeamMessage{},
+		Team: record.Team, Channel: channel, ChorusStatus: chorusStatus, Messages: []*genhighbay.TeamMessage{},
 	}
-	view := s.team.observed.chorusView()
 	if view == nil {
 		return conversation, nil
 	}
 	user := userHandle(record)
+	canMarkSeen := includeActivity && chorusStatus == "connected"
+	appendMessages := func(target string, messages []*genchorus.Message) {
+		for _, message := range messages {
+			item := teamMessage(target, message, record, effectiveRoles)
+			if canMarkSeen {
+				item.IncomingGeneration = incomingGeneration(message, user)
+			}
+			conversation.Messages = append(conversation.Messages, item)
+		}
+	}
 	for _, c := range view.Channels {
 		if c.Name != channel {
 			continue
 		}
-		for _, message := range c.Messages {
-			conversation.Messages = append(conversation.Messages, teamMessage(channel, message, record, effectiveRoles))
-		}
+		appendMessages(channel, c.Messages)
 		if c.Pin != nil {
 			pin := &genchorus.Message{Seq: c.Pin.Seq, Sender: c.Pin.Sender, Text: c.Pin.Text, Human: c.Pin.Human, Model: c.Pin.Model}
 			for _, message := range c.Messages {
@@ -89,9 +100,7 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 		if inbox.Recipient != user {
 			continue
 		}
-		for _, message := range inbox.Messages {
-			conversation.Messages = append(conversation.Messages, teamMessage("@"+user, message, record, effectiveRoles))
-		}
+		appendMessages("@"+user, inbox.Messages)
 	}
 	sort.SliceStable(conversation.Messages, func(i, j int) bool {
 		return conversation.Messages[i].SentAtMs < conversation.Messages[j].SentAtMs
@@ -775,11 +784,15 @@ func (s *Server) startDesignRole(
 	return carriesRequestedTask, nil, nil
 }
 
-// chorusView returns the swarm as last read; nil before the first read.
-func (o *teamObservation) chorusView() *genchorus.SwarmView {
+// chorusView reads the last swarm view and its connection status together.
+// The view is nil before the first successful read and is retained on failure.
+func (o *teamObservation) chorusView() (*genchorus.SwarmView, string) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	return o.view
+	if o.chorusConnected {
+		return o.view, "connected"
+	}
+	return o.view, "unavailable"
 }
 
 // replyAgent returns the agent a reply to the given channel post is for

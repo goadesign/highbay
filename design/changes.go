@@ -71,6 +71,7 @@ func changeListMethods() {
 		Description("Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.")
 		Payload(func() {
 			Attribute("baseline_details", Boolean, "Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.")
+			Attribute("conversation_activity", Boolean, "Request the latest readable incoming position for the Project channel and the person's inbox. Omit or pass false to receive the original workspace response shape.")
 		})
 		Result(WorkspaceOverview)
 		Error("forbidden")
@@ -78,6 +79,7 @@ func changeListMethods() {
 		HTTP(func() {
 			GET("/workspace/overview")
 			Param("baseline_details")
+			Param("conversation_activity")
 			Response(StatusOK)
 			Response("forbidden", StatusForbidden)
 			Response("workspace_replaced", StatusUnprocessableEntity)

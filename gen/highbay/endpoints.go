@@ -727,7 +727,8 @@ func NewGetTeamEndpoint(s Service) goa.Endpoint {
 // method "get_team_conversation" of service "highbay".
 func NewGetTeamConversationEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		return s.GetTeamConversation(ctx)
+		p := req.(*GetTeamConversationPayload)
+		return s.GetTeamConversation(ctx, p)
 	}
 }
 

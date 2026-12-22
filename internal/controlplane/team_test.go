@@ -188,7 +188,7 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 }
 
 // ReadConversation returns a copied conversation and records the read.
-func (f *teamServiceFixture) ReadConversation(context.Context) (*genhighbay.TeamConversation, error) {
+func (f *teamServiceFixture) ReadConversation(context.Context, bool) (*genhighbay.TeamConversation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "conversation")
