@@ -543,21 +543,31 @@ export function LaunchChoicesBox({
   roles, runningArchitect, choices, agents, onChoice, onOpen, onRefresh, onModels, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const openingModels = useRef(false);
   if (roles.length === 0) return null;
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
   const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
+  const discovering = agents === null && refreshing;
 
   return (
     <div className="model-launch">
-      <Popover label={groupLabel} triggerRef={trigger} onOpenChange={(open) => { if (open) onOpen(); }} onCloseAutoFocus={(event) => {
-        if (!openingModels.current) return;
-        openingModels.current = false;
-        event.preventDefault();
-      }}>
-        <div className="models-controls">
+      <Popover label={groupLabel} triggerRef={trigger}
+        onOpenChange={(open) => { if (open) onOpen(); }}
+        onOpenAutoFocus={(event) => {
+          if (agents !== null || controls.current === null) return;
+          // Start before the role fields so Tab reaches them when the catalog arrives.
+          event.preventDefault();
+          controls.current.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!openingModels.current) return;
+          openingModels.current = false;
+          event.preventDefault();
+        }}>
+        <div className="models-controls" ref={controls} tabIndex={-1}>
           {runningArchitect && !roles.includes("guide") ? <p>Architect is already running.</p> : null}
-          {agents === null && refreshError === null ? (
+          {discovering ? (
             <p className="model-discovery-progress" role="status">Checking available models and sign-in…</p>
           ) : null}
           {agents?.length === 0 ? <p role="status">No supported coding agents are installed.</p> : null}
@@ -574,7 +584,7 @@ export function LaunchChoicesBox({
           {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
           {agents === null ? null : <LaunchOptionsNotice agents={agents} />}
           <div className="model-popover-foot">
-            <CheckInstalledAgentsButton refreshing={refreshing} onRefresh={onRefresh} />
+            {discovering ? null : <CheckInstalledAgentsButton refreshing={refreshing} onRefresh={onRefresh} />}
             <RadixPopover.Close asChild>
               <Button variant="ghost" onClick={() => {
                 if (trigger.current === null) return;

@@ -46430,16 +46430,26 @@ onModels,
 refreshing,
 refreshError
 }) {
-let trigger = (0, import_react11.useRef)(null), openingModels = (0, import_react11.useRef)(!1);
+let trigger = (0, import_react11.useRef)(null), controls = (0, import_react11.useRef)(null), openingModels = (0, import_react11.useRef)(!1);
 if (roles.length === 0) return null;
-let groupLabel = roles.some((role) => role === "guide" || role === "skeptic") ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
-return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("div", { className: "model-launch", children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Popover2, { label: groupLabel, triggerRef: trigger, onOpenChange: (open2) => {
+let groupLabel = roles.some((role) => role === "guide" || role === "skeptic") ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents", discovering = agents === null && refreshing;
+return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("div", { className: "model-launch", children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+Popover2,
+{
+label: groupLabel,
+triggerRef: trigger,
+onOpenChange: (open2) => {
 open2 && onOpen();
-}, onCloseAutoFocus: (event) => {
+},
+onOpenAutoFocus: (event) => {
+agents !== null || controls.current === null || (event.preventDefault(), controls.current.focus());
+},
+onCloseAutoFocus: (event) => {
 openingModels.current && (openingModels.current = !1, event.preventDefault());
-}, children: /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "models-controls", children: [
+},
+children: /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "models-controls", ref: controls, tabIndex: -1, children: [
 runningArchitect && !roles.includes("guide") ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: "Architect is already running." }) : null,
-agents === null && refreshError === null ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-discovery-progress", role: "status", children: "Checking available models and sign-in\u2026" }) : null,
+discovering ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-discovery-progress", role: "status", children: "Checking available models and sign-in\u2026" }) : null,
 agents?.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { role: "status", children: "No supported coding agents are installed." }) : null,
 agents !== null && agents.length > 0 ? roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
 AgentChoiceFields,
@@ -46455,7 +46465,7 @@ role
 refreshError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-error", role: "alert", children: refreshError }),
 agents === null ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(LaunchOptionsNotice, { agents }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-popover-foot", children: [
-/* @__PURE__ */ (0, import_jsx_runtime29.jsx)(CheckInstalledAgentsButton, { refreshing, onRefresh }),
+discovering ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(CheckInstalledAgentsButton, { refreshing, onRefresh }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(dist_exports6.Close, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(Button, { variant: "ghost", onClick: () => {
 trigger.current !== null && (openingModels.current = !0, onModels(trigger.current));
 }, children: [
@@ -46463,7 +46473,9 @@ trigger.current !== null && (openingModels.current = !0, onModels(trigger.curren
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Icon, { name: "arrow" })
 ] }) })
 ] })
-] }) }) });
+] })
+}
+) });
 }
 
 var import_react12 = __toESM(require_react()), import_jsx_runtime30 = __toESM(require_jsx_runtime()), FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/, ATX_HEADING_RE = /^ {0,3}(#{1,6})\s+(\S.*?)(?:\s+#+)?\s*$/, HR_RE = /^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/, LIST_ITEM_RE = /^([ \t]*)([-*+]|(\d{1,9})[.)])([ \t]+)(.*)$/, LINK_DEF_RE = /^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/;

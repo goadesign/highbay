@@ -2160,6 +2160,17 @@ async function runFirstBriefScenario(dt, input, facts) {
       catalogReads().filter(({ status }) => status === 200).length !== 1) {
     throw new Error("Opening Design agent settings did not read the model catalog once");
   }
+  const pickerFields = `(${designAgentsMenu}).querySelector('.models-controls')`;
+  if (await evaluate(tab, `document.activeElement === ${pickerFields}`)) {
+    for (const type of ["keyDown", "keyUp"]) {
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+      }, tab.sessionId);
+    }
+  }
+  if (!await evaluate(tab, `document.activeElement === (${pickerFields}).querySelector('.model-picker button')`)) {
+    throw new Error("The first Tab into the loaded picker did not reach its first model");
+  }
   if (await evaluate(tab, `!!(${designAgentsMenu})?.querySelector('.model-permissions') ||
     /Permission (prompts|settings)/.test(document.querySelector('.model-launch')?.textContent ?? '')`)) {
     throw new Error("Discover showed permission settings outside Models");

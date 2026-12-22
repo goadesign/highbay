@@ -1287,8 +1287,12 @@ expect(page.sent("GET", catalog).length === 0, "Work requested the catalog befor
 const designAgents = await until(() => button("Design agents"), "the Design agents settings did not load");
 await control(origin, "hold", { key: "GET " + catalog });
 designAgents.click();
-await until(() => page.text(".model-discovery-progress").includes("Checking available models"), "the open picker did not show its progress");
+const dialog = '[role=dialog][aria-label="Design agents"]';
+await until(() => page.text(dialog + " .model-discovery-progress").includes("Checking available models"),
+  "the open picker did not show its progress");
 await control(origin, "wait-held", { key: "GET " + catalog });
+expect(!page.$$(dialog + " button").some((control) => control.textContent.trim() === "Checking for agents…"),
+  "the picker showed two loading messages");
 expect(!submit().disabled, "a pending catalog blocked the Work action");
 expect(brief.value === "Track parcels.", "opening the picker changed the draft");
 const reopened = await openPage(origin, { storage: page.win.localStorage });
