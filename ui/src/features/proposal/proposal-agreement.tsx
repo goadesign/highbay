@@ -2,6 +2,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
+import type { EarlierRequestLink, WaitingEarlierRequest } from "../../domain/earlier-requests";
 import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
 
@@ -23,7 +24,7 @@ export interface ProposalAgreementProps {
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
   updating: boolean;
-  includes: readonly { id: string; title: string; address: WorkspaceAddress }[];
+  includes: readonly EarlierRequestLink[];
   coverage: {
     flows: readonly StudioFlow[];
     affectedFlowKeys: ReadonlySet<string>;
@@ -33,7 +34,8 @@ export interface ProposalAgreementProps {
     walk?: WalkPosition;
   };
   newServiceCode: readonly (ServicePlacement & { title: string })[];
-  waitingForProposals: boolean;
+  // waitingFor lists, in design order, the earlier requests Agree waits for.
+  waitingFor: readonly WaitingEarlierRequest[];
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onAgree: (early: boolean) => void;
@@ -52,7 +54,7 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingForProposals,
+    state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingFor,
     holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
@@ -67,21 +69,39 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const blockerID = useId();
   const coverageID = useId();
   const flowListID = useId();
+  const waitingID = useId();
   const feedback = useRef<HTMLDivElement>(null);
   const message = admission?.message;
   useLayoutEffect(() => {
     if (message !== undefined && document.activeElement === document.body) feedback.current?.focus({ preventScroll: true });
   }, [message]);
+  // The note names the first earlier request the person can open, in design
+  // order, and counts the rest, so the panel stays short however many there are.
+  const named = waitingFor.find((item) => item.kind === "listed");
+  const others = waitingFor.length - (named === undefined ? 0 : 1);
+  const waitingNote = waitingFor.length === 0 ? null : (
+    <p id={waitingID} className="proposal-agreement-note">
+      {named === undefined
+        ? `You can agree after the earlier ${waitingFor.length === 1 ? "request this design builds on is" : "requests this design builds on are"} ready. This project no longer lists ${waitingFor.length === 1 ? "it" : "them"}.`
+        : <>
+          You can agree after <WorkspaceLink address={named.address} onNavigate={onNavigate}>{named.title}</WorkspaceLink>
+          {others === 0 ? " is ready." : ` and ${others} more earlier ${others === 1 ? "request" : "requests"} are ready.`}
+        </>}
+    </p>
+  );
   const earlier = <>
     {includes.length === 0 ? null : <div className="workspace-actions">
       <span>Includes</span>
       {includes.map(({ id, title, address }) => <WorkspaceLink key={id} address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>)}
     </div>}
-    {waitingForProposals ? <p className="proposal-agreement-note">You can agree after the earlier requests are ready.</p> : null}
+    {waitingNote}
   </>;
   const unfinishedFlows = agreementUnfinishedFlows(props);
   const qualifiers = flowTitleQualifiers(flows, (flow) => flow.key);
   const describesCoverage = unfinishedFlows.length > 0 ? coverageID : undefined;
+  // A disabled Agree names what it waits for before any coverage note.
+  const describesAgree = [waitingNote === null ? undefined : waitingID, describesCoverage]
+    .filter((id) => id !== undefined).join(" ") || undefined;
   const currentFlowKey = walk?.kind === "flow" ? walk.flowKey : undefined;
   const otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey);
   const currentUnfinished = otherFlows.length < unfinishedFlows.length;
@@ -124,7 +144,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     </div>
   );
   const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
-    disabled={disabled} aria-describedby={describesCoverage} onClick={onHold}>
+    disabled={disabled} aria-describedby={describesAgree} onClick={onHold}>
     Agree for after this build
   </Button>;
   const preferHold = holdFirst && hold !== null;
@@ -134,10 +154,10 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     </Button>
   ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     disabled={pending === undefined && (disabled || launchUnavailable)} aria-disabled={pending !== undefined || undefined}
-    aria-describedby={describesCoverage} onClick={() => { if (pending === undefined) onAgree(false); }}>
+    aria-describedby={describesAgree} onClick={() => { if (pending === undefined) onAgree(false); }}>
     {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…"
       : updating ? "Agree and update build" : "Agree and build"}
-  </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesCoverage}
+  </Button> : reviewing ? <Button variant="secondary" disabled={disabled} aria-describedby={describesAgree}
     onClick={() => setControls({ ...controls, early: true, expanded: false })}>
     Agree before the review finishes
   </Button> : null;

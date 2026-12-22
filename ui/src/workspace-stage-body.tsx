@@ -43,6 +43,7 @@ import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices,
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
+import { earlierRequestStates } from "./domain/earlier-requests";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -731,17 +732,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
-    const proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item]));
-    const includedProposals = pendingPredecessors.flatMap((ref) => {
-      const proposal = proposalsByRevision.get(changeRevisionKey(ref));
-      return proposal === undefined ? [] : [{
-        id: changeRevisionKey(proposal),
-        title: proposal.summary,
-        address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } } satisfies WorkspaceAddress,
-      }];
-    });
-    const includes = [...readyPredecessors.map(agreementRow), ...includedProposals];
-    const waitingForProposals = includedProposals.length !== pendingPredecessors.length;
+    const { included, waitingFor } = earlierRequestStates(pendingPredecessors, workspace);
+    const includes = [...readyPredecessors.map(agreementRow), ...included];
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
       : { kind: "current_target", target_id: target.id };
@@ -753,7 +745,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ?? placement.service_key,
       })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
-      disabled: proposalDisabled || waitingForProposals,
+      disabled: proposalDisabled || waitingFor.length > 0,
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
         ...buildRecovery,
@@ -770,7 +762,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       updating: target !== undefined,
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
-      waitingForProposals,
+      waitingFor,
       onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),

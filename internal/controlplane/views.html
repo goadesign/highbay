@@ -131523,7 +131523,7 @@ updating,
 includes,
 coverage,
 newServiceCode,
-waitingForProposals,
+waitingFor,
 holdFirst,
 onNavigate,
 onAgree,
@@ -131533,17 +131533,21 @@ moreActions,
 reassurance
 } = props, { flows, changeID, revision, saved, walk } = coverage, ready = state === "ready" && blocker === void 0, reviewing = state === "skeptic_running" && blocker === void 0, [controls, setControls] = (0, import_react64.useState)({ revision, reviewing, early: !1, expanded: !1 });
 (controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
-let earlyOpen = reviewing && controls.early, blockerID = (0, import_react64.useId)(), coverageID = (0, import_react64.useId)(), flowListID = (0, import_react64.useId)(), feedback = (0, import_react64.useRef)(null), message = admission?.message;
+let earlyOpen = reviewing && controls.early, blockerID = (0, import_react64.useId)(), coverageID = (0, import_react64.useId)(), flowListID = (0, import_react64.useId)(), waitingID = (0, import_react64.useId)(), feedback = (0, import_react64.useRef)(null), message = admission?.message;
 (0, import_react64.useLayoutEffect)(() => {
 message !== void 0 && document.activeElement === document.body && feedback.current?.focus({ preventScroll: !0 });
 }, [message]);
-let earlier = /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+let named = waitingFor.find((item) => item.kind === "listed"), others = waitingFor.length - (named === void 0 ? 0 : 1), waitingNote = waitingFor.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { id: waitingID, className: "proposal-agreement-note", children: named === void 0 ? "You can agree after the earlier ".concat(waitingFor.length === 1 ? "request this design builds on is" : "requests this design builds on are", " ready. This project no longer lists ").concat(waitingFor.length === 1 ? "it" : "them", ".") : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
+"You can agree after ",
+/* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { address: named.address, onNavigate, children: named.title }),
+others === 0 ? " is ready." : " and ".concat(others, " more earlier ").concat(others === 1 ? "request" : "requests", " are ready.")
+] }) }), earlier = /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)(import_jsx_runtime92.Fragment, { children: [
 includes.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime92.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("span", { children: "Includes" }),
 includes.map(({ id, title, address }) => /* @__PURE__ */ (0, import_jsx_runtime92.jsx)(WorkspaceLink, { address, onNavigate, children: title }, id))
 ] }),
-waitingForProposals ? /* @__PURE__ */ (0, import_jsx_runtime92.jsx)("p", { className: "proposal-agreement-note", children: "You can agree after the earlier requests are ready." }) : null
-] }), unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => setControls({ ...controls, early: !1, expanded: !1 }), openUnfinishedFlow = (address) => {
+waitingNote
+] }), unfinishedFlows = agreementUnfinishedFlows(props), qualifiers = flowTitleQualifiers(flows, (flow) => flow.key), describesCoverage = unfinishedFlows.length > 0 ? coverageID : void 0, describesAgree = [waitingNote === null ? void 0 : waitingID, describesCoverage].filter((id) => id !== void 0).join(" ") || void 0, currentFlowKey = walk?.kind === "flow" ? walk.flowKey : void 0, otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey), currentUnfinished = otherFlows.length < unfinishedFlows.length, closeEarlyAgreement = () => setControls({ ...controls, early: !1, expanded: !1 }), openUnfinishedFlow = (address) => {
 closeEarlyAgreement(), onNavigate(address);
 }, flowLink = (flow) => {
 let qualifier = qualifiers.get(flow), title = qualifier === void 0 ? flow.title : "".concat(flow.title, " \xB7 ").concat(qualifier), example = flow.examples[0];
@@ -131585,7 +131589,7 @@ Button,
 {
 variant: holdFirst ? prominent ? "primary" : "secondary" : "ghost",
 disabled,
-"aria-describedby": describesCoverage,
+"aria-describedby": describesAgree,
 onClick: onHold,
 children: "Agree for after this build"
 }
@@ -131595,7 +131599,7 @@ Button,
 variant: preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary",
 disabled: pending === void 0 && (disabled || launchUnavailable),
 "aria-disabled": pending !== void 0 || void 0,
-"aria-describedby": describesCoverage,
+"aria-describedby": describesAgree,
 onClick: () => {
 pending === void 0 && onAgree(!1);
 },
@@ -131606,7 +131610,7 @@ Button,
 {
 variant: "secondary",
 disabled,
-"aria-describedby": describesCoverage,
+"aria-describedby": describesAgree,
 onClick: () => setControls({ ...controls, early: !0, expanded: !1 }),
 children: "Agree before the review finishes"
 }
@@ -134767,6 +134771,24 @@ JSON.stringify([changeID, revision, row.target])
 );
 }
 
+function earlierRequestStates(pending, workspace) {
+let proposals = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item])), listed = [...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged], included = [], waitingFor = [];
+for (let ref of pending) {
+let id = changeRevisionKey(ref), proposal = proposals.get(id);
+if (proposal !== void 0) {
+included.push({
+id,
+title: proposal.summary,
+address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }
+});
+continue;
+}
+let unreadable = workspace.unreadable.find((item) => item.change_id === ref.change_id), title = listed.find((item) => item.change_id === ref.change_id)?.summary ?? (unreadable === void 0 ? void 0 : unreadable.summary ?? "Request title unavailable");
+waitingFor.push(title === void 0 ? { kind: "unlisted", id } : { kind: "listed", id, title, address: { kind: "change", id: ref.change_id } });
+}
+return { included, waitingFor };
+}
+
 var import_jsx_runtime105 = __toESM(require_jsx_runtime());
 function WorkspaceStageBody(props) {
 let {
@@ -135281,20 +135303,13 @@ refreshError: agentsState.optionsError
 ) : /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("div", { className: "model-install", role: "status", children: [
 /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
 !agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void agents.refreshOptions() }) : null
-] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item])), includedProposals = pendingPredecessors.flatMap((ref) => {
-let proposal = proposalsByRevision.get(changeRevisionKey(ref));
-return proposal === void 0 ? [] : [{
-id: changeRevisionKey(proposal),
-title: proposal.summary,
-address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }
-}];
-}), includes = [...readyPredecessors.map(agreementRow), ...includedProposals], waitingForProposals = includedProposals.length !== pendingPredecessors.length, addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
+] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, waitingFor } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map(agreementRow), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key
 })),
 state: currentDesign ? design.snapshot.agreement?.state : void 0,
-disabled: proposalDisabled || waitingForProposals,
+disabled: proposalDisabled || waitingFor.length > 0,
 pending: agreementPhase,
 admission: buildRecovery === void 0 ? void 0 : {
 ...buildRecovery,
@@ -135308,7 +135323,7 @@ launchChoices: target === void 0 ? launchChoices : void 0,
 updating: target !== void 0,
 includes,
 coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
-waitingForProposals,
+waitingFor,
 onNavigate,
 holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
 onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
