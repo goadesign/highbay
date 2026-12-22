@@ -3208,7 +3208,12 @@ type BeginChangeResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State *string `json:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *BeginChangeResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -3236,6 +3241,22 @@ func ValidateBeginChangeResultBaselineCheckTransport(value *BeginChangeResultBas
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultBaselineFailureReasonTransport stores JSON fields until they have been validated.
+type BeginChangeResultBaselineFailureReasonTransport string
+
+// ValidateBeginChangeResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBaselineFailureReasonTransport(value BeginChangeResultBaselineFailureReasonTransport) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -3657,8 +3678,8 @@ func ValidateBeginChangeResultRepositoryFindingTransport(value *BeginChangeResul
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -4086,7 +4107,12 @@ type BeginMigrationChangeResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State *string `json:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *BeginMigrationChangeResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -4114,6 +4140,22 @@ func ValidateBeginMigrationChangeResultBaselineCheckTransport(value *BeginMigrat
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultBaselineFailureReasonTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBaselineFailureReasonTransport string
+
+// ValidateBeginMigrationChangeResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBaselineFailureReasonTransport(value BeginMigrationChangeResultBaselineFailureReasonTransport) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -4535,8 +4577,8 @@ func ValidateBeginMigrationChangeResultRepositoryFindingTransport(value *BeginMi
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -11572,7 +11614,12 @@ type GetBriefResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State *string `json:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *GetBriefResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -11600,6 +11647,22 @@ func ValidateGetBriefResultBaselineCheckTransport(value *GetBriefResultBaselineC
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return err
+}
+
+// GetBriefResultBaselineFailureReasonTransport stores JSON fields until they have been validated.
+type GetBriefResultBaselineFailureReasonTransport string
+
+// ValidateGetBriefResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBaselineFailureReasonTransport(value GetBriefResultBaselineFailureReasonTransport) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -12303,8 +12366,8 @@ func ValidateGetBriefResultRepositoryFindingTransport(value *GetBriefResultRepos
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -21324,7 +21387,12 @@ type GetTestRepairAssignmentResultBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State *string `json:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *GetTestRepairAssignmentResultBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -21352,6 +21420,22 @@ func ValidateGetTestRepairAssignmentResultBaselineCheckTransport(value *GetTestR
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return err
+}
+
+// GetTestRepairAssignmentResultBaselineFailureReasonTransport stores JSON fields until they have been validated.
+type GetTestRepairAssignmentResultBaselineFailureReasonTransport string
+
+// ValidateGetTestRepairAssignmentResultBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestRepairAssignmentResultBaselineFailureReasonTransport(value GetTestRepairAssignmentResultBaselineFailureReasonTransport) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -63876,6 +63960,10 @@ func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v *highbay.Bas
 	}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := BeginChangeResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -63889,6 +63977,10 @@ func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport2(v *highbay.Ba
 	}
 	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := BeginChangeResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -63902,6 +63994,10 @@ func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v *hi
 	}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := BeginMigrationChangeResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -63915,6 +64011,10 @@ func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport2(v *h
 	}
 	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := BeginMigrationChangeResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -63928,6 +64028,10 @@ func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.Baseli
 	}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := GetBriefResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -63941,6 +64045,10 @@ func encodeBaselineCheckToGetBriefResultBaselineCheckTransport2(v *highbay.Basel
 	}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := GetBriefResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -63954,6 +64062,10 @@ func encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(v 
 	}
 	commit := GetTestRepairAssignmentResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := GetTestRepairAssignmentResultBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }

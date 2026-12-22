@@ -536,7 +536,7 @@ type Service interface {
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
-	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
+	GetWorkspace(context.Context, *GetWorkspacePayload) (res *WorkspaceOverview, err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
@@ -1359,9 +1359,18 @@ type BaselineCheck struct {
 	ModulePath string
 	// Progress or outcome of the selected module's check.
 	State string
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *BaselineFailureReason
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string
 }
+
+// The operation reached its own time limit, could not prepare dependencies, or
+// could not read required service import evidence.
+type BaselineFailureReason string
 
 // One physical line in a file from the original check, showing the reported
 // failure, the test declaration, or both when they share a line.
@@ -1398,6 +1407,9 @@ type BaselineTestFailurePage struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailure
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string
 }
@@ -3546,6 +3558,9 @@ type GenerateCodeResult struct {
 type GetBaselineTestFailuresPayload struct {
 	// Operation ID from the selected baseline.
 	OpID string
+	// Include log_status by inspecting the saved output without reading the log
+	// itself.
+	LogDetails *bool
 	// Continuation returned by the previous page of this same baseline.
 	Cursor *string
 }
@@ -3733,6 +3748,14 @@ type GetTestRepairFileSourcePayload struct {
 type GetVerificationPayload struct {
 	// Verification run identifier returned by verify_change.
 	RunID string
+}
+
+// GetWorkspacePayload is the payload type of the highbay service get_workspace
+// method.
+type GetWorkspacePayload struct {
+	// Request typed details about the baseline operation Highbay selects. Omit to
+	// receive the original baseline response shape.
+	BaselineDetails *bool
 }
 
 // A physical position in an authored Go file from the same design.
@@ -10755,7 +10778,12 @@ type jsonBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State *string `json:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *jsonBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -10783,6 +10811,22 @@ func validatejsonBaselineCheckTransport(value *jsonBaselineCheckTransport) (err 
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return err
+}
+
+// jsonBaselineFailureReasonTransport stores JSON fields until they have been validated.
+type jsonBaselineFailureReasonTransport string
+
+// validatejsonBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineFailureReasonTransport(value jsonBaselineFailureReasonTransport) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -10831,6 +10875,9 @@ type jsonBaselineTestFailurePageTransport struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*jsonBaselineTestFailureTransport `json:"failures"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `json:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
@@ -10865,6 +10912,11 @@ func validatejsonBaselineTestFailurePageTransport(value *jsonBaselineTestFailure
 			if err2 := validatejsonBaselineTestFailureTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.LogStatus != nil {
+		if !(*value.LogStatus == "available" || *value.LogStatus == "absent" || *value.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.log_status", *value.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return err
@@ -21696,8 +21748,8 @@ func validatejsonRepositoryFindingTransport(value *jsonRepositoryFindingTranspor
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
 	}
 	if value.Code != nil {
-		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "missing_goa_project_design" || *value.Code == "missing_goa_service_design" || *value.Code == "custom_protoc_cmd" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "missing_golden_path_assets" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete" || *value.Code == "dependency_resolution") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 		}
 	}
 	if value.Severity != nil {
@@ -33913,8 +33965,8 @@ func validateRepositoryFindingOriginal(value *RepositoryFinding) (err error) {
 	if value.Files.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
 	}
-	if !(value.Code == "no_git_head" || value.Code == "uncommitted_changes" || value.Code == "uncommitted_go_mod" || value.Code == "go_work_present" || value.Code == "local_replace" || value.Code == "no_serving_entrypoint" || value.Code == "legacy_goa" || value.Code == "missing_goa_project_design" || value.Code == "missing_goa_service_design" || value.Code == "custom_protoc_cmd" || value.Code == "unmarked_gen_files" || value.Code == "non_highbay_eval_dir" || value.Code == "unadopted_go_services" || value.Code == "missing_golden_path_assets" || value.Code == "existing_git_head_on_new" || value.Code == "unreadable_go_mod" || value.Code == "missing_go_mod" || value.Code == "unreadable_go_file" || value.Code == "scan_incomplete" || value.Code == "dependency_resolution") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
+	if !(value.Code == "no_git_head" || value.Code == "uncommitted_changes" || value.Code == "uncommitted_go_mod" || value.Code == "go_work_present" || value.Code == "local_replace" || value.Code == "no_serving_entrypoint" || value.Code == "legacy_goa" || value.Code == "missing_goa_project_design" || value.Code == "missing_goa_service_design" || value.Code == "custom_protoc_cmd" || value.Code == "unmarked_gen_files" || value.Code == "non_highbay_eval_dir" || value.Code == "missing_golden_path_assets" || value.Code == "existing_git_head_on_new" || value.Code == "unreadable_go_mod" || value.Code == "missing_go_mod" || value.Code == "unreadable_go_file" || value.Code == "scan_incomplete" || value.Code == "dependency_resolution") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.code", value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design", "custom_protoc_cmd", "unmarked_gen_files", "non_highbay_eval_dir", "missing_golden_path_assets", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete", "dependency_resolution"}))
 	}
 	if !(value.Severity == "blocker" || value.Severity == "warning" || value.Severity == "info") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.severity", value.Severity, []any{"blocker", "warning", "info"}))
@@ -34021,6 +34073,11 @@ func validateBaselineCheckOriginal(value *BaselineCheck) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	if !(value.State == "running" || value.State == "passed" || value.State == "tests_failed" || value.State == "setup_failed" || value.State == "interrupted") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
 	}
 	return err
 }
@@ -34549,6 +34606,14 @@ func validateAutoVerifyFailureOriginal(value *AutoVerifyFailure) (err error) {
 	return err
 }
 
+// validateBaselineFailureReasonOriginal checks the original typed value before JSON conversion.
+func validateBaselineFailureReasonOriginal(value BaselineFailureReason) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return err
+}
+
 // validateBaselineSourceLocationOriginal checks the original typed value before JSON conversion.
 func validateBaselineSourceLocationOriginal(value *BaselineSourceLocation) (err error) {
 	if value.Line < 1 {
@@ -34585,6 +34650,11 @@ func validateBaselineTestFailurePageOriginal(value *BaselineTestFailurePage) (er
 			if err2 := validateBaselineTestFailureOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.LogStatus != nil {
+		if !(*value.LogStatus == "available" || *value.LogStatus == "absent" || *value.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.log_status", *value.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return err
@@ -59482,6 +59552,10 @@ func EncodeBaselineCheck(in *BaselineCheck) ([]byte, error) {
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
+		if in.FailureReason != nil {
+			failureReason := jsonBaselineFailureReasonTransport(*in.FailureReason)
+			body.FailureReason = &failureReason
+		}
 	}
 	if err := validatejsonBaselineCheckTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BaselineCheck JSON: %w", err)
@@ -59518,6 +59592,10 @@ func ValidateBaselineCheckValue(in *BaselineCheck) error {
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
+		if in.FailureReason != nil {
+			failureReason := jsonBaselineFailureReasonTransport(*in.FailureReason)
+			body.FailureReason = &failureReason
+		}
 	}
 	if err := validatejsonBaselineCheckTransport(body); err != nil {
 		return fmt.Errorf("validate BaselineCheck value: %w", err)
@@ -59557,6 +59635,83 @@ func DecodeBaselineCheck(data []byte) (out *BaselineCheck, err error) {
 			State:      *body.State,
 			Message:    body.Message,
 		}
+		if body.FailureReason != nil {
+			failureReason := BaselineFailureReason(*body.FailureReason)
+			out.FailureReason = &failureReason
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineFailureReason turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineFailureReason(in BaselineFailureReason) ([]byte, error) {
+	if err := checkBaselineFailureReasonValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineFailureReason JSON: %w", err)
+	}
+	if err := validateBaselineFailureReasonOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+	var body jsonBaselineFailureReasonTransport
+	{
+		body = jsonBaselineFailureReasonTransport(in)
+	}
+	if err := validatejsonBaselineFailureReasonTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineFailureReason JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineFailureReason JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineFailureReasonValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineFailureReasonValue(in BaselineFailureReason) error {
+	if err := checkBaselineFailureReasonValue(in); err != nil {
+		return fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+	if err := validateBaselineFailureReasonOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+
+	var body jsonBaselineFailureReasonTransport
+	{
+		body = jsonBaselineFailureReasonTransport(in)
+	}
+	if err := validatejsonBaselineFailureReasonTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineFailureReason checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineFailureReason(data []byte) (out BaselineFailureReason, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineFailureReason JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineFailureReason JSON: %w", err)
+	}
+	var body jsonBaselineFailureReasonTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineFailureReason JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineFailureReason JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineFailureReason JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineFailureReasonTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineFailureReason JSON: %w", err)
+	}
+	{
+		out = BaselineFailureReason(body)
 	}
 	return out, nil
 }
@@ -59751,6 +59906,7 @@ func EncodeBaselineTestFailurePage(in *BaselineTestFailurePage) ([]byte, error) 
 		body = &jsonBaselineTestFailurePageTransport{
 			OpID:       &in.OpID,
 			Capture:    &in.Capture,
+			LogStatus:  in.LogStatus,
 			NextCursor: in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
@@ -59794,6 +59950,7 @@ func ValidateBaselineTestFailurePageValue(in *BaselineTestFailurePage) error {
 		body = &jsonBaselineTestFailurePageTransport{
 			OpID:       &in.OpID,
 			Capture:    &in.Capture,
+			LogStatus:  in.LogStatus,
 			NextCursor: in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
@@ -59842,6 +59999,7 @@ func DecodeBaselineTestFailurePage(data []byte) (out *BaselineTestFailurePage, e
 			OpID:       *body.OpID,
 			Commit:     RepositoryCommit(*body.Commit),
 			Capture:    *body.Capture,
+			LogStatus:  body.LogStatus,
 			NextCursor: body.NextCursor,
 		}
 		out.Failures = make([]*BaselineTestFailure, len(body.Failures))
@@ -115466,6 +115624,10 @@ func decodeBaselineCheckTransportToBaselineCheck(v *jsonBaselineCheckTransport) 
 		State:      *v.State,
 		Message:    v.Message,
 	}
+	if v.FailureReason != nil {
+		failureReason := BaselineFailureReason(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -122427,6 +122589,10 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *jsonBaseline
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := jsonBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -122440,6 +122606,10 @@ func encodeBaselineCheckToBaselineCheckTransport2(v *BaselineCheck) *jsonBaselin
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := jsonBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -122453,6 +122623,10 @@ func encodeBaselineCheckToBaselineCheckTransport3(v *BaselineCheck) *jsonBaselin
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := jsonBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -133335,10 +133509,17 @@ func validateArchitectBriefJSONValue13(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "failure_reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+			); err != nil {
+				return err
+			}
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Result or recovery instructions after the operation ends.",
+				typed[key], "Original diagnostic or result from the operation, available beside its saved output.",
 			); err != nil {
 				return err
 			}
@@ -133366,6 +133547,7 @@ func validateArchitectBriefJSONValue13(path string, value any, description strin
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
+				"failure_reason",
 				"message",
 				"module_path",
 				"op_id",
@@ -136532,6 +136714,13 @@ func validateBaselineTestFailurePageJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "log_status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.",
+			); err != nil {
+				return err
+			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -136551,6 +136740,7 @@ func validateBaselineTestFailurePageJSONValue(path string, value any, descriptio
 				"capture",
 				"commit",
 				"failures",
+				"log_status",
 				"next_cursor",
 				"op_id",
 			})
@@ -172320,11 +172510,24 @@ func checkArchitectBriefBaselineCheckValue(in *BaselineCheck, active map[any]boo
 		if !utf8.ValidString(string(in.State)) {
 			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
 		}
+		if in.FailureReason != nil {
+			if suffix, err := checkArchitectBriefBaselineFailureReasonValue(*in.FailureReason, active); err != nil {
+				return generatedJSONChildPath("", "failure_reason", false) + suffix, err
+			}
+		}
 		if in.Message != nil {
 			if !utf8.ValidString(string(*in.Message)) {
 				return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBaselineFailureReasonValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBaselineFailureReasonValue(in BaselineFailureReason, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -173407,6 +173610,15 @@ func checkBaselineCheckValue(in *BaselineCheck) error {
 	return nil
 }
 
+// checkBaselineFailureReasonValue checks text and cycles before conversion.
+func checkBaselineFailureReasonValue(in BaselineFailureReason) error {
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBaselineFailureReasonValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkBaselineSourceLocationValue checks text and cycles before conversion.
 func checkBaselineSourceLocationValue(in *BaselineSourceLocation) error {
 	if in == nil {
@@ -173512,6 +173724,11 @@ func checkBaselineTestFailurePageBaselineTestFailurePageValue(in *BaselineTestFa
 			_ = item1
 			if suffix, err := checkBaselineTestFailureBaselineTestFailureValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "failures", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.LogStatus != nil {
+			if !utf8.ValidString(string(*in.LogStatus)) {
+				return generatedJSONChildPath("", "log_status", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.NextCursor != nil {

@@ -524,7 +524,7 @@ func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefR
 		defer c.workspaceMu.RUnlock()
 		return c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit)
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+	adoption, err := c.readWorkspaceAdoption(ctx, false)
 	if err != nil {
 		return err
 	}

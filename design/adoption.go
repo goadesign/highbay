@@ -18,7 +18,7 @@ var RepositoryFinding = Type("RepositoryFinding", func() {
 			"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace",
 			"no_serving_entrypoint", "legacy_goa", "missing_goa_project_design", "missing_goa_service_design",
 			"custom_protoc_cmd",
-			"unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets",
+			"unmarked_gen_files", "non_highbay_eval_dir", "missing_golden_path_assets",
 			"existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod",
 			"unreadable_go_file", "scan_incomplete", "dependency_resolution",
 		)
@@ -116,6 +116,13 @@ var RepositoryScope = Type("RepositoryScope", func() {
 	Required("commit")
 })
 
+// BaselineFailureReason identifies an incomplete check's recorded cause so a
+// project owner can recover without interpreting the command's diagnostic.
+var BaselineFailureReason = Type("BaselineFailureReason", String, func() {
+	Description("The operation reached its own time limit, could not prepare dependencies, or could not read required service import evidence.")
+	Enum("time_limit", "dependency_preparation", "service_imports_unreadable")
+})
+
 // BaselineCheck reports what Highbay tested before beginning feature design.
 var BaselineCheck = Type("BaselineCheck", func() {
 	Description("An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.")
@@ -125,7 +132,8 @@ var BaselineCheck = Type("BaselineCheck", func() {
 	Attribute("state", String, "Progress or outcome of the selected module's check.", func() {
 		Enum("running", "passed", "tests_failed", "setup_failed", "interrupted")
 	})
-	Attribute("message", String, "Result or recovery instructions after the operation ends.")
+	Attribute("failure_reason", BaselineFailureReason, "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.")
+	Attribute("message", String, "Original diagnostic or result from the operation, available beside its saved output.")
 	Required("op_id", "commit", "module_path", "state")
 })
 

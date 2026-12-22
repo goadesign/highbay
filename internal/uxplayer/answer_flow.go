@@ -62,7 +62,7 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 // prepareAnswerFlow publishes a design with two open choices and keeps the
 // Skeptic at startup while the reader moves its Architect checklist into Design.
 func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}

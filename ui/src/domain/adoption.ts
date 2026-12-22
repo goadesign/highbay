@@ -45,8 +45,16 @@ export interface BaselineOutputState {
   capturedBytes: number;
   droppedBytes: number;
   error: { status: number; message: string } | null;
+  details?: CheckDetails;
   failures?: BaselineFailureList;
   source?: BaselineSourceRead;
+}
+
+// CheckDetails describes an incomplete check before the owner opens its log.
+export interface CheckDetails {
+  title: string;
+  summary: { kind: "guidance" | "diagnostic"; text: string };
+  diagnostic?: string;
 }
 
 // BaselineLogSelection identifies the bytes requested from the saved check.
@@ -55,14 +63,13 @@ export type BaselineLogSelection =
   | { kind: "test"; test: string; package: string; cursor: string };
 
 // OpenCheckOutput names the check and the button that owns the return focus.
-export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonElement) => void;
+export type OpenCheckOutput = (opID: string, title: string, opener: HTMLButtonElement, details?: CheckDetails) => void;
 
 // BaselineEvidence identifies the check that produced the open log or source.
 export interface BaselineEvidence {
   commit: string;
   earlier: boolean;
   state: BaselineCheck["state"];
-  diagnostic?: string;
 }
 
 // baselineEvidenceForOperation identifies a result still held by Discover or
@@ -77,9 +84,9 @@ export function baselineEvidenceForOperation(
   if (baseline !== undefined) {
     return {
       commit: baseline.commit,
-      earlier: baseline === previous || baseline.commit !== adoption?.repository.commit,
+      earlier: baseline === previous || baseline.commit !== adoption?.repository.commit ||
+        (adoption?.repository.module_path !== undefined && baseline.module_path !== adoption.repository.module_path),
       state: baseline.state,
-      diagnostic: baseline.state === "setup_failed" || baseline.state === "interrupted" ? baseline.message : undefined,
     };
   }
   const start = repair?.reason;
@@ -129,7 +136,7 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 
-// adoptionLeadsProjectHome puts active repository setup above the request form.
+// adoptionLeadsProjectHome puts repository blockers and active repair above the request form.
 export function adoptionLeadsProjectHome(
   adoption: WorkspaceAdoption | undefined,
   repair: TestRepair | undefined,
@@ -138,7 +145,6 @@ export function adoptionLeadsProjectHome(
   if (isActiveTestRepair(repair) || hasMigration) return true;
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
-    adoption.next_action === "fix_tests" ||
     adoption.next_action === "retry_design_dependencies" ||
     adoption.next_action === "retry_service_imports"
   );
@@ -147,6 +153,13 @@ export function adoptionLeadsProjectHome(
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
 export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean {
   return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+
+// canRunFirstBaseline identifies a committed module that has yet to be tested.
+export function canRunFirstBaseline(adoption: WorkspaceAdoption | undefined): boolean {
+  return adoption !== undefined && adoption.next_action === "run_baseline" &&
+    adoption.baseline === undefined && adoption.repository.commit !== undefined &&
+    isGoRepositoryClass(adoption.repository.class);
 }
 
 // needsAdoptionStrategy reports whether the repository is an existing Go module
@@ -313,14 +326,73 @@ export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: 
 
 // repositorySetupHeading names a repository setup step that can hold a saved
 // request before its first proposal. Its wording is shared by Work and Discover.
-export function repositorySetupHeading(action: WorkspaceAdoption["next_action"] | undefined): string | undefined {
-  switch (action) {
+export function repositorySetupHeading(adoption: WorkspaceAdoption | undefined): string | undefined {
+  switch (adoption?.next_action) {
     case "fix_tests": return "Existing tests failed";
     case "wait_for_baseline": return "Checking baseline tests before starting";
     case "prepare_dependency_update": return "Update design dependencies before starting";
-    case "run_baseline": return "Run baseline tests before starting";
+    case "run_baseline": return currentBaselineRecovery(adoption)?.title ?? "Run baseline tests before starting";
     case "resolve_findings": return "Resolve repository blockers before starting";
   }
+}
+
+// currentBaselineRecovery applies a saved outcome only to the selected commit and module.
+export function currentBaselineRecovery(adoption: WorkspaceAdoption | undefined): CheckDetails | undefined {
+  if (adoption === undefined) return undefined;
+  const { baseline, repository } = adoption;
+  if (baseline === undefined || baseline.commit !== repository.commit ||
+      (repository.module_path !== undefined && baseline.module_path !== repository.module_path)) return undefined;
+  return baselineRecovery(baseline);
+}
+
+// baselineRecovery explains only causes recorded by the operation owner.
+export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDetails | undefined {
+  if (baseline === undefined) return undefined;
+  const diagnostic = baseline.message;
+  if (baseline.state === "interrupted") {
+    return baseline.failure_reason === "time_limit" ? {
+      title: "Check timed out",
+      summary: { kind: "guidance", text: "The check reached its time limit before the tests reported a verdict." },
+      diagnostic,
+    } : {
+      title: "Check interrupted",
+      summary: { kind: "guidance", text: "The check stopped before it could report a result." },
+      diagnostic,
+    };
+  }
+  if (baseline.state !== "setup_failed") return undefined;
+  switch (baseline.failure_reason) {
+    case "dependency_preparation": return {
+      title: "Couldn’t prepare dependencies",
+      summary: { kind: "guidance", text: "Check that Go can download this commit’s dependencies, then retry the check." },
+      diagnostic,
+    };
+    case "service_imports_unreadable": return {
+      title: "Couldn’t check service imports",
+      summary: { kind: "guidance", text: "The tests passed. Fix the file named in the original diagnostic, then commit your fix." },
+      diagnostic,
+    };
+    default: {
+      const excerpt = diagnosticExcerpt(diagnostic ?? "");
+      return {
+        title: "Check couldn’t finish",
+        summary: excerpt === ""
+          ? { kind: "guidance", text: "Run the check again." }
+          : { kind: "diagnostic", text: excerpt },
+        diagnostic: excerpt === diagnostic?.trim() ? undefined : diagnostic,
+      };
+    }
+  }
+}
+
+// diagnosticExcerpt keeps the first diagnostic line readable and leaves the original
+// intact for the detail view when more text was saved.
+function diagnosticExcerpt(message: string): string {
+  const text = message.trim();
+  const newline = text.indexOf("\n");
+  const line = (newline < 0 ? text : text.slice(0, newline)).trimEnd();
+  const excerpt = Array.from(line).slice(0, 240).join("").trimEnd();
+  return excerpt === line ? excerpt : `${excerpt}…`;
 }
 
 // findingBadge maps each finding severity to a closed Badge variant and label.
@@ -370,16 +442,19 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
       stale: false,
     };
   }
-  const stale = currentCommit !== undefined && baseline.commit !== currentCommit;
+  const differentModule = repository.module_path !== undefined && baseline.module_path !== repository.module_path;
+  const stale = currentCommit !== undefined && (baseline.commit !== currentCommit || differentModule);
   const checkedShort = shortCommit(baseline.commit) ?? baseline.commit;
   if (stale) {
+    const subject = differentModule && baseline.commit === currentCommit
+      ? `An earlier check of ${baseline.module_path}` : `The check on earlier commit ${checkedShort}`;
     const prior = baseline.state === "passed"
-      ? `Earlier commit ${checkedShort} passed.`
+      ? `${subject} passed.`
       : baseline.state === "tests_failed"
-        ? `Earlier commit ${checkedShort} had failing tests.`
+        ? `${subject} found failing tests.`
         : baseline.state === "running"
-          ? `A check started on earlier commit ${checkedShort} is still finishing.`
-          : `Earlier commit ${checkedShort} did not complete its check.`;
+          ? `${subject} is still finishing.`
+          : `${subject} did not finish.`;
     return {
       badgeVariant: "warning",
       badgeLabel: "Outdated",
@@ -390,6 +465,16 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
           ? `${prior} Baseline tests will run on commit ${currentShort} when you start designing, or you can check it now.`
           : `${prior} ${baselineNotReadyDetail(adoption)}`,
       stale: true,
+    };
+  }
+  const recovery = baselineRecovery(baseline);
+  if (recovery !== undefined) {
+    return {
+      badgeVariant: "warning",
+      badgeLabel: recovery.title,
+      heading: "Baseline tests",
+      detail: recovery.summary.text,
+      stale: false,
     };
   }
   switch (baseline.state) {
@@ -414,24 +499,8 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: adoption.next_action === "fix_tests"
-          ? `Checked commit ${checkedShort}. Rerun the tests locally, or commit a fix and check again.`
+          ? `Checked commit ${checkedShort}. Rerun the tests locally. Commit your fix to test it here.`
           : `Checked commit ${checkedShort}.`,
-        stale: false,
-      };
-    case "setup_failed":
-      return {
-        badgeVariant: "warning",
-        badgeLabel: "Setup failed",
-        heading: "Baseline tests",
-        detail: `The check on commit ${checkedShort} could not report a test result.`,
-        stale: false,
-      };
-    case "interrupted":
-      return {
-        badgeVariant: "warning",
-        badgeLabel: "Interrupted",
-        heading: "Baseline tests",
-        detail: `The check on commit ${checkedShort} stopped before reporting a result.`,
         stale: false,
       };
   }
@@ -452,6 +521,8 @@ export function deliveryRowLabel(
     return adoptionReadinessBadge(adoption).label;
   }
   if (held !== undefined) {
+    const recovery = held.state === "waiting_for_baseline" ? currentBaselineRecovery(adoption) : undefined;
+    if (recovery !== undefined && !isActiveTestRepair(testRepair)) return recovery.title;
     return migrationRowLabel(held, change.action, testRepair, adoption?.next_action === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;
@@ -463,7 +534,7 @@ export function deliveryRowLabel(
     if (needsServiceChoice(adoption)) return "Choose service";
     return "Ready to start";
   }
-  const setupHeading = change.delivery === undefined ? undefined : repositorySetupHeading(adoption?.next_action);
+  const setupHeading = change.delivery === undefined ? undefined : repositorySetupHeading(adoption);
   if (change.state === "reading" && setupHeading === undefined) return "Being drafted";
   if (change.delivery === undefined) return "Starting the Architect";
   if (change.action === "retry") return "Needs retry";

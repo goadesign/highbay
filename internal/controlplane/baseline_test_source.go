@@ -59,7 +59,7 @@ func (c *ControlPlane) GetBaselineTestSource(
 	defer span.End()
 	work, cancel := context.WithTimeout(work, layoutReadTimeout)
 	defer cancel()
-	files, err := c.readBaselineSource(work, check, failure)
+	files, err := c.readBaselineSource(work, p.OpID, check, failure)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -106,8 +106,28 @@ func (c *ControlPlane) findBaselineFailure(opID, pkg, test string) (baselineTest
 	return match, nil
 }
 
-// saveBaselineSource records the inputs used for export before the server
-// publishes the failed starting check. Repairs refer to this same operation.
+// saveBaselineFailureSource records the exact export for a failed baseline or
+// an incomplete baseline that retained named failures. Only the saved
+// verdict decides what the owner can do next.
+func (c *ControlPlane) saveBaselineFailureSource(opID, repo, prefix, state string) error {
+	dir := filepath.Join(c.checkWorkDir, opID)
+	switch state {
+	case "tests_failed":
+	case "interrupted", "setup_failed":
+		record, err := readBaselineTestFailures(dir)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil || len(record.Failures) == 0 {
+			return err
+		}
+	default:
+		return nil
+	}
+	return saveBaselineSource(dir, repo, prefix)
+}
+
+// saveBaselineSource stores the export's repository and module path.
 func saveBaselineSource(dir, repo, prefix string) error {
 	if prefix == "" {
 		prefix = "."
@@ -177,9 +197,9 @@ func (c *ControlPlane) registeredBaselineSource(tree baselineSourceTree) bool {
 // readBaselineSource opens files only from the export recorded by the
 // check. Historical checks can retain their logs without this record.
 func (c *ControlPlane) readBaselineSource(
-	ctx context.Context, check *genhighbay.BaselineCheck, failure baselineTestFailure,
+	ctx context.Context, opID string, check baselineEvidenceTarget, failure baselineTestFailure,
 ) ([]*genhighbay.BaselineTestSourceFile, error) {
-	raw, err := readCardRegularFileNoFollow(filepath.Join(c.checkWorkDir, check.OpID, baselineSourceFile))
+	raw, err := readCardRegularFileNoFollow(filepath.Join(c.checkWorkDir, opID, baselineSourceFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return []*genhighbay.BaselineTestSourceFile{}, nil
 	}

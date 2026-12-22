@@ -348,6 +348,19 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(controller.state.draft.words, "Add an order search before the fix.", "a reload while blocked keeps the words");
   host.getAdoption = () => ({ repository: { ...goRepository, commit: "d".repeat(40), findings: [] }, next_action: "run_baseline" });
   assert.equal(composer().draft.words, "Add an order search before the fix.", "the returning form holds the same words");
+
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
+  Object.assign(host.agents.state, { options: null, optionsChecked: false, refreshingOptions: false, optionsError: null });
+  assert.match(launchNotice(), /class="model-discovery-progress" role="status">Looking for installed coding agents/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"|Check installed agents/);
+  Object.assign(host.agents.state, { optionsChecked: true, refreshingOptions: true });
+  assert.match(launchNotice(), /model-discovery-progress/);
+  assert.doesNotMatch(launchNotice(), /model-install|role="alert"/);
+  Object.assign(host.agents.state, { refreshingOptions: false, optionsError: "Could not check installed agents." });
+  assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
+  Object.assign(host.agents.state, { options: { ...options, agents: [] }, optionsError: null });
+  assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
 });
 
 // importReviewFixture describes a tested service with two uses of the same
@@ -1247,15 +1260,26 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(baselineSummary(earlierFailure).detail, "Checked commit 1111111.");
   const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
   assert.equal(retry.badgeLabel, "Tests failed");
-  assert.match(retry.detail, /Checked commit 1111111\. Rerun the tests locally/);
+  assert.equal(retry.detail, "Checked commit 1111111. Rerun the tests locally. Commit your fix to test it here.");
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
       next_action: "run_baseline",
       baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
     }).badgeLabel,
-    "Setup failed",
+    "Check couldn’t finish",
   );
+  const timedOut = {
+    ...ambiguousGo,
+    baseline: {
+      ...earlierFailure.baseline, state: "interrupted", failure_reason: "time_limit",
+      message: "helper canceled; call read_check_output for details",
+    },
+  };
+  assert.equal(baselineSummary(timedOut).badgeLabel, "Check timed out");
+  assert.match(baselineSummary(timedOut).detail, /reached its time limit/);
+  assert.doesNotMatch(baselineSummary(timedOut).detail, /read_check_output/);
+  assert.equal(baselineSummary({ ...timedOut, repository: staleBaseline.repository }).badgeLabel, "Outdated");
 
   // The manual check button explains the idle baseline. Stale evidence and
   // blockers still need their own explanations.
@@ -1584,7 +1608,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
-    assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.doesNotMatch(failedHtml, /Check for repository changes/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
     assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
@@ -1750,8 +1775,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(firstCommitHtml.includes("out of the commit"), false, "nothing is committed yet");
   assert.equal(firstCommitHtml.includes("Commit the fix"), false, "the first commit is itself the step");
 
-  // Optional project assets need no decision here. Actionable findings and
-  // the purpose of a standalone check still reach the person.
+  // Optional project assets need no decision here. Findings and the primary
+  // test action remain available when the test is the next step.
   const missingAssetsHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: {
       repository: {
@@ -1786,7 +1811,8 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(missingAssetsHtml, /Missing starting files|Missing Golden Path assets|diagram\/design\.json|verification set/);
   assert.match(missingAssetsHtml, /Existing eval directory needs review/);
   assert.match(missingAssetsHtml, />Existing Goa repository<\/h2>/);
-  assert.match(missingAssetsHtml, /Run the tests locally before submitting a request\.[\s\S]*>Test this commit</);
+  assert.match(missingAssetsHtml, /class="adoption-baseline"[\s\S]*Runs your tests locally\.[\s\S]*>Test this commit<\/button>/);
+  assert.doesNotMatch(missingAssetsHtml, /before submitting a request/);
 
   // When an inline service picker is visible, AdoptionPanel omits the duplicate
   // no_serving_entrypoint finding and keeps a single baseline badge (no header double badge).
@@ -1796,12 +1822,13 @@ test("Discover views derive manual actions strictly from server brief.action and
         class: "go",
         source: "committed_tree",
         commit: commitA,
-        dirty: false,
+        dirty: true,
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
         findings: [
           { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles },
           { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module.", files: noFindingFiles },
+          { code: "uncommitted_changes", severity: "warning", title: "Uncommitted changes in working tree", detail: "Commit or stash before starting a Build.", files: noFindingFiles },
         ],
       },
       next_action: "run_baseline",
@@ -1817,11 +1844,14 @@ test("Discover views derive manual actions strictly from server brief.action and
   }));
   assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
-  assert.match(compactPanelHtml, /Run the tests locally before submitting a request\.[\s\S]*>Test this commit</);
+  assert.match(compactPanelHtml, /class="adoption-head"[\s\S]*Commit <code>aaaaaaa<\/code>[\s\S]*>Test this commit<\/button><\/div><\/header>/);
   assert.doesNotMatch(compactPanelHtml, />Baseline tests<|Not checked/);
   assert.doesNotMatch(compactPanelHtml, /catch existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
+  assert.match(compactPanelHtml, /Uncommitted changes · Checks use committed files/);
+  assert.equal(compactPanelHtml.match(/Uncommitted changes/g)?.length, 1);
+  assert.doesNotMatch(compactPanelHtml, /before starting a Build/);
   assert.doesNotMatch(compactPanelHtml, /<details/);
 
   const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -2207,7 +2237,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Rerun tests/);
+  assert.match(canStartHtml, /Commit your fix to test it here\./);
+  assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -5335,6 +5367,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
   let resolveLog;
   let holdLog = false;
   let logReads = 0;
+  let failureCapture = "complete";
   const controller = createAdoptionController({
     request: (op, payload, signal) => {
       if (op === "get_baseline_test_source") {
@@ -5351,7 +5384,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
         return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
       }
       assert.equal(op, "get_baseline_test_failures");
-      return Promise.resolve({ ok: true, result: { capture: "complete", failures: [failure] } });
+      return Promise.resolve({ ok: true, result: { capture: failureCapture, failures: [failure] } });
     },
     refresh: async () => true,
     render() {},
@@ -5408,6 +5441,16 @@ test("starting test source cancels when the check is replaced, but a repair can 
   assert.equal(controller.state.evidence.output.source, undefined);
   assert.equal(controller.state.evidence.output.pages.length, 0);
   assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+
+  failureCapture = "partial";
+  const priorLogReads = logReads;
+  const details = { title: "Check timed out", summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." } };
+  controller.openBaselineOutput(oldCheck, details.title, opener, details);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.evidence.output.details, details);
+  assert.equal(controller.state.evidence.output.failures.page.capture, "partial");
+  assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+  assert.equal(logReads, priorLogReads, "opening an incomplete check reads its failure index without fetching its log");
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
@@ -7012,6 +7055,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-reading-footer"'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+  const timeoutOutput = {
+    title: "Check timed out", opID: "op-timeout", loading: false,
+    pages: [{ text: "saved test progress", lines: 1 }], capturedBytes: 19, droppedBytes: 0, error: null,
+    details: {
+      summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." },
+      diagnostic: "legacy diagnostic: read_check_output(op_id: ...)",
+    },
+    failures: {
+      page: { capture: "partial", log_status: "available", failures: [
+        { package: "example.com/shop", test: "TestShop/currency", output_cursor: "test-cursor" },
+        { package: "example.com/shop", test: "TestShop/tax" },
+      ] },
+      loading: false,
+      error: null,
+    },
+  };
+  const timeoutHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: timeoutOutput, disabled: false,
+  }));
+  assert.match(timeoutHtml, /stopped the check at its time limit[\s\S]*View saved log[\s\S]*Show original diagnostic/);
+  assert.match(timeoutHtml, /failed-test list is incomplete/);
+  assert.match(timeoutHtml, /Read output for TestShop\/currency/);
+  assert.match(timeoutHtml, /View source for TestShop\/tax/);
+  assert.doesNotMatch(timeoutHtml, /Full check log/);
+  assert.doesNotMatch(timeoutHtml, /read_check_output|saved test progress/);
+  const timeoutLog = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: { ...timeoutOutput, selection: { kind: "full" } }, disabled: false,
+  }));
+  assert.match(timeoutLog, /saved test progress/);
   const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       title: "Existing tests", opID: "op-old", loading: false, pages: [{ text: "Earlier output", lines: 1 }],
@@ -7500,6 +7572,137 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(reload.state.channelDraft.words, "Unsent team message");
   assert.doesNotMatch(render(reload), /data-activity-unsent/);
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
+});
+
+test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<button>Other work</button><div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = new Map();
+  let nextFrame = 0;
+  window.requestAnimationFrame = (callback) => { frames.set(++nextFrame, callback); return nextFrame; };
+  window.cancelAnimationFrame = (id) => { frames.delete(id); };
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", new Map(), runtime);
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
+    const architect = { handle: "guide-1", role: "guide", has_terminal: false, availability: "stopped" };
+    const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect], recent_messages: [] };
+    const question = {
+      question_id: "q-one", handle: architect.handle, role: architect.role,
+      subject: { subject: { type: "project", value: {} } }, question: "Which window should apply?", context: "Review timing.",
+      message: { channel: team.channel, seq: 1, sent_at_ms: 1000 }, asked_at: "2026-12-21T00:00:00Z",
+    };
+    const posted = { id: "#demo:2", target: team.channel, seq: 2, sent_at_ms: 2000,
+      sender: "you", sender_role: "you", reply_to: 1, text: "Use one day." };
+    const recordingError = "Your message was posted to Project channel. Highbay could not save it as the answer.";
+    const container = document.getElementById("root");
+    const other = document.querySelector("body > button");
+    const cases = [
+      { name: "response before the workspace refresh", focusReceipt: true },
+      { name: "workspace refresh removes the question before the response", refreshed: true, focusReceipt: true },
+      { name: "the person moves to another control", moveFocus: true },
+      { name: "the other control loses focus before the response", moveFocus: true, blur: true },
+      { name: "the person leaves and returns to Activity before the response", switchTab: true },
+      { name: "the post succeeds but the answer is not recorded", recordError: true },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      window.localStorage.clear();
+      const root = createRoot(container);
+      const sent = [];
+      let finish;
+      let waiting = [{ request: { type: "person_question", value: question } }];
+      const agents = createAgentsController({
+        draftScope: "activity-receipt", canAct: () => true, isSessionActive: () => true,
+        // Explicit commits let the test expose a frame that runs before React inserts the receipt.
+        render: () => {}, refresh: async () => true,
+        request(op, payload) {
+          assert.equal(op, "send_team_message");
+          sent.push(JSON.parse(JSON.stringify(payload)));
+          return new Promise((resolve) => { finish = resolve; });
+        },
+      });
+      const commit = () => React.act(() => root.render(React.createElement(WorkspaceActivity, {
+        address: { kind: "project" }, workspace: { activity: [], team, waiting }, observed: [], stageAgents: [],
+        displayedChangeID: null, working: new Set(), changes: [], serviceTitles: new Map(),
+        agents, disabled: false, disconnected: false, onNavigate: () => {},
+        channel: React.createElement("p", null, agents.state.channelError),
+      })));
+      try {
+        agents.replyToPersonQuestion(team, question);
+        agents.setAgentMessageWords(agents.state.agentComposerKey, posted.text);
+        await commit();
+        const field = container.querySelector("[data-current-question] textarea");
+        // React may load before jsdom, which selects its legacy focus-event polyfill.
+        field.attachEvent = () => {};
+        field.detachEvent = () => {};
+        field.focus();
+        assert.ok(document.activeElement === field, "the reply editor owns focus before submit");
+        await React.act(() => field.dispatchEvent(new window.KeyboardEvent("keydown", {
+          key: "Enter", ctrlKey: true, bubbles: true, cancelable: true,
+        })));
+        assert.deepEqual(sent, [{ to: "team", text: posted.text, reply_to: 1 }], "one action replies to the exact post");
+        if (scenario.refreshed) {
+          waiting = [];
+          await commit();
+          assert.ok(!field.isConnected, "the concurrent refresh removed the editor while send was pending");
+        }
+        if (scenario.moveFocus) other.focus();
+        if (scenario.blur) other.blur();
+        if (scenario.switchTab) {
+          agents.selectTab("channel");
+          await commit();
+          field.blur();
+          agents.selectTab("activity");
+          await commit();
+        }
+        await React.act(async () => {
+          finish(scenario.recordError ? { ok: false, body: { name: "answer_not_recorded", posted_message: posted }, message: recordingError }
+            : { ok: true, result: posted });
+        });
+        assert.equal(agents.state.agentComposerKey, null, "the accepted reply clears its own composer");
+        // The callback can run while the old DOM is still present, before the receipt is committed.
+        await React.act(() => {
+          for (const [id, frame] of [...frames]) {
+            frames.delete(id);
+            frame(0);
+          }
+        });
+        await commit();
+        const receipt = container.querySelector("[data-activity-reply-sent]");
+        if (scenario.recordError) {
+          assert.equal(agents.state.tab, "channel");
+          assert.equal(agents.state.focusMessageID, posted.id);
+          assert.ok(receipt === null, "an unrecorded answer does not show a success receipt");
+          assert.ok(container.textContent.includes(recordingError), "the accepted post retains its answer-recording error");
+        } else {
+          assert.ok(receipt?.textContent.startsWith("Reply sent"), "the exact reply has a receipt");
+          assert.ok(container.querySelector("[data-current-question] textarea") === null, "the accepted reply closes the editor");
+          const expectedFocus = scenario.focusReceipt ? receipt : scenario.blur || scenario.switchTab ? document.body : other;
+          assert.ok(document.activeElement === expectedFocus, scenario.focusReceipt
+            ? "focus follows the reply to the committed receipt" : "the receipt does not take focus after leaving the editor");
+        }
+      } finally {
+        await React.act(() => root.unmount());
+        frames.clear();
+      }
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
 });
 
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
@@ -15473,10 +15676,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         assert.ok(form.querySelector('button[type="submit"]') === submit, "a new row must keep the same submit control");
         assert.equal(form.querySelector("label").textContent, "What do you want to build?");
         assert.equal(band.querySelectorAll("li").length, designing.length);
-        assert.ok(form.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "Designing appears below the composer");
-        assert.ok(band.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
-          "The non-blocking repository card follows the work lists");
+        assert.ok(form.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Repository readiness follows the composer");
+        assert.ok(readiness.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Designing follows repository readiness as its rows arrive");
       }
     } finally {
       React.act(() => root.unmount());
@@ -18424,9 +18627,8 @@ test("Check again on a blocked commit says so once its own read still finds the 
       },
       next_action: "resolve_findings",
     });
-    const show = (adoption, inFeatureBrief = false) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
-      inFeatureBrief, canStartRepair: adoption.next_action === "fix_tests",
       onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
       renderFindingFiles: () => null,
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
@@ -18439,7 +18641,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       }
     };
     const button = () => Array.from(dom.window.document.querySelectorAll("button"))
-      .find((item) => ["Check again", "Check for repository changes", "Checking…"].includes(item.textContent));
+      .find((item) => ["Check again", "Checking…"].includes(item.textContent));
     const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
     const shown = read();
     show(shown);
@@ -18466,28 +18668,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
 
-    const failedCheck = (dirty) => ({
-      repository: { ...read().repository, dirty, findings: [] },
-      baseline: {
-        state: "tests_failed", op_id: "1".repeat(32), commit: read().repository.commit,
-        module_path: "example.com/orders",
-      },
-      next_action: "fix_tests",
-    });
-    for (const [index, inFeatureBrief] of [false, true].entries()) {
-      show(failedCheck(false), inFeatureBrief);
-      assert.equal(status(), "", "the failed check waits for an explicit recheck");
-      assert.equal(button().textContent, "Check for repository changes");
-      ReactDOM.flushSync(() => button().click());
-      await settle(2 + index * 3, true);
-      assert.equal(status(), "No new commit found.");
-      ReactDOM.flushSync(() => button().click());
-      show(failedCheck(true), inFeatureBrief);
-      await settle(3 + index * 3, true);
-      assert.equal(status(), "To check a local fix, commit it first.");
-      ReactDOM.flushSync(() => button().click());
-      await settle(4 + index * 3, false);
-    }
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

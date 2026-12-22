@@ -529,6 +529,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -539,6 +540,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -559,7 +561,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -573,7 +575,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -587,7 +589,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -1501,6 +1503,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -1511,6 +1514,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -1531,7 +1535,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -1545,7 +1549,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -1559,7 +1563,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -8353,6 +8357,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -8363,6 +8368,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -8383,7 +8389,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -8397,7 +8403,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -8411,7 +8417,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13266,6 +13272,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13276,6 +13283,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13296,7 +13304,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13310,7 +13318,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13324,7 +13332,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13684,6 +13692,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13694,6 +13703,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13714,7 +13724,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13728,7 +13738,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -13742,7 +13752,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -16868,6 +16878,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -16878,6 +16889,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -16898,7 +16910,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -16912,7 +16924,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -16926,7 +16938,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -27829,6 +27841,7 @@ paths:
                                 $ref: '#/components/schemas/BaselineCheck'
                             example:
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
                                 message: Quaerat et occaecati quasi iusto.
                                 module_path: Qui et quo et.
                                 op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -27927,6 +27940,15 @@ paths:
                     minLength: 1
                     maxLength: 128
                   example: zjt
+                - name: log_details
+                  in: query
+                  description: Include log_status by inspecting the saved output without reading the log itself.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Include log_status by inspecting the saved output without reading the log itself.
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -27950,6 +27972,7 @@ paths:
                                     - output_cursor: Harum autem consectetur non unde aut ullam.
                                       package: o
                                       test: w
+                                log_status: absent
                                 next_cursor: Facilis ab assumenda.
                                 op_id: In suscipit sed sunt.
                 "403":
@@ -28110,6 +28133,7 @@ paths:
                                 $ref: '#/components/schemas/BaselineCheck'
                             example:
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
                                 message: Quaerat pariatur.
                                 module_path: Ut fugit explicabo deleniti quasi rerum.
                                 op_id: Fuga dolore.
@@ -30020,6 +30044,7 @@ paths:
                                     type: failed_baseline
                                     value:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31463,6 +31488,16 @@ paths:
             summary: get_workspace highbay
             description: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
             operationId: highbay#get_workspace
+            parameters:
+                - name: baseline_details
+                  in: query
+                  description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                    example: false
+                  example: false
             responses:
                 "200":
                     description: OK response.
@@ -31503,6 +31538,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31513,6 +31549,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31533,7 +31570,7 @@ paths:
                                                   resolved_version: o
                                         dirty: true
                                         findings:
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -31547,7 +31584,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -31561,7 +31598,7 @@ paths:
                                                     total: 1130493473495954790
                                               severity: info
                                               title: Labore sed voluptatum et.
-                                            - code: scan_incomplete
+                                            - code: local_replace
                                               detail: Dolores dolorem nesciunt dicta.
                                               files:
                                                 type: listed
@@ -33995,6 +34032,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34005,6 +34043,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34025,7 +34064,7 @@ components:
                                   resolved_version: o
                         dirty: true
                         findings:
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34039,7 +34078,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34053,7 +34092,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34697,9 +34736,17 @@ components:
                     description: Exact commit of the files used by the test runner.
                     example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                failure_reason:
+                    type: string
+                    description: A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.
+                    example: dependency_preparation
+                    enum:
+                        - time_limit
+                        - dependency_preparation
+                        - service_imports_unreadable
                 message:
                     type: string
-                    description: Result or recovery instructions after the operation ends.
+                    description: Original diagnostic or result from the operation, available beside its saved output.
                     example: Quaerat et occaecati quasi iusto.
                 module_path:
                     type: string
@@ -34722,6 +34769,7 @@ components:
             description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                failure_reason: dependency_preparation
                 message: Quaerat et occaecati quasi iusto.
                 module_path: Qui et quo et.
                 op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -34814,6 +34862,14 @@ components:
                         - output_cursor: Harum autem consectetur non unde aut ullam.
                           package: o
                           test: w
+                log_status:
+                    type: string
+                    description: Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.
+                    example: absent
+                    enum:
+                        - available
+                        - absent
+                        - unreadable
                 next_cursor:
                     type: string
                     description: Continuation of this check's failure list, absent on its last page.
@@ -34839,6 +34895,7 @@ components:
                     - output_cursor: Harum autem consectetur non unde aut ullam.
                       package: o
                       test: w
+                log_status: absent
                 next_cursor: Facilis ab assumenda.
                 op_id: In suscipit sed sunt.
             required:
@@ -34939,6 +34996,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34949,6 +35007,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34969,7 +35028,7 @@ components:
                                   resolved_version: o
                         dirty: true
                         findings:
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34983,7 +35042,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -34997,7 +35056,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -51155,7 +51214,7 @@ components:
                 code:
                     type: string
                     description: Stable name of the observed condition.
-                    example: scan_incomplete
+                    example: local_replace
                     enum:
                         - no_git_head
                         - uncommitted_changes
@@ -51169,7 +51228,6 @@ components:
                         - custom_protoc_cmd
                         - unmarked_gen_files
                         - non_highbay_eval_dir
-                        - unadopted_go_services
                         - missing_golden_path_assets
                         - existing_git_head_on_new
                         - unreadable_go_mod
@@ -51231,7 +51289,7 @@ components:
                     example: Labore sed voluptatum et.
             description: A finding from inspection of the selected repository.
             example:
-                code: scan_incomplete
+                code: local_replace
                 detail: Dolores dolorem nesciunt dicta.
                 files:
                     type: listed
@@ -51472,7 +51530,7 @@ components:
                         $ref: '#/components/schemas/RepositoryFinding'
                     description: Observed findings that affect the next step, in inspection order.
                     example:
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51486,7 +51544,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51500,7 +51558,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -51553,7 +51611,7 @@ components:
                           resolved_version: o
                 dirty: true
                 findings:
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51567,7 +51625,7 @@ components:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -51581,7 +51639,7 @@ components:
                             total: 1130493473495954790
                       severity: info
                       title: Labore sed voluptatum et.
-                    - code: scan_incomplete
+                    - code: local_replace
                       detail: Dolores dolorem nesciunt dicta.
                       files:
                         type: listed
@@ -78012,6 +78070,7 @@ components:
             example:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -78022,6 +78081,7 @@ components:
                 next_action: fix_tests
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -78042,7 +78102,7 @@ components:
                               resolved_version: o
                     dirty: true
                     findings:
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -78056,7 +78116,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -78070,7 +78130,7 @@ components:
                                 total: 1130493473495954790
                           severity: info
                           title: Labore sed voluptatum et.
-                        - code: scan_incomplete
+                        - code: local_replace
                           detail: Dolores dolorem nesciunt dicta.
                           files:
                             type: listed
@@ -78995,6 +79055,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -79005,6 +79066,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -79025,7 +79087,7 @@ components:
                                   resolved_version: o
                         dirty: true
                         findings:
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -79039,7 +79101,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed
@@ -79053,7 +79115,7 @@ components:
                                     total: 1130493473495954790
                               severity: info
                               title: Labore sed voluptatum et.
-                            - code: scan_incomplete
+                            - code: local_replace
                               detail: Dolores dolorem nesciunt dicta.
                               files:
                                 type: listed

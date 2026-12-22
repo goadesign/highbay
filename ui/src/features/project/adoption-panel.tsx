@@ -8,7 +8,8 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
+  adoptionReadinessBadge, baselineRecovery, baselineSummary, canRunFirstBaseline, designStartNotice,
+  findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
@@ -129,7 +130,6 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
-  const { check, recheck } = useRepositoryRecheck(onRefresh);
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -152,32 +152,47 @@ export function AdoptionPanel({
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
+  const committedGo = showBaseline && repository.source === "committed_tree";
+  const failedCheck = next === "fix_tests";
   const servicePending = hasServiceCheck(adoption);
   const showReview = showBoundaryReviewBadge && next === "review_service_imports";
   const findings = repository.findings.filter(({ code }) =>
     code !== "missing_golden_path_assets" &&
+    !(committedGo && code === "uncommitted_changes") &&
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
+  const checkDetails = baselineRecovery(baseline);
+  const incompleteCheck = checkDetails !== undefined && !summary?.stale;
+  const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
+    ? checkDetails.summary.text : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
+  const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
-  const baselineDetail = canRunBaseline
-    ? [
-      summary?.detail,
-      requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
-      continuesRequest,
-    ].filter(Boolean).join(" ")
+  const baselineDetail = firstCommitTest ? undefined : canRunBaseline
+    ? [summary?.detail, incompleteCheck ? undefined : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ")
     : summary?.detail;
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
-    : baseline !== undefined && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted")
-      ? "Retry tests"
+    : incompleteCheck
+      ? "Retry check"
       : summary?.stale
         ? `Check commit ${commitShort}`
         : "Test this commit";
-  const openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput;
+  const baselineAction = canRunBaseline ? (
+    <Button
+      variant={primaryBaselineAction ? "primary" : "secondary"}
+      disabled={disabled || startingBaseline}
+      aria-describedby={baselineNoticeID}
+      onClick={() => onRunBaseline(currentCommit)}
+    >
+      {baselineButtonLabel}
+    </Button>
+  ) : null;
+  const openCheckOutput = baseline?.state === "tests_failed" || checkDetails !== undefined
+    ? onOpenBaselineOutput : onOpenOutput;
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "" &&
     openCheckOutput !== undefined;
   const baselineOnlyOutput = servicePending && baseline?.state === "passed";
@@ -185,17 +200,14 @@ export function AdoptionPanel({
     ? "View test results"
     : baselineOnlyOutput
       ? "View baseline test output"
-      : baseline?.state === "setup_failed" || baseline?.state === "interrupted"
+      : checkDetails !== undefined
         ? "View check details"
         : "View check output";
-  const failedCheck = next === "fix_tests";
   const rerunnable = failedCheck ? baseline : undefined;
   const recovery = failedCheck && canStartRepair;
   const compactRecovery = inFeatureBrief && recovery;
   const outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed"
-    : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
-  const sameCheckedCommit = failedCheck && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
-    check.from.repository.commit === currentCommit;
+    : baselineOnlyOutput ? "Baseline test output" : checkDetails?.title ?? "Baseline check output";
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
   const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
@@ -227,7 +239,7 @@ export function AdoptionPanel({
       variant={recovery ? "primary" : next === "fix_tests" ? "secondary" : "ghost"}
       disabled={disabled}
       aria-pressed={outputOpen || undefined}
-      onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget)}
+      onClick={(event) => openCheckOutput(baseline.op_id, outputPaneTitle, event.currentTarget, checkDetails)}
     >
       {outputButtonLabel}
     </Button>
@@ -244,10 +256,15 @@ export function AdoptionPanel({
           <h2>{repositoryClassLabel(repository.class)}</h2>
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
-            {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
-            {repository.dirty ? <span>Uncommitted changes</span> : null}
+            {commitShort === undefined ? null : (
+              <span id={firstCommitTest ? baselineNoticeID : undefined}>Commit <code>{commitShort}</code></span>
+            )}
+            {repository.dirty && !(committedGo && failedCheck) ? (
+              <span>{committedGo ? "Uncommitted changes · Checks use committed files" : "Uncommitted changes"}</span>
+            ) : null}
           </div>
         </div>
+        {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
         {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
           ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>}
@@ -296,13 +313,13 @@ export function AdoptionPanel({
         </div>
       ) : null}
 
-      {showBaseline ? (
+      {showBaseline && (!firstCommitTest || baselineError !== null) ? (
         <div className="adoption-baseline" data-recovery={compactRecovery || undefined}>
           {compactRecovery ? (
             <p id={baselineNoticeID} className="adoption-baseline-copy">
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
-              Rerun the tests locally. {continuesRequest ?? "Tests must pass before design can continue."}
+              Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
               {canStartRepair && onStartRepair !== undefined
                 ? " Highbay can prepare a fix on a separate branch for your review."
                 : null}
@@ -317,7 +334,13 @@ export function AdoptionPanel({
               )}
               {baselineDetail === undefined ? null : (
                 <p id={baselineNoticeID} className="adoption-baseline-copy">
-                  {failedCheck && requestSaved ? "Your request is saved. " : null}{baselineDetail}
+                  {failedCheck && requestSaved ? "Your request is saved. " : null}
+                  {diagnosticExcerpt === undefined ? baselineDetail : (
+                    <>
+                      <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
+                      {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                    </>
+                  )}
                 </p>
               )}
             </>
@@ -335,16 +358,7 @@ export function AdoptionPanel({
                 {startingRepair ? "Starting repair…" : "Have Highbay fix tests"}
               </Button>
             ) : null}
-            {canRunBaseline && currentCommit !== undefined ? (
-              <Button
-                variant={primaryBaselineAction ? "primary" : "secondary"}
-                disabled={disabled || startingBaseline}
-                aria-describedby={baselineNoticeID}
-                onClick={() => onRunBaseline(currentCommit)}
-              >
-                {baselineButtonLabel}
-              </Button>
-            ) : null}
+            {firstCommitTest ? null : baselineAction}
             {recovery ? null : openOutput}
             {rerunnable === undefined ? null : (
               <Button
@@ -356,18 +370,12 @@ export function AdoptionPanel({
                 {startingBaseline ? "Starting check…" : "Rerun tests"}
               </Button>
             )}
-            {next === "fix_tests" || next === "resolve_findings" ? (
-              <Button variant="secondary" disabled={disabled || (failedCheck && check?.read === false)}
-                onClick={failedCheck ? () => recheck(adoption) : onRefresh}>
-                {failedCheck ? check?.read === false ? "Checking…" : "Check for repository changes" : "Check again"}
+            {next === "resolve_findings" ? (
+              <Button variant="secondary" disabled={disabled} onClick={onRefresh}>
+                Check again
               </Button>
             ) : null}
           </div>
-          {failedCheck ? (
-            <p className="adoption-blocker-status" role="status">
-              {sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null}
-            </p>
-          ) : null}
         </div>
       ) : next === "resolve_findings" ? (
         <div className="adoption-actions">
@@ -762,6 +770,8 @@ export function BaselineOutputPane({
 }: BaselineOutputPaneProps) {
   const [expanded, setExpanded] = useState(false);
   const [returned, setReturned] = useState<BaselineTestFailure>();
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false);
+  const diagnosticID = useId();
   const log = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -774,7 +784,11 @@ export function BaselineOutputPane({
   const index = output.failures;
   const hasList = index !== undefined &&
     (index.page === null || index.page.failures.length > 0 || index.error !== null);
-  const showingLog = !hasList || selection !== undefined;
+  const details = output.details;
+  const logStatus = index?.page?.log_status;
+  const canOpenSavedLog = index === undefined || logStatus === "available";
+  const showingDetails = details !== undefined && selection === undefined && !showingSource;
+  const showingLog = (!hasList && details === undefined) || selection !== undefined;
   const selectedTest = selection?.kind === "test" ? selection : undefined;
   const checkedCommit = baselineEvidence === undefined ? undefined : (
     <>
@@ -851,14 +865,14 @@ export function BaselineOutputPane({
         place={expanded ? "sheet" : "side"}
         title={title}
         sub={subtitle}
-        returnTo={showingSource && showingLog ? "test log" : "results"}
+        returnTo={showingSource && showingLog ? "test log" : details === undefined ? "results" : "check details"}
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onCollapse={expanded ? () => setExpanded(false) : undefined}
         onClose={onClose}
         returnFocusTo={opener}
         back={navigateBack === undefined ? undefined : { onClick: navigateBack, ref: back }}
         bodyRef={body}
-        readingFooter={{ leading: hasList ? (
+        readingFooter={{ leading: hasList && details === undefined ? (
           <LinkButton hidden={showingLog || showingSource} ref={fullLogOpener} variant="text" disabled={disabled}
             onClick={(event) => {
               if (openFullLog()) listPosition.current = evidencePosition(event.currentTarget);
@@ -871,15 +885,42 @@ export function BaselineOutputPane({
           <BaselineTestSourceView source={output.source}
             onRetry={() => { if (output.source !== undefined) onViewSource(output.source); }} />
         )}
+        {showingDetails ? (
+          <div className="check-output-diagnostic">
+            <p>{details.summary.kind === "diagnostic"
+              ? <code className="check-diagnostic-excerpt">{details.summary.text}</code>
+              : details.summary.text}</p>
+            {!canOpenSavedLog && !details.diagnostic ? null : <div className="adoption-actions">
+              {canOpenSavedLog ? (
+                <Button variant="secondary" disabled={disabled} onClick={(event) => {
+                  const position = evidencePosition(event.currentTarget);
+                  if (openFullLog()) listPosition.current = position;
+                }}>View saved log</Button>
+              ) : null}
+              {details.diagnostic ? (
+                <LinkButton variant="text" aria-expanded={diagnosticOpen} aria-controls={diagnosticID}
+                  onClick={() => setDiagnosticOpen(!diagnosticOpen)}>
+                  {diagnosticOpen ? "Hide original diagnostic" : "Show original diagnostic"}
+                </LinkButton>
+              ) : null}
+            </div>}
+            {logStatus === "unreadable" ? <p role="alert">Highbay couldn’t read the saved check log.</p> : null}
+            {details.diagnostic ? (
+              <pre id={diagnosticID} className="adoption-output-pre" tabIndex={0} hidden={!diagnosticOpen}>
+                {diagnosticOpen ? details.diagnostic : null}
+              </pre>
+            ) : null}
+          </div>
+        ) : null}
         <div ref={log} className="check-output-log" role="region" aria-label={title} tabIndex={-1}
           hidden={!showingLog || showingSource}>
           {showingLog ? (
-            <CheckOutputLog output={output} baseline={baselineEvidence} disabled={disabled}
+            <CheckOutputLog output={output} disabled={disabled}
               onLoadMore={onLoadMore} onReadFullOutput={openFullLog}
               viewSource={selectedTest === undefined ? undefined : (opener) => openSource(selectedTest, opener)} />
           ) : null}
         </div>
-        {index === undefined ? null : (
+        {index === undefined || (details !== undefined && index.page?.capture === "unavailable") ? null : (
           <div hidden={showingLog || showingSource}>
             <BaselineTestFailures
               evidence={index}

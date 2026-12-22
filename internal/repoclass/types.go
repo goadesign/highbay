@@ -158,12 +158,6 @@ type (
 		// ServingPackages lists relative package directories with concrete HTTP,
 		// gRPC, MCP, or worker serving signals.
 		ServingPackages []string
-		// NonGoServices lists subdirectories of services/ that contain no .go files
-		// (for example Python or Node companion services preserved untouched).
-		NonGoServices []string
-		// UnadoptedGoServices lists subdirectories of services/ that contain .go
-		// files but have no services/<key>/design/ Goa v3 package.
-		UnadoptedGoServices []string
 		// NonGoSiblings lists top-level non-Go directories such as ui/ or npm/.
 		NonGoSiblings []string
 	}
@@ -284,8 +278,6 @@ const (
 	FindingUnmarkedGenFiles FindingCode = "unmarked_gen_files"
 	// FindingNonHighbayEvalDir flags an eval/ directory that is not <module>/eval.
 	FindingNonHighbayEvalDir FindingCode = "non_highbay_eval_dir"
-	// FindingUnadoptedGoServices flags Go services under services/ lacking design/.
-	FindingUnadoptedGoServices FindingCode = "unadopted_go_services"
 	// FindingMissingGoldenPathAssets flags missing stories, diagrams, docs, or eval.
 	FindingMissingGoldenPathAssets FindingCode = "missing_golden_path_assets"
 	// FindingExistingGitHeadOnNew flags a ClassNew folder with a committed HEAD.

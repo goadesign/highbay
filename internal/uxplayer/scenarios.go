@@ -256,7 +256,7 @@ func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -294,7 +294,7 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 	}); err != nil {
 		return err
 	}
-	_, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	_, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -398,7 +398,7 @@ func postArchitectQuestion(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -428,7 +428,7 @@ func observeAnswer(ctx context.Context, ws *workspace) error {
 	if replySeq == 0 {
 		return errAwaitInput
 	}
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -574,7 +574,7 @@ func (ws *workspace) postAndObserveQuestion(ctx context.Context, sender, message
 		if err != nil {
 			return err
 		}
-		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 		if err != nil {
 			return err
 		}
@@ -607,7 +607,7 @@ func (ws *workspace) postAndObserveQuestion(ctx context.Context, sender, message
 func (ws *workspace) postAndObserve(
 	ctx context.Context, sender, message string,
 ) (*genhighbay.WorkspaceOverview, *genhighbay.TeamMessage, error) {
-	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -630,7 +630,7 @@ func (ws *workspace) postAndObserve(
 // accepted transition instead of advancing on a wall-clock delay.
 func (ws *workspace) awaitWorkspace(ctx context.Context, ready func(*genhighbay.WorkspaceOverview) bool) error {
 	for {
-		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 		if err != nil {
 			return err
 		}

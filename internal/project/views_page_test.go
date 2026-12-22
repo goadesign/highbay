@@ -720,8 +720,8 @@ func (f *viewsWorkspacePageFixture) WaitForChanges(
 }
 
 // GetWorkspace supplies two managed terminals in an otherwise real project overview.
-func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := f.ObservedService.GetWorkspace(ctx)
+func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := f.ObservedService.GetWorkspace(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

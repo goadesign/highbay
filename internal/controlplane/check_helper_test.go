@@ -191,6 +191,11 @@ func TestCheckReclaimsScratchWhenTheHelperExitsBeforeStarting(t *testing.T) {
 		return "", nil
 	})
 	require.ErrorContains(t, err, "ended without a result")
+	assert.NotContains(t, err.Error(), "read_check_output")
+	builderFailure := withCheckOutputReference(err, id)
+	assert.ErrorContains(t, builderFailure, "ended without a result")
+	assert.ErrorContains(t, builderFailure, fmt.Sprintf("read_check_output(op_id: %q)", id))
+	assert.Equal(t, 1, strings.Count(builderFailure.Error(), "read_check_output"))
 	if !external {
 		t.Skip("the test host has no short executable directory on the data volume")
 	}
@@ -228,6 +233,8 @@ func TestCheckLaunchFailureUnlocksBeforeAnInheritedDescriptorCloses(t *testing.T
 	require.True(t, inUse, "the operation is locked before the launch")
 	_, err = cp.startCheckHelper(t.Context(), checkHelperSpec{Tool: checkToolProject, OpID: id, Dir: dir}, lock, op)
 	require.ErrorContains(t, err, "start the check helper")
+	assert.ErrorContains(t, err, fmt.Sprintf("read_check_output(op_id: %q)", id))
+	assert.Equal(t, 1, strings.Count(err.Error(), "read_check_output"))
 	_, err = inherited.Stat()
 	require.NoError(t, err, "the simulated sibling has not reached exec")
 	inUse, err = CheckOperationsInUse(cards)

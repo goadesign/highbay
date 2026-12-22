@@ -185,7 +185,7 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, string(wire), suiteProgress)
 
-		workspace, err := cp.GetWorkspace(alice)
+		workspace, err := cp.GetWorkspace(alice, nil)
 		require.NoError(t, err)
 		require.NotNil(t, workspace.OpenBuild)
 		target := workspace.OpenBuild.TargetProgress
