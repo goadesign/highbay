@@ -5075,16 +5075,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
     font-size: 12.5px;
   }
-  .proposal-agreement-earlier-more .icon {
+  .proposal-read-details {
+    display: grid;
+    justify-items: start;
+    gap: var(--s2);
+  }
+  .proposal-read-details pre {
+    justify-self: stretch;
+  }
+  .proposal-agreement-earlier-more .icon,
+  .proposal-read-details .icon {
     inline-size: 14px;
     block-size: 14px;
     transition: transform .12s ease;
   }
-  .proposal-agreement-earlier-more [aria-expanded=true] .icon {
+  .proposal-agreement-earlier-more [aria-expanded=true] .icon,
+  .proposal-read-details [aria-expanded=true] .icon {
     transform: rotate(90deg);
   }
   @media (prefers-reduced-motion: reduce) {
-    .proposal-agreement-earlier-more .icon {
+    .proposal-agreement-earlier-more .icon,
+    .proposal-read-details .icon {
       transition: none;
     }
   }
@@ -117951,7 +117962,7 @@ return failure2.body?.name === "not_found" ? "Highbay could not find this verifi
 async function readSelectedChange(current, latest, existing, signal, request, options) {
 let unreadable = latest.unreadable.find((item) => item.change_id === current.id);
 if (unreadable !== void 0)
-return { kind: "ok", subjectError: unreadable.summary === void 0 ? "Highbay couldn\u2019t read the saved request ".concat(current.id, ".") : "Highbay couldn\u2019t read the saved request \u201C".concat(unreadable.summary, "\u201D.") };
+return { kind: "ok", subjectFailure: { kind: "unreadable" }, subjectError: unreadable.summary === void 0 ? "Highbay couldn\u2019t read the saved request ".concat(current.id, ".") : "Highbay couldn\u2019t read the saved request \u201C".concat(unreadable.summary, "\u201D.") };
 let opened = current.proposal, hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
 request("read_submitted_brief", { change_id: current.id }, signal),
 hasProposal ? request("get_change", { change_id: current.id }, signal) : null
@@ -117998,6 +118009,10 @@ subjectError: null
 }
 if (resolved === void 0) {
 if (snapshot.ok) return { kind: "ok", subjectError: "The design changed while you were opening it." };
+if (snapshot.body !== void 0 && "fault" in snapshot.body && snapshot.body.fault) {
+let basedOn = requested === published.request_revision ? published.based_on : requested === card.request_revision ? card.based_on : void 0;
+return { kind: "ok", subjectError: snapshot.message, subjectFailure: { kind: "fault", basedOn } };
+}
 let subjectError = snapshot.message;
 switch (snapshot.body?.name) {
 case "not_found":
@@ -118010,8 +118025,7 @@ selected: { ...retain ?? { brief: briefRead.result }, card },
 subjectError: "This link points to a design version that Highbay could not find."
 };
 }
-let subjectBasis = requested === published.request_revision ? published.based_on : requested === card.request_revision ? card.based_on : void 0;
-return { kind: "ok", subjectError, subjectBasis };
+return { kind: "ok", subjectError };
 }
 let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
@@ -126083,11 +126097,11 @@ children: "Keep Architect\u2019s version"
 var import_react51 = __toESM(require_react());
 
 var import_react49 = __toESM(require_react());
-var import_jsx_runtime75 = __toESM(require_jsx_runtime()), earlierRequestKinds = ["notReady", "changed", "unreadable", "missing"], kindLabels = {
+var import_jsx_runtime75 = __toESM(require_jsx_runtime()), earlierRequestKinds = ["notReady", "changed", "unreadable", "missing"], earlierRequestKindLabels = {
 notReady: "Not ready yet",
 changed: "Revised since this design",
 unreadable: "Can\u2019t be read",
-missing: "Can\u2019t be found"
+missing: "Not listed in this workspace"
 }, shownWithoutExpanding = 2;
 function earlierRequestConsequence({ notReady, changed, unreadable, missing }) {
 if (changed.length > 0) return "The Architect needs to update this design before you can agree.";
@@ -126109,7 +126123,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "propo
 EarlierRequestGroups,
 {
 onNavigate,
-groups: earlierRequestKinds.map((kind) => ({ id: ids[kind], label: kindLabels[kind], requests: listed[kind] }))
+groups: earlierRequestKinds.map((kind) => ({ id: ids[kind], label: earlierRequestKindLabels[kind], requests: listed[kind] }))
 }
 ),
 onRequestUpdate === void 0 || waiting.changed.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "secondary", onClick: onRequestUpdate, children: "Request this update" })
@@ -126183,6 +126197,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "worksp
 }
 function ProposalReadFallback({
 error: error62,
+failure: failure2,
 answers,
 notice,
 receipt,
@@ -126194,19 +126209,34 @@ onRetry,
 openCurrent,
 onAsk
 }) {
-let headingID2 = (0, import_react51.useId)(), unreadableID = (0, import_react51.useId)(), unlistedID = (0, import_react51.useId)(), unavailable = earlierRequests === void 0 ? [] : [
-{ id: unreadableID, label: "Can\u2019t be read", requests: earlierRequests.unreadable },
+let headingID2 = (0, import_react51.useId)(), unreadableID = (0, import_react51.useId)(), unlistedID = (0, import_react51.useId)(), detailsID = (0, import_react51.useId)(), [detailsOpen, setDetailsOpen] = (0, import_react51.useState)(!1), unavailable = earlierRequests === void 0 ? [] : [
+{ id: unreadableID, label: earlierRequestKindLabels.unreadable, requests: earlierRequests.unreadable },
 {
 id: unlistedID,
-label: "Not listed in this workspace",
+label: earlierRequestKindLabels.missing,
 requests: earlierRequests.missing.map((request) => ({ ...request, address: null }))
 }
 ], question = earlierDesign?.decisions.find((item) => item.key === decisionKey), flow = question === void 0 ? void 0 : earlierDesign?.flows.find((item) => item.key === question.flow_key), single = answers.length === 1 ? answers[0] : void 0, draftHeading = notice === void 0 || single === void 0 ? void 0 : single.question ?? (single.decisionKey === decisionKey ? question?.prompt : void 0), noticeHeading = draftHeading ?? (answers.length === 0 ? question?.prompt ?? "Review the new proposal" : answers.length === 1 ? "Your unsent answer" : "Your unsent answers");
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(WorkspaceStage, { layout: flow === void 0 ? "solo" : "split", children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(StageLead, { children: [
-notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("h1", { id: draftHeading === void 0 ? void 0 : headingID2, children: noticeHeading }) : error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { children: "Opening request\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
+notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("h1", { id: draftHeading === void 0 ? void 0 : headingID2, children: noticeHeading }) : error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { children: "Opening request\u2026" }) : failure2?.kind === "unreadable" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("h1", { children: error62 }) : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("h1", { children: "Could not read the design for this request." }),
-/* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { role: "alert", children: error62 }),
+failure2?.kind !== "fault" ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { role: "alert", children: error62 }) : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "proposal-read-details", children: [
+/* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(
+Button,
+{
+variant: "ghost",
+"aria-controls": detailsID,
+"aria-expanded": detailsOpen,
+onClick: () => setDetailsOpen(!detailsOpen),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Icon, { name: "chevron" }),
+"Technical details"
+]
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime77.jsx)("pre", { id: detailsID, className: "adoption-output-pre", tabIndex: 0, hidden: !detailsOpen, children: error62 })
+] }),
 unavailable.every(({ requests }) => requests.length === 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "proposal-agreement-earlier", children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { className: "proposal-agreement-note", children: "Earlier requests this design builds on:" }),
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(EarlierRequestGroups, { groups: unavailable, onNavigate })
@@ -134982,7 +135012,7 @@ onCheckTargetAgain,
 selected,
 changeTitle,
 subjectError,
-subjectBasis,
+subjectFailure,
 proposalError,
 proposalPending,
 currentChangeID,
@@ -135715,6 +135745,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
 ProposalReadFallback,
 {
 error: subjectError,
+failure: subjectFailure,
 answers: receiptUpdate === void 0 ? unsentAnswers : [],
 notice: revisionNotice,
 receipt: address.kind !== "change" || receiptUpdate === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
@@ -135737,7 +135768,7 @@ receiptUpdate.update_id
 ),
 earlierDesign: selected?.earlierDesign,
 decisionKey: address.kind === "change" ? address.proposal?.decision : void 0,
-earlierRequests: subjectBasis === void 0 ? void 0 : earlierRequestStates(subjectBasis, workspace),
+earlierRequests: subjectFailure?.kind === "fault" && subjectFailure.basedOn ? earlierRequestStates(subjectFailure.basedOn, workspace) : void 0,
 onNavigate,
 onRetry: subjectError === null || disabled ? void 0 : onRefresh,
 openCurrent: address.kind === "change" && address.proposal !== void 0 ? currentDesignAction : void 0,
@@ -135913,7 +135944,7 @@ if (read.kind === "retry")
 return reconnecting = !0, readError = { message: read.message }, render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
-announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected), subjectError = read.subjectError === null ? null : { message: read.subjectError, basedOn: read.subjectBasis }, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
+announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected), subjectError = read.subjectError === null ? null : { message: read.subjectError, failure: read.subjectFailure }, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
 }
 }
 if (controller.signal.aborted) return !1;
@@ -136284,7 +136315,7 @@ onCheckTargetAgain: (targetID, before) => void checkTargetAgain(targetID, before
 selected,
 changeTitle: subject,
 subjectError: address.kind === "project-design" ? currentDesign.state.error : subjectError?.message ?? null,
-subjectBasis: address.kind === "project-design" ? void 0 : subjectError?.basedOn,
+subjectFailure: address.kind === "project-design" ? void 0 : subjectError?.failure,
 proposalError,
 proposalPending,
 currentChangeID: current,

@@ -42,7 +42,7 @@ import {
   sessionKey, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
-  type AddAgreements, type BuildOperation,
+  type AddAgreements, type BuildOperation, type SubjectReadFailure,
   type ProposalArrival, type SelectedChangeContent, type StoredProposalAnswer, type SubmittedAnswerDraft, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
@@ -118,7 +118,7 @@ function openWorkspace(
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
-  let subjectError: { message: string; basedOn?: readonly ChangeRevision[] } | null = null;
+  let subjectError: { message: string; failure?: SubjectReadFailure } | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
   let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
@@ -320,7 +320,7 @@ function openWorkspace(
         }
         announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) selected = read.selected;
-        subjectError = read.subjectError === null ? null : { message: read.subjectError, basedOn: read.subjectBasis };
+        subjectError = read.subjectError === null ? null : { message: read.subjectError, failure: read.subjectFailure };
         if (read.followAddress !== undefined) {
           address = read.followAddress;
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
@@ -867,7 +867,7 @@ function openWorkspace(
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
           subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError?.message ?? null}
-          subjectBasis={address.kind === "project-design" ? undefined : subjectError?.basedOn}
+          subjectFailure={address.kind === "project-design" ? undefined : subjectError?.failure}
           proposalError={proposalError}
           proposalPending={proposalPending}
           currentChangeID={current}

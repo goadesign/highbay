@@ -735,6 +735,15 @@ function verificationReadError(failure: Failure): string {
     : failure.message;
 }
 
+// SubjectReadFailure says, from the read's typed outcome, which subject errors
+// are not refusals written for the person. unreadable: the error names the
+// saved request Highbay cannot read. fault: the error is the server's own output
+// for an unexpected failure; basedOn is what the failed design builds on when
+// the Change Card records the requested revision.
+export type SubjectReadFailure =
+  | { kind: "unreadable" }
+  | { kind: "fault"; basedOn?: readonly ChangeRevision[] };
+
 // readSelectedChange loads the submitted brief, Change Card, and evaluated
 // StudioSnapshot for a change address while preserving active edits on older revisions.
 export async function readSelectedChange(
@@ -756,14 +765,12 @@ export async function readSelectedChange(
   | {
     kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
     followAddress?: WorkspaceAddress;
-    // subjectBasis is the based_on of the design that failed to read, when
-    // the Change Card read names that exact revision.
-    subjectBasis?: readonly ChangeRevision[];
+    subjectFailure?: SubjectReadFailure;
   }
 > {
   const unreadable = latest.unreadable.find((item) => item.change_id === current.id);
   if (unreadable !== undefined) {
-    return { kind: "ok", subjectError: unreadable.summary === undefined
+    return { kind: "ok", subjectFailure: { kind: "unreadable" }, subjectError: unreadable.summary === undefined
       ? `Highbay couldn’t read the saved request ${current.id}.`
       : `Highbay couldn’t read the saved request “${unreadable.summary}”.` };
   }
@@ -846,6 +853,13 @@ export async function readSelectedChange(
   }
   if (resolved === undefined) {
     if (snapshot.ok) return { kind: "ok", subjectError: "The design changed while you were opening it." };
+    if (snapshot.body !== undefined && "fault" in snapshot.body && snapshot.body.fault) {
+      // Only the Change Card's own record of the requested revision says what
+      // it builds on; an older revision has no such record here.
+      const basedOn = requested === published.request_revision ? published.based_on
+        : requested === card.request_revision ? card.based_on : undefined;
+      return { kind: "ok", subjectError: snapshot.message, subjectFailure: { kind: "fault", basedOn } };
+    }
     let subjectError = snapshot.message;
     switch (snapshot.body?.name) {
       case "not_found":
@@ -858,11 +872,7 @@ export async function readSelectedChange(
           subjectError: "This link points to a design version that Highbay could not find.",
         };
     }
-    // Only the Change Card's own record of the requested revision says what
-    // it builds on; an older revision has no such record here.
-    const subjectBasis = requested === published.request_revision ? published.based_on
-      : requested === card.request_revision ? card.based_on : undefined;
-    return { kind: "ok", subjectError, subjectBasis };
+    return { kind: "ok", subjectError };
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;

@@ -29,12 +29,13 @@ export interface EarlierRequestBlockersProps {
   onRequestUpdate?: () => void;
 }
 
-// kindLabels are the short labels that say what each kind of request needs.
-const kindLabels: Record<EarlierRequestKind, string> = {
+// earlierRequestKindLabels are the short labels that say what each kind of
+// request needs, wherever a view groups earlier requests by kind.
+export const earlierRequestKindLabels: Record<EarlierRequestKind, string> = {
   notReady: "Not ready yet",
   changed: "Revised since this design",
   unreadable: "Can’t be read",
-  missing: "Can’t be found",
+  missing: "Not listed in this workspace",
 };
 
 // ListedEarlierRequest is one request as a group lists it: address is null
@@ -80,7 +81,7 @@ export function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpda
   return <div className="proposal-agreement-earlier">
     <p id={ids.consequence} className="proposal-agreement-note">{consequence}</p>
     <EarlierRequestGroups onNavigate={onNavigate}
-      groups={earlierRequestKinds.map((kind) => ({ id: ids[kind], label: kindLabels[kind], requests: listed[kind] }))} />
+      groups={earlierRequestKinds.map((kind) => ({ id: ids[kind], label: earlierRequestKindLabels[kind], requests: listed[kind] }))} />
     {onRequestUpdate === undefined || waiting.changed.length === 0 ? null : (
       <Button variant="secondary" onClick={onRequestUpdate}>Request this update</Button>
     )}
