@@ -5017,6 +5017,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   ];
 
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
+    replyChoice: null,
     conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: channelMessages },
     team: {
       team: "proj",
@@ -5060,7 +5061,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.ok(channelHtml.includes('aria-label="Reply to @helper-ops"'));
   assert.ok(channelHtml.includes('data-initial="H"'));
   assert.ok(channelHtml.replace(/<[^>]+>/g, "").includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
-  assert.ok(channelHtml.includes("Replying to @helper-ops"), "Reply banner shows @handle for peer");
+  assert.match(channelHtml, /channel-reply-draft.*“Checking the queue status\.”/, "Reply context identifies the peer’s exact message");
   assert.ok(channelHtml.includes("Legacy cleanup"), "Retired legacy_cleanup worker keeps its server-attributed role");
 
   // Inbox DMs from peers or retired workers cannot be replied to directly and must never preselect Architect.
@@ -13771,6 +13772,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let sends = 0;
     let currentMessages = longMessages.slice(0, 2);
     const makeProps = (overrides = {}) => ({
+      replyChoice: null,
       conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: currentMessages },
       team: {
         team: "proj", channel: "#proj", chorus_status: "connected",
@@ -16260,6 +16262,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // no addressed-to-you cue: the post itself is the question thread.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
+    replyChoice: null,
     personQuestionMessageKeys: new Set(["#shop:1:1733800000000"]),
     conversation: {
       channel: "#shop",
@@ -17311,6 +17314,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
+        replyChoice: null,
         personQuestionMessageKeys: new Set(["#shop:1:1700000001000"]),
         personQuestionByRefKey: new Map([["#shop:1:1700000001000", { questionID: "q-1", askerName: "Architect" }]]),
         conversation: {

@@ -4,7 +4,7 @@
 
 import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
-  formatMessageSender, formatSenderName, roleAttentionKind, terminalActivityNotice, type RoleAttentionMap,
+  formatSenderName, roleAttentionKind, terminalActivityNotice, type RoleAttentionMap,
   type ServerRoleAttentionKind,
 } from "./roles";
 
@@ -136,16 +136,18 @@ export function teamMessageRefMatches(
   return message.target === ref.channel && message.seq === ref.seq && message.sent_at_ms === ref.sent_at_ms;
 }
 
-// channelReplyName describes the parent of the shared draft. A person
-// question names its asker even if Highbay posted its channel message.
-export function channelReplyName(
+// showsChannelMessage keeps service posts private to their normal surface
+// except for the posts that carry a person's question in Project channel.
+export function showsChannelMessage(message: TeamMessage, questionKeys: ReadonlySet<string> | undefined): boolean {
+  return message.sender_role !== "service" || questionKeys?.has(teamMessageRefKey(teamMessageToRef(message))) === true;
+}
+
+// channelReplyParent finds the loaded channel message addressed by a saved reply.
+export function channelReplyParent(
   messages: readonly TeamMessage[], channel: string | undefined, seq: number | undefined,
-  questions?: ReadonlyMap<string, { askerName: string }>,
-): string | undefined {
+): TeamMessage | undefined {
   if (seq === undefined) return undefined;
-  const reply = messages.find((message) => message.target === channel && message.seq === seq);
-  if (reply === undefined) return "an earlier message";
-  return questions?.get(teamMessageRefKey(teamMessageToRef(reply)))?.askerName ?? formatMessageSender(reply);
+  return messages.find((message) => message.target === channel && message.seq === seq);
 }
 
 // teamMessageToRef extracts the server-verified TeamMessageRef from a TeamMessage.

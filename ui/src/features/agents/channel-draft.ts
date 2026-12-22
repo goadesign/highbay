@@ -2,6 +2,7 @@
 // together when a shortcut opens the composer or a request is still sending.
 import { draftKey, saveStoredValue, storedValue } from "../../browser-storage";
 import { decodeRecipient, encodeRecipient, type ChannelRecipientTarget } from "../../domain/conversation";
+import type { TeamMessageRef } from "../../types";
 
 // ChannelDraft holds the fields restored from this workspace's browser storage.
 interface ChannelDraft {
@@ -13,6 +14,7 @@ interface ChannelDraft {
 // ChannelReply identifies the destination of a person's Reply action.
 export interface ChannelReply {
   name: string;
+  source: TeamMessageRef;
   recipient: ChannelRecipientTarget;
   replyTo: number | undefined;
 }
@@ -41,8 +43,8 @@ export function createChannelDraft(scope: string) {
     channelDraftNotice: null as ChannelDraftNotice | null,
   };
 
-  // prepareMessage returns whether the shortcut has a conflict to show in
-  // Project channel. A generic Quick message can reopen the same text.
+  // prepareMessage allows a shortcut to reuse or start a draft. A routing
+  // conflict leaves the existing draft and an explanation for Project channel.
   function prepareMessage(recipient: ChannelRecipientTarget | undefined, words: string | undefined) {
     if (state.channelReplyChoice?.kind === "move") state.channelReplyChoice = null;
     state.channelDraftNotice = null;

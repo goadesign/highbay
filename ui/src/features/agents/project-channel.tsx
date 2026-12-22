@@ -7,8 +7,8 @@ import {
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
-  channelMessageContent, channelReplyName, decodeRecipient, encodeRecipient, replyRecipientForMessage,
-  rewriteTeamMentions, teamMessageRefKey, teamMessageToRef,
+  channelMessageContent, channelReplyParent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
+  rewriteTeamMentions, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import {
@@ -17,7 +17,7 @@ import {
 import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 import type { ChannelDraftNotice, ChannelReplyChoice } from "./channel-draft";
-import { ChannelReplyDraft, DeliveryStatusLine, type DeliveryStartAction } from "./quick-message";
+import { ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, type DeliveryStartAction } from "./quick-message";
 
 interface MentionCandidate {
   key: string;
@@ -102,9 +102,7 @@ export function ProjectChannel({
   const roles = team?.roles ?? [];
   // Service posts stay out of the channel except person questions, whose
   // posts are the question thread the person reads and replies in.
-  const allMessages = conversation?.messages.filter((item) =>
-    item.sender_role !== "service" ||
-    personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === true) ?? [];
+  const allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [];
   const showAudience = conversation !== null && allMessages.length === 0 && readError === null;
   const [firstVisibleID, setFirstVisibleID] = useState(readingPosition.firstVisibleID);
   const [seenID, setSeenID] = useState(readingPosition.seenID);
@@ -133,7 +131,9 @@ export function ProjectChannel({
   const latest = allMessages.at(-1)?.id;
   const seenIndex = seenID === undefined ? -1 : allMessages.findIndex((item) => item.id === seenID);
   const unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1;
-  const replyName = channelReplyName(allMessages, conversation?.channel, replyTo, personQuestionByRefKey);
+  const parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo);
+  const nextMessage = replyChoice === null ? undefined
+    : allMessages.find((message) => teamMessageRefMatches(message, replyChoice.reply.source));
   const messagesByID = new Map(allMessages.map((item) => [item.id, item]));
   const roleBySender = new Map(roles.map((role) => [role.handle, role]));
   const builders = roles.filter((role) => role.role === "builder");
@@ -154,7 +154,7 @@ export function ProjectChannel({
     if (active && button !== null && replyChoice?.kind === "move" && onConsumeMoveDraftFocus(replyChoice)) {
       button.focus({ preventScroll: true });
     }
-  }, [active, replyChoice, onConsumeMoveDraftFocus]);
+  }, [active, replyChoice, nextMessage, onConsumeMoveDraftFocus]);
 
   useLayoutEffect(() => {
     if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;
@@ -456,8 +456,9 @@ export function ProjectChannel({
     if (index < start) setFirstVisibleID(target.id);
     setHighlightedID(target.id);
     const startedSendSeq = sendSeq.current;
+    const previousFocus = document.activeElement;
     window.requestAnimationFrame(() => {
-      if (sendSeq.current !== startedSendSeq) return;
+      if (sendSeq.current !== startedSendSeq || document.activeElement !== previousFocus) return;
       const el = document.getElementById("channel-message-" + target.id);
       const container = scroller.current;
       if (el !== null) {
@@ -639,26 +640,27 @@ export function ProjectChannel({
       )}
       <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); submitMessage(); }}>
         {draftNotice ? <p className="channel-draft-feedback" role="status">{draftNotices[draftNotice]}</p> : null}
-        {replyName === undefined ? null : (
-          <ChannelReplyDraft name={replyName} disabled={busy} onCancel={() => {
-            onCancelReply();
-            composer.current?.focus({ preventScroll: true });
-          }} />
+        {replyTo === undefined ? null : (
+          <ChannelReplyDraft message={parentMessage} onRead={showReplyTarget} serviceTitles={serviceTitles}
+            singleServiceKey={singleServiceKey} disabled={busy} onCancel={() => {
+              onCancelReply();
+              composer.current?.focus({ preventScroll: true });
+            }} />
         )}
         {replyChoice ? (
           <div className="channel-draft-feedback">
-            <p role="status">{replyChoice.kind === "next" ? "After this message is sent, start an empty reply to "
-              : "Move this draft to a reply to "}{replyChoice.reply.name}
-              {replyChoice.reply.replyTo === undefined ? " by direct message" : " in Project channel"}
-              {replyChoice.kind === "next" ? "." : "?"}
-              {replyChoice.kind === "move" && replyTo !== undefined
-                ? replyChoice.reply.replyTo === undefined ? " This removes the original reply link."
-                  : " This replaces the message your draft replies to."
-                : ""}
-            </p>
+            {nextMessage === undefined ? <p role="status">The selected message is no longer available.</p> : (
+              <p role="status">
+                {replyChoice.kind === "next" ? "Next reply to " : "Switch reply to "}
+                <ChannelReplyMessage message={nextMessage} onRead={showReplyTarget} serviceTitles={serviceTitles}
+                  singleServiceKey={singleServiceKey} />
+                {replyChoice.reply.replyTo === undefined ? ` by direct message to ${replyChoice.reply.name}` : " in Project channel"}
+                {replyChoice.kind === "next" ? "." : "?"}
+              </p>
+            )}
             <div className="workspace-actions">
-              {replyChoice.kind === "move" ? (
-                <Button ref={moveDraftButton} type="button" variant="secondary" onClick={onMoveDraft}>Move draft to this reply</Button>
+              {replyChoice.kind === "move" && nextMessage !== undefined ? (
+                <Button ref={moveDraftButton} type="button" variant="secondary" onClick={onMoveDraft}>Switch reply</Button>
               ) : null}
               <Button type="button" variant="ghost" onClick={() => {
                 onDismissReplyChoice();
@@ -771,7 +773,7 @@ export function ProjectChannel({
                   <Icon name="paperclip" /> Attach files
                 </Button>
                 <Button type="submit" variant="primary" disabled={!canSend}>
-                  {busy ? "Sending…" : "Send"}
+                  {busy ? "Sending…" : replyChoice?.kind === "move" ? "Send current draft" : "Send"}
                   <span className="channel-send-hint" aria-hidden="true">
                     <kbd>{isApple ? "⌘" : "Ctrl"}</kbd><kbd>↵</kbd>
                   </span>

@@ -218,6 +218,14 @@
   white-space: nowrap;
 }
 
+.channel-reply-message .ui-link-button {
+  display: inline;
+  min-block-size: 0;
+  padding: 0;
+  font-size: inherit;
+  text-align: start;
+}
+
 .channel-draft-feedback {
   display: grid;
   gap: var(--s2);

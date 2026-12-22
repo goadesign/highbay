@@ -991,14 +991,16 @@ expect(latest.querySelector(".channel-attachments").textContent.includes("policy
   !latest.textContent.includes("/fixture/files"), "the channel did not show cleaned attachment metadata");
 expect(latest.querySelector(".channel-message-head").textContent.includes("Skeptic"), "the review message did not identify the Skeptic");
 latest.querySelector('button[aria-label="Reply to Skeptic"]').click();
-await until(() => page.text(".workspace-channel-compose").includes("Replying to Skeptic"), "reply context did not identify the Skeptic");
+await until(() => page.text(".channel-reply-draft").includes("ready for review"), "reply context did not identify the review message");
 const picker = page.$(".workspace-channel input[type=file]");
 Object.defineProperty(picker, "files", { value: [new page.win.File(["limit"], "rule.txt", { type: "text/plain" })] });
 picker.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+const earlierReply = messages().at(-2).querySelector('button[aria-label^="Reply to "]');
+earlierReply.click();
 const send = await until(() => {
   const button = page.$(".workspace-channel button[type=submit]");
-  return button && !button.disabled && button;
-}, "the attachment alone did not enable Send");
+  return button && !button.disabled && button.textContent.includes("Send current draft") && button;
+}, "the attachment alone did not enable sending the current draft while a switch was offered");
 send.click();
 await until(() => !page.$(".workspace-channel .brief-files"), "sending the attachment did not clear it from the draft");
 page.close();

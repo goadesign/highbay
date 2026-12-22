@@ -68,15 +68,27 @@ const channelReply = await until(() => page.$('#channel-message-channel-7 button
 channelReply.click();
 page.type(initial, "Retry the receipt after an hour.");
 page = await reopen(page);
-const draft = await openChannel(page);
+let draft = await openChannel(page);
 expect(draft.value === "Retry the receipt after an hour.", "reopening lost the channel reply's words");
-await until(() => page.text(".channel-reply-draft").includes("Replying to Architect"),
+await until(() => page.text(".channel-reply-draft").includes("Replying to “Review the payment flow.”"),
   "reopening lost the channel reply's parent");
+page.$("#highbay-dock-close").click();
+page.win.document.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
+const quickParent = await until(() => {
+  const parent = page.$(".quick-message-popover .channel-reply-message button");
+  return parent?.textContent.trim() === "“Review the payment flow.”" && parent;
+}, "Quick Message did not show the same parent");
+quickParent.click();
+await until(() => page.win.document.activeElement?.id === "channel-message-channel-7", "Quick Message did not open the full parent in the channel");
+draft = composer(page);
+expect(draft.value === "Retry the receipt after an hour.", "reading the full parent replaced the draft");
 
 await chooseSkepticReply(page);
 const move = await until(() => page.$$('.channel-draft-feedback button').find(
-  button => button.textContent.trim() === "Move draft to this reply"), "the reply did not ask before moving the draft");
-expect(page.text(".channel-reply-draft").includes("Replying to Architect") && draft.value === "Retry the receipt after an hour.",
+  button => button.textContent.trim() === "Switch reply"), "the reply did not ask before moving the draft");
+expect(page.text(".channel-draft-feedback").includes("“How should failed receipts be retried?” by direct message to Skeptic"),
+  "the proposal did not identify the full direct message and destination");
+expect(page.text(".channel-reply-draft").includes("Replying to “Review the payment flow.”") && draft.value === "Retry the receipt after an hour.",
   "selecting another reply changed the original draft before confirmation");
 await until(() => page.win.document.activeElement === move, "the draft move choice did not get keyboard focus");
 move.click();
@@ -118,6 +130,8 @@ expect(composer(page).value === "Retry the receipt after an hour." && page.text(
   page.text(".workspace-channel .brief-files").includes(attachment) && page.sent("POST", "/team/messages").length === 0,
   "the new link sent or replaced the channel draft");
 const send = { key: "POST /team/messages" };
+await chooseSkepticReply(page);
+await until(() => sendButton()?.textContent.includes("Send current draft"), "the button did not name the draft the shortcut would send");
 await control(origin, "hold", send);
 composer(page).dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 await control(origin, "wait-held", send);
@@ -126,9 +140,9 @@ expect(request.body.to === "test_writer" && request.body.reply_to === undefined
   && request.body.text === "Retry the receipt after an hour.", "the restored draft sent with the wrong recipient or parent");
 expect(request.body.attachments[0]?.name === attachment, "the sent draft lost its attachment");
 await chooseSkepticReply(page);
-await until(() => page.text(".channel-draft-feedback").includes("start an empty reply to Skeptic"),
+await until(() => page.text(".channel-draft-feedback").includes("Next reply to “How should failed receipts be retried?” by direct message to Skeptic"),
   "the composer did not show the next reply");
-expect(composer(page).readOnly && page.text(recipient).trim() === "To: Tester",
+expect(composer(page).readOnly && sendButton().disabled && page.text(recipient).trim() === "To: Tester",
   "selecting the next reply changed the draft while the send was pending");
 await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");

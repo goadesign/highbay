@@ -4,14 +4,15 @@
 // status while the agent finishes its current task.
 import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
-  contextualQuickPrompts, decodeRecipient, encodeRecipient, teamMessageRefKey, teamMessageToRef,
+  channelMessageContent, contextualQuickPrompts, decodeRecipient, encodeRecipient, rewriteTeamMentions,
+  teamMessageRefKey, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import { matchesStart, type ModelAction, type ModelActionFailure } from "../../domain/launch-choices";
 import { canStartRoleSession, describeRoleError, formatSenderName } from "../../domain/roles";
-import type { TeamRoleState } from "../../types";
+import type { TeamMessage, TeamRoleState } from "../../types";
 import {
-  Button, Icon, LinkButton, Popover, RoleAvatar, Select, Textarea, type SelectOption,
+  Button, Icon, LinkButton, Popover, RoleAvatar, Select, Textarea, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
 
 // DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
@@ -190,7 +191,7 @@ export interface QuickMessagePopoverProps {
   working: ReadonlySet<string>;
   words: string;
   recipient: ChannelRecipientTarget;
-  reply?: { name: string; cancel: () => void };
+  reply?: ReplyMessageProps & { cancel: () => void };
   busy: boolean;
   disabled: boolean;
   error: string | null;
@@ -206,15 +207,46 @@ export interface QuickMessagePopoverProps {
   startRole?: DeliveryStartAction;
 }
 
+interface ReplyMessageProps {
+  message: TeamMessage | undefined;
+  onRead: (message: TeamMessage) => void;
+  serviceTitles?: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
+}
+
+// ChannelReplyMessage identifies the target with text the channel already
+// shows and opens the full message where the person can read it.
+export function ChannelReplyMessage({ message, onRead, serviceTitles, singleServiceKey }: ReplyMessageProps) {
+  if (message === undefined) return <span>an earlier message</span>;
+  const { prose, files } = channelMessageContent(message.text);
+  const text = rewriteTeamMentions(prose, message.mentions, serviceTitles, singleServiceKey);
+  const blocks = renderMessageMarkdown(text, { softBreak: "space", stripHtmlComments: true });
+  const summary = React.Children.toArray(blocks).map(readableText).join(" ").replace(/\s+/g, " ").trim();
+  const preview = summary || (files.length > 0 ? files[0].name : "Message");
+  const boundary = preview.lastIndexOf(" ", 64);
+  const excerpt = preview.length <= 64 ? preview : boundary > 0 ? preview.slice(0, boundary) + "…" : undefined;
+  return <span className="channel-reply-message">
+    <LinkButton variant="text" title="Read full message" onClick={() => onRead(message)}>
+      {excerpt === undefined ? "Read message" : `“${excerpt}”`}
+    </LinkButton>
+  </span>;
+}
+
+// readableText keeps the rendered text of links and emphasis out of their markup.
+function readableText(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(readableText).join("");
+  return React.isValidElement<{ children?: React.ReactNode }>(node) ? readableText(node.props.children) : "";
+}
+
 // ChannelReplyDraft shows the draft's parent wherever the person edits it.
-export function ChannelReplyDraft({ name, disabled, onCancel }: {
-  name: string;
+export function ChannelReplyDraft({ disabled, onCancel, ...parent }: ReplyMessageProps & {
   disabled: boolean;
   onCancel: () => void;
 }) {
   return (
     <div className="channel-reply-draft">
-      <span>Replying to {name}</span>
+      <span>Replying to <ChannelReplyMessage {...parent} /></span>
       <Button variant="ghost" onClick={onCancel} disabled={disabled}>Cancel reply</Button>
     </div>
   );
@@ -371,10 +403,11 @@ export function QuickMessagePopover({
         }}
       >
         {reply === undefined ? null : (
-          <ChannelReplyDraft name={reply.name} disabled={busy || disabled} onCancel={() => {
-            reply.cancel();
-            inputRef.current?.focus({ preventScroll: true });
-          }} />
+          <ChannelReplyDraft message={reply.message} onRead={reply.onRead} serviceTitles={serviceTitles}
+            singleServiceKey={singleServiceKey} disabled={busy || disabled} onCancel={() => {
+              reply.cancel();
+              inputRef.current?.focus({ preventScroll: true });
+            }} />
         )}
         <Textarea
           ref={inputRef}

@@ -16,6 +16,7 @@ const view = `
   import { createWorkspaceNavigation } from "./src/workspace-navigation";
   import { workspaceURL } from "./src/domain/journey";
   import { DetailPane } from "./src/ui/detail-pane";
+  import { draftKey } from "./src/browser-storage";
 
   const root = createRoot(document.getElementById("highbay-workspace-view"));
   const channel = "#project";
@@ -34,6 +35,7 @@ const view = `
   let address = { kind: "project" };
   let selected = null;
   const idle = () => {};
+  localStorage.setItem(draftKey("waiting-channel", "channel-reply"), "1");
   const agents = createAgentsController({ draftScope: "waiting-channel", render,
     request: async () => { throw new Error("Unexpected server request"); },
     refresh: async () => true, canAct: () => true, isSessionActive: () => true });
@@ -87,6 +89,10 @@ const view = `
       window.addEventListener("popstate", () => { navigation.onPopState(); resolve(); }, { once: true });
       window.history.go(direction);
     });
+  }
+  export function rollPastReplyTargets() {
+    agents.state.conversation = { ...conversation, messages: [] };
+    render();
   }
   export function render() {
     const { reviewOpen, onToggleReview } = review.forSelection(address, selected, false);
@@ -147,7 +153,9 @@ module.exports = async function testWaitingChannel() {
     },
   });
   win.eval(outputFiles[0].text + "\nwindow.waitingChannel = waitingChannel;");
-  const { act, agents, arrive, openDetails, prepareReviewHistory, traverseHistory, unmount } = win.waitingChannel;
+  const {
+    act, agents, arrive, openDetails, prepareReviewHistory, rollPastReplyTargets, traverseHistory, unmount,
+  } = win.waitingChannel;
   const find = (selector) => {
     const node = win.document.querySelector(selector);
     assert.ok(node, selector);
@@ -233,10 +241,13 @@ module.exports = async function testWaitingChannel() {
     assert.equal(composer.value, "Keep this draft");
 
     width = 1440;
-    const reply = () => find('.workspace-transcript button[aria-label="Reply to Architect"]');
+    const reply = () => find('.workspace-messages li:last-child button[aria-label="Reply to Architect"]');
     const moveDraft = () => find(".channel-draft-feedback .workspace-actions button");
     await act(() => { reply().focus(); reply().click(); });
     assert.ok(win.document.activeElement === moveDraft(), "an explicit reply focuses the new draft choice");
+    assert.match(find(".channel-reply-draft").textContent, /Replying to “First message”/);
+    assert.match(find(".channel-draft-feedback").textContent, /Switch reply to “Should the owner get a daily summary\?”/);
+    assert.match(find('.workspace-channel-compose button[type="submit"]').textContent, /Send current draft/);
     await act(() => { details.focus(); details.click(); });
     await act(() => find('[aria-label="Close Details"]').click());
     assert.ok(win.document.activeElement === details, "revealing a pending draft choice does not focus it again");
@@ -247,10 +258,15 @@ module.exports = async function testWaitingChannel() {
     assert.ok(!dock.isConnected, "the closed dock releases its mounted controls");
     await act(agents.openChannel);
     assert.ok(win.document.activeElement === details, "remounting the channel does not repeat the draft choice's focus");
-    assert.equal(moveDraft().textContent, "Move draft to this reply");
+    assert.equal(moveDraft().textContent, "Switch reply");
 
     await act(() => { reply().focus(); reply().click(); });
     assert.ok(win.document.activeElement === moveDraft(), "a new explicit reply can focus its choice again");
+    await act(rollPastReplyTargets);
+    assert.ok(win.document.querySelector(".channel-reply-message button") === null, "unavailable messages have no inspection link");
+    assert.match(find(".channel-reply-draft").textContent, /Replying to an earlier message/);
+    assert.match(find(".channel-draft-feedback").textContent, /The selected message is no longer available/);
+    assert.equal(moveDraft().textContent, "Keep current draft", "an unavailable target cannot be accepted");
     const keep = find(".channel-draft-feedback .workspace-actions button:last-child");
     await act(() => keep.click());
     assert.equal(find('textarea[aria-label="Message the agents"]').value, "Keep this draft");

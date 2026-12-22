@@ -5,7 +5,7 @@ import { questionActivitySubject } from "./domain/activity";
 import { encodeAttachments } from "./domain/attachments";
 import {
   messageDeliveryStatus, replyRecipientForMessage,
-  teamMessageRefKey, teamMessageRefMatches,
+  teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
@@ -542,6 +542,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     const recipient = replyRecipientForMessage(message, roles);
     if (recipient !== undefined && channel.selectReply({
       name,
+      source: teamMessageToRef(message),
       recipient,
       replyTo: message.target.startsWith("@") ? undefined : message.seq,
     })) state.focusComposerSeq++;
