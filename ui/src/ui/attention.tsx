@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import { describeActivitySubject, questionActivitySubject } from "../domain/activity";
 import {
-  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
+  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, type QuestionDismissal,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
@@ -47,8 +47,7 @@ export interface NeedsYouTrayProps {
   showChannelLink?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  dismissingQuestionIDs?: ReadonlySet<string>;
-  dismissQuestionError?: string | null;
+  questionDismissals?: ReadonlyMap<string, QuestionDismissal>;
   onNavigate: (address: WorkspaceAddress, proposal?: WorkspaceProposal) => void;
   onOpenAgent: (role: TeamRoleState) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
@@ -77,8 +76,7 @@ export function NeedsYouTray({
   showChannelLink = true,
   serviceTitles,
   singleServiceKey,
-  dismissingQuestionIDs,
-  dismissQuestionError = null,
+  questionDismissals,
   onNavigate,
   onOpenAgent,
   onFocusAgent,
@@ -179,9 +177,6 @@ export function NeedsYouTray({
             </button>
           </div>
           <div className="needs-you-tray-body">
-            {dismissQuestionError === null ? null : (
-              <p className="workspace-error needs-you-tray-error" role="alert">{dismissQuestionError}</p>
-            )}
             {reviewCount === 0 && unreadable.length === 0 ? (
               <div className="needs-you-tray-empty">
                 <strong>All caught up</strong>
@@ -227,7 +222,8 @@ export function NeedsYouTray({
                       ? undefined
                       : messages.find((item) => teamMessageRefMatches(item, ref));
                     const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
-                    const dismissing = dismissingQuestionIDs?.has(question.question_id) === true;
+                    const dismissal = questionDismissals?.get(question.question_id);
+                    const dismissing = dismissal?.state === "pending";
                     return (
                       <li key={itemKey} className="needs-you-tray-item" data-kind="person_question">
                         <div className="needs-you-tray-meta">
@@ -272,6 +268,9 @@ export function NeedsYouTray({
                             {dismissing ? "Dismissing…" : "Dismiss"}
                           </Button>
                         </div>
+                        {dismissal?.state === "failed" ? (
+                          <p className="workspace-error needs-you-tray-error" role="alert">{dismissal.message}</p>
+                        ) : null}
                       </li>
                     );
                   }
@@ -453,8 +452,7 @@ export interface ArrivalToastProps {
   message?: TeamMessage;
   extraCount: number;
   disabled?: boolean;
-  dismissing?: boolean;
-  dismissError?: string | null;
+  dismissal?: QuestionDismissal;
   autoHideMs?: number;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
@@ -473,8 +471,7 @@ export function ArrivalToast({
   message,
   extraCount,
   disabled = false,
-  dismissing = false,
-  dismissError = null,
+  dismissal,
   autoHideMs = ARRIVAL_TOAST_DURATION_MS,
   serviceTitles,
   singleServiceKey,
@@ -498,7 +495,7 @@ export function ArrivalToast({
     }
   }, [open]);
 
-  const paused = hovered || focused || dismissing || dismissError !== null;
+  const paused = hovered || focused || dismissal !== undefined;
   useEffect(() => {
     if (!open || requestKey === null || paused || autoHideMs <= 0) return;
     const timer = window.setTimeout(() => {
@@ -560,9 +557,7 @@ export function ArrivalToast({
       <p className="arrival-toast-body">
         {renderProseWithMentions(request.question, message?.mentions ?? [], serviceTitles, singleServiceKey)}
       </p>
-      {dismissError === null ? null : (
-        <p className="workspace-error arrival-toast-error" role="alert">{dismissError}</p>
-      )}
+      {dismissal?.state === "failed" ? <p className="workspace-error arrival-toast-error">{dismissal.message}</p> : null}
       <div className="arrival-toast-foot">
         <div className="arrival-toast-actions">
           <Button variant="primary" disabled={disabled} onClick={() => onReply(request)}>
@@ -570,11 +565,11 @@ export function ArrivalToast({
           </Button>
           <Button
             variant="ghost"
-            aria-label="Dismiss from Needs you"
-            disabled={disabled || dismissing}
+            aria-label="Remove from Needs you"
+            disabled={disabled || dismissal?.state === "pending"}
             onClick={() => onDismiss(request.question_id)}
           >
-            {dismissing ? "Dismissing…" : "Dismiss"}
+            {dismissal?.state === "pending" ? "Removing…" : "Remove from Needs you"}
           </Button>
         </div>
         {extraCount > 0 ? (

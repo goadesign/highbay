@@ -40,6 +40,10 @@ func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 // TestMessageText checks the text Chorus stores for each recipient and each
 // kind of page context.
 func TestMessageText(t *testing.T) {
+	answerInstructions := "get_change reports each exact answer in pending_answers." +
+		" Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
+		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
+		" which is refused until it implements every answer above."
 	guide := teamRole{Role: "guide", Handle: "guide-1"}
 	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
 	roles := []teamRole{guide, {Role: "builder", Handle: "builder-1"}}
@@ -70,25 +74,81 @@ func TestMessageText(t *testing.T) {
 				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q3": "Nobody", "q2": "Manager approves", "q1": "Total charged"}},
 			)},
 			answers: []controlplane.RequestedAnswer{
-				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Total charged"},
-				{Question: "Who approves above the limit?", Answer: "Manager approves", Implemented: true},
-				{QuestionID: "q3", Question: "Who is told?", Answer: "Nobody"},
+				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Total charged", Option: true},
+				{Question: "Who approves above the limit?", Answer: "Manager approves", Option: true, Implemented: true},
+				{QuestionID: "q3", Question: "Who is told?", Answer: "Nobody", Option: true},
 			},
-			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):\n" +
-				"- What does the limit count? → Total charged (question `q1`)\n- Who is told? → Nobody (question `q3`)\n" +
-				"Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
-				" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
-				" which is refused until it implements every answer above.\n\n" +
-				"The draft already implements these answers; keep accepting them:\n- Who approves above the limit? → Manager approves",
+			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`:\n\n> What does the limit count?  \n> → Total charged" +
+				"\n\nQuestion `q3`:\n\n> Who is told?  \n> → Nobody\n\n" + answerInstructions +
+				"\n\nThe draft already implements these answers; keep accepting them:\n\n> Who approves above the limit?  \n> → Manager approves",
+		},
+		{
+			// The Architect wrote the question and the option, so the
+			// broadcast in them is quoted as text.
+			name: "a chosen option",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "I chose this option.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": "Email @all waitlisted patrons."}},
+			)},
+			answers: []controlplane.RequestedAnswer{{
+				QuestionID: "q1", Question: "Should we notify @all members when a hold expires?", Answer: "Email @all waitlisted patrons.",
+				Option: true,
+			}},
+			want: "@guide-1 I chose this option.\n\n**Revise the draft to implement my answers** (change `holds`, request revision `rev-4`):" +
+				"\n\nQuestion `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\\.\n\n" +
+				answerInstructions,
+		},
+		{
+			// The person's words are the message text, so the post does not
+			// repeat them.
+			name: "an answer in the person's own words",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Count refunds too. ", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Count refunds too. "}},
+			)},
+			answers: []controlplane.RequestedAnswer{{QuestionID: "q1", Question: "What does the limit count?", Answer: "Count refunds too."}},
+			want: "@guide-1 Count refunds too. \n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`, answered by my message above:\n\n> What does the limit count?\n\n" + answerInstructions,
+		},
+		{
+			// Typed answers other than the message text are the person's
+			// words too: each is quoted under its question, and a mention in
+			// one notifies nobody.
+			name: "answers in the person's own words beside a different message",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Please revise", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Refund @all members", "q2": "Ask the manager first"}},
+			)},
+			answers: []controlplane.RequestedAnswer{
+				{QuestionID: "q1", Question: "Who gets the refund?", Answer: "Refund @all members"},
+				{QuestionID: "q2", Question: "Who approves?", Answer: "Ask the manager first"},
+			},
+			want: "@guide-1 Please revise\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`, answered in my own words:\n\n> Who gets the refund?  \n> → Refund &#64;all members" +
+				"\n\nQuestion `q2`, answered in my own words:\n\n> Who approves?  \n> → Ask the manager first\n\n" + answerInstructions,
+		},
+		{
+			// Only the answer equal to the message points to it; the other
+			// keeps its own words under its own question.
+			name: "an answer equal to the message beside another typed answer",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Count refunds too.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Count refunds too.", "q2": "Ask the manager first"}},
+			)},
+			answers: []controlplane.RequestedAnswer{
+				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Count refunds too."},
+				{QuestionID: "q2", Question: "Who approves?", Answer: "Ask the manager first"},
+			},
+			want: "@guide-1 Count refunds too.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`, answered by my message above:\n\n> What does the limit count?" +
+				"\n\nQuestion `q2`, answered in my own words:\n\n> Who approves?  \n> → Ask the manager first\n\n" + answerInstructions,
 		},
 		{
 			name: "answers taken back to what the draft implements",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Keep the plan.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
 				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Total charged"}},
 			)},
-			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Implemented: true}},
+			answers: []controlplane.RequestedAnswer{{Question: "What does the limit count?", Answer: "Total charged", Option: true, Implemented: true}},
 			want: "@guide-1 Keep the plan.\n\n**My answers are now what the draft already implements** (change `refunds`, request revision `rev-2`):" +
-				" no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused.\n- What does the limit count? → Total charged",
+				" no revision is needed for them, an earlier request to change them no longer applies, and a revision that stops accepting them is refused." +
+				"\n\n> What does the limit count?  \n> → Total charged",
 		},
 		{
 			name: "an architecture element of a change",
@@ -250,6 +310,63 @@ func TestDesignNoteMessage(t *testing.T) {
 	assert.Equal(t, "unprocessable", errorName(err))
 	assert.ErrorContains(t, err, "message and its design reference are too long")
 	assert.ErrorContains(t, err, "copy it before selecting a shorter passage")
+}
+
+// TestAnswersMessageLimit checks a post of answers against the pinned Chorus
+// decoder. The questions it quotes are the Architect's words, so the post may
+// fill a Chorus message, and a longer one is refused with a recovery that
+// does not ask the person to shorten words they did not write.
+func TestAnswersMessageLimit(t *testing.T) {
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	send := func(text string, answers ...controlplane.RequestedAnswer) (string, error) {
+		chosen := make(map[string]string, len(answers))
+		for _, answer := range answers {
+			chosen[answer.QuestionID] = answer.Answer
+		}
+		payload := genhighbay.SendTeamMessagePayload{To: "guide", Text: text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+			&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: chosen},
+		)}
+		got, _, err := messageText(&payload, guide, skeptic, []teamRole{guide}, "", false, answers, nil)
+		return got, err
+	}
+
+	// Quoting escapes each backtick, dot, dash, bracket and colon, so this
+	// 3,500-character question, which fit in an ordinary 4,000-character
+	// message before questions were quoted, now takes more.
+	question := strings.Repeat("Use `refund.limit` - e.g. 500.00 - or [store.max]: which one? ", 57)[:3500]
+	choice := controlplane.RequestedAnswer{QuestionID: "q1", Question: question, Answer: "Use refund.limit", Option: true}
+	got, err := send("I chose this option.", choice)
+	require.NoError(t, err)
+	assert.Greater(t, utf8.RuneCountInString(got), chorusTextLimit)
+
+	// A post that fills a Chorus message is accepted, and Chorus refuses
+	// one character more.
+	choice.Question += strings.Repeat("語", chorusPostLimit-utf8.RuneCountInString(got))
+	got, err = send("I chose this option.", choice)
+	require.NoError(t, err)
+	assert.Equal(t, chorusPostLimit, utf8.RuneCountInString(got))
+	post := &genchorusserver.PostMessageRequestBody{
+		Sender: new("you-1"), Kind: new("human"), To: new("#design"), Text: &got,
+	}
+	require.NoError(t, genchorusserver.ValidatePostMessageRequestBody(post))
+	over := got + "語"
+	post.Text = &over
+	require.Error(t, genchorusserver.ValidatePostMessageRequestBody(post))
+
+	// Highbay refuses that post before sending it, and names who can
+	// shorten the question.
+	choice.Question += "語"
+	_, err = send("I chose this option.", choice)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.ErrorContains(t, err, "This question is too long to quote with your answer in one Project channel message")
+	assert.ErrorContains(t, err, "Ask the Architect to shorten it, then send your answer again.")
+
+	// Several answers can also be sent one at a time.
+	second := controlplane.RequestedAnswer{QuestionID: "q2", Question: "Who approves?", Answer: "Ask the manager first"}
+	_, err = send("Please revise", choice, second)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.ErrorContains(t, err, "Send the answers one at a time, or ask the Architect to shorten the questions.")
 }
 
 // TestMessageTextResolvesRoleMentions follows a user's role names through the
@@ -539,6 +656,70 @@ func TestSendMessageBroadcastStartsRegisteredDesignRoles(t *testing.T) {
 				started = append(started, run.Labels[labelRole])
 			}
 			assert.Equal(t, want, started)
+		})
+	}
+}
+
+// TestSendMessageQuotesSavedAnswers posts answers in Project channel for the
+// Architect. A broadcast in the Architect's question or option notifies
+// nobody and starts no role, while a mention in the person's own words does.
+func TestSendMessageQuotesSavedAnswers(t *testing.T) {
+	question := "Should we notify @all members when a hold expires?"
+	for _, test := range []struct {
+		name, text, answer string
+		option             bool
+		// context is the quoted question, with the option the person chose.
+		context string
+		// started lists the design roles the send starts, in order.
+		started []string
+	}{
+		{
+			name: "a chosen option", text: "I chose this option.", answer: "Email @all waitlisted patrons", option: true,
+			context: "Question `q1`:\n\n> Should we notify &#64;all members when a hold expires?  \n> → Email &#64;all waitlisted patrons\n\n",
+			started: []string{"guide"},
+		},
+		{
+			name: "the person's own words", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
+			context: "Question `q1`, answered by my message above:\n\n> Should we notify &#64;all members when a hold expires?\n\n",
+			started: []string{"guide", "skeptic"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			record, _ := server.currentTeam()
+			guide, skeptic := teamName("guide", record.ID), teamName("skeptic", record.ID)
+			_, err := registerTestAgent(server, skeptic, "skeptic", server.state.SkepticDir())
+			require.NoError(t, err)
+
+			message, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+				To: "guide", Text: test.text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(&genhighbay.DraftAmbiguityAnswers{
+					ChangeID: "holds", RequestRevision: "rev-4", Answers: map[string]string{"q1": test.answer},
+				}),
+			}, []controlplane.RequestedAnswer{{QuestionID: "q1", Question: question, Answer: test.answer, Option: test.option}})
+			require.NoError(t, err)
+
+			posts := fakes.chorus.posted()
+			require.Len(t, posts, 1)
+			assert.Equal(t, "#"+record.Team, posts[0].To)
+			assert.Contains(t, posts[0].Text, test.context)
+			var mentions []string
+			for _, mention := range message.Mentions {
+				mentions = append(mentions, mention.Role)
+			}
+			var started []string
+			for _, run := range fakes.core.runs {
+				started = append(started, run.Labels[labelRole])
+			}
+			assert.Equal(t, test.started, started)
+			if test.option {
+				assert.True(t, strings.HasPrefix(posts[0].Text, "@"+guide+" I chose this option.\n\n**Revise the draft"))
+				assert.Equal(t, []string{"guide"}, mentions)
+				assert.Equal(t, genhighbay.NewMessageRecipientOne(genhighbay.MessageRecipientBranchOne(guide)), message.Recipient)
+				return
+			}
+			assert.True(t, strings.HasPrefix(posts[0].Text, "@"+guide+" Ask @"+skeptic+" first.\n\n"))
+			assert.Equal(t, 1, strings.Count(posts[0].Text, "first."), "the post repeats the person's words")
+			assert.ElementsMatch(t, []string{"guide", "skeptic"}, mentions)
 		})
 	}
 }

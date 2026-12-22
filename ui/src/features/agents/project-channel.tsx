@@ -3,14 +3,14 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
-  RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown, usePresence,
+  ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown, usePresence,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import { verificationReplyAddress, type VerdictAddress } from "../../domain/journey";
 import {
   channelMessageContent, channelReplyParent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
   rewriteTeamMentions, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
-  type ChannelRecipientTarget, type MessageDeliveryTracker,
+  type ChannelRecipientTarget, type MessageDeliveryTracker, type QuestionDismissal,
 } from "../../domain/conversation";
 import {
   ROLE_TITLES, formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
@@ -19,8 +19,8 @@ import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, Team
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 import type { ChannelDraftNotice, ChannelReplyChoice } from "./channel-draft";
 import {
-  ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, ProjectChannelAudience,
-  channelNotificationOptions, focusEditorFromSend, type DeliveryStartAction,
+  ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, channelNotificationOptions, focusEditorFromSend,
+  type DeliveryStartAction,
 } from "./quick-message";
 
 interface MentionCandidate {
@@ -46,7 +46,8 @@ interface ProjectChannelProps {
   waitingMessageKeys?: ReadonlySet<string>;
   personQuestionMessageKeys?: ReadonlySet<string>;
   personQuestionByRefKey?: ReadonlyMap<string, { questionID: string; askerName: string }>;
-  dismissingQuestionIDs?: ReadonlySet<string>;
+  questionDismissals?: ReadonlyMap<string, QuestionDismissal>;
+  announceDismissalFailures?: boolean;
   onDismissQuestion?: (questionID: string) => void;
   deliveryTracker?: MessageDeliveryTracker;
   offline?: boolean;
@@ -95,7 +96,7 @@ export function ProjectChannel({
   conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
   focusMessageID, focusMessageSeq = 0,
   waitingMessageKeys, personQuestionMessageKeys, personQuestionByRefKey,
-  dismissingQuestionIDs, onDismissQuestion,
+  questionDismissals, announceDismissalFailures = false, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
   message, readError, replyTo, draftNotice, replyChoice, onCancelReply, onReplyMessage, onConsumeMoveDraftFocus,
@@ -517,8 +518,8 @@ export function ProjectChannel({
               const entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID;
               const needsYouDismiss = onDismissQuestion !== undefined && entryQuestionID !== undefined &&
                 waitingMessageKeys?.has(entryRefKey) === true;
-              const dismissingEntry = entryQuestionID !== undefined &&
-                dismissingQuestionIDs?.has(entryQuestionID) === true;
+              const dismissal = needsYouDismiss ? questionDismissals?.get(entryQuestionID) : undefined;
+              const dismissingEntry = dismissal?.state === "pending";
               const parentPreview = parent === undefined
                 ? ""
                 : rewriteTeamMentions(
@@ -577,11 +578,11 @@ export function ProjectChannel({
                           {needsYouDismiss ? (
                             <Button
                               variant="ghost"
-                              aria-label="Dismiss from Needs you"
+                              aria-label="Remove from Needs you"
                               disabled={disabled || dismissingEntry}
                               onClick={() => entryQuestionID !== undefined && onDismissQuestion(entryQuestionID)}
                             >
-                              {dismissingEntry ? "Dismissing…" : "Dismiss"}
+                              {dismissingEntry ? "Removing…" : "Remove from Needs you"}
                             </Button>
                           ) : null}
                           {canChannelReply || directRecipient !== undefined ? (
@@ -622,6 +623,9 @@ export function ProjectChannel({
                           ))}
                         </ul>
                       )}
+                      {dismissal?.state === "failed" ? (
+                        <p className="workspace-error" role={announceDismissalFailures ? "alert" : undefined}>{dismissal.message}</p>
+                      ) : null}
                     </div>
                   </div>
                 </li>

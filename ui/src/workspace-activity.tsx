@@ -16,14 +16,13 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, renderMessageMarkdown,
-  Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink,
+  ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, ProjectChannelAudience,
+  renderMessageMarkdown, Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
 import { personReplyKey, unavailablePersonReplies, type AgentMessageDraft } from "./features/agents/message-draft";
-import { ProjectChannelAudience } from "./features/agents/quick-message";
 import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
@@ -871,7 +870,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
 
   return (
     <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <ProjectChannelAudience id={audienceID} notify={name} />
+      <ProjectChannelAudience id={audienceID} notify={`${name} and anyone you @mention`} />
       {!showParentLink || parent === undefined ? null : (
         <LinkButton variant="text" onClick={() => agents.focusChannelMessage(teamMessageRefID(parent))}>
           Earlier message you’re replying to

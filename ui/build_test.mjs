@@ -5934,7 +5934,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     original: React.createElement("p", null, "Request"),
     disabled: false,
     error: null,
-    draft: { choice: "option:Yes", words: "" },
+    draft: { choice: "custom", words: "Yes" },
     activeNote: null,
     sendingNote: false,
     onDraft: () => {},
@@ -6384,7 +6384,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    questionDraft: { choice: "option:Yes", words: "" },
+    questionDraft: { choice: "custom", words: "Yes" },
     unsentAnswer: "",
     onDraftAnswer: noop,
     historyButton: null,
@@ -8594,6 +8594,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";
     export { DesignStudioHeader } from "./src/ui/design-studio-header.tsx";
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
+    export { RowRequest } from "./src/ui/design-review.tsx";
     export { DecisionImpactRail, DecisionStepper } from "./src/features/proposal/decision-stepper.tsx";
     export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
     export { proposalDecisionStorageKey } from "./src/workspace-route.ts";
@@ -8648,7 +8649,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   });
   const {
     buildDecisionDiagramPreview, findContainingViewKey, DesignStudioHeader, DesignDiagram,
-    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup,
+    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup, RowRequest,
   } = module.exports;
   const deltasMod = { buildDecisionDiagramPreview, findContainingViewKey };
   const uiMod = { DesignStudioHeader, DesignDiagram };
@@ -8848,6 +8849,44 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(stepperHtml.includes('class="ui-question-pick"') && !stepperHtml.includes('role="radio"'));
   assert.ok(stepperHtml.includes("See what changes") && stepperHtml.includes("Route tasks to their owner."));
   assert.ok(!stepperHtml.includes("Send answers") && stepperHtml.includes(">Send<"));
+  assert.ok(!stepperHtml.includes("ui-channel-audience"), "a Story Decision answer is saved on the proposal, not posted");
+  const cardQuestion = {
+    key: "q-hold", text: "Should we notify @all members when a hold expires?", fromFlow: false,
+    ambiguity: { id: "q-hold", question: "Should we notify @all members when a hold expires?", options: ["Email @all waitlisted patrons", "Send nothing"] },
+  };
+  const channelHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
+    snapshot: snap, questions: [cardQuestion], activeKey: cardQuestion.key, draft: { choice: "", words: "" }, disabled: false,
+    onPreview: () => {}, onDraft: () => {}, onAnswer: () => {},
+  }));
+  const questionAudience = "Everyone in Project channel can read your answer. Choosing an option posts it immediately. " +
+    "It notifies the Architect and anyone you @mention in your own words.";
+  assert.ok(channelHtml.includes(questionAudience),
+    "a Change Card question says its answer is posted to Project channel before the person answers");
+  // Choosing an option posts at once, so the notice comes before the first
+  // option, and every control that posts is described by it.
+  assert.ok(channelHtml.indexOf("ui-channel-audience") >= 0 &&
+    channelHtml.indexOf("ui-channel-audience") < channelHtml.indexOf('class="ui-question-pick"'),
+  "the Project channel notice comes after the options, so a person can post before reading it");
+  const describesWithAudience = (html, tag) => {
+    const ids = /aria-describedby="([^"]+)"/.exec(tag)?.[1].split(" ") ?? [];
+    return ids.some((id) => html.includes(`<p id="${id}" class="ui-channel-audience">`));
+  };
+  const postingControls = [
+    ...(channelHtml.match(/<button class="ui-question-pick"[^>]*>/g) ?? []),
+    ...(channelHtml.match(/<textarea[^>]*>/g) ?? []),
+    ...(channelHtml.match(/<button[^>]*type="submit"[^>]*>/g) ?? []),
+  ];
+  assert.equal(postingControls.length, 4, "expected two options, the answer field and Send");
+  for (const tag of postingControls) {
+    assert.ok(describesWithAudience(channelHtml, tag), `a control that posts is not described by its audience: ${tag}`);
+  }
+  assert.ok(!stepperHtml.includes("-audience"), "a saved Story Decision answer describes no Project channel audience");
+  const askHtml = renderToStaticMarkup(React.createElement(RowRequest, {
+    words: "", intent: "ask", saving: false, disabled: false, error: null, onWords() {}, onCancel() {}, onSend() {},
+  }));
+  assert.ok(askHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message.") &&
+    describesWithAudience(askHtml, askHtml.match(/<textarea[^>]*>/)?.[0] ?? ""),
+  "the question field is not described by who reads and is notified by the question");
   const [firstQuestion] = items;
   const changedQuestion = {
     ...firstQuestion,
@@ -14232,8 +14271,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
     onOpenTray: () => {},
   }));
   assert.ok(toastHtml.includes("Should reservations expire at closing time or after 24 hours?"));
-  assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Dismiss<"),
-    "ArrivalToast exposes explicit Reply and silent Dismiss actions");
+  assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Remove from Needs you<"),
+    "ArrivalToast exposes Reply and silent removal from Needs you");
   assert.equal(toastHtml.includes("Got it"), false,
     "ArrivalToast never uses ambiguous Got it wording");
   assert.ok(toastHtml.includes("+2 more in Needs you"),
@@ -17729,7 +17768,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.deepEqual({ ...journeyMod.addressFromURL("?view=needs-you") }, { kind: "project" });
     assert.equal("urlRequestsNeedsYou" in journeyMod, false);
 
-    // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh & concurrent Set tracking),
+    // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh and parallel dismissal tracking),
     //    latest message from a batch in channel order, older rolled-out departed Builder Reply/refresh, and Cmd+J opener restore.
     const calls = [];
     let refreshCount = 0;
@@ -17874,21 +17913,21 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).words, "Answer for the departed Builder.");
     assert.equal(ctrl.state.channelDraft.words, "Keep this channel draft.");
 
-    // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously in dismissingQuestionIDs.
+    // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously by question ID.
     holdDismiss = true;
     dismissStatus = 204;
     const pA = ctrl.dismissQuestion("q-1");
     const pB = ctrl.dismissQuestion("q-2");
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-1"), true);
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-2"), true);
+    assert.equal(ctrl.state.questionDismissals.has("q-1"), true);
+    assert.equal(ctrl.state.questionDismissals.has("q-2"), true);
     pendingDismissResolvers.shift()?.();
     await pA;
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-1"), false);
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-2"), true,
+    assert.equal(ctrl.state.questionDismissals.has("q-1"), false);
+    assert.equal(ctrl.state.questionDismissals.has("q-2"), true,
       "resolving first dismiss keeps second concurrent dismiss tracked until it finishes");
     pendingDismissResolvers.shift()?.();
     await pB;
-    assert.equal(ctrl.state.dismissingQuestionIDs.size, 0);
+    assert.equal(ctrl.state.questionDismissals.size, 0);
     holdDismiss = false;
 
     // Silent 409 conflict on dismiss refreshes cleanly without posting to Chorus.
@@ -18001,18 +18040,18 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(hiddenCount, 0, "pointer leave must not cancel keyboard-focus pause on ArrivalToast");
 
     // In-flight dismissing or dismissError pauses the 7 s timer even after focus leaves.
-    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: true });
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissal: { state: "pending" } });
     ReactDOM.flushSync(() => {
       replyBtnInToast.dispatchEvent(new dom.window.Event("focusout", { bubbles: true }));
     });
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(hiddenCount, 0, "in-flight dismissing pauses ArrivalToast auto-tuck");
-    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: false, dismissError: "Team unavailable" });
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissal: { state: "failed", message: "Team unavailable" } });
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(hiddenCount, 0, "dismissError keeps ArrivalToast visible until user reacts");
 
     // Clearing dismissError resumes timer and fires onHide cleanly.
-    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: false, dismissError: null });
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissal: undefined });
     await new Promise((r) => setTimeout(r, 90));
     assert.equal(hiddenCount, 1, "ArrivalToast auto-tucks cleanly once hover, focus, dismissing, and errors clear");
 
@@ -18206,7 +18245,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.deepEqual(replyParents, [1]);
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
-    const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
+    const inlineDismiss = host.querySelector('button[aria-label="Remove from Needs you"]');
     assert.ok(inlineDismiss !== null, "ProjectChannel renders quiet inline Dismiss on an open person question post");
     await React.act(async () => inlineDismiss.click());
     assert.deepEqual(dismissedIDs, ["q-1"]);
@@ -18524,6 +18563,37 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
   assert.ok(replyHtml.indexOf("Second failed check") < replyHtml.indexOf("Open saved reply"),
     "recovery belongs to the exact run and saved check index, including earlier passed checks");
+});
+
+// Answers posted to Project channel keep the Architect's question and option
+// labels out of the person's words, where the server would treat their
+// mentions as the person's, and keep the exact answer the server records.
+test("answers posted for the Architect quote its words and keep only typed words live", () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const { reviseAnswersMessage } = bundleForTest("src/workspace-route.ts");
+  const { unsentAnswerMessage } = bundleForTest("src/features/proposal/proposal-answer-drafts.ts");
+  const option = "Email @all waitlisted patrons";
+  assert.deepEqual(plain(reviseAnswersMessage("holds", "rev-4", "q1", { type: "selected_option", value: option })), {
+    to: "guide", text: "I chose this option.",
+    context: { type: "revise_answers", value: { change_id: "holds", request_revision: "rev-4", answers: { q1: option } } },
+  });
+  assert.equal(reviseAnswersMessage("holds", "rev-4", "q1", { type: "custom_answer", value: "Ask @Skeptic first." }).text,
+    "Ask @Skeptic first.", "the person's own answer keeps its mentions");
+
+  const question = "Should we notify @all members when a hold expires?";
+  const draft = {
+    key: "draft", revision: "rev-3", decisionKey: "hold_notice", question,
+    choice: "custom", words: "Yes, 48 hours, then release to the waitlist.",
+  };
+  const reference = "Earlier proposal question: /views?change=holds&revision=rev-3&version=saved&decision=hold_notice";
+  assert.deepEqual(plain(unsentAnswerMessage("holds", draft)), {
+    to: "guide", text: draft.words,
+    context: { type: "design_note", value: { reference, quotation: question } },
+    attachments: [],
+  });
+  const unquoted = plain(unsentAnswerMessage("holds", { ...draft, question: undefined }));
+  assert.deepEqual([unquoted.text, unquoted.context.value], [draft.words, { reference, quotation: "" }],
+    "a draft saved without its question still names its saved proposal and question");
 });
 
 // B93: the Current design landing carries no tab, resolves to the first tab

@@ -18,7 +18,7 @@ import type {
 import type { Outcome } from "../../transport";
 import {
   proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, saveProposalAnswer,
-  type DesignNoteDraft, type StoredProposalAnswer, type SubmittedAnswerDraft,
+  type DesignNoteDraft, type ProposalAnswerDraft, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, proposalQuestions, type ProposalQuestionItem,
@@ -68,7 +68,7 @@ interface ProposalViewProps {
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onDraft: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
-  onSendUnsentAnswer: (question: string | undefined, words: string) => Promise<boolean>;
+  onSendUnsentAnswer: (draft: ProposalAnswerDraft) => Promise<boolean>;
   openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;

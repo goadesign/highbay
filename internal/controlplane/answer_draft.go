@@ -28,6 +28,9 @@ type (
 		// Answer is the user's answer: one of the question's options, or the
 		// user's own text.
 		Answer string
+		// Option reports that Answer is one of the question's options, which
+		// the Architect wrote; otherwise Answer is the user's own text.
+		Option bool
 		// Implemented reports that the revision already accepts Answer, so
 		// the guide has nothing to change for it.
 		Implemented bool
@@ -524,7 +527,8 @@ func (c *ControlPlane) requestedAnswers(
 		answer := normalizedAnswer(q, sent)
 		answers[q.ID] = answer
 		requested = append(requested, RequestedAnswer{
-			QuestionID: q.ID, Question: q.Question, Answer: answer, Implemented: acceptsAnswer(q, answer),
+			QuestionID: q.ID, Question: q.Question, Answer: answer, Option: slices.Contains(q.Options, answer),
+			Implemented: acceptsAnswer(q, answer),
 		})
 	}
 	return requested, answers, nil

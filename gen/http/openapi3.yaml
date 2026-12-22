@@ -27772,7 +27772,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The message lacks text or an attachment, a design note lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design note or verification reply), an authoring or design note context targets someone other than the Architect, a verification reply supplies a second recipient or subject, or a revise_answers context answers no question or a question the revision does not ask.'
+                    description: 'unprocessable: The message lacks text or an attachment, a design note lacks the person''s words, the selected guide client cannot launch, a worker recipient or mention does not identify one worker, the composed message exceeds its limit (4,000 characters, or Chorus''s 16,000 characters for a design note, answers to saved questions or a verification reply), an authoring or design note context targets someone other than the Architect, a verification reply supplies a second recipient or subject, or a revise_answers context answers no question or a question the revision does not ask.'
                     content:
                         application/vnd.goa.error:
                             schema:

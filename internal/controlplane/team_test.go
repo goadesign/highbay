@@ -177,7 +177,7 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	pending := maps.Clone(f.pendingActivities)
 	work := maps.Clone(f.observedWork)
 	restarting := maps.Clone(f.restartingWorkers)
-	questions := f.personQuestions
+	questions := slices.Clone(f.personQuestions)
 	f.mu.Unlock()
 	return WorkspaceTeam{
 		Snapshot:          snapshot,
