@@ -870,7 +870,6 @@ function openWorkspace(
           subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError}
           proposalError={proposalError}
           proposalPending={proposalPending}
-          currentChangeID={current}
           questionDraft={questionDraft}
           unsentAnswers={unsentAnswers}
           onDraftAnswer={(nextDraft, question, earlier) => {

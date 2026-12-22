@@ -18,7 +18,7 @@ import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import { ArrivalToast, Button, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select, TerminalPane, Textarea, TextInput, finishLiveLayout, useAgentsWaiting } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
-import { channelReplyName, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
+import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
 import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
@@ -255,9 +255,9 @@ export function WorkspaceOverlays({
           askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey),
         }] as const]
       : []));
-  const quickReply = agentsState.quickMessageOpen
-    ? channelReplyName(agents.mergedMessages(team), team.channel, agentsState.channelDraft.replyTo, personQuestionByRefKey)
-    : undefined;
+  const quickReplyTo = agentsState.quickMessageOpen ? agentsState.channelDraft.replyTo : undefined;
+  const quickParent = quickReplyTo === undefined || agentsState.conversation?.team !== team.team ? undefined
+    : channelReplyParent(agentsState.conversation.messages, team.channel, quickReplyTo);
   const arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null
     ? workspace.waiting.find(({ request }) =>
         request.type === "person_question" &&
@@ -565,7 +565,12 @@ export function WorkspaceOverlays({
         working={working}
         words={agentsState.channelDraft.words}
         recipient={agentsState.channelDraft.recipient}
-        reply={quickReply === undefined ? undefined : { name: quickReply, cancel: () => agents.setChannelReply(undefined) }}
+        reply={quickReplyTo === undefined ? undefined : {
+          message: quickParent !== undefined && showsChannelMessage(quickParent, agentsState.personQuestionMessageKeys)
+            ? quickParent : undefined,
+          onRead: (message) => agents.focusChannelMessage(message.id),
+          cancel: agents.cancelChannelReply,
+        }}
         busy={agentsState.sendingMessage}
         disabled={disabled}
         error={agentsState.channelError}
@@ -625,8 +630,13 @@ export function WorkspaceOverlays({
             readError={agentsState.channelReadError}
             onRefresh={agents.forceChannelRefresh}
             replyTo={agentsState.channelDraft.replyTo}
-            onReply={agents.setChannelReply}
-            onReplyMessage={(entry) => agents.replyToMessage(entry, team.roles)}
+            draftNotice={agentsState.channelDraftNotice}
+            replyChoice={agentsState.channelReplyChoice}
+            onCancelReply={agents.cancelChannelReply}
+            onReplyMessage={(entry, name) => agents.replyToMessage(entry, team.roles, name)}
+            onConsumeMoveDraftFocus={agents.consumeMoveDraftFocus}
+            onMoveDraft={agents.moveChannelDraftToReply}
+            onDismissReplyChoice={agents.dismissChannelReplyChoice}
             recipient={agentsState.channelDraft.recipient}
             onRecipient={agents.setChannelRecipient}
             onFiles={agents.setChannelFiles}

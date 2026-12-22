@@ -1992,7 +1992,6 @@ test("Discover views derive manual actions strictly from server brief.action and
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-scoped",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -4415,7 +4414,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: null,
     questionDraft: {},
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -4564,7 +4562,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: null,
     questionDraft: {},
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -5017,6 +5014,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   ];
 
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
+    replyChoice: null,
     conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: channelMessages },
     team: {
       team: "proj",
@@ -5040,7 +5038,8 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
     message: null,
     readError: null,
     replyTo: 2,
-    onReply: () => {},
+    onCancelReply: () => {},
+    onReplyMessage: () => {},
     onRecipient: () => {},
     onRefresh: () => {},
     onTerminal: () => {},
@@ -5059,7 +5058,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.ok(channelHtml.includes('aria-label="Reply to @helper-ops"'));
   assert.ok(channelHtml.includes('data-initial="H"'));
   assert.ok(channelHtml.replace(/<[^>]+>/g, "").includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
-  assert.ok(channelHtml.includes("Replying to @helper-ops"), "Reply banner shows @handle for peer");
+  assert.match(channelHtml, /channel-reply-draft.*“Checking the queue status\.”/, "Reply context identifies the peer’s exact message");
   assert.ok(channelHtml.includes("Legacy cleanup"), "Retired legacy_cleanup worker keeps its server-attributed role");
 
   // Inbox DMs from peers or retired workers cannot be replied to directly and must never preselect Architect.
@@ -6165,7 +6164,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-1",
     questionDraft: { choice: "option:Yes", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -7176,7 +7174,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-1",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -7313,6 +7310,143 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   });
 });
 
+test("Project channel shortcuts preserve the draft until the person chooses where it goes", async (t) => {
+  const parent = {
+    id: "#demo:1", target: "#demo", seq: 1, sender: "architect", sender_role: "guide",
+    text: "What should change?", mentions: [], sent_at_ms: 1000,
+  };
+  const direct = {
+    id: "@you:2", target: "@you", seq: 2, sender: "skeptic", sender_role: "skeptic",
+    text: "Can you confirm the limit?", mentions: [], sent_at_ms: 2000,
+  };
+  const posted = { ...parent, id: "#demo:3", seq: 3, sender: "you", sender_role: "you", reply_to: 1 };
+  function fixture(request = () => assert.fail("A composer shortcut must never send a message")) {
+    const storage = new Map();
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
+    const host = {
+      draftScope: "demo", request, refresh: async () => true, render: () => {},
+      canAct: () => true, isSessionActive: () => true,
+    };
+    return { open: () => createAgentsController(host), storage };
+  }
+
+  await t.test("help prepares a fresh Architect draft and requests composer focus", () => {
+    const { open } = fixture();
+    const controller = open();
+    const focusBefore = controller.state.focusComposerSeq;
+    controller.askArchitect("Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.channelDraft.recipient.to, "guide");
+    assert.equal(controller.state.channelDraft.words, "Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.focusComposerSeq, focusBefore + 1);
+  });
+
+  await t.test("help and quick message preserve the words, routing, and attachment", () => {
+    const { open, storage } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.setChannelWords("Keep this answer with its question.");
+    const file = new File(["amount"], "limits.txt");
+    controller.setChannelFiles([file]);
+    const saved = [...storage];
+
+    controller.askArchitect("Explain a different request.");
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraft.words, "Keep this answer with its question.");
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    assert.equal(controller.state.channelFiles[0], file);
+    assert.deepEqual([...storage], saved);
+  });
+
+  await t.test("a file-only quick message opens where the attachment is visible", () => {
+    const { open } = fixture();
+    const controller = open();
+    controller.setChannelRecipient({ to: "guide" });
+    controller.setChannelFiles([new File(["amount"], "limits.txt")]);
+    controller.openQuickMessage({ to: "guide" });
+    assert.equal(controller.state.quickMessageOpen, false);
+    assert.equal(controller.state.open, true);
+    assert.equal(controller.state.tab, "channel");
+  });
+
+  await t.test("a different reply only takes over the draft after confirmation", () => {
+    const { open } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.setChannelWords("Keep this answer.");
+    const file = new File(["amount"], "limits.txt");
+    controller.setChannelFiles([file]);
+
+    controller.replyToMessage(direct, []);
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    controller.moveChannelDraftToReply();
+    assert.equal(controller.state.channelDraft.words, "Keep this answer.");
+    assert.equal(controller.state.channelDraft.replyTo, undefined);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+    assert.equal(controller.state.channelFiles[0], file);
+
+    controller.replyToMessage(parent, []);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+    controller.dismissChannelReplyChoice();
+    assert.equal(controller.state.channelReplyChoice, null);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+  });
+
+  for (const accepted of [true, false]) {
+    await t.test(accepted ? "a confirmed send opens the next reply empty" : "a failed send keeps the original reply", async () => {
+      const response = Promise.withResolvers();
+      const requestStarted = Promise.withResolvers();
+      const sent = [];
+      const { open, storage } = fixture((op, payload) => {
+        assert.equal(op, "send_team_message");
+        sent.push(payload);
+        requestStarted.resolve();
+        return response.promise;
+      });
+      const controller = open();
+      controller.replyToMessage(parent, []);
+      controller.setChannelWords("Keep this answer.");
+      const sending = controller.sendChannelMessage();
+      await requestStarted.promise;
+      controller.replyToMessage(direct, []);
+      const whileSending = controller.state.channelDraft;
+      const sibling = open();
+      sibling.setChannelWords("Keep the other tab's edit.");
+      const saved = [...storage];
+      response.resolve(accepted ? { ok: true, result: posted } : { ok: false, message: "Could not post the reply." });
+      await sending;
+
+      assert.equal(whileSending.replyTo, 1);
+      assert.equal(whileSending.recipient.to, "team");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].reply_to, 1);
+      assert.equal(sent[0].to, "team");
+      assert.equal(sent[0].text, "Keep this answer.");
+      assert.equal(controller.state.channelDraft.words, accepted ? "" : "Keep this answer.");
+      assert.equal(controller.state.channelDraft.replyTo, accepted ? undefined : 1);
+      assert.equal(controller.state.channelDraft.recipient.to, accepted ? "skeptic" : "team");
+      assert.equal(controller.state.channelError, accepted ? null : "Could not post the reply.");
+      assert.deepEqual([...storage], saved, "send settlement preserves the other tab's saved draft");
+    });
+  }
+
+  await t.test("a shortcut in one tab cannot write over another tab's saved draft", () => {
+    const { open, storage } = fixture();
+    const otherTab = open();
+    const controller = open();
+    otherTab.replyToMessage(parent, []);
+    otherTab.setChannelWords("The other tab owns these words.");
+    const saved = [...storage];
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.deepEqual([...storage], saved);
+    assert.equal(controller.state.channelDraft.words, "");
+    assert.equal(open().state.channelDraft.replyTo, 1);
+    assert.equal(open().state.channelDraft.words, "The other tab owns these words.");
+  });
+});
+
 test("a posted person reply clears the send draft when saving the answer fails", async () => {
   const storage = new Map();
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
@@ -7347,7 +7481,7 @@ test("a posted person reply clears the send draft when saving the answer fails",
     refresh: async () => true, render: () => {}, canAct: () => true, isSessionActive: () => true,
   };
   const controller = createAgentsController(host);
-  controller.setChannelReply(parent.seq);
+  controller.replyToMessage(parent, [role]);
   controller.setChannelWords(posted.text);
   await controller.sendChannelMessage();
   assert.equal(controller.state.channelDraft.words, "");
@@ -8940,7 +9074,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-orders",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -13633,6 +13766,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let sends = 0;
     let currentMessages = longMessages.slice(0, 2);
     const makeProps = (overrides = {}) => ({
+      replyChoice: null,
       conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: currentMessages },
       team: {
         team: "proj", channel: "#proj", chorus_status: "connected",
@@ -13651,7 +13785,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       readError: null,
       replyTo: undefined,
       personQuestionMessageKeys: new Set([`#proj:5:${now + 5000}`]),
-      onReply: () => {},
+      onCancelReply: () => {},
+      onReplyMessage: () => {},
       onRecipient: () => {},
       onRefresh: () => {},
       onTerminal: () => {},
@@ -16121,6 +16256,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // no addressed-to-you cue: the post itself is the question thread.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
+    replyChoice: null,
     personQuestionMessageKeys: new Set(["#shop:1:1733800000000"]),
     conversation: {
       channel: "#shop",
@@ -16147,7 +16283,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     message: null,
     readError: null,
     replyTo: undefined,
-    onReply: () => {},
+    onCancelReply: () => {},
+    onReplyMessage: () => {},
     onRecipient: () => {},
     onRefresh: () => {},
     onTerminal: () => {},
@@ -16945,12 +17082,14 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     otherBtn.textContent = "Other control";
     dom.window.document.body.appendChild(otherBtn);
     ctrl.openTerminal(guideRole);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle, "Activity exposes the open terminal");
     openerBtn.focus();
     ctrl.openQuickMessage();
     assert.equal(ctrl.state.quickMessageOpen, true);
     otherBtn.focus();
     ctrl.selectTab("channel");
     assert.equal(ctrl.state.quickMessageOpen, false, "selectTab('channel') closes QuickMessagePopover");
+    assert.equal(ctrl.state.visibleTerminalHandle, undefined, "Project channel hides the terminal");
     flushRAF();
     assert.ok(dom.window.document.activeElement === otherBtn,
       "switching to Project channel must not restore focus back to Cmd+J opener");
@@ -17169,6 +17308,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
+        replyChoice: null,
         personQuestionMessageKeys: new Set(["#shop:1:1700000001000"]),
         personQuestionByRefKey: new Map([["#shop:1:1700000001000", { questionID: "q-1", askerName: "Architect" }]]),
         conversation: {
@@ -17197,7 +17337,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         message: null,
         readError: null,
         replyTo: undefined,
-        onReply: (seq) => replyParents.push(seq),
+        onCancelReply: () => {},
+        onReplyMessage: (entry) => replyParents.push(entry.seq),
         onRecipient: () => {},
         onRefresh: () => {},
         onTerminal: () => {},
@@ -17215,8 +17356,6 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.deepEqual(replyParents, [], "opening a post does not start a reply");
     await React.act(async () => originalQuestion.querySelector("button[aria-label^='Reply to']").click());
     assert.deepEqual(replyParents, [1]);
-    assert.ok(dom.window.document.activeElement === composerEl,
-      "the channel row's explicit Reply moves focus to the composer");
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
     const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
