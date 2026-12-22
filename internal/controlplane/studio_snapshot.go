@@ -593,12 +593,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if principal.Kind == CallerUser && targetRev.baselineCommit != "" {
 		res.RepositoryDocumentCommit = new(genhighbay.RepositoryCommit(targetRev.baselineCommit))
 	}
-	if p.EarlierRequestStates == nil || !*p.EarlierRequestStates {
-		// A page built before these states keeps the shape it validates.
-		for _, earlier := range earlierRequests {
-			earlier.State = genhighbay.EarlierRequestState{}
-		}
-	}
 	res.BasedOn = earlierRequests
 	res.AgreedPredecessors = agreedPredecessors
 	return &studioDesign{

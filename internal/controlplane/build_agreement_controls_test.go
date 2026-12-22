@@ -29,7 +29,7 @@ func TestDeferProposal(t *testing.T) {
 			assertRefused(t, err, tc.refusal)
 		})
 	}
-	before, err := cp.GetWorkspace(user, nil)
+	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, before.Waiting, 1)
 	deferred, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})
@@ -40,14 +40,14 @@ func TestDeferProposal(t *testing.T) {
 	assert.Equal(t, &genhighbay.ProposalDeferral{QuestionKeys: []string{}}, deferred.Designing[0].Deferral)
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
-	reopened, err := cp.GetWorkspace(user, nil)
+	reopened, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, deferred, reopened)
 
 	payload := revisionPayload(card.ChangeID, card.RequestRevision, "Use a lower refund limit", card.Examples[0].ID)
 	updated, err := cp.ReviseChange(guide, payload)
 	require.NoError(t, err)
-	view, err := cp.GetWorkspace(user, nil)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, view.Waiting, 1)
 	proposal, ok := view.Waiting[0].Request.AsProposal()
@@ -65,7 +65,7 @@ func TestDeferProposalQuestions(t *testing.T) {
 	cp, _, card := answerFixture(t)
 	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
 
-	before, err := cp.GetWorkspace(agreedUser, nil)
+	before, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	require.Len(t, before.Waiting, 2)
 	deferred, err := cp.DeferProposal(agreedUser, &genhighbay.ChangeRevision{
@@ -77,7 +77,7 @@ func TestDeferProposalQuestions(t *testing.T) {
 	assert.Equal(t, &genhighbay.ProposalDeferral{QuestionKeys: []string{payout, notice}}, deferred.Designing[0].Deferral)
 
 	require.NoError(t, sendAnswers(cp, card.RequestRevision, map[string]string{notice: "Nobody"}))
-	answered, err := cp.GetWorkspace(agreedUser, nil)
+	answered, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	require.Len(t, answered.Waiting, 1)
 	question, ok := answered.Waiting[0].Request.AsQuestion()
@@ -115,7 +115,7 @@ func TestDeferProposalDecisionAnswer(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
-	view, err := cp.GetWorkspace(user, nil)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, view.Designing, 1)
 	assert.Nil(t, view.Designing[0].Deferral)
@@ -178,7 +178,7 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 	require.ErrorAs(t, err, &changed)
 	assert.Equal(t, prefix, changed.Target)
 	team.onStop = func(ctx context.Context) error {
-		view, err := cp.GetWorkspace(ctx, nil)
+		view, err := cp.GetWorkspace(ctx)
 		if assert.NoError(t, err) {
 			assert.Nil(t, view.OpenBuild)
 		}
@@ -216,7 +216,7 @@ func TestAddToBuildRefusesNonReadySelection(t *testing.T) {
 	a := orderedAgreementFixture(t, cp, "a-refunds")
 	b := orderedAgreementFixture(t, cp, "b-receipt", a)
 	c := orderedAgreementFixture(t, cp, "c-audit", a)
-	view, err := cp.GetWorkspace(user, nil)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Equal(t, []*genhighbay.BuildAgreement{a.reference(), b.reference()}, view.ReadyAgreements)
 	require.Equal(t, []*genhighbay.BuildAgreement{c.reference()}, view.PreparingAgreements)

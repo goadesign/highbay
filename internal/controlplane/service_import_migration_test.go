@@ -95,7 +95,7 @@ func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
 
 	reopened := newControlPlane(t, opts)
 	reopened.work.wait(checkWork)
-	view, err := reopened.GetWorkspace(user, nil)
+	view, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), view.Adoption.NextAction)
@@ -116,7 +116,7 @@ func TestMigrateFirstRefusedForFilesWithoutOwner(t *testing.T) {
 	_, migrating, err := reopened.savedRepositoryMigration()
 	require.NoError(t, err)
 	assert.False(t, migrating, "a refused migration saves no hold")
-	again, err := reopened.GetWorkspace(user, nil)
+	again, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, again.Designing, "a refused request saves nothing")
 
@@ -168,7 +168,7 @@ func TestHeldMigrationWaitsForEveryFileToHaveAService(t *testing.T) {
 	assert.Equal(t, feature.Attachments, saved.Attachments)
 	require.NotNil(t, saved.Delivery)
 	assert.Equal(t, new(genhighbay.RepositoryStrategy("leave_as_is")), saved.Delivery.Strategy)
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Nil(t, workspace.Migration)
 }
@@ -195,7 +195,7 @@ func TestRerunMigrationNeedsTheNewImportReview(t *testing.T) {
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
 	require.NotNil(t, workspace.Migration)
@@ -274,7 +274,7 @@ func TestRerunMigrationReviewShowsUnownedFiles(t *testing.T) {
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 
-	view, err := cp.GetWorkspace(user, nil)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.Migration)
 	assert.Equal(t, "review_service_imports", view.Migration.State)
@@ -337,7 +337,7 @@ func TestRerunOnNewerCommitRequiresFreshMigrationChoice(t *testing.T) {
 				Service:  genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 				Strategy: &strategy, ImportCheckOpID: &rerun.OpID,
 			}
-			view, err := cp.GetWorkspace(user, nil)
+			view, err := cp.GetWorkspace(user)
 			require.NoError(t, err)
 			require.NotNil(t, view.Migration)
 			assert.Equal(t, "review_service_imports", view.Migration.State)
@@ -429,7 +429,7 @@ func TestMigrationRestartWaitsForEveryFileToHaveAService(t *testing.T) {
 	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: fixed})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "restart", workspace.Migration.State)
@@ -518,7 +518,7 @@ func assertHeldByUnownedFiles(
 	t *testing.T, cp *ControlPlane, user, guide context.Context, featureID string, count int, beginRefusal string,
 ) {
 	t.Helper()
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), workspace.Adoption.NextAction)
@@ -613,7 +613,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	_, err = cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: bare})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	wrongBranch, err := cp.GetWorkspace(user, nil)
+	wrongBranch, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, wrongBranch.Migration)
 	assert.Equal(t, "checkout_changed", wrongBranch.Migration.State)
@@ -627,7 +627,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	})
 	assert.Equal(t, "conflict", goaErrorName(err))
 	adoptionTestGit(t, repo, "switch", "main")
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
@@ -643,7 +643,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	adoptionTestGit(t, repo, "rm", "-q", "services/alpha/handler.go", "shared/state.go")
 	adoptionTestGit(t, repo, "commit", "-q", "-m", "Stop importing shared state")
 	clean := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
-	workspace, err = cp.GetWorkspace(user, nil)
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, "waiting_for_baseline", workspace.Migration.State)
@@ -655,7 +655,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	fixture.calls = nil
 	cp = newControlPlane(t, opts)
 	cp.work.wait(checkWork)
-	workspace, err = cp.GetWorkspace(user, nil)
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Adoption)
 	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), workspace.Adoption.NextAction)
@@ -666,7 +666,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	workspace, err = cp.GetWorkspace(user, nil)
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	require.NotNil(t, workspace.Adoption)
@@ -705,7 +705,7 @@ func TestCleanCommitReleasesHeldMigration(t *testing.T) {
 	require.NotNil(t, saved.Delivery)
 	assert.Equal(t, clean, saved.Delivery.Commit)
 	assert.Nil(t, saved.Delivery.Strategy)
-	workspace, err = cp.GetWorkspace(user, nil)
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Nil(t, workspace.Migration)
 }

@@ -203,7 +203,7 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 			})
 			assert.Equal(t, designdoc.CodeMissingServiceDoc, snapshot.Diagnostics[0].Code)
 		}
-		workspace, err := cp.GetWorkspace(user, nil)
+		workspace, err := cp.GetWorkspace(user)
 		require.NoError(t, err)
 		assert.Empty(t, workspace.ReadyProposals)
 		owed, err := cp.assignmentGenerations(t.Context())

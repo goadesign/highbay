@@ -242,8 +242,7 @@ agent's next Highbay call can fail with *`"program_id" is missing from
 body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
-Projects created with v0.4.0 or earlier start fresh in v0.5.0. Their Git
-history stays available.
+Compatibility across Highbay releases before 1.0 is not guaranteed.
 
 If an earlier build wrote generated files to the wrong folder because the
 project folder name contains a literal backslash, end that build before
@@ -2198,20 +2197,24 @@ files, a deployment or an approval.
 `GET /workspace/overview` for the browser session of the project owner.
 Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `ready_agreements`, `waiting_agreements`, `preparing_agreements`,
-`set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
-`has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
+`waiting_agreement_details`, `set_aside_agreements`, `checkable_merges`,
+`agreement_summaries`, `merged`, `has_current_design`, `waiting`, and
+`unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
 
-Pass `baseline_details=true` to receive the cause of an incomplete baseline
-when Highbay recorded it. `time_limit` means an `interrupted` check reached
-its own configured deadline. `dependency_preparation` and
-`service_imports_unreadable` identify a `setup_failed` check for which Highbay
-recorded that specific cause. Earlier results can have no recorded
-cause. Requests that omit the parameter or pass `false` receive the original
-response shape so a page open across an update can keep reading the project.
-Highbay can remove this compatibility choice once it requires those earlier
-pages to reload before they can read an updated workspace.
+The workspace includes the cause of an incomplete baseline when Highbay
+recorded it. `time_limit` means an `interrupted` check reached its deadline.
+`dependency_preparation` and `service_imports_unreadable` identify a
+`setup_failed` check for which Highbay recorded that cause.
+
+In `waiting_agreement_details`, `order_blocker` names the exact saved revision
+that must be reconciled with earlier agreements or the merged design before
+later requests can enter a build. Highbay omits it when no agreement stops the
+ready list.
+`approval_blockers` lists the exact waiting agreements that fix confirmed
+defects in the current build. Each entry names the saved change and revision.
+Validate also shows the first required fix when it is still a proposal.
 
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
@@ -2778,9 +2781,8 @@ source files, and step-through data.
 | `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 | `repository_document_commit` | For the owner reading a saved design, the repository commit that supplied its linked references, when available. Use it as `expected_commit` through [`get_revision_repository_document`](#get_revision_repository_document). |
 
-Pass `earlier_request_states=true` to receive, on every `based_on` request,
-the `state` its Change Card shows when the snapshot is read. `state.kind`
-selects one of:
+Every `based_on` request includes the `state` its Change Card shows when
+Highbay reads the snapshot.
 
 | `state.kind` | Meaning |
 | --- | --- |
@@ -2795,16 +2797,11 @@ agreed to it unchanged as `r2`, lists
 
 The browser offers Agree only when every request after `agreed_predecessors`
 is a `proposal` ready for agreement, and then agrees those proposals in design
-order before this one. A request with no state is never treated as ready. When
-an `agreed` request follows a `proposal`, as in `[proposal, agreed]`, the
-person first agrees to the `proposal` on its own; the next snapshot then lists
-both in `agreed_predecessors`. Until then, the browser links the `agreed`
-request to its `agreed_revision`, even while a newer proposal waits beside it.
-Requests that omit the parameter or pass `false` receive `based_on` without
-states, the original response shape, so a page open across an update can keep
-reading the proposal. Highbay can remove this compatibility choice once it
-requires those earlier pages to reload before they can read an updated
-snapshot.
+order before this one. When an `agreed` request follows a `proposal`, as in
+`[proposal, agreed]`, the person first agrees to the `proposal` on its own.
+The next snapshot lists both in `agreed_predecessors`. Until then, the browser
+links the `agreed` request to its `agreed_revision`, even while a newer
+proposal waits beside it.
 
 | Refusal | When |
 | --- | --- |
@@ -4334,8 +4331,8 @@ the file by its key.
 The first unfiltered page also returns exact current matches for the paths
 named by the last check. Each match carries its current file key. A name
 the check could not display safely has no match.
-Reopen the list if the copy or listing changed (`409`). A cleared review
-returns `not_found` (`404`).
+Reopen the list if the copy or listing changed (`409`). Highbay returns
+`not_found` (`404`) when the review closed or its registered copy is missing.
 
 #### `get_build_working_copy_file`
 
@@ -4343,8 +4340,11 @@ The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{rev
 with the listing `revision` and selected `file` key. The result shows the current
 working-file text when available, with separate HEAD-to-index and index-to-working-file
 comparisons. Highbay refuses to return the result if the review, copy or selected
-versions change during the read. This operation preserves the review and Git
-state. The response describes a live read.
+versions change during the read. If the given revision is current and the file
+is absent, Highbay returns `working_copy_file_missing` (`404`). Reopen the
+list to choose a file. A closed review or absent copy returns `not_found`
+(`404`). This operation reads the current file without changing the review
+or Git state.
 
 #### `check_build_working_copy`
 

@@ -192,7 +192,7 @@ func TestProjectStatusAfterBuildCloses(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "merged", status.Stage)
 	assert.Equal(t, current.Summary, status.ChangeTitle)
-	workspace, err := cp.GetWorkspace(agreedUser, nil)
+	workspace, err := cp.GetWorkspace(agreedUser)
 	require.NoError(t, err)
 	require.Len(t, workspace.Merged, 1)
 	landed := workspace.Merged[0]

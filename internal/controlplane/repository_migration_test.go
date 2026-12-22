@@ -192,7 +192,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assert.Equal(t, feature.Brief, saved.Brief)
 	assert.Equal(t, feature.Attachments, saved.Attachments)
 	assert.Nil(t, saved.ArchitectReadAt)
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
 	assert.Equal(t, feature.ChangeID, workspace.Migration.FeatureChangeID)
@@ -208,7 +208,7 @@ func assertMigrationBriefAction(
 	saved, err := cp.ReadSubmittedBrief(ctx, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
 	require.NoError(t, err)
 	assert.Equal(t, expected, saved.Action)
-	workspace, err := cp.GetWorkspace(ctx, nil)
+	workspace, err := cp.GetWorkspace(ctx)
 	require.NoError(t, err)
 	index := slices.IndexFunc(workspace.Designing, func(row *genhighbay.WorkspaceChange) bool {
 		return row.ChangeID == changeID
