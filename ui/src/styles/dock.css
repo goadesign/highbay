@@ -396,9 +396,10 @@
   .ui-dock-extra > .ui-link-button { padding-inline: var(--s1); }
 }
 
-/* The tabs keep their labels' width; a count after them takes the rest and
-   ends in an ellipsis rather than running under a tab. */
+/* The tabs keep their labels' width and wrap only when larger text makes
+   them wider than the row; a count after them takes the rest and ends in an
+   ellipsis rather than running under a tab. */
 @media (max-width: 360px) {
-  .ui-dock-tab-list { flex-wrap: nowrap; gap: 0; }
+  .ui-dock-tab-list { gap: 0; }
   .ui-dock-tab { padding-inline: 2px; font-size: 12px; }
 }
