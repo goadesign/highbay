@@ -11903,6 +11903,25 @@ type ListBuildWorkingCopyFilesNotFoundResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "working_folder_missing" error.
+type ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ListBuildWorkingCopyFilesConflictResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "conflict" error.
@@ -11996,6 +12015,44 @@ type ListBuildWorkingCopyFilesForbiddenResponseBody struct {
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "not_found" error.
 type GetBuildWorkingCopyFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBuildWorkingCopyFileWorkingFolderMissingResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_folder_missing" error.
+type GetBuildWorkingCopyFileWorkingFolderMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_copy_file_missing" error.
+type GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -49177,6 +49234,21 @@ func NewListBuildWorkingCopyFilesNotFound(body *ListBuildWorkingCopyFilesNotFoun
 	return v
 }
 
+// NewListBuildWorkingCopyFilesWorkingFolderMissing builds a highbay service
+// list_build_working_copy_files endpoint working_folder_missing error.
+func NewListBuildWorkingCopyFilesWorkingFolderMissing(body *ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewListBuildWorkingCopyFilesConflict builds a highbay service
 // list_build_working_copy_files endpoint conflict error.
 func NewListBuildWorkingCopyFilesConflict(body *ListBuildWorkingCopyFilesConflictResponseBody) *goa.ServiceError {
@@ -49292,6 +49364,36 @@ func NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(body *GetBuildWorkingCopy
 // NewGetBuildWorkingCopyFileNotFound builds a highbay service
 // get_build_working_copy_file endpoint not_found error.
 func NewGetBuildWorkingCopyFileNotFound(body *GetBuildWorkingCopyFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBuildWorkingCopyFileWorkingFolderMissing builds a highbay service
+// get_build_working_copy_file endpoint working_folder_missing error.
+func NewGetBuildWorkingCopyFileWorkingFolderMissing(body *GetBuildWorkingCopyFileWorkingFolderMissingResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBuildWorkingCopyFileWorkingCopyFileMissing builds a highbay service
+// get_build_working_copy_file endpoint working_copy_file_missing error.
+func NewGetBuildWorkingCopyFileWorkingCopyFileMissing(body *GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -71364,6 +71466,31 @@ func ValidateListBuildWorkingCopyFilesNotFoundResponseBody(body *ListBuildWorkin
 	return
 }
 
+// ValidateListBuildWorkingCopyFilesWorkingFolderMissingResponseBody runs the
+// validations defined on
+// ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody
+func ValidateListBuildWorkingCopyFilesWorkingFolderMissingResponseBody(body *ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateListBuildWorkingCopyFilesConflictResponseBody runs the validations
 // defined on ListBuildWorkingCopyFilesConflictResponseBody
 func ValidateListBuildWorkingCopyFilesConflictResponseBody(body *ListBuildWorkingCopyFilesConflictResponseBody) (err error) {
@@ -71480,6 +71607,56 @@ func ValidateListBuildWorkingCopyFilesForbiddenResponseBody(body *ListBuildWorki
 // ValidateGetBuildWorkingCopyFileNotFoundResponseBody runs the validations
 // defined on GetBuildWorkingCopyFileNotFoundResponseBody
 func ValidateGetBuildWorkingCopyFileNotFoundResponseBody(body *GetBuildWorkingCopyFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBuildWorkingCopyFileWorkingFolderMissingResponseBody runs the
+// validations defined on
+// GetBuildWorkingCopyFileWorkingFolderMissingResponseBody
+func ValidateGetBuildWorkingCopyFileWorkingFolderMissingResponseBody(body *GetBuildWorkingCopyFileWorkingFolderMissingResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody runs the
+// validations defined on
+// GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody
+func ValidateGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(body *GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

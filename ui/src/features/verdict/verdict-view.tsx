@@ -466,14 +466,18 @@ export function VerdictView({
             {approval.state === "blocked" && passed && (blocking === undefined || update === undefined)
               ? <p role="status">{approval.reason}</p> : null}
 
-            {update === undefined ? null : (
+            {update === undefined ? null : blocking !== undefined ? (
+              <section className="verification-update">
+                {approval.state !== "blocked" ? null : <p role="status">{approval.reason}</p>}
+                <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Review required fix</WorkspaceLink>
+              </section>
+            ) : (
               <section className="verification-update">
                 <div className="section-heading">
-                  <h2>{blocking === undefined ? "An update is waiting" : "A fix needs review"}</h2>
+                  <h2>An update is waiting</h2>
                   <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Read the update</WorkspaceLink>
                 </div>
-                {blocking !== undefined && approval.state === "blocked" ? <p role="status">{approval.reason}</p> :
-                  blocking === undefined && onMerge !== undefined ? <p>You can merge this result while the update waits for review.</p> : null}
+                {onMerge === undefined ? null : <p>You can merge this result while the update waits for review.</p>}
               </section>
             )}
           </>

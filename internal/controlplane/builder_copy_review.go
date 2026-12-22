@@ -35,11 +35,8 @@ type (
 	}
 )
 
-// errBuilderWorkingCopyMissing tells the owner how to recover an absent copy
-// and what starting with fresh copies costs.
-var errBuilderWorkingCopyMissing = errors.New("The Builder's working copy is missing. Return to Build. " +
-	"Restore the copy and check it again, or choose Rebuild from scratch in Build options. " +
-	"Rebuilding discards the build's unmerged working copies.")
+// errBuilderWorkingCopyMissing explains why an open review cannot read the copy.
+var errBuilderWorkingCopyMissing = errors.New("The Builder's working copy is missing. Restore it before checking again.")
 
 // CheckBuildWorkingCopy rechecks the Git condition without moving the copy.
 // A pass retires the owner request and makes the same assignment unread.

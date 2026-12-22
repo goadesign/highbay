@@ -75,7 +75,7 @@ func (c *ControlPlane) GetBuildWorkingCopyFile(
 			return strings.Compare(item.Path, name)
 		})
 		if !found {
-			return genhighbay.MakeNotFound(errors.New("This file is no longer in the current working-copy list."))
+			return genhighbay.MakeWorkingCopyFileMissing(errors.New("This file is no longer in the current working-copy list."))
 		}
 		detail, err = read.file(work, read.paths[idx])
 		return err
@@ -167,7 +167,7 @@ func openWorkingCopyFiles(
 		return workingCopyFilesRead{}, err
 	}
 	if !found {
-		return workingCopyFilesRead{}, genhighbay.MakeNotFound(errBuilderWorkingCopyMissing)
+		return workingCopyFilesRead{}, genhighbay.MakeWorkingFolderMissing(errBuilderWorkingCopyMissing)
 	}
 	fd, err := openDirNoFollow(copy.Dir(), ".")
 	if err != nil {

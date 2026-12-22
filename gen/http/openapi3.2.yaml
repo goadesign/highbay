@@ -4910,18 +4910,41 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The review or the listed file is no longer available.'
+                    description: |-
+                        not_found: The build no longer has this unresolved working-copy review.
+
+                        working_folder_missing: The review is open, but the Builder's registered working copy is missing.
+
+                        working_copy_file_missing: The selected path is absent from the current working-copy list.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_found
-                                temporary: false
-                                timeout: false
+                            examples:
+                                not_found:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_found
+                                        temporary: false
+                                        timeout: false
+                                working_copy_file_missing:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_file_missing
+                                        temporary: false
+                                        timeout: false
+                                working_folder_missing:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_folder_missing
+                                        temporary: false
+                                        timeout: false
                 "409":
                     description: |-
                         target_changed: The build changed while the owner opened the file.
@@ -5074,18 +5097,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The build no longer has this unresolved working-copy review.'
+                    description: |-
+                        not_found: The build no longer has this unresolved working-copy review.
+
+                        working_folder_missing: The review is open, but the Builder's registered working copy is missing.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_found
-                                temporary: false
-                                timeout: false
+                            examples:
+                                not_found:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_found
+                                        temporary: false
+                                        timeout: false
+                                working_folder_missing:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_folder_missing
+                                        temporary: false
+                                        timeout: false
                 "409":
                     description: |-
                         target_changed: The build changed while the owner opened the listing.

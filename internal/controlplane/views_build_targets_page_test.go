@@ -20,12 +20,14 @@ import (
 // The control plane's operation tests exercise whether those actions are eligible.
 type buildOperationsPageFixture struct {
 	*ControlPlane
-	mu        sync.Mutex
-	progress  *genhighbay.BuildTargetProgress
-	merged    *genhighbay.BuildTarget
-	summaries []*genhighbay.AgreedChangeSummary
-	aside     bool
-	waiting   bool
+	mu               sync.Mutex
+	progress         *genhighbay.BuildTargetProgress
+	merged           *genhighbay.BuildTarget
+	summaries        []*genhighbay.AgreedChangeSummary
+	aside            bool
+	waiting          bool
+	untitledSetAside *genhighbay.BuildAgreement
+	copyMissing      bool
 }
 
 // buildProposalPageFixture keeps the selected proposals on their saved revisions,
@@ -75,7 +77,20 @@ func newWorkingCopyPageFixture(t *testing.T) (*buildOperationsPageFixture, *genh
 func TestViewsPageRechecksTheBuilderCopy(t *testing.T) {
 	t.Parallel()
 	fixture, review := newWorkingCopyPageFixture(t)
+	fixture.untitledSetAside = &genhighbay.BuildAgreement{
+		ChangeID: "separate-request", RequestRevision: fixture.merged.Agreements[0].RequestRevision,
+	}
 	ps := startPageServer(t, fixture)
+	ps.act("remove-working-copy", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		fixture.copyMissing = true
+	})
+	ps.act("restore-working-copy", func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		fixture.copyMissing = false
+	})
 	runPageScript(t, ps, map[string]any{"target": fixture.progress.Target.ID, "review": review.ID}, `
 const selector = '[data-copy-review="' + input.review + '"]';
 const openBuild = link => openPage(origin, {link, search: "?view=build"});
@@ -99,6 +114,7 @@ page = await openBuild(input.link + "-1");
 await openReview(page);
 const route = "/build/target/" + input.target + "/working-copy-reviews/" + input.review + "/check";
 expect(page.sent("POST", route).length === 0, "opening the review modified it");
+const findFileAction = label => page.$$(".dp button").find(item => item.textContent.trim() === label);
 const lastCheck = name => page.$$(selector + ' [aria-label="Files from the last check"] button')
   .find(item => item.textContent.trim() === name);
 const closeFiles = () => page.$('.dp button[aria-label="Close Working copy files"]').click();
@@ -124,10 +140,24 @@ closeFiles();
 await until(() => page.$(":focus") === saved, "closing the current list did not return to its last-check link");
 const browse = page.$$(selector + " button").find(item => item.textContent.trim() === "Review current files");
 expect(browse !== undefined && !browse.disabled, "the review had no way to open its current files");
+expect(page.text("main").includes("Highbay could not read all request titles.") &&
+  !page.$('main button[aria-label="Build options"]'),
+  "the unrelated missing title did not hide Rebuild from scratch");
+await control(origin, "act", {key: "remove-working-copy"});
 browse.focus();
 browse.click();
+const retry = await until(() => findFileAction("Check files again"), "the missing folder did not offer a read-only retry");
+expect(page.text(".dp").includes("Restore it before checking again.") &&
+  page.$('.dp input[aria-label="Search current files"]')?.closest("[hidden]") &&
+  page.$('.dp-head button[aria-label="Back to Build"]'),
+  "the missing folder left stale controls visible or no way back to Build");
+await control(origin, "act", {key: "restore-working-copy"});
+retry.focus();
+retry.click();
 const file = await until(() => page.$$(".dp button").find(item => item.textContent.trim() === "rate.txt"),
-  "the live list did not show a file outside the earlier observation");
+  "retry after external restore did not read the existing review's current files");
+await until(() => page.$(":focus") === page.$('.dp input[aria-label="Search current files"]'),
+  "retry did not place focus on the restored list");
 file.focus();
 file.click();
 await until(() => page.$(".dp")?.textContent.includes("Current file in this working copy") &&
@@ -142,7 +172,21 @@ await until(() => page.$(".dp")?.textContent.includes("the fixture file changed"
 page.$('.dp-head button[aria-label="Back to files"]').click();
 await until(() => page.$(":focus") === page.$('.dp input[aria-label="Search current files"]'),
   "a refreshed list did not place focus on search after losing the selected row");
-page.$('.dp button[aria-label="Close Working copy files"]').click();
+const refreshedFile = name => page.$$('.dp [aria-label="Current affected files"] button')
+  .find(item => item.textContent.trim().endsWith(name) && !item.disabled && !item.closest("[hidden]"));
+const missingFile = await until(() => refreshedFile("sample14.txt"), "the refreshed list did not reopen");
+missingFile.click();
+await until(() => page.text(".dp").includes("This file is no longer in the current working-copy list."),
+  "a vanished file did not show its own refusal");
+expect(!findFileAction("Check files again"), "a vanished file was mistaken for a missing copy");
+page.$('.dp-head button[aria-label="Back to files"]').click();
+const closedReview = await until(() => refreshedFile("sample13.txt"),
+  "Back from the absent file did not reopen the list");
+closedReview.click();
+await until(() => page.text(".dp").includes("The review is no longer open."), "the stale review did not explain that it closed");
+expect(!findFileAction("Check files again") && !page.$('.dp-head button[aria-label="Back to files"]'),
+  "a closed review offered another read against the closed review");
+page.$('.dp-head button[aria-label="Back to Build"]').click();
 await until(() => !page.$(".dp"), "the file pane remained open");
 expect(page.sent("POST", route).length === 0, "reading current files modified the review");
 const button = page.$$(selector + " button").find(item => item.textContent.trim() === "Check the copy again");
@@ -594,6 +638,9 @@ func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context, _ *
 	if fixture.waiting {
 		workspace.WaitingAgreements = []*genhighbay.BuildAgreement{agreement}
 	}
+	if fixture.untitledSetAside != nil {
+		workspace.SetAsideAgreements = append(workspace.SetAsideAgreements, fixture.untitledSetAside)
+	}
 	return workspace, nil
 }
 
@@ -628,6 +675,9 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 	review, ok := fixture.progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
 	if !ok || review.ID != p.ReviewID {
 		return nil, genhighbay.MakeNotFound(errors.New("the fixture review changed"))
+	}
+	if fixture.copyMissing {
+		return nil, genhighbay.MakeWorkingFolderMissing(errBuilderWorkingCopyMissing)
 	}
 	files := []*genhighbay.WorkingCopyFile{
 		{Key: "cmF0ZS50eHQ", Name: "rate.txt", IndexStatus: "M", WorktreeStatus: "M"},
@@ -670,6 +720,12 @@ func (fixture *buildOperationsPageFixture) GetBuildWorkingCopyFile(
 		return nil, genhighbay.MakeConflict(errors.New("the fixture file changed"))
 	}
 	file := list.Files[index]
+	switch file.Name {
+	case "services/shipments/testdata/sample14.txt":
+		return nil, genhighbay.MakeWorkingCopyFileMissing(errors.New("This file is no longer in the current working-copy list."))
+	case "services/shipments/testdata/sample13.txt":
+		return nil, genhighbay.MakeNotFound(errors.New("The review is no longer open."))
+	}
 	detail := &genhighbay.WorkingCopyFileDetail{
 		File: file, Head: genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
 		Staged: &genhighbay.WorkingCopyPatch{}, Unstaged: &genhighbay.WorkingCopyPatch{},

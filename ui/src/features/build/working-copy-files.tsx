@@ -46,9 +46,16 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   const searchInput = useRef<HTMLInputElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
+  const retry = useRef<HTMLButtonElement | null>(null);
+  const focusAfterRetry = useRef(false);
   const listScrollTop = useRef(0);
-  const stale = failure?.status === 403 || failure?.status === 404 || failure?.status === 409;
-  const listUnavailable = selection === undefined && failure?.status === 404;
+  const failureName = failure?.body?.name;
+  const copyMissing = failureName === "working_folder_missing";
+  const reviewClosed = failureName === "not_found" || failureName === "target_changed";
+  const listUnavailable = copyMissing || reviewClosed;
+  const showingFile = selection !== undefined && !listUnavailable;
+  const stale = failureName === "working_copy_file_missing" || failure?.status === 403 || failure?.status === 409;
+  const canRetry = copyMissing || failure !== undefined && selection === undefined && !reviewClosed;
 
   const beginRead = useCallback(() => {
     requestRef.current?.abort();
@@ -128,6 +135,12 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     }
   }, [selection]);
 
+  useLayoutEffect(() => {
+    if (busy || !focusAfterRetry.current) return;
+    focusAfterRetry.current = false;
+    if (document.activeElement === document.body) (retry.current ?? searchInput.current)?.focus({ preventScroll: true });
+  }, [busy]);
+
   function backToFiles(reopen: boolean) {
     requestRef.current?.abort();
     setBusy(false);
@@ -138,8 +151,8 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   }
 
   return (
-    <DetailPane place="side" title="Working copy files" returnTo={selection === undefined ? "Build" : "files"}
-      bodyRef={body} back={selection === undefined ? undefined : { onClick: () => backToFiles(stale), ref: back }}
+    <DetailPane place="side" title="Working copy files" returnTo={showingFile ? "files" : "Build"}
+      bodyRef={body} back={showingFile ? { onClick: () => backToFiles(stale), ref: back } : undefined}
       onClose={onClose}>
       <div hidden={selection !== undefined || listUnavailable}>
         {missingPath === undefined ? null : (
@@ -181,7 +194,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
           </Button>
         )}
       </div>
-      {selection === undefined ? null : (
+      {!showingFile ? null : (
         <section className="build-copy-file-detail">
           <h3><code>{selection}</code></h3>
           {file === undefined ? null : <WorkingCopyFileRead file={file} />}
@@ -189,8 +202,11 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       )}
       {busy ? <p role="status">{selection === undefined ? "Reading current files…" : "Reading this file…"}</p> : null}
       {failure === undefined ? null : <p role="status">{failure.message}</p>}
-      {failure !== undefined && selection === undefined && !listUnavailable ? (
-        <Button variant="secondary" onClick={() => void loadPage(query)}>Reopen current list</Button>
+      {canRetry ? (
+        <Button ref={retry} variant="secondary" onClick={(event) => {
+          focusAfterRetry.current = document.activeElement === event.currentTarget;
+          backToFiles(true);
+        }}>{copyMissing ? "Check files again" : "Reopen current list"}</Button>
       ) : null}
     </DetailPane>
   );

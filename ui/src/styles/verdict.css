@@ -389,8 +389,10 @@
   border-radius: var(--r-lg);
   background: var(--warning-soft);
 }
+.verification-update h2,
+.verification-update > p { margin: 0; }
+
 .verification-update h2 {
-  margin: 0;
   font-size: 15.5px;
 }
 

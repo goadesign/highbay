@@ -11903,6 +11903,25 @@ type ListBuildWorkingCopyFilesNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody is the type of the
+// "highbay" service "list_build_working_copy_files" endpoint HTTP response
+// body for the "working_folder_missing" error.
+type ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ListBuildWorkingCopyFilesConflictResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "conflict" error.
@@ -11996,6 +12015,44 @@ type ListBuildWorkingCopyFilesForbiddenResponseBody struct {
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "not_found" error.
 type GetBuildWorkingCopyFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileWorkingFolderMissingResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_folder_missing" error.
+type GetBuildWorkingCopyFileWorkingFolderMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_copy_file_missing" error.
+type GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -50965,6 +51022,21 @@ func NewListBuildWorkingCopyFilesNotFoundResponseBody(res *goa.ServiceError) *Li
 	return body
 }
 
+// NewListBuildWorkingCopyFilesWorkingFolderMissingResponseBody builds the HTTP
+// response body from the result of the "list_build_working_copy_files"
+// endpoint of the "highbay" service.
+func NewListBuildWorkingCopyFilesWorkingFolderMissingResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody {
+	body := &ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListBuildWorkingCopyFilesConflictResponseBody builds the HTTP response
 // body from the result of the "list_build_working_copy_files" endpoint of the
 // "highbay" service.
@@ -51044,6 +51116,36 @@ func NewListBuildWorkingCopyFilesForbiddenResponseBody(res *goa.ServiceError) *L
 // "highbay" service.
 func NewGetBuildWorkingCopyFileNotFoundResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileNotFoundResponseBody {
 	body := &GetBuildWorkingCopyFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileWorkingFolderMissingResponseBody builds the HTTP
+// response body from the result of the "get_build_working_copy_file" endpoint
+// of the "highbay" service.
+func NewGetBuildWorkingCopyFileWorkingFolderMissingResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileWorkingFolderMissingResponseBody {
+	body := &GetBuildWorkingCopyFileWorkingFolderMissingResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody builds the HTTP
+// response body from the result of the "get_build_working_copy_file" endpoint
+// of the "highbay" service.
+func NewGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody {
+	body := &GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

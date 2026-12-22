@@ -26,7 +26,10 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	saved := numberedTargetFixture(t, cp, change, 1)
 	base := writeAssignmentInventoryFixture(t, cp, saved.Base, shopInventoryFixture)
 	saved.BaseCommits[0], saved.Targets[0].BaseCommit = base, base
-	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	// The project still lists a set-aside agreement whose Change Card is absent.
+	// Build has no title for it and withholds Rebuild from scratch.
+	untitled := buildAgreement{ChangeID: "separate-request", RequestRevision: change.RequestRevision}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved, SetAside: []buildAgreement{untitled}})
 	copy, err := testwriter.MakeCopy(user, cp.currentWorkspaceDir(), testwriter.BuilderSlotRole(0),
 		testwriter.SliceBranch(1, "shop"), base)
 	require.NoError(t, err)
@@ -47,6 +50,10 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	require.ErrorAs(t, err, &blocked)
 	workspace, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.BuildAgreement{untitled.reference()}, workspace.SetAsideAgreements)
+	for _, summary := range workspace.AgreementSummaries {
+		assert.NotEqual(t, untitled.ChangeID, summary.ChangeID)
+	}
 	require.Len(t, workspace.OpenBuild.TargetProgress.WorkerBlockers, 1)
 	review, ok := workspace.OpenBuild.TargetProgress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
 	require.True(t, ok)
@@ -54,18 +61,22 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ReviewID: review.ID}
 	_, err = cp.ListBuildWorkingCopyFiles(builder, list)
 	assertRefused(t, err, "forbidden")
+	before, err := cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
 	// Moving the copy away leaves the review open, but neither list nor
-	// recheck can use the missing directory. Both explain the recovery.
+	// file reads can proceed. Rechecking the review also stops here.
 	moved := filepath.Join(t.TempDir(), "moved-working-copy")
 	require.NoError(t, os.Rename(dir, moved))
 	_, err = cp.ListBuildWorkingCopyFiles(user, list)
-	assertRefused(t, err, "not_found")
-	assert.ErrorContains(t, err, "Rebuild from scratch in Build options")
-	assert.ErrorContains(t, err, "discards the build's unmerged working copies")
+	assertRefused(t, err, "working_folder_missing")
+	assert.ErrorContains(t, err, "Restore it before checking again.")
+	_, err = cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: target, ReviewID: review.ID, Revision: before.Revision, File: workingCopyFileKey("rate.txt"),
+	})
+	assertRefused(t, err, "working_folder_missing")
 	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
 	assertRefused(t, err, "unavailable")
-	assert.ErrorContains(t, err, "Rebuild from scratch in Build options")
-	assert.ErrorContains(t, err, "discards the build's unmerged working copies")
+	assert.ErrorContains(t, err, "Restore it before checking again.")
 	require.NoError(t, os.Rename(moved, dir))
 
 	// Last-check matches use exact path bytes even when search would find a
@@ -145,7 +156,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	assert.NotEqual(t, open.File, updated.Files[0].Key)
 	open.Revision = updated.Revision
 	_, err = cp.GetBuildWorkingCopyFile(user, open)
-	assertRefused(t, err, "not_found")
+	assertRefused(t, err, "working_copy_file_missing")
 	_, err = cp.ListBuildWorkingCopyFiles(asCaller("other@example.com", CallerUser), list)
 	assertRefused(t, err, "forbidden")
 

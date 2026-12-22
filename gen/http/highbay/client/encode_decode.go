@@ -15426,6 +15426,7 @@ func EncodeListBuildWorkingCopyFilesRequest(encoder func(*http.Request) goahttp.
 // controls whether the response body should be restored after having been read.
 // DecodeListBuildWorkingCopyFilesResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "working_folder_missing" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -15469,19 +15470,43 @@ func DecodeListBuildWorkingCopyFilesResponse(decoder func(*http.Response) goahtt
 			res := NewListBuildWorkingCopyFilesWorkingCopyFilesOK(&body)
 			return res, nil
 		case http.StatusNotFound:
-			var (
-				body ListBuildWorkingCopyFilesNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "not_found":
+				var (
+					body ListBuildWorkingCopyFilesNotFoundResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+				}
+				err = ValidateListBuildWorkingCopyFilesNotFoundResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+				}
+				return nil, NewListBuildWorkingCopyFilesNotFound(&body)
+			case "working_folder_missing":
+				var (
+					body ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+				}
+				err = ValidateListBuildWorkingCopyFilesWorkingFolderMissingResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+				}
+				return nil, NewListBuildWorkingCopyFilesWorkingFolderMissing(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "list_build_working_copy_files", resp.StatusCode, string(body))
 			}
-			err = ValidateListBuildWorkingCopyFilesNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
-			}
-			return nil, NewListBuildWorkingCopyFilesNotFound(&body)
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {
@@ -15627,6 +15652,8 @@ func EncodeGetBuildWorkingCopyFileRequest(encoder func(*http.Request) goahttp.En
 // controls whether the response body should be restored after having been read.
 // DecodeGetBuildWorkingCopyFileResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "working_folder_missing" (type *goa.ServiceError): http.StatusNotFound
+//   - "working_copy_file_missing" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -15670,19 +15697,57 @@ func DecodeGetBuildWorkingCopyFileResponse(decoder func(*http.Response) goahttp.
 			res := NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(&body)
 			return res, nil
 		case http.StatusNotFound:
-			var (
-				body GetBuildWorkingCopyFileNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "not_found":
+				var (
+					body GetBuildWorkingCopyFileNotFoundResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileNotFoundResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileNotFound(&body)
+			case "working_folder_missing":
+				var (
+					body GetBuildWorkingCopyFileWorkingFolderMissingResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileWorkingFolderMissingResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileWorkingFolderMissing(&body)
+			case "working_copy_file_missing":
+				var (
+					body GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileWorkingCopyFileMissing(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "get_build_working_copy_file", resp.StatusCode, string(body))
 			}
-			err = ValidateGetBuildWorkingCopyFileNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
-			}
-			return nil, NewGetBuildWorkingCopyFileNotFound(&body)
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {

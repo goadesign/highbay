@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -87,7 +88,7 @@ func (fixture earlyReviewPageFixture) ReviewVerification(
 	}
 	if fix != nil {
 		result.Review.Approval = genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{
-			Reason: "Review the required fix before approving this result.",
+			Reason: fmt.Sprintf("%q has a waiting fix for a confirmed defect in this result. Adopt the fix or set it aside before approving.", fix.Summary),
 		})
 	}
 	return result, nil
@@ -288,7 +289,9 @@ await control(origin, "act", { key: "file-late-review" });
 await until(() => review()?.textContent.includes(input.want), "the open verdict did not show the submitted review");
 expect(!review().textContent.includes(pending), "the old pending message remained");
 if (input.nextRevision) {
-  const next = page.$$("main a").find((link) => link.textContent.trim() === "Read the update");
+  const nextAction = input.requiredFix ? "Review required fix" : "Read the update";
+  const next = await until(() => page.$$("main a").find((link) => link.textContent.trim() === nextAction),
+    "Validate did not name the action for its waiting proposal");
   const query = new page.win.URLSearchParams(next?.search);
   expect(query.get("change") === input.change && query.get("revision") === input.nextRevision,
     "the review must link to the exact waiting proposal");
@@ -325,9 +328,14 @@ if (input.nextRevision) {
     const updateAfterDeferral = await until(() => review()?.textContent.includes(input.want) && page.$(".verification-update"),
       "the saved result did not reopen with its required fix after deferral");
     const fix = updateAfterDeferral?.querySelector("a");
-    expect(updateAfterDeferral?.querySelector("h2")?.textContent === "A fix needs review" &&
-      fix?.textContent.trim() === "Read the update" && fix?.search === "?change=" + input.change + "&revision=" + input.nextRevision,
+    expect(fix?.textContent.trim() === "Review required fix" && fix?.search === "?change=" + input.change + "&revision=" + input.nextRevision,
       "Validate did not keep the exact required fix reachable after deferral");
+    const approvalReasons = page.$$('main [role="status"]').filter(item =>
+      item.textContent.includes("has a waiting fix for a confirmed defect in this result."));
+    expect(approvalReasons.length === 1 && updateAfterDeferral.contains(approvalReasons[0]) &&
+      approvalReasons[0].textContent.includes("Adopt the fix or set it aside before approving.") &&
+      updateAfterDeferral.querySelectorAll("a").length === 1,
+      "Validate did not show the approval refusal once beside its exact recovery link");
     expect(page.text("main h1") === "1 scenario passed" &&
       !page.$$("main button").some(button => button.textContent.trim() === "Approve and merge"),
       "The required fix lost the passing result or enabled approval");

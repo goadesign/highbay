@@ -4331,7 +4331,9 @@ The first unfiltered page also returns exact current matches for the paths
 named by the last check. Each match carries its current file key. A name
 the check could not display safely has no match.
 Reopen the list if the copy or listing changed (`409`). A cleared review
-returns `not_found` (`404`).
+returns `not_found` (`404`). `working_folder_missing` (`404`) means the
+review is open and the Builder's registered copy is missing. Restore the
+copy, then read the list again.
 
 #### `get_build_working_copy_file`
 
@@ -4339,8 +4341,11 @@ The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{rev
 with the listing `revision` and selected `file` key. The result shows the current
 working-file text when available, with separate HEAD-to-index and index-to-working-file
 comparisons. Highbay refuses to return the result if the review, copy or selected
-versions change during the read. This operation preserves the review and Git
-state. The response describes a live read.
+versions change during the read. If the given revision is current and the file
+is absent, Highbay returns `working_copy_file_missing` (`404`). Reopen the
+list to choose a file. A closed review returns `not_found` and an absent copy
+returns `working_folder_missing` (`404`). This operation preserves the
+review and Git state. The response describes a live read.
 
 #### `check_build_working_copy`
 

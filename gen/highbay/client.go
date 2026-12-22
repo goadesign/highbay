@@ -2015,6 +2015,7 @@ func (c *Client) CheckBuildWorkingCopy(ctx context.Context, p *CheckBuildWorking
 // of the "highbay" service.
 // ListBuildWorkingCopyFiles may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review.
+//   - "working_folder_missing" (type *goa.ServiceError): The review is open, but the Builder's registered working copy is missing.
 //   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the listing.
 //   - "conflict" (type *goa.ServiceError): The copy is busy or the listing changed. The owner can reopen the current list.
 //   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or review.
@@ -2033,7 +2034,9 @@ func (c *Client) ListBuildWorkingCopyFiles(ctx context.Context, p *ListBuildWork
 // GetBuildWorkingCopyFile calls the "get_build_working_copy_file" endpoint of
 // the "highbay" service.
 // GetBuildWorkingCopyFile may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The review or the listed file is no longer available.
+//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review.
+//   - "working_folder_missing" (type *goa.ServiceError): The review is open, but the Builder's registered working copy is missing.
+//   - "working_copy_file_missing" (type *goa.ServiceError): The selected path is absent from the current working-copy list.
 //   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the file.
 //   - "conflict" (type *goa.ServiceError): The copy is busy or the listing or selected file changed. The owner can reopen the current list.
 //   - "unprocessable" (type *goa.ServiceError): The supplied file identity does not address a working-copy file.

@@ -10454,8 +10454,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-lg);
     background: var(--warning-soft);
   }
-  .verification-update h2 {
+  .verification-update h2,
+  .verification-update > p {
     margin: 0;
+  }
+  .verification-update h2 {
     font-size: 15.5px;
   }
   .verification-destination {
@@ -129457,7 +129460,7 @@ conflict: "The index has unresolved entries for this file.",
 metadata_only: "The file\u2019s metadata changed. Its text is unchanged."
 };
 function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react57.useState)(""), [query, setQuery] = (0, import_react57.useState)(""), [page, setPage] = (0, import_react57.useState)(), [selection, setSelection] = (0, import_react57.useState)(), [missingPath, setMissingPath] = (0, import_react57.useState)(), [file2, setFile] = (0, import_react57.useState)(), [busy, setBusy] = (0, import_react57.useState)(!0), [failure2, setFailure] = (0, import_react57.useState)(), requestRef = (0, import_react57.useRef)(null), opener = (0, import_react57.useRef)(null), searchInput = (0, import_react57.useRef)(null), body = (0, import_react57.useRef)(null), back = (0, import_react57.useRef)(null), listScrollTop = (0, import_react57.useRef)(0), stale = failure2?.status === 403 || failure2?.status === 404 || failure2?.status === 409, listUnavailable = selection === void 0 && failure2?.status === 404, beginRead = (0, import_react57.useCallback)(() => {
+let [search, setSearch] = (0, import_react57.useState)(""), [query, setQuery] = (0, import_react57.useState)(""), [page, setPage] = (0, import_react57.useState)(), [selection, setSelection] = (0, import_react57.useState)(), [missingPath, setMissingPath] = (0, import_react57.useState)(), [file2, setFile] = (0, import_react57.useState)(), [busy, setBusy] = (0, import_react57.useState)(!0), [failure2, setFailure] = (0, import_react57.useState)(), requestRef = (0, import_react57.useRef)(null), opener = (0, import_react57.useRef)(null), searchInput = (0, import_react57.useRef)(null), body = (0, import_react57.useRef)(null), back = (0, import_react57.useRef)(null), retry = (0, import_react57.useRef)(null), focusAfterRetry = (0, import_react57.useRef)(!1), listScrollTop = (0, import_react57.useRef)(0), failureName = failure2?.body?.name, copyMissing = failureName === "working_folder_missing", reviewClosed = failureName === "not_found" || failureName === "target_changed", listUnavailable = copyMissing || reviewClosed, showingFile = selection !== void 0 && !listUnavailable, stale = failureName === "working_copy_file_missing" || failure2?.status === 403 || failure2?.status === 409, canRetry = copyMissing || failure2 !== void 0 && selection === void 0 && !reviewClosed, beginRead = (0, import_react57.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setFailure(void 0), setBusy(!0), controller.signal;
@@ -129502,7 +129505,9 @@ else if (opener.current !== null) {
 let rowAvailable = opener.current.isConnected && !opener.current.disabled;
 (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = rowAvailable ? listScrollTop.current : 0), opener.current = null;
 }
-}, [selection]);
+}, [selection]), (0, import_react57.useLayoutEffect)(() => {
+busy || !focusAfterRetry.current || (focusAfterRetry.current = !1, document.activeElement === document.body && (retry.current ?? searchInput.current)?.focus({ preventScroll: !0 }));
+}, [busy]);
 function backToFiles(reopen) {
 requestRef.current?.abort(), setBusy(!1), setFailure(void 0), setSelection(void 0), setFile(void 0), reopen && loadPage(query);
 }
@@ -129511,9 +129516,9 @@ DetailPane,
 {
 place: "side",
 title: "Working copy files",
-returnTo: selection === void 0 ? "Build" : "files",
+returnTo: showingFile ? "files" : "Build",
 bodyRef: body,
-back: selection === void 0 ? void 0 : { onClick: () => backToFiles(stale), ref: back },
+back: showingFile ? { onClick: () => backToFiles(stale), ref: back } : void 0,
 onClose,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)("div", { hidden: selection !== void 0 || listUnavailable, children: [
@@ -129559,13 +129564,15 @@ children: /* @__PURE__ */ (0, import_jsx_runtime83.jsx)("code", { children: grou
 }) }),
 page?.next_cursor === void 0 || stale ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query, page.next_cursor), children: "Load more files" })
 ] }),
-selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)("section", { className: "build-copy-file-detail", children: [
+showingFile ? /* @__PURE__ */ (0, import_jsx_runtime83.jsxs)("section", { className: "build-copy-file-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime83.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime83.jsx)("code", { children: selection }) }),
 file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(WorkingCopyFileRead, { file: file2 })
-] }),
+] }) : null,
 busy ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)("p", { role: "status", children: selection === void 0 ? "Reading current files\u2026" : "Reading this file\u2026" }) : null,
 failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime83.jsx)("p", { role: "status", children: failure2.message }),
-failure2 !== void 0 && selection === void 0 && !listUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(Button, { variant: "secondary", onClick: () => void loadPage(query), children: "Reopen current list" }) : null
+canRetry ? /* @__PURE__ */ (0, import_jsx_runtime83.jsx)(Button, { ref: retry, variant: "secondary", onClick: (event) => {
+focusAfterRetry.current = document.activeElement === event.currentTarget, backToFiles(!0);
+}, children: copyMissing ? "Check files again" : "Reopen current list" }) : null
 ]
 }
 );
@@ -135634,12 +135641,15 @@ renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
 ] }, finding.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) })
 ] }),
 approval.state === "blocked" && passed && (blocking === void 0 || update === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: approval.reason }) : null,
-update === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "verification-update", children: [
+update === void 0 ? null : blocking !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "verification-update", children: [
+approval.state !== "blocked" ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: approval.reason }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)(WorkspaceLink, { variant: "accent", address: update, onNavigate, children: "Review required fix" })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("section", { className: "verification-update", children: [
 /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "section-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h2", { children: blocking === void 0 ? "An update is waiting" : "A fix needs review" }),
+/* @__PURE__ */ (0, import_jsx_runtime102.jsx)("h2", { children: "An update is waiting" }),
 /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(WorkspaceLink, { variant: "accent", address: update, onNavigate, children: "Read the update" })
 ] }),
-blocking !== void 0 && approval.state === "blocked" ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { role: "status", children: approval.reason }) : blocking === void 0 && onMerge !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "You can merge this result while the update waits for review." }) : null
+onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("p", { children: "You can merge this result while the update waits for review." })
 ] })
 ] })
 ] }),

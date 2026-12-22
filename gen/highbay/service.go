@@ -9583,6 +9583,11 @@ func MakeTestsBranchInUse(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "tests_branch_in_use", false, false, false)
 }
 
+// MakeWorkingCopyFileMissing builds a goa.ServiceError from an error.
+func MakeWorkingCopyFileMissing(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "working_copy_file_missing", false, false, false)
+}
+
 // MakeAnswerUpdateStarted builds a goa.ServiceError from an error.
 func MakeAnswerUpdateStarted(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "answer_update_started", false, false, false)
