@@ -3,7 +3,7 @@
 import React, { useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, RowRequestLegend, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";

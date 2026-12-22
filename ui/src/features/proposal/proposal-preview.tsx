@@ -275,12 +275,13 @@ export function SavedProposalOverview({
   );
 }
 
-// ProposalFlow preserves the actual causal predecessors and authored branch labels.
 // ProposalFlows lists a proposal's flows, each with its request icon, and
 // opens the one flow the person picks in the list's place. A question's flow
-// stays beside its question, so the list never repeats it. A title press
-// starts the reader at that flow's heading, and All flows returns to the title
-// it came from or, when that flow is gone, to the list's heading.
+// stays beside its question, so the list never repeats it. The icon's legend
+// shows while the list or the opened flow's steps offer the icon; a draft flow
+// with no steps has none. A title press starts the reader at that flow's
+// heading, and All flows returns to that flow's title or, when the flow is
+// gone, to the list's heading.
 export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
   flows: StudioFlow[];
   qualifiers: ReadonlyMap<StudioFlow, string>;
@@ -291,6 +292,10 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
 }) {
   const [flowKey, setFlowKey] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
+  // titles holds each listed flow's title button by flow key, because two
+  // flows can render the same words ("Review · Returns" as a title, or as
+  // "Review" qualified by its Returns story).
+  const titles = useRef(new Map<string, HTMLButtonElement>());
   const flowName = (item: StudioFlow) => [item.title, qualifiers.get(item)].filter(Boolean).join(" · ");
   const flow = flows.find((item) => item.key === flowKey);
 
@@ -302,11 +307,10 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
     });
   }
 
-  function showAllFlows(subject: string) {
+  function showAllFlows(key: string) {
     setFlowKey(undefined);
     window.requestAnimationFrame(() => {
-      const title = Array.from(heading.current?.closest("section")?.querySelectorAll<HTMLButtonElement>(".ui-ledger-body button") ?? [])
-        .find((button) => button.getAttribute("aria-label") === subject);
+      const title = titles.current.get(key);
       const target = title ?? heading.current;
       target?.scrollIntoView({ block: title === undefined ? "start" : "center", inline: "nearest" });
       target?.focus({ preventScroll: true });
@@ -318,10 +322,10 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
       <div className="section-heading">
         <h2 ref={heading} tabIndex={-1}>{flow === undefined ? "Flows" : flowName(flow)}</h2>
         {flow === undefined ? null : (
-          <LinkButton variant="text" onClick={() => showAllFlows(flowName(flow))}>All flows</LinkButton>
+          <LinkButton variant="text" onClick={() => showAllFlows(flow.key)}>All flows</LinkButton>
         )}
       </div>
-      <RowRequestLegend />
+      {flow === undefined || flow.steps.length > 0 ? <RowRequestLegend /> : null}
       {flow === undefined ? (
         <Ledger label="Flows">
           {flows.map((item) => {
@@ -338,7 +342,11 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
                 }}
                 request={renderCorrectionBox(row.target)}
               >
-                <LinkButton variant="text" aria-label={row.subject} onClick={() => openFlow(item.key)}>{item.title}</LinkButton>
+                <LinkButton variant="text" aria-label={row.subject} onClick={() => openFlow(item.key)} ref={(title) => {
+                  if (title === null) return;
+                  titles.current.set(item.key, title);
+                  return () => { titles.current.delete(item.key); };
+                }}>{item.title}</LinkButton>
                 {qualifier === undefined ? null : <p className="highbay-muted">{qualifier}</p>}
                 {item.description === undefined ? null : <p>{item.description}</p>}
               </LedgerRow>
@@ -359,6 +367,7 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
   );
 }
 
+// ProposalFlow preserves the actual causal predecessors and authored branch labels.
 export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
   flow: StudioFlow;
   flowName: string;

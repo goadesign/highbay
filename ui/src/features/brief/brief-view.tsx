@@ -103,6 +103,9 @@ export function BriefView({
   const hasArchitectProgress = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
   const [replacing, setReplacing] = useState<BriefCorrection>();
+  // replaceOpener is the Replace correction button that started the choice in
+  // replacing, so Cancel replacement can return focus to it.
+  const replaceOpener = useRef<HTMLButtonElement | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
   const canCorrect = !hasDesign && !disabled && !sendingNote && !withdrawing;
@@ -307,16 +310,16 @@ export function BriefView({
 
   // cancelReplacement ends the choice that Replace correction in Corrections
   // started and returns focus to that Replace correction, or to its receipt
-  // when the receipt no longer offers it.
+  // when the button is gone or no longer available.
   function cancelReplacement() {
     const correctionID = replacing?.correction_id;
+    const opener = replaceOpener.current;
+    replaceOpener.current = null;
     setReplacing(undefined);
     if (correctionID === undefined) return;
     window.requestAnimationFrame(() => {
-      const receipt = document.getElementById(briefCorrectionReceiptID(correctionID));
-      const opener = Array.from(receipt?.querySelectorAll("button") ?? [])
-        .find((button) => !button.disabled && button.textContent?.trim() === "Replace correction");
-      const target = opener ?? receipt;
+      const target = opener?.isConnected === true && !opener.disabled
+        ? opener : document.getElementById(briefCorrectionReceiptID(correctionID));
       target?.scrollIntoView({ block: "center", inline: "nearest" });
       target?.focus({ preventScroll: true });
     });
@@ -329,10 +332,11 @@ export function BriefView({
     return <BriefCorrectionReceipt key={correction.correction_id} correction={correction}
       currentWording={currentWording}
       canEdit={canCorrect && replacing === undefined}
-      onReplace={() => {
+      onReplace={(opener) => {
         if (row !== undefined) openCorrection(row, correction);
         else {
           onCancelNote();
+          replaceOpener.current = opener;
           setReplacing(correction);
         }
       }} onWithdraw={() => void withdraw(correction.correction_id)} />;

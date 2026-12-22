@@ -123318,7 +123318,7 @@ clarification === void 0 ? null : ". ".concat(clarification)
 inlineWording,
 open2 || long ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
 open2 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "text", disabled: !canEdit, onClick: onReplace, children: "Replace correction" }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "text", disabled: !canEdit, onClick: (event) => onReplace(event.currentTarget), children: "Replace correction" }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "text", disabled: !canEdit, onClick: onWithdraw, children: "Withdraw correction" })
 ] }) : null,
 long ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(LinkButton, { variant: "text", "aria-haspopup": "dialog", onClick: () => setReading(!0), children: "Read full wording" }) : null
@@ -129331,7 +129331,7 @@ onCancelNote,
 onSendNote,
 onRefresh
 }) {
-let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, hasArchitectProgress = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, [replacing, setReplacing] = (0, import_react58.useState)(), [withdrawing, setWithdrawing] = (0, import_react58.useState)(!1), [withdrawalError, setWithdrawalError] = (0, import_react58.useState)(null), canCorrect = !hasDesign && !disabled && !sendingNote && !withdrawing, pendingByRow = /* @__PURE__ */ new Map(), earlierFeedback = [];
+let direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, hasArchitectProgress = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, [replacing, setReplacing] = (0, import_react58.useState)(), replaceOpener = (0, import_react58.useRef)(null), [withdrawing, setWithdrawing] = (0, import_react58.useState)(!1), [withdrawalError, setWithdrawalError] = (0, import_react58.useState)(null), canCorrect = !hasDesign && !disabled && !sendingNote && !withdrawing, pendingByRow = /* @__PURE__ */ new Map(), earlierFeedback = [];
 for (let correction of brief.feedback?.corrections ?? []) {
 let disposition = correction.disposition;
 if (disposition.type === "pending" && direction !== void 0) {
@@ -129392,9 +129392,9 @@ function openCorrection(row, replace) {
 revision !== void 0 && (replace === void 0 && rowNoteFor(row.target) !== null ? onCancelNote() : onCorrect(row, revision, replace), setReplacing(void 0));
 }
 function cancelReplacement() {
-let correctionID = replacing?.correction_id;
-setReplacing(void 0), correctionID !== void 0 && window.requestAnimationFrame(() => {
-let receipt = document.getElementById(briefCorrectionReceiptID(correctionID)), target = Array.from(receipt?.querySelectorAll("button") ?? []).find((button) => !button.disabled && button.textContent?.trim() === "Replace correction") ?? receipt;
+let correctionID = replacing?.correction_id, opener = replaceOpener.current;
+replaceOpener.current = null, setReplacing(void 0), correctionID !== void 0 && window.requestAnimationFrame(() => {
+let target = opener?.isConnected === !0 && !opener.disabled ? opener : document.getElementById(briefCorrectionReceiptID(correctionID));
 target?.scrollIntoView({ block: "center", inline: "nearest" }), target?.focus({ preventScroll: !0 });
 });
 }
@@ -129406,8 +129406,8 @@ BriefCorrectionReceipt,
 correction,
 currentWording,
 canEdit: canCorrect && replacing === void 0,
-onReplace: () => {
-row !== void 0 ? openCorrection(row, correction) : (onCancelNote(), setReplacing(correction));
+onReplace: (opener) => {
+row !== void 0 ? openCorrection(row, correction) : (onCancelNote(), replaceOpener.current = opener, setReplacing(correction));
 },
 onWithdraw: () => void withdraw(correction.correction_id)
 },
@@ -133629,24 +133629,24 @@ surface: "card"
 ] });
 }
 function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }) {
-let [flowKey, setFlowKey] = (0, import_react69.useState)(), heading = (0, import_react69.useRef)(null), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), flow = flows.find((item) => item.key === flowKey);
+let [flowKey, setFlowKey] = (0, import_react69.useState)(), heading = (0, import_react69.useRef)(null), titles = (0, import_react69.useRef)(/* @__PURE__ */ new Map()), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), flow = flows.find((item) => item.key === flowKey);
 function openFlow(key) {
 setFlowKey(key), window.requestAnimationFrame(() => {
 heading.current?.scrollIntoView({ block: "start", inline: "nearest" }), heading.current?.focus({ preventScroll: !0 });
 });
 }
-function showAllFlows(subject) {
+function showAllFlows(key) {
 setFlowKey(void 0), window.requestAnimationFrame(() => {
-let title = Array.from(heading.current?.closest("section")?.querySelectorAll(".ui-ledger-body button") ?? []).find((button) => button.getAttribute("aria-label") === subject), target = title ?? heading.current;
+let title = titles.current.get(key), target = title ?? heading.current;
 target?.scrollIntoView({ block: title === void 0 ? "start" : "center", inline: "nearest" }), target?.focus({ preventScroll: !0 });
 });
 }
 return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("div", { className: "section-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("h2", { ref: heading, tabIndex: -1, children: flow === void 0 ? "Flows" : flowName(flow) }),
-flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(LinkButton, { variant: "text", onClick: () => showAllFlows(flowName(flow)), children: "All flows" })
+flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(LinkButton, { variant: "text", onClick: () => showAllFlows(flow.key), children: "All flows" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime97.jsx)(RowRequestLegend, {}),
+flow === void 0 || flow.steps.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(RowRequestLegend, {}) : null,
 flow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(Ledger, { label: "Flows", children: flows.map((item) => {
 let row = { target: ["flow", item.key], subject: flowName(item) }, qualifier = qualifiers.get(item);
 return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
@@ -133660,7 +133660,12 @@ onClick: () => onToggleCorrection(row)
 },
 request: renderCorrectionBox(row.target),
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime97.jsx)(LinkButton, { variant: "text", "aria-label": row.subject, onClick: () => openFlow(item.key), children: item.title }),
+/* @__PURE__ */ (0, import_jsx_runtime97.jsx)(LinkButton, { variant: "text", "aria-label": row.subject, onClick: () => openFlow(item.key), ref: (title) => {
+if (title !== null)
+return titles.current.set(item.key, title), () => {
+titles.current.delete(item.key);
+};
+}, children: item.title }),
 qualifier === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("p", { className: "highbay-muted", children: qualifier }),
 item.description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("p", { children: item.description })
 ]
