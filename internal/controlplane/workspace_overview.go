@@ -20,7 +20,9 @@ import (
 // warning, whose identity is available only from a readable matching brief.
 // If repository inspection proves the project directory was replaced, the
 // owner receives the workspace_replaced error to guide reopening.
-func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+func (c *ControlPlane) GetWorkspace(
+	ctx context.Context, p *genhighbay.GetWorkspacePayload,
+) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -39,7 +41,8 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+			baselineDetails := p != nil && p.BaselineDetails != nil && *p.BaselineDetails
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx, baselineDetails)
 		}
 		c.initGate.RUnlock()
 	}

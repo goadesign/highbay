@@ -815,7 +815,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, twRes.Progress.Target.ID, updated.Target.ID)
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		view, err := cp.GetWorkspace(userCtx)
+		view, err := cp.GetWorkspace(userCtx, nil)
 		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) {
 			return
 		}

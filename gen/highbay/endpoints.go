@@ -943,7 +943,8 @@ func NewGetServiceImportFileEndpoint(s Service) goa.Endpoint {
 // "get_workspace" of service "highbay".
 func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		return s.GetWorkspace(ctx)
+		p := req.(*GetWorkspacePayload)
+		return s.GetWorkspace(ctx, p)
 	}
 }
 

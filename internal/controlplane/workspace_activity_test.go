@@ -327,7 +327,7 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
 	saveBriefFixture(t, cp, "alice", "refunds", "Cap daily refunds.")
 	saveBriefFixture(t, cp, "alice", "credits", "Track store credits.")
-	before, err := cp.GetWorkspace(user)
+	before, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, before.Activity)
 
@@ -339,7 +339,7 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	changed, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: before.Version})
 	require.NoError(t, err)
 	require.NotEqual(t, before.Version, changed.Version)
-	after, err := cp.GetWorkspace(user)
+	after, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Equal(t, changed.Version, after.Version)
 	require.Len(t, after.Activity, 1)

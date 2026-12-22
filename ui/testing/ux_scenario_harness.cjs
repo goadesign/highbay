@@ -2332,7 +2332,7 @@ async function checkStartupReviewPane(buildTab, origin, captureDir) {
   const pane = 'document.querySelector(".startup-review [data-detail-pane]")';
   try {
     await send("Fetch.enable", { patterns: [{
-      urlPattern: origin + "/workspace/overview", requestStage: "Response",
+      urlPattern: origin + "/workspace/overview*", requestStage: "Response",
     }] });
     const [response] = await Promise.all([
       tab.dt.waitForEvent(event => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused",

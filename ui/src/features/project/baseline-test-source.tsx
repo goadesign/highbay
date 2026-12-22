@@ -28,7 +28,7 @@ export function BaselineTestSourceView({ source, onRetry }: {
         </div>
       ) : null}
       {source.state !== "ready" ? null : source.result.files.length === 0 ? (
-        <p>Highbay couldn’t locate committed source for this test. Its saved output is still available.</p>
+        <p>The saved check has no source locations to display. You can still view its output.</p>
       ) : source.result.files.map((file) => <BaselineSourceFile key={file.path} file={file} />)}
     </div>
   );

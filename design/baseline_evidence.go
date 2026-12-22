@@ -20,6 +20,9 @@ var BaselineTestFailurePage = Type("BaselineTestFailurePage", func() {
 		Enum("complete", "partial", "unavailable")
 	})
 	Attribute("failures", ArrayOf(BaselineTestFailure), "Named failures recorded on this page. A package or setup failure may have no named failed tests.")
+	Attribute("log_status", String, "Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.", func() {
+		Enum("available", "absent", "unreadable")
+	})
 	Attribute("next_cursor", String, "Continuation of this check's failure list, absent on its last page.")
 	Required("op_id", "commit", "capture", "failures")
 })
@@ -62,6 +65,7 @@ func baselineTestFailureMethods() {
 		Description("Read failed test names recorded by the baseline shown in Discover or the baseline pinned to the saved repair. A failure cursor opens retained output from that original operation. Old checks may have no named evidence. This read never runs tests.")
 		Payload(func() {
 			Attribute("op_id", String, "Operation ID from the selected baseline.", func() { Pattern("^[0-9a-f]{32}$") })
+			Attribute("log_details", Boolean, "Include log_status by inspecting the saved output without reading the log itself.")
 			Attribute("cursor", String, "Continuation returned by the previous page of this same baseline.", func() {
 				MinLength(1)
 				MaxLength(128)
@@ -76,6 +80,7 @@ func baselineTestFailureMethods() {
 			GET("/workspace/adoption/baseline/{op_id}/failures")
 			Param("op_id")
 			Param("cursor")
+			Param("log_details")
 			Response(StatusOK)
 			Response("forbidden", StatusForbidden)
 			Response("not_found", StatusNotFound)

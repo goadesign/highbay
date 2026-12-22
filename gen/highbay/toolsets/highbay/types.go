@@ -1977,9 +1977,16 @@ type (
 		ModulePath string
 		// Progress or outcome of the selected module's check.
 		State string
-		// Result or recovery instructions after the operation ends.
+		// A confirmed cause of an incomplete check. time_limit requires interrupted.
+		// The other causes require setup_failed. Absent for older records and outcomes
+		// without a confirmed cause.
+		FailureReason *BaselineFailureReason
+		// Original diagnostic or result from the operation, available beside its saved
+		// output.
 		Message *string
 	}
+	// BaselineFailureReason is a nested type used by the generated JSON contract.
+	BaselineFailureReason = string
 	// BranchCommit is a nested type used by the generated JSON contract.
 	BranchCommit = struct {
 		// Local Git branch name.

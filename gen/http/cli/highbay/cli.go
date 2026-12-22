@@ -260,9 +260,10 @@ func ParseEndpoint(
 		highbayRerunBaselineCheckFlags    = flag.NewFlagSet("rerun-baseline-check", flag.ExitOnError)
 		highbayRerunBaselineCheckBodyFlag = new(cliStringFlag)
 
-		highbayGetBaselineTestFailuresFlags      = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
-		highbayGetBaselineTestFailuresOpIDFlag   = new(cliStringFlag)
-		highbayGetBaselineTestFailuresCursorFlag = new(cliStringFlag)
+		highbayGetBaselineTestFailuresFlags          = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
+		highbayGetBaselineTestFailuresOpIDFlag       = new(cliStringFlag)
+		highbayGetBaselineTestFailuresCursorFlag     = new(cliStringFlag)
+		highbayGetBaselineTestFailuresLogDetailsFlag = new(cliStringFlag)
 
 		highbayGetBaselineTestSourceFlags       = flag.NewFlagSet("get-baseline-test-source", flag.ExitOnError)
 		highbayGetBaselineTestSourceOpIDFlag    = new(cliStringFlag)
@@ -287,7 +288,8 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -605,6 +607,7 @@ func ParseEndpoint(
 	highbayRerunBaselineCheckFlags.Var(highbayRerunBaselineCheckBodyFlag, "body", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresCursorFlag, "cursor", "")
+	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresLogDetailsFlag, "log-details", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceOpIDFlag, "op-id", "Operation ID from the selected starting check.")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourcePackageFlag, "package", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceTestFlag, "test", "")
@@ -618,6 +621,7 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
+	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -1545,7 +1549,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBodyFlag.value)
 			case "get-baseline-test-failures":
 				endpoint = c.GetBaselineTestFailures()
-				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value)
+				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value, highbayGetBaselineTestFailuresLogDetailsFlag.value)
 			case "get-baseline-test-source":
 				endpoint = c.GetBaselineTestSource()
 				data, err = highbayc.BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpIDFlag.value, highbayGetBaselineTestSourcePackageFlag.value, highbayGetBaselineTestSourceTestFlag.value)
@@ -1563,6 +1567,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
+				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -3083,6 +3088,7 @@ func highbayGetBaselineTestFailuresUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-baseline-test-failures", os.Args[0])
 	fmt.Fprint(os.Stderr, " -op-id STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprint(os.Stderr, " -log-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3092,10 +3098,11 @@ func highbayGetBaselineTestFailuresUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID from the selected baseline.`)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+	fmt.Fprintln(os.Stderr, `    -log-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\" --log-details true")
 }
 
 func highbayGetBaselineTestSourceUsage() {
@@ -3207,6 +3214,7 @@ func highbayGetServiceImportFileUsage() {
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
+	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3214,10 +3222,11 @@ func highbayGetWorkspaceUsage() {
 	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 
 	// Flags list
+	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
 }
 
 func highbayListChangesUsage() {

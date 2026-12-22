@@ -31,6 +31,7 @@ func (c *ControlPlane) saveCheckedAdoption(saved savedAdoption) (savedAdoption, 
 		if unparsable := (*importguard.UnparsableSourceError)(nil); errors.As(err, &unparsable) {
 			failed := *saved.Baseline
 			failed.State, failed.Message = "setup_failed", new(incompleteImportReview(err).Error())
+			failed.FailureReason = new(genhighbay.BaselineFailureReason("service_imports_unreadable"))
 			saved.Baseline = &failed
 			return saved, c.cards.saveAdoption(saved)
 		}

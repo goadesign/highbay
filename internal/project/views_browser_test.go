@@ -458,6 +458,7 @@ rl.once("line", async (line) => {
   const unnamed = mode === "unnamed-fail";
   const damagedLog = mode === "setup-damaged-log";
   const setupFailed = mode === "setup-fail" || damagedLog;
+  const incomplete = mode === "incomplete";
   let output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
     : unnamed ? beforeTest : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
@@ -502,14 +503,17 @@ rl.once("line", async (line) => {
   }
   if (!passing && !setupFailed) {
     fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
-      complete: mode !== "partial-fail",
+      complete: mode !== "partial-fail" && !incomplete,
       failures,
     }));
   }
+  const diagnostic = incomplete ? "Go test ended before reporting a verdict."
+    : damagedLog ? "The preparation command stopped.\n" + "Additional command output.\n".repeat(64) + "End of the original diagnostic."
+    : "Go toolchain unavailable.\nInstall a Go toolchain and try again.";
   const result = passing
     ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
-    : setupFailed
-      ? { baseline: { state: "setup_failed", message: "Go toolchain unavailable.\nInstall a Go toolchain and try again." } }
+    : setupFailed || incomplete
+      ? { error: { message: diagnostic } }
       : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module.\n" + output.slice(-6000) } };
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
@@ -650,6 +654,8 @@ rl.once("line", async (line) => {
 				mode = "unnamed-fail"
 			case "partial":
 				mode = "partial-fail"
+			case "incomplete":
+				mode = "incomplete"
 			case "setup":
 				mode = "setup-fail"
 			case "damaged":
@@ -843,7 +849,7 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		}, nil,
 	))
 	observeCore(t, server, &teamFakes{core: core})
-	work, err := vp.cp.Load().GetWorkspace(user)
+	work, err := vp.cp.Load().GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, work.Activity, 1)
 	require.Len(t, work.Activity[0].Work, 2)

@@ -74,6 +74,9 @@ func readGoToolchain(operation context.Context, limit time.Duration) (controlpla
 		"GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
 	values, err := controlplane.ReadGoEnv(read, settings, slices.Concat(common, resolve))
 	if err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return controlplane.CheckGo{}, fmt.Errorf("Install Go or add it to PATH, then retry the check.\n%w", err)
+		}
 		return controlplane.CheckGo{}, fmt.Errorf("read the local Go toolchain and cache settings: %w", err)
 	}
 	for _, name := range []string{"GOROOT", "GOCACHE", "GOMODCACHE"} {

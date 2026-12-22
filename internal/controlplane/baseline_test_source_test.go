@@ -68,10 +68,11 @@ func TestGetBaselineTestSourceOpensOriginalFiles(t *testing.T) {
 	raw, err := json.Marshal(record)
 	require.NoError(t, err)
 	dir := filepath.Join(cp.checkWorkDir, check.OpID)
+	const accounting = `{"captured":17,"dropped":0}`
 	writeTree(t, dir, map[string]string{
 		baselineTestFailuresFile: string(raw),
 		outputFile:               "original failure\n",
-		outputMetaFile:           `{"captured":17,"dropped":0}`,
+		outputMetaFile:           accounting,
 	})
 	require.NoError(t, saveBaselineSource(dir, repo, "backend"))
 	request := &genhighbay.GetBaselineTestSourcePayload{OpID: check.OpID, Package: pkg, Test: "TestTotal/reported"}
@@ -98,9 +99,17 @@ func TestGetBaselineTestSourceOpensOriginalFiles(t *testing.T) {
 
 	// After Discover moves on, the same operation is still open through Repair.
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{}))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, outputMetaFile), []byte("damaged log accounting"), 0o600))
+	page, err := cp.GetBaselineTestFailures(owner, &genhighbay.GetBaselineTestFailuresPayload{
+		OpID: check.OpID, LogDetails: new(true),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, new("unreadable"), page.LogStatus)
+	assert.Len(t, page.Failures, len(record.Failures))
 	result, err = cp.GetBaselineTestSource(owner, request)
 	require.NoError(t, err)
 	assert.Equal(t, expected, result.Files)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, outputMetaFile), []byte(accounting), 0o600))
 
 	for _, tc := range []struct {
 		name string

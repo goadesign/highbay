@@ -81,7 +81,7 @@ func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
 	assert.Equal(t, inline.Architecture, loaded.architecture)
 	assert.Equal(t, second, loaded.systemEval)
 	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
-	workspace, err := reopened.GetWorkspace(user)
+	workspace, err := reopened.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, workspace.ReadyProposals, 1)
 
@@ -98,7 +98,7 @@ func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
 	owed := deriveSkepticOwed(records)
 	require.Len(t, owed, 1)
 	assert.Equal(t, next.card.RequestRevision, owed[0].reviewedRevision)
-	updatedWorkspace, err := reopened.GetWorkspace(user)
+	updatedWorkspace, err := reopened.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Equal(t, workspace.ReadyProposals, updatedWorkspace.ReadyProposals)
 	prior, found, err := records[0].revisionAt(record.card.RequestRevision)

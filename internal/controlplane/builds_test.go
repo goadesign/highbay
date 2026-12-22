@@ -149,7 +149,7 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	target, err := cp.AddToBuild(user, add)
 	require.NoError(t, err)
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		workspace, err := cp.GetWorkspace(user)
+		workspace, err := cp.GetWorkspace(user, nil)
 		if !assert.NoError(c, err) || !assert.NotNil(c, workspace.OpenBuild) {
 			return
 		}

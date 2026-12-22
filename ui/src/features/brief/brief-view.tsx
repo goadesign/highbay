@@ -7,7 +7,7 @@ import {
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import {
-  adoptionReadinessBadge, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice,
+  adoptionReadinessBadge, currentBaselineRecovery, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace, needsServiceChoice,
   repositorySetupHeading, shortCommit, type OpenCheckOutput,
 } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
@@ -101,7 +101,8 @@ export function BriefView({
   const hasDesign = designAddress !== undefined;
   const requestLeads = direction === undefined && !hasDesign;
   const blockedByTests = !hasDesign && adoption?.next_action === "fix_tests";
-  const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption?.next_action);
+  const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption);
+  const incompleteCheck = !hasDesign && adoption?.next_action === "run_baseline" ? currentBaselineRecovery(adoption) : undefined;
   const activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : undefined;
   const delivery = brief.delivery;
   const heldByMigration = migration !== undefined && migration.feature_change_id === brief.change_id;
@@ -161,7 +162,8 @@ export function BriefView({
   const setupHeading = underway !== undefined ? "Highbay is fixing the failing tests"
     : check !== undefined ? adoptionReadinessBadge(check).label
     : heldByMigration && (activeRepair === undefined || migration.state !== "waiting_for_baseline")
-      ? migrationHeadingForBrief(migration, brief.action, blockedByTests)
+      ? (migration.state === "waiting_for_baseline" ? incompleteCheck?.title : undefined) ??
+        migrationHeadingForBrief(migration, brief.action, blockedByTests)
       : activeRepair !== undefined ? repairHeadingForBrief(activeRepair)
         : canStartSaved ? undefined : repositoryHeading;
   const repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor"
@@ -199,7 +201,8 @@ export function BriefView({
   const waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open";
   const architectReport = guideWork === undefined || (showDeliveryStatus && waitsToOpen)
     ? undefined : <ArchitectWork work={guideWork} />;
-  const deliveryStatus = showSavedStatus ? "Your request is saved."
+  const deliveryStatus = showSavedStatus || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved)
+    ? "Your request is saved."
     : read ? "The Architect read this request."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."

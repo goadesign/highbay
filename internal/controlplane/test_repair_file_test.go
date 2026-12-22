@@ -220,7 +220,7 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	// Publishing it changes the workspace version even while the check runs.
 	repair.State, repair.Candidate.CandidateCheck.State = "checking", "running"
 	require.NoError(t, cp.cards.saveTestRepair(repair))
-	before, err := client.GetWorkspace(owner)
+	before, err := client.GetWorkspace(owner, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.NotNil(t, before.TestRepair)
 	assert.False(t, before.TestRepair.DiffAvailable)
@@ -233,7 +233,7 @@ func TestGetTestRepairFileReadsSavedLeaves(t *testing.T) {
 	wait, err := cp.WaitForChanges(owner, &genhighbay.WaitForChangesPayload{Since: before.Version})
 	require.NoError(t, err)
 	assert.NotEqual(t, before.Version, wait.Version)
-	view, err := client.GetWorkspace(owner)
+	view, err := client.GetWorkspace(owner, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	assert.Equal(t, wait.Version, view.Version)
 	require.NotNil(t, view.TestRepair)

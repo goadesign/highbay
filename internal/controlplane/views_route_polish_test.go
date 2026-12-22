@@ -22,8 +22,8 @@ type preparingBuildPageFixture struct {
 // GetWorkspace clears TargetProgress and AgreementSummaries while the build is
 // still preparing so /views must resolve the canonical ?change=<id> URL from
 // OpenBuild alone without falling back to BriefView.
-func (f *preparingBuildPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := f.buildProposalPageFixture.GetWorkspace(ctx)
+func (f *preparingBuildPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := f.buildProposalPageFixture.GetWorkspace(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

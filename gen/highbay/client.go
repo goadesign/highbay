@@ -1231,9 +1231,9 @@ func (c *Client) GetServiceImportFile(ctx context.Context, p *GetServiceImportFi
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - "workspace_replaced" (type *goa.ServiceError): The project folder no longer matches the folder opened by this running Highbay server. The owner must restore the original folder or reopen the project from the terminal.
 //   - error: internal error
-func (c *Client) GetWorkspace(ctx context.Context) (res *WorkspaceOverview, err error) {
+func (c *Client) GetWorkspace(ctx context.Context, p *GetWorkspacePayload) (res *WorkspaceOverview, err error) {
 	var ires any
-	ires, err = c.GetWorkspaceEndpoint(ctx, nil)
+	ires, err = c.GetWorkspaceEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

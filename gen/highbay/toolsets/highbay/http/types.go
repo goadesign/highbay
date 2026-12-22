@@ -2319,9 +2319,19 @@ type (
 		ModulePath *string `json:"module_path"`
 		// Progress or outcome of the selected module's check.
 		State *string `json:"state"`
-		// Result or recovery instructions after the operation ends.
+		// A confirmed cause of an incomplete check. time_limit requires interrupted.
+		// The other causes require setup_failed. Absent for older records and outcomes
+		// without a confirmed cause.
+		FailureReason *BaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+		// Original diagnostic or result from the operation, available beside its saved
+		// output.
 		Message *string `json:"message,omitempty"`
 	}
+	// BaselineFailureReasonTransport is the internal JSON transport type for BaselineFailureReasonTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BaselineFailureReasonTransport string
 	// BranchCommitTransport is the internal JSON transport type for BranchCommitTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

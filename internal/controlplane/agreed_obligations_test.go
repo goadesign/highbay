@@ -207,7 +207,7 @@ func TestAgreementGateCountsEveryUnresolvedKind(t *testing.T) {
 	// Needs you carries one entry for the whole revision's example and
 	// preserved-behavior reviews, keyed to the step that lists them, not
 	// one entry per item.
-	workspace, err := cp.GetWorkspace(agreedUser)
+	workspace, err := cp.GetWorkspace(agreedUser, nil)
 	require.NoError(t, err)
 	var obligationsEntries []*genhighbay.WorkspaceQuestion
 	for _, entry := range workspace.Waiting {
@@ -235,7 +235,7 @@ func TestAgreementGateCountsEveryUnresolvedKind(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	workspace, err = cp.GetWorkspace(agreedUser)
+	workspace, err = cp.GetWorkspace(agreedUser, nil)
 	require.NoError(t, err)
 	obligationsEntries = obligationsEntries[:0]
 	for _, entry := range workspace.Waiting {
@@ -254,7 +254,7 @@ func TestAgreementGateCountsEveryUnresolvedKind(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	workspace, err = cp.GetWorkspace(agreedUser)
+	workspace, err = cp.GetWorkspace(agreedUser, nil)
 	require.NoError(t, err)
 	for _, entry := range workspace.Waiting {
 		if question, ok := entry.Request.AsQuestion(); ok && question.ChangeID == agreed.ChangeID {
@@ -431,7 +431,7 @@ func TestSavedStudioProposalKeepsAgreementReadersConsistent(t *testing.T) {
 	require.NotNil(t, changed.ProposedRevision)
 	requestRevision := changed.ProposedRevision.RequestRevision
 
-	overview, err := cp.GetWorkspace(agreedUser)
+	overview, err := cp.GetWorkspace(agreedUser, nil)
 	require.NoError(t, err)
 	require.Len(t, overview.ReadyProposals, 1)
 	assert.Equal(t, requestRevision, overview.ReadyProposals[0].RequestRevision)

@@ -222,7 +222,7 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	assert.True(t, view.EarlyAgreementReview.Reported)
 	assert.Empty(t, view.EarlyAgreementReview.LateFindings)
 
-	before, err := cp.GetWorkspace(user)
+	before, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	retry, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
@@ -234,7 +234,7 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	var svcErr *goa.ServiceError
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
-	after, err := cp.GetWorkspace(user)
+	after, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Equal(t, before.Version, after.Version)
 }

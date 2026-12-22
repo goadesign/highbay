@@ -7,7 +7,7 @@ import { RepositoryFindingFiles } from "./features/project/repository-finding-fi
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { RepairCheckCard, TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
 import {
-  adoptionReadinessBadge, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
+  adoptionReadinessBadge, currentBaselineRecovery, currentServiceImports, designStartNotice, hasServiceCheck, isUnblockedNewWorkspace,
   needsAdoptionStrategy, needsServiceChoice,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit,
   type AdoptionService, type AdoptionStrategy,
@@ -198,6 +198,7 @@ export function WorkspaceAdoptionCards({
           error={adoption.state.cleanup.error}
           confirmedKey={adoption.state.confirmedCleanupKey}
           failedBaselineCommit={workspaceAdoption?.next_action === "fix_tests" ? workspaceAdoption.baseline?.commit : undefined}
+          incompleteBaseline={workspaceAdoption?.next_action === "run_baseline" ? currentBaselineRecovery(workspaceAdoption) : undefined}
           serviceCheck={migrationCheck === undefined || migrationCheckAction === undefined
             ? undefined
             : {
