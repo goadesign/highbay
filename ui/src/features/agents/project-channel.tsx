@@ -203,7 +203,11 @@ export function ProjectChannel({
       }
     };
     scrollToTarget();
-    const frame = window.requestAnimationFrame(scrollToTarget);
+    // Let the dock settle without pulling the reader back after they move.
+    const focusAfterOpening = document.activeElement;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement === focusAfterOpening) scrollToTarget();
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
 

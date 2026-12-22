@@ -112,10 +112,32 @@ const quickParent = await until(() => {
 }, "Quick Message did not show the same parent");
 expect(page.text(".quick-message-popover .channel-composer-audience") === "Everyone in Project channel can read this." &&
   page.text('.quick-message-popover [role="combobox"]') === "Notify automatically", "Quick Message hid audience or default notification");
-quickParent.click();
-await until(() => page.win.document.activeElement?.id === "channel-message-channel-7", "Quick Message did not open the full parent in the channel");
+const parentFrames = [];
+const requestFrame = page.win.requestAnimationFrame;
+page.win.requestAnimationFrame = callback => parentFrames.push(callback);
+let parentMessage;
+try {
+  quickParent.click();
+  parentMessage = await until(() => page.doc.activeElement?.id === "channel-message-channel-7" && page.doc.activeElement,
+    "Quick Message did not open the full parent in the channel");
+} finally {
+  page.win.requestAnimationFrame = requestFrame;
+}
+expect(parentFrames.length > 0, "opening the parent did not schedule a layout check");
 draft = composer(page);
 expect(draft.value === "Retry the receipt after an hour.", "reading the full parent replaced the draft");
+const transcript = page.$(".workspace-transcript");
+const readingPosition = transcript.scrollTop;
+const parentBounds = parentMessage.getBoundingClientRect;
+parentMessage.getBoundingClientRect = () => ({ ...parentBounds.call(parentMessage), top: 250 });
+draft.focus();
+try {
+  for (const callback of parentFrames) callback(page.win.performance.now());
+} finally {
+  parentMessage.getBoundingClientRect = parentBounds;
+}
+expect(page.doc.activeElement === draft && transcript.scrollTop === readingPosition,
+  "the earlier parent took focus or scrolled after the person moved to the composer");
 
 await chooseSkepticReply(page);
 const switchButton = () => page.$$('.channel-draft-feedback button').find(button => button.textContent.trim() === "Switch");

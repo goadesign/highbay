@@ -127498,7 +127498,9 @@ setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.f
 }
 };
 scrollToTarget();
-let frame = window.requestAnimationFrame(scrollToTarget);
+let focusAfterOpening = document.activeElement, frame = window.requestAnimationFrame(() => {
+document.activeElement === focusAfterOpening && scrollToTarget();
+});
 return () => window.cancelAnimationFrame(frame);
 }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]), (0, import_react53.useEffect)(() => {
 if (highlightedID === null) return;
