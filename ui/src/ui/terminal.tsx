@@ -1,9 +1,8 @@
 // terminal.tsx renders the docked interactive xterm.js terminal with
 // FitAddon + ResizeObserver sizing, live bottom tailing with wheel scrollback +
-// "Jump to live output", focused OSC 52 + copy-shortcut clipboard writes, and
-// Ctrl+Shift+Esc keyboard focus escape.
+// "Jump to live output", focused OSC 52 writes, and keyboard copy and exit.
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import {
@@ -20,6 +19,7 @@ import {
   roleNeedsUserInput,
 } from "../domain/roles";
 import { Button } from "./primitives";
+import { CopyRecoveryText, writeClipboardText } from "./clipboard-recovery";
 import { bytesToBase64 } from "../domain/attachments";
 
 // TerminalTicketOutcome returns a single-use WebSocket ticket or refusal message.
@@ -138,9 +138,8 @@ interface TerminalPaneProps {
   onFocusEscape: () => void;
 }
 
-// TerminalPane attaches one interactive xterm.js session with FitAddon, bottom
-// tailing, scrollback detection, focused OSC 52 + copy-shortcut clipboard writes,
-// and a "Jump to live output" pill.
+// TerminalPane attaches one interactive xterm.js session. A refused explicit
+// copy shortcut keeps only the requested selection available for manual copy.
 export function TerminalPane({
   role,
   roleState,
@@ -163,6 +162,8 @@ export function TerminalPane({
 }: TerminalPaneProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
+  const copyField = useRef<HTMLTextAreaElement>(null);
+  const copyHelpId = useId();
   const followLiveRef = useRef(true);
   const autoFocusRef = useRef(autoFocus);
   const onConsumeAutoFocusRef = useRef(onConsumeAutoFocus);
@@ -178,6 +179,7 @@ export function TerminalPane({
   const [closedDetails, setClosedDetails] = useState<ClosedDetails | null>(null);
   const [scrolledUp, setScrolledUp] = useState(false);
   const [reconnectNonce, setReconnectNonce] = useState(0);
+  const [copyRecovery, setCopyRecovery] = useState<{ text: string }>();
 
   const hasTerminal = roleState?.has_terminal ?? false;
   const isManaged = roleState?.terminal_managed ?? false;
@@ -185,6 +187,15 @@ export function TerminalPane({
   const needsInput = hasTerminal && isManaged && roleState !== undefined && roleNeedsUserInput(roleState, roleAttention);
   const chip = describeRoleChip(roleState, role, changes, roleAttention);
   const pulseWorking = !disabled && isManaged && working;
+
+  useEffect(() => {
+    if (copyRecovery !== undefined) copyField.current?.focus({ preventScroll: true });
+  }, [copyRecovery]);
+
+  function closeCopyRecovery() {
+    setCopyRecovery(undefined);
+    termRef.current?.focus();
+  }
 
   useEffect(() => {
     if (!hasTerminal) {
@@ -202,6 +213,7 @@ export function TerminalPane({
     setConnectError(null);
     setClosedDetails(null);
     setScrolledUp(false);
+    setCopyRecovery(undefined);
     followLiveRef.current = true;
 
     const abortController = new AbortController();
@@ -211,6 +223,7 @@ export function TerminalPane({
     let term: Terminal | null = null;
     let fitAddon: FitAddon | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let latestCopy = 0;
     const encoder = new TextEncoder();
 
     const sendFrame = (frame: TerminalClientFrame) => {
@@ -233,6 +246,7 @@ export function TerminalPane({
       term = new Terminal({
         disableStdin: isReadOnly,
         cursorBlink: !isReadOnly,
+        macOptionClickForcesSelection: true,
         scrollback: 5000,
         fontSize: 13,
         lineHeight: 1.24,
@@ -276,17 +290,16 @@ export function TerminalPane({
           onFocusEscapeRef.current();
           return false;
         }
-        if (
-          event.type === "keydown" &&
-          term !== null &&
-          term.hasSelection() &&
-          ((event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === "c") ||
-            (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "c"))
-        ) {
-          const selected = term.getSelection();
-          if (selected !== "") {
+        if (event.type === "keydown" && event.key.toLowerCase() === "c" && !event.altKey && term !== null &&
+            ((event.metaKey && !event.ctrlKey) || (event.ctrlKey && event.shiftKey && !event.metaKey))) {
+          const text = term.getSelection();
+          if (text !== "") {
             event.preventDefault();
-            writeTerminalClipboard(selected);
+            const attempt = ++latestCopy;
+            void writeClipboardText(text).then((copied) => {
+              if (disposed || attempt !== latestCopy || !document.hasFocus() || !host.contains(document.activeElement)) return;
+              setCopyRecovery(copied ? undefined : { text });
+            });
             return false;
           }
         }
@@ -671,6 +684,26 @@ export function TerminalPane({
           className="highbay-terminal-host"
           data-terminal-input=""
         />
+        {copyRecovery === undefined ? null : (
+          <section className="terminal-copy-recovery" aria-label="Copy terminal selection" onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.ctrlKey && event.shiftKey) {
+              setCopyRecovery(undefined);
+              onFocusEscape();
+            } else {
+              closeCopyRecovery();
+            }
+          }}>
+            <div className="terminal-copy-recovery-actions">
+              <p id={copyHelpId}>Clipboard access is unavailable. Copy the selected text.</p>
+              <Button variant="secondary" onClick={closeCopyRecovery}>Close</Button>
+            </div>
+            <CopyRecoveryText label="Selected terminal text" describedBy={copyHelpId}
+              text={copyRecovery.text} fieldRef={copyField} />
+          </section>
+        )}
         {scrolledUp ? (
           <Button
             variant="secondary"
