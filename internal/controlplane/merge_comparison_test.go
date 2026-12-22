@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -59,9 +60,15 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	require.NoError(t, err)
 	refs := productionBuildGit(t, f.repo, "for-each-ref", "--format=%(refname) %(objectname)")
 
-	comparison, err := prepareMergeComparison(f.ctx, f.repo, "", f.branch, base,
-		t.TempDir(), evidence, record.diagramLayouts)
+	inputs := mergeReviewInputs{
+		repo: f.repo, branch: f.branch, base: base, evidence: evidence, layouts: record.diagramLayouts,
+	}
+	slot := t.TempDir()
+	prepared, comparison, err := prepareMergeReview(f.ctx, slot, inputs)
 	require.NoError(t, err)
+	reopened, _, err := prepareMergeReview(f.ctx, slot, inputs)
+	require.NoError(t, err)
+	assert.Equal(t, prepared, reopened)
 	after, err := os.ReadFile(index)
 	require.NoError(t, err)
 	assert.Equal(t, before, after, "preparing does not modify the project index")
@@ -202,6 +209,57 @@ func TestMergeComparisonFileDistinguishesNonTextChanges(t *testing.T) {
 		assert.True(t, ok, file.name)
 		assert.Equal(t, file.reason, patch, file.name)
 	}
+}
+
+// TestPrepareMergeReviewReusesOnlyCurrentInputs proves two reads of the same
+// owner offer share its objects, while a layout edit invalidates that review.
+func TestPrepareMergeReviewReusesOnlyCurrentInputs(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "written", "")
+	// The result contains no design report, so its preparation must work
+	// without a local Git committer identity.
+	productionBuildGit(t, f.repo, "config", "user.name", "")
+	_, err := runGitRead(f.ctx, f.repo, "var", "GIT_COMMITTER_IDENT")
+	require.Error(t, err)
+	slot := t.TempDir()
+	inputs := mergeReviewInputs{
+		repo: f.repo, branch: f.branch, base: f.payload.ExpectedHeadCommit,
+		evidence: comparisonFixtureEvidence(t, f),
+		layouts: map[string]json.RawMessage{
+			"containers": json.RawMessage(`{"orders":{"x":20,"y":40}}`),
+		},
+	}
+	first, comparison, err := prepareMergeReview(f.ctx, slot, inputs)
+	require.NoError(t, err)
+	originalRecord, err := os.Stat(filepath.Join(slot, mergeReviewPreparationFile))
+	require.NoError(t, err)
+	again, repeated, err := prepareMergeReview(f.ctx, slot, inputs)
+	require.NoError(t, err)
+	reopenedRecord, err := os.Stat(filepath.Join(slot, mergeReviewPreparationFile))
+	require.NoError(t, err)
+	assert.True(t, os.SameFile(originalRecord, reopenedRecord), "reopening did not rewrite the record")
+	assert.Equal(t, first, again)
+	assert.Equal(t, comparison, repeated)
+	otherSlot := t.TempDir()
+	other, independent, err := prepareMergeReview(f.ctx, otherSlot, inputs)
+	require.NoError(t, err)
+	assert.Equal(t, first.ID, other.ID, "equivalent inputs identify the same proposed integration")
+
+	inputs.layouts["containers"] = json.RawMessage(`{"orders":{"x":80,"y":120}}`)
+	changed, pending, err := prepareMergeReview(f.ctx, slot, inputs)
+	require.NoError(t, err)
+	assert.NotEqual(t, first.ID, changed.ID)
+	assert.NotEqual(t, comparison.tree, pending.tree)
+	assert.NoDirExists(t, comparison.repo)
+	assert.DirExists(t, independent.repo, "replacing this slot did not change another offer's files")
+	layout, found, err := pending.file(f.ctx, diagramLayoutPath)
+	require.NoError(t, err)
+	require.True(t, found)
+	source, ok := layout.after.Content.AsText()
+	require.True(t, ok)
+	assert.Contains(t, string(source), `"x": 80`)
+	assert.Equal(t, inputs.base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+	assert.NoFileExists(t, filepath.Join(f.repo, diagramLayoutPath))
 }
 
 // comparisonFixtureEvidence reads the actual saved run and revisions used by
