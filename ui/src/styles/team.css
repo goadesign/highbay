@@ -65,7 +65,7 @@
 
 .workspace-messages {
   list-style: none;
-  padding: var(--s2) 0;
+  padding: var(--s2) 0 0;
   margin-block: 0;
   display: grid;
   gap: var(--s3);
@@ -109,6 +109,11 @@
   align-items: baseline;
   gap: 0 var(--s2);
   min-inline-size: 0;
+}
+
+/* The direct reply lines up with the whole byline when its metadata wraps. */
+.channel-message-head:has([data-direct-reply]) {
+  align-items: center;
 }
 
 .channel-from {
