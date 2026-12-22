@@ -118,14 +118,30 @@ export function DetailPane({
     headingRef.current?.focus({ preventScroll: true });
     return () => {
       if (typeof document === "undefined") return;
-      const target = resolveDialogReturnFocus({
-        active: document.activeElement,
-        body: document.body,
-        documentElement: document.documentElement,
-        dialog: null,
-        opener: openerRef.current,
-      });
-      target?.focus();
+      const opener = openerRef.current;
+      const restore = () => {
+        const target = resolveDialogReturnFocus({
+          active: document.activeElement,
+          body: document.body,
+          documentElement: document.documentElement,
+          dialog: null,
+          opener,
+        });
+        target?.focus();
+      };
+      // Closing Details releases the slot before React reveals Agents.
+      // Restore only after the opener is visible and focus still belongs
+      // to the close action.
+      if (opener?.closest("#highbay-agents[hidden]") != null) {
+        const previousFocus = document.activeElement;
+        window.requestAnimationFrame(() => {
+          if (document.activeElement === previousFocus && opener.closest("[hidden], [inert]") === null) {
+            restore();
+          }
+        });
+      } else {
+        restore();
+      }
     };
   }, []);
 

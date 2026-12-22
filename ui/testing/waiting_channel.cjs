@@ -151,8 +151,28 @@ module.exports = async function testWaitingChannel() {
     assert.ok(win.document.activeElement === details, "closing Details returns focus to its opener");
 
     await act(() => { composer.focus(); openDetails(composer); });
+    let focusedWhileHidden = false;
+    composer.addEventListener("focus", () => { focusedWhileHidden ||= dock.hidden; });
     await act(() => find('[aria-label="Close Details"]').click());
+    await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
     assert.ok(win.document.activeElement === composer, "Details restores its opener after revealing the dock");
+    assert.equal(focusedWhileHidden, false, "focus returns only after the dock becomes visible");
+
+    await act(() => openDetails(composer));
+    const frames = [];
+    const requestFrame = win.requestAnimationFrame;
+    win.requestAnimationFrame = (callback) => frames.push(callback);
+    try {
+      await act(() => find('[aria-label="Close Details"]').click());
+    } finally {
+      win.requestAnimationFrame = requestFrame;
+    }
+    assert.ok(frames.length > 0, "closing Details queues focus while its opener is hidden");
+    await act(() => {
+      details.focus();
+      for (const callback of frames) callback(win.performance.now());
+    });
+    assert.ok(win.document.activeElement === details, "an intervening focus change wins over the queued return");
 
     width = 390;
     const request = find('textarea[aria-label="Request"]');
