@@ -16,6 +16,7 @@ import postcss from "postcss";
 import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
+import testAgentsFocus from "./testing/agents_focus.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -10198,6 +10199,8 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
   assert.deepEqual([db.before.label, db.before.value, db.after.value], ["POSTGRES_DB", "incidents", "incidents, notify"]);
   assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
 });
+
+test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
 
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
