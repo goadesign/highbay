@@ -427,6 +427,7 @@ func checkRepositoryAdoptionInBrowser(t *testing.T) {
 
 	helperDir := t.TempDir()
 	modeFile := filepath.Join(helperDir, "mode.txt")
+	releaseFile := filepath.Join(helperDir, "finish-baseline")
 	require.NoError(t, os.WriteFile(modeFile, []byte("hold-fail\n"), 0o600))
 	helperScript := filepath.Join(helperDir, "baseline_helper.cjs")
 	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
@@ -441,15 +442,15 @@ rl.once("line", async (line) => {
   const mode = fs.readFileSync(modeFile, "utf8").trim();
   const passing = mode === "pass" || mode === "hold-pass";
   if (mode === "hold-fail" || mode === "hold-pass") {
-    // Let the browser inspect the active check before the helper reports its verdict.
-    const release = passing ? "pass" : "fail";
+    // Releasing the verdict leaves the saved test data selected by mode intact.
+    const releaseFile = process.argv[3];
     await new Promise((resolve) => {
       const finish = () => {
-        if (fs.readFileSync(modeFile, "utf8").trim() !== release) return;
-        fs.unwatchFile(modeFile, finish);
+        if (!fs.existsSync(releaseFile)) return;
+        fs.unwatchFile(releaseFile, finish);
         resolve();
       };
-      fs.watchFile(modeFile, { interval: 25 }, finish);
+      fs.watchFile(releaseFile, { interval: 25 }, finish);
       finish();
     });
   }
@@ -519,7 +520,7 @@ rl.once("line", async (line) => {
 		WorkspaceDir:     repo,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
 
-		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile) },
+		CheckHelper:  func() *exec.Cmd { return exec.Command(node, helperScript, modeFile, releaseFile) },
 		CheckTimeout: time.Minute,
 	})
 	// Leave the current commit unchecked and put saved requests between the
@@ -619,14 +620,16 @@ rl.once("line", async (line) => {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-baseline" {
-			mode := "fail"
-			switch r.URL.Query().Get("rerun") {
-			case "hold":
-				mode = "hold-pass"
-			case "finish":
-				mode = "pass"
-			}
-			if err := os.WriteFile(modeFile, []byte(mode+"\n"), 0o600); err != nil {
+			if r.URL.Query().Get("rerun") == "hold" {
+				if err := os.Remove(releaseFile); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				if err := os.WriteFile(modeFile, []byte("hold-pass\n"), 0o600); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			} else if err := os.WriteFile(releaseFile, nil, 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
