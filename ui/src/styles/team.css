@@ -164,7 +164,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action {
+  /* Inbox replies publish in Project channel, so their destination stays visible. */
+  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action:not([data-inbox-reply]) {
     opacity: 0;
   }
 }

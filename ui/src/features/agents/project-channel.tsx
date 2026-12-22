@@ -565,7 +565,7 @@ export function ProjectChannel({
                         {formatRelativeTime(entry.sent_at_ms)}
                       </time> : null}
                       {canChannelReply || inboxRecipient !== undefined || needsYouDismiss ? (
-                        <span className="channel-reply-action">
+                        <span className="channel-reply-action" data-inbox-reply={inboxRecipient !== undefined || undefined}>
                           {needsYouDismiss ? (
                             <Button
                               variant="ghost"
