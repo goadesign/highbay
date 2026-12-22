@@ -74,7 +74,7 @@ func (c *ControlPlane) GetBaselineTestFailures(
 	}
 	var logEnd int64
 	if logDetails || !noFailures {
-		files, err := openSavedCheckOutput(dir)
+		files, err := c.openSavedCheckOutput(ctx, dir)
 		if files != nil {
 			defer files.close()
 			logEnd = files.logEnd

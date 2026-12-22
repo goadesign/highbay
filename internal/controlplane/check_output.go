@@ -86,13 +86,13 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 			return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no check with the requested operation ID"))
 		}
 	}
-	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_check_output")
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_check_output")
 	span.SetAttributes(attribute.String("highbay.check.op_id", opID))
 	defer func() { endCheckSpan(span, retErr) }()
 	if !opIDPattern.MatchString(opID) || c.checkWorkDir == "" {
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q", opID))
 	}
-	files, err := openSavedCheckOutput(filepath.Join(c.checkWorkDir, opID))
+	files, err := c.openSavedCheckOutput(ctx, filepath.Join(c.checkWorkDir, opID))
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +132,12 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 // openSavedCheckOutput inspects the original accounting and opens the files
 // a log read would use, without reading their contents. Missing accounting
 // means no log was saved. Damaged accounting or files return an error.
-func openSavedCheckOutput(dir string) (_ *savedCheckOutput, retErr error) {
+func (c *ControlPlane) openSavedCheckOutput(
+	ctx context.Context, dir string,
+) (_ *savedCheckOutput, retErr error) {
+	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.open_saved_check_output")
+	span.SetAttributes(attribute.String("highbay.check.op_id", filepath.Base(dir)))
+	defer func() { endCheckSpan(span, retErr) }()
 	raw, found, err := readNoFollow(dir, outputMetaFile)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil

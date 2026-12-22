@@ -105,6 +105,20 @@ func assertBaselineDetailsOptIn(
 	assert.Equal(t, baseline.Message, legacy.Adoption.Baseline.Message)
 }
 
+// TestLoadAdoptionRefusesAnImpossibleFailureReason keeps invalid saved
+// outcomes from reaching callers that consume the closed result.
+func TestLoadAdoptionRefusesAnImpossibleFailureReason(t *testing.T) {
+	store := &cardStore{dir: t.TempDir()}
+	opID := newOperationID()
+	require.NoError(t, store.saveAdoption(savedAdoption{
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: opID, State: "passed", FailureReason: new(genhighbay.BaselineFailureReason("time_limit")),
+		},
+	}))
+	_, err := store.loadAdoption()
+	require.ErrorContains(t, err, "saved baseline operation "+opID+" has an invalid failure reason")
+}
+
 // TestAdoptionBaselineFollowsTheInspectedCommit exercises both Discover
 // mutations, concurrent branch advancement, brief recovery, and the actual
 // check helper and native Go command boundary.

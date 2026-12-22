@@ -11,6 +11,9 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 // TestBaselineTestEvidenceAnchorsTheOriginalLog distinguishes interlaced
@@ -143,7 +146,9 @@ func TestBaselineTestEvidenceReadsAnOldCheck(t *testing.T) {
 // with the originating check and only link to retained text.
 func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
 	team := testTeamBinding()
-	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), Team: team})
+	spans := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), Team: team, TracerProvider: provider})
 	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
 	opID := strings.Repeat("a", 32)
 	commit := genhighbay.RepositoryCommit(strings.Repeat("b", 40))
@@ -151,6 +156,11 @@ func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: baseline}))
 	cp.checkWorkDir = t.TempDir()
 	dir := filepath.Join(cp.checkWorkDir, opID)
+	request := &genhighbay.GetBaselineTestFailuresPayload{OpID: opID, LogDetails: new(true)}
+	absent, err := cp.GetBaselineTestFailures(owner, request)
+	require.NoError(t, err)
+	assert.Equal(t, new("absent"), absent.LogStatus)
+
 	record := baselineTestFailures{Complete: true}
 	for index := range baselineTestFailurePageSize + 1 {
 		record.Failures = append(record.Failures, baselineTestFailure{
@@ -166,7 +176,6 @@ func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
 		outputMetaFile:           `{"captured":7,"dropped":0}`,
 	})
 
-	request := &genhighbay.GetBaselineTestFailuresPayload{OpID: opID, LogDetails: new(true)}
 	first, err := cp.GetBaselineTestFailures(owner, request)
 	require.NoError(t, err)
 	require.Len(t, first.Failures, baselineTestFailurePageSize)
@@ -183,6 +192,28 @@ func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
 	assert.Nil(t, second.Failures[0].OutputCursor)
 	assert.Nil(t, second.NextCursor)
 	assert.Equal(t, new("unreadable"), second.LogStatus)
+
+	// Missing details leave the legacy response closed, but the same failed
+	// file read still needs to appear in the trace.
+	legacy, err := cp.GetBaselineTestFailures(owner, &genhighbay.GetBaselineTestFailuresPayload{
+		OpID: opID, Cursor: first.NextCursor,
+	})
+	require.NoError(t, err)
+	assert.Nil(t, legacy.LogStatus)
+	assert.Equal(t, second.Failures, legacy.Failures)
+	var statuses []codes.Code
+	for _, span := range spans.Ended() {
+		if span.Name() != "highbay.controlplane.open_saved_check_output" {
+			continue
+		}
+		statuses = append(statuses, span.Status().Code)
+		if span.Status().Code == codes.Error {
+			require.Len(t, span.Events(), 1)
+			assert.Equal(t, "exception", span.Events()[0].Name)
+		}
+	}
+	assert.Equal(t, []codes.Code{codes.Unset, codes.Unset, codes.Error, codes.Error}, statuses)
+
 	writeTree(t, dir, map[string]string{
 		outputFile:       "",
 		outputMetaFile:   `{"captured":0,"dropped":0}`,
