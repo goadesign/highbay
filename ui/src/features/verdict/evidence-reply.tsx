@@ -15,6 +15,7 @@ export function EvidenceReply({ storageKey, onRemove, checkLine }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
+  const focusOnOpen = useRef(false);
 
   function removeFromEvidence(returnFocus: boolean) {
     if (returnFocus) checkLine()?.focus({ preventScroll: true });
@@ -30,6 +31,7 @@ export function EvidenceReply({ storageKey, onRemove, checkLine }: {
       if (saved === undefined) {
         removeFromEvidence(document.activeElement === trigger.current || focused && document.activeElement === document.body);
       } else {
+        focusOnOpen.current = focused;
         setDraft(saved);
       }
     } catch {
@@ -40,7 +42,7 @@ export function EvidenceReply({ storageKey, onRemove, checkLine }: {
   }
 
   if (draft !== undefined) {
-    return <SavedVerificationReply draft={draft} assignmentUnavailable={false} focusOnOpen
+    return <SavedVerificationReply draft={draft} assignmentUnavailable={false} focusOnOpen={focusOnOpen}
       onClose={() => {
         setDraft(undefined);
         window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));

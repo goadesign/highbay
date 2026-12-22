@@ -7911,6 +7911,123 @@ test("Activity focuses a reply receipt when it renders without taking focus from
   }
 });
 
+test("a Builder assignment update keeps focus with the failed check or the person's other work", async (t) => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM("<button id='other'>Other work</button><div id='root'></div>", {
+    url: "http://localhost/views", pretendToBeVisual: true,
+  });
+  const { document } = window;
+  const globals = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  // React can load before jsdom and select its legacy focus event shim.
+  window.HTMLElement.prototype.attachEvent = () => {};
+  window.HTMLElement.prototype.detachEvent = () => {};
+
+  const original = { handle: "builder-1", service_key: "loans", generation: "1".repeat(64) };
+  const replacement = { ...original, generation: "2".repeat(64) };
+  const cases = [
+    { name: "focused words become read-only", words: "Please inspect this failed check.", next: replacement },
+    { name: "another control keeps focus", words: "Please inspect this failed check.", next: replacement, other: true },
+    { name: "no focus is reclaimed after the person leaves", words: "Please inspect this failed check.", next: replacement, other: true, blur: true },
+    { name: "the check takes focus when an empty composer loses its Builder" },
+    { name: "an empty composer closes without interrupting other work", other: true },
+  ];
+  const host = document.getElementById("root");
+  const other = document.getElementById("other");
+  let saved;
+  const indexedDB = {
+    open() {
+      const open = {};
+      queueMicrotask(() => {
+        open.result = {
+          close() {},
+          transaction() {
+            const transaction = {
+              objectStore: () => ({
+                get() {
+                  const read = { result: saved };
+                  queueMicrotask(() => {
+                    read.onsuccess();
+                    transaction.oncomplete();
+                  });
+                  return read;
+                },
+              }),
+            };
+            return transaction;
+          },
+        };
+        open.onsuccess();
+      });
+      return open;
+    },
+  };
+  try {
+    const { VerificationFailureReply } = bundleChannelModule(
+      "src/features/build/verification-failure-reply.tsx", new Map(), { ...globals, indexedDB },
+    );
+    const actions = {
+      draftScope: "demo", disabled: false, request: () => assert.fail("a workspace update must never send a reply"),
+      rememberPost: () => {}, viewChannel: () => {},
+    };
+    function Check({ builder }) {
+      const [open, setOpen] = React.useState(false);
+      const line = React.useRef(null);
+      return React.createElement("li", { ref: line, tabIndex: -1 },
+        React.createElement(VerificationFailureReply, {
+          actions, runID: "run-1", check: { scenario_id: "check-loans", check_index: 0 }, checkLabel: "Loans",
+          checkLine: () => line.current, builder, nameBuilder: () => "Builder · Loans", open,
+          onOpen: () => setOpen(true), onClose: () => setOpen(false),
+        }));
+    }
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      saved = scenario.words === undefined ? undefined : {
+        revision: "draft-1", builder: original, recipientLabel: "Builder · Loans", words: scenario.words,
+        files: [], delivery: "draft",
+      };
+      const root = createRoot(host);
+      const update = (builder) => React.act(async () => root.render(React.createElement(Check, { builder })));
+      try {
+        await update(original);
+        await React.act(() => host.querySelector("button").click());
+        const editor = host.querySelector("textarea");
+        assert.equal(editor.value, scenario.words ?? "");
+        assert.ok(document.activeElement === editor, "the open composer must own focus before the workspace update");
+        if (scenario.other) other.focus();
+        if (scenario.blur) other.blur();
+        await update(scenario.next);
+        if (scenario.words !== undefined) {
+          const reader = host.querySelector(".verification-reply");
+          const close = reader?.querySelector("button");
+          assert.equal(reader?.querySelector("textarea")?.value, scenario.words);
+          assert.ok(reader?.querySelector("textarea")?.readOnly, "the original words remain readable");
+          assert.ok(!reader?.querySelector('button[type="submit"]'), "the old recipient cannot receive this draft");
+          const expected = scenario.blur ? document.body : scenario.other ? other : close;
+          assert.ok(document.activeElement === expected, "the assignment update should only move focus from the removed composer");
+          assert.match(document.getElementById(close.getAttribute("aria-describedby"))?.textContent ?? "",
+            /original Builder assignment is no longer available/, "the focused control describes why the draft became read-only");
+        } else {
+          assert.equal(host.querySelector(".verification-reply"), null, "the empty composer closes when its Builder disappears");
+          const expected = scenario.other ? other : host.querySelector("li");
+          assert.ok(document.activeElement === expected, "focus only returns to the failed check when its composer owned focus");
+          await update(replacement);
+          assert.equal(host.querySelector("button")?.textContent, "Reply", "a new Builder gets a fresh action");
+          assert.ok(document.activeElement === expected, "the returned assignment should keep the reader's place");
+        }
+      } finally {
+        await React.act(() => root.unmount());
+      }
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    window.close();
+  }
+});
+
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
   const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
   const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);

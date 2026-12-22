@@ -93188,9 +93188,9 @@ onDiscard,
 onDiscarded,
 onOpenProjectChannel
 }) {
-let [busy, setBusy] = (0, import_react22.useState)(!1), [confirmDiscard, setConfirmDiscard] = (0, import_react22.useState)(!1), [error62, setError] = (0, import_react22.useState)(), reader = (0, import_react22.useRef)(null), close = (0, import_react22.useRef)(null), discard = (0, import_react22.useRef)(null);
-(0, import_react22.useEffect)(() => {
-focusOnOpen && document.activeElement === document.body && close.current?.focus({ preventScroll: !0 });
+let [busy, setBusy] = (0, import_react22.useState)(!1), [confirmDiscard, setConfirmDiscard] = (0, import_react22.useState)(!1), [error62, setError] = (0, import_react22.useState)(), reader = (0, import_react22.useRef)(null), close = (0, import_react22.useRef)(null), discard = (0, import_react22.useRef)(null), assignmentNotice = (0, import_react22.useId)();
+(0, import_react22.useLayoutEffect)(() => {
+focusOnOpen.current && document.activeElement === document.body && close.current?.focus({ preventScroll: !0 }), focusOnOpen.current = !1;
 }, [focusOnOpen]);
 async function discardDraft() {
 if (!confirmDiscard) {
@@ -93210,12 +93210,24 @@ document.activeElement === document.body && discard.current?.focus({ preventScro
 }
 }
 return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "verification-reply", ref: reader, children: [
-/* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Button, { ref: close, type: "button", variant: "ghost", disabled: busy, "aria-expanded": !0, onClick: onClose, children: "Close saved reply" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(
+Button,
+{
+ref: close,
+type: "button",
+variant: "ghost",
+disabled: busy,
+"aria-expanded": !0,
+onClick: onClose,
+"aria-describedby": assignmentUnavailable ? assignmentNotice : void 0,
+children: "Close saved reply"
+}
+) }),
 /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("p", { children: [
 "Saved reply to ",
 draft.recipientLabel
 ] }),
-assignmentUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { role: "status", children: "The original Builder assignment is no longer available." }) : null,
+assignmentUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { id: assignmentNotice, role: "status", children: "The original Builder assignment is no longer available." }) : null,
 draft.delivery === "unknown" ? /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { role: "status", children: "Highbay couldn\u2019t confirm whether this reply was sent." }),
 onOpenProjectChannel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(LinkButton, { variant: "text", onClick: (event) => onOpenProjectChannel(event.currentTarget), children: "Open Project channel" })
@@ -123998,7 +124010,12 @@ builder: { handle, service_key, generation }
 
 var import_jsx_runtime62 = __toESM(require_jsx_runtime());
 function VerificationFailureReply({ actions, runID, check: check2, checkLabel, checkLine, builder, nameBuilder, open: open2, onOpen, onClose }) {
-let key = verificationReplyDraftKey(actions.draftScope, runID, check2), [loaded, setLoaded] = (0, import_react39.useState)(!1), [draft, setDraft] = (0, import_react39.useState)(), [error62, setError] = (0, import_react39.useState)(), [sending, setSending] = (0, import_react39.useState)(!1), [discarding, setDiscarding] = (0, import_react39.useState)(!1), [posted, setPosted] = (0, import_react39.useState)(), saved = (0, import_react39.useRef)(void 0), nextEdit = (0, import_react39.useRef)(void 0), saving = (0, import_react39.useRef)(void 0), sendingNow = (0, import_react39.useRef)(!1), field = (0, import_react39.useRef)(null), picker = (0, import_react39.useRef)(null), replyTrigger = (0, import_react39.useRef)(null), focusRecoveryOnOpen = (0, import_react39.useRef)(!1), receipt = (0, import_react39.useRef)(null), focusAfterSend = (0, import_react39.useRef)(!1);
+let key = verificationReplyDraftKey(actions.draftScope, runID, check2), [loaded, setLoaded] = (0, import_react39.useState)(!1), [draft, setDraft] = (0, import_react39.useState)(), [error62, setError] = (0, import_react39.useState)(), [sending, setSending] = (0, import_react39.useState)(!1), [discarding, setDiscarding] = (0, import_react39.useState)(!1), [posted, setPosted] = (0, import_react39.useState)(), saved = (0, import_react39.useRef)(void 0), nextEdit = (0, import_react39.useRef)(void 0), saving = (0, import_react39.useRef)(void 0), sendingNow = (0, import_react39.useRef)(!1), field = (0, import_react39.useRef)(null), picker = (0, import_react39.useRef)(null), replyTrigger = (0, import_react39.useRef)(null), focusRecoveryOnOpen = (0, import_react39.useRef)(!1), receipt = (0, import_react39.useRef)(null), focusAfterSend = (0, import_react39.useRef)(!1), trackComposerFocus = (0, import_react39.useCallback)((form) => {
+if (form !== null)
+return () => {
+focusRecoveryOnOpen.current = form.contains(document.activeElement);
+};
+}, []);
 (0, import_react39.useEffect)(() => {
 let current = !0;
 return readVerificationReplyDraft(key).then((restored) => {
@@ -124055,6 +124072,11 @@ words: "",
 files: [],
 delivery: "draft"
 }), assigned = builder !== void 0 && reply !== void 0 && reply.builder.handle === builder.handle && reply.builder.service_key === builder.service_key && reply.builder.generation === builder.generation, recover = draft !== void 0 && !sending && (!assigned || discarding), canSend = !actions.disabled && !sending && assigned && draft !== void 0 && (draft.words.trim() !== "" || draft.files.length > 0);
+(0, import_react39.useEffect)(() => {
+if (!loaded || !open2 || reply !== void 0) return;
+let focusCheck = focusRecoveryOnOpen.current;
+focusRecoveryOnOpen.current = !1, focusCheck && document.activeElement === document.body && checkLine()?.focus({ preventScroll: !0 }), onClose();
+}, [loaded, open2, reply, checkLine, onClose]);
 async function send2() {
 if (!canSend || sendingNow.current || draft === void 0) return;
 let form = field.current?.form, focusedWhenSending = form?.contains(document.activeElement) === !0;
@@ -124117,7 +124139,7 @@ SavedVerificationReply,
 {
 draft,
 assignmentUnavailable: !assigned,
-focusOnOpen: focusRecoveryOnOpen.current,
+focusOnOpen: focusRecoveryOnOpen,
 saveError: error62,
 onClose: () => closeReply(!0),
 onDiscard: discardDraft,
@@ -124128,7 +124150,7 @@ onOpenProjectChannel: (opener) => actions.viewChannel(void 0, opener)
 }
 );
 let replyLabel = "Reply to ".concat(reply.recipientLabel, " in Project channel");
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("form", { className: "verification-reply", onSubmit: (event) => {
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("form", { className: "verification-reply", ref: trackComposerFocus, onSubmit: (event) => {
 event.preventDefault(), send2();
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("p", { children: replyLabel }),
@@ -135750,7 +135772,7 @@ var import_react74 = __toESM(require_react());
 var import_react73 = __toESM(require_react());
 var import_jsx_runtime103 = __toESM(require_jsx_runtime());
 function EvidenceReply({ storageKey, onRemove, checkLine }) {
-let [draft, setDraft] = (0, import_react73.useState)(), [busy, setBusy] = (0, import_react73.useState)(!1), [error62, setError] = (0, import_react73.useState)(), trigger = (0, import_react73.useRef)(null);
+let [draft, setDraft] = (0, import_react73.useState)(), [busy, setBusy] = (0, import_react73.useState)(!1), [error62, setError] = (0, import_react73.useState)(), trigger = (0, import_react73.useRef)(null), focusOnOpen = (0, import_react73.useRef)(!1);
 function removeFromEvidence(returnFocus) {
 returnFocus && checkLine()?.focus({ preventScroll: !0 }), onRemove();
 }
@@ -135759,7 +135781,7 @@ let focused = document.activeElement === trigger.current;
 setBusy(!0), setError(void 0);
 try {
 let saved = await readVerificationReplyDraft(storageKey);
-saved === void 0 ? removeFromEvidence(document.activeElement === trigger.current || focused && document.activeElement === document.body) : setDraft(saved);
+saved === void 0 ? removeFromEvidence(document.activeElement === trigger.current || focused && document.activeElement === document.body) : (focusOnOpen.current = focused, setDraft(saved));
 } catch {
 setError("This browser couldn\u2019t open the saved reply.");
 } finally {
@@ -135771,7 +135793,7 @@ SavedVerificationReply,
 {
 draft,
 assignmentUnavailable: !1,
-focusOnOpen: !0,
+focusOnOpen,
 onClose: () => {
 setDraft(void 0), window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: !0 }));
 },

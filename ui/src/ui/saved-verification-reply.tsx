@@ -1,16 +1,17 @@
 // Build and Evidence use the same read-only recovery controls for a failed check.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import type { VerificationReplyContent } from "../domain/verification-reply-drafts";
 import { Button, LinkButton, Textarea } from "./primitives";
 
 // SavedVerificationReply recovers the original words and files. It removes
 // the displayed draft only on confirmation and keeps it visible on a conflict.
+// It consumes the caller's focus request once, after the previous view leaves.
 export function SavedVerificationReply({
   draft, assignmentUnavailable, focusOnOpen, saveError, onClose, onDiscard, onDiscarded, onOpenProjectChannel,
 }: {
   draft: VerificationReplyContent;
   assignmentUnavailable: boolean;
-  focusOnOpen: boolean;
+  focusOnOpen: React.RefObject<boolean>;
   saveError?: string;
   onClose: () => void;
   onDiscard: () => Promise<boolean>;
@@ -23,9 +24,11 @@ export function SavedVerificationReply({
   const reader = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const discard = useRef<HTMLButtonElement>(null);
+  const assignmentNotice = useId();
 
-  useEffect(() => {
-    if (focusOnOpen && document.activeElement === document.body) close.current?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (focusOnOpen.current && document.activeElement === document.body) close.current?.focus({ preventScroll: true });
+    focusOnOpen.current = false;
   }, [focusOnOpen]);
 
   async function discardDraft() {
@@ -59,12 +62,13 @@ export function SavedVerificationReply({
   return (
     <div className="verification-reply" ref={reader}>
       <div className="workspace-actions">
-        <Button ref={close} type="button" variant="ghost" disabled={busy} aria-expanded onClick={onClose}>
+        <Button ref={close} type="button" variant="ghost" disabled={busy} aria-expanded onClick={onClose}
+          aria-describedby={assignmentUnavailable ? assignmentNotice : undefined}>
           Close saved reply
         </Button>
       </div>
       <p>Saved reply to {draft.recipientLabel}</p>
-      {assignmentUnavailable ? <p role="status">The original Builder assignment is no longer available.</p> : null}
+      {assignmentUnavailable ? <p id={assignmentNotice} role="status">The original Builder assignment is no longer available.</p> : null}
       {draft.delivery === "unknown" ? (
         <div>
           <p role="status">Highbay couldn’t confirm whether this reply was sent.</p>

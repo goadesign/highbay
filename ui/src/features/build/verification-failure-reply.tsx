@@ -1,5 +1,5 @@
 // A reply stays attached to the failed check and the Builder the person saw.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { attachmentError, encodeAttachments } from "../../domain/attachments";
 import type { TeamMessage, VerificationCheckLocation, VerificationRepairBuilder } from "../../types";
 import { Button, FileInput, Icon, LinkButton, SavedVerificationReply, Textarea } from "../../ui";
@@ -50,6 +50,13 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   const focusRecoveryOnOpen = useRef(false);
   const receipt = useRef<HTMLDivElement>(null);
   const focusAfterSend = useRef(false);
+
+  // React calls this cleanup while the form still owns its descendants. The
+  // replacement reader can restore focus without taking it from other work.
+  const trackComposerFocus = useCallback((form: HTMLFormElement | null) => {
+    if (form === null) return;
+    return () => { focusRecoveryOnOpen.current = form.contains(document.activeElement); };
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -140,6 +147,16 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   const canSend = !actions.disabled && !sending && assigned &&
     draft !== undefined && (draft.words.trim() !== "" || draft.files.length > 0);
 
+  // There is no composer without content or a current Builder. Close the empty
+  // editor and keep the person at its check if the editor had focus.
+  useEffect(() => {
+    if (!loaded || !open || reply !== undefined) return;
+    const focusCheck = focusRecoveryOnOpen.current;
+    focusRecoveryOnOpen.current = false;
+    if (focusCheck && document.activeElement === document.body) checkLine()?.focus({ preventScroll: true });
+    onClose();
+  }, [loaded, open, reply, checkLine, onClose]);
+
   // Persist the possibly delivered state before dispatch. An uncertain
   // response leaves the text and files available without retrying the post.
   async function send() {
@@ -207,7 +224,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
     );
   }
   if (recover) {
-    return <SavedVerificationReply draft={draft} assignmentUnavailable={!assigned} focusOnOpen={focusRecoveryOnOpen.current}
+    return <SavedVerificationReply draft={draft} assignmentUnavailable={!assigned} focusOnOpen={focusRecoveryOnOpen}
       saveError={error} onClose={() => closeReply(true)} onDiscard={discardDraft}
       onDiscarded={(returnFocus) => {
         saved.current = undefined;
@@ -220,7 +237,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   }
   const replyLabel = `Reply to ${reply.recipientLabel} in Project channel`;
   return (
-    <form className="verification-reply" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+    <form className="verification-reply" ref={trackComposerFocus} onSubmit={(event) => { event.preventDefault(); void send(); }}>
       <p>{replyLabel}</p>
       {reply.delivery === "unknown" && !sending ? (
         <div>
