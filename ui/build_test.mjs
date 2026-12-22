@@ -8857,7 +8857,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     snapshot: snap, questions: [cardQuestion], activeKey: cardQuestion.key, draft: { choice: "", words: "" }, disabled: false,
     onPreview: () => {}, onDraft: () => {}, onAnswer: () => {},
   }));
-  assert.ok(channelHtml.includes("Everyone in Project channel can read your answer. It notifies the Architect and anyone you @mention."),
+  assert.ok(channelHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message."),
     "a Change Card question says its answer is posted to Project channel before the person answers");
   const [firstQuestion] = items;
   const changedQuestion = {

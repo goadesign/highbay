@@ -2,7 +2,7 @@
 // change a specific outcome, flow step, or assumption directly inline.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { storedValue } from "../browser-storage";
-import { ChannelPostAudience } from "./channel-post-audience";
+import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
 import type { DecisionSubmission } from "../types";
 import { ModalDialog } from "./dialog";
@@ -206,7 +206,7 @@ export function RowRequest({
           }
         }}
       />
-      {intent === "ask" ? <ChannelPostAudience content="this" recipient="the Architect" mentions /> : null}
+      {intent === "ask" ? <ProjectChannelAudience notify="Architect and anyone you @mention" /> : null}
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
         <Button variant="secondary" type="submit" disabled={!canSend && !savingCorrection}

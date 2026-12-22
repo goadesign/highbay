@@ -570,7 +570,7 @@ if (!input.keep) {
   const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
     .find((button) => button.textContent === label);
   expect(reopened.text('main section[aria-label="Unsent answer"] .ui-channel-audience') ===
-    "Everyone in Project channel can read this. It notifies the Architect and anyone you @mention.",
+    "Notify Architect and anyone you @mention. Everyone in Project channel can read your message.",
     "the unsent answer did not say who reads and is notified by the post");
   answerButton(reopened, "Send to Architect").click();
   await until(() => !hasDraft(reopened), "posting the message did not clear the submitted draft");

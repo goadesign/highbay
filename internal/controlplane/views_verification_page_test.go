@@ -348,8 +348,8 @@ const startAudience = page.text(panel + " .ui-channel-audience");
 button("Ask a Builder to start it", panel).click();
 const request = await until(() => page.sent("POST", "/team/messages")[0], "the browser did not ask the Builder to start the result");
 const startedService = request.body.context.value.service_key;
-expect(startAudience === "Everyone in Project channel can read this request. It notifies " +
-  (startedService === undefined ? "the Builder" : "Builder · " + startedService) + ".",
+expect(startAudience === "Notify " + (startedService === undefined ? "Builder" : "Builder · " + startedService) +
+  ". Everyone in Project channel can read your message.",
   "the start request did not name the Builder it notifies");
 expect(request.body.to === "builder" && request.body.context.type === "live_target" &&
   request.body.context.value.target_id === input.target && request.body.context.value.candidate_commit === input.candidate,
@@ -368,7 +368,7 @@ setWords.call(message, "Try sending a receipt.");
 message.dispatchEvent(new page.win.Event("input", {bubbles: true}));
 const ask = await until(() => button("Ask Builder", panel), "the specific service request was unavailable");
 expect(page.text(panel + " .trial-form .ui-channel-audience") ===
-  "Everyone in Project channel can read this. It notifies Builder · receipts and anyone you @mention.",
+  "Notify Builder · receipts and anyone you @mention. Everyone in Project channel can read your message.",
   "the request did not name the selected service's Builder");
 ask.click();
 const selected = await until(() => page.sent("POST", "/team/messages")[1], "the selected service was not sent");

@@ -17,8 +17,8 @@ import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
-  ArrivalToast, Button, ChannelPostAudience, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, Select,
-  TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting,
+  ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
+  Select, TerminalPane, Textarea, finishLiveLayout, useAgentsWaiting,
 } from "./ui";
 import { baselineEvidenceForOperation } from "./domain/adoption";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
@@ -465,8 +465,7 @@ export function WorkspaceOverlays({
       >
         {designNote?.context.kind !== "inspection" ? null : (
           <>
-            <ChannelPostAudience recipient="the Architect" mentions content={designNote.context.position.kind === "document"
-              ? "your question and the selected passage" : "your question and this contract reference"} />
+            <ProjectChannelAudience notify="Architect and anyone you @mention" />
             <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
               aria-label={designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}>{designNote.subject}</blockquote>
             <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />

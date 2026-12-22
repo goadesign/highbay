@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Button, ChannelPostAudience, WorkspaceLink } from "../../ui";
+import { Button, ProjectChannelAudience, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { clearProposalAnswer, type ProposalAnswerDraft } from "../../workspace-route";
 
@@ -32,7 +32,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
       <p className="overview-status">{removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal."}</p>
       {draft.question === undefined ? null : <strong id={questionID}>{draft.question}</strong>}
       <UnsentAnswerQuote words={words} describedBy={draft.question === undefined ? undefined : questionID} />
-      <ChannelPostAudience content="this" recipient="the Architect" mentions />
+      <ProjectChannelAudience notify="Architect and anyone you @mention" />
       {state === "failed" ? <p role="alert">Highbay could not send the message. Try again.</p> : null}
       <div className="workspace-actions">
         {draft.revision === currentRevision ? null : <WorkspaceLink variant="quiet"

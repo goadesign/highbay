@@ -9,7 +9,7 @@ export { agentsWaiting, claimAgentsSlot, useAgentsWaiting } from "./right-slot";
 export { EditorSuggestions, Popover } from "./popover";
 export { AgentChoiceFields, AgentDiscoveryNotice, CheckInstalledAgentsButton, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
-export { ChannelPostAudience } from "./channel-post-audience";
+export { ProjectChannelAudience } from "./project-channel-audience";
 export { headingIDs, resolveDocumentSection } from "./document-sections";
 export {
   documentReadingPlace, isReturningToDesignReading, restoreDocumentReadingPlace,

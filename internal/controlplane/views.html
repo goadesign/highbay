@@ -10766,11 +10766,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     inline-size: min(100%, var(--channel-column-w));
     margin-inline: auto;
   }
-  .channel-composer-audience {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12.5px;
-  }
   .channel-offline,
   .model-install {
     border-radius: var(--r-sm);
@@ -47645,14 +47640,10 @@ return -1;
 }
 
 var import_jsx_runtime32 = __toESM(require_jsx_runtime());
-function ChannelPostAudience({ content, recipient, mentions }) {
-return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("p", { className: "ui-channel-audience", children: [
-"Everyone in Project channel can read ",
-content,
-". It notifies ",
-recipient,
-mentions ? " and anyone you @mention" : "",
-"."
+function ProjectChannelAudience({ id, notify }) {
+return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("p", { id, className: "ui-channel-audience", children: [
+notify === void 0 ? "" : "Notify ".concat(notify, ". "),
+"Everyone in Project channel can read your message."
 ] });
 }
 
@@ -93265,7 +93256,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 }
 }
 ),
-intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ChannelPostAudience, { content: "this", recipient: "the Architect", mentions: !0 }) : null,
+intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }) : null,
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { role: "alert", className: "workspace-error", children: error62 }),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "row-request-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(
@@ -127279,12 +127270,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "chann
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: onCancel, disabled, children: "Cancel reply" })
 ] });
 }
-function ProjectChannelAudience({ id, notify }) {
-return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("p", { id, className: "channel-composer-audience", children: [
-notify === void 0 ? "" : "Notify ".concat(notify, ". "),
-"Everyone in Project channel can read your message."
-] });
-}
 function channelNotificationOptions(builders, tester, serviceTitles, singleServiceKey) {
 let also = "Agents you @mention or reply to may also be notified.";
 return [
@@ -128548,7 +128533,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("section", { className: "p
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { className: "overview-status", children: removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal." }),
 draft.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("strong", { id: questionID, children: draft.question }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(UnsentAnswerQuote, { words, describedBy: draft.question === void 0 ? void 0 : questionID }),
-/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ChannelPostAudience, { content: "this", recipient: "the Architect", mentions: !0 }),
+/* @__PURE__ */ (0, import_jsx_runtime82.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }),
 state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "alert", children: "Highbay could not send the message. Try again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { className: "workspace-actions", children: [
 draft.revision === currentRevision ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(
@@ -129690,7 +129675,7 @@ children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architec
 }
 ),
 children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)(import_jsx_runtime86.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ChannelPostAudience, { recipient: "the Architect", mentions: !0, content: designNote.context.position.kind === "document" ? "your question and the selected passage" : "your question and this contract reference" }),
+/* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 "blockquote",
 {
@@ -134038,7 +134023,7 @@ explanation: decision?.architect_view ?? active.ambiguity?.explanation,
 options,
 progress: localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : void 0,
 headerAction: changedChoice ? void 0 : reviewLater,
-audience: answerPostsToChannel(active) ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(ChannelPostAudience, { content: "your answer", recipient: "the Architect", mentions: !0 }) : void 0,
+audience: answerPostsToChannel(active) ? /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }) : void 0,
 answer: active.answer,
 answerNotice: draftSource === void 0 ? answerNotice : /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(
 WorkspaceLink,
@@ -136317,7 +136302,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 }
 )
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ChannelPostAudience, { content: "this", recipient: trialBuilder(requestedSubject), mentions: !0 }),
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ProjectChannelAudience, { notify: "".concat(trialBuilder(requestedSubject), " and anyone you @mention") }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { type: "submit", variant: "primary", disabled: pending || !canAskBuilder || words.trim() === "", children: pending ? "Sending\u2026" : "Ask Builder" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { variant: "ghost", disabled: pending, onClick: () => onStop(running.candidate_commit), children: pending ? "Stopping\u2026" : "Stop running result" })
@@ -136336,7 +136321,7 @@ onValueChange: setServiceKey
 }
 )
 ] }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ChannelPostAudience, { content: "this request", recipient: trialBuilder(requestedSubject), mentions: !1 }),
+/* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ProjectChannelAudience, { notify: trialBuilder(requestedSubject) }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { variant: "primary", disabled: pending || !canAskBuilder, onClick: () => void onAsk("Start this result so I can try it.", requestedSubject), children: pending ? "Sending\u2026" : "Ask a Builder to start it" })
 ] }) : null,
 nextModel === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
@@ -136353,7 +136338,7 @@ onConfigure
 ] }) });
 }
 function trialBuilder(service) {
-return service === void 0 ? "the Builder" : "Builder \xB7 " + service;
+return service === void 0 ? "Builder" : "Builder \xB7 " + service;
 }
 function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure }) {
 let saved = model.connection, setDraft = onChangeDraft, choice = draft ?? (saved.kind === "gateway" ? { kind: "gateway", address: saved.gateway_addr } : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" }), current = active?.connection, savedLabel = saved.kind === "none" ? "No model configured" : saved.kind === "gateway" ? saved.gateway_addr : "".concat(formatProviderName(saved.provider), " \xB7 ").concat(saved.model_name), currentLabel = current === void 0 ? void 0 : current.kind === "none" ? "No model configured" : current.kind === "gateway" ? current.gateway_addr : "".concat(formatProviderName(current.provider), " \xB7 ").concat(current.model_name), valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
