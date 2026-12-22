@@ -23,6 +23,8 @@ import (
 func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 	return runtime.ToolCallExecutorFunc(func(ctx context.Context, _ *runtime.ToolCallMeta, call *runtime.ToolCall) (*runtime.ToolExecutionResult, error) {
 		switch call.Name {
+		case genhighbay.AddressBriefCorrection:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "address_brief_correction", genhighbay.SpecAddressBriefCorrection())
 		case genhighbay.ApproveMerge:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "approve_merge", genhighbay.SpecApproveMerge())
 		case genhighbay.AskPerson:

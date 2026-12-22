@@ -85,6 +85,7 @@ type Endpoints struct {
 	BeginChange                   goa.Endpoint
 	GetBrief                      goa.Endpoint
 	RecordBriefOutcomes           goa.Endpoint
+	AddressBriefCorrection        goa.Endpoint
 	SubmitBriefCorrection         goa.Endpoint
 	WithdrawBriefCorrection       goa.Endpoint
 	BeginMigrationChange          goa.Endpoint
@@ -237,6 +238,7 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                   NewBeginChangeEndpoint(s),
 		GetBrief:                      NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:           NewRecordBriefOutcomesEndpoint(s),
+		AddressBriefCorrection:        NewAddressBriefCorrectionEndpoint(s),
 		SubmitBriefCorrection:         NewSubmitBriefCorrectionEndpoint(s),
 		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionEndpoint(s),
 		BeginMigrationChange:          NewBeginMigrationChangeEndpoint(s),
@@ -379,6 +381,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
+	e.AddressBriefCorrection = m(e.AddressBriefCorrection)
 	e.SubmitBriefCorrection = m(e.SubmitBriefCorrection)
 	e.WithdrawBriefCorrection = m(e.WithdrawBriefCorrection)
 	e.BeginMigrationChange = m(e.BeginMigrationChange)
@@ -1060,6 +1063,15 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RecordBriefOutcomesPayload)
 		return s.RecordBriefOutcomes(ctx, p)
+	}
+}
+
+// NewAddressBriefCorrectionEndpoint returns an endpoint function that calls
+// the method "address_brief_correction" of service "highbay".
+func NewAddressBriefCorrectionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AddressBriefCorrectionPayload)
+		return s.AddressBriefCorrection(ctx, p)
 	}
 }
 

@@ -2347,7 +2347,7 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 		}
 		err = json.Unmarshal([]byte(*highbayRecordBriefOutcomesBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"correction_explanation\": {\n         \"reason\": {\n            \"type\": \"needs_clarification\",\n            \"value\": {\n               \"reason\": \"gkn\"\n            }\n         }\n      },\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }'")
 		}
 		if body.Direction == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
@@ -2357,11 +2357,6 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 		}
 		if body.Direction != nil {
 			if err2 := validateBriefDesignDirectionRequestBody(body.Direction, "body.direction"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-		if body.CorrectionExplanation != nil {
-			if err2 := validateBriefCorrectionExplanationRequestBody(body.CorrectionExplanation, "body.correction_explanation"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -2388,8 +2383,135 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 	if body.Direction != nil {
 		v.Direction = marshalBriefDesignDirectionRequestBodyToHighbayBriefDesignDirection(body.Direction)
 	}
-	if body.CorrectionExplanation != nil {
-		v.CorrectionExplanation = marshalBriefCorrectionExplanationRequestBodyToHighbayBriefCorrectionExplanation(body.CorrectionExplanation)
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildAddressBriefCorrectionPayload builds the payload for the highbay
+// address_brief_correction endpoint from CLI flags.
+func BuildAddressBriefCorrectionPayload(highbayAddressBriefCorrectionBody *string, highbayAddressBriefCorrectionChangeID *string) (*highbay.AddressBriefCorrectionPayload, error) {
+	var err error
+	var body AddressBriefCorrectionRequestBody
+	{
+		if highbayAddressBriefCorrectionBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayAddressBriefCorrectionBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"additional_source_reads\": [\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         },\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         }\n      ],\n      \"previous_revision\": 4780171527966715666,\n      \"response\": {\n         \"type\": \"already_covered\",\n         \"value\": {\n            \"reason\": \"agd\",\n            \"subject\": {\n               \"target\": {\n                  \"type\": \"outcome\",\n                  \"value\": {\n                     \"number\": 28548322967717569\n                  }\n               }\n            }\n         }\n      }\n   }'")
+		}
+		if body.Response.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("response", "body"))
+		}
+		if body.PreviousRevision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_revision", body.PreviousRevision, 1, true))
+		}
+
+		if err2 := body.Response.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Response.Kind()) {
+			case "reword":
+				actual, _ := body.Response.AsReword()
+				if actual != nil {
+					if err2 := validateBriefWordingEditRequestBody(actual, "body.response.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "already_covered":
+				actual, _ := body.Response.AsAlreadyCovered()
+				if actual != nil {
+					if err2 := validateExistingBriefWordingRequestBody(actual, "body.response.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "needs_clarification":
+				actual, _ := body.Response.AsNeedsClarification()
+				if actual != nil {
+					if err2 := validateBriefCorrectionClarificationRequestBody(actual, "body.response.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+		for _, e := range body.AdditionalSourceReads {
+			if e != nil {
+				if err2 := validateBriefSourceReadRequestBody(e, "body.additional_source_reads[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayAddressBriefCorrectionChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayAddressBriefCorrectionChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.AddressBriefCorrectionPayload{
+		PreviousRevision: body.PreviousRevision,
+	}
+	if body.Response.Kind() != "" {
+		switch string(body.Response.Kind()) {
+		case "reword":
+			actual, _ := body.Response.AsReword()
+			var obj *highbay.BriefWordingEdit
+			if actual != nil {
+				obj = marshalBriefWordingEditRequestBodyToHighbayBriefWordingEdit(actual)
+			}
+			u := v.Response
+			u.SetReword((*highbay.BriefWordingEdit)(obj))
+			v.Response = u
+		case "remove_outcome":
+			actual, _ := body.Response.AsRemoveOutcome()
+			var obj *highbay.BriefOutcomeRemoval
+			if actual != nil {
+				obj = marshalBriefOutcomeRemovalRequestBodyToHighbayBriefOutcomeRemoval(actual)
+			}
+			u := v.Response
+			u.SetRemoveOutcome((*highbay.BriefOutcomeRemoval)(obj))
+			v.Response = u
+		case "already_covered":
+			actual, _ := body.Response.AsAlreadyCovered()
+			var obj *highbay.ExistingBriefWording
+			if actual != nil {
+				obj = marshalExistingBriefWordingRequestBodyToHighbayExistingBriefWording(actual)
+			}
+			u := v.Response
+			u.SetAlreadyCovered((*highbay.ExistingBriefWording)(obj))
+			v.Response = u
+		case "needs_clarification":
+			actual, _ := body.Response.AsNeedsClarification()
+			var obj *highbay.BriefCorrectionClarification
+			if actual != nil {
+				obj = marshalBriefCorrectionClarificationRequestBodyToHighbayBriefCorrectionClarification(actual)
+			}
+			u := v.Response
+			u.SetNeedsClarification((*highbay.BriefCorrectionClarification)(obj))
+			v.Response = u
+		}
+	}
+	if body.AdditionalSourceReads != nil {
+		v.AdditionalSourceReads = make([]*highbay.BriefSourceRead, len(body.AdditionalSourceReads))
+		for i, val := range body.AdditionalSourceReads {
+			if val == nil {
+				v.AdditionalSourceReads[i] = nil
+				continue
+			}
+			v.AdditionalSourceReads[i] = marshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(val)
+		}
 	}
 	v.ChangeID = changeID
 

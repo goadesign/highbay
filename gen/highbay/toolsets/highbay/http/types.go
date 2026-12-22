@@ -8,6 +8,34 @@
 package http
 
 type (
+	// AddressBriefCorrectionPayloadTransport is the internal JSON transport type for AddressBriefCorrectionPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AddressBriefCorrectionPayloadTransport struct {
+		// The saved brief for which Highbay assigned the correction.
+		ChangeID *string `json:"change_id"`
+		// The current direction revision, from outcomes.revision in get_brief or
+		// revision in the last direction write result.
+		PreviousRevision *int64 `json:"previous_revision"`
+		// The Architect's answer to the selected correction.
+		Response *BriefCorrectionResponse `json:"response"`
+		// New private sources the Architect consulted to answer this correction.
+		// Earlier source reads remain saved.
+		AdditionalSourceReads []*BriefSourceReadTransport `json:"additional_source_reads,omitempty"`
+	}
+	// AddressBriefCorrectionResultTransport is the internal JSON transport type for AddressBriefCorrectionResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AddressBriefCorrectionResultTransport struct {
+		// Who acts next after this report and the one available step.
+		NextAction *BriefNextActionOutcomeTransport `json:"next_action"`
+		// Version to use when replacing this direction.
+		Revision *int64 `json:"revision"`
+		// The system's scope and the outcomes the Architect plans to cover.
+		Direction *BriefDesignDirectionTransport `json:"direction"`
+	}
 	// ApproveMergePayloadTransport is the internal JSON transport type for ApproveMergePayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -669,10 +697,9 @@ type (
 		// Current repository facts and the permitted next step during first-use
 		// repository setup.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
-		// Who acts next for this brief's repository setup and the exact step, derived
-		// from the adoption and the saved repository scope. Present exactly when
-		// adoption is present (the Architect's read); the Skeptic's read carries
-		// neither.
+		// Who acts next on this brief and the exact step, derived from its pending
+		// corrections and repository setup. Available to the Architect when the brief
+		// has a next step. The Skeptic's read does not return it.
 		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 		// The repository commit and any service the owner selected for this request.
 		RepositoryScope *RepositoryScopeTransport `json:"repository_scope,omitempty"`
@@ -1526,10 +1553,6 @@ type (
 		PreviousRevision *int64 `json:"previous_revision"`
 		// The complete replacement scope and outcomes.
 		Direction *BriefDesignDirectionTransport `json:"direction"`
-		// For the next saved correction, explain why the existing wording covers it or
-		// what the person needs to clarify. Keep the current direction when supplying
-		// this explanation.
-		CorrectionExplanation *BriefCorrectionExplanationTransport `json:"correction_explanation,omitempty"`
 	}
 	// RecordBriefOutcomesResultTransport is the internal JSON transport type for RecordBriefOutcomesResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2378,15 +2401,6 @@ type (
 		// The exact saved scope or outcome that covers the request.
 		Wording *string `json:"wording"`
 	}
-	// BriefCorrectionExplanationTransport is the internal JSON transport type for BriefCorrectionExplanationTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	BriefCorrectionExplanationTransport struct {
-		// The existing wording already covers the request, or the person needs to
-		// clarify it.
-		Reason *BriefCorrectionExplanationReason `json:"reason"`
-	}
 	// BriefCorrectionSubjectTransport is the internal JSON transport type for BriefCorrectionSubjectTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2442,8 +2456,8 @@ type (
 		SystemScope *string `json:"system_scope"`
 		// What the proposed design should let people or other systems do.
 		Outcomes []string `json:"outcomes"`
-		// Private evidence of the sources consulted so far. Leave it out until there
-		// is a source read to report.
+		// Private evidence of sources the Architect consulted. A report may add newly
+		// consulted sources. A saved direction includes the earlier reads too.
 		SourceReads []*BriefSourceReadTransport `json:"source_reads,omitempty"`
 	}
 	// BriefNextActionOutcomeTransport is the internal JSON transport type for BriefNextActionOutcomeTransport.
@@ -2465,6 +2479,12 @@ type (
 	BriefOutcomeNumberTransport struct {
 		// One-based number shown next to that outcome.
 		Number *int `json:"number"`
+	}
+	// BriefOutcomeRemovalTransport is the internal JSON transport type for BriefOutcomeRemovalTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefOutcomeRemovalTransport struct {
 	}
 	// BriefOutcomesTransport is the internal JSON transport type for BriefOutcomesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2495,6 +2515,14 @@ type (
 		ReadAt *string `json:"read_at,omitempty"`
 		// The information from this source that matters to this change.
 		Observed *string `json:"observed"`
+	}
+	// BriefWordingEditTransport is the internal JSON transport type for BriefWordingEditTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefWordingEditTransport struct {
+		// The new sentence the person will see for the selected item.
+		Wording *string `json:"wording"`
 	}
 	// BriefWorkspaceActionTransport is the internal JSON transport type for BriefWorkspaceActionTransport.
 	// It lives in the toolset-local http package and is used only for JSON

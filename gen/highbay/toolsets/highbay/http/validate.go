@@ -13,6 +13,97 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// ValidateAddressBriefCorrectionPayloadTransport runs the validations defined on AddressBriefCorrectionPayloadTransport.
+func ValidateAddressBriefCorrectionPayloadTransport(body *AddressBriefCorrectionPayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.PreviousRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous_revision", "body"))
+	}
+	if body.Response == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("response", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.PreviousRevision != nil {
+		if *body.PreviousRevision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.previous_revision", *body.PreviousRevision, 1, true))
+		}
+	}
+	if body.Response != nil {
+
+		if err2 := body.Response.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Response.Kind()) {
+			case "reword":
+				actual, _ := body.Response.AsReword()
+				if actual != nil {
+					if err2 := ValidateBriefWordingEditTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "already_covered":
+				actual, _ := body.Response.AsAlreadyCovered()
+				if actual != nil {
+					if err2 := ValidateExistingBriefWordingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "needs_clarification":
+				actual, _ := body.Response.AsNeedsClarification()
+				if actual != nil {
+					if err2 := ValidateBriefCorrectionClarificationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	for _, e := range body.AdditionalSourceReads {
+		if e != nil {
+			if err2 := ValidateBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateAddressBriefCorrectionResultTransport runs the validations defined on AddressBriefCorrectionResultTransport.
+func ValidateAddressBriefCorrectionResultTransport(body *AddressBriefCorrectionResultTransport) (err error) {
+	if body.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
+	}
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if body.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.NextAction != nil {
+		if err2 := ValidateBriefNextActionOutcomeTransport(body.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Revision != nil {
+		if *body.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 1, true))
+		}
+	}
+	if body.Direction != nil {
+		if err2 := ValidateBriefDesignDirectionTransport(body.Direction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateApproveMergePayloadTransport runs the validations defined on ApproveMergePayloadTransport.
 func ValidateApproveMergePayloadTransport(body *ApproveMergePayloadTransport) (err error) {
 	if body.ChangeID == nil {
@@ -2358,11 +2449,6 @@ func ValidateRecordBriefOutcomesPayloadTransport(body *RecordBriefOutcomesPayloa
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.CorrectionExplanation != nil {
-		if err2 := ValidateBriefCorrectionExplanationTransport(body.CorrectionExplanation); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
 	return
 }
 
@@ -3990,38 +4076,6 @@ func ValidateBriefCorrectionCoverageTransport(body *BriefCorrectionCoverageTrans
 	return
 }
 
-// ValidateBriefCorrectionExplanationTransport runs the validations defined on BriefCorrectionExplanationTransport.
-func ValidateBriefCorrectionExplanationTransport(body *BriefCorrectionExplanationTransport) (err error) {
-	if body.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if body.Reason != nil {
-
-		if err2 := body.Reason.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Reason.Kind()) {
-			case "already_covered":
-				actual, _ := body.Reason.AsAlreadyCovered()
-				if actual != nil {
-					if err2 := ValidateExistingBriefWordingTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "needs_clarification":
-				actual, _ := body.Reason.AsNeedsClarification()
-				if actual != nil {
-					if err2 := ValidateBriefCorrectionClarificationTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
 // ValidateBriefCorrectionSubjectTransport runs the validations defined on BriefCorrectionSubjectTransport.
 func ValidateBriefCorrectionSubjectTransport(body *BriefCorrectionSubjectTransport) (err error) {
 	if body.Target == nil {
@@ -4348,6 +4402,20 @@ func ValidateBriefSourceReadTransport(body *BriefSourceReadTransport) (err error
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *body.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*body.Observed) > 1000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *body.Observed, utf8.RuneCountInString(*body.Observed), 1000, false))
+		}
+	}
+	return
+}
+
+// ValidateBriefWordingEditTransport runs the validations defined on BriefWordingEditTransport.
+func ValidateBriefWordingEditTransport(body *BriefWordingEditTransport) (err error) {
+	if body.Wording == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("wording", "body"))
+	}
+	if body.Wording != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.wording", *body.Wording, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Wording) > 400 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.wording", *body.Wording, utf8.RuneCountInString(*body.Wording), 400, false))
 		}
 	}
 	return

@@ -296,6 +296,10 @@ type Client struct {
 	// record_brief_outcomes endpoint.
 	RecordBriefOutcomesDoer goahttp.Doer
 
+	// AddressBriefCorrection Doer is the HTTP client used to make requests to the
+	// address_brief_correction endpoint.
+	AddressBriefCorrectionDoer goahttp.Doer
+
 	// SubmitBriefCorrection Doer is the HTTP client used to make requests to the
 	// submit_brief_correction endpoint.
 	SubmitBriefCorrectionDoer goahttp.Doer
@@ -656,6 +660,7 @@ func NewClient(
 		BeginChangeDoer:                   doer,
 		GetBriefDoer:                      doer,
 		RecordBriefOutcomesDoer:           doer,
+		AddressBriefCorrectionDoer:        doer,
 		SubmitBriefCorrectionDoer:         doer,
 		WithdrawBriefCorrectionDoer:       doer,
 		BeginMigrationChangeDoer:          doer,
@@ -2302,6 +2307,30 @@ func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 		resp, err := c.RecordBriefOutcomesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "record_brief_outcomes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AddressBriefCorrection returns an endpoint that makes HTTP requests to the
+// highbay service address_brief_correction server.
+func (c *Client) AddressBriefCorrection() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAddressBriefCorrectionRequest(c.encoder)
+		decodeResponse = DecodeAddressBriefCorrectionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAddressBriefCorrectionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AddressBriefCorrectionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "address_brief_correction", err)
 		}
 		return decodeResponse(resp)
 	}

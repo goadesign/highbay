@@ -502,10 +502,19 @@ type RecordBriefOutcomesRequestBody struct {
 	PreviousRevision int64 `form:"previous_revision" json:"previous_revision" xml:"previous_revision"`
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirectionRequestBody `form:"direction" json:"direction" xml:"direction"`
-	// For the next saved correction, explain why the existing wording covers it or
-	// what the person needs to clarify. Keep the current direction when supplying
-	// this explanation.
-	CorrectionExplanation *BriefCorrectionExplanationRequestBody `form:"correction_explanation,omitempty" json:"correction_explanation,omitempty" xml:"correction_explanation,omitempty"`
+}
+
+// AddressBriefCorrectionRequestBody is the type of the "highbay" service
+// "address_brief_correction" endpoint HTTP request body.
+type AddressBriefCorrectionRequestBody struct {
+	// The current direction revision, from outcomes.revision in get_brief or
+	// revision in the last direction write result.
+	PreviousRevision int64 `form:"previous_revision" json:"previous_revision" xml:"previous_revision"`
+	// The Architect's answer to the selected correction.
+	Response BriefCorrectionResponseRequestBody `form:"response" json:"response" xml:"response"`
+	// New private sources the Architect consulted to answer this correction.
+	// Earlier source reads remain saved.
+	AdditionalSourceReads []*BriefSourceReadRequestBody `form:"additional_source_reads,omitempty" json:"additional_source_reads,omitempty" xml:"additional_source_reads,omitempty"`
 }
 
 // SubmitBriefCorrectionRequestBody is the type of the "highbay" service
@@ -2494,10 +2503,9 @@ type GetBriefResponseBody struct {
 	// Current repository facts and the permitted next step during first-use
 	// repository setup.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next for this brief's repository setup and the exact step, derived
-	// from the adoption and the saved repository scope. Present exactly when
-	// adoption is present (the Architect's read); the Skeptic's read carries
-	// neither.
+	// Who acts next on this brief and the exact step, derived from its pending
+	// corrections and repository setup. Available to the Architect when the brief
+	// has a next step. The Skeptic's read does not return it.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
@@ -2511,6 +2519,17 @@ type GetBriefResponseBody struct {
 // RecordBriefOutcomesResponseBody is the type of the "highbay" service
 // "record_brief_outcomes" endpoint HTTP response body.
 type RecordBriefOutcomesResponseBody struct {
+	// Who acts next after this report and the one available step.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// Version to use when replacing this direction.
+	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
+	// The system's scope and the outcomes the Architect plans to cover.
+	Direction *BriefDesignDirectionResponseBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
+}
+
+// AddressBriefCorrectionResponseBody is the type of the "highbay" service
+// "address_brief_correction" endpoint HTTP response body.
+type AddressBriefCorrectionResponseBody struct {
 	// Who acts next after this report and the one available step.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// Version to use when replacing this direction.
@@ -9181,6 +9200,82 @@ type RecordBriefOutcomesUnprocessableResponseBody struct {
 // service "record_brief_outcomes" endpoint HTTP response body for the
 // "forbidden" error.
 type RecordBriefOutcomesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddressBriefCorrectionNotFoundResponseBody is the type of the "highbay"
+// service "address_brief_correction" endpoint HTTP response body for the
+// "not_found" error.
+type AddressBriefCorrectionNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddressBriefCorrectionConflictResponseBody is the type of the "highbay"
+// service "address_brief_correction" endpoint HTTP response body for the
+// "conflict" error.
+type AddressBriefCorrectionConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddressBriefCorrectionUnprocessableResponseBody is the type of the "highbay"
+// service "address_brief_correction" endpoint HTTP response body for the
+// "unprocessable" error.
+type AddressBriefCorrectionUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AddressBriefCorrectionForbiddenResponseBody is the type of the "highbay"
+// service "address_brief_correction" endpoint HTTP response body for the
+// "forbidden" error.
+type AddressBriefCorrectionForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -16982,8 +17077,8 @@ type BriefDesignDirectionResponseBody struct {
 	SystemScope *string `form:"system_scope,omitempty" json:"system_scope,omitempty" xml:"system_scope,omitempty"`
 	// What the proposed design should let people or other systems do.
 	Outcomes []string `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
-	// Private evidence of the sources consulted so far. Leave it out until there
-	// is a source read to report.
+	// Private evidence of sources the Architect consulted. A report may add newly
+	// consulted sources. A saved direction includes the earlier reads too.
 	SourceReads []*BriefSourceReadResponseBody `form:"source_reads,omitempty" json:"source_reads,omitempty" xml:"source_reads,omitempty"`
 }
 
@@ -19301,8 +19396,8 @@ type BriefDesignDirectionRequestBody struct {
 	SystemScope string `form:"system_scope" json:"system_scope" xml:"system_scope"`
 	// What the proposed design should let people or other systems do.
 	Outcomes []string `form:"outcomes" json:"outcomes" xml:"outcomes"`
-	// Private evidence of the sources consulted so far. Leave it out until there
-	// is a source read to report.
+	// Private evidence of sources the Architect consulted. A report may add newly
+	// consulted sources. A saved direction includes the earlier reads too.
 	SourceReads []*BriefSourceReadRequestBody `form:"source_reads,omitempty" json:"source_reads,omitempty" xml:"source_reads,omitempty"`
 }
 
@@ -19318,12 +19413,15 @@ type BriefSourceReadRequestBody struct {
 	Observed string `form:"observed" json:"observed" xml:"observed"`
 }
 
-// BriefCorrectionExplanationRequestBody is used to define fields on request
-// body types.
-type BriefCorrectionExplanationRequestBody struct {
-	// The existing wording already covers the request, or the person needs to
-	// clarify it.
-	Reason BriefCorrectionExplanationReasonRequestBody `form:"reason" json:"reason" xml:"reason"`
+// BriefWordingEditRequestBody is used to define fields on request body types.
+type BriefWordingEditRequestBody struct {
+	// The new sentence the person will see for the selected item.
+	Wording string `form:"wording" json:"wording" xml:"wording"`
+}
+
+// BriefOutcomeRemovalRequestBody is used to define fields on request body
+// types.
+type BriefOutcomeRemovalRequestBody struct {
 }
 
 // ExistingBriefWordingRequestBody is used to define fields on request body
@@ -21499,111 +21597,179 @@ func (u *BriefCorrectionDispositionResponseBody) UnmarshalJSON(data []byte) erro
 	return nil
 }
 
-// BriefCorrectionExplanationReasonRequestBody holds exactly one of its branch values.
-type BriefCorrectionExplanationReasonRequestBody struct {
-	kind               BriefCorrectionExplanationReasonRequestBodyKind
+// BriefCorrectionResponseRequestBody holds exactly one of its branch values.
+type BriefCorrectionResponseRequestBody struct {
+	kind               BriefCorrectionResponseRequestBodyKind
+	reword             *BriefWordingEditRequestBody
+	removeOutcome      *BriefOutcomeRemovalRequestBody
 	alreadyCovered     *ExistingBriefWordingRequestBody
 	needsClarification *BriefCorrectionClarificationRequestBody
 }
 
-// BriefCorrectionExplanationReasonRequestBodyKind records which BriefCorrectionExplanationReasonRequestBody branch is selected.
-type BriefCorrectionExplanationReasonRequestBodyKind string
+// BriefCorrectionResponseRequestBodyKind records which BriefCorrectionResponseRequestBody branch is selected.
+type BriefCorrectionResponseRequestBodyKind string
 
 const (
-	// BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered identifies the already_covered branch.
-	BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered BriefCorrectionExplanationReasonRequestBodyKind = "already_covered"
-	// BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification identifies the needs_clarification branch.
-	BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification BriefCorrectionExplanationReasonRequestBodyKind = "needs_clarification"
+	// BriefCorrectionResponseRequestBodyKindReword identifies the reword branch.
+	BriefCorrectionResponseRequestBodyKindReword BriefCorrectionResponseRequestBodyKind = "reword"
+	// BriefCorrectionResponseRequestBodyKindRemoveOutcome identifies the remove_outcome branch.
+	BriefCorrectionResponseRequestBodyKindRemoveOutcome BriefCorrectionResponseRequestBodyKind = "remove_outcome"
+	// BriefCorrectionResponseRequestBodyKindAlreadyCovered identifies the already_covered branch.
+	BriefCorrectionResponseRequestBodyKindAlreadyCovered BriefCorrectionResponseRequestBodyKind = "already_covered"
+	// BriefCorrectionResponseRequestBodyKindNeedsClarification identifies the needs_clarification branch.
+	BriefCorrectionResponseRequestBodyKindNeedsClarification BriefCorrectionResponseRequestBodyKind = "needs_clarification"
 )
 
 // Kind returns the selected branch.
-func (u BriefCorrectionExplanationReasonRequestBody) Kind() BriefCorrectionExplanationReasonRequestBodyKind {
+func (u BriefCorrectionResponseRequestBody) Kind() BriefCorrectionResponseRequestBodyKind {
 	return u.kind
 }
 
-// NewBriefCorrectionExplanationReasonRequestBodyAlreadyCovered constructs BriefCorrectionExplanationReasonRequestBody with the already_covered branch set.
-func NewBriefCorrectionExplanationReasonRequestBodyAlreadyCovered(v *ExistingBriefWordingRequestBody) BriefCorrectionExplanationReasonRequestBody {
-	return BriefCorrectionExplanationReasonRequestBody{
-		kind:           BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered,
+// NewBriefCorrectionResponseRequestBodyReword constructs BriefCorrectionResponseRequestBody with the reword branch set.
+func NewBriefCorrectionResponseRequestBodyReword(v *BriefWordingEditRequestBody) BriefCorrectionResponseRequestBody {
+	return BriefCorrectionResponseRequestBody{
+		kind:   BriefCorrectionResponseRequestBodyKindReword,
+		reword: v,
+	}
+}
+
+// AsReword returns the value when the reword branch is selected.
+func (u BriefCorrectionResponseRequestBody) AsReword() (_ *BriefWordingEditRequestBody, ok bool) {
+	if u.kind != BriefCorrectionResponseRequestBodyKindReword {
+		return
+	}
+	return u.reword, true
+}
+
+// SetReword selects the reword branch and stores v.
+func (u *BriefCorrectionResponseRequestBody) SetReword(v *BriefWordingEditRequestBody) {
+	*u = BriefCorrectionResponseRequestBody{
+		kind:   BriefCorrectionResponseRequestBodyKindReword,
+		reword: v,
+	}
+}
+
+// NewBriefCorrectionResponseRequestBodyRemoveOutcome constructs BriefCorrectionResponseRequestBody with the remove_outcome branch set.
+func NewBriefCorrectionResponseRequestBodyRemoveOutcome(v *BriefOutcomeRemovalRequestBody) BriefCorrectionResponseRequestBody {
+	return BriefCorrectionResponseRequestBody{
+		kind:          BriefCorrectionResponseRequestBodyKindRemoveOutcome,
+		removeOutcome: v,
+	}
+}
+
+// AsRemoveOutcome returns the value when the remove_outcome branch is selected.
+func (u BriefCorrectionResponseRequestBody) AsRemoveOutcome() (_ *BriefOutcomeRemovalRequestBody, ok bool) {
+	if u.kind != BriefCorrectionResponseRequestBodyKindRemoveOutcome {
+		return
+	}
+	return u.removeOutcome, true
+}
+
+// SetRemoveOutcome selects the remove_outcome branch and stores v.
+func (u *BriefCorrectionResponseRequestBody) SetRemoveOutcome(v *BriefOutcomeRemovalRequestBody) {
+	*u = BriefCorrectionResponseRequestBody{
+		kind:          BriefCorrectionResponseRequestBodyKindRemoveOutcome,
+		removeOutcome: v,
+	}
+}
+
+// NewBriefCorrectionResponseRequestBodyAlreadyCovered constructs BriefCorrectionResponseRequestBody with the already_covered branch set.
+func NewBriefCorrectionResponseRequestBodyAlreadyCovered(v *ExistingBriefWordingRequestBody) BriefCorrectionResponseRequestBody {
+	return BriefCorrectionResponseRequestBody{
+		kind:           BriefCorrectionResponseRequestBodyKindAlreadyCovered,
 		alreadyCovered: v,
 	}
 }
 
 // AsAlreadyCovered returns the value when the already_covered branch is selected.
-func (u BriefCorrectionExplanationReasonRequestBody) AsAlreadyCovered() (_ *ExistingBriefWordingRequestBody, ok bool) {
-	if u.kind != BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered {
+func (u BriefCorrectionResponseRequestBody) AsAlreadyCovered() (_ *ExistingBriefWordingRequestBody, ok bool) {
+	if u.kind != BriefCorrectionResponseRequestBodyKindAlreadyCovered {
 		return
 	}
 	return u.alreadyCovered, true
 }
 
 // SetAlreadyCovered selects the already_covered branch and stores v.
-func (u *BriefCorrectionExplanationReasonRequestBody) SetAlreadyCovered(v *ExistingBriefWordingRequestBody) {
-	*u = BriefCorrectionExplanationReasonRequestBody{
-		kind:           BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered,
+func (u *BriefCorrectionResponseRequestBody) SetAlreadyCovered(v *ExistingBriefWordingRequestBody) {
+	*u = BriefCorrectionResponseRequestBody{
+		kind:           BriefCorrectionResponseRequestBodyKindAlreadyCovered,
 		alreadyCovered: v,
 	}
 }
 
-// NewBriefCorrectionExplanationReasonRequestBodyNeedsClarification constructs BriefCorrectionExplanationReasonRequestBody with the needs_clarification branch set.
-func NewBriefCorrectionExplanationReasonRequestBodyNeedsClarification(v *BriefCorrectionClarificationRequestBody) BriefCorrectionExplanationReasonRequestBody {
-	return BriefCorrectionExplanationReasonRequestBody{
-		kind:               BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification,
+// NewBriefCorrectionResponseRequestBodyNeedsClarification constructs BriefCorrectionResponseRequestBody with the needs_clarification branch set.
+func NewBriefCorrectionResponseRequestBodyNeedsClarification(v *BriefCorrectionClarificationRequestBody) BriefCorrectionResponseRequestBody {
+	return BriefCorrectionResponseRequestBody{
+		kind:               BriefCorrectionResponseRequestBodyKindNeedsClarification,
 		needsClarification: v,
 	}
 }
 
 // AsNeedsClarification returns the value when the needs_clarification branch is selected.
-func (u BriefCorrectionExplanationReasonRequestBody) AsNeedsClarification() (_ *BriefCorrectionClarificationRequestBody, ok bool) {
-	if u.kind != BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification {
+func (u BriefCorrectionResponseRequestBody) AsNeedsClarification() (_ *BriefCorrectionClarificationRequestBody, ok bool) {
+	if u.kind != BriefCorrectionResponseRequestBodyKindNeedsClarification {
 		return
 	}
 	return u.needsClarification, true
 }
 
 // SetNeedsClarification selects the needs_clarification branch and stores v.
-func (u *BriefCorrectionExplanationReasonRequestBody) SetNeedsClarification(v *BriefCorrectionClarificationRequestBody) {
-	*u = BriefCorrectionExplanationReasonRequestBody{
-		kind:               BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification,
+func (u *BriefCorrectionResponseRequestBody) SetNeedsClarification(v *BriefCorrectionClarificationRequestBody) {
+	*u = BriefCorrectionResponseRequestBody{
+		kind:               BriefCorrectionResponseRequestBodyKindNeedsClarification,
 		needsClarification: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u BriefCorrectionExplanationReasonRequestBody) Validate() error {
+func (u BriefCorrectionResponseRequestBody) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u BriefCorrectionExplanationReasonRequestBody) Value() (any, error) {
+func (u BriefCorrectionResponseRequestBody) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered),
-			string(BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification),
+			string(BriefCorrectionResponseRequestBodyKindReword),
+			string(BriefCorrectionResponseRequestBodyKindRemoveOutcome),
+			string(BriefCorrectionResponseRequestBodyKindAlreadyCovered),
+			string(BriefCorrectionResponseRequestBodyKindNeedsClarification),
 		})
-	case BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered:
+	case BriefCorrectionResponseRequestBodyKindReword:
+		if u.reword == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponseRequestBody")
+		}
+		return u.reword, nil
+	case BriefCorrectionResponseRequestBodyKindRemoveOutcome:
+		if u.removeOutcome == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponseRequestBody")
+		}
+		return u.removeOutcome, nil
+	case BriefCorrectionResponseRequestBodyKindAlreadyCovered:
 		if u.alreadyCovered == nil {
-			return nil, goa.MissingFieldError("value", "BriefCorrectionExplanationReasonRequestBody")
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponseRequestBody")
 		}
 		return u.alreadyCovered, nil
-	case BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification:
+	case BriefCorrectionResponseRequestBodyKindNeedsClarification:
 		if u.needsClarification == nil {
-			return nil, goa.MissingFieldError("value", "BriefCorrectionExplanationReasonRequestBody")
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponseRequestBody")
 		}
 		return u.needsClarification, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered),
-			string(BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification),
+			string(BriefCorrectionResponseRequestBodyKindReword),
+			string(BriefCorrectionResponseRequestBodyKindRemoveOutcome),
+			string(BriefCorrectionResponseRequestBodyKindAlreadyCovered),
+			string(BriefCorrectionResponseRequestBodyKindNeedsClarification),
 		})
 	}
 }
 
 // MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u BriefCorrectionExplanationReasonRequestBody) MarshalJSON() ([]byte, error) {
+func (u BriefCorrectionResponseRequestBody) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -21618,7 +21784,7 @@ func (u BriefCorrectionExplanationReasonRequestBody) MarshalJSON() ([]byte, erro
 }
 
 // UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *BriefCorrectionExplanationReasonRequestBody) UnmarshalJSON(data []byte) error {
+func (u *BriefCorrectionResponseRequestBody) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Type  string          `json:"type"`
 		Value json.RawMessage `json:"value"`
@@ -21627,19 +21793,31 @@ func (u *BriefCorrectionExplanationReasonRequestBody) UnmarshalJSON(data []byte)
 		return err
 	}
 	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "BriefCorrectionExplanationReasonRequestBody")
+		return goa.MissingFieldError("value", "BriefCorrectionResponseRequestBody")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered):
+	case string(BriefCorrectionResponseRequestBodyKindReword):
+		var v *BriefWordingEditRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReword(v)
+	case string(BriefCorrectionResponseRequestBodyKindRemoveOutcome):
+		var v *BriefOutcomeRemovalRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemoveOutcome(v)
+	case string(BriefCorrectionResponseRequestBodyKindAlreadyCovered):
 		var v *ExistingBriefWordingRequestBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetAlreadyCovered(v)
-	case string(BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification):
+	case string(BriefCorrectionResponseRequestBodyKindNeedsClarification):
 		var v *BriefCorrectionClarificationRequestBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -21647,11 +21825,13 @@ func (u *BriefCorrectionExplanationReasonRequestBody) UnmarshalJSON(data []byte)
 		u.SetNeedsClarification(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("type", "BriefCorrectionExplanationReasonRequestBody")
+			return goa.MissingFieldError("type", "BriefCorrectionResponseRequestBody")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(BriefCorrectionExplanationReasonRequestBodyKindAlreadyCovered),
-			string(BriefCorrectionExplanationReasonRequestBodyKindNeedsClarification),
+			string(BriefCorrectionResponseRequestBodyKindReword),
+			string(BriefCorrectionResponseRequestBodyKindRemoveOutcome),
+			string(BriefCorrectionResponseRequestBodyKindAlreadyCovered),
+			string(BriefCorrectionResponseRequestBodyKindNeedsClarification),
 		})
 	}
 	return nil
@@ -38004,8 +38184,64 @@ func NewRecordBriefOutcomesRequestBody(p *highbay.RecordBriefOutcomesPayload) *R
 	if p.Direction != nil {
 		body.Direction = marshalHighbayBriefDesignDirectionToBriefDesignDirectionRequestBody(p.Direction)
 	}
-	if p.CorrectionExplanation != nil {
-		body.CorrectionExplanation = marshalHighbayBriefCorrectionExplanationToBriefCorrectionExplanationRequestBody(p.CorrectionExplanation)
+	return body
+}
+
+// NewAddressBriefCorrectionRequestBody builds the HTTP request body from the
+// payload of the "address_brief_correction" endpoint of the "highbay" service.
+func NewAddressBriefCorrectionRequestBody(p *highbay.AddressBriefCorrectionPayload) *AddressBriefCorrectionRequestBody {
+	body := &AddressBriefCorrectionRequestBody{
+		PreviousRevision: p.PreviousRevision,
+	}
+	if p.Response.Kind() != "" {
+		switch string(p.Response.Kind()) {
+		case "reword":
+			actual, _ := p.Response.AsReword()
+			var obj *BriefWordingEditRequestBody
+			if actual != nil {
+				obj = marshalHighbayBriefWordingEditToBriefWordingEditRequestBody(actual)
+			}
+			u := body.Response
+			u.SetReword((*BriefWordingEditRequestBody)(obj))
+			body.Response = u
+		case "remove_outcome":
+			actual, _ := p.Response.AsRemoveOutcome()
+			var obj *BriefOutcomeRemovalRequestBody
+			if actual != nil {
+				obj = marshalHighbayBriefOutcomeRemovalToBriefOutcomeRemovalRequestBody(actual)
+			}
+			u := body.Response
+			u.SetRemoveOutcome((*BriefOutcomeRemovalRequestBody)(obj))
+			body.Response = u
+		case "already_covered":
+			actual, _ := p.Response.AsAlreadyCovered()
+			var obj *ExistingBriefWordingRequestBody
+			if actual != nil {
+				obj = marshalHighbayExistingBriefWordingToExistingBriefWordingRequestBody(actual)
+			}
+			u := body.Response
+			u.SetAlreadyCovered((*ExistingBriefWordingRequestBody)(obj))
+			body.Response = u
+		case "needs_clarification":
+			actual, _ := p.Response.AsNeedsClarification()
+			var obj *BriefCorrectionClarificationRequestBody
+			if actual != nil {
+				obj = marshalHighbayBriefCorrectionClarificationToBriefCorrectionClarificationRequestBody(actual)
+			}
+			u := body.Response
+			u.SetNeedsClarification((*BriefCorrectionClarificationRequestBody)(obj))
+			body.Response = u
+		}
+	}
+	if p.AdditionalSourceReads != nil {
+		body.AdditionalSourceReads = make([]*BriefSourceReadRequestBody, len(p.AdditionalSourceReads))
+		for i, val := range p.AdditionalSourceReads {
+			if val == nil {
+				body.AdditionalSourceReads[i] = nil
+				continue
+			}
+			body.AdditionalSourceReads[i] = marshalHighbayBriefSourceReadToBriefSourceReadRequestBody(val)
+		}
 	}
 	return body
 }
@@ -45071,10 +45307,10 @@ func NewGetBriefForbidden(body *GetBriefForbiddenResponseBody) *goa.ServiceError
 	return v
 }
 
-// NewRecordBriefOutcomesResultOK builds a "highbay" service
+// NewRecordBriefOutcomesBriefDirectionStatusOK builds a "highbay" service
 // "record_brief_outcomes" endpoint result from a HTTP "OK" response.
-func NewRecordBriefOutcomesResultOK(body *RecordBriefOutcomesResponseBody) *highbay.RecordBriefOutcomesResult {
-	v := &highbay.RecordBriefOutcomesResult{
+func NewRecordBriefOutcomesBriefDirectionStatusOK(body *RecordBriefOutcomesResponseBody) *highbay.BriefDirectionStatus {
+	v := &highbay.BriefDirectionStatus{
 		Revision: *body.Revision,
 	}
 	v.NextAction = unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(body.NextAction)
@@ -45131,6 +45367,78 @@ func NewRecordBriefOutcomesUnprocessable(body *RecordBriefOutcomesUnprocessableR
 // NewRecordBriefOutcomesForbidden builds a highbay service
 // record_brief_outcomes endpoint forbidden error.
 func NewRecordBriefOutcomesForbidden(body *RecordBriefOutcomesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddressBriefCorrectionBriefDirectionStatusOK builds a "highbay" service
+// "address_brief_correction" endpoint result from a HTTP "OK" response.
+func NewAddressBriefCorrectionBriefDirectionStatusOK(body *AddressBriefCorrectionResponseBody) *highbay.BriefDirectionStatus {
+	v := &highbay.BriefDirectionStatus{
+		Revision: *body.Revision,
+	}
+	v.NextAction = unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(body.NextAction)
+	v.Direction = unmarshalBriefDesignDirectionResponseBodyToHighbayBriefDesignDirection(body.Direction)
+
+	return v
+}
+
+// NewAddressBriefCorrectionNotFound builds a highbay service
+// address_brief_correction endpoint not_found error.
+func NewAddressBriefCorrectionNotFound(body *AddressBriefCorrectionNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddressBriefCorrectionConflict builds a highbay service
+// address_brief_correction endpoint conflict error.
+func NewAddressBriefCorrectionConflict(body *AddressBriefCorrectionConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddressBriefCorrectionUnprocessable builds a highbay service
+// address_brief_correction endpoint unprocessable error.
+func NewAddressBriefCorrectionUnprocessable(body *AddressBriefCorrectionUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAddressBriefCorrectionForbidden builds a highbay service
+// address_brief_correction endpoint forbidden error.
+func NewAddressBriefCorrectionForbidden(body *AddressBriefCorrectionForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -56029,6 +56337,36 @@ func ValidateGetBriefResponseBody(body *GetBriefResponseBody) (err error) {
 // ValidateRecordBriefOutcomesResponseBody runs the validations defined on
 // RecordBriefOutcomesResponseBody
 func ValidateRecordBriefOutcomesResponseBody(body *RecordBriefOutcomesResponseBody) (err error) {
+	if body.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
+	}
+	if body.Revision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("revision", "body"))
+	}
+	if body.Direction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("direction", "body"))
+	}
+	if body.NextAction != nil {
+		if err2 := validateBriefNextActionOutcomeResponseBody(body.NextAction, "body.next_action"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Revision != nil {
+		if *body.Revision < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.revision", *body.Revision, 1, true))
+		}
+	}
+	if body.Direction != nil {
+		if err2 := validateBriefDesignDirectionResponseBody(body.Direction, "body.direction"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateAddressBriefCorrectionResponseBody runs the validations defined on
+// AddressBriefCorrectionResponseBody
+func ValidateAddressBriefCorrectionResponseBody(body *AddressBriefCorrectionResponseBody) (err error) {
 	if body.NextAction == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
 	}
@@ -67373,6 +67711,102 @@ func ValidateRecordBriefOutcomesUnprocessableResponseBody(body *RecordBriefOutco
 // ValidateRecordBriefOutcomesForbiddenResponseBody runs the validations
 // defined on RecordBriefOutcomesForbiddenResponseBody
 func ValidateRecordBriefOutcomesForbiddenResponseBody(body *RecordBriefOutcomesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddressBriefCorrectionNotFoundResponseBody runs the validations
+// defined on AddressBriefCorrectionNotFoundResponseBody
+func ValidateAddressBriefCorrectionNotFoundResponseBody(body *AddressBriefCorrectionNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddressBriefCorrectionConflictResponseBody runs the validations
+// defined on AddressBriefCorrectionConflictResponseBody
+func ValidateAddressBriefCorrectionConflictResponseBody(body *AddressBriefCorrectionConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddressBriefCorrectionUnprocessableResponseBody runs the validations
+// defined on AddressBriefCorrectionUnprocessableResponseBody
+func ValidateAddressBriefCorrectionUnprocessableResponseBody(body *AddressBriefCorrectionUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAddressBriefCorrectionForbiddenResponseBody runs the validations
+// defined on AddressBriefCorrectionForbiddenResponseBody
+func ValidateAddressBriefCorrectionForbiddenResponseBody(body *AddressBriefCorrectionForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -95731,66 +96165,23 @@ func validateBriefSourceReadRequestBody(body *BriefSourceReadRequestBody, path s
 	return
 }
 
-// ValidateBriefCorrectionExplanationRequestBody runs the validations defined
-// on BriefCorrectionExplanation
-func ValidateBriefCorrectionExplanationRequestBody(body *BriefCorrectionExplanationRequestBody) (err error) {
-	if body.Reason.Kind() == "" {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+// ValidateBriefWordingEditRequestBody runs the validations defined on
+// BriefWordingEdit
+func ValidateBriefWordingEditRequestBody(body *BriefWordingEditRequestBody) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.wording", body.Wording, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.Wording) > 400 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.wording", body.Wording, utf8.RuneCountInString(body.Wording), 400, false))
 	}
-
-	if err2 := body.Reason.Validate(); err2 != nil {
-		err = goa.MergeErrors(err, err2)
-	} else {
-		switch string(body.Reason.Kind()) {
-		case "already_covered":
-			actual, _ := body.Reason.AsAlreadyCovered()
-			if actual != nil {
-				if err2 := validateExistingBriefWordingRequestBody(actual, "body.reason.value"); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		case "needs_clarification":
-			actual, _ := body.Reason.AsNeedsClarification()
-			if actual != nil {
-				if err2 := validateBriefCorrectionClarificationRequestBody(actual, "body.reason.value"); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		}
-	}
-
 	return
 }
 
-// validateBriefCorrectionExplanationRequestBody checks
-// BriefCorrectionExplanation and reports errors using the path supplied by its
-// caller
-func validateBriefCorrectionExplanationRequestBody(body *BriefCorrectionExplanationRequestBody, path string) (err error) {
-	if body.Reason.Kind() == "" {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+// validateBriefWordingEditRequestBody checks BriefWordingEdit and reports
+// errors using the path supplied by its caller
+func validateBriefWordingEditRequestBody(body *BriefWordingEditRequestBody, path string) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".wording", body.Wording, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(body.Wording) > 400 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".wording", body.Wording, utf8.RuneCountInString(body.Wording), 400, false))
 	}
-
-	if err2 := body.Reason.Validate(); err2 != nil {
-		err = goa.MergeErrors(err, err2)
-	} else {
-		switch string(body.Reason.Kind()) {
-		case "already_covered":
-			actual, _ := body.Reason.AsAlreadyCovered()
-			if actual != nil {
-				if err2 := validateExistingBriefWordingRequestBody(actual, path+".reason.value"); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		case "needs_clarification":
-			actual, _ := body.Reason.AsNeedsClarification()
-			if actual != nil {
-				if err2 := validateBriefCorrectionClarificationRequestBody(actual, path+".reason.value"); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		}
-	}
-
 	return
 }
 

@@ -8,6 +8,28 @@
 package highbay
 
 type (
+	// AddressBriefCorrectionPayload defines the JSON payload for the highbay.address_brief_correction tool.
+	AddressBriefCorrectionPayload = struct {
+		// The saved brief for which Highbay assigned the correction.
+		ChangeID string
+		// The current direction revision, from outcomes.revision in get_brief or
+		// revision in the last direction write result.
+		PreviousRevision int64
+		// The Architect's answer to the selected correction.
+		Response BriefCorrectionResponse
+		// New private sources the Architect consulted to answer this correction.
+		// Earlier source reads remain saved.
+		AdditionalSourceReads []*BriefSourceRead
+	}
+	// AddressBriefCorrectionResult defines the JSON result for the highbay.address_brief_correction tool.
+	AddressBriefCorrectionResult = struct {
+		// Who acts next after this report and the one available step.
+		NextAction *BriefNextActionOutcome
+		// Version to use when replacing this direction.
+		Revision int64
+		// The system's scope and the outcomes the Architect plans to cover.
+		Direction *BriefDesignDirection
+	}
 	// ApproveMergePayload defines the JSON payload for the highbay.approve_merge tool.
 	ApproveMergePayload = struct {
 		// Confirmed Change Card identifier.
@@ -585,10 +607,9 @@ type (
 		// Current repository facts and the permitted next step during first-use
 		// repository setup.
 		Adoption *WorkspaceAdoption
-		// Who acts next for this brief's repository setup and the exact step, derived
-		// from the adoption and the saved repository scope. Present exactly when
-		// adoption is present (the Architect's read); the Skeptic's read carries
-		// neither.
+		// Who acts next on this brief and the exact step, derived from its pending
+		// corrections and repository setup. Available to the Architect when the brief
+		// has a next step. The Skeptic's read does not return it.
 		NextAction *BriefNextActionOutcome
 		// The repository commit and any service the owner selected for this request.
 		RepositoryScope *RepositoryScope
@@ -1313,10 +1334,6 @@ type (
 		PreviousRevision int64
 		// The complete replacement scope and outcomes.
 		Direction *BriefDesignDirection
-		// For the next saved correction, explain why the existing wording covers it or
-		// what the person needs to clarify. Keep the current direction when supplying
-		// this explanation.
-		CorrectionExplanation *BriefCorrectionExplanation
 	}
 	// RecordBriefOutcomesResult defines the JSON result for the highbay.record_brief_outcomes tool.
 	RecordBriefOutcomesResult = struct {
@@ -2036,12 +2053,6 @@ type (
 		// The exact saved scope or outcome that covers the request.
 		Wording string
 	}
-	// BriefCorrectionExplanation is a nested type used by the generated JSON contract.
-	BriefCorrectionExplanation = struct {
-		// The existing wording already covers the request, or the person needs to
-		// clarify it.
-		Reason BriefCorrectionExplanationReason
-	}
 	// BriefCorrectionSubject is a nested type used by the generated JSON contract.
 	BriefCorrectionSubject = struct {
 		// The scope sentence or the exact outcome the person selected.
@@ -2070,8 +2081,8 @@ type (
 		SystemScope string
 		// What the proposed design should let people or other systems do.
 		Outcomes []string
-		// Private evidence of the sources consulted so far. Leave it out until there
-		// is a source read to report.
+		// Private evidence of sources the Architect consulted. A report may add newly
+		// consulted sources. A saved direction includes the earlier reads too.
 		SourceReads []*BriefSourceRead
 	}
 	// BriefNextActionOutcome is a nested type used by the generated JSON contract.
@@ -2087,6 +2098,9 @@ type (
 	BriefOutcomeNumber = struct {
 		// One-based number shown next to that outcome.
 		Number int
+	}
+	// BriefOutcomeRemoval is a nested type used by the generated JSON contract.
+	BriefOutcomeRemoval = struct {
 	}
 	// BriefOutcomes is a nested type used by the generated JSON contract.
 	BriefOutcomes = struct {
@@ -2108,6 +2122,11 @@ type (
 		ReadAt *string
 		// The information from this source that matters to this change.
 		Observed string
+	}
+	// BriefWordingEdit is a nested type used by the generated JSON contract.
+	BriefWordingEdit = struct {
+		// The new sentence the person will see for the selected item.
+		Wording string
 	}
 	// BriefWorkspaceAction is a nested type used by the generated JSON contract.
 	BriefWorkspaceAction = struct {

@@ -1717,111 +1717,179 @@ func (u *BriefCorrectionDisposition) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// BriefCorrectionExplanationReason holds exactly one of its branch values.
-type BriefCorrectionExplanationReason struct {
-	kind               BriefCorrectionExplanationReasonKind
+// BriefCorrectionResponse holds exactly one of its branch values.
+type BriefCorrectionResponse struct {
+	kind               BriefCorrectionResponseKind
+	reword             *BriefWordingEdit
+	removeOutcome      *BriefOutcomeRemoval
 	alreadyCovered     *ExistingBriefWording
 	needsClarification *BriefCorrectionClarification
 }
 
-// BriefCorrectionExplanationReasonKind records which BriefCorrectionExplanationReason branch is selected.
-type BriefCorrectionExplanationReasonKind string
+// BriefCorrectionResponseKind records which BriefCorrectionResponse branch is selected.
+type BriefCorrectionResponseKind string
 
 const (
-	// BriefCorrectionExplanationReasonKindAlreadyCovered identifies the already_covered branch.
-	BriefCorrectionExplanationReasonKindAlreadyCovered BriefCorrectionExplanationReasonKind = "already_covered"
-	// BriefCorrectionExplanationReasonKindNeedsClarification identifies the needs_clarification branch.
-	BriefCorrectionExplanationReasonKindNeedsClarification BriefCorrectionExplanationReasonKind = "needs_clarification"
+	// BriefCorrectionResponseKindReword identifies the reword branch.
+	BriefCorrectionResponseKindReword BriefCorrectionResponseKind = "reword"
+	// BriefCorrectionResponseKindRemoveOutcome identifies the remove_outcome branch.
+	BriefCorrectionResponseKindRemoveOutcome BriefCorrectionResponseKind = "remove_outcome"
+	// BriefCorrectionResponseKindAlreadyCovered identifies the already_covered branch.
+	BriefCorrectionResponseKindAlreadyCovered BriefCorrectionResponseKind = "already_covered"
+	// BriefCorrectionResponseKindNeedsClarification identifies the needs_clarification branch.
+	BriefCorrectionResponseKindNeedsClarification BriefCorrectionResponseKind = "needs_clarification"
 )
 
 // Kind returns the selected branch.
-func (u BriefCorrectionExplanationReason) Kind() BriefCorrectionExplanationReasonKind {
+func (u BriefCorrectionResponse) Kind() BriefCorrectionResponseKind {
 	return u.kind
 }
 
-// NewBriefCorrectionExplanationReasonAlreadyCovered constructs BriefCorrectionExplanationReason with the already_covered branch set.
-func NewBriefCorrectionExplanationReasonAlreadyCovered(v *ExistingBriefWording) BriefCorrectionExplanationReason {
-	return BriefCorrectionExplanationReason{
-		kind:           BriefCorrectionExplanationReasonKindAlreadyCovered,
+// NewBriefCorrectionResponseReword constructs BriefCorrectionResponse with the reword branch set.
+func NewBriefCorrectionResponseReword(v *BriefWordingEdit) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:   BriefCorrectionResponseKindReword,
+		reword: v,
+	}
+}
+
+// AsReword returns the value when the reword branch is selected.
+func (u BriefCorrectionResponse) AsReword() (_ *BriefWordingEdit, ok bool) {
+	if u.kind != BriefCorrectionResponseKindReword {
+		return
+	}
+	return u.reword, true
+}
+
+// SetReword selects the reword branch and stores v.
+func (u *BriefCorrectionResponse) SetReword(v *BriefWordingEdit) {
+	*u = BriefCorrectionResponse{
+		kind:   BriefCorrectionResponseKindReword,
+		reword: v,
+	}
+}
+
+// NewBriefCorrectionResponseRemoveOutcome constructs BriefCorrectionResponse with the remove_outcome branch set.
+func NewBriefCorrectionResponseRemoveOutcome(v *BriefOutcomeRemoval) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:          BriefCorrectionResponseKindRemoveOutcome,
+		removeOutcome: v,
+	}
+}
+
+// AsRemoveOutcome returns the value when the remove_outcome branch is selected.
+func (u BriefCorrectionResponse) AsRemoveOutcome() (_ *BriefOutcomeRemoval, ok bool) {
+	if u.kind != BriefCorrectionResponseKindRemoveOutcome {
+		return
+	}
+	return u.removeOutcome, true
+}
+
+// SetRemoveOutcome selects the remove_outcome branch and stores v.
+func (u *BriefCorrectionResponse) SetRemoveOutcome(v *BriefOutcomeRemoval) {
+	*u = BriefCorrectionResponse{
+		kind:          BriefCorrectionResponseKindRemoveOutcome,
+		removeOutcome: v,
+	}
+}
+
+// NewBriefCorrectionResponseAlreadyCovered constructs BriefCorrectionResponse with the already_covered branch set.
+func NewBriefCorrectionResponseAlreadyCovered(v *ExistingBriefWording) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:           BriefCorrectionResponseKindAlreadyCovered,
 		alreadyCovered: v,
 	}
 }
 
 // AsAlreadyCovered returns the value when the already_covered branch is selected.
-func (u BriefCorrectionExplanationReason) AsAlreadyCovered() (_ *ExistingBriefWording, ok bool) {
-	if u.kind != BriefCorrectionExplanationReasonKindAlreadyCovered {
+func (u BriefCorrectionResponse) AsAlreadyCovered() (_ *ExistingBriefWording, ok bool) {
+	if u.kind != BriefCorrectionResponseKindAlreadyCovered {
 		return
 	}
 	return u.alreadyCovered, true
 }
 
 // SetAlreadyCovered selects the already_covered branch and stores v.
-func (u *BriefCorrectionExplanationReason) SetAlreadyCovered(v *ExistingBriefWording) {
-	*u = BriefCorrectionExplanationReason{
-		kind:           BriefCorrectionExplanationReasonKindAlreadyCovered,
+func (u *BriefCorrectionResponse) SetAlreadyCovered(v *ExistingBriefWording) {
+	*u = BriefCorrectionResponse{
+		kind:           BriefCorrectionResponseKindAlreadyCovered,
 		alreadyCovered: v,
 	}
 }
 
-// NewBriefCorrectionExplanationReasonNeedsClarification constructs BriefCorrectionExplanationReason with the needs_clarification branch set.
-func NewBriefCorrectionExplanationReasonNeedsClarification(v *BriefCorrectionClarification) BriefCorrectionExplanationReason {
-	return BriefCorrectionExplanationReason{
-		kind:               BriefCorrectionExplanationReasonKindNeedsClarification,
+// NewBriefCorrectionResponseNeedsClarification constructs BriefCorrectionResponse with the needs_clarification branch set.
+func NewBriefCorrectionResponseNeedsClarification(v *BriefCorrectionClarification) BriefCorrectionResponse {
+	return BriefCorrectionResponse{
+		kind:               BriefCorrectionResponseKindNeedsClarification,
 		needsClarification: v,
 	}
 }
 
 // AsNeedsClarification returns the value when the needs_clarification branch is selected.
-func (u BriefCorrectionExplanationReason) AsNeedsClarification() (_ *BriefCorrectionClarification, ok bool) {
-	if u.kind != BriefCorrectionExplanationReasonKindNeedsClarification {
+func (u BriefCorrectionResponse) AsNeedsClarification() (_ *BriefCorrectionClarification, ok bool) {
+	if u.kind != BriefCorrectionResponseKindNeedsClarification {
 		return
 	}
 	return u.needsClarification, true
 }
 
 // SetNeedsClarification selects the needs_clarification branch and stores v.
-func (u *BriefCorrectionExplanationReason) SetNeedsClarification(v *BriefCorrectionClarification) {
-	*u = BriefCorrectionExplanationReason{
-		kind:               BriefCorrectionExplanationReasonKindNeedsClarification,
+func (u *BriefCorrectionResponse) SetNeedsClarification(v *BriefCorrectionClarification) {
+	*u = BriefCorrectionResponse{
+		kind:               BriefCorrectionResponseKindNeedsClarification,
 		needsClarification: v,
 	}
 }
 
 // Validate ensures exactly one valid branch is selected.
-func (u BriefCorrectionExplanationReason) Validate() error {
+func (u BriefCorrectionResponse) Validate() error {
 	_, err := u.Value()
 	return err
 }
 
 // Value returns the selected branch value, or the same selection error as Validate.
 // Go templates can read this method directly; an invalid selection stops execution.
-func (u BriefCorrectionExplanationReason) Value() (any, error) {
+func (u BriefCorrectionResponse) Value() (any, error) {
 	switch u.kind {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
-			string(BriefCorrectionExplanationReasonKindAlreadyCovered),
-			string(BriefCorrectionExplanationReasonKindNeedsClarification),
+			string(BriefCorrectionResponseKindReword),
+			string(BriefCorrectionResponseKindRemoveOutcome),
+			string(BriefCorrectionResponseKindAlreadyCovered),
+			string(BriefCorrectionResponseKindNeedsClarification),
 		})
-	case BriefCorrectionExplanationReasonKindAlreadyCovered:
+	case BriefCorrectionResponseKindReword:
+		if u.reword == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
+		}
+		return u.reword, nil
+	case BriefCorrectionResponseKindRemoveOutcome:
+		if u.removeOutcome == nil {
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
+		}
+		return u.removeOutcome, nil
+	case BriefCorrectionResponseKindAlreadyCovered:
 		if u.alreadyCovered == nil {
-			return nil, goa.MissingFieldError("value", "BriefCorrectionExplanationReason")
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
 		}
 		return u.alreadyCovered, nil
-	case BriefCorrectionExplanationReasonKindNeedsClarification:
+	case BriefCorrectionResponseKindNeedsClarification:
 		if u.needsClarification == nil {
-			return nil, goa.MissingFieldError("value", "BriefCorrectionExplanationReason")
+			return nil, goa.MissingFieldError("value", "BriefCorrectionResponse")
 		}
 		return u.needsClarification, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
-			string(BriefCorrectionExplanationReasonKindAlreadyCovered),
-			string(BriefCorrectionExplanationReasonKindNeedsClarification),
+			string(BriefCorrectionResponseKindReword),
+			string(BriefCorrectionResponseKindRemoveOutcome),
+			string(BriefCorrectionResponseKindAlreadyCovered),
+			string(BriefCorrectionResponseKindNeedsClarification),
 		})
 	}
 }
 
 // MarshalJSON marshals the union into the canonical {type,value} JSON shape.
-func (u BriefCorrectionExplanationReason) MarshalJSON() ([]byte, error) {
+func (u BriefCorrectionResponse) MarshalJSON() ([]byte, error) {
 	value, err := u.Value()
 	if err != nil {
 		return nil, err
@@ -1836,7 +1904,7 @@ func (u BriefCorrectionExplanationReason) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
-func (u *BriefCorrectionExplanationReason) UnmarshalJSON(data []byte) error {
+func (u *BriefCorrectionResponse) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Type  string          `json:"type"`
 		Value json.RawMessage `json:"value"`
@@ -1845,19 +1913,31 @@ func (u *BriefCorrectionExplanationReason) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "BriefCorrectionExplanationReason")
+		return goa.MissingFieldError("value", "BriefCorrectionResponse")
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
 		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
 	}
 	switch raw.Type {
-	case string(BriefCorrectionExplanationReasonKindAlreadyCovered):
+	case string(BriefCorrectionResponseKindReword):
+		var v *BriefWordingEdit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReword(v)
+	case string(BriefCorrectionResponseKindRemoveOutcome):
+		var v *BriefOutcomeRemoval
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemoveOutcome(v)
+	case string(BriefCorrectionResponseKindAlreadyCovered):
 		var v *ExistingBriefWording
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
 		u.SetAlreadyCovered(v)
-	case string(BriefCorrectionExplanationReasonKindNeedsClarification):
+	case string(BriefCorrectionResponseKindNeedsClarification):
 		var v *BriefCorrectionClarification
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
@@ -1865,11 +1945,13 @@ func (u *BriefCorrectionExplanationReason) UnmarshalJSON(data []byte) error {
 		u.SetNeedsClarification(v)
 	default:
 		if raw.Type == "" {
-			return goa.MissingFieldError("type", "BriefCorrectionExplanationReason")
+			return goa.MissingFieldError("type", "BriefCorrectionResponse")
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
-			string(BriefCorrectionExplanationReasonKindAlreadyCovered),
-			string(BriefCorrectionExplanationReasonKindNeedsClarification),
+			string(BriefCorrectionResponseKindReword),
+			string(BriefCorrectionResponseKindRemoveOutcome),
+			string(BriefCorrectionResponseKindAlreadyCovered),
+			string(BriefCorrectionResponseKindNeedsClarification),
 		})
 	}
 	return nil
