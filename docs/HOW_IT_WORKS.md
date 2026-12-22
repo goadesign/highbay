@@ -624,6 +624,16 @@ then merges the verified build into the project branch. A waiting enhancement
 can follow this result. If a confirmed defect has a waiting fix, resolve or
 explicitly set aside the fix before approving.
 
+If the fix is waiting behind another request, **Waiting requests** in
+**Build** and **Work** names both requests and shows why the earlier one
+cannot be added. Review its design or choose **Set aside** beside it. When
+the fix is ready, use the link in **Work** to open **Waiting requests** in
+**Build**. The add action includes the ready requests as a group. Verify the
+updated build again. To consider approving the verified build without the
+fix, choose **Set aside** beside the fix.
+Any other required fixes still need a decision. To bring a request back,
+choose **Resume** under **Set aside** in **Work**.
+
 When the merge finishes, Highbay returns to **Work** on the project page with a
 merge confirmation banner naming the branch, summary, and short commit, and
 linking directly to **Read merged design doc** to inspect the recorded
@@ -692,13 +702,9 @@ Open **Support info** from Reference or the project menu to see the project
 state, agent roles, and recent operations. Use **Refresh operations** to check
 for changes and **Copy support info** to copy the visible details.
 
-Before updating from Highbay v0.4.0 or earlier, copy any unsent text from
-the old page. Those drafts do not identify their project, so the new page
-cannot restore them safely.
-
-On later updates, when the workspace offers **Reload**, your draft text
-returns after the page opens. If you selected files, choose **Keep editing**
-to keep them attached, or reload and attach the listed files again.
+When the workspace offers **Reload**, your draft text returns after the page
+opens. If you selected files, choose **Keep editing** to keep them attached,
+or reload and attach the listed files again.
 
 If you stopped and restarted Highbay, leave the original tab open. Run
 `highbay` in the project folder to open a new tab in the same browser.

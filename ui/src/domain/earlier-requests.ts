@@ -65,11 +65,10 @@ export interface EarlierRequestStates extends UnavailableEarlierRequests {
 
 // earlierRequestStates sorts pending, the earlier requests after those Agree
 // already includes, keeping the design order Highbay recorded, so the panel
-// reads the same each time the person returns to the proposal. A request
-// without a state is treated as unavailable, never as agreed or ready.
+// reads the same each time the person returns to the proposal.
 export function earlierRequestStates(pending: readonly EarlierRequest[], workspace: WorkspaceOverview): EarlierRequestStates {
   const ready = new Set(workspace.ready_proposals.map(changeRevisionKey));
-  const lastAgreed = pending.map((request) => request.state?.kind).lastIndexOf("agreed");
+  const lastAgreed = pending.map((request) => request.state.kind).lastIndexOf("agreed");
   const states: EarlierRequestStates = {
     included: [], notReady: [], agreeFirst: [], alreadyAgreed: [], changed: [], unreadable: [], missing: [],
   };
@@ -79,7 +78,7 @@ export function earlierRequestStates(pending: readonly EarlierRequest[], workspa
     const title = listedRequest(workspace, changeID)?.summary;
     const atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } } satisfies WorkspaceAddress;
     const state = request.state;
-    switch (state?.kind) {
+    switch (state.kind) {
       case "agreed": {
         // Only that agreement's own saved title names it; another revision's
         // title could describe the newer proposal waiting beside it.
@@ -102,7 +101,7 @@ export function earlierRequestStates(pending: readonly EarlierRequest[], workspa
       case "revised":
         states.changed.push({ id, changeID, title, address: { kind: "change", id: changeID } });
         break;
-      default:
+      case "unavailable":
         placeUnavailable(states, request, workspace);
     }
   });

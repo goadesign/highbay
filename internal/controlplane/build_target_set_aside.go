@@ -37,7 +37,7 @@ func (c *ControlPlane) SetAsideChange(
 			c.stopFinishedBuildWorkers(accepted, team, *ended)
 		}
 	}
-	return c.GetWorkspace(ctx, nil)
+	return c.GetWorkspace(ctx)
 }
 
 // RestoreSetAsideChange returns the exact saved agreement to the design list.
@@ -53,7 +53,7 @@ func (c *ControlPlane) RestoreSetAsideChange(
 	if err := c.restoreAgreement(principal, agreement); err != nil {
 		return nil, err
 	}
-	return c.GetWorkspace(ctx, nil)
+	return c.GetWorkspace(ctx)
 }
 
 // setAsideAgreement writes the placement and any successor to the same record.
@@ -78,9 +78,9 @@ func (c *ControlPlane) setAsideAgreement(
 	if _, exists := record.agreementSummary(agreement.RequestRevision); !exists {
 		return false, nil, genhighbay.MakeConflict(errors.New("The named revision is no longer an agreement in this placement."))
 	}
-	var target *buildTarget
+	var target, observedMerge *buildTarget
 	if state.Current != nil {
-		target, _, err = c.openTargetInProject(ctx, workspace, *state.Current)
+		target, observedMerge, _, err = c.observeTargetsInProject(ctx, workspace, *state.Current)
 		if err != nil {
 			return false, nil, err
 		}
@@ -117,6 +117,13 @@ func (c *ControlPlane) setAsideAgreement(
 	} else {
 		if target != nil && slices.Contains(target.Agreements, agreement) {
 			return false, nil, buildTargetChanged(target)
+		}
+		if (observedMerge != nil && slices.Contains(observedMerge.Agreements, agreement)) ||
+			slices.ContainsFunc(state.Finished, func(build finishedBuild) bool {
+				merged := build.mergedTarget()
+				return merged != nil && slices.Contains(merged.Agreements, agreement)
+			}) {
+			return false, nil, genhighbay.MakeConflict(errors.New("This request revision has already merged."))
 		}
 		if record.agreedRevision() != agreement.RequestRevision {
 			return false, nil, genhighbay.MakeConflict(errors.New("Review the current agreement before setting it aside."))

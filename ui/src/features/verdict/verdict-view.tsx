@@ -119,8 +119,10 @@ export function VerdictView({
   const lateReview = currentNotice?.early_agreement_review;
   const lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
   const blocking = currentNotice?.blocking_defect_proposal;
-  const waiting = blocking ?? currentNotice?.waiting_enhancement;
-  const update: WorkspaceAddress | undefined = waiting === undefined || deferredProposals.has(changeRevisionKey(waiting)) ? undefined : {
+  const enhancement = currentNotice?.waiting_enhancement;
+  const waiting = blocking ?? (enhancement !== undefined && !deferredProposals.has(changeRevisionKey(enhancement))
+    ? enhancement : undefined);
+  const update: WorkspaceAddress | undefined = waiting === undefined ? undefined : {
     kind: "change", id: waiting.change_id, proposal: { revision: waiting.request_revision },
   };
   const agreements = merged?.merged_agreements ?? result.agreements;
@@ -466,14 +468,18 @@ export function VerdictView({
             {approval.state === "blocked" && passed && (blocking === undefined || update === undefined)
               ? <p role="status">{approval.reason}</p> : null}
 
-            {update === undefined ? null : (
+            {update === undefined ? null : blocking !== undefined ? (
+              <section className="verification-update">
+                {approval.state !== "blocked" ? null : <p role="status">{approval.reason}</p>}
+                <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Review required fix</WorkspaceLink>
+              </section>
+            ) : (
               <section className="verification-update">
                 <div className="section-heading">
-                  <h2>{blocking === undefined ? "An update is waiting" : "A fix needs review"}</h2>
+                  <h2>An update is waiting</h2>
                   <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Read the update</WorkspaceLink>
                 </div>
-                {blocking !== undefined && approval.state === "blocked" ? <p role="status">{approval.reason}</p> :
-                  blocking === undefined && onMerge !== undefined ? <p>You can merge this result while the update waits for review.</p> : null}
+                {onMerge === undefined ? null : <p>You can merge this result while the update waits for review.</p>}
               </section>
             )}
           </>

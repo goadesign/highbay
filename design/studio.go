@@ -574,7 +574,7 @@ var UnavailableEarlierRequest = Type("UnavailableEarlierRequest", func() {
 var EarlierRequest = Type("EarlierRequest", func() {
 	Description("An earlier request this design was made on, at the exact revision Highbay recorded with the design. Agreeing to the design needs each earlier request agreed with the commitments of that revision.")
 	Extend(ChangeRevision)
-	OneOf("state", "What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.", func() {
+	OneOf("state", "What the earlier request's Change Card shows now, read with this snapshot.", func() {
 		TypeName("EarlierRequestState")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
@@ -583,6 +583,7 @@ var EarlierRequest = Type("EarlierRequest", func() {
 		Attribute("revised", RevisedEarlierRequest)
 		Attribute("unavailable", UnavailableEarlierRequest)
 	})
+	Required("state")
 })
 
 // StudioSnapshot is the complete live twin payload rendered by the System Studio.
@@ -779,11 +780,6 @@ func studioMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
 			Attribute("request_revision", String, "Exact saved revision on change_id. Omit to open the latest revision.")
-			// Pages built before earlier request states omit this and keep the
-			// response shape their closed validators accept. Remove it, and make
-			// EarlierRequest.state required, once Highbay requires those earlier
-			// pages to reload before they can read an updated snapshot.
-			Attribute("earlier_request_states", Boolean, "Return the state of every earlier request in based_on. Omit to receive based_on without states.")
 		})
 		Result(StudioSnapshot)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
@@ -794,7 +790,6 @@ func studioMethods() {
 			GET("/studio/snapshot")
 			Param("change_id")
 			Param("request_revision")
-			Param("earlier_request_states")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

@@ -298,7 +298,7 @@ func (ws *workspace) snapshot(ctx context.Context) (State, error) {
 	for i, current := range run.steps {
 		names[i] = current.name
 	}
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
 		return State{}, fmt.Errorf("read workspace version: %w", err)
 	}

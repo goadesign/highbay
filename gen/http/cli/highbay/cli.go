@@ -290,8 +290,7 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
-		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
+		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -494,10 +493,9 @@ func ParseEndpoint(
 		highbayGetRevisionRepositoryDocumentExpectedCommitFlag  = new(cliStringFlag)
 		highbayGetRevisionRepositoryDocumentPathFlag            = new(cliStringFlag)
 
-		highbayGetStudioSnapshotFlags                    = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
-		highbayGetStudioSnapshotChangeIDFlag             = new(cliStringFlag)
-		highbayGetStudioSnapshotRequestRevisionFlag      = new(cliStringFlag)
-		highbayGetStudioSnapshotEarlierRequestStatesFlag = new(cliStringFlag)
+		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
+		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
+		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
 
 		highbayGetStudioSourceIndexFlags    = flag.NewFlagSet("get-studio-source-index", flag.ExitOnError)
 		highbayGetStudioSourceIndexBodyFlag = new(cliStringFlag)
@@ -642,7 +640,6 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
-	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -730,7 +727,6 @@ func ParseEndpoint(
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentPathFlag, "path", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
-	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotEarlierRequestStatesFlag, "earlier-request-states", "")
 	highbayGetStudioSourceIndexFlags.Var(highbayGetStudioSourceIndexBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsChangeIDFlag, "change-id", "Change Card identifier.")
@@ -1621,7 +1617,6 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
-				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -1791,7 +1786,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeIDFlag.value, highbayGetRevisionRepositoryDocumentRequestRevisionFlag.value, highbayGetRevisionRepositoryDocumentExpectedCommitFlag.value, highbayGetRevisionRepositoryDocumentPathFlag.value)
 			case "get-studio-snapshot":
 				endpoint = c.GetStudioSnapshot()
-				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value, highbayGetStudioSnapshotEarlierRequestStatesFlag.value)
+				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
 			case "get-studio-source-index":
 				endpoint = c.GetStudioSourceIndex()
 				data, err = highbayc.BuildGetStudioSourceIndexPayload(highbayGetStudioSourceIndexBodyFlag.value)
@@ -3301,7 +3296,6 @@ func highbayGetServiceImportFileUsage() {
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
-	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3309,11 +3303,10 @@ func highbayGetWorkspaceUsage() {
 	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
 }
 
 func highbayListChangesUsage() {
@@ -4419,7 +4412,6 @@ func highbayGetStudioSnapshotUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-studio-snapshot", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
 	fmt.Fprint(os.Stderr, " -request-revision STRING")
-	fmt.Fprint(os.Stderr, " -earlier-request-states BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -4429,11 +4421,10 @@ func highbayGetStudioSnapshotUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
 	fmt.Fprintln(os.Stderr, `    -request-revision STRING: `)
-	fmt.Fprintln(os.Stderr, `    -earlier-request-states BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\" --earlier-request-states true")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\"")
 }
 
 func highbayGetStudioSourceIndexUsage() {

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
-  <meta name="highbay-model-viewer" content="v1.17.1 5b176f4656a589d97fc057c2b577022f76dd119f0bc0cf3337dc9b421a044ecc" />
+  <meta name="highbay-model-viewer" content="v1.17.2 90999ff4fbc541d3d49089db1558e5135af561ef675d4722bd549558ce192e89" />
   <!-- ELK license from the pinned Model viewer
 # Eclipse Public License - v 2.0
 
@@ -8995,6 +8995,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: center;
     padding-inline-end: 6px;
   }
+  .project-build-agreement-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0 10px 12px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
   .project-build-agreement button.workspace-link {
     width: 36px;
     min-height: 36px;
@@ -9117,7 +9125,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: min(100%, 700px);
   }
   @media (pointer: coarse) {
-    .project-build-agreement button.workspace-link {
+    .project-build-agreement > button {
       min-inline-size: 44px;
       min-block-size: 44px;
     }
@@ -9326,12 +9334,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--faint);
   }
   .build-waiting ul {
+    inline-size: 100%;
+  }
+  .build-waiting ul:not(.workspace-rows) {
     margin: 0;
     padding: 0;
     list-style: none;
     display: grid;
     gap: 6px;
-    inline-size: 100%;
   }
   .build-waiting small {
     display: block;
@@ -10620,8 +10630,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-lg);
     background: var(--warning-soft);
   }
-  .verification-update h2 {
+  .verification-update h2,
+  .verification-update > p {
     margin: 0;
+  }
+  .verification-update h2 {
     font-size: 15.5px;
   }
   .verification-destination {
@@ -45604,7 +45617,7 @@ walk?.kind === "scope" && query.set("walk", "scope"), walk?.kind === "flow" && (
 }
 return "/views?" + query;
 }
-return address.kind === "build" && address.focus === "service-startup" ? "/views?view=build&focus=service-startup" : address.kind === "project" ? "/views" : "/views?view=".concat(address.kind);
+return address.kind === "build" && address.focus !== void 0 ? "/views?view=build&focus=".concat(address.focus) : address.kind === "project" ? "/views" : "/views?view=".concat(address.kind);
 }
 function addressFromURL(search) {
 let query = new URLSearchParams(search), change = query.get("change"), runID = query.get("verdict"), checkLink = verificationCheckLinkFromURL(query);
@@ -45640,7 +45653,11 @@ return query.get("stage") === "discover" ? { kind: "change", id: change, discove
 let design = designFromURL(query);
 if (design !== void 0) return { kind: "project-design", design };
 let view = query.get("view");
-return view === "build" && query.get("focus") === "service-startup" ? { kind: "build", focus: "service-startup" } : view === "current" ? { kind: "project-design" } : { kind: view === "build" || view === "build-requests" ? view : "project" };
+if (view === "build") {
+let focus2 = query.get("focus");
+return focus2 === "service-startup" || focus2 === "waiting-requests" ? { kind: "build", focus: focus2 } : { kind: "build" };
+}
+return view === "current" ? { kind: "project-design" } : { kind: view === "build-requests" ? view : "project" };
 }
 function verificationReplyAddress(destination, origin) {
 let url2;
@@ -45746,20 +45763,19 @@ var returning;
 function documentReadingPlace(destination) {
 let link = document.activeElement;
 if (!(link instanceof HTMLAnchorElement)) return;
-let proposalLink = link.hasAttribute("data-proposal-link");
-if (!proposalLink && !link.hasAttribute("data-document-link") || link.href !== new URL(destination, window.location.href).href) return;
-let region = link.closest(proposalLink ? "[data-proposal-reading]" : "[data-document-reading-file]");
+let proposalLink = link.hasAttribute("data-proposal-link"), waitingLink = link.hasAttribute("data-waiting-build-link");
+if (!proposalLink && !waitingLink && !link.hasAttribute("data-document-link") || link.href !== new URL(destination, window.location.href).href) return;
+let region = link.closest(proposalLink ? "[data-proposal-reading]" : waitingLink ? "[data-waiting-reading]" : "[data-document-reading-file]");
 if (region === null) return;
-let key = proposalLink ? region.dataset.proposalReading : region.dataset.documentReadingFile;
-if (key === void 0) return;
-let href = readingDestination(link.href), links = linksTo(region, href, proposalLink);
-return {
-...proposalLink ? { proposal: key, linkTop: link.getBoundingClientRect().top } : { file: key },
+let key = proposalLink ? region.dataset.proposalReading : region.dataset.documentReadingFile, href = readingDestination(link.href), position = {
 href,
-occurrence: links.indexOf(link),
+occurrence: linksTo(region, href, proposalLink ? "data-proposal-link" : waitingLink ? "data-waiting-build-link" : "data-document-link").indexOf(link),
 scroll: scrollingParents(link).map((element) => element.scrollTop),
 pageTop: (document.scrollingElement ?? document.documentElement).scrollTop
 };
+if (waitingLink) return { ...position, waiting: !0, linkTop: link.getBoundingClientRect().top };
+if (key !== void 0)
+return proposalLink ? { ...position, proposal: key, linkTop: link.getBoundingClientRect().top } : { ...position, file: key };
 }
 function setDocumentReadingReturn(state) {
 if (returning = void 0, typeof state != "object" || state === null || !("documentReadingPlace" in state)) return;
@@ -45767,12 +45783,8 @@ let place = state.documentReadingPlace;
 if (typeof place != "object" || place === null || !("href" in place) || typeof place.href != "string" || !("occurrence" in place) || typeof place.occurrence != "number" || !("pageTop" in place) || typeof place.pageTop != "number" || !("scroll" in place) || !Array.isArray(place.scroll)) return;
 let scroll = place.scroll;
 if (!scroll.every((value) => typeof value == "number")) return;
-let position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
-"file" in place && typeof place.file == "string" ? returning = { ...position, file: place.file } : "proposal" in place && typeof place.proposal == "string" && (returning = {
-...position,
-proposal: place.proposal,
-linkTop: "linkTop" in place && typeof place.linkTop == "number" ? place.linkTop : void 0
-});
+let linkTop = "linkTop" in place && typeof place.linkTop == "number" ? place.linkTop : void 0, position = { href: place.href, occurrence: place.occurrence, pageTop: place.pageTop, scroll };
+"file" in place && typeof place.file == "string" ? returning = { ...position, file: place.file } : "proposal" in place && typeof place.proposal == "string" ? returning = { ...position, proposal: place.proposal, linkTop } : "waiting" in place && place.waiting === !0 && (returning = { ...position, waiting: !0, linkTop });
 }
 function isReturningToDesignReading(readingKey) {
 return returning?.file !== void 0 || readingKey !== void 0 && returning?.proposal === readingKey;
@@ -45791,26 +45803,26 @@ return returning?.proposal === proposal ? returning.href : void 0;
 }
 function restoreDocumentReadingPlace(region) {
 let place = returning;
-if (place === void 0 || region === null || region.dataset.documentReadingFile !== place.file || region.dataset.proposalReading !== place.proposal) return !1;
-let link = linksTo(region, place.href, place.proposal !== void 0)[place.occurrence];
-if (link === void 0) return !1;
-returning = void 0, link.focus({ preventScroll: !0 });
-let parents = scrollingParents(link);
+if (place === void 0 || region === null || region.dataset.documentReadingFile !== place.file || region.dataset.proposalReading !== place.proposal || region.hasAttribute("data-waiting-reading") !== (place.waiting === !0)) return !1;
+let link = linksTo(region, place.href, place.proposal !== void 0 ? "data-proposal-link" : place.waiting ? "data-waiting-build-link" : "data-document-link")[place.occurrence], destination = link ?? (place.waiting ? region.querySelector("h2") : null);
+if (destination === null) return !1;
+returning = void 0, destination.focus({ preventScroll: !0 });
+let parents = scrollingParents(destination);
 if (parents.length === place.scroll.length) {
 parents.forEach((element, index2) => {
 element.scrollTop = place.scroll[index2];
 });
 let page = document.scrollingElement ?? document.documentElement;
-if (page.scrollTop = place.pageTop, place.proposal !== void 0 && place.linkTop !== void 0) {
+if (page.scrollTop = place.pageTop, link !== void 0 && place.linkTop !== void 0) {
 let scroller = parents[0] ?? page;
 scroller.scrollTop += link.getBoundingClientRect().top - place.linkTop;
 }
 } else
-link.scrollIntoView?.({ block: "nearest" });
+destination.scrollIntoView?.({ block: "nearest" });
 return !0;
 }
-function linksTo(region, href, proposal) {
-return Array.from(region.querySelectorAll(proposal ? "a[data-proposal-link]" : "a[data-document-link]")).filter((anchor2) => readingDestination(anchor2.href) === href);
+function linksTo(region, href, marker) {
+return Array.from(region.querySelectorAll("a[".concat(marker, "]"))).filter((anchor2) => readingDestination(anchor2.href) === href);
 }
 function readingDestination(href) {
 let url2 = new URL(href);
@@ -47893,6 +47905,7 @@ step
 }) }) });
 }
 function WorkspaceLink({ address, current, muted, attention, label, title, variant, children, onNavigate, documentLink: documentLink2, proposalLink }) {
+let waitingLink = address.kind === "build" && address.focus === "waiting-requests";
 return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
 "a",
 {
@@ -47901,13 +47914,14 @@ href: workspaceURL(address),
 "data-variant": variant,
 "data-document-link": documentLink2 || void 0,
 "data-proposal-link": proposalLink || void 0,
+"data-waiting-build-link": waitingLink || void 0,
 "data-muted": muted || void 0,
 "data-attention": attention || void 0,
 title,
 "aria-current": current === !0 ? "page" : current || void 0,
 "aria-label": label,
 onClick: (event) => {
-event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.preventDefault(), (documentLink2 || proposalLink) && event.currentTarget.focus({ preventScroll: !0 }), onNavigate(address));
+event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (event.preventDefault(), (documentLink2 || proposalLink || waitingLink) && event.currentTarget.focus({ preventScroll: !0 }), onNavigate(address));
 },
 children
 }
@@ -88823,7 +88837,7 @@ if (i2) return i2;
 let r2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
 r2.setAttribute("x", "0"), r2.setAttribute("y", "0");
 for (let [n3, e3] of Object.entries(t2)) r2.setAttribute(n3, e3);
-r2.textContent = n2, (j?.isConnected || (j = document.createElementNS("http://www.w3.org/2000/svg", "svg"), j.setAttribute("aria-hidden", "true"), j.style.position = "absolute", j.style.visibility = "hidden", j.style.pointerEvents = "none", document.body.appendChild(j)), j).appendChild(r2);
+r2.textContent = n2, (j?.isConnected || (j = document.createElementNS("http://www.w3.org/2000/svg", "svg"), j.setAttribute("aria-hidden", "true"), j.setAttribute("width", "0"), j.setAttribute("height", "0"), j.style.position = "fixed", j.style.inset = "0 auto auto 0", j.style.visibility = "hidden", j.style.pointerEvents = "none", document.body.appendChild(j)), j).appendChild(r2);
 let c2 = r2.getBBox();
 r2.remove();
 let a2 = { width: c2.width, height: c2.height };
@@ -102976,11 +102990,8 @@ return { path: "/project/update", body: void 0 };
 function encodeApplyUpdate(request) {
 return { path: "/project/update", body: JSON.stringify(request) };
 }
-function encodeGetWorkspace(request) {
-let query = new URLSearchParams();
-request.baseline_details !== void 0 && query.set("baseline_details", String(request.baseline_details));
-let search = query.toString();
-return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: void 0 };
+function encodeGetWorkspace(_request) {
+return { path: "/workspace/overview", body: void 0 };
 }
 function encodeRunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
@@ -103213,7 +103224,7 @@ return { path: "/cp1/model", body: JSON.stringify(request) };
 }
 function encodeGetStudioSnapshot(request) {
 let query = new URLSearchParams();
-request.change_id !== void 0 && query.set("change_id", String(request.change_id)), request.request_revision !== void 0 && query.set("request_revision", String(request.request_revision)), request.earlier_request_states !== void 0 && query.set("earlier_request_states", String(request.earlier_request_states));
+request.change_id !== void 0 && query.set("change_id", String(request.change_id)), request.request_revision !== void 0 && query.set("request_revision", String(request.request_revision));
 let search = query.toString();
 return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -107643,6 +107654,7 @@ additionalProperties: !1
 EarlierRequest: {
 type: "object",
 required: [
+"state",
 "change_id",
 "request_revision"
 ],
@@ -116650,6 +116662,24 @@ $ref: "#/$defs/BuildTarget"
 },
 additionalProperties: !1
 },
+WaitingAgreementDetails: {
+type: "object",
+required: [
+"approval_blockers"
+],
+properties: {
+approval_blockers: {
+type: "array",
+items: {
+$ref: "#/$defs/BuildAgreement"
+}
+},
+order_blocker: {
+$ref: "#/$defs/BuildAgreement"
+}
+},
+additionalProperties: !1
+},
 WorkingCopyFile: {
 type: "object",
 required: [
@@ -117591,6 +117621,7 @@ required: [
 "ready_agreements",
 "waiting_agreements",
 "preparing_agreements",
+"waiting_agreement_details",
 "set_aside_agreements",
 "checkable_merges",
 "agreement_summaries",
@@ -117698,6 +117729,9 @@ type: "array",
 items: {
 $ref: "#/$defs/WorkspaceAttention"
 }
+},
+waiting_agreement_details: {
+$ref: "#/$defs/WaitingAgreementDetails"
 },
 waiting_agreements: {
 type: "array",
@@ -119208,8 +119242,7 @@ let targetID = openBuild.target_progress?.target.id, [read, design] = await Prom
 openBuild.target_progress === void 0 ? null : request("get_build", { change_id: openBuild.change_id }, signal),
 targetID === void 0 || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
 change_id: openBuild.change_id,
-request_revision: openBuild.request_revision,
-earlier_request_states: !0
+request_revision: openBuild.request_revision
 }, signal)
 ]);
 if (signal.aborted || read !== null && !read.ok && read.kind === "session") return { aborted: !0 };
@@ -119334,8 +119367,7 @@ if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
 change_id: current.id,
-request_revision: requested,
-earlier_request_states: !0
+request_revision: requested
 }, signal);
 if (signal.aborted || !snapshot.ok && snapshot.kind === "session") return { kind: "aborted" };
 if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
@@ -120694,44 +120726,6 @@ guideWork,
 backgroundWork: backgroundActivity(activity, displayed),
 stageAgents: roles.filter(({ handle }) => stageHandles.has(handle)),
 working: workingAgentHandles(activity)
-};
-}
-
-function agreementRowFor(agreement, titles) {
-let id = changeRevisionKey(agreement), address = {
-kind: "change",
-id: agreement.change_id,
-proposal: { revision: agreement.request_revision, saved: !0, design: { kind: "overview" } }
-};
-return { id, title: titles.get(id) ?? "Request title unavailable", address };
-}
-function hasMissingAgreementTitle(workspace, targetAgreements, titles) {
-return [
-...targetAgreements ?? [],
-...workspace.waiting_agreements,
-...workspace.preparing_agreements,
-...workspace.set_aside_agreements,
-...workspace.ready_agreements,
-...workspace.checkable_merges.flatMap((merge2) => merge2.agreements)
-].some((agreement) => !titles.has(changeRevisionKey(agreement)));
-}
-function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
-let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey));
-return {
-agreementRow,
-included: activeTarget === void 0 ? [] : activeTarget.agreements.map((agreement) => ({
-...agreementRow(agreement),
-setAside: missingAgreementTitle ? void 0 : () => onSetAside(activeTarget.id, agreement)
-})),
-waitingAgreements: workspace.waiting_agreements.map((agreement) => ({
-...agreementRow(agreement),
-detail: workspace.ready_agreements.length < workspace.waiting_agreements.length && readyKeys.has(changeRevisionKey(agreement)) ? "Ready to add" : void 0
-})),
-preparingAgreements: workspace.preparing_agreements.map(agreementRow),
-setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
-...agreementRow(agreement),
-restore: () => onRestore(agreement)
-}))
 };
 }
 
@@ -123701,6 +123695,91 @@ label: build === void 0 ? "Open Work" : "Open Build"
 };
 }
 
+function agreementRowFor(agreement, titles) {
+let id = changeRevisionKey(agreement), address = {
+kind: "change",
+id: agreement.change_id,
+proposal: { revision: agreement.request_revision, saved: !0, design: { kind: "overview" } }
+};
+return { id, title: titles.get(id) ?? "Request title unavailable", address };
+}
+function hasMissingAgreementTitle(workspace, targetAgreements, titles) {
+return [
+...targetAgreements ?? [],
+...workspace.waiting_agreements,
+...workspace.preparing_agreements,
+...workspace.set_aside_agreements,
+...workspace.ready_agreements,
+...workspace.checkable_merges.flatMap((merge2) => merge2.agreements)
+].some((agreement) => !titles.has(changeRevisionKey(agreement)));
+}
+function waitingBuildActions(workspace, missingAgreementTitle, update) {
+let agreements = workspace.ready_agreements;
+if (agreements.length === 0) return {};
+let target = workspace.open_build?.target_progress;
+return target === void 0 ? { start: () => update({ operation: "add_to_build", payload: { agreements, base: { kind: "no_open_build" } } }) } : missingAgreementTitle || target.phase === "verification_unreadable" ? {} : {
+addWaiting: {
+count: agreements.length,
+key: JSON.stringify([target.target.id, ...agreements.map(changeRevisionKey)]),
+run: () => update({
+operation: "add_to_build",
+payload: { agreements, base: { kind: "current_target", target_id: target.target.id } }
+})
+}
+};
+}
+function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
+let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2.approval_blockers.map(changeRevisionKey)), earlierRequests = activeTarget !== void 0 && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests", orderNext = "Set it aside to check which request can be added next.", waitingRow = (agreement, detail) => {
+let row = agreementRow(agreement), holdsApproval = approvalBlockers.has(row.id);
+return {
+...row,
+detail: [detail, holdsApproval ? "Before approval, include this fix or set it aside." : void 0].filter(Boolean).join(" ") || void 0,
+setAside: missingAgreementTitle ? void 0 : {
+kind: "waiting",
+id: row.id,
+title: row.title,
+holdsApproval,
+blocksOrder: row.id === blockerKey,
+confirm: () => onSetAside({ agreement, from: { kind: "waiting" } })
+}
+};
+}, waitingAgreements = workspace.waiting_agreements.map((agreement) => {
+let key = changeRevisionKey(agreement);
+return key === blockerKey ? waitingRow(agreement, "This design doesn\u2019t include ".concat(earlierRequests, ". ").concat(orderNext)) : readyKeys.has(key) ? waitingRow(agreement, "Ready to add.") : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D."));
+}), preparingAgreements = workspace.preparing_agreements.map((agreement) => {
+let key = changeRevisionKey(agreement);
+return key === blockerKey ? waitingRow(agreement, "Review this design with the earlier changes. ".concat(orderNext)) : approvalBlockers.has(key) ? waitingRow(agreement, "This design still needs review with the earlier changes.") : agreementRow(agreement);
+}), preparingBlocker = preparingAgreements.find((row) => row.id === blockerKey), buildWaitingAgreements = [
+...waitingAgreements.slice(0, readyKeys.size),
+...preparingBlocker === void 0 ? [] : [preparingBlocker],
+...waitingAgreements.slice(readyKeys.size),
+...preparingAgreements.filter((row) => row.id !== blockerKey && approvalBlockers.has(row.id))
+];
+return {
+agreementRow,
+included: activeTarget === void 0 ? [] : activeTarget.agreements.map((agreement, index2) => {
+let row = agreementRow(agreement);
+return {
+...row,
+setAside: missingAgreementTitle ? void 0 : {
+kind: "included",
+title: row.title,
+endsBuild: index2 === 0,
+hasDependentChanges: index2 < activeTarget.agreements.length - 1,
+confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } })
+}
+};
+}),
+waitingAgreements,
+preparingAgreements,
+buildWaitingAgreements,
+setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
+...agreementRow(agreement),
+restore: () => onRestore(agreement)
+}))
+};
+}
+
 var import_react39 = __toESM(require_react());
 var import_jsx_runtime62 = __toESM(require_jsx_runtime()), correctionStatus = {
 pending: "Waiting for the Architect",
@@ -124164,7 +124243,7 @@ children: review.state === "update_review" ? "Use updated setup" : "Use this set
 ),
 onMessageTester === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onMessageTester, children: "Ask the Tester for changes" })
 ] }),
-review.state === "first_review" ? /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "build-detail-note", children: "Verification starts automatically when the build and tests are ready." }) : null,
+onApprove === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { className: "build-detail-note", children: "Once you approve, verification starts when the build and tests are ready." }),
 visibleDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(
 DetailPane,
 {
@@ -124844,11 +124923,13 @@ phase === "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("secti
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(BuildStatusMark, { status: "done", animated: !1 }),
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: latest !== void 0 && latest.number > 1 ? "Verification passed on Run #".concat(latest.number) : "Verification passed" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "build-detail-note", children: latest !== void 0 && latest.number > 1 ? "All assembled services and acceptance tests passed after repair. Review the result or try the running services before merging." : "All assembled services and acceptance tests passed. Review the result or try the running services before merging." }),
-/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "workspace-actions", children: verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
+verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { className: "build-detail-note", children: "Open the result to see which checks passed." }),
+/* @__PURE__ */ (0, import_jsx_runtime65.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(Icon, { name: "arrow" })
 ] }) })
+] })
 ] }) : null,
 latest?.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(
 VerificationAttemptSummary,
@@ -125055,9 +125136,21 @@ flows.length,
 ] }) : null
 ] });
 }
-function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy = !1, onStart }) {
-let [changeToSetAside, setChangeToSetAside] = (0, import_react43.useState)(), groups = [
-{ title: "Agreed for the next build", agreements: waiting, start: onStart },
+function ProjectBuildBand({
+current,
+waiting,
+preparing,
+onNavigate,
+readyToAdd,
+busy = !1,
+onStart
+}) {
+let [changeToSetAside, setChangeToSetAside] = (0, import_react43.useState)(), waitingRegion = (0, import_react43.useRef)(null);
+(0, import_react43.useLayoutEffect)(() => {
+restoreDocumentReadingPlace(waitingRegion.current);
+});
+let groups = [
+{ title: "Waiting requests", agreements: waiting, start: onStart, readyToAdd, ref: waitingRegion },
 { title: "Preparing the next build", agreements: preparing }
 ];
 return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
@@ -125075,7 +125168,7 @@ current.verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "project-build-card", children: [
 current.progress === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "project-build-progress", children: current.progress }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
-ProjectAgreementList,
+BuildAgreementList,
 {
 label: "Requests in this build",
 agreements: current.agreements,
@@ -125085,12 +125178,38 @@ onSetAside: busy ? void 0 : setChangeToSetAside
 )
 ] })
 ] }),
-groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("section", { className: "project-band", "aria-label": title, children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h2", { children: title }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(ProjectAgreementList, { label: title, agreements, onNavigate }),
+groups.map(({ title, agreements, start, readyToAdd: ready, ref }) => agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("section", { ref, className: "project-band", "aria-label": title, "data-waiting-reading": ref !== void 0 || void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h2", { tabIndex: ref === void 0 ? void 0 : -1, children: title }),
+ready === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+address: { kind: "build", focus: "waiting-requests", expectedGroup: ready.key },
+onNavigate,
+children: ready.count === 1 ? "Review the ready request in Build" : "Review ".concat(ready.count, " ready requests in Build")
+}
+) }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+BuildAgreementList,
+{
+label: title,
+agreements,
+onNavigate,
+onSetAside: setChangeToSetAside,
+busy
+}
+),
 start === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "primary", onClick: start, disabled: busy, children: "Start build" })
 ] }, title)),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(SetAsideDialog, { selection: changeToSetAside, busy, onClose: () => setChangeToSetAside(void 0) })
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+SetAsideDialog,
+{
+selection: changeToSetAside,
+waiting: [...waiting, ...preparing],
+busy,
+onClose: () => setChangeToSetAside(void 0)
+}
+)
 ] });
 }
 function BuildRequestsView({ build, included, setAside: setAside2, busy, onNavigate }) {
@@ -125100,7 +125219,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(WorkspaceLink, { address: build ?? { kind: "project" }, onNavigate, children: build === void 0 ? "Back to Work" : "Back to Build" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h1", { children: "Requests in this build" }),
 included.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "There are no requests in an active build." }) : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
-ProjectAgreementList,
+BuildAgreementList,
 {
 label: "Requests in this build",
 agreements: included,
@@ -125174,7 +125293,7 @@ verification,
 verificationReplies,
 autoVerifyFailure,
 serviceStartup,
-focusStartupReview,
+buildFocus,
 included,
 waiting,
 proposals,
@@ -125194,7 +125313,7 @@ onApproveStartup,
 onMessageTester,
 copyReviews,
 verdict,
-onAddWaiting,
+addWaiting,
 agreedDesign,
 testFeedback,
 notice,
@@ -125203,18 +125322,20 @@ recovery,
 controls,
 busy
 }) {
-let [checkingCopy, setCheckingCopy] = (0, import_react43.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react43.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react43.useState)(), [manualSelection, setManualSelection] = (0, import_react43.useState)(null), [focusPinned, setFocusPinned] = (0, import_react43.useState)(null), tabRefs = (0, import_react43.useRef)({}), detailRef = (0, import_react43.useRef)(null), detailRequested = (0, import_react43.useRef)(!1), startupReviewFocused = (0, import_react43.useRef)(!1), railRef = (0, import_react43.useRef)(null), railLayout = (0, import_react43.useRef)(void 0);
+let [checkingCopy, setCheckingCopy] = (0, import_react43.useState)(), [changeToSetAside, setChangeToSetAside] = (0, import_react43.useState)(), [buildToRebuild, setBuildToRebuild] = (0, import_react43.useState)(), [manualSelection, setManualSelection] = (0, import_react43.useState)(null), [focusPinned, setFocusPinned] = (0, import_react43.useState)(null), tabRefs = (0, import_react43.useRef)({}), detailRef = (0, import_react43.useRef)(null), detailRequested = (0, import_react43.useRef)(!1), focusedDestination = (0, import_react43.useRef)(void 0), focusedWaitingGroup = (0, import_react43.useRef)(void 0), buildHeading2 = (0, import_react43.useRef)(null), waitingHeading = (0, import_react43.useRef)(null), addWaitingButton = (0, import_react43.useRef)(null), railRef = (0, import_react43.useRef)(null), railLayout = (0, import_react43.useRef)(void 0);
 (0, import_react43.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) return;
-let previous = railLayout.current, items = rail.querySelectorAll(".build-waiting > h2, .build-proposal-card, .build-agreement-card"), positions = /* @__PURE__ */ new Map();
+let previous = railLayout.current, items = rail.querySelectorAll(
+".build-waiting > h2, .build-waiting .project-build-agreement, .build-proposal-card, .build-agreement-card"
+), positions = /* @__PURE__ */ new Map();
 for (let item of items) positions.set(item, item.offsetTop);
 let width = rail.offsetWidth;
 railLayout.current = { width, positions }, !(previous === void 0 || previous.width !== width) && animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
 }), (0, import_react43.useEffect)(() => {
 focusPinned === null || detailRef.current === null || typeof document > "u" || detailRef.current.contains(document.activeElement) || setFocusPinned(null);
 });
-let rebuild = controls?.rebuild === void 0 ? void 0 : { title: controls.title, ...controls.rebuild }, addWaiting = onAddWaiting === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onAddWaiting, children: "Add to this build now" }), nowMs = useCalmNow(!offline), preparing = preparationSteps.length > 0, setupStopped = phase === "setup_blocked", rows = [];
+let rebuild = controls?.rebuild === void 0 ? void 0 : { title: controls.title, ...controls.rebuild }, nowMs = useCalmNow(!offline), preparing = preparationSteps.length > 0, setupStopped = phase === "setup_blocked", rows = [];
 if (preparing || setupStopped) {
 let activeStep = preparationSteps.find((step) => step.status === "active");
 rows.push({
@@ -125276,17 +125397,26 @@ settled: verifyMeta.settled
 }
 let stickyKey = manualSelection !== null && manualSelection.targetID === targetID ? manualSelection.key : void 0, focusKey = focusPinned !== null && focusPinned.targetID === targetID ? focusPinned.key : void 0, requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle), recoveryService = activityFocusHandle === void 0 ? void 0 : services.find((service) => service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey), recoveryKey = recoveryService !== void 0 ? "service:".concat(recoveryService.id) : activityFocusHandle !== void 0 && testerActivity?.handle === activityFocusHandle ? "tests" : void 0, pinnedKey = recoveryKey ?? stickyKey ?? focusKey, activeKey = pinnedKey !== void 0 && rows.some((row) => row.key === pinnedKey) ? pinnedKey : defaultSelectedBuildRow(rows, phase), selectedRow = rows.find((row) => row.key === activeKey) ?? rows[0];
 (0, import_react43.useLayoutEffect)(() => {
-if (!focusStartupReview) {
-startupReviewFocused.current = !1;
+let focus2 = buildFocus?.focus;
+if (focus2 === void 0) {
+focusedDestination.current = void 0;
 return;
 }
-if (startupReviewFocused.current) return;
+if (buildFocus?.focus === "waiting-requests") {
+let action = addWaitingButton.current, first = focusedDestination.current !== focus2, group = addWaiting?.key, expected = first ? buildFocus.expectedGroup : focusedWaitingGroup.current;
+if (focusedWaitingGroup.current = group, !first && (expected === group || document.activeElement !== action && document.activeElement !== document.body)) return;
+let destination = expected !== void 0 && expected === group && action !== null && !action.disabled ? action : waitingHeading.current ?? buildHeading2.current;
+if (destination === null) return;
+focusedDestination.current = focus2, destination.scrollIntoView?.({ block: "center" }), destination.focus({ preventScroll: !0 });
+return;
+}
+if (focusedDestination.current === focus2) return;
 if (selectedRow?.kind !== "verify" && rows.some((row) => row.kind === "verify")) {
 setManualSelection({ targetID, key: "verify" });
 return;
 }
 let heading2 = detailRef.current?.querySelector("[data-service-startup-review]");
-heading2 != null && (startupReviewFocused.current = !0, heading2.scrollIntoView({ block: "start" }), heading2.focus({ preventScroll: !0 }));
+heading2 != null && (focusedDestination.current = focus2, heading2.scrollIntoView({ block: "start" }), heading2.focus({ preventScroll: !0 }));
 }), (0, import_react43.useLayoutEffect)(() => {
 let detail = detailRef.current;
 if (!busy && checkingCopy !== void 0 && (document.activeElement === document.body && (detail?.querySelector('[data-copy-review="'.concat(checkingCopy, '"] [data-copy-review-check]')) ?? detail?.querySelector("h2"))?.focus({ preventScroll: !0 }), setCheckingCopy(void 0)), requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
@@ -125307,7 +125437,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragm
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(WorkspaceStage, { layout: "wide", view: "build", motionKey: stickyKey, children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("header", { className: "build-stage-header", children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "build-stage-title", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h1", { tabIndex: -1, children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h1", { ref: buildHeading2, tabIndex: -1, children: heading }),
 paused && heading !== "Build paused" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Badge, { variant: "default", children: "Paused" }) : null,
 awaitingRepairChecks ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { className: "build-stage-note", children: "Waiting for the Builders\u2019 repair checks." }) : null
 ] }),
@@ -125373,8 +125503,8 @@ row.currentStep?.count === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtim
 }
 ) }, row.key);
 }) }),
-proposals.length === 0 && waiting.length === 0 && discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("section", { className: "build-waiting", "aria-label": "Proposed during this build", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h2", { children: "Proposed during this build" }),
+proposals.length === 0 && discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("section", { className: "build-waiting", "aria-label": "Proposals", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h2", { children: "Proposals" }),
 discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "build-proposal-card", tabIndex: -1, "data-proposal-arrival": "discarded:".concat(discarded.id), children: [
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h3", { children: "Discarded" }),
 /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: discarded.title }),
@@ -125405,35 +125535,32 @@ children: action
 },
 id
 );
-}) }),
-waiting.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { "aria-label": "Requests for the next build", children: waiting.map((item) => /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(
-"li",
+}) })
+] }),
+waiting.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("section", { className: "build-waiting", "aria-label": "Waiting requests", children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h2", { ref: waitingHeading, tabIndex: -1, children: "Waiting requests" }),
+addWaiting === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { ref: addWaitingButton, variant: "secondary", disabled: busy, onClick: addWaiting.run, children: addWaiting.count === 1 ? "Add to this build now" : "Add ".concat(addWaiting.count, " requests to this build") }),
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+BuildAgreementList,
 {
-className: "build-proposal-card",
-tabIndex: -1,
-"data-proposal-arrival": "agreed:".concat(item.id),
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("h3", { children: "Agreed for the next build" }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(WorkspaceLink, { address: item.address, onNavigate, children: item.title }),
-item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("small", { children: item.detail }),
-waiting.length === 1 ? addWaiting : null
-]
-},
-item.id
-)) }),
-waiting.length > 1 ? addWaiting : null
-] })
+label: "Waiting requests",
+agreements: waiting,
+onNavigate,
+onSetAside: setChangeToSetAside,
+busy,
+focusArrival: !0
+}
+)
 ] }),
 included.length === 0 && agreedDesign === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(
 BuildScopeCard,
 {
-requests: included.slice(0, 3).map((item, index2) => ({
+requests: included.slice(0, 3).map((item) => ({
 ...item,
-action: busy || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(BuildChangeMenu, { item, index: index2, count: included.length, onSelect: setChangeToSetAside })
+action: busy || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(BuildChangeAction, { item, onSelect: setChangeToSetAside })
 })),
 onNavigate,
-headerAction: included.length === 1 && !busy ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(BuildChangeMenu, { item: included[0], index: 0, count: 1, onSelect: setChangeToSetAside }) : null,
+headerAction: included.length === 1 && !busy ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(BuildChangeAction, { item: included[0], onSelect: setChangeToSetAside }) : null,
 children: [
 included.length <= 3 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(WorkspaceLink, { variant: "quiet", address: { kind: "build-requests" }, onNavigate, children: [
 "All ",
@@ -125586,28 +125713,62 @@ children: buildToRebuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runt
 ] })
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(SetAsideDialog, { selection: changeToSetAside, busy, onClose: () => setChangeToSetAside(void 0) })
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+SetAsideDialog,
+{
+selection: changeToSetAside,
+waiting,
+busy,
+onClose: () => setChangeToSetAside(void 0)
+}
+)
 ] });
 }
-function ProjectAgreementList({ label, agreements, onNavigate, onSetAside }) {
-return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item, index2) => /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("li", { className: "project-build-agreement", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(WorkspaceLink, { address: item.address, onNavigate, children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: item.title }),
-item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("span", { children: item.detail })
-] }),
-onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(BuildChangeMenu, { item, index: index2, count: agreements.length, onSelect: onSetAside })
-] }, item.id)) });
-}
-function BuildChangeMenu({ item, index: index2, count: count3, onSelect }) {
-let confirm2 = item.setAside;
-return confirm2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
-BuildActionMenu,
+function BuildAgreementList({ label, agreements, onNavigate, onSetAside, busy, focusArrival }) {
+let listID = (0, import_react43.useId)();
+return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item, index2) => {
+let noteID = item.detail === void 0 ? void 0 : "".concat(listID, "-").concat(index2);
+return /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(
+"li",
 {
-label: "Actions for ".concat(item.title),
-action: "Set aside",
-onSelect: () => onSelect({ title: item.title, endsBuild: index2 === 0, hasDependentChanges: index2 < count3 - 1, confirm: confirm2 })
+className: "project-build-agreement",
+tabIndex: focusArrival ? -1 : void 0,
+"data-proposal-arrival": focusArrival ? "agreed:".concat(item.id) : void 0,
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(WorkspaceLink, { address: item.address, onNavigate, children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: item.title }) }),
+onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+BuildChangeAction,
+{
+item,
+description: noteID,
+disabled: busy,
+onSelect: onSetAside
+}
+),
+item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { id: noteID, className: "project-build-agreement-note", children: item.detail })
+]
+},
+item.id
+);
+}) });
+}
+function BuildChangeAction({ item, description, disabled, onSelect }) {
+let selection = item.setAside;
+if (selection === void 0) return null;
+if (selection.kind === "waiting" && (selection.blocksOrder || selection.holdsApproval))
+return /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-label": "Set aside ".concat(item.title),
+"aria-describedby": description,
+disabled,
+onClick: () => onSelect(selection),
+children: "Set aside"
 }
 );
+let label = selection.kind === "waiting" ? "Actions for waiting request ".concat(item.title) : "Actions for ".concat(item.title);
+return /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(BuildActionMenu, { label, action: "Set aside", disabled, onSelect: () => onSelect(selection) });
 }
 function BuildActionMenu({ label, action, disabled, onSelect }) {
 let pending = (0, import_react43.useRef)(void 0);
@@ -125627,8 +125788,8 @@ pending.current = onSelect;
 }
 );
 }
-function SetAsideDialog({ selection, busy, onClose }) {
-let dialog = /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
+function SetAsideDialog({ selection, waiting, busy, onClose }) {
+let stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside: setAside2 }) => id === selection.id && setAside2?.kind === "waiting" && setAside2.holdsApproval === selection.holdsApproval && setAside2.blocksOrder === selection.blocksOrder), keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", dialog = /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(
 ModalDialog,
 {
 id: "build-set-aside",
@@ -125636,14 +125797,17 @@ open: selection !== void 0,
 title: selection === void 0 ? "Set this request aside?" : "Set aside \u201C".concat(selection.title, "\u201D?"),
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("div", { className: "build-confirm-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "primary", onClick: onClose, children: selection?.endsBuild ? "Cancel" : "Keep in build" }),
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
+stale ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
 onClose(), selection?.confirm();
 }, children: "Set aside" })
 ] }),
 children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: selection.title }),
-selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { children: [
+selection.kind === "included" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("strong", { children: selection.title }) : null,
+stale ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "This request changed. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)(import_jsx_runtime66.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "You can resume this request from Set aside in Work." }),
+selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "If you merge this build, it will leave out this fix." }) : null
+] }) : selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime66.jsxs)("p", { children: [
 "This build will end. Its working copies and commits will be kept.",
 selection.hasDependentChanges ? " You\u2019ll review the requests that depend on it before building them again." : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime66.jsx)("p", { children: "The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again." })
@@ -130475,10 +130639,10 @@ conflict: "The index has unresolved entries for this file.",
 metadata_only: "The file\u2019s metadata changed. Its text is unchanged."
 };
 function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react62.useState)(""), [query, setQuery] = (0, import_react62.useState)(""), [page, setPage] = (0, import_react62.useState)(), [selection, setSelection] = (0, import_react62.useState)(), [missingPath, setMissingPath] = (0, import_react62.useState)(), [file2, setFile] = (0, import_react62.useState)(), [busy, setBusy] = (0, import_react62.useState)(!0), [error62, setError] = (0, import_react62.useState)(), [stale, setStale] = (0, import_react62.useState)(!1), requestRef = (0, import_react62.useRef)(null), opener = (0, import_react62.useRef)(null), searchInput = (0, import_react62.useRef)(null), body = (0, import_react62.useRef)(null), back = (0, import_react62.useRef)(null), listScrollTop = (0, import_react62.useRef)(0), beginRead = (0, import_react62.useCallback)(() => {
+let [search, setSearch] = (0, import_react62.useState)(""), [query, setQuery] = (0, import_react62.useState)(""), [page, setPage] = (0, import_react62.useState)(), [selection, setSelection] = (0, import_react62.useState)(), [missingPath, setMissingPath] = (0, import_react62.useState)(), [file2, setFile] = (0, import_react62.useState)(), [busy, setBusy] = (0, import_react62.useState)(!0), [failure2, setFailure] = (0, import_react62.useState)(), requestRef = (0, import_react62.useRef)(null), opener = (0, import_react62.useRef)(null), searchInput = (0, import_react62.useRef)(null), body = (0, import_react62.useRef)(null), back = (0, import_react62.useRef)(null), listScrollTop = (0, import_react62.useRef)(0), failureName = failure2?.body?.name, listUnavailable = failureName === "not_found" || failureName === "target_changed", showingFile = selection !== void 0 && !listUnavailable, stale = failureName === "working_copy_file_missing" || failure2?.status === 403 || failure2?.status === 409, beginRead = (0, import_react62.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
-return requestRef.current = controller, setError(void 0), setStale(!1), setBusy(!0), controller.signal;
+return requestRef.current = controller, setBusy(!0), controller.signal;
 }, []), openFile = (0, import_react62.useCallback)(async (label, key, revision, trigger) => {
 opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
@@ -130489,7 +130653,7 @@ review_id: review.review_id,
 revision,
 file: key
 }, signal);
-signal.aborted || (setBusy(!1), outcome.ok ? setFile(outcome.result) : (setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409)));
+signal.aborted || (setBusy(!1), outcome.ok ? (setFailure(void 0), setFile(outcome.result)) : setFailure(outcome));
 }, [beginRead, request, review.target_id, review.review_id]), loadPage = (0, import_react62.useCallback)(async (searchText, cursor, lastCheckPath) => {
 let signal = beginRead();
 cursor === void 0 && (setPage(void 0), setMissingPath(void 0));
@@ -130501,10 +130665,10 @@ cursor
 }, signal);
 if (!signal.aborted) {
 if (setBusy(!1), !outcome.ok) {
-setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
+setFailure(outcome);
 return;
 }
-if (setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.result : {
+if (setFailure(void 0), setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.result : {
 ...outcome.result,
 files: [...previous.files, ...outcome.result.files]
 }), lastCheckPath !== void 0) {
@@ -130522,19 +130686,23 @@ let rowAvailable = opener.current.isConnected && !opener.current.disabled;
 }
 }, [selection]);
 function backToFiles(reopen) {
-requestRef.current?.abort(), setBusy(!1), setError(void 0), setSelection(void 0), setFile(void 0), setStale(!1), reopen && loadPage(query);
+if (setSelection(void 0), setFile(void 0), reopen) {
+loadPage(query);
+return;
+}
+requestRef.current?.abort(), setBusy(!1), setFailure(void 0);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)(
 DetailPane,
 {
 place: "side",
 title: "Working copy files",
-returnTo: selection === void 0 ? "Build" : "files",
+returnTo: showingFile ? "files" : "Build",
 bodyRef: body,
-back: selection === void 0 ? void 0 : { onClick: () => backToFiles(stale), ref: back },
+back: showingFile ? { onClick: () => backToFiles(stale), ref: back } : void 0,
 onClose,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { hidden: selection !== void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("div", { hidden: selection !== void 0 || listUnavailable, children: [
 missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("p", { className: "build-copy-missing-match", role: "status", children: [
 "No exact match for ",
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("code", { children: displayFilePath(missingPath) }),
@@ -130577,13 +130745,13 @@ children: /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("code", { children: grou
 }) }),
 page?.next_cursor === void 0 || stale ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query, page.next_cursor), children: "Load more files" })
 ] }),
-selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("section", { className: "build-copy-file-detail", children: [
+showingFile ? /* @__PURE__ */ (0, import_jsx_runtime88.jsxs)("section", { className: "build-copy-file-detail", children: [
 /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("h3", { children: /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("code", { children: selection }) }),
 file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(WorkingCopyFileRead, { file: file2 })
-] }),
+] }) : null,
 busy ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "status", children: selection === void 0 ? "Reading current files\u2026" : "Reading this file\u2026" }) : null,
-error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "status", children: error62 }),
-error62 !== void 0 && selection === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(Button, { variant: "secondary", onClick: () => void loadPage(query), children: "Reopen current list" }) : null
+failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime88.jsx)("p", { role: "status", children: failure2.message }),
+failure2 !== void 0 && selection === void 0 && !listUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime88.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query), children: "Reopen current list" }) : null
 ]
 }
 );
@@ -130621,7 +130789,8 @@ var import_jsx_runtime89 = __toESM(require_jsx_runtime());
 function WorkspaceBuildStage({
 workspace,
 draftScope,
-focusStartupReview,
+buildFocus,
+addWaiting,
 proposalArrival,
 heading,
 buildTitle,
@@ -130648,7 +130817,7 @@ adoption,
 request,
 onUpdateBuild
 }) {
-let team = workspace.team, openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, readyAgreements = workspace.ready_agreements;
+let team = workspace.team, openBuild = workspace.open_build, targetProgress = openBuild?.target_progress;
 if (targetProgress === void 0 || openBuild === void 0 || heading === void 0 || work === void 0) {
 let pendingAgreements = openBuild === void 0 ? [] : [openBuild];
 return pendingAgreements.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime89.jsx)(
@@ -130661,6 +130830,7 @@ services: [],
 proposals: [],
 included: pendingAgreements.map(agreementRow),
 waiting: waitingAgreements,
+buildFocus,
 onNavigate,
 busy: buildBusy,
 offline: disconnected,
@@ -130797,7 +130967,7 @@ rememberPost: agents.rememberAcceptedMessage,
 viewChannel: (id, opener) => id === void 0 ? agents.openChannel() : agents.focusChannelMessage(id, opener)
 },
 serviceStartup: targetProgress.service_startup,
-focusStartupReview,
+buildFocus,
 autoVerifyFailure,
 proposals,
 discarded,
@@ -130879,10 +131049,7 @@ start: () => onUpdateBuild({ operation: "rebuild_from_scratch", payload: { targe
 } : void 0
 },
 recovery,
-onAddWaiting: readyAgreements.length === 0 || missingAgreementTitle || verificationUnreadable ? void 0 : () => onUpdateBuild({
-operation: "add_to_build",
-payload: { agreements: readyAgreements, base: { kind: "current_target", target_id: activeTarget.id } }
-})
+addWaiting
 }
 );
 }
@@ -136111,7 +136278,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(Button, { variant: "ghost", disabled: pending, onClick: () => onStop(running.candidate_commit), children: pending ? "Stopping\u2026" : "Stop running result" })
 ] }),
 askingStart ? /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)(import_jsx_runtime105.Fragment, { children: [
-observed.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "A different result is running." }) : observed.state === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: observed.message }) : observed.state === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "Another result is starting." }) : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "The result isn\u2019t running." }),
+observed.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "A different result is running." }) : observed.state === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: observed.message }) : observed.state === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "Another result is starting." }) : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "This build isn\u2019t running." }),
 availableServiceKeys.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("label", { className: "trial-service-choice", children: [
 "Service",
 /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
@@ -136577,7 +136744,7 @@ let [confirmPrevious, setConfirmPrevious] = (0, import_react78.useState)(), acti
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
-let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, waiting = blocking ?? currentNotice?.waiting_enhancement, update = waiting === void 0 || deferredProposals.has(changeRevisionKey(waiting)) ? void 0 : {
+let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
@@ -136830,12 +136997,15 @@ renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })
 ] }, finding.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(Ledger, { label: "Review after agreement", children: /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(LedgerRow, { icon: "info", children: /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "The independent review has yet to report on the design you agreed to." }) }) })
 ] }),
 approval.state === "blocked" && passed && (blocking === void 0 || update === void 0) ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", children: approval.reason }) : null,
-update === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("section", { className: "verification-update", children: [
+update === void 0 ? null : blocking !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("section", { className: "verification-update", children: [
+approval.state !== "blocked" ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", children: approval.reason }),
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)(WorkspaceLink, { variant: "accent", address: update, onNavigate, children: "Review required fix" })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("section", { className: "verification-update", children: [
 /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { className: "section-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("h2", { children: blocking === void 0 ? "An update is waiting" : "A fix needs review" }),
+/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("h2", { children: "An update is waiting" }),
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(WorkspaceLink, { variant: "accent", address: update, onNavigate, children: "Read the update" })
 ] }),
-blocking !== void 0 && approval.state === "blocked" ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { role: "status", children: approval.reason }) : blocking === void 0 && onMerge !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "You can merge this result while the update waits for review." }) : null
+onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("p", { children: "You can merge this result while the update waits for review." })
 ] })
 ] })
 ] }),
@@ -137381,7 +137551,7 @@ JSON.stringify([changeID, revision, row.target])
 }
 
 function earlierRequestStates(pending, workspace) {
-let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state?.kind).lastIndexOf("agreed"), states = {
+let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state.kind).lastIndexOf("agreed"), states = {
 included: [],
 notReady: [],
 agreeFirst: [],
@@ -137392,7 +137562,7 @@ missing: []
 };
 return pending.forEach((request, index2) => {
 let id = changeRevisionKey(request), changeID = request.change_id, title = listedRequest(workspace, changeID)?.summary, atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } }, state = request.state;
-switch (state?.kind) {
+switch (state.kind) {
 case "agreed": {
 let agreement = changeRevisionKey({ change_id: changeID, request_revision: state.agreed_revision });
 states.alreadyAgreed.push({
@@ -137413,7 +137583,7 @@ break;
 case "revised":
 states.changed.push({ id, changeID, title, address: { kind: "change", id: changeID } });
 break;
-default:
+case "unavailable":
 placeUnavailable(states, request, workspace);
 }
 }), states;
@@ -137460,6 +137630,7 @@ agreementRow,
 included,
 waitingAgreements,
 preparingAgreements,
+buildWaitingAgreements,
 setAsideAgreements,
 buildWork,
 guideWork,
@@ -137560,7 +137731,7 @@ companion
 }
 );
 }
-let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
+let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
 if (address.kind === "build-requests")
 return /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 BuildRequestsView,
@@ -137588,9 +137759,10 @@ agreements: included
 },
 waiting: waitingAgreements,
 preparing: preparingAgreements,
+readyToAdd: addWaiting,
 onNavigate,
 busy: buildBusy || missingAgreementTitle,
-onStart: target === void 0 && readyAgreements.length > 0 ? () => onUpdateBuild({ operation: "add_to_build", payload: { agreements: readyAgreements, base: { kind: "no_open_build" } } }) : void 0
+onStart: start
 }
 )
 ] }), setAside2 = setAsideAgreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(ProjectSetAside, { agreements: setAsideAgreements, onNavigate, busy: buildBusy || missingAgreementTitle }), mergeChecks = workspace.checkable_merges.map((merge2) => ({
@@ -137627,7 +137799,8 @@ WorkspaceBuildStage,
 {
 workspace,
 draftScope,
-focusStartupReview: address.kind === "build" && address.focus === "service-startup",
+buildFocus: address.kind === "build" ? address : void 0,
+addWaiting,
 proposalArrival,
 heading,
 buildTitle,
@@ -137636,7 +137809,7 @@ buildVerdict,
 missingAgreementTitle,
 agreementRow,
 included,
-waitingAgreements,
+waitingAgreements: buildWaitingAgreements,
 work: buildWork,
 buildDesign,
 testFindings,
@@ -137758,6 +137931,7 @@ onCheckAgain: checkableTarget === void 0 ? void 0 : () => onCheckTargetAgain(che
 onSetAside: target?.id !== run.target_id || target.agreements.length < 2 || run.state.type !== "completed" || run.state.value.report.passed ? void 0 : (agreement) => {
 let index2 = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
 index2 < 0 || onSelectVerdictSetAside({
+kind: "included",
 title: agreement.summary,
 endsBuild: index2 === 0,
 hasDependentChanges: index2 < target.agreements.length - 1,
@@ -137815,8 +137989,7 @@ proposal: { revision: (successor ?? card).request_revision }
 }, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 || disabled ? void 0 : {
 readCurrent: () => request("get_studio_snapshot", {
 change_id: card.change_id,
-request_revision: (successor ?? card).request_revision,
-earlier_request_states: !0
+request_revision: (successor ?? card).request_revision
 }),
 send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
 change_id: card.change_id,
@@ -138394,7 +138567,7 @@ function editingProposal(current) {
 return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
 }
 async function refreshOnce(current, controller, preserveStage) {
-let overview = await request("get_workspace", { baseline_details: !0 }, controller.signal);
+let overview = await request("get_workspace", {}, controller.signal);
 if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
@@ -138635,15 +138808,13 @@ agreementRow,
 included,
 waitingAgreements,
 preparingAgreements,
+buildWaitingAgreements,
 setAsideAgreements
 } = buildWorkspaceAgreementLists(
 workspace,
 agreementTitles,
 missingAgreementTitle,
-(targetID, agreement) => void updateBuild({
-operation: "set_aside_change",
-payload: { agreement, from: { kind: "current_target", target_id: targetID } }
-}),
+(payload) => void updateBuild({ operation: "set_aside_change", payload }),
 (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement })
 ), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
@@ -138776,6 +138947,7 @@ agreementRow,
 included,
 waitingAgreements,
 preparingAgreements,
+buildWaitingAgreements,
 setAsideAgreements,
 buildWork,
 guideWork,
