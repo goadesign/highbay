@@ -7,7 +7,7 @@ import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type {
-  BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
+  BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
   TestFindings, VerificationReviewResult, WorkspaceOverview,
 } from "./types";
@@ -315,18 +315,23 @@ export function hasUnsentProposalDraft(
       address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
 }
 
-// reviseAnswersMessage builds the send_team_message payload for legacy ambiguity answers.
+// reviseAnswersMessage asks the Architect to implement the person's answer to
+// a Change Card question. The answers carry the exact answer the server
+// records and quotes. Only words the person typed become the message text,
+// with their mentions; a chosen option is the Architect's own label, so the
+// text only says that the person chose one.
 export function reviseAnswersMessage(
   changeID: string,
   requestRevision: string,
-  answers: Record<string, string>,
+  questionID: string,
+  answer: Extract<DecisionSubmission["answer"], { type: "selected_option" | "custom_answer" }>,
 ): Operations["send_team_message"]["request"] {
   return {
     to: "guide",
-    text: Object.values(answers).join("\n"),
+    text: answer.type === "custom_answer" ? answer.value : "I chose this option.",
     context: {
       type: "revise_answers",
-      value: { change_id: changeID, request_revision: requestRevision, answers },
+      value: { change_id: changeID, request_revision: requestRevision, answers: { [questionID]: answer.value } },
     },
   };
 }

@@ -3,7 +3,7 @@
 // auto-starts a build on tab open.
 import React from "react";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
-import { Button, LinkButton, PillSwitch, Select, Textarea, TextInput } from "../../ui";
+import { Button, LinkButton, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput } from "../../ui";
 import { formatVerificationEnvironment } from "./verification-model";
 
 const PROVIDER_LABELS: Readonly<Record<string, string>> = {
@@ -49,6 +49,8 @@ export function LiveTrialPanel({
   selection, live, nextModel, builderServices = [], checking, verified,
   pending, error, notice, draft, onChangeDraft, onOpenChannel, onAsk, onStop, onConfigure,
 }: LiveTrialPanelProps) {
+  const askAudienceID = React.useId();
+  const startAudienceID = React.useId();
   const serviceKey = draft.serviceKey || selection.service_key || "";
   const words = draft.words;
   const modelDraft = draft.modelDraft;
@@ -148,6 +150,7 @@ export function LiveTrialPanel({
                 <Textarea
                   value={words}
                   rows={3}
+                  aria-describedby={askAudienceID}
                   disabled={!canAskBuilder}
                   onChange={(event) => setWords(event.target.value)}
                   onKeyDown={(event) => {
@@ -159,6 +162,7 @@ export function LiveTrialPanel({
                   }}
                 />
               </label>
+              <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
               <Button type="submit" variant="primary" disabled={pending || !canAskBuilder || words.trim() === ""}>
                 {pending ? "Sending…" : "Ask Builder"}
               </Button>
@@ -185,7 +189,8 @@ export function LiveTrialPanel({
                 />
               </label>
             ) : null}
-            <Button variant="primary" disabled={pending || !canAskBuilder} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
+            <ProjectChannelAudience id={startAudienceID} notify={trialBuilder(requestedSubject)} />
+            <Button variant="primary" disabled={pending || !canAskBuilder} aria-describedby={startAudienceID} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
               {pending ? "Sending…" : "Ask a Builder to start it"}
             </Button>
           </>
@@ -203,6 +208,12 @@ export function LiveTrialPanel({
       </div>
     </section>
   );
+}
+
+// trialBuilder names the Builder a trial request notifies: the one assigned
+// to service when the request names it, otherwise the build's only Builder.
+function trialBuilder(service: string | undefined): string {
+  return service === undefined ? "Builder" : "Builder · " + service;
 }
 
 // TrialModel edits the model for the next launch and shows the active choice separately.

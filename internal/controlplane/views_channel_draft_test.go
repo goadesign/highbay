@@ -116,7 +116,7 @@ const quickParent = await until(() => {
   const parent = page.$(".quick-message-popover .channel-reply-message button");
   return parent?.textContent.trim() === "“Review the payment flow.”" && parent;
 }, "Quick Message did not show the same parent");
-expect(page.text(".quick-message-popover .channel-composer-audience") === "Everyone in Project channel can read your message." &&
+expect(page.text(".quick-message-popover .ui-channel-audience") === "Everyone in Project channel can read your message." &&
   page.text('.quick-message-popover [role="combobox"]') === "Notify automatically", "Quick Message hid audience or default notification");
 const parentFrames = [];
 const requestFrame = page.win.requestAnimationFrame;

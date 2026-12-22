@@ -68,6 +68,15 @@ export function proposalQuestions(snapshot: StudioSnapshot, revision: ChangeCard
   ];
 }
 
+// answerPostsToChannel reports whether answering question posts the answer
+// to Project channel for the Architect (a Change Card question, sent with
+// send_team_message) rather than saving it on the proposal with
+// answer_decisions. The question card's audience line and the stage's
+// routing both read it, so the line names the path the answer takes.
+export function answerPostsToChannel(question: ProposalQuestionItem): boolean {
+  return !question.fromFlow && question.earlierAnswerReview === undefined && question.agreedObligations === undefined;
+}
+
 // agreedObligationsItem is the one step for every acceptance example and
 // preserved behavior this revision drops or edits, or no step when they all
 // carry forward unchanged.
@@ -343,6 +352,7 @@ export function DecisionStepper({
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
         headerAction={changedChoice ? undefined : reviewLater}
+        channelNotify={answerPostsToChannel(active) ? "the Architect" : undefined}
         answer={active.answer} answerNotice={draftSource === undefined ? answerNotice : (
           <WorkspaceLink variant="quiet" onNavigate={onNavigate}
             address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>
