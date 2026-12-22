@@ -126504,7 +126504,7 @@ function questionActionLabel(count3) {
 return count3 === 1 ? "Open question" : "Open ".concat(questionCountLabel(count3));
 }
 function SelectedAgentActivity({ selection, props, questions, active, unsent }) {
-let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react52.useRef)(null), channelOpener = (0, import_react52.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, postedReplyID = openedQuestion?.postedReplyID, scopedQuestions = questions.filter((question) => {
+let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react52.useRef)(null), channelOpener = (0, import_react52.useRef)(null), replyReceipt = (0, import_react52.useRef)(null), replyFocus = (0, import_react52.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, openedQuestionID = openedQuestion?.question_id, postedReplyID = openedQuestion?.postedReplyID, sendingReply = openedQuestion !== void 0 && agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === !0, scopedQuestions = questions.filter((question) => {
 if (question.handle !== identity.handle || postedReplyID !== void 0 && question.question_id === openedQuestion?.question_id) return !1;
 let saved = questionActivitySubject(question);
 return describeActivitySubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
@@ -126528,7 +126528,7 @@ channelOpener.current = event.currentTarget, role === void 0 ? agents.openChanne
 }],
 questions: /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 unsent,
-postedReplyID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "activity-panel-question-actions", tabIndex: -1, "data-activity-reply-sent": "", children: [
+postedReplyID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { ref: replyReceipt, className: "activity-panel-question-actions", tabIndex: -1, "data-activity-reply-sent": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("strong", { children: "Reply sent" }),
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(LinkButton, { variant: "text", onClick: (event) => openQuestionPost(event, postedReplyID), children: "View reply in Project channel" })
 ] }),
@@ -126539,6 +126539,7 @@ name,
 question,
 props,
 primary: !composing && primaryAction === void 0 && scopedQuestions.length === 1,
+onReplySubmit: (form) => followReplyFocus(question.question_id, form),
 onRead: openQuestionPost,
 subjectTitle: subject.type === "build" ? describeActivitySubject(questionActivitySubject(question), changes).title : void 0
 },
@@ -126550,7 +126551,22 @@ question.question_id
 function openQuestionPost(event, id2) {
 channelOpener.current = event.currentTarget, agents.focusChannelMessage(id2);
 }
-return (0, import_react52.useEffect)(() => {
+function followReplyFocus(questionID, form) {
+if (replyFocus.current?.watching.abort(), replyFocus.current = null, !active || !form.contains(document.activeElement)) return;
+let watching = new window.AbortController();
+replyFocus.current = { questionID, watching }, document.addEventListener("focusin", (event) => {
+event.target instanceof Node && event.target !== document.body && !form.contains(event.target) && watching.abort();
+}, { signal: watching.signal });
+}
+return (0, import_react52.useLayoutEffect)(() => {
+let intent = replyFocus.current;
+if (intent === null) return;
+let sameQuestion = active && openedQuestionID === intent.questionID;
+if (sameQuestion && sendingReply) return;
+replyFocus.current = null;
+let receiptOwnsFocus = sameQuestion && postedReplyID !== void 0 && !intent.watching.signal.aborted && document.activeElement === document.body;
+intent.watching.abort(), receiptOwnsFocus && replyReceipt.current?.focus({ preventScroll: !0 });
+}, [active, openedQuestionID, postedReplyID, sendingReply]), (0, import_react52.useLayoutEffect)(() => () => replyFocus.current?.watching.abort(), []), (0, import_react52.useEffect)(() => {
 if (!active || channelOpener.current === null) return;
 let opener = channelOpener.current;
 channelOpener.current = null;
@@ -126568,7 +126584,7 @@ let top = exact.getBoundingClientRect().top, frame = viewport.getBoundingClientR
 (exact ?? card2)?.focus({ preventScroll: !0 });
 }, [selection]), /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus }) });
 }
-function AgentQuestion({ name, question, subjectTitle, primary, props, onRead }) {
+function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, onReplySubmit }) {
 let { agents, workspace, disabled } = props, key = personReplyKey(question), titleID = (0, import_react52.useId)(), replyOpenedHere = (0, import_react52.useRef)(!1), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(
 "section",
@@ -126592,6 +126608,7 @@ agents,
 maxLength: 3500,
 focusOnOpen: replyOpenedHere.current,
 disabled: unavailable,
+onReplySubmit,
 send: () => agents.sendPersonReply(question)
 }
 ),
@@ -126717,7 +126734,7 @@ disabled: props.disabled,
 onClick: (event) => props.agents.openTerminal(role, event.currentTarget)
 };
 }
-function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, send: send2 }) {
+function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, onReplySubmit, send: send2 }) {
 let field = (0, import_react52.useRef)(null), form = (0, import_react52.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react52.useEffect)(() => {
 focusOnOpen && field.current?.focus();
@@ -126725,14 +126742,14 @@ focusOnOpen && field.current?.focus();
 function afterClose() {
 let scope = form.current?.closest(".activity-panel-question, [data-activity-role]"), selection = scope?.closest(".activity-panel-selected");
 return () => window.requestAnimationFrame(() => {
-let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-reply-sent]") ?? selection?.querySelector("[data-activity-role]");
+let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-role]");
 document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]") && action.focus({ preventScroll: !0 });
 });
 }
 async function submit() {
 if (!canSend) return;
-let restoreFocus = afterClose();
-await send2(), agents.state.agentMessageDrafts.has(draftKey3) || restoreFocus();
+let restoreFocus = onReplySubmit === void 0 ? afterClose() : void 0;
+form.current !== null && onReplySubmit?.(form.current), await send2(), agents.state.agentMessageDrafts.has(draftKey3) || restoreFocus?.();
 }
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("form", { className: "activity-panel-composer", ref: form, onSubmit: (event) => {
 event.preventDefault(), submit();
