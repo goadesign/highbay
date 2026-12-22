@@ -58,7 +58,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
-| **Chorus 1.11.3 or later** | Carries project messages and keeps agent handles through terminal replacements. An agent receives waiting messages when it calls Chorus `read`, `send` or `join`. A running `chorus watch` exits with a one-line notice as soon as a message addressed to it arrives; whether that starts the agent's next turn depends on its coding client. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
+| **Chorus 1.17.0 or later** | Carries project messages and keeps agent handles through terminal replacements. An agent receives waiting messages when it calls Chorus `read`, `send` or `join`. A running `chorus watch` exits with a one-line notice as soon as a message addressed to it arrives; whether that starts the agent's next turn depends on its coding client. If a read fails partway, remaining messages stay available. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | Only declared verification service dependencies backed by an approved image run in Docker. Baseline, Builder, repair and dependency checks run natively with your Go toolchain and need no Docker. | [docker.com](https://www.docker.com/) |
@@ -121,12 +121,12 @@ downloads verify the publisher's release checksums (and macOS Developer ID
 signature for Herdr Core) before replacing an executable.
 
 The command then runs [`highbay setup -global`](#highbay-setup--global) and starts
-the companion services. Highbay can connect to a running Chorus v1.11.3 or
-later. Starting or upgrading the daemon requires an installed Chorus v1.14.1
-or later. An explicit `highbay up` can upgrade an older daemon and reuse its
-saved settings. Chorus checks the running version again before making changes
-and preserves a daemon on an equal or newer version. Watches reconnect after
-an upgrade.
+the companion services. Both the installed Chorus command and the running
+daemon must be v1.17.0 or later. If Project channel is offline because an older
+daemon is still running, run `highbay up` to upgrade it with its saved settings,
+even if you already installed a current Chorus command. Chorus checks the
+running version again before making changes and preserves a daemon on an equal
+or newer version. Watches reconnect after an upgrade.
 Run `highbay` in a project folder to open the workspace.
 If you added a coding agent, rerun `highbay up` and reload the client.
 
@@ -143,7 +143,7 @@ later on `PATH` (see [Prerequisites](#prerequisites)).
 
 | Setting | Effect |
 | --- | --- |
-| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. To start or upgrade the Chorus daemon, install Chorus v1.14.1 or later before running `highbay up`. |
+| `HIGHBAY_NO_DEPS=1` | Skip dependency setup and installation. Install the Chorus version listed under [Prerequisites](#prerequisites) before running `highbay up`. |
 | `HIGHBAY_NO_SETUP=1` | Skip global coding agent registration. |
 | `HIGHBAY_NO_START=1` | Finish after checking and installing dependencies, before global registration or service startup. |
 | `HIGHBAY_VERSION` | Select the shell installer's stable release tag. The installer defaults to the latest release. |
@@ -5535,8 +5535,8 @@ an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).
 **Check service boundaries** and **Retry boundary check** use
 [`start_saved_repository_brief`](#start_saved_repository_brief) with the tested
-commit. **Check baseline tests** uses [`run_baseline_check`](#run_baseline_check).
-**Rerun baseline tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
+commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
+**Rerun tests** uses [`rerun_baseline_check`](#rerun_baseline_check).
 **View test results** on a failed baseline and **View starting test results**
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
 list reported tests by package. A test opens the log at its saved position.

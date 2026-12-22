@@ -88,13 +88,9 @@ const (
 	// The minima describe the published versions whose CLI and API Highbay uses.
 	herdrMinimum = "v0.1.22"
 	goMinimum    = "go1.27.3"
-	// ChorusMinimum is the oldest Chorus daemon Highbay supports: the first
-	// release that ends a stopped watch promptly and preserves unread messages
-	// across partial read failures.
-	ChorusMinimum = "v1.11.3"
-	// ChorusStartupMinimum is the first release that refuses to replace a newer
-	// running daemon while holding the lifecycle lock.
-	ChorusStartupMinimum = "v1.14.1"
+	// ChorusMinimum is the first release whose channel snapshots and message
+	// receipts contain every field the Highbay client requires.
+	ChorusMinimum = "v1.17.0"
 
 	// The published manifests and archives are small enough to check locally.
 	maxMetadata = 1 << 20
@@ -112,8 +108,7 @@ const (
 
 var (
 	herdrRequirement  = requirement{name: "hc", minimum: herdrMinimum}
-	chorusRequirement = requirement{name: "chorus", minimum: ChorusMinimum}
-	chorusStartup     = requirement{name: "chorus", minimum: ChorusStartupMinimum, formula: "goadesign/tap/chorus"}
+	chorusRequirement = requirement{name: "chorus", minimum: ChorusMinimum, formula: "goadesign/tap/chorus"}
 )
 
 // Ensure checks Go, Git, Herdr Core, and Chorus. It installs a missing
@@ -121,16 +116,6 @@ var (
 // binary paths even when the installation directory is outside PATH.
 func Ensure(ctx context.Context, opts Options) (Tools, error) {
 	return newInstaller().ensure(ctx, opts)
-}
-
-// InstallChorusForStartup installs a guarded Chorus with the user's permission
-// when an explicit Highbay startup needs to start or upgrade the daemon.
-func InstallChorusForStartup(ctx context.Context, opts Options) (Executable, error) {
-	if err := authorizeInstall(opts, []string{"chorus " + ChorusStartupMinimum + " or later"}, "highbay up --yes"); err != nil {
-		return Executable{}, err
-	}
-	i := newInstaller()
-	return i.install(ctx, opts.InstallDir, i.homebrew(ctx, opts.HighbayPath), chorusStartup)
 }
 
 // CheckProjectGit verifies the Git capability a project reader needs. Callers
@@ -342,13 +327,13 @@ func (i installer) ensure(ctx context.Context, opts Options) (Tools, error) {
 		return Tools{}, err
 	}
 	hc := i.readyCompanion(ctx, herdrRequirement, opts.InstallDir)
-	chorus := i.readyChorus(ctx, os.Getenv("PATH"), opts.InstallDir, chorusRequirement, "")
+	chorus := i.readyChorus(ctx, os.Getenv("PATH"), opts.InstallDir)
 	var missing []string
 	if hc == "" {
 		missing = append(missing, "hc "+herdrMinimum+" or later")
 	}
 	if chorus.Path == "" {
-		missing = append(missing, "chorus "+ChorusStartupMinimum+" or later")
+		missing = append(missing, "chorus "+ChorusMinimum+" or later")
 	}
 	if len(missing) == 0 {
 		return Tools{HC: hc, Chorus: chorus}, nil
@@ -369,7 +354,7 @@ func (i installer) ensure(ctx context.Context, opts Options) (Tools, error) {
 	}
 	if chorus.Path == "" {
 		var err error
-		chorus, err = i.install(ctx, opts.InstallDir, brew, chorusStartup)
+		chorus, err = i.install(ctx, opts.InstallDir, brew, chorusRequirement)
 		if err != nil {
 			return Tools{}, fmt.Errorf("install Chorus: %w", err)
 		}

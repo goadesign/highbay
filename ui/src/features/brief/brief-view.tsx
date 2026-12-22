@@ -210,7 +210,7 @@ export function BriefView({
               : "Saved. Waiting to reach the Architect.";
   const requestStatus = blockedByTests ? null : architectNeedsStart ? (
     <>
-      <p className="stage-subtitle">The Architect read this request. Start the Architect to continue.</p>
+      <p className="stage-subtitle">The Architect read this request. Open Models, then choose Start Architect.</p>
       <div className="workspace-actions">
         <Button variant="primary" disabled={disabled} onClick={(event) => onOpenModels(event.currentTarget)}>
           Open Models
@@ -269,9 +269,6 @@ export function BriefView({
           <p className="stage-subtitle">On branch <code>{settledRepair.target_branch}</code>.</p>
         ) : null}
         {requestLeads && setupHeading === undefined ? <>{original}{requestStatus}</> : null}
-        {requestLeads && adoption?.repository.class === "new" ? (
-          <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
-        ) : null}
         {commitMoveNotice}
         {check?.import_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.import_check_failure.message}</p>}
         {check?.dependency_check_failure === undefined ? null : <p role="alert" className="workspace-error">{check.dependency_check_failure}</p>}
