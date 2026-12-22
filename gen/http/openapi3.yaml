@@ -1409,6 +1409,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -2379,6 +2388,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -5329,18 +5347,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The review or the listed file is no longer available.'
+                    description: |-
+                        not_found: The build no longer has this unresolved working-copy review or its registered working copy.
+
+                        working_copy_file_missing: The selected path is absent from the current working-copy list.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: not_found
-                                temporary: false
-                                timeout: false
+                            examples:
+                                not_found:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: not_found
+                                        temporary: false
+                                        timeout: false
+                                working_copy_file_missing:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_file_missing
+                                        temporary: false
+                                        timeout: false
                 "409":
                     description: |-
                         target_changed: The build changed while the owner opened the file.
@@ -5493,7 +5524,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The build no longer has this unresolved working-copy review.'
+                    description: 'not_found: The build no longer has this unresolved working-copy review or its registered working copy.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -9718,6 +9749,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -23088,15 +23128,6 @@ paths:
                     description: Exact saved revision on change_id. Omit to open the latest revision.
                     example: Labore nesciunt dolor incidunt autem provident.
                   example: Labore nesciunt dolor incidunt autem provident.
-                - name: earlier_request_states
-                  in: query
-                  description: Return the state of every earlier request in based_on. Omit to receive based_on without states.
-                  allowEmptyValue: true
-                  schema:
-                    type: boolean
-                    description: Return the state of every earlier request in based_on. Omit to receive based_on without states.
-                    example: true
-                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -32823,16 +32854,6 @@ paths:
             summary: get_workspace highbay
             description: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
             operationId: highbay#get_workspace
-            parameters:
-                - name: baseline_details
-                  in: query
-                  description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
-                  allowEmptyValue: true
-                  schema:
-                    type: boolean
-                    description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
-                    example: false
-                  example: false
             responses:
                 "200":
                     description: OK response.
@@ -33683,6 +33704,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -46877,7 +46907,7 @@ components:
                     pattern: ^[0-9a-f]{64}$
                 state:
                     type: object
-                    description: What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.
+                    description: What the earlier request's Change Card shows now, read with this snapshot.
                     example:
                         agreed_revision: 28v
                         kind: agreed
@@ -46933,6 +46963,7 @@ components:
                     agreed_revision: 28v
                     kind: agreed
             required:
+                - state
                 - change_id
                 - request_revision
         EarlyAgreementReview:
@@ -80285,6 +80316,33 @@ components:
             required:
                 - request_revision
                 - candidate_commit
+        WaitingAgreementDetails:
+            type: object
+            properties:
+                approval_blockers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BuildAgreement'
+                    description: Exact waiting agreements that address confirmed defects in the current build, in build order. Proposed fixes not yet agreed are absent. Empty when no waiting agreement blocks approval.
+                    example:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                order_blocker:
+                    $ref: '#/components/schemas/BuildAgreement'
+            description: The saved agreements outside the build that determine whether the owner can add requests or approve the current build.
+            example:
+                approval_blockers:
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                order_blocker:
+                    change_id: "0"
+                    request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+            required:
+                - approval_blockers
         WithdrawQuestionPayload:
             type: object
             properties:
@@ -81838,6 +81896,8 @@ components:
                                 role: test_writer
                                 service_key: Expedita dolores fugit vero.
                                 summary: Debitis eligendi ut dignissimos delectus.
+                waiting_agreement_details:
+                    $ref: '#/components/schemas/WaitingAgreementDetails'
                 waiting_agreements:
                     type: array
                     items:
@@ -82696,6 +82756,15 @@ components:
                             role: test_writer
                             service_key: Expedita dolores fugit vero.
                             summary: Debitis eligendi ut dignissimos delectus.
+                waiting_agreement_details:
+                    approval_blockers:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    order_blocker:
+                        change_id: "0"
+                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 waiting_agreements:
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -82714,6 +82783,7 @@ components:
                 - ready_agreements
                 - waiting_agreements
                 - preparing_agreements
+                - waiting_agreement_details
                 - set_aside_agreements
                 - checkable_merges
                 - agreement_summaries

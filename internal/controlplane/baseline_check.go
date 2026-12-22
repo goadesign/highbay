@@ -43,15 +43,7 @@ func (c *ControlPlane) RunBaselineCheck(
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	baseline, err := c.admitBaselineCheck(ctx, insp, target, p.Commit, true)
-	if err != nil {
-		return nil, err
-	}
-	// A previous pass may become an incomplete check while processing this
-	// action. Keep the established action response and expose the reason on
-	// the workspace read that requests it.
-	baseline.FailureReason = nil
-	return baseline, nil
+	return c.admitBaselineCheck(ctx, insp, target, p.Commit, true)
 }
 
 // RerunBaselineCheck replaces exactly the current failed check shown to the

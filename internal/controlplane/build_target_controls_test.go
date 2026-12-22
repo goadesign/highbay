@@ -291,7 +291,7 @@ func TestRunChecksAgain(t *testing.T) {
 	assert.NotEqual(t, request.TargetID, result.Target.ID)
 	assert.Equal(t, commit, result.Target.ProjectCommit)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Setup.Progress.Kind())
-	view, err := cp.GetWorkspace(user, nil)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Contains(t, view.Merged, &genhighbay.MergedChange{
 		ChangeID: checksCard.ChangeID, RequestRevision: checksCard.RequestRevision, Summary: checksCard.Summary,

@@ -62,7 +62,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
 		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
 	}
-	current := func() (*genhighbay.WorkspaceAdoption, error) { return c.readWorkspaceAdoption(ctx, false) }
+	current := func() (*genhighbay.WorkspaceAdoption, error) { return c.readWorkspaceAdoption(ctx) }
 	c.mu.RLock()
 	saved, found, err := c.cards.loadBrief(changeID)
 	c.mu.RUnlock()
@@ -98,7 +98,7 @@ func (c *ControlPlane) acceptRepositoryBrief(
 		return brief, current, nil
 	}
 	c.startAcceptedBrief(ctx, brief, pickup)
-	accepted, readinessErr := c.inspectedWorkspaceAdoption(insp, target, false)
+	accepted, readinessErr := c.inspectedWorkspaceAdoption(insp, target)
 	return brief, func() (*genhighbay.WorkspaceAdoption, error) { return accepted.adoption, readinessErr }, nil
 }
 
@@ -525,7 +525,7 @@ func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefR
 		defer c.workspaceMu.RUnlock()
 		return c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit)
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx, false)
+	adoption, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return err
 	}

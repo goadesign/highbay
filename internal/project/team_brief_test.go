@@ -46,7 +46,7 @@ func TestArchitectFirstAssignedTurn(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, cp.Close()) })
 	warning := func() bool {
-		workspace, err := cp.GetWorkspace(ctx, nil)
+		workspace, err := cp.GetWorkspace(ctx)
 		require.NoError(t, err)
 		for _, waiting := range workspace.Waiting {
 			if request, ok := waiting.Request.AsAgent(); ok && request.Kind == "first_turn_without_tools" {

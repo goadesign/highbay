@@ -45,7 +45,7 @@ const types = require(validatorsPath);
 
 const overview = { version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
   ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
-  agreement_summaries: [], checkable_merges: [] };
+  waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [] };
 const base = { team: "bounds", channel: "#bounds", roles: [], saved_choices: {}, dismissed_notices: [], chorus_status: "connected",
   max_parallel_builders: 4, recent_messages: [],
   integer_min: 0, integer_max: 2, integer_between: 0,
