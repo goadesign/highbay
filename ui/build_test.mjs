@@ -6582,8 +6582,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const activeSkeptic = { ...finishedSkeptic, state: "working", assignment: "no_work" };
   const unassignedBuilder = { ...builderRole, assignment: "no_work", channel_read_seq: 9 };
   const terminalOnlyActivity = renderProjectActivity(finishedReview, [activeSkeptic, unassignedBuilder], true);
-  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Terminal active</);
-  assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Terminal active</);
+  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Active</);
+  assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Active</);
   assert.doesNotMatch(terminalOnlyActivity, /data-activity-working|1 working/);
   for (const [role, name] of [[activeSkeptic, "Skeptic"], [unassignedBuilder, "Builder · Orders"]]) {
     const question = { ...userMsg2, recipient: { type: "one", value: role.handle } };

@@ -1263,7 +1263,7 @@ async function runMilestonesScenario(dt, input, facts) {
   // ends. The action stays with the saved review and opens that terminal.
   const skepticRow = `(${panel})?.querySelector('[data-activity-role="skeptic-1"]')`;
   const terminalAction = `Array.from((${skepticRow})?.querySelectorAll('button') ?? [])
-    .find(button => button.textContent.trim() === "Open terminal · Terminal active")`;
+    .find(button => button.textContent.trim() === "Open terminal · Active")`;
   await setViewport(tab, 390, 844, true);
   await evaluate(tab, `(${terminalAction})?.focus(), true`);
   if (!await evaluate(tab, `(() => {
@@ -2559,6 +2559,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       const settled = await until(tab, `document.getElementById("highbay-agents").getAnimations()
         .every(animation => animation.effect?.getComputedTiming().endTime === Infinity)`);
       if (settled.timed_out) throw new Error("The expanded terminal's motion did not finish");
+      if (!reduce) await checkExpandedTerminalKeyboard(tab, escape);
       // The exit transition starts where the open panel is; halfway through
       // it keeps its left edge and full width and sits lower; then it finishes
       // and is removed. With reduced motion there is no transition at all.
@@ -3182,6 +3183,50 @@ async function activateLogControl(tab, control) {
 }
 
 // Ask the browser to activate whichever control actually has keyboard focus.
+// checkExpandedTerminalKeyboard proves an expanded terminal shows its last
+// rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
+// Tab and Shift+Tab reach only what is in view: the panel and the top bar.
+// The terminal itself takes Tab as input, so the forward walk ends there.
+async function checkExpandedTerminalKeyboard(tab, escape) {
+  const screen = await evaluate(tab, `(() => {
+    const rect = document.querySelector("#highbay-agents .workspace-terminal .xterm-screen")?.getBoundingClientRect();
+    return { bottom: rect === undefined ? null : Math.round(rect.bottom), height: innerHeight };
+  })()`);
+  if (screen.bottom === null || screen.bottom > screen.height) {
+    throw new Error(`The expanded terminal's last rows were outside the window: ${JSON.stringify(screen)}`);
+  }
+  const terminalInput = `document.querySelector('#highbay-agents .workspace-terminal .xterm-helper-textarea')`;
+  await evaluate(tab, `(${terminalInput}).focus(), true`);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+  if ((await until(tab, "document.activeElement?.id === 'highbay-terminal-back'")).timed_out) {
+    throw new Error("Ctrl+Shift+Escape did not leave the expanded terminal for All agents");
+  }
+  const place = `(() => {
+    const element = document.activeElement;
+    if (element === null || element === document.body) return "outside the page";
+    if (element.matches(".xterm-helper-textarea")) return "terminal";
+    const shown = element.closest("#highbay-agents, #highbay-workspace-view > .workspace-bar, #highbay-skip-link") !== null &&
+      getComputedStyle(element).visibility === "visible";
+    return shown ? "in view" : "behind: " + (element.id || element.getAttribute("aria-label") || element.textContent.trim().slice(0, 40));
+  })()`;
+  const behind = [];
+  for (const modifiers of [0, 8]) {
+    await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
+    for (let step = 0; step < 30; step++) {
+      const tabKey = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers };
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...tabKey }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...tabKey }, tab.sessionId);
+      const reached = await evaluate(tab, place);
+      if (reached.startsWith("behind")) behind.push(reached);
+      if (reached === "terminal") break;
+    }
+  }
+  if (behind.length > 0) {
+    throw new Error(`Keyboard focus moved behind the expanded terminal: ${JSON.stringify(behind)}`);
+  }
+}
+
 async function pressEnter(tab) {
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",

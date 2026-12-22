@@ -782,11 +782,12 @@ function describeAgent(
 }
 
 // terminalAction opens the observed terminal from its owner's Activity entry.
+// The action already names the terminal, so its activity reads "Active".
 function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, label: string): ActivityPanelAction & { id: string } {
-  const notice = props.disconnected || props.working.has(role.handle) ? undefined : terminalActivityNotice(role);
+  const active = !props.disconnected && !props.working.has(role.handle) && terminalActivityNotice(role) !== undefined;
   return {
     id: "terminal",
-    label: notice === undefined ? label : `${label} · ${notice}`,
+    label: active ? `${label} · Active` : label,
     disabled: props.disabled,
     onClick: (event) => props.agents.openTerminal(role, event.currentTarget),
   };

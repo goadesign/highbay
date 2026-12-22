@@ -126951,10 +126951,9 @@ role: { ...roleView, settled: state.type === "idle" && roleView.error == null }
 };
 }
 function terminalAction(props, role, label) {
-let notice = props.disconnected || props.working.has(role.handle) ? void 0 : terminalActivityNotice(role);
 return {
 id: "terminal",
-label: notice === void 0 ? label : "".concat(label, " \xB7 ").concat(notice),
+label: !props.disconnected && !props.working.has(role.handle) && terminalActivityNotice(role) !== void 0 ? "".concat(label, " \xB7 Active") : label,
 disabled: props.disabled,
 onClick: (event) => props.agents.openTerminal(role, event.currentTarget)
 };
