@@ -5187,6 +5187,9 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       builderOffset: builder.top - bounds.top + list.scrollTop,
       contentHeight: list.scrollHeight,
       scroll: list.scrollTop,
+      listTop: bounds.top,
+      listBottom: bounds.bottom,
+      testerOffset: tester === undefined ? null : tester.top - bounds.top + list.scrollTop,
       testerBelow: tester !== undefined && tester.top >= bounds.bottom - 1,
       testerVisible: tester !== undefined && tester.top >= bounds.top && tester.bottom <= bounds.bottom,
       testerFocused: title?.closest("[data-activity-role]") === document.activeElement,
@@ -5337,21 +5340,38 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         }
         // Widened past 1360 px the panel docks at the stage's right and still
         // lists agents top to bottom, so its cue follows the panel, not the
-        // window: it names the Tester exactly while the Tester is below. The
-        // short window must leave it below, so both answers are exercised.
+        // window: it names the Tester exactly while the Tester is below the
+        // list's visible part. Both states are set on purpose, from the top
+        // of the list: the docked panel spans the window's height, so the
+        // window is shortened by what the measured Tester row needs to start
+        // below the list; then the cue itself brings the Tester into view.
         const docked = viewports.find(entry => entry.width >= 1360);
-        let below = false;
-        for (const height of [480, docked.height]) {
+        const dockAt = async height => {
           await setViewportAndTheme(target, { ...docked, height }, themes[0]);
           await waitForFiniteAnimations(target, "document.getAnimations()", `Activity at ${docked.width}×${height}`);
-          const follows = await until(target, `(() => { const state = ${measure}; return state.cue === state.testerBelow; })()`);
+          await evaluate(target, 'document.querySelector("#highbay-agents[data-tab=activity] .activity-panel-details").scrollTop = 0');
+          const follows = await until(target, `(() => { const state = ${measure}; return state.scroll === 0 && state.cue === state.testerBelow; })()`);
           if (follows.timed_out) {
             throw new Error(`Activity's cue disagreed with the Tester's place at ${docked.width}×${height}: ` +
               JSON.stringify(await evaluate(target, measure)));
           }
-          below ||= (await evaluate(target, measure)).testerBelow;
+          return evaluate(target, measure);
+        };
+        const full = await dockAt(docked.height);
+        if (full.testerOffset === null) throw new Error(`Activity at ${docked.width} px listed no Tester: ${JSON.stringify(full)}`);
+        const short = docked.height - Math.max(0, Math.ceil(full.listBottom - full.listTop - full.testerOffset) + 24);
+        const hidden = await dockAt(short);
+        if (!hidden.testerBelow || !hidden.cue) {
+          throw new Error(`The Tester was not below Activity's list, named by its cue, at ${docked.width}×${short}: ` +
+            JSON.stringify({ full, hidden }));
         }
-        if (!below) throw new Error(`The Tester was never below Activity at ${docked.width} px; the cue went unchecked`);
+        await evaluate(target, `Array.from(document.querySelectorAll("#highbay-agents[data-tab=activity] button"))
+          .find(button => button.textContent.trim() === "Tester below").click()`);
+        const shown = await until(target, `(() => { const state = ${measure}; return state.testerVisible && !state.cue; })()`);
+        if (shown.timed_out) {
+          throw new Error(`Activity kept its cue once the Tester was in view at ${docked.width}×${short}: ` +
+            JSON.stringify(await evaluate(target, measure)));
+        }
         await setViewportAndTheme(target, phone, themes[0]);
         // The person writes to the Builder on the phone and widens to 1280
         // and back: the editor itself keeps focus, its words and the caret,
