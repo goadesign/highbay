@@ -5,8 +5,8 @@
     min-block-size: 44px;
   }
 
-  /* Icon-only row actions get a square target. */
-  :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button) {
+  /* Row actions with icons or short labels need a hit target at least 44px wide. */
+  :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button, .channel-reply-action .ui-button) {
     min-inline-size: 44px;
   }
 }
