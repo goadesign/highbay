@@ -579,9 +579,7 @@ export function WorkspaceOverlays({
           message={arrivalMessage}
           extraCount={arrivalExtraCount}
           disabled={disabled || disconnected}
-          dismissing={arrivalRequest !== null &&
-            agentsState.dismissingQuestionIDs.has(arrivalRequest.question_id)}
-          dismissError={agentsState.dismissQuestionError}
+          dismissal={arrivalRequest === null ? undefined : agentsState.questionDismissals.get(arrivalRequest.question_id)}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           onReply={(req) => agents.replyToPersonQuestion(team, req)}
@@ -651,7 +649,8 @@ export function WorkspaceOverlays({
             waitingMessageKeys={waitingMessageKeys}
             personQuestionMessageKeys={agentsState.personQuestionMessageKeys}
             personQuestionByRefKey={personQuestionByRefKey}
-            dismissingQuestionIDs={agentsState.dismissingQuestionIDs}
+            questionDismissals={agentsState.questionDismissals}
+            announceDismissalFailures={channelVisible && !agentsState.needsYouOpen}
             onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
             deliveryTracker={deliveryTracker}
             offline={disconnected}
@@ -659,7 +658,7 @@ export function WorkspaceOverlays({
             onRememberReading={agents.rememberChannelReading}
             busy={agentsState.sendingMessage}
             disabled={disabled || agentsState.channelReadError !== null}
-            message={agentsState.channelError ?? agentsState.dismissQuestionError}
+            message={agentsState.channelError}
             readError={agentsState.channelReadError}
             onRefresh={agents.forceChannelRefresh}
             replyTo={agentsState.channelDraft.replyTo}
@@ -790,8 +789,7 @@ export function WorkspaceNeedsYouTray({
       showChannelLink={showChannelLink}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
-      dismissingQuestionIDs={agents.state.dismissingQuestionIDs}
-      dismissQuestionError={agents.state.dismissQuestionError}
+      questionDismissals={agents.state.questionDismissals}
       onNavigate={(next, proposal) => onNavigate(next, null, proposal === undefined ? undefined : {
         arrival: { kind: "review", changeID: proposal.change_id, revision: proposal.request_revision },
       })}

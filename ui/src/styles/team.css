@@ -111,6 +111,12 @@
   min-inline-size: 0;
 }
 
+/* Move the question actions below the byline when they cannot fit beside it. */
+.channel-line[data-needs-you="true"] .channel-message-byline {
+  flex-basis: max-content;
+  max-inline-size: 100%;
+}
+
 /* The direct reply lines up with the whole byline when its metadata wraps. */
 .channel-message-head:has([data-direct-reply]) {
   align-items: center;

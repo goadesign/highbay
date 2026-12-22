@@ -14239,8 +14239,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
     onOpenTray: () => {},
   }));
   assert.ok(toastHtml.includes("Should reservations expire at closing time or after 24 hours?"));
-  assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Dismiss<"),
-    "ArrivalToast exposes explicit Reply and silent Dismiss actions");
+  assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Remove from Needs you<"),
+    "ArrivalToast exposes Reply and silent removal from Needs you");
   assert.equal(toastHtml.includes("Got it"), false,
     "ArrivalToast never uses ambiguous Got it wording");
   assert.ok(toastHtml.includes("+2 more in Needs you"),
@@ -17736,7 +17736,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.deepEqual({ ...journeyMod.addressFromURL("?view=needs-you") }, { kind: "project" });
     assert.equal("urlRequestsNeedsYou" in journeyMod, false);
 
-    // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh & concurrent Set tracking),
+    // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh and parallel dismissal tracking),
     //    latest message from a batch in channel order, older rolled-out departed Builder Reply/refresh, and Cmd+J opener restore.
     const calls = [];
     let refreshCount = 0;
@@ -17881,21 +17881,21 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ctrl.state.agentMessageDrafts.get(ctrl.state.agentComposerKey).words, "Answer for the departed Builder.");
     assert.equal(ctrl.state.channelDraft.words, "Keep this channel draft.");
 
-    // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously in dismissingQuestionIDs.
+    // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously by question ID.
     holdDismiss = true;
     dismissStatus = 204;
     const pA = ctrl.dismissQuestion("q-1");
     const pB = ctrl.dismissQuestion("q-2");
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-1"), true);
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-2"), true);
+    assert.equal(ctrl.state.questionDismissals.has("q-1"), true);
+    assert.equal(ctrl.state.questionDismissals.has("q-2"), true);
     pendingDismissResolvers.shift()?.();
     await pA;
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-1"), false);
-    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-2"), true,
+    assert.equal(ctrl.state.questionDismissals.has("q-1"), false);
+    assert.equal(ctrl.state.questionDismissals.has("q-2"), true,
       "resolving first dismiss keeps second concurrent dismiss tracked until it finishes");
     pendingDismissResolvers.shift()?.();
     await pB;
-    assert.equal(ctrl.state.dismissingQuestionIDs.size, 0);
+    assert.equal(ctrl.state.questionDismissals.size, 0);
     holdDismiss = false;
 
     // Silent 409 conflict on dismiss refreshes cleanly without posting to Chorus.
@@ -18008,18 +18008,18 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(hiddenCount, 0, "pointer leave must not cancel keyboard-focus pause on ArrivalToast");
 
     // In-flight dismissing or dismissError pauses the 7 s timer even after focus leaves.
-    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: true });
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissal: { state: "pending" } });
     ReactDOM.flushSync(() => {
       replyBtnInToast.dispatchEvent(new dom.window.Event("focusout", { bubbles: true }));
     });
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(hiddenCount, 0, "in-flight dismissing pauses ArrivalToast auto-tuck");
-    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: false, dismissError: "Team unavailable" });
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissal: { state: "failed", message: "Team unavailable" } });
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(hiddenCount, 0, "dismissError keeps ArrivalToast visible until user reacts");
 
     // Clearing dismissError resumes timer and fires onHide cleanly.
-    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: false, dismissError: null });
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissal: undefined });
     await new Promise((r) => setTimeout(r, 90));
     assert.equal(hiddenCount, 1, "ArrivalToast auto-tucks cleanly once hover, focus, dismissing, and errors clear");
 
@@ -18213,7 +18213,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.deepEqual(replyParents, [1]);
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
-    const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
+    const inlineDismiss = host.querySelector('button[aria-label="Remove from Needs you"]');
     assert.ok(inlineDismiss !== null, "ProjectChannel renders quiet inline Dismiss on an open person question post");
     await React.act(async () => inlineDismiss.click());
     assert.deepEqual(dismissedIDs, ["q-1"]);
