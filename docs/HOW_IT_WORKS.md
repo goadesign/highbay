@@ -52,10 +52,10 @@ conversation with the agents. If the project channel or Architect is
 unavailable, the page offers **Send to Architect** on the same saved request. A
 reopened tab can recover a request whose save reply was lost.
 
-When the Architect records the scope and outcomes, use **Correct** beside the
-item you want to change. Discover shows your saved correction and its result.
-The first proposal waits while a correction still needs a response. You can
-replace or withdraw an open correction from the same request.
+When the Architect records the scope and outcomes, select **Request a change**
+beside the item you want to change. Discover shows your saved correction and its
+result. The first proposal waits while a correction still needs a response. You
+can replace or withdraw an open correction from the same request.
 
 ### Existing Go and Goa repositories
 
@@ -212,9 +212,8 @@ observed repository class, module path, commit, and any readiness findings:
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
 - **Service boundary exceptions:** When the checked code violates a service
-  boundary policy, Discover pauses before waking the
-  Architect and shows **Service boundary exceptions** (**Review boundaries** on
-  a draft, or **Review existing service boundaries** on an already saved
+  boundary policy, Discover pauses drafting and shows **Service boundary exceptions**
+  (**Review boundaries** on a draft, or **Review existing service boundaries** on a saved
   request). Each policy group lists the files its findings name. Select a file
   to open it beside the decision: Highbay shows why each finding refuses it and
   the file as the check read it at that commit, with the line of each refused
@@ -255,10 +254,8 @@ no installed client, install one and select **Check installed agents**.
 
 Open the project name to return to the project list and start another request.
 Open **Your request** to read your original words and files while you follow
-the design. When the Architect posts its first outcomes, use the edit
-action beside an outcome to open an inline correction box beneath that row. The
-Architect continues drafting while the outcomes are visible. Open **Project
-channel** to read the agents' messages, pick or mention a recipient with `@`,
+the design. Open **Project channel** to read the agents' messages, pick or
+mention a recipient with `@`,
 or send a note with `Command+Enter` (`Ctrl+Enter`). From any workspace screen,
 press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
 dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to
