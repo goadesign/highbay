@@ -941,7 +941,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     design: async (request) => (await readSelectedChange(
       change, { unreadable: [], designing: [] }, null, signal, request,
       { editingProposal: () => false, observeUpdates: () => {} },
-    )).subjectError,
+    )).subjectError.message,
     build: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).subjectError,
     findings: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).testFindingsError,
     verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request)).error,
@@ -977,25 +977,25 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
       { editingProposal: () => false, observeUpdates: () => {} });
     const current = await designRead(change, { unreadable: [], designing: [] });
-    assert.equal(current.subjectError, diagnostics);
-    assert.equal(current.subjectFailure.kind, "fault");
-    assert.deepEqual(JSON.parse(JSON.stringify(current.subjectFailure.basedOn)), basedOn,
+    assert.equal(current.subjectError.message, diagnostics);
+    assert.equal(current.subjectError.failure.kind, "fault");
+    assert.deepEqual(JSON.parse(JSON.stringify(current.subjectError.failure.basedOn)), basedOn,
       "the card names what this revision builds on");
     const older = await designRead({ ...change, proposal: { revision: "older", saved: true } }, { unreadable: [], designing: [] });
-    assert.equal(older.subjectError, diagnostics);
-    assert.equal(older.subjectFailure.kind, "fault");
-    assert.ok(older.subjectFailure.basedOn === undefined, "the card's record is not an older revision's");
+    assert.equal(older.subjectError.message, diagnostics);
+    assert.equal(older.subjectError.failure.kind, "fault");
+    assert.ok(older.subjectError.failure.basedOn === undefined, "the card's record is not an older revision's");
     body = { ...body, name: "invalid_request", fault: false };
     const refused = await designRead(change, { unreadable: [], designing: [] });
-    assert.equal(refused.subjectError, diagnostics, "a named refusal keeps its words for the person");
-    assert.equal(refused.subjectFailure, undefined);
+    assert.equal(refused.subjectError.message, diagnostics, "a named refusal keeps its words for the person");
+    assert.equal(refused.subjectError.failure, undefined);
     for (const [row, words] of [
       [{ change_id: change.id, summary: "Cap refunds" }, "Highbay couldn’t read the saved request “Cap refunds”."],
       [{ change_id: change.id }, "Highbay couldn’t read the saved request refunds."],
     ]) {
       const unreadable = await designRead(change, { unreadable: [row], designing: [] });
-      assert.equal(unreadable.subjectError, words, "an unreadable request is named on its own page");
-      assert.equal(unreadable.subjectFailure.kind, "unreadable");
+      assert.equal(unreadable.subjectError.message, words, "an unreadable request is named on its own page");
+      assert.equal(unreadable.subjectError.failure.kind, "unreadable");
     }
   });
 });
@@ -6222,13 +6222,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   };
   const stageEl = WorkspaceStageBody(stageProps);
   assert.equal(typeof stageEl.props.agreement.onRequestUpdate, "function", "a current readable proposal can request an update");
-  const refusedReread = WorkspaceStageBody({ ...stageProps, subjectError: "Server diagnostic." }).props;
+  const refusedReread = WorkspaceStageBody({ ...stageProps, subjectError: { message: "Server diagnostic." } }).props;
   const afterFailedReread = refusedReread.agreement;
   assert.ok(afterFailedReread !== undefined && afterFailedReread.onRequestUpdate === undefined,
     "the design left on screen by a failed reread offers no update");
   assert.equal(refusedReread.error, "Server diagnostic.", "a refusal keeps its words on the design left on screen");
   assert.equal(refusedReread.errorDetails, undefined);
-  const faultedReread = WorkspaceStageBody({ ...stageProps, subjectError: "Server diagnostic.", subjectFailure: { kind: "fault" } }).props;
+  const faultedReread = WorkspaceStageBody({ ...stageProps, subjectError: { message: "Server diagnostic.", failure: { kind: "fault" } } }).props;
   assert.equal(faultedReread.error, "Highbay couldn’t read the latest version of this design.");
   assert.equal(faultedReread.errorDetails, "Server diagnostic.", "a fault keeps its output for Technical details");
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
@@ -10757,7 +10757,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
     const fault = { kind: "fault" };
     const fallback = (earlierRequests, error, failure) => React.act(() =>
       root.render(React.createElement(ProposalReadFallback, {
-        error, failure, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
+        error: { message: error, failure }, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
         onRetry: () => { retried += 1; }, onAsk: () => {},
       })));
     const headings = () => [...host.querySelectorAll("h1")].map((item) => item.textContent);

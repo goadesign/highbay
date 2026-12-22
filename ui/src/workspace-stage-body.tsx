@@ -44,7 +44,7 @@ import { changeRevisionKey, isProposalOverview, type DesignPosition, type Verdic
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, earlierRequestUpdateWords } from "./domain/earlier-requests";
-import { subjectReadNotice, type SubjectReadFailure } from "./domain/subject-read";
+import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -108,8 +108,7 @@ export interface WorkspaceStageBodyProps {
   onCheckTargetAgain: (targetID: string, before: VerdictAddress) => void;
   selected: SelectedChangeContent | null;
   changeTitle?: string;
-  subjectError: string | null;
-  subjectFailure?: SubjectReadFailure;
+  subjectError: SubjectReadError | null;
   proposalError: string | null;
   proposalPending: boolean;
   currentChangeID: string | null;
@@ -168,7 +167,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
-    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, subjectFailure, proposalError, proposalPending,
+    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
@@ -178,7 +177,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
   } = props;
-  const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError, subjectFailure);
+  const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
   const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting")
@@ -315,7 +314,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testFindings={testFindings}
         testFindingsError={testFindingsError}
         buildError={buildError}
-        subjectError={subjectError}
+        subjectError={subjectError?.message ?? null}
         buildBusy={buildBusy}
         disconnected={disconnected}
         agents={agents}
@@ -363,7 +362,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         {subjectError === null ? <p role="status">Opening Current design…</p> : (
           <>
             <h1>Current design could not be opened</h1>
-            <p role="alert">{subjectError}</p>
+            <p role="alert">{subjectError.message}</p>
             <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
           </>
         )}
@@ -981,7 +980,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   return (
-    <ProposalReadFallback error={subjectError} failure={subjectFailure} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
+    <ProposalReadFallback error={subjectError} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
         <AnswerReceipt draftScope={draftScope} key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
@@ -989,7 +988,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onOpenUpdate={(id) => companion.showDesignUpdates(address.id, id)} onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
-      earlierRequests={subjectFailure?.kind === "fault" && subjectFailure.basedOn ? earlierRequestStates(subjectFailure.basedOn, workspace) : undefined}
+      earlierRequests={subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn
+        ? earlierRequestStates(subjectError.failure.basedOn, workspace) : undefined}
       onNavigate={onNavigate} onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
       onAsk={subjectNotice === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectNotice.message })} />

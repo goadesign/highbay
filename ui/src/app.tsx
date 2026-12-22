@@ -17,7 +17,7 @@ import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import { baselineRepairUnderway } from "./domain/test-repair";
 import type { AgentChoices } from "./domain/launch-choices";
-import type { SubjectReadFailure } from "./domain/subject-read";
+import type { SubjectReadError } from "./domain/subject-read";
 import {
   changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
@@ -118,7 +118,7 @@ function openWorkspace(
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
-  let subjectError: { message: string; failure?: SubjectReadFailure } | null = null;
+  let subjectError: SubjectReadError | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
   let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
@@ -320,7 +320,7 @@ function openWorkspace(
         }
         announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) selected = read.selected;
-        subjectError = read.subjectError === null ? null : { message: read.subjectError, failure: read.subjectFailure };
+        subjectError = read.subjectError;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
@@ -866,8 +866,7 @@ function openWorkspace(
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
-          subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError?.message ?? null}
-          subjectFailure={address.kind === "project-design" ? undefined : subjectError?.failure}
+          subjectError={address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error }}
           proposalError={proposalError}
           proposalPending={proposalPending}
           currentChangeID={current}

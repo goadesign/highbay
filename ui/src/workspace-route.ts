@@ -3,7 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
-import type { SubjectReadFailure } from "./domain/subject-read";
+import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type {
@@ -755,16 +755,16 @@ export async function readSelectedChange(
   | { kind: "retry"; message: string }
   | { kind: "verdict"; changeID: string; runID: string }
   | {
-    kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
+    kind: "ok"; selected?: SelectedChangeContent; subjectError: SubjectReadError | null;
     followAddress?: WorkspaceAddress;
-    subjectFailure?: SubjectReadFailure;
   }
 > {
   const unreadable = latest.unreadable.find((item) => item.change_id === current.id);
   if (unreadable !== undefined) {
-    return { kind: "ok", subjectFailure: { kind: "unreadable" }, subjectError: unreadable.summary === undefined
+    const message = unreadable.summary === undefined
       ? `Highbay couldn’t read the saved request ${current.id}.`
-      : `Highbay couldn’t read the saved request “${unreadable.summary}”.` };
+      : `Highbay couldn’t read the saved request “${unreadable.summary}”.`;
+    return { kind: "ok", subjectError: { message, failure: { kind: "unreadable" } } };
   }
   const opened = current.proposal;
   const hasProposal = opened !== undefined ||
@@ -780,14 +780,14 @@ export async function readSelectedChange(
   if (issue !== null && retryableRead(issue)) return { kind: "retry", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
   if (!briefRead.ok) {
-    const subjectError = briefRead.body?.name === "not_found"
+    const message = briefRead.body?.name === "not_found"
       ? "Highbay could not find a saved request at this link."
       : briefRead.message;
-    return { kind: "ok", subjectError };
+    return { kind: "ok", subjectError: { message } };
   }
   const missingDesign = "Highbay could not find a saved design for this request.";
   if (proposal !== null && !proposal.ok) {
-    return { kind: "ok", subjectError: proposal.body?.name === "not_found" ? missingDesign : proposal.message };
+    return { kind: "ok", subjectError: { message: proposal.body?.name === "not_found" ? missingDesign : proposal.message } };
   }
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
@@ -844,27 +844,27 @@ export async function readSelectedChange(
     };
   }
   if (resolved === undefined) {
-    if (snapshot.ok) return { kind: "ok", subjectError: "The design changed while you were opening it." };
+    if (snapshot.ok) return { kind: "ok", subjectError: { message: "The design changed while you were opening it." } };
     if (snapshot.body !== undefined && "fault" in snapshot.body && snapshot.body.fault) {
       // Only the Change Card's own record of the requested revision says what
       // it builds on; an older revision has no such record here.
       const basedOn = requested === published.request_revision ? published.based_on
         : requested === card.request_revision ? card.based_on : undefined;
-      return { kind: "ok", subjectError: snapshot.message, subjectFailure: { kind: "fault", basedOn } };
+      return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
     }
-    let subjectError = snapshot.message;
+    let message = snapshot.message;
     switch (snapshot.body?.name) {
       case "not_found":
-        subjectError = missingDesign;
+        message = missingDesign;
         break;
       case "conflict":
         return {
           kind: "ok",
           selected: { ...(retain ?? { brief: briefRead.result }), card },
-          subjectError: "This link points to a design version that Highbay could not find.",
+          subjectError: { message: "This link points to a design version that Highbay could not find." },
         };
     }
-    return { kind: "ok", subjectError };
+    return { kind: "ok", subjectError: { message } };
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;

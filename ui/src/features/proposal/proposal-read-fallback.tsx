@@ -4,7 +4,7 @@ import type { StudioSnapshot } from "../../types";
 import { Button, FlowTimeline, StageLead, StageRail, TechnicalDetails, WorkspaceStage } from "../../ui";
 import type { EarlierRequestStates } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { subjectReadNotice, type SubjectReadFailure } from "../../domain/subject-read";
+import { subjectReadNotice, type SubjectReadError } from "../../domain/subject-read";
 import { EarlierRequestGroups, earlierRequestKindLabels } from "./earlier-request-blockers";
 import type { UnsentProposalAnswer } from "./proposal-answer-drafts";
 import { UnsentAnswerQuote } from "./unsent-answer";
@@ -20,13 +20,12 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
-  error, failure, answers, notice, receipt, earlierDesign, decisionKey, earlierRequests, onNavigate, onRetry, openCurrent, onAsk,
+  error, answers, notice, receipt, earlierDesign, decisionKey, earlierRequests, onNavigate, onRetry, openCurrent, onAsk,
 }: {
-  error: string | null;
-  // failure is the typed kind of a failed read: an unreadable request is named
-  // by error alone, and a server fault keeps error behind Technical details,
+  // error is the failed read: an unreadable request is named by its words
+  // alone, and a server fault keeps its output behind Technical details,
   // after the earlier requests and the recovery actions.
-  failure?: SubjectReadFailure;
+  error: SubjectReadError | null;
   answers: readonly UnsentProposalAnswer[];
   notice?: ReactNode;
   receipt?: ReactNode;
@@ -44,7 +43,7 @@ export function ProposalReadFallback({
   const headingID = useId();
   const unreadableID = useId();
   const unlistedID = useId();
-  const details = error === null || notice !== undefined ? undefined : subjectReadNotice(error, failure).details;
+  const details = error === null || notice !== undefined ? undefined : subjectReadNotice(error).details;
   const unavailable = earlierRequests === undefined ? [] : [
     { id: unreadableID, label: earlierRequestKindLabels.unreadable, requests: earlierRequests.unreadable },
     { id: unlistedID, label: earlierRequestKindLabels.missing,
@@ -62,13 +61,13 @@ export function ProposalReadFallback({
       <StageLead>
         {notice !== undefined ? (
           <h1 id={draftHeading === undefined ? undefined : headingID}>{noticeHeading}</h1>
-        ) : error === null ? <p>Opening request…</p> : failure?.kind === "unreadable" ? <div role="alert"><h1>{error}</h1></div> : (
+        ) : error === null ? <p>Opening request…</p> : error.failure?.kind === "unreadable" ? <div role="alert"><h1>{error.message}</h1></div> : (
           <>
             {/* A refusal announces its own words; otherwise the heading is the announced summary. */}
             {details === undefined ? (
               <>
                 <h1>Could not read the design for this request.</h1>
-                <p role="alert">{error}</p>
+                <p role="alert">{error.message}</p>
               </>
             ) : <div role="alert"><h1>Could not read the design for this request.</h1></div>}
             {unavailable.every(({ requests }) => requests.length === 0) ? null : (

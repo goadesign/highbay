@@ -117996,7 +117996,7 @@ return failure2.body?.name === "not_found" ? "Highbay could not find this verifi
 async function readSelectedChange(current, latest, existing, signal, request, options) {
 let unreadable = latest.unreadable.find((item) => item.change_id === current.id);
 if (unreadable !== void 0)
-return { kind: "ok", subjectFailure: { kind: "unreadable" }, subjectError: unreadable.summary === void 0 ? "Highbay couldn\u2019t read the saved request ".concat(current.id, ".") : "Highbay couldn\u2019t read the saved request \u201C".concat(unreadable.summary, "\u201D.") };
+return { kind: "ok", subjectError: { message: unreadable.summary === void 0 ? "Highbay couldn\u2019t read the saved request ".concat(current.id, ".") : "Highbay couldn\u2019t read the saved request \u201C".concat(unreadable.summary, "\u201D."), failure: { kind: "unreadable" } } };
 let opened = current.proposal, hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
 request("read_submitted_brief", { change_id: current.id }, signal),
 hasProposal ? request("get_change", { change_id: current.id }, signal) : null
@@ -118006,10 +118006,10 @@ let issue2 = briefRead.ok ? proposal !== null && !proposal.ok ? proposal : null 
 if (issue2 !== null && retryableRead(issue2)) return { kind: "retry", message: issue2.message };
 if (issue2?.kind === "session") return { kind: "aborted" };
 if (!briefRead.ok)
-return { kind: "ok", subjectError: briefRead.body?.name === "not_found" ? "Highbay could not find a saved request at this link." : briefRead.message };
+return { kind: "ok", subjectError: { message: briefRead.body?.name === "not_found" ? "Highbay could not find a saved request at this link." : briefRead.message } };
 let missingDesign = "Highbay could not find a saved design for this request.";
 if (proposal !== null && !proposal.ok)
-return { kind: "ok", subjectError: proposal.body?.name === "not_found" ? missingDesign : proposal.message };
+return { kind: "ok", subjectError: { message: proposal.body?.name === "not_found" ? missingDesign : proposal.message } };
 if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 let card = proposal.result, workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id), savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : void 0);
 if (opened?.saved !== !0 && workspaceProposal?.request_revision !== savedProposal?.request_revision)
@@ -118042,24 +118042,24 @@ subjectError: null
 };
 }
 if (resolved === void 0) {
-if (snapshot.ok) return { kind: "ok", subjectError: "The design changed while you were opening it." };
+if (snapshot.ok) return { kind: "ok", subjectError: { message: "The design changed while you were opening it." } };
 if (snapshot.body !== void 0 && "fault" in snapshot.body && snapshot.body.fault) {
 let basedOn = requested === published.request_revision ? published.based_on : requested === card.request_revision ? card.based_on : void 0;
-return { kind: "ok", subjectError: snapshot.message, subjectFailure: { kind: "fault", basedOn } };
+return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
 }
-let subjectError = snapshot.message;
+let message = snapshot.message;
 switch (snapshot.body?.name) {
 case "not_found":
-subjectError = missingDesign;
+message = missingDesign;
 break;
 case "conflict":
 return {
 kind: "ok",
 selected: { ...retain ?? { brief: briefRead.result }, card },
-subjectError: "This link points to a design version that Highbay could not find."
+subjectError: { message: "This link points to a design version that Highbay could not find." }
 };
 }
-return { kind: "ok", subjectError };
+return { kind: "ok", subjectError: { message } };
 }
 let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
@@ -126125,8 +126125,8 @@ children: "Keep Architect\u2019s version"
 
 var import_react52 = __toESM(require_react());
 
-function subjectReadNotice(error62, failure2) {
-return failure2?.kind === "fault" ? { message: "Highbay couldn\u2019t read the latest version of this design.", details: error62 } : { message: error62 };
+function subjectReadNotice(error62) {
+return error62.failure?.kind === "fault" ? { message: "Highbay couldn\u2019t read the latest version of this design.", details: error62.message } : { message: error62.message };
 }
 
 var import_react50 = __toESM(require_react());
@@ -126230,7 +126230,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { className: "worksp
 }
 function ProposalReadFallback({
 error: error62,
-failure: failure2,
 answers,
 notice,
 receipt,
@@ -126242,7 +126241,7 @@ onRetry,
 openCurrent,
 onAsk
 }) {
-let headingID2 = (0, import_react52.useId)(), unreadableID = (0, import_react52.useId)(), unlistedID = (0, import_react52.useId)(), details = error62 === null || notice !== void 0 ? void 0 : subjectReadNotice(error62, failure2).details, unavailable = earlierRequests === void 0 ? [] : [
+let headingID2 = (0, import_react52.useId)(), unreadableID = (0, import_react52.useId)(), unlistedID = (0, import_react52.useId)(), details = error62 === null || notice !== void 0 ? void 0 : subjectReadNotice(error62).details, unavailable = earlierRequests === void 0 ? [] : [
 { id: unreadableID, label: earlierRequestKindLabels.unreadable, requests: earlierRequests.unreadable },
 {
 id: unlistedID,
@@ -126252,10 +126251,10 @@ requests: earlierRequests.missing.map((request) => ({ ...request, address: null 
 ], question = earlierDesign?.decisions.find((item) => item.key === decisionKey), flow = question === void 0 ? void 0 : earlierDesign?.flows.find((item) => item.key === question.flow_key), single = answers.length === 1 ? answers[0] : void 0, draftHeading = notice === void 0 || single === void 0 ? void 0 : single.question ?? (single.decisionKey === decisionKey ? question?.prompt : void 0), noticeHeading = draftHeading ?? (answers.length === 0 ? question?.prompt ?? "Review the new proposal" : answers.length === 1 ? "Your unsent answer" : "Your unsent answers");
 return /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(WorkspaceStage, { layout: flow === void 0 ? "solo" : "split", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(StageLead, { children: [
-notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { id: draftHeading === void 0 ? void 0 : headingID2, children: noticeHeading }) : error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { children: "Opening request\u2026" }) : failure2?.kind === "unreadable" ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { children: error62 }) }) : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
+notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { id: draftHeading === void 0 ? void 0 : headingID2, children: noticeHeading }) : error62 === null ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { children: "Opening request\u2026" }) : error62.failure?.kind === "unreadable" ? /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { children: error62.message }) }) : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 details === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { children: "Could not read the design for this request." }),
-/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { role: "alert", children: error62 })
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { role: "alert", children: error62.message })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("div", { role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("h1", { children: "Could not read the design for this request." }) }),
 unavailable.every(({ requests }) => requests.length === 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)("div", { className: "proposal-agreement-earlier", children: [
 /* @__PURE__ */ (0, import_jsx_runtime78.jsx)("p", { className: "proposal-agreement-note", children: "Earlier requests this design builds on:" }),
@@ -135052,7 +135051,6 @@ onCheckTargetAgain,
 selected,
 changeTitle,
 subjectError,
-subjectFailure,
 proposalError,
 proposalPending,
 currentChangeID,
@@ -135092,7 +135090,7 @@ onReplaceNavigate,
 onRefresh,
 onRender,
 onUpdateBuild
-} = props, subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError, subjectFailure), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, workspace.test_repair, workspaceMigration !== void 0), renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
+} = props, subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, adoptionLeadsHome = adoptionLeadsProjectHome(workspaceAdoption, workspace.test_repair, workspaceMigration !== void 0), renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -135214,7 +135212,7 @@ buildDesign,
 testFindings,
 testFindingsError,
 buildError,
-subjectError,
+subjectError: subjectError?.message ?? null,
 buildBusy,
 disconnected,
 agents,
@@ -135260,7 +135258,7 @@ error: companionState.layoutError
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(WorkspaceStage, { children: subjectError === null ? /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { role: "status", children: "Opening Current design\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("h1", { children: "Current design could not be opened" }),
-/* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { role: "alert", children: subjectError }),
+/* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { role: "alert", children: subjectError.message }),
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(Button, { variant: "primary", onClick: onRefresh, disabled, children: "Retry" })
 ] }) });
 }
@@ -135790,7 +135788,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
 ProposalReadFallback,
 {
 error: subjectError,
-failure: subjectFailure,
 answers: receiptUpdate === void 0 ? unsentAnswers : [],
 notice: revisionNotice,
 receipt: address.kind !== "change" || receiptUpdate === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
@@ -135813,7 +135810,7 @@ receiptUpdate.update_id
 ),
 earlierDesign: selected?.earlierDesign,
 decisionKey: address.kind === "change" ? address.proposal?.decision : void 0,
-earlierRequests: subjectFailure?.kind === "fault" && subjectFailure.basedOn ? earlierRequestStates(subjectFailure.basedOn, workspace) : void 0,
+earlierRequests: subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn ? earlierRequestStates(subjectError.failure.basedOn, workspace) : void 0,
 onNavigate,
 onRetry: subjectError === null || disabled ? void 0 : onRefresh,
 openCurrent: address.kind === "change" && address.proposal !== void 0 ? currentDesignAction : void 0,
@@ -135989,7 +135986,7 @@ if (read.kind === "retry")
 return reconnecting = !0, readError = { message: read.message }, render(), !1;
 if (read.kind === "verdict")
 return workspace = latest, navigate({ kind: "verdict", id: read.changeID, runID: read.runID }), !1;
-announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected), subjectError = read.subjectError === null ? null : { message: read.subjectError, failure: read.subjectFailure }, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
+announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (selected = read.selected), subjectError = read.subjectError, read.followAddress !== void 0 && (address = read.followAddress, refreshRequest?.controller === controller && (refreshRequest.address = address), replaceFollowedProposalAddress(address));
 }
 }
 if (controller.signal.aborted) return !1;
@@ -136359,8 +136356,7 @@ onMergeVerdict: (op, payload, before) => void mergeVerdict(op, payload, before),
 onCheckTargetAgain: (targetID, before) => void checkTargetAgain(targetID, before),
 selected,
 changeTitle: subject,
-subjectError: address.kind === "project-design" ? currentDesign.state.error : subjectError?.message ?? null,
-subjectFailure: address.kind === "project-design" ? void 0 : subjectError?.failure,
+subjectError: address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error },
 proposalError,
 proposalPending,
 currentChangeID: current,
