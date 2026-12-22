@@ -934,6 +934,14 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	replay, err := client.StartRepositoryBrief(user, firstRequest)
 	require.NoError(t, err)
 	assert.Equal(t, first, replay)
+	// The second request's own step reads the checkout before it finds the
+	// slot busy. Once only the baseline is left, its follow-up is the one
+	// step that delivers, so exactly one request is in its initial delivery.
+	require.Eventually(t, func() bool {
+		cp.work.mu.Lock()
+		defer cp.work.mu.Unlock()
+		return cp.work.batches[checkWork].running == 1
+	}, time.Minute, 10*time.Millisecond, "only the baseline is left running")
 	unblockCheck()
 	var inFlight string
 	select {
