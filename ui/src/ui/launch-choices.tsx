@@ -395,7 +395,7 @@ export function AgentChoiceFields({
             {!showPermissionDescription ? null : (
               <div id={permissionEffectID} className="model-permission-description">
                 {promptsAnyway
-                  ? <p>{agent.title} can’t skip permission prompts now, so Highbay starts it with them.</p>
+                  ? <p>Setting saved. {agent.title} will still ask for permission.</p>
                   : permission.unattended ? null : <p>Uses {agent.title}’s permission settings.</p>}
                 {agent.yolo_effect === undefined || promptsAnyway ? null : (
                   <p>{permission.unattended ? null : <><strong>When enabled</strong><br /></>}{agent.yolo_effect}</p>

@@ -2297,10 +2297,11 @@ async function runFirstBriefScenario(dt, input, facts) {
     if (!response.ok) throw new Error("Could not change the options the Codex fixture reports");
     await evaluate(tab, `(${checkInstalledAgents}).click(), true`);
   };
-  const promptsKept = `${modelsPanel}?.textContent.includes("Codex can’t skip permission prompts now, so Highbay starts it with them.")`;
+  const promptsKept = `${modelsPanel}?.textContent.includes("Setting saved. Codex will still ask for permission.")`;
   await reportPromptsKept(true);
-  if ((await until(tab, `(${promptsKept}) && (${architectPermissions})?.checked === true`)).timed_out) {
-    throw new Error("Models did not say that Codex will start with permission prompts");
+  if ((await until(tab, `(${promptsKept}) && (${architectPermissions})?.checked === true &&
+      (${architectPermissions})?.disabled === false`)).timed_out) {
+    throw new Error("Models did not keep the saved setting changeable and say that Codex will still ask for permission");
   }
   await captureBriefScreens(tab, input.capture_directory, "models-permission-prompts-kept");
   await reportPromptsKept(false);

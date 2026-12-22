@@ -13336,7 +13336,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const savedForA = { ...executableA, permission: unattendedA };
   const unsupported = renderArchitect({ saved: savedForA, supportsA: false });
   assert.equal(checked(unsupported), true, "the saved opt-in for A stays visible when A reports no unattended mode");
-  assert.match(unsupported, /Codex can’t skip permission prompts now, so Highbay starts it with them\./);
+  assert.match(unsupported, /Setting saved\. Codex will still ask for permission\./);
+  assert.doesNotMatch(architectBox(unsupported), /disabled=""/, "the person can still withdraw the saved opt-in");
   assert.doesNotMatch(renderArchitect({ saved: savedForA, supportsA: false, roles: [runningArchitect] }), /Running /,
     "a session running with prompts matches a start that keeps them");
   assert.match(renderArchitect({ saved: savedForA, roles: [runningArchitect] }), /Running Codex/,
