@@ -7785,10 +7785,10 @@ type TeamMessage struct {
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64
 	// Chorus stream generation, included on retained posts by someone other than
-	// the person in an opted-in conversation read. Service and system notices are
-	// excluded. The target, generation, and sequence identify what the person can
-	// mark seen after displaying this message. Absence cannot advance that
-	// position.
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
 	IncomingGeneration *string
 }
 
@@ -29114,10 +29114,10 @@ type jsonTeamMessageTransport struct {
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *teamConversationInt64Transport `json:"sent_at_ms"`
 	// Chorus stream generation, included on retained posts by someone other than
-	// the person in an opted-in conversation read. Service and system notices are
-	// excluded. The target, generation, and sequence identify what the person can
-	// mark seen after displaying this message. Absence cannot advance that
-	// position.
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
 	IncomingGeneration *string `json:"incoming_generation,omitempty"`
 }
 
@@ -174005,7 +174005,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 		case "incoming_generation":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Chorus stream generation, included on retained posts by someone other than the person in an opted-in conversation read. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.",
+				typed[key], "Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.",
 			); err != nil {
 				return err
 			}

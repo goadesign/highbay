@@ -1971,10 +1971,10 @@ type SendTeamMessageResponseBody struct {
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
 	// Chorus stream generation, included on retained posts by someone other than
-	// the person in an opted-in conversation read. Service and system notices are
-	// excluded. The target, generation, and sequence identify what the person can
-	// mark seen after displaying this message. Absence cannot advance that
-	// position.
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
 	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 
@@ -15749,10 +15749,10 @@ type TeamMessageResponseBody struct {
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
 	// Chorus stream generation, included on retained posts by someone other than
-	// the person in an opted-in conversation read. Service and system notices are
-	// excluded. The target, generation, and sequence identify what the person can
-	// mark seen after displaying this message. Absence cannot advance that
-	// position.
+	// the person while Highbay's Chorus observation is connected. Service and
+	// system notices are excluded. The target, generation, and sequence identify
+	// what the person can mark seen after displaying this message. Absence cannot
+	// advance that position.
 	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
 }
 

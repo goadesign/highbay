@@ -72152,7 +72152,7 @@ components:
                     example: Maiores ut modi.
                 incoming_generation:
                     type: string
-                    description: Chorus stream generation, included on retained posts by someone other than the person in an opted-in conversation read. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.
+                    description: Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.
                     example: hxv
                     minLength: 1
                     maxLength: 128

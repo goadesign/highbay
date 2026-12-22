@@ -314,7 +314,7 @@ var TeamMessage = Type("TeamMessage", func() {
 		Attribute("none", NoRecipient)
 	})
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
-	Attribute("incoming_generation", String, "Chorus stream generation, included on retained posts by someone other than the person in an opted-in conversation read. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.", func() {
+	Attribute("incoming_generation", String, "Chorus stream generation, included on retained posts by someone other than the person while Highbay's Chorus observation is connected. Service and system notices are excluded. The target, generation, and sequence identify what the person can mark seen after displaying this message. Absence cannot advance that position.", func() {
 		MinLength(1)
 		MaxLength(128)
 	})
