@@ -6,6 +6,7 @@ import type {
 } from "../../types";
 import { Button, DetailPane, LinkButton, SourceCode, TextInput, patchLines } from "../../ui";
 import { displayFilePath, filePathGroups } from "../../domain/file-paths";
+import type { Failure } from "../../transport";
 import type { WorkingCopySelection } from "../../workspace-adoption-controller";
 import type { WorkspaceRequest } from "../../workspace-route";
 
@@ -39,21 +40,21 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   const [missingPath, setMissingPath] = useState<string>();
   const [file, setFile] = useState<WorkingCopyFileDetail>();
   const [busy, setBusy] = useState(true);
-  const [error, setError] = useState<string>();
-  const [stale, setStale] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
   const requestRef = useRef<AbortController | null>(null);
   const opener = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
   const listScrollTop = useRef(0);
+  const stale = failure?.status === 403 || failure?.status === 404 || failure?.status === 409;
+  const listUnavailable = selection === undefined && failure?.status === 404;
 
   const beginRead = useCallback(() => {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setError(undefined);
-    setStale(false);
+    setFailure(undefined);
     setBusy(true);
     return controller.signal;
   }, []);
@@ -75,10 +76,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     if (signal.aborted) return;
     setBusy(false);
     if (outcome.ok) setFile(outcome.result);
-    else {
-      setError(outcome.message);
-      setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
-    }
+    else setFailure(outcome);
   }, [beginRead, request, review.target_id, review.review_id]);
 
   const loadPage = useCallback(async (searchText: string, cursor?: string, lastCheckPath?: string) => {
@@ -93,8 +91,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     if (signal.aborted) return;
     setBusy(false);
     if (!outcome.ok) {
-      setError(outcome.message);
-      setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
+      setFailure(outcome);
       return;
     }
     setPage((previous) => cursor === undefined || previous === undefined ? outcome.result : {
@@ -134,10 +131,9 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   function backToFiles(reopen: boolean) {
     requestRef.current?.abort();
     setBusy(false);
-    setError(undefined);
+    setFailure(undefined);
     setSelection(undefined);
     setFile(undefined);
-    setStale(false);
     if (reopen) void loadPage(query);
   }
 
@@ -145,7 +141,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     <DetailPane place="side" title="Working copy files" returnTo={selection === undefined ? "Build" : "files"}
       bodyRef={body} back={selection === undefined ? undefined : { onClick: () => backToFiles(stale), ref: back }}
       onClose={onClose}>
-      <div hidden={selection !== undefined}>
+      <div hidden={selection !== undefined || listUnavailable}>
         {missingPath === undefined ? null : (
           <p className="build-copy-missing-match" role="status">No exact match for <code>{displayFilePath(missingPath)}</code> in the current changes.</p>
         )}
@@ -192,8 +188,8 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
         </section>
       )}
       {busy ? <p role="status">{selection === undefined ? "Reading current files…" : "Reading this file…"}</p> : null}
-      {error === undefined ? null : <p role="status">{error}</p>}
-      {error !== undefined && selection === undefined ? (
+      {failure === undefined ? null : <p role="status">{failure.message}</p>}
+      {failure !== undefined && selection === undefined && !listUnavailable ? (
         <Button variant="secondary" onClick={() => void loadPage(query)}>Reopen current list</Button>
       ) : null}
     </DetailPane>

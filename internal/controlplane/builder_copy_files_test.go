@@ -54,6 +54,20 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	list := &genhighbay.ListBuildWorkingCopyFilesPayload{TargetID: target, ReviewID: review.ID}
 	_, err = cp.ListBuildWorkingCopyFiles(builder, list)
 	assertRefused(t, err, "forbidden")
+	// Moving the copy away leaves the review open, but neither list nor
+	// recheck can use the missing directory. Both explain the recovery.
+	moved := filepath.Join(t.TempDir(), "moved-working-copy")
+	require.NoError(t, os.Rename(dir, moved))
+	_, err = cp.ListBuildWorkingCopyFiles(user, list)
+	assertRefused(t, err, "not_found")
+	assert.ErrorContains(t, err, "Rebuild from scratch in Build options")
+	assert.ErrorContains(t, err, "discards the build's unmerged working copies")
+	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
+	assertRefused(t, err, "unavailable")
+	assert.ErrorContains(t, err, "Rebuild from scratch in Build options")
+	assert.ErrorContains(t, err, "discards the build's unmerged working copies")
+	require.NoError(t, os.Rename(moved, dir))
+
 	// Last-check matches use exact path bytes even when search would find a
 	// case variant, the same basename in another directory, or the placeholder.
 	require.NoError(t, os.Remove(filepath.Join(dir, "gone.txt")))

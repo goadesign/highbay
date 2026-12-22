@@ -124,9 +124,9 @@ export function ServiceStartupReviewCard({
           Ask the Tester for changes
         </Button>}
       </div>
-      {review.state === "first_review" ? (
-        <p className="build-detail-note">Verification starts automatically when the build and tests are ready.</p>
-      ) : null}
+      {onApprove === undefined ? null : (
+        <p className="build-detail-note">Once you approve, verification starts when the build and tests are ready.</p>
+      )}
       {visibleDetail === undefined ? null : (
         <DetailPane place="side" title={label(visibleDetail.resource)} returnTo="Review service startup"
           sub="Service startup, prepared by the Tester" onClose={() => setDetail(undefined)}>

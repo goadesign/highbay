@@ -122336,7 +122336,7 @@ children: review.state === "update_review" ? "Use updated setup" : "Use this set
 ),
 onMessageTester === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onMessageTester, children: "Ask the Tester for changes" })
 ] }),
-review.state === "first_review" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "build-detail-note", children: "Verification starts automatically when the build and tests are ready." }) : null,
+onApprove === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "build-detail-note", children: "Once you approve, verification starts when the build and tests are ready." }),
 visibleDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 DetailPane,
 {
@@ -128040,10 +128040,10 @@ conflict: "The index has unresolved entries for this file.",
 metadata_only: "The file\u2019s metadata changed. Its text is unchanged."
 };
 function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react55.useState)(""), [query, setQuery] = (0, import_react55.useState)(""), [page, setPage] = (0, import_react55.useState)(), [selection, setSelection] = (0, import_react55.useState)(), [missingPath, setMissingPath] = (0, import_react55.useState)(), [file2, setFile] = (0, import_react55.useState)(), [busy, setBusy] = (0, import_react55.useState)(!0), [error62, setError] = (0, import_react55.useState)(), [stale, setStale] = (0, import_react55.useState)(!1), requestRef = (0, import_react55.useRef)(null), opener = (0, import_react55.useRef)(null), searchInput = (0, import_react55.useRef)(null), body = (0, import_react55.useRef)(null), back = (0, import_react55.useRef)(null), listScrollTop = (0, import_react55.useRef)(0), beginRead = (0, import_react55.useCallback)(() => {
+let [search, setSearch] = (0, import_react55.useState)(""), [query, setQuery] = (0, import_react55.useState)(""), [page, setPage] = (0, import_react55.useState)(), [selection, setSelection] = (0, import_react55.useState)(), [missingPath, setMissingPath] = (0, import_react55.useState)(), [file2, setFile] = (0, import_react55.useState)(), [busy, setBusy] = (0, import_react55.useState)(!0), [failure2, setFailure] = (0, import_react55.useState)(), requestRef = (0, import_react55.useRef)(null), opener = (0, import_react55.useRef)(null), searchInput = (0, import_react55.useRef)(null), body = (0, import_react55.useRef)(null), back = (0, import_react55.useRef)(null), listScrollTop = (0, import_react55.useRef)(0), stale = failure2?.status === 403 || failure2?.status === 404 || failure2?.status === 409, listUnavailable = selection === void 0 && failure2?.status === 404, beginRead = (0, import_react55.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
-return requestRef.current = controller, setError(void 0), setStale(!1), setBusy(!0), controller.signal;
+return requestRef.current = controller, setFailure(void 0), setBusy(!0), controller.signal;
 }, []), openFile = (0, import_react55.useCallback)(async (label, key, revision, trigger) => {
 opener.current = trigger, listScrollTop.current = body.current?.scrollTop ?? 0;
 let signal = beginRead();
@@ -128054,7 +128054,7 @@ review_id: review.review_id,
 revision,
 file: key
 }, signal);
-signal.aborted || (setBusy(!1), outcome.ok ? setFile(outcome.result) : (setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409)));
+signal.aborted || (setBusy(!1), outcome.ok ? setFile(outcome.result) : setFailure(outcome));
 }, [beginRead, request, review.target_id, review.review_id]), loadPage = (0, import_react55.useCallback)(async (searchText, cursor, lastCheckPath) => {
 let signal = beginRead();
 cursor === void 0 && (setPage(void 0), setMissingPath(void 0));
@@ -128066,7 +128066,7 @@ cursor
 }, signal);
 if (!signal.aborted) {
 if (setBusy(!1), !outcome.ok) {
-setError(outcome.message), setStale(outcome.status === 403 || outcome.status === 404 || outcome.status === 409);
+setFailure(outcome);
 return;
 }
 if (setPage((previous) => cursor === void 0 || previous === void 0 ? outcome.result : {
@@ -128087,7 +128087,7 @@ let rowAvailable = opener.current.isConnected && !opener.current.disabled;
 }
 }, [selection]);
 function backToFiles(reopen) {
-requestRef.current?.abort(), setBusy(!1), setError(void 0), setSelection(void 0), setFile(void 0), setStale(!1), reopen && loadPage(query);
+requestRef.current?.abort(), setBusy(!1), setFailure(void 0), setSelection(void 0), setFile(void 0), reopen && loadPage(query);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)(
 DetailPane,
@@ -128099,7 +128099,7 @@ bodyRef: body,
 back: selection === void 0 ? void 0 : { onClick: () => backToFiles(stale), ref: back },
 onClose,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { hidden: selection !== void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("div", { hidden: selection !== void 0 || listUnavailable, children: [
 missingPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("p", { className: "build-copy-missing-match", role: "status", children: [
 "No exact match for ",
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("code", { children: displayFilePath(missingPath) }),
@@ -128147,8 +128147,8 @@ selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsxs)("se
 file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(WorkingCopyFileRead, { file: file2 })
 ] }),
 busy ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "status", children: selection === void 0 ? "Reading current files\u2026" : "Reading this file\u2026" }) : null,
-error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "status", children: error62 }),
-error62 !== void 0 && selection === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(Button, { variant: "secondary", onClick: () => void loadPage(query), children: "Reopen current list" }) : null
+failure2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime82.jsx)("p", { role: "status", children: failure2.message }),
+failure2 !== void 0 && selection === void 0 && !listUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(Button, { variant: "secondary", onClick: () => void loadPage(query), children: "Reopen current list" }) : null
 ]
 }
 );
@@ -133602,7 +133602,7 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Button, { variant: "ghost", disabled: pending, onClick: () => onStop(running.candidate_commit), children: pending ? "Stopping\u2026" : "Stop running result" })
 ] }),
 askingStart ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(import_jsx_runtime99.Fragment, { children: [
-observed.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "A different result is running." }) : observed.state === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: observed.message }) : observed.state === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "Another result is starting." }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "The result isn\u2019t running." }),
+observed.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "A different result is running." }) : observed.state === "ended" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: observed.message }) : observed.state === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "Another result is starting." }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: "This build isn\u2019t running." }),
 availableServiceKeys.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("label", { className: "trial-service-choice", children: [
 "Service",
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(

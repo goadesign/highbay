@@ -35,6 +35,12 @@ type (
 	}
 )
 
+// errBuilderWorkingCopyMissing tells the owner how to recover an absent copy
+// and what starting with fresh copies costs.
+var errBuilderWorkingCopyMissing = errors.New("The Builder's working copy is missing. Return to Build. " +
+	"Restore the copy and check it again, or choose Rebuild from scratch in Build options. " +
+	"Rebuilding discards the build's unmerged working copies.")
+
 // CheckBuildWorkingCopy rechecks the Git condition without moving the copy.
 // A pass retires the owner request and makes the same assignment unread.
 func (c *ControlPlane) CheckBuildWorkingCopy(
@@ -264,7 +270,7 @@ func (c *ControlPlane) observeBuilderCopyReview(
 		return genhighbay.WorkingCopyReview{}, false, err
 	}
 	if !found {
-		return genhighbay.WorkingCopyReview{}, false, errors.New("The Builder's working copy is missing. Restore the copy, then check it again.")
+		return genhighbay.WorkingCopyReview{}, false, errBuilderWorkingCopyMissing
 	}
 	facts, err := copy.Facts(ctx)
 	if err != nil {
