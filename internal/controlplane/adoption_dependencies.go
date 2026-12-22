@@ -57,20 +57,22 @@ func (c *ControlPlane) dependencyRetryTarget(
 	return &target, nil
 }
 
-// startAdoptionDependencyCheck claims the existing first-use check slot before
-// releasing the caller. The caller holds the workspace read lock and has found
-// a saved owner request for this commit.
-func (c *ControlPlane) startAdoptionDependencyCheck(
+// claimAdoptionDependencyCheck saves and starts the check while the caller
+// holds the workspace read lock and the card lock, so a request saved in the
+// same hold reads as checking from its first response. The commit is rechecked
+// immediately before the claim, and again before the result is saved.
+func (c *ControlPlane) claimAdoptionDependencyCheck(
 	ctx context.Context, insp repoclass.Inspection, target adoptionTarget,
 ) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	saved, err := c.cards.loadAdoption()
 	if err != nil || c.activeAdoptionBaseline != "" {
 		return err
 	}
 	if result := c.adoptionDependencyResult(saved, target); result != nil && result.State != "checking" {
 		return nil
+	}
+	if err := c.requireCurrentAdoption(ctx, target); err != nil {
+		return err
 	}
 	check := adoptionDependencies{Target: target, Policy: c.moduleFloorPolicy, OpID: newOperationID(), State: "checking"}
 	saved.Dependencies = &check
@@ -132,13 +134,16 @@ func (c *ControlPlane) finishAdoptionDependencyCheck(
 		return err
 	}
 	if check.State == "passed" {
-		c.advanceRepositoryBriefs(c.serverCtx, check.Target.Commit)
+		// The passed check still holds the slot, so Discover keeps showing it
+		// until its follow-up starts the baseline or releases it.
+		c.advanceRepositoryBriefs(c.serverCtx, check.Target.Commit, check.OpID)
 	}
 	return nil
 }
 
-// saveAdoptionDependencyResult clears the live check and rechecks its saved
-// identity before replacing the outcome that Discover and brief delivery read.
+// saveAdoptionDependencyResult rechecks the check's saved identity before
+// replacing the outcome that Discover and brief delivery read. A passed check
+// keeps the slot for its follow-up step; any other outcome releases it.
 func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check adoptionDependencies) error {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
@@ -163,5 +168,11 @@ func (c *ControlPlane) saveAdoptionDependencyResult(ctx context.Context, check a
 		return errors.New("the design dependency check lost its saved operation")
 	}
 	saved.Dependencies = &check
-	return c.cards.saveAdoption(saved)
+	if err := c.cards.saveAdoption(saved); err != nil {
+		return err
+	}
+	if check.State == "passed" {
+		c.activeAdoptionBaseline = check.OpID
+	}
+	return nil
 }

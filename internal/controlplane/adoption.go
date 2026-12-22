@@ -283,6 +283,17 @@ func (c *ControlPlane) readWorkspaceAdoption(
 	if err != nil {
 		return nil, err
 	}
+	return c.inspectedWorkspaceAdoption(insp, target, baselineDetails)
+}
+
+// inspectedWorkspaceAdoption returns first-use readiness for an inspection the
+// caller already holds, with the saved checks and the running baseline as
+// they are now. readWorkspaceAdoption reads the checkout for it; a new
+// repository request's reply uses the inspection that admitted it. The caller
+// holds the workspace read lock across the inspection and this call.
+func (c *ControlPlane) inspectedWorkspaceAdoption(
+	insp repoclass.Inspection, target adoptionTarget, baselineDetails bool,
+) (*genhighbay.WorkspaceAdoption, error) {
 	if insp.Class == "" {
 		return nil, nil
 	}
@@ -316,6 +327,12 @@ func (c *ControlPlane) adoptionForDesign(
 		return state
 	}
 	result := c.adoptionDependencyResult(saved, target)
+	if result != nil && result.OpID == active {
+		// A passed check keeps the slot until its follow-up step starts the
+		// baseline or releases it, so Discover never offers that step meanwhile.
+		state.NextAction = "checking_design_dependencies"
+		return state
+	}
 	if result == nil || result.State != "passed" {
 		switch {
 		case result != nil && result.State == "update":
@@ -330,8 +347,6 @@ func (c *ControlPlane) adoptionForDesign(
 				Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
 			})
 			state.NextAction = "resolve_findings"
-		case result != nil && result.OpID == active:
-			state.NextAction = "checking_design_dependencies"
 		case result != nil && result.State == "checking",
 			state.NextAction == "send_request", state.NextAction == "review_service_imports":
 			state.NextAction = "check_design_dependencies"
