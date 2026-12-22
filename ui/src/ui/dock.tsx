@@ -23,6 +23,11 @@ interface DockSize {
   maximum: number;
 }
 
+// openedAtRight holds open panels that have not yet had an opening height
+// below the stage because they opened at its right. Moving below the stage
+// on another tab is not an opening: Activity fits its cards when it next shows.
+const openedAtRight = new WeakSet<HTMLElement>();
+
 // measureWorkspaceDock shares the height with the stage and the resize control.
 // A panel docked at the right, shown or waiting behind a detail pane, takes no
 // height from the stage: the stylesheet takes its width instead.
@@ -31,6 +36,7 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   if (dock === null || host === null || host === undefined) return;
   const style = window.getComputedStyle(dock);
   if (style.getPropertyValue("--dock-place").trim() === "right") {
+    if (dock.style.getPropertyValue(openingHeight) === "") openedAtRight.add(dock);
     host.style.setProperty("--workspace-dock-h", "0px");
     return;
   }
@@ -42,9 +48,11 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   const normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
   // Fit Activity to its cards when it opens. Other tabs may display a
   // taller minimum, so keep the chosen height before applying that floor.
-  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
+  const fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
+  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !openedAtRight.has(dock))) {
+    openedAtRight.delete(dock);
     let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || `${dockHeight}px`;
-    if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
+    if (fitsActivity) {
       const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
       const cards = content?.querySelector<HTMLElement>(".activity-panel-content:not([hidden]) > .activity-panel-details");
       if (cards) {
@@ -217,7 +225,10 @@ function DockPanel<T extends string>({
   const statusID = "ui-dock-status-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, setSize), [pane]);
   useIsomorphicLayoutEffect(() => {
-    if (state === "closing") pane.current?.style.removeProperty(openingHeight);
+    if (state === "closing" && pane.current !== null) {
+      pane.current.style.removeProperty(openingHeight);
+      openedAtRight.delete(pane.current);
+    }
     measureWorkspaceDock(pane.current, setSize);
   }, [pane, state, value, terminal]);
 
@@ -267,10 +278,12 @@ function DockPanel<T extends string>({
     ? { "--dock-preferred-height": `${height}px` }
     : {};
   return (
+    // An expanded panel stays marked while it closes, so it leaves the way it
+    // came, down and at its full width, in either place (dock.css).
     <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
       data-state={state} hidden={hidden} inert={!open || hidden} data-tab={value}
       data-terminal={terminal || undefined}
-      data-expanded={open && expanded || undefined}
+      data-expanded={expanded || undefined}
       data-dragging={drag !== undefined || undefined}
       style={panelStyle}
       onKeyDown={(event) => {

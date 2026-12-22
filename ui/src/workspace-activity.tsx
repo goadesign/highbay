@@ -309,9 +309,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (kind === "error" || kind === "first_turn_without_tools") blockedAgents.add(handle);
     else terminalRequests++;
   }
-  const attention = [
-    { kind: "blocked", label: blockedAgents.size === 0 ? "" : blockedAgents.size === 1
-      ? "1 agent blocked" : `${blockedAgents.size} agents blocked` },
+  // The counts share the panel's header row with its tabs and Models. Beside
+  // the stage that row is 440 px wide, so the blocked count reads like the
+  // working count ("1 blocked") and names the agents for screen readers only.
+  const attention: { kind: string; label: React.ReactNode }[] = [
+    { kind: "blocked", label: blockedAgents.size === 0 ? "" : <>
+      {blockedAgents.size}<span className="highbay-visually-hidden">{blockedAgents.size === 1 ? " agent" : " agents"}</span> blocked
+    </> },
     { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
     { kind: "terminal", label: terminalRequests === 0 ? "" : `${terminalRequests} in terminal` },
   ].filter(({ label }) => label !== "");

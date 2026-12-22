@@ -7349,6 +7349,15 @@ test("Build Activity reads and replies to the exact Architect question across tw
   const mixedAttention = render(agents).replace(/<\/?span[^>]*>/g, "");
   assert.match(mixedAttention, /1 agent blocked · 3 questions · 1 in terminal/,
     "the same Architect can be blocked and have multiple open questions without reclassifying terminal input");
+  workspace.waiting.push({ request: { type: "agent", value: {
+    role: builder.role, handle: builder.handle, kind: "error", summary: "The Builder stopped",
+  } } });
+  const twoBlocked = render(agents).match(/<p class="ui-dock-status"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+  assert.match(twoBlocked.replace(/<\/?span[^>]*>/g, ""), /^2 agents blocked · 3 questions/,
+    "screen readers hear which kind of member is blocked");
+  assert.match(twoBlocked.replace(/<span class="highbay-visually-hidden">[^<]*<\/span>/g, "").replace(/<\/?span[^>]*>/g, ""),
+    /^2 blocked · 3 questions/, "the status beside the tabs shows the short count");
+  workspace.waiting.pop();
   workspace.waiting.pop();
   assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
   assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);

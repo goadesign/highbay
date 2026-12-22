@@ -2494,6 +2494,59 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, `!document.querySelector('.workspace-terminal') && document.activeElement === window.__terminalOpener`)).timed_out) {
       throw new Error("All agents did not return to the original terminal action");
     }
+    // At 1440 px the panel sits beside the stage, but an expanded terminal
+    // covers the stage and came up from below: closing it leaves the same
+    // way, down at its full width, and without motion when motion is reduced.
+    const darkScheme = await evaluate(tab, 'matchMedia("(prefers-color-scheme: dark)").matches');
+    for (const reduce of [false, true]) {
+      await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+        { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
+        { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
+      ] }, tab.sessionId);
+      if (reduce) {
+        await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+        if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open]') !== null`)).timed_out) {
+          throw new Error("Agents did not reopen after the expanded terminal closed");
+        }
+      }
+      await openActivityTerminal();
+      if ((await until(tab, `document.querySelector('.workspace-terminal') !== null && !!(${terminalSize})`)).timed_out) {
+        throw new Error("Activity did not reopen the terminal to expand");
+      }
+      await evaluate(tab, `(${terminalSize}).click(), true`);
+      if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true][data-state=open]') !== null`)).timed_out) {
+        throw new Error("Expand terminal did not cover the stage again");
+      }
+      const settled = await until(tab, `document.getElementById("highbay-agents").getAnimations()
+        .every(animation => animation.effect?.getComputedTiming().endTime === Infinity)`);
+      if (settled.timed_out) throw new Error("The expanded terminal's motion did not finish");
+      const exit = await evaluate(tab, `(async () => {
+        const pane = document.getElementById("highbay-agents");
+        document.getElementById("highbay-dock-close").click();
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        const box = (rect) => ({ left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width) });
+        const first = box(pane.getBoundingClientRect());
+        const moving = pane.getAnimations().length > 0;
+        await new Promise(resolve => setTimeout(resolve, 80));
+        return { width: innerWidth, first, moving, later: pane.isConnected ? box(pane.getBoundingClientRect()) : null };
+      })()`);
+      const fullWidth = Math.abs(exit.first.width - exit.width) <= 1 && Math.abs(exit.first.left) <= 1;
+      const down = exit.later !== null && exit.later.left === exit.first.left && exit.later.top > exit.first.top;
+      if (reduce ? exit.moving : !fullWidth || !exit.moving || !down) {
+        throw new Error(`Closing the expanded terminal ${reduce ? "with reduced motion moved" : "did not leave down at its full width"}: ${JSON.stringify(exit)}`);
+      }
+      if ((await until(tab, `document.querySelector('#highbay-agents') === null`)).timed_out) {
+        throw new Error("The expanded terminal did not finish closing");
+      }
+    }
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [
+      { name: "prefers-color-scheme", value: darkScheme ? "dark" : "light" },
+    ] }, tab.sessionId);
+    await evaluate(tab, 'document.getElementById("highbay-agents-toggle").click(), true');
+    if ((await until(tab, `document.querySelector('#highbay-agents[data-state=open][data-tab=activity]') !== null`)).timed_out) {
+      throw new Error("Agents did not reopen on Activity after the exit checks");
+    }
     const stageForReading = 'document.querySelector("#highbay-workspace-view > main")';
     const scrollPosition = `(() => ({
       stage: (${stageForReading}).scrollTop,

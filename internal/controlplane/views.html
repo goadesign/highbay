@@ -2045,8 +2045,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     #highbay-workspace-view > .workspace-bar {
       margin-inline-end: calc(-1 * var(--workspace-dock-w));
     }
-    .ui-dock[data-state=open]:not([data-expanded=true]),
-    .ui-dock[data-state=closing] {
+    .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) {
       position: fixed;
       inset-block: var(--topbar-h) 0;
       inset-inline: auto 0;
@@ -2059,7 +2058,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       border-inline-start: 1px solid var(--border-strong);
       box-shadow: none;
     }
-    .ui-dock[data-state=closing] {
+    .ui-dock[data-state=closing]:not([data-expanded=true]) {
       transform: translate(100%);
     }
     .ui-dock:is([data-state=open], [data-state=closing]):not([data-expanded=true]) .ui-dock-grip {
@@ -2211,7 +2210,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock-status {
     flex: 1 1 0;
     min-inline-size: 0;
-    margin: 0 0 4px var(--s2);
+    margin: 0 var(--s2) 4px;
     overflow: hidden;
     font-size: 13px;
     text-overflow: ellipsis;
@@ -3911,12 +3910,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 600px) {
     .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
-      display: none;
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
-  @media (max-width: 360px) {
-    .activity-panel-working [data-activity-count="1"] {
-      display: none;
+  @media (max-width: 360px), (min-width: 1360px) {
+    .activity-panel-working > :not(:first-child) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   .activity-panel-details {
@@ -45508,13 +45517,13 @@ children
 ] });
 }
 
-var import_jsx_runtime24 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react8.useEffect : import_react8.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", workspaceStage = "#highbay-workspace-view > main";
+var import_jsx_runtime24 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react8.useEffect : import_react8.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", workspaceStage = "#highbay-workspace-view > main", openedAtRight = /* @__PURE__ */ new WeakSet();
 function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
 let style = window.getComputedStyle(dock);
 if (style.getPropertyValue("--dock-place").trim() === "right") {
-host.style.setProperty("--workspace-dock-h", "0px");
+dock.style.getPropertyValue(openingHeight) === "" && openedAtRight.add(dock), host.style.setProperty("--workspace-dock-h", "0px");
 return;
 }
 let dockHeight = dock.offsetHeight;
@@ -45522,10 +45531,11 @@ if (dockHeight === 0) {
 dock.hidden && host.style.removeProperty("--workspace-dock-h");
 return;
 }
-let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
-if (normalPanel && dock.style.getPropertyValue(openingHeight) === "") {
+let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed", fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
+if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !openedAtRight.has(dock))) {
+openedAtRight.delete(dock);
 let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || "".concat(dockHeight, "px");
-if (dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal")) {
+if (fitsActivity) {
 let cards = dock.querySelector(".ui-dock-content:not([hidden])")?.querySelector(".activity-panel-content:not([hidden]) > .activity-panel-details");
 if (cards) {
 dock.style.setProperty(openingHeight, "auto");
@@ -45617,7 +45627,7 @@ onHeightChange
 }) {
 let [drag, setDrag] = (0, import_react8.useState)(), [dragHeight, setDragHeight] = (0, import_react8.useState)(), [size4, setSize2] = (0, import_react8.useState)(), setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react8.default.useId().replace(/[^a-zA-Z0-9]/g, "");
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, setSize2), [pane]), useIsomorphicLayoutEffect2(() => {
-state === "closing" && pane.current?.style.removeProperty(openingHeight), measureWorkspaceDock(pane.current, setSize2);
+state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), openedAtRight.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
 }, [pane, state, value, terminal]);
 let commitHeight = (0, import_react8.useCallback)((height2) => {
 height2 === void 0 ? pane.current?.style.removeProperty(openingHeight) : pane.current?.style.setProperty(openingHeight, "".concat(height2, "px")), onHeightChange(height2), height2 === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize2));
@@ -45640,7 +45650,10 @@ event.pointerId === drag.pointerID && finish();
 return window.addEventListener("pointermove", resize, { signal: gesture.signal }), window.addEventListener("pointerup", end, { signal: gesture.signal }), window.addEventListener("pointercancel", end, { signal: gesture.signal }), window.addEventListener("blur", finish, { signal: gesture.signal }), () => gesture.abort();
 }, [drag, commitHeight]);
 let height = dragHeight ?? preferredHeight, panelStyle = open2 && !expanded && height !== void 0 ? { "--dock-preferred-height": "".concat(height, "px") } : {};
-return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
+return (
+// An expanded panel stays marked while it closes, so it leaves the way it
+// came, down and at its full width, in either place (dock.css).
+/* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
 "aside",
 {
 ref: pane,
@@ -45652,7 +45665,7 @@ hidden,
 inert: !open2 || hidden,
 "data-tab": value,
 "data-terminal": terminal || void 0,
-"data-expanded": open2 && expanded || void 0,
+"data-expanded": expanded || void 0,
 "data-dragging": drag !== void 0 || void 0,
 style: panelStyle,
 onKeyDown: (event) => {
@@ -45719,6 +45732,7 @@ tab.id
 ] })
 ]
 }
+)
 );
 }
 function SetAsideReturn({ detail }) {
@@ -126540,7 +126554,11 @@ let { handle, kind } = request.value;
 kind === "error" || kind === "first_turn_without_tools" ? blockedAgents.add(handle) : terminalRequests++;
 }
 let attention = [
-{ kind: "blocked", label: blockedAgents.size === 0 ? "" : blockedAgents.size === 1 ? "1 agent blocked" : "".concat(blockedAgents.size, " agents blocked") },
+{ kind: "blocked", label: blockedAgents.size === 0 ? "" : /* @__PURE__ */ (0, import_jsx_runtime78.jsxs)(import_jsx_runtime78.Fragment, { children: [
+blockedAgents.size,
+/* @__PURE__ */ (0, import_jsx_runtime78.jsx)("span", { className: "highbay-visually-hidden", children: blockedAgents.size === 1 ? " agent" : " agents" }),
+" blocked"
+] }) },
 { kind: "questions", label: questions.length === 0 ? "" : questionCountLabel(questions.length) },
 { kind: "terminal", label: terminalRequests === 0 ? "" : "".concat(terminalRequests, " in terminal") }
 ].filter(({ label }) => label !== ""), hasAttention = attention.length > 0, unsentLabel = drafts.length === 1 ? "Unsent reply" : "".concat(drafts.length, " unsent replies"), row = first === void 0 ? drafts.length === 0 ? void 0 : {

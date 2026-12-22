@@ -94,8 +94,7 @@
   #highbay-workspace-view { padding-inline-end: var(--workspace-dock-w); }
   #highbay-workspace-view > .workspace-bar { margin-inline-end: calc(-1 * var(--workspace-dock-w)); }
 
-  .ui-dock[data-state="open"]:not([data-expanded="true"]),
-  .ui-dock[data-state="closing"] {
+  .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     position: fixed;
     inset-block: var(--topbar-h) 0;
     inset-inline: auto 0;
@@ -109,7 +108,7 @@
     box-shadow: none;
   }
 
-  .ui-dock[data-state="closing"] { transform: translateX(100%); }
+  .ui-dock[data-state="closing"]:not([data-expanded="true"]) { transform: translateX(100%); }
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) .ui-dock-grip { display: none; }
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-header { padding: 0 var(--s4); }
@@ -256,7 +255,7 @@
 .ui-dock-status {
   flex: 1 1 0;
   min-inline-size: 0;
-  margin: 0 0 4px var(--s2);
+  margin: 0 var(--s2) 4px;
   overflow: hidden;
   font-size: 13px;
   text-overflow: ellipsis;

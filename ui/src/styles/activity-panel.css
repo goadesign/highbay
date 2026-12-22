@@ -260,12 +260,30 @@
   font-weight: 500;
 }
 
+/* Where the header row is short, the counts show their most urgent parts
+   first: blocked, questions, terminal input, then working. A phone keeps two
+   or one; beside the stage, where Models shares the row, one shows. The rest
+   stay in the tabs' spoken description and in each agent's Activity row. */
 @media (max-width: 600px) {
-  .activity-panel-working :is([data-background-count], [data-activity-count="2"]) { display: none; }
+  .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
-@media (max-width: 360px) {
-  .activity-panel-working [data-activity-count="1"] { display: none; }
+@media (max-width: 360px), (min-width: 1360px) {
+  .activity-panel-working > :not(:first-child) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .activity-panel-details {
