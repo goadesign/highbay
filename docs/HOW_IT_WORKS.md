@@ -169,7 +169,7 @@ observed repository class, module path, commit, and any readiness findings:
   yourself, commit the fix and select **Check for repository changes**. Run the
   check on the new commit, then select **Start designing** once it passes.
   If you fixed the test runner and the committed code is the same, select
-  **Rerun baseline tests** on the current failure. Highbay runs that commit's
+  **Rerun tests** on the current failure. Highbay runs that commit's
   tests again with your file and network access. The earlier output and
   source stay available. If the passing run finds service boundary issues,
   review them before continuing.

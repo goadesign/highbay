@@ -3414,7 +3414,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const serviceSelected = true;
   const startButton = "document.querySelector('[data-brief-form] button[type=submit]')";
   const baselineButton = "Array.from(document.querySelectorAll('.adoption-actions button')).find(button => button.textContent.trim() === 'Test this commit')";
-  const baselinePurpose = "Highbay runs your tests before design to catch existing failures. If they fail, your request stays saved and design waits.";
+  const baselinePurpose = "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
   const savedRequests = await evaluate(tab, `document.querySelectorAll('section[aria-label="Designing"] .workspace-rows > li').length`);
   if (savedRequests < 16) throw new Error("Discover did not show the previously saved requests");
   await captureBriefScreens(tab, input.capture_directory, "adoption-discover");
@@ -3424,7 +3424,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       features: [{ name: "prefers-color-scheme", value: theme }],
     }, tab.sessionId);
     for (const [name, button, copy] of [
-      ["check", baselineButton, ""], ["start", startButton, baselinePurpose],
+      ["check", baselineButton, "Run the tests locally before submitting a request."], ["start", startButton, baselinePurpose],
     ]) {
       await evaluate(tab, `(${button})?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
       const checkGuidance = await until(tab, `(() => {
@@ -3842,10 +3842,10 @@ async function checkBaselineWithoutNamedTests(tab, input) {
   const button = (label) => `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
   for (const test of [
-    { mode: "unnamed", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "partial", state: "tests_failed", next: "Rerun baseline tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "setup", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
-    { mode: "damaged", state: "setup_failed", next: "Retry baseline check", open: "View check details", detail: "Go toolchain unavailable." },
+    { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "setup", state: "setup_failed", next: "Retry tests", open: "View check details", detail: "Go toolchain unavailable." },
+    { mode: "damaged", state: "setup_failed", next: "Retry tests", open: "View check details", detail: "Go toolchain unavailable." },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -3912,11 +3912,14 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
   const action = (label) => `Array.from(document.querySelectorAll('main button'))
     .find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
   const normal = action("Test this commit");
-  if ((await until(tab, `Boolean(${normal}) && !(${action("Rerun baseline tests")})`)).timed_out) {
+  if ((await until(tab, `Boolean(${normal}) && !(${action("Rerun tests")})`)).timed_out) {
     throw new Error("Reopening an older device proof did not offer an ordinary baseline check");
   }
-  const consequence = await evaluate(tab, `document.getElementById((${normal}).getAttribute('aria-describedby'))
-    ?.textContent.includes("before sending your saved request to the Architect")`);
+  const consequence = await evaluate(tab, `(() => {
+    const description = document.getElementById((${normal}).getAttribute('aria-describedby'))?.textContent;
+    return description?.includes("Runs your tests locally.") &&
+      description.includes("before sending your saved request to the Architect");
+  })()`);
   if (!consequence) throw new Error("Testing this saved request did not explain what follows a pass");
   await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-normal-check-ready");
   await setViewport(tab, 1440, 900);
@@ -3930,7 +3933,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
     throw new Error("The ordinary baseline check did not start");
   }
   const earlier = action("View earlier test results");
-  if ((await until(tab, `Boolean(${earlier}) && Boolean(${action("Rerun baseline tests")}) &&
+  if ((await until(tab, `Boolean(${earlier}) && Boolean(${action("Rerun tests")}) &&
     location.href === ${JSON.stringify(savedAddress)}`)).timed_out) {
     throw new Error("The ordinary check did not keep the earlier failed log on the saved request");
   }
@@ -3964,7 +3967,7 @@ async function checkBaselineAfterDeviceChange(tab, input, savedAddress) {
 async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit) {
   const route = "/workspace/adoption/baseline/rerun";
   const rerun = `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Rerun baseline tests')`;
+    .find((button) => button.textContent.trim() === 'Rerun tests')`;
   const earlier = `Array.from(document.querySelectorAll('main button'))
     .find((button) => button.textContent.trim() === 'View earlier test results')`;
   const readAdoption = `fetch('/workspace/overview', {
@@ -3980,7 +3983,8 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
   if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The saved request offers no baseline rerun");
   const rerunDescribesCommit = await evaluate(tab, `(() => {
     const description = document.getElementById((${rerun}).getAttribute('aria-describedby'));
-    return description?.textContent.includes(${JSON.stringify(savedCommit)}) === true;
+    return description?.textContent.includes(${JSON.stringify(savedCommit)}) === true &&
+      description.textContent.includes("locally");
   })()`);
   if (!rerunDescribesCommit) throw new Error("The baseline rerun did not identify which commit it checks");
   for (const [width, height] of [[1280, 820], [390, 844]]) {
@@ -4883,7 +4887,7 @@ async function checkMigrationRerunCommit(tab, input, originalCommit) {
   const check = action("Check commit " + short);
   if ((await until(tab, `Boolean(${check})`)).timed_out) throw new Error("The rerun fixture commit could not be checked");
   await evaluate(tab, `(${check}).click()`);
-  const rerun = action("Rerun baseline tests");
+  const rerun = action("Rerun tests");
   if ((await until(tab, `Boolean(${rerun})`)).timed_out) throw new Error("The newer failure did not offer a rerun");
   const failed = await readBrowserWorkspace(tab, input);
   if (failed.adoption?.baseline?.commit !== commit || failed.adoption.baseline.state !== "tests_failed" ||

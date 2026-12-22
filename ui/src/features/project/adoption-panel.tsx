@@ -8,7 +8,7 @@ import type {
   RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
 import {
-  adoptionReadinessBadge, baselineCheckPurpose, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
+  adoptionReadinessBadge, baselineSummary, designStartNotice, findingBadge, hasServiceCheck, isGoRepositoryClass,
   repositoryBlockers, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenCheckOutput,
@@ -163,13 +163,17 @@ export function AdoptionPanel({
   const continuesRequest = baselineContinuesRequest
     ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect."
     : undefined;
-  const baselineDetail = canRunBaseline && continuesRequest !== undefined
-    ? [summary?.detail, continuesRequest].filter(Boolean).join(" ")
-    : summary?.detail ?? (primaryBaselineAction && canRunBaseline ? baselineCheckPurpose : undefined);
+  const baselineDetail = canRunBaseline
+    ? [
+      summary?.detail,
+      requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
+      continuesRequest,
+    ].filter(Boolean).join(" ")
+    : summary?.detail;
   const baselineButtonLabel = startingBaseline
     ? "Starting check…"
     : baseline !== undefined && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted")
-      ? "Retry baseline check"
+      ? "Retry tests"
       : summary?.stale
         ? `Check commit ${commitShort}`
         : "Test this commit";
@@ -298,7 +302,7 @@ export function AdoptionPanel({
             <p id={baselineNoticeID} className="adoption-baseline-copy">
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
-              {continuesRequest ?? "Tests must pass before design can continue."}
+              Rerun the tests locally. {continuesRequest ?? "Tests must pass before design can continue."}
               {canStartRepair && onStartRepair !== undefined
                 ? " Highbay can prepare a fix on a separate branch for your review."
                 : null}
@@ -335,7 +339,7 @@ export function AdoptionPanel({
               <Button
                 variant={primaryBaselineAction ? "primary" : "secondary"}
                 disabled={disabled || startingBaseline}
-                aria-describedby={baselineDetail === undefined ? undefined : baselineNoticeID}
+                aria-describedby={baselineNoticeID}
                 onClick={() => onRunBaseline(currentCommit)}
               >
                 {baselineButtonLabel}
@@ -349,7 +353,7 @@ export function AdoptionPanel({
                 aria-describedby={baselineNoticeID}
                 onClick={() => onRerunBaseline(rerunnable.op_id)}
               >
-                {startingBaseline ? "Starting check…" : "Rerun baseline tests"}
+                {startingBaseline ? "Starting check…" : "Rerun tests"}
               </Button>
             )}
             {next === "fix_tests" || next === "resolve_findings" ? (

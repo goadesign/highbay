@@ -230,9 +230,6 @@ export interface DesignStartNoticeOptions {
   commit?: string;
 }
 
-// baselineCheckPurpose explains the check before a person starts it.
-export const baselineCheckPurpose = "Highbay runs your tests before design to catch existing failures.";
-
 // Start and retry actions name the check and why it runs before design.
 export function designStartNotice(
   adoption: WorkspaceAdoption | undefined,
@@ -242,17 +239,17 @@ export function designStartNotice(
   const commit = options?.commit;
   switch (adoption?.next_action) {
     case "run_baseline":
-      return `${baselineCheckPurpose} If they fail, your request stays saved and design waits.`;
+      return "Highbay runs your tests locally to catch existing failures before design. If they fail, your request stays saved and design waits.";
     case "prepare_service_imports":
     case "retry_service_imports": {
       const design = commit === undefined ? "the committed Goa design" : `the Goa design on commit ${commit}`;
-      return `Highbay runs ${design} to check service boundaries${migration ? " before migration" : ""}.`;
+      return `Highbay runs ${design} locally to check service boundaries${migration ? " before migration" : ""}.`;
     }
     case "checking_service_imports":
       return "Highbay is comparing service imports with the committed Goa design.";
     case "check_design_dependencies":
     case "retry_design_dependencies":
-      return "Highbay checks the committed Go dependencies before sending your request to the Architect.";
+      return "Highbay checks the committed Go dependencies. It runs any needed repository tests and Goa design checks locally.";
     case "checking_design_dependencies":
       return "Highbay is checking the dependencies of this commit before notifying the Architect.";
   }
@@ -416,7 +413,9 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeVariant: "destructive",
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
-        detail: `Rerun tests on commit ${checkedShort}, or commit a fix and check again.`,
+        detail: adoption.next_action === "fix_tests"
+          ? `Checked commit ${checkedShort}. Rerun the tests locally, or commit a fix and check again.`
+          : `Checked commit ${checkedShort}.`,
         stale: false,
       };
     case "setup_failed":
