@@ -190,6 +190,11 @@ async function openTab(dt, browserContextId) {
     lastWaitSince: "",
     sentMessageRequests: 0,
     lastTeamReplyTo: undefined,
+    // The last team message POST's request ID, and how the server answered it:
+    // its HTTP status, or Chrome's network error when no response arrived.
+    lastTeamRequestId: undefined,
+    lastTeamStatus: undefined,
+    lastTeamFailure: undefined,
     decisionAnswerRequests: 0,
     terminalLineRequests: 0,
     allCSPViolations: [],
@@ -213,6 +218,9 @@ async function openTab(dt, browserContextId) {
         ) {
           tab.sentMessageRequests++;
           tab.lastTeamReplyTo = JSON.parse(message.params.request.postData || "{}").reply_to;
+          tab.lastTeamRequestId = message.params.requestId;
+          tab.lastTeamStatus = undefined;
+          tab.lastTeamFailure = undefined;
         } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
           tab.decisionAnswerRequests++;
         } else if (u.pathname.startsWith("/team/agents/") && u.pathname.endsWith("/terminal-output")) {
@@ -221,6 +229,14 @@ async function openTab(dt, browserContextId) {
       } catch {
         // Non-HTTP URL.
       }
+      return;
+    }
+    if (message.method === "Network.responseReceived" && message.params.requestId === tab.lastTeamRequestId) {
+      tab.lastTeamStatus = message.params.response.status;
+      return;
+    }
+    if (message.method === "Network.loadingFailed" && message.params.requestId === tab.lastTeamRequestId) {
+      tab.lastTeamFailure = message.params.errorText;
       return;
     }
     if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
@@ -2242,6 +2258,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     throw new Error("Send did not enable after typing the reply");
   }
   const submitKey = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 2 };
+  const focusBeforeSubmit = await evaluate(tab, "document.activeElement?.tagName ?? null");
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...submitKey }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...submitKey }, tab.sessionId);
   const posted = await until(tab, `(() => {
@@ -2250,7 +2267,24 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
       document.querySelector(${field}) === null;
   })()`);
   if (posted.timed_out || tab.lastTeamReplyTo !== source.value.seq) {
-    throw new Error(`Activity did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo})`);
+    // Separate a refused or unanswered request, a missing receipt, and focus
+    // that went elsewhere, from public fixture facts only.
+    const page = await evaluate(tab, `(() => {
+      const receipt = document.querySelector("[data-activity-reply-sent]");
+      const active = document.activeElement;
+      const dock = document.getElementById("highbay-agents");
+      return {
+        receipt: receipt !== null, receiptSent: receipt?.textContent.startsWith("Reply sent") === true,
+        field: document.querySelector(${field}) !== null,
+        receiptFocused: receipt !== null && active === receipt, bodyFocused: active === document.body,
+        activeTag: active?.tagName ?? null, activeClass: String(active?.className ?? "").split(" ")[0],
+        dockTab: dock?.dataset.tab ?? null, dockState: dock?.dataset.state ?? null,
+      };
+    })()`);
+    const diagnostic = {
+      status: tab.lastTeamStatus ?? null, network: tab.lastTeamFailure ?? null, focusBeforeSubmit, ...page,
+    };
+    throw new Error(`Activity did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo}): ${JSON.stringify(diagnostic)}`);
   }
   return { opened, sender: source.value.sender, sent: true, reply_prebound: true, composer_focused: true };
 }
