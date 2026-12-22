@@ -23,7 +23,7 @@ import {
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, LinkButton, ModalDialog,
   StageLead, WorkspaceLink, WorkspaceStage,
-  animateLiveLayout, renderMessageMarkdown, restoreDocumentReadingPlace,
+  animateLiveLayout, renderMessageMarkdown,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -238,10 +238,8 @@ export function ProjectBuildBand({
   current, waiting, preparing, onNavigate, readyToAdd, busy = false, onStart,
 }: ProjectBuildBandProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
-  const waitingRegion = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { restoreDocumentReadingPlace(waitingRegion.current); });
   const groups = [
-    { title: "Waiting requests", agreements: waiting, start: onStart, readyToAdd, ref: waitingRegion },
+    { title: "Waiting requests", agreements: waiting, start: onStart, readyToAdd, restoresReadingPlace: true },
     { title: "Preparing the next build", agreements: preparing },
   ];
   return <>
@@ -259,9 +257,9 @@ export function ProjectBuildBand({
           onSetAside={busy ? undefined : setChangeToSetAside} />
       </div>
     </section>}
-    {groups.map(({ title, agreements, start, readyToAdd: ready, ref }) => agreements.length === 0 ? null : (
-      <section key={title} ref={ref} className="project-band" aria-label={title} data-waiting-reading={ref !== undefined || undefined}>
-        <h2 tabIndex={ref === undefined ? undefined : -1}>{title}</h2>
+    {groups.map(({ title, agreements, start, readyToAdd: ready, restoresReadingPlace }) => agreements.length === 0 ? null : (
+      <section key={title} className="project-band" aria-label={title} data-waiting-reading={restoresReadingPlace || undefined}>
+        <h2 tabIndex={restoresReadingPlace ? -1 : undefined}>{title}</h2>
         {ready === undefined ? null : (
           <div className="workspace-actions">
             <WorkspaceLink variant="accent" address={{ kind: "build", focus: "waiting-requests", expectedGroup: ready.key }}

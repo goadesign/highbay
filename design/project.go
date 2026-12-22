@@ -117,20 +117,6 @@ var TeamUnavailable = Type("TeamUnavailable", func() {
 	Required("name", "cause")
 })
 
-// UpgradeStopRefusal explains why the running server cannot accept an upgrade stop.
-var UpgradeStopRefusal = Type("UpgradeStopRefusal", func() {
-	Description("The running project server's reason for declining an automatic upgrade stop.")
-	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
-	Attribute("cause", String, "The operation or observation that prevents the server from stopping.", func() {
-		Enum(
-			"build_changed", "requests_active", "team_active", "agent_active", "agent_state_unknown",
-			"check", "build_preparation", "story_refresh", "test_report", "initialization",
-			"live_target", "verification", "work_state_unknown",
-		)
-	})
-	Required("name", "cause")
-})
-
 // BuildReplacementRefusal explains why the running server keeps its build.
 var BuildReplacementRefusal = Type("BuildReplacementRefusal", func() {
 	Description("The running project server's reason for declining to replace itself with the build at its installed path. The server keeps serving its own build and changed nothing.")
@@ -201,21 +187,6 @@ var _ = Service("project", func() {
 	Method("stop", func() {
 		Description("The CLI requests ordered server shutdown. Before its listener closes, the server revokes management access and withdraws its running record; an authorized stop response can finish.")
 		HTTP(func() { POST("/stop"); Response(StatusAccepted) })
-	})
-	Method("stop_for_upgrade", func() {
-		Description("An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.")
-		Payload(func() {
-			Attribute("build", String, "Executable digest reported by the running server's identity.", func() {
-				Pattern("^[0-9a-f]{64}$")
-			})
-			Required("build")
-		})
-		Error("upgrade_blocked", UpgradeStopRefusal, "The server cannot accept a conditional stop and continues serving.")
-		HTTP(func() {
-			POST("/stop-for-upgrade")
-			Response(StatusAccepted)
-			Response("upgrade_blocked", StatusConflict)
-		})
 	})
 	Method("replace_build", func() {
 		Description("A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.")

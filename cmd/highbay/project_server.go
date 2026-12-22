@@ -92,12 +92,6 @@ type ownedProjectListener struct {
 	err error
 }
 
-// replaceProjectServer stops the running build, if it can safely be replaced,
-// while the caller holds the project's start lock.
-type replaceProjectServer func(
-	context.Context, *project.State, *genproject.Client, *genproject.ProjectIdentity,
-) error
-
 // buildCheck decides whether a caller may use the project server whose
 // identity it confirmed: confirmBuild accepts only the caller's own build,
 // and anyBuild every build, for a coding session reconnecting to the project
@@ -184,9 +178,9 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 	if err != nil {
 		return err
 	}
-	client, created, err := runtime.attachProject(context.Background(), state, createOrLoadProject, confirmBuild, nil)
+	client, created, err := runtime.attachProject(context.Background(), state, createOrLoadProject, confirmBuild)
 	if openBrowser && errors.Is(err, errOtherBuild) {
-		client, err = runtime.replaceRunningBuild(context.Background(), state, diagnostics)
+		client, err = replaceRunningBuild(context.Background(), state, diagnostics)
 	}
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
@@ -227,7 +221,7 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 // owner. It observes only the server this command launches and leaves a
 // working server under its own lifetime.
 func (runtime projectRuntime) attachProject(
-	parent context.Context, state *project.State, open openProject, check buildCheck, replace replaceProjectServer,
+	parent context.Context, state *project.State, open openProject, check buildCheck,
 ) (client *genproject.Client, created bool, err error) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
@@ -268,7 +262,7 @@ func (runtime projectRuntime) attachProject(
 		}
 		watch(func(ctx context.Context) (bool, error) { return runtime.waitTerminal(ctx, terminal) })
 		return "the project server in Herdr terminal " + terminal, nil
-	}, replace)
+	})
 	if finished == nil {
 		return client, created, err
 	}
@@ -322,15 +316,13 @@ func writeProjectCreatedNotice(stdout io.Writer) error {
 
 // attachOrStartProject opens the project with open, which takes its start
 // lock, and holds that lock until one authenticated server answers. check
-// decides whether the caller may use the build that answers; replace, when
-// set, stops a running server of another build so this one starts instead.
+// decides whether the caller may use the build of an already running server.
 func attachOrStartProject(
 	ctx context.Context,
 	state *project.State,
 	open openProject,
 	check buildCheck,
 	launch func(context.Context, *project.State) (string, error),
-	replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
 	lock, created, err := open(ctx, state)
 	if err != nil {
@@ -347,14 +339,10 @@ func attachOrStartProject(
 		if err != nil {
 			return nil, created, fmt.Errorf("%s; no second server was started: %w", projectHolder(state), err)
 		}
-		if err := check(identity); err == nil {
-			return client, created, nil
-		} else if !errors.Is(err, errOtherBuild) || replace == nil {
+		if err := check(identity); err != nil {
 			return nil, created, err
 		}
-		if err := replace(ctx, state, client, identity); err != nil {
-			return nil, created, err
-		}
+		return client, created, nil
 	}
 	if err := state.RemoveRunning(); err != nil {
 		return nil, created, err

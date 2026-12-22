@@ -2956,6 +2956,9 @@ async function runFirstBriefScenario(dt, input, facts) {
       received.outcomes_revision !== initialDirection.revision + 1 || received.disposition?.type !== "pending") {
       throw new Error("The saved correction did not preserve the exact person input and original outcome");
     }
+    if (await evaluate(tab, `(${receipt}).id`) !== "highbay-brief-correction-" + received.correction_id) {
+      throw new Error("Discover did not focus the correction returned by the save");
+    }
     if (tab.requests.slice(beforeCorrection).some((request) => request.method === "POST" && request.url === input.origin + "/team/messages")) {
       throw new Error("Saving in Discover also posted a Project channel message");
     }
@@ -3032,13 +3035,10 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await evaluate(tab, `Array.from((${scopeEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
 
-    await evaluate(tab, `(${replace}).click(), true`);
-    const replacementWords = "Include only the last confirmed carrier scan.";
-    await evaluate(tab, `(() => {
-      const field = (${replacementEditor}).querySelector('textarea');
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(replacementWords)});
-      field.dispatchEvent(new Event("input", { bubbles: true }));
+    // Let the person move before the real correction request is released.
+    const holdCorrection = () => evaluate(tab, `(() => {
       const fetch = window.fetch;
+      window.__releaseCorrection = undefined;
       window.fetch = (input, options) => {
         if (typeof input !== "string" || !input.endsWith("/corrections") || options?.method !== "POST") {
           return fetch(input, options);
@@ -3048,6 +3048,16 @@ async function runFirstBriefScenario(dt, input, facts) {
       };
       return true;
     })()`);
+
+    await evaluate(tab, `(${replace}).click(), true`);
+    const replacementWords = "Include only the last confirmed carrier scan.";
+    await evaluate(tab, `(() => {
+      const field = (${replacementEditor}).querySelector('textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(replacementWords)});
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    })()`);
+    await holdCorrection();
     await evaluate(tab, `(${replacementEditor}).querySelector('button[type="submit"]').focus(), true`);
     await dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...enterCorrection, text: "\r", unmodifiedText: "\r" }, tab.sessionId);
     await dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...enterCorrection }, tab.sessionId);
@@ -3157,10 +3167,24 @@ async function runFirstBriefScenario(dt, input, facts) {
       (${saveRetarget})?.textContent.trim() === 'Save replacement'`)).timed_out) {
       throw new Error("Choosing outcome 1 did not keep the earlier correction words in its editor");
     }
+    await holdCorrection();
+    await evaluate(tab, `(${saveRetarget}).focus(), true`);
+    await press("Enter", "Enter", 13, "\r");
+    if ((await until(tab, 'typeof window.__releaseCorrection === "function"')).timed_out) {
+      throw new Error("The correction on outcome 1 did not start saving");
+    }
+    await evaluate(tab, `(${readingAnchor}).click(), true`);
+    if ((await until(tab, `(${stageForReading})?.dataset.view === "project"`)).timed_out) {
+      throw new Error("The person could not leave Discover during the correction save");
+    }
+    await evaluate(tab, "history.back(), true");
+    if ((await until(tab, `(${stageForReading})?.dataset.view === "brief" && Boolean(${newTargetRow})`)).timed_out) {
+      throw new Error("The person could not reopen the same request before the correction save finished");
+    }
     const retargeted = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
       event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
       event.params.request.url === briefURL + "/corrections", "saving the replacement on outcome 1");
-    await evaluate(tab, `(${saveRetarget}).click(), true`);
+    await evaluate(tab, "window.__releaseCorrection(), true");
     const retargetedRequestID = (await retargeted).params.requestId;
     const { postData: retargetedData } = await dt.send("Network.getRequestPostData",
       { requestId: retargetedRequestID }, tab.sessionId);
@@ -3173,6 +3197,66 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, `(${newTargetRow})?.querySelector('.brief-correction-receipt')?.textContent.includes('Waiting for the Architect') &&
       document.getElementById(${JSON.stringify(clarificationReceiptID)})?.textContent.includes('Replaced by a later correction')`)).timed_out) {
       throw new Error("Discover did not show the saved replacement on outcome 1 and keep the earlier receipt");
+    }
+    const keptReturnFocus = await evaluate(tab, `new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        resolve(document.activeElement !== (${newTargetRow})?.querySelector('.brief-correction-receipt'));
+      }));
+    })`);
+    if (!keptReturnFocus) throw new Error("Saving the correction took focus after the person reopened Discover");
+
+    // Read farther down the same request while each replacement is saving.
+    // Keep focus on Save so a focus change cannot cancel either scroll case.
+    await setViewport(tab, 390, 667, true);
+    const targetReceipt = `(${newTargetRow})?.querySelector('.brief-correction-receipt')`;
+    const targetReplace = `Array.from((${targetReceipt})?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent.trim() === 'Replace correction')`;
+    const scrollTop = `(() => {
+      const position = ${scrollPosition};
+      return Math.max(position.stage, position.body, position.document);
+    })()`;
+    const scrollFailures = [];
+    for (const [label, scroll] of [
+      ["wheel", () => dt.send("Input.dispatchMouseEvent", {
+        type: "mouseWheel", x: 190, y: 470, deltaX: 0, deltaY: 540,
+      }, tab.sessionId)],
+      ["Page Down", () => press("PageDown", "PageDown", 34)],
+    ]) {
+      const oldID = await evaluate(tab, `(${targetReceipt}).id`);
+      await evaluate(tab, `(${targetReplace}).click(), true`);
+      if ((await until(tab, `Boolean(${saveRetarget})`)).timed_out) {
+        throw new Error("The correction did not reopen for the " + label + " check");
+      }
+      await dt.send("Input.insertText", { text: " " + label + " check." }, tab.sessionId);
+      await holdCorrection();
+      await evaluate(tab, `window.__scrollSave = (${saveRetarget}), window.__scrollSave.focus(), true`);
+      await press("Enter", "Enter", 13, "\r");
+      if ((await until(tab, `typeof window.__releaseCorrection === "function" &&
+        document.activeElement === window.__scrollSave`)).timed_out) {
+        throw new Error("Save did not keep keyboard focus before the " + label + " check");
+      }
+      const before = await evaluate(tab, scrollTop);
+      await scroll();
+      if ((await until(tab, `${scrollTop} > ${before} + 150 &&
+        document.activeElement === window.__scrollSave`)).timed_out) {
+        const after = await evaluate(tab, `({ position: ${scrollPosition}, focused: document.activeElement === window.__scrollSave,
+          button: window.__scrollSave.getBoundingClientRect().toJSON() })`);
+        throw new Error(label + " did not move the reading position while Save kept focus: " + JSON.stringify({ before, after }));
+      }
+      await evaluate(tab, "window.__releaseCorrection(), true");
+      if ((await until(tab, `(${targetReceipt})?.id && (${targetReceipt}).id !== ${JSON.stringify(oldID)}`)).timed_out) {
+        throw new Error("The replacement did not appear after " + label);
+      }
+      const reading = await evaluate(tab, `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const receipt = ${targetReceipt};
+        resolve({ focused: document.activeElement === receipt, top: receipt.getBoundingClientRect().top, scroll: ${scrollTop} });
+      })))`);
+      if (reading.focused || reading.scroll <= before + 75) {
+        scrollFailures.push({ label, before, ...reading });
+      }
+    }
+    if (scrollFailures.length > 0) {
+      throw new Error("Saving a correction interrupted the reader's scroll: " + JSON.stringify(scrollFailures));
     }
 
     // Long quoted parents must ellipsize inside .channel-body without pushing
