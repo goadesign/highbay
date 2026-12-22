@@ -33,6 +33,14 @@ func TestCommittedFileComparisonDistinguishesNonTextChanges(t *testing.T) {
 		repo: f.repo, scratch: t.TempDir(),
 		before: base, after: productionBuildGit(t, f.repo, "rev-parse", "HEAD^{tree}"),
 	}
+	visited := make(map[string]byte)
+	require.NoError(t, comparison.visitPaths(f.ctx, func(change committedFileChange) bool {
+		visited[change.path] = change.status
+		return true
+	}))
+	assert.Equal(t, map[string]byte{
+		"binary.txt": 'A', "large.txt": 'A', filename: 'M', "reference": 'A', "removed.txt": 'D',
+	}, visited)
 	first, more, err := comparison.page(f.ctx, 0, 3)
 	require.NoError(t, err)
 	require.True(t, more)
