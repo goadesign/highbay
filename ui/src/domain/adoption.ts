@@ -129,7 +129,7 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 
-// adoptionLeadsProjectHome puts active repository setup above the request form.
+// adoptionLeadsProjectHome puts repository blockers and active repair above the request form.
 export function adoptionLeadsProjectHome(
   adoption: WorkspaceAdoption | undefined,
   repair: TestRepair | undefined,
@@ -138,7 +138,6 @@ export function adoptionLeadsProjectHome(
   if (isActiveTestRepair(repair) || hasMigration) return true;
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
-    adoption.next_action === "fix_tests" ||
     adoption.next_action === "retry_design_dependencies" ||
     adoption.next_action === "retry_service_imports"
   );
@@ -147,6 +146,13 @@ export function adoptionLeadsProjectHome(
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
 export function isGoRepositoryClass(cls: RepositoryInspection["class"]): boolean {
   return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+
+// canRunFirstBaseline identifies a committed module that has yet to be tested.
+export function canRunFirstBaseline(adoption: WorkspaceAdoption | undefined): boolean {
+  return adoption !== undefined && adoption.next_action === "run_baseline" &&
+    adoption.baseline === undefined && adoption.repository.commit !== undefined &&
+    isGoRepositoryClass(adoption.repository.class);
 }
 
 // needsAdoptionStrategy reports whether the repository is an existing Go module
@@ -414,7 +420,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: adoption.next_action === "fix_tests"
-          ? `Checked commit ${checkedShort}. Rerun the tests locally, or commit a fix and check again.`
+          ? `Checked commit ${checkedShort}. Rerun the tests locally. Commit your fix to test it here.`
           : `Checked commit ${checkedShort}.`,
         stale: false,
       };

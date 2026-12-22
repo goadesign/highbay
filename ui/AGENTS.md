@@ -244,6 +244,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
+| `AgentDiscoveryNotice` | Show progress while Highbay checks for installed agents, and offer a retry if the check fails. |
 | `CheckInstalledAgentsButton` | Check which coding agents and launch options are available from Models, Discover or Build. |
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
