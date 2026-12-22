@@ -44,8 +44,9 @@ type (
 )
 
 // page lists the next paths between the two selected versions. The caller
-// binds offset to this comparison and sets limit to the endpoint's page size.
-// The read retains one page and stops reading Git after finding the next path.
+// binds offset to this comparison and sets limit to the endpoint's page size,
+// or above the number of changed paths to read them all. The read retains at
+// most limit paths and stops reading Git after finding the next path.
 func (c committedFileComparison) page(ctx context.Context, offset, limit int) (
 	files []committedFileChange, more bool, err error,
 ) {
@@ -66,7 +67,7 @@ func (c committedFileComparison) page(ctx context.Context, offset, limit int) (
 		return nil, false, fmt.Errorf("start the file comparison path read: %w", err)
 	}
 
-	files = make([]committedFileChange, 0, limit)
+	files = make([]committedFileChange, 0, min(limit, workingCopyPageSize))
 	scanner := bufio.NewScanner(stdout)
 	scanner.Split(splitCommittedPathRecord)
 	for scanner.Scan() {
