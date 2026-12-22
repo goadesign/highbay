@@ -290,8 +290,9 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
-		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
+		highbayGetWorkspaceFlags                       = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceBaselineDetailsFlag         = new(cliStringFlag)
+		highbayGetWorkspaceWaitingAgreementDetailsFlag = new(cliStringFlag)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -624,6 +625,7 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
 	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
+	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceWaitingAgreementDetailsFlag, "waiting-agreement-details", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -1575,7 +1577,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
-				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
+				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value, highbayGetWorkspaceWaitingAgreementDetailsFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -3240,6 +3242,7 @@ func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
 	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
+	fmt.Fprint(os.Stderr, " -waiting-agreement-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3248,10 +3251,11 @@ func highbayGetWorkspaceUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
+	fmt.Fprintln(os.Stderr, `    -waiting-agreement-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false --waiting-agreement-details false")
 }
 
 func highbayListChangesUsage() {

@@ -2133,6 +2133,11 @@ export interface VerifiedBuildTarget {
   target: BuildTarget;
 }
 
+export interface WaitingAgreementDetails {
+  approval_blockers: BuildAgreement[];
+  order_blocker?: BuildAgreement;
+}
+
 export interface WorkingCopyFile {
   index_status: " " | "M" | "T" | "A" | "D" | "U" | "?";
   key: string;
@@ -2258,6 +2263,7 @@ export interface WorkspaceOverview {
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
+  waiting_agreement_details?: WaitingAgreementDetails;
   waiting_agreements: BuildAgreement[];
 }
 
@@ -2307,6 +2313,7 @@ export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
 export interface GetWorkspaceRequest {
   "baseline_details"?: boolean;
+  "waiting_agreement_details"?: boolean;
 }
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
@@ -2770,6 +2777,9 @@ function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
   const query = new URLSearchParams();
   if (request.baseline_details !== undefined) {
     query.set("baseline_details", String(request.baseline_details));
+  }
+  if (request.waiting_agreement_details !== undefined) {
+    query.set("waiting_agreement_details", String(request.waiting_agreement_details));
   }
   const search = query.toString();
   return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
@@ -16187,6 +16197,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WaitingAgreementDetails": {
+    "type": "object",
+    "required": [
+      "approval_blockers"
+    ],
+    "properties": {
+      "approval_blockers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "order_blocker": {
+        "$ref": "#/$defs/BuildAgreement"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkingCopyFile": {
     "type": "object",
     "required": [
@@ -17235,6 +17263,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/WorkspaceAttention"
         }
+      },
+      "waiting_agreement_details": {
+        "$ref": "#/$defs/WaitingAgreementDetails"
       },
       "waiting_agreements": {
         "type": "array",

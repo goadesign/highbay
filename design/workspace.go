@@ -139,6 +139,14 @@ var CurrentDesignSource = Type("CurrentDesignSource", func() {
 	Required("commit", "layout_version", "verified")
 })
 
+// WaitingAgreementDetails identifies which exact outside agreements affect a build.
+var WaitingAgreementDetails = Type("WaitingAgreementDetails", func() {
+	Description("The saved agreements outside the build that determine whether the owner can add requests or approve the current build.")
+	Attribute("order_blocker", BuildAgreement, "The first agreement whose saved design must be reconciled with the earlier agreements or merged design before it and later requests can enter a build. Omitted when no agreement stops the ready list.")
+	Attribute("approval_blockers", ArrayOf(BuildAgreement), "Exact waiting agreements that address confirmed defects in the current build, in build order. Proposed fixes not yet agreed are absent. Empty when no waiting agreement blocks approval.")
+	Required("approval_blockers")
+})
+
 // WorkspaceOverview is the project state the browser reads together.
 var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
@@ -150,6 +158,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
+	Attribute("waiting_agreement_details", WaitingAgreementDetails, "The exact waiting agreements that affect build order or approval, returned only when requested.")
 	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Agreements set aside by the owner, including the revisions to name to restore them.")
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")

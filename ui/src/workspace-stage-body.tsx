@@ -43,10 +43,7 @@ import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices,
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
-import type {
-  BuildAgreement, ChangeRevision,
-  Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
-} from "./types";
+import type { BuildAgreement, ChangeRevision, Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -83,6 +80,7 @@ export interface WorkspaceStageBodyProps {
   included: readonly BuildAgreementRow[];
   waitingAgreements: readonly BuildAgreementRow[];
   preparingAgreements: readonly BuildAgreementRow[];
+  buildWaitingAgreements: readonly BuildAgreementRow[];
   setAsideAgreements: readonly BuildAgreementRow[];
   buildWork: ReturnType<typeof buildStageWork>;
   guideWork?: GuideStageWork;
@@ -162,7 +160,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const {
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
-    included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
+    included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
@@ -305,7 +303,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         missingAgreementTitle={missingAgreementTitle}
         agreementRow={agreementRow}
         included={included}
-        waitingAgreements={waitingAgreements}
+        waitingAgreements={buildWaitingAgreements}
         work={buildWork}
         buildDesign={buildDesign}
         testFindings={testFindings}
@@ -472,6 +470,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
           if (index < 0) return;
           onSelectVerdictSetAside({
+            kind: "included",
             title: agreement.summary,
             endsBuild: index === 0,
             hasDependentChanges: index < target.agreements.length - 1,

@@ -222,6 +222,14 @@
   font-size: 14px;
 }
 
+.build-waiting-request-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  inline-size: 100%;
+}
+
 .build-membership {
   display: grid;
   gap: var(--s3);
@@ -256,7 +264,7 @@
   display: block;
   color: var(--muted);
 }
-.build-membership button.workspace-link {
+:is(.build-membership, .build-waiting-request-title) button.workspace-link {
   min-inline-size: 32px;
   min-block-size: 32px;
   justify-content: center;
@@ -301,7 +309,7 @@
   .brief-field textarea {
     resize: none;
   }
-  .build-membership button.workspace-link {
+  :is(.build-membership, .build-waiting-request-title) button.workspace-link {
     min-inline-size: 44px;
     min-block-size: 44px;
   }

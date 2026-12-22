@@ -31,17 +31,18 @@ export interface BuildAgreementRow {
   title: string;
   address: WorkspaceAddress;
   detail?: string;
-  setAside?: () => void;
+  setAside?: SetAsideSelection;
   restore?: () => void;
 }
 
 // The confirmation retains the exact action and consequence shown when the menu opened.
-export interface SetAsideSelection {
+export type SetAsideSelection = {
   title: string;
-  endsBuild: boolean;
-  hasDependentChanges: boolean;
   confirm: () => void;
-}
+} & (
+  { kind: "included"; endsBuild: boolean; hasDependentChanges: boolean } |
+  { kind: "waiting"; id: string; holdsApproval: boolean }
+);
 
 // A service row displays its latest observed progress, pinned slice owner, and any active blocker.
 export type BuildServiceRow = BuildServiceDetailRow;
@@ -247,11 +248,13 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
     {groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : (
       <section key={title} className="project-band" aria-label={title}>
         <h2>{title}</h2>
-        <ProjectAgreementList label={title} agreements={agreements} onNavigate={onNavigate} />
+        <ProjectAgreementList label={title} agreements={agreements} onNavigate={onNavigate}
+          onSetAside={busy ? undefined : setChangeToSetAside} />
         {start === undefined ? null : <Button variant="primary" onClick={start} disabled={busy}>Start build</Button>}
       </section>
     ))}
-    <SetAsideDialog selection={changeToSetAside} busy={busy} onClose={() => setChangeToSetAside(undefined)} />
+    <SetAsideDialog selection={changeToSetAside} waiting={[...waiting, ...preparing]}
+      busy={busy} onClose={() => setChangeToSetAside(undefined)} />
   </>;
 }
 
@@ -642,7 +645,10 @@ export function BuildView({
                   {waiting.map((item) => <li className="build-proposal-card" key={item.id} tabIndex={-1}
                     data-proposal-arrival={`agreed:${item.id}`}>
                     <h3>Agreed for the next build</h3>
-                    <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
+                    <div className="build-waiting-request-title">
+                      <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
+                      <BuildChangeMenu item={item} disabled={busy} onSelect={setChangeToSetAside} />
+                    </div>
                     {item.detail === undefined ? null : <small>{item.detail}</small>}
                     {waiting.length === 1 ? addWaiting : null}
                   </li>)}
@@ -653,14 +659,14 @@ export function BuildView({
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
             <BuildScopeCard
-              requests={included.slice(0, 3).map((item, index) => ({
+              requests={included.slice(0, 3).map((item) => ({
                 ...item,
                 action: busy || included.length === 1 ? null :
-                  <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />,
+                  <BuildChangeMenu item={item} onSelect={setChangeToSetAside} />,
               }))}
               onNavigate={onNavigate}
               headerAction={included.length === 1 && !busy ? (
-                <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
+                <BuildChangeMenu item={included[0]} onSelect={setChangeToSetAside} />
               ) : null}
             >
               {included.length <= 3 ? null : (
@@ -801,7 +807,8 @@ export function BuildView({
         <p>Discards this build’s unmerged working copies and starts Builders, tests, and verification over from <code className="build-rebuild-source">{buildToRebuild.source}</code>. Your agreed proposal is kept.</p>
       </>}
     </ModalDialog>
-    <SetAsideDialog selection={changeToSetAside} busy={busy} onClose={() => setChangeToSetAside(undefined)} />
+    <SetAsideDialog selection={changeToSetAside} waiting={waiting}
+      busy={busy} onClose={() => setChangeToSetAside(undefined)} />
   </>;
 }
 
@@ -813,26 +820,26 @@ function ProjectAgreementList({ label, agreements, onNavigate, onSetAside }: {
   onSetAside?: (selection: SetAsideSelection) => void;
 }) {
   return agreements.length === 0 ? null : <ul className="workspace-rows" aria-label={label}>
-    {agreements.map((item, index) => <li key={item.id} className="project-build-agreement">
+    {agreements.map((item) => <li key={item.id} className="project-build-agreement">
       <WorkspaceLink address={item.address} onNavigate={onNavigate}>
         <strong>{item.title}</strong>
         {item.detail === undefined ? null : <span>{item.detail}</span>}
       </WorkspaceLink>
-      {onSetAside === undefined ? null : <BuildChangeMenu item={item} index={index} count={agreements.length} onSelect={onSetAside} />}
+      {onSetAside === undefined ? null : <BuildChangeMenu item={item} onSelect={onSetAside} />}
     </li>)}
   </ul>;
 }
 
 // BuildChangeMenu opens a confirmation for the agreement and build shown on the row.
-function BuildChangeMenu({ item, index, count, onSelect }: {
+function BuildChangeMenu({ item, disabled, onSelect }: {
   item: BuildAgreementRow;
-  index: number;
-  count: number;
+  disabled?: boolean;
   onSelect: (selection: SetAsideSelection) => void;
 }) {
-  const confirm = item.setAside;
-  return confirm === undefined ? null : <BuildActionMenu label={`Actions for ${item.title}`} action="Set aside"
-    onSelect={() => onSelect({ title: item.title, endsBuild: index === 0, hasDependentChanges: index < count - 1, confirm })} />;
+  const selection = item.setAside;
+  if (selection === undefined) return null;
+  const label = selection.kind === "waiting" ? `Actions for waiting request ${item.title}` : `Actions for ${item.title}`;
+  return <BuildActionMenu label={label} action="Set aside" disabled={disabled} onSelect={() => onSelect(selection)} />;
 }
 
 // BuildActionMenu waits for focus to return to the trigger before opening the confirmation.
@@ -851,24 +858,31 @@ function BuildActionMenu({ label, action, disabled, onSelect }: {
 }
 
 // SetAsideDialog explains whether the build continues and invokes the exact action shown.
-export function SetAsideDialog({ selection, busy, onClose }: {
+export function SetAsideDialog({ selection, waiting, busy, onClose }: {
   selection: SetAsideSelection | undefined;
+  waiting?: readonly BuildAgreementRow[];
   busy: boolean;
   onClose: () => void;
 }) {
+  const stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside }) =>
+    id === selection.id && setAside?.kind === "waiting" && setAside.holdsApproval === selection.holdsApproval);
+  const keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build";
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
     title={selection === undefined ? "Set this request aside?" : `Set aside “${selection.title}”?`}
     onClose={onClose}
     footer={<div className="build-confirm-actions">
-      <Button variant="primary" onClick={onClose}>{selection?.endsBuild ? "Cancel" : "Keep in build"}</Button>
-      <Button variant="secondary" disabled={busy} onClick={() => {
+      <Button variant="primary" onClick={onClose}>{keep}</Button>
+      {stale ? null : <Button variant="secondary" disabled={busy} onClick={() => {
         onClose();
         selection?.confirm();
-      }}>Set aside</Button>
+      }}>Set aside</Button>}
     </div>}>
     {selection === undefined ? null : <>
-      <strong>{selection.title}</strong>
-      {selection.endsBuild ? <p>
+      {selection.kind === "included" ? <strong>{selection.title}</strong> : null}
+      {stale ? <p>This request changed. Close this dialog and review the request again.</p> : selection.kind === "waiting" ? <>
+        <p>You can resume this request from Set aside in Work.</p>
+        {selection.holdsApproval ? <p>This fix will no longer block approval of the verified build.</p> : null}
+      </> : selection.endsBuild ? <p>
         This build will end. Its working copies and commits will be kept.
         {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}
       </p>

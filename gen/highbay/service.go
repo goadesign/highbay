@@ -3764,6 +3764,9 @@ type GetWorkspacePayload struct {
 	// Request typed details about the baseline operation Highbay selects. Omit to
 	// receive the original baseline response shape.
 	BaselineDetails *bool
+	// Request the exact waiting agreements that affect build order or approval.
+	// Omit to keep the response shape understood by earlier workspace pages.
+	WaitingAgreementDetails *bool
 }
 
 // A physical position in an authored Go file from the same design.
@@ -8692,6 +8695,19 @@ type WaitForChangesPayload struct {
 	Since string
 }
 
+// The saved agreements outside the build that determine whether the owner can
+// add requests or approve the current build.
+type WaitingAgreementDetails struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *BuildAgreement
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*BuildAgreement
+}
+
 // WithdrawQuestionPayload is the payload type of the highbay service
 // withdraw_question method.
 type WithdrawQuestionPayload struct {
@@ -9001,6 +9017,9 @@ type WorkspaceOverview struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreement
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetails
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreement
@@ -31621,6 +31640,41 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	return err
 }
 
+// jsonWaitingAgreementDetailsTransport stores JSON fields until they have been validated.
+type jsonWaitingAgreementDetailsTransport struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *jsonBuildAgreementTransport `json:"order_blocker,omitempty"`
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*jsonBuildAgreementTransport `json:"approval_blockers"`
+}
+
+// validatejsonWaitingAgreementDetailsTransport checks decoded JSON before it becomes a service value.
+func validatejsonWaitingAgreementDetailsTransport(value *jsonWaitingAgreementDetailsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ApprovalBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_blockers", "body"))
+	}
+	if value.OrderBlocker != nil {
+		if err2 := validatejsonBuildAgreementTransport(value.OrderBlocker); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.ApprovalBlockers {
+		if e != nil {
+			if err2 := validatejsonBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonWithdrawQuestionPayloadTransport stores JSON fields until they have been validated.
 type jsonWithdrawQuestionPayloadTransport struct {
 	// Saved person question to withdraw.
@@ -32749,6 +32803,9 @@ type jsonWorkspaceOverviewTransport struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*jsonBuildAgreementTransport `json:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *jsonWaitingAgreementDetailsTransport `json:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*jsonBuildAgreementTransport `json:"set_aside_agreements"`
@@ -32885,6 +32942,11 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 			if err2 := validatejsonBuildAgreementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.WaitingAgreementDetails != nil {
+		if err2 := validatejsonWaitingAgreementDetailsTransport(value.WaitingAgreementDetails); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.SetAsideAgreements {
@@ -42814,6 +42876,26 @@ func validateVerifyChangePayloadOriginal(value *VerifyChangePayload) (err error)
 	return err
 }
 
+// validateWaitingAgreementDetailsOriginal checks the original typed value before JSON conversion.
+func validateWaitingAgreementDetailsOriginal(value *WaitingAgreementDetails) (err error) {
+	if value.ApprovalBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_blockers", "value"))
+	}
+	if value.OrderBlocker != nil {
+		if err2 := validateBuildAgreementOriginal(value.OrderBlocker); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.ApprovalBlockers {
+		if e != nil {
+			if err2 := validateBuildAgreementOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // validateWithdrawQuestionPayloadOriginal checks the original typed value before JSON conversion.
 func validateWithdrawQuestionPayloadOriginal(value *WithdrawQuestionPayload) (err error) {
 	if utf8.RuneCountInString(value.QuestionID) < 1 {
@@ -43363,6 +43445,11 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 			if err2 := validateBuildAgreementOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.WaitingAgreementDetails != nil {
+		if err2 := validateWaitingAgreementDetailsOriginal(value.WaitingAgreementDetails); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.SetAsideAgreements {
@@ -111609,6 +111696,116 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 	return out, nil
 }
 
+// EncodeWaitingAgreementDetails turns a service value into JSON using the field names in the Goa design.
+func EncodeWaitingAgreementDetails(in *WaitingAgreementDetails) ([]byte, error) {
+	if err := checkWaitingAgreementDetailsValue(in); err != nil {
+		return nil, fmt.Errorf("encode WaitingAgreementDetails JSON: %w", err)
+	}
+	if err := validateWaitingAgreementDetailsOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+	var body *jsonWaitingAgreementDetailsTransport
+	{
+		body = &jsonWaitingAgreementDetailsTransport{}
+		if in.OrderBlocker != nil {
+			body.OrderBlocker = encodeBuildAgreementToBuildAgreementTransport2(in.OrderBlocker)
+		}
+		body.ApprovalBlockers = make([]*jsonBuildAgreementTransport, len(in.ApprovalBlockers))
+		for i, val := range in.ApprovalBlockers {
+			if val == nil {
+				body.ApprovalBlockers[i] = nil
+				continue
+			}
+			body.ApprovalBlockers[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+		}
+	}
+	if err := validatejsonWaitingAgreementDetailsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WaitingAgreementDetails JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WaitingAgreementDetails JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWaitingAgreementDetailsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWaitingAgreementDetailsValue(in *WaitingAgreementDetails) error {
+	if err := checkWaitingAgreementDetailsValue(in); err != nil {
+		return fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+	if err := validateWaitingAgreementDetailsOriginal(in); err != nil {
+		return fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WaitingAgreementDetails")
+	}
+
+	var body *jsonWaitingAgreementDetailsTransport
+	{
+		body = &jsonWaitingAgreementDetailsTransport{}
+		if in.OrderBlocker != nil {
+			body.OrderBlocker = encodeBuildAgreementToBuildAgreementTransport2(in.OrderBlocker)
+		}
+		body.ApprovalBlockers = make([]*jsonBuildAgreementTransport, len(in.ApprovalBlockers))
+		for i, val := range in.ApprovalBlockers {
+			if val == nil {
+				body.ApprovalBlockers[i] = nil
+				continue
+			}
+			body.ApprovalBlockers[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+		}
+	}
+	if err := validatejsonWaitingAgreementDetailsTransport(body); err != nil {
+		return fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWaitingAgreementDetails checks JSON field names from the Goa design and returns a service value.
+func DecodeWaitingAgreementDetails(data []byte) (out *WaitingAgreementDetails, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON: %w", err)
+	}
+	if err := validateWaitingAgreementDetailsJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON: %w", err)
+	}
+	var body *jsonWaitingAgreementDetailsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WaitingAgreementDetails JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON after first value: %w", err)
+	}
+	if err := validatejsonWaitingAgreementDetailsTransport(body); err != nil {
+		return out, fmt.Errorf("validate WaitingAgreementDetails JSON: %w", err)
+	}
+	{
+		out = &WaitingAgreementDetails{}
+		if body.OrderBlocker != nil {
+			out.OrderBlocker = decodeBuildAgreementTransportToBuildAgreement(body.OrderBlocker)
+		}
+		out.ApprovalBlockers = make([]*BuildAgreement, len(body.ApprovalBlockers))
+		for i, val := range body.ApprovalBlockers {
+			if val == nil {
+				out.ApprovalBlockers[i] = nil
+				continue
+			}
+			out.ApprovalBlockers[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeWithdrawQuestionPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeWithdrawQuestionPayload(in *WithdrawQuestionPayload) ([]byte, error) {
 	if err := checkWithdrawQuestionPayloadValue(in); err != nil {
@@ -114744,6 +114941,9 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			}
 			body.PreparingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
 		}
+		if in.WaitingAgreementDetails != nil {
+			body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
+		}
 		body.SetAsideAgreements = make([]*jsonBuildAgreementTransport, len(in.SetAsideAgreements))
 		for i, val := range in.SetAsideAgreements {
 			if val == nil {
@@ -114890,6 +115090,9 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 				continue
 			}
 			body.PreparingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+		}
+		if in.WaitingAgreementDetails != nil {
+			body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
 		}
 		body.SetAsideAgreements = make([]*jsonBuildAgreementTransport, len(in.SetAsideAgreements))
 		for i, val := range in.SetAsideAgreements {
@@ -115041,6 +115244,9 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 				continue
 			}
 			out.PreparingAgreements[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+		}
+		if body.WaitingAgreementDetails != nil {
+			out.WaitingAgreementDetails = decodeWaitingAgreementDetailsTransportToWaitingAgreementDetails(body.WaitingAgreementDetails)
 		}
 		out.SetAsideAgreements = make([]*BuildAgreement, len(body.SetAsideAgreements))
 		for i, val := range body.SetAsideAgreements {
@@ -122004,6 +122210,23 @@ func decodeVerifiedBuildTargetTransportToVerifiedBuildTarget(v *jsonVerifiedBuil
 	return res
 }
 
+func decodeWaitingAgreementDetailsTransportToWaitingAgreementDetails(v *jsonWaitingAgreementDetailsTransport) *WaitingAgreementDetails {
+	res := &WaitingAgreementDetails{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = decodeBuildAgreementTransportToBuildAgreement(v.OrderBlocker)
+	}
+	res.ApprovalBlockers = make([]*BuildAgreement, len(v.ApprovalBlockers))
+	for i, val := range v.ApprovalBlockers {
+		if val == nil {
+			res.ApprovalBlockers[i] = nil
+			continue
+		}
+		res.ApprovalBlockers[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+	}
+
+	return res
+}
+
 func decodeWorkingCopyBranchTransportToWorkingCopyBranch(v *jsonWorkingCopyBranchTransport) *WorkingCopyBranch {
 	res := &WorkingCopyBranch{
 		Name: *v.Name,
@@ -123153,6 +123376,15 @@ func encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(v *BriefWorkspace
 }
 
 func encodeBuildAgreementToBuildAgreementTransport(v *BuildAgreement) *jsonBuildAgreementTransport {
+	res := &jsonBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToBuildAgreementTransport2(v *BuildAgreement) *jsonBuildAgreementTransport {
 	res := &jsonBuildAgreementTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -131665,6 +131897,23 @@ func encodeVerifiedBuildTargetToVerifiedBuildTargetTransport(v *VerifiedBuildTar
 		ReportDigest:    &v.ReportDigest,
 	}
 	res.Target = encodeBuildTargetToBuildTargetTransport4(v.Target)
+
+	return res
+}
+
+func encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(v *WaitingAgreementDetails) *jsonWaitingAgreementDetailsTransport {
+	res := &jsonWaitingAgreementDetailsTransport{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = encodeBuildAgreementToBuildAgreementTransport2(v.OrderBlocker)
+	}
+	res.ApprovalBlockers = make([]*jsonBuildAgreementTransport, len(v.ApprovalBlockers))
+	for i, val := range v.ApprovalBlockers {
+		if val == nil {
+			res.ApprovalBlockers[i] = nil
+			continue
+		}
+		res.ApprovalBlockers[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+	}
 
 	return res
 }
@@ -169428,6 +169677,77 @@ func validateVerifyChangePayloadJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateWaitingAgreementDetailsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWaitingAgreementDetailsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "approval_blockers":
+			if err := validateWaitingAgreementDetailsJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact waiting agreements that address confirmed defects in the current build, in build order. Proposed fixes not yet agreed are absent. Empty when no waiting agreement blocks approval.",
+			); err != nil {
+				return err
+			}
+		case "order_blocker":
+			if err := validateBuildAgreementJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The first agreement whose saved design must be reconciled with the earlier agreements or merged design before it and later requests can enter a build. Omitted when no agreement stops the ready list.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"approval_blockers",
+				"order_blocker",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWaitingAgreementDetailsJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWaitingAgreementDetailsJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBuildAgreementJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateWithdrawQuestionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWithdrawQuestionPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -171096,6 +171416,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "waiting_agreement_details":
+			if err := validateWaitingAgreementDetailsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact waiting agreements that affect build order or approval, returned only when requested.",
+			); err != nil {
+				return err
+			}
 		case "waiting_agreements":
 			if err := validateWorkspaceOverviewJSONValue5(
 				generatedJSONChildPath(path, key, false),
@@ -171127,6 +171454,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"unreadable",
 				"version",
 				"waiting",
+				"waiting_agreement_details",
 				"waiting_agreements",
 			})
 		}
@@ -192589,6 +192917,43 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, a
 	return "", nil
 }
 
+// checkWaitingAgreementDetailsValue checks text and cycles before conversion.
+func checkWaitingAgreementDetailsValue(in *WaitingAgreementDetails) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWaitingAgreementDetailsWaitingAgreementDetailsValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWaitingAgreementDetailsWaitingAgreementDetailsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWaitingAgreementDetailsWaitingAgreementDetailsValue(in *WaitingAgreementDetails, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkBuildAgreementBuildAgreementValue(in.OrderBlocker, active); err != nil {
+			return generatedJSONChildPath("", "order_blocker", false) + suffix, err
+		}
+		for index1, item1 := range in.ApprovalBlockers {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBuildAgreementBuildAgreementValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "approval_blockers", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkWithdrawQuestionPayloadValue checks text and cycles before conversion.
 func checkWithdrawQuestionPayloadValue(in *WithdrawQuestionPayload) error {
 	if in == nil {
@@ -193660,6 +194025,9 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 			if suffix, err := checkBuildAgreementBuildAgreementValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "preparing_agreements", false), strconv.Itoa(index1), true) + suffix, err
 			}
+		}
+		if suffix, err := checkWaitingAgreementDetailsWaitingAgreementDetailsValue(in.WaitingAgreementDetails, active); err != nil {
+			return generatedJSONChildPath("", "waiting_agreement_details", false) + suffix, err
 		}
 		for index1, item1 := range in.SetAsideAgreements {
 			_ = index1

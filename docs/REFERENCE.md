@@ -2177,6 +2177,16 @@ response shape so a page open across an update can keep reading the project.
 Highbay can remove this compatibility choice once it requires those earlier
 pages to reload before they can read an updated workspace.
 
+Pass `waiting_agreement_details=true` to receive details for Work and Build.
+`order_blocker` names the exact saved revision that must be reconciled with
+earlier agreements or the merged design before later requests can enter a
+build. Highbay omits it when no agreement stops the ready list.
+`approval_blockers` lists the exact waiting agreements that fix confirmed
+defects in the current build. Each entry names the saved change and revision.
+Validate also shows the first required fix when it is still a proposal.
+Requests without the parameter keep the earlier response shape until Highbay
+requires older workspace pages to reload after an update.
+
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
 project. It shows its ordinary reconnect state for a lost connection.

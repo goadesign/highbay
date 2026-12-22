@@ -1877,7 +1877,7 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 
 // BuildGetWorkspacePayload builds the payload for the highbay get_workspace
 // endpoint from CLI flags.
-func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string) (*highbay.GetWorkspacePayload, error) {
+func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string, highbayGetWorkspaceWaitingAgreementDetails *string) (*highbay.GetWorkspacePayload, error) {
 	var err error
 	var baselineDetails *bool
 	{
@@ -1890,8 +1890,20 @@ func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string) (*high
 			}
 		}
 	}
+	var waitingAgreementDetails *bool
+	{
+		if highbayGetWorkspaceWaitingAgreementDetails != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayGetWorkspaceWaitingAgreementDetails)
+			waitingAgreementDetails = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for waitingAgreementDetails, must be BOOL")
+			}
+		}
+	}
 	v := &highbay.GetWorkspacePayload{}
 	v.BaselineDetails = baselineDetails
+	v.WaitingAgreementDetails = waitingAgreementDetails
 
 	return v, nil
 }

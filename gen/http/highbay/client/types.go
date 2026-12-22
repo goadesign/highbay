@@ -2232,6 +2232,9 @@ type GetWorkspaceResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements,omitempty" json:"preparing_agreements,omitempty" xml:"preparing_agreements,omitempty"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements,omitempty" json:"set_aside_agreements,omitempty" xml:"set_aside_agreements,omitempty"`
@@ -2990,6 +2993,9 @@ type DeferProposalResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements,omitempty" json:"preparing_agreements,omitempty" xml:"preparing_agreements,omitempty"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements,omitempty" json:"set_aside_agreements,omitempty" xml:"set_aside_agreements,omitempty"`
@@ -3291,6 +3297,9 @@ type SetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements,omitempty" json:"preparing_agreements,omitempty" xml:"preparing_agreements,omitempty"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements,omitempty" json:"set_aside_agreements,omitempty" xml:"set_aside_agreements,omitempty"`
@@ -3357,6 +3366,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements,omitempty" json:"preparing_agreements,omitempty" xml:"preparing_agreements,omitempty"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements,omitempty" json:"set_aside_agreements,omitempty" xml:"set_aside_agreements,omitempty"`
@@ -15795,6 +15807,19 @@ type BuildAgreementResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Identifier of the exact saved revision.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+}
+
+// WaitingAgreementDetailsResponseBody is used to define fields on response
+// body types.
+type WaitingAgreementDetailsResponseBody struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *BuildAgreementResponseBody `form:"order_blocker,omitempty" json:"order_blocker,omitempty" xml:"order_blocker,omitempty"`
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*BuildAgreementResponseBody `form:"approval_blockers,omitempty" json:"approval_blockers,omitempty" xml:"approval_blockers,omitempty"`
 }
 
 // BuildTargetResponseBody is used to define fields on response body types.
@@ -42917,6 +42942,9 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 		}
 		v.PreparingAgreements[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
 	}
+	if body.WaitingAgreementDetails != nil {
+		v.WaitingAgreementDetails = unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails(body.WaitingAgreementDetails)
+	}
 	v.SetAsideAgreements = make([]*highbay.BuildAgreement, len(body.SetAsideAgreements))
 	for i, val := range body.SetAsideAgreements {
 		if val == nil {
@@ -46104,6 +46132,9 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 		}
 		v.PreparingAgreements[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
 	}
+	if body.WaitingAgreementDetails != nil {
+		v.WaitingAgreementDetails = unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails(body.WaitingAgreementDetails)
+	}
 	v.SetAsideAgreements = make([]*highbay.BuildAgreement, len(body.SetAsideAgreements))
 	for i, val := range body.SetAsideAgreements {
 		if val == nil {
@@ -47305,6 +47336,9 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 		}
 		v.PreparingAgreements[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
 	}
+	if body.WaitingAgreementDetails != nil {
+		v.WaitingAgreementDetails = unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails(body.WaitingAgreementDetails)
+	}
 	v.SetAsideAgreements = make([]*highbay.BuildAgreement, len(body.SetAsideAgreements))
 	for i, val := range body.SetAsideAgreements {
 		if val == nil {
@@ -47504,6 +47538,9 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 			continue
 		}
 		v.PreparingAgreements[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
+	}
+	if body.WaitingAgreementDetails != nil {
+		v.WaitingAgreementDetails = unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails(body.WaitingAgreementDetails)
 	}
 	v.SetAsideAgreements = make([]*highbay.BuildAgreement, len(body.SetAsideAgreements))
 	for i, val := range body.SetAsideAgreements {
@@ -53924,6 +53961,11 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 			}
 		}
 	}
+	if body.WaitingAgreementDetails != nil {
+		if err2 := validateWaitingAgreementDetailsResponseBody(body.WaitingAgreementDetails, "body.waiting_agreement_details"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.SetAsideAgreements {
 		if e != nil {
 			if err2 := validateBuildAgreementResponseBody(e, "body.set_aside_agreements[*]"); err2 != nil {
@@ -55785,6 +55827,11 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 			}
 		}
 	}
+	if body.WaitingAgreementDetails != nil {
+		if err2 := validateWaitingAgreementDetailsResponseBody(body.WaitingAgreementDetails, "body.waiting_agreement_details"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.SetAsideAgreements {
 		if e != nil {
 			if err2 := validateBuildAgreementResponseBody(e, "body.set_aside_agreements[*]"); err2 != nil {
@@ -56504,6 +56551,11 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 			}
 		}
 	}
+	if body.WaitingAgreementDetails != nil {
+		if err2 := validateWaitingAgreementDetailsResponseBody(body.WaitingAgreementDetails, "body.waiting_agreement_details"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.SetAsideAgreements {
 		if e != nil {
 			if err2 := validateBuildAgreementResponseBody(e, "body.set_aside_agreements[*]"); err2 != nil {
@@ -56663,6 +56715,11 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 			if err2 := validateBuildAgreementResponseBody(e, "body.preparing_agreements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.WaitingAgreementDetails != nil {
+		if err2 := validateWaitingAgreementDetailsResponseBody(body.WaitingAgreementDetails, "body.waiting_agreement_details"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range body.SetAsideAgreements {
@@ -79865,6 +79922,48 @@ func validateBuildAgreementResponseBody(body *BuildAgreementResponseBody, path s
 	}
 	if body.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateWaitingAgreementDetailsResponseBody runs the validations defined on
+// WaitingAgreementDetails
+func ValidateWaitingAgreementDetailsResponseBody(body *WaitingAgreementDetailsResponseBody) (err error) {
+	if body.ApprovalBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_blockers", "body"))
+	}
+	if body.OrderBlocker != nil {
+		if err2 := validateBuildAgreementResponseBody(body.OrderBlocker, "body.order_blocker"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.ApprovalBlockers {
+		if e != nil {
+			if err2 := validateBuildAgreementResponseBody(e, "body.approval_blockers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateWaitingAgreementDetailsResponseBody checks WaitingAgreementDetails
+// and reports errors using the path supplied by its caller
+func validateWaitingAgreementDetailsResponseBody(body *WaitingAgreementDetailsResponseBody, path string) (err error) {
+	if body.ApprovalBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_blockers", path))
+	}
+	if body.OrderBlocker != nil {
+		if err2 := validateBuildAgreementResponseBody(body.OrderBlocker, path+".order_blocker"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.ApprovalBlockers {
+		if e != nil {
+			if err2 := validateBuildAgreementResponseBody(e, path+".approval_blockers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }

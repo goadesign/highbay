@@ -29,14 +29,14 @@ import { createAdoptionController, workspaceAfterDiscard } from "./workspace-ado
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice } from "./workspace-build-admission";
+import { buildWorkspaceAgreementLists, hasMissingAgreementTitle } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
 import { announceProposalUpdate, WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import { createReviewOpenState } from "./workspace-review";
 import {
-  addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
-  completedProposalArrival,
-  hasMissingAgreementTitle, hasUnsentProposalDraft,
+  addressForBuildTarget, browserLink, browserPause, buildVerdictAddress,
+  completedProposalArrival, hasUnsentProposalDraft,
   clearProposalAnswer, proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange, saveProposalAnswer,
   selectedDesignRevisionFor,
   sessionKey, showsOpenBuild, stageScrollKey,
@@ -258,7 +258,10 @@ function openWorkspace(
   }
 
   async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
-    const overview = await request("get_workspace", { baseline_details: true }, controller.signal);
+    const overview = await request("get_workspace", {
+      baseline_details: true,
+      waiting_agreement_details: true,
+    }, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
       if (overview.kind !== "session") {
@@ -687,15 +690,12 @@ function openWorkspace(
       baselineRepairUnderway(workspace.test_repair, workspace.adoption) !== undefined);
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
-      agreementRow, included, waitingAgreements, preparingAgreements, setAsideAgreements,
+      agreementRow, included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements,
     } = buildWorkspaceAgreementLists(
       workspace,
       agreementTitles,
       missingAgreementTitle,
-      (targetID, agreement) => void updateBuild({
-        operation: "set_aside_change",
-        payload: { agreement, from: { kind: "current_target", target_id: targetID } },
-      }),
+      (payload) => void updateBuild({ operation: "set_aside_change", payload }),
       (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
     );
     const buildBusy = disabled || pendingBuild !== undefined || proposalPending;
@@ -849,6 +849,7 @@ function openWorkspace(
           included={included}
           waitingAgreements={waitingAgreements}
           preparingAgreements={preparingAgreements}
+          buildWaitingAgreements={buildWaitingAgreements}
           setAsideAgreements={setAsideAgreements}
           buildWork={buildWork} guideWork={guideWork}
           buildDesign={buildDesign}

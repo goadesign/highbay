@@ -597,6 +597,14 @@ then merges the verified build into the project branch. A waiting enhancement
 can follow this result. If a confirmed defect has a waiting fix, resolve or
 explicitly set aside the fix before approving.
 
+If the fix is waiting behind another request, **Build** and **Work** name that
+request. To include the fix, review the earlier request or choose **Set
+aside** from its actions. Add the fix when it becomes ready, then verify the
+new build. To consider approving the verified build without the fix, choose
+**Set aside** from the fix's own actions. Any other required fixes still need
+a decision. To bring a request back, choose **Resume** under **Set aside** in
+**Work**.
+
 When the merge finishes, Highbay returns to **Work** on the project page with a
 merge confirmation banner naming the branch, summary, and short commit, and
 linking directly to **Read merged design doc** to inspect the recorded

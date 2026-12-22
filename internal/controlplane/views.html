@@ -9202,6 +9202,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin: 0;
     font-size: 14px;
   }
+  .build-waiting-request-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s2);
+    inline-size: 100%;
+  }
   .build-membership {
     display: grid;
     gap: var(--s3);
@@ -9236,7 +9243,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: block;
     color: var(--muted);
   }
-  .build-membership button.workspace-link {
+  :is(.build-membership, .build-waiting-request-title) button.workspace-link {
     min-inline-size: 32px;
     min-block-size: 32px;
     justify-content: center;
@@ -9276,7 +9283,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .brief-field textarea {
       resize: none;
     }
-    .build-membership button.workspace-link {
+    :is(.build-membership, .build-waiting-request-title) button.workspace-link {
       min-inline-size: 44px;
       min-block-size: 44px;
     }
@@ -102608,7 +102615,7 @@ return { path: "/project/update", body: JSON.stringify(request) };
 }
 function encodeGetWorkspace(request) {
 let query = new URLSearchParams();
-request.baseline_details !== void 0 && query.set("baseline_details", String(request.baseline_details));
+request.baseline_details !== void 0 && query.set("baseline_details", String(request.baseline_details)), request.waiting_agreement_details !== void 0 && query.set("waiting_agreement_details", String(request.waiting_agreement_details));
 let search = query.toString();
 return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -115749,6 +115756,24 @@ $ref: "#/$defs/BuildTarget"
 },
 additionalProperties: !1
 },
+WaitingAgreementDetails: {
+type: "object",
+required: [
+"approval_blockers"
+],
+properties: {
+approval_blockers: {
+type: "array",
+items: {
+$ref: "#/$defs/BuildAgreement"
+}
+},
+order_blocker: {
+$ref: "#/$defs/BuildAgreement"
+}
+},
+additionalProperties: !1
+},
 WorkingCopyFile: {
 type: "object",
 required: [
@@ -116797,6 +116822,9 @@ type: "array",
 items: {
 $ref: "#/$defs/WorkspaceAttention"
 }
+},
+waiting_agreement_details: {
+$ref: "#/$defs/WaitingAgreementDetails"
 },
 waiting_agreements: {
 type: "array",
@@ -118422,24 +118450,6 @@ return { kind: "ok", subjectError };
 let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, followAddress = pinEarlierDesign ? { ...current, proposal: { ...opened, saved: !0 } } : changed && !opened.saved ? followProposal(current, published, resolved) : void 0;
 return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
-function agreementRowFor(agreement, titles) {
-let id = changeRevisionKey(agreement), address = {
-kind: "change",
-id: agreement.change_id,
-proposal: { revision: agreement.request_revision, saved: !0, design: { kind: "overview" } }
-};
-return { id, title: titles.get(id) ?? "Request title unavailable", address };
-}
-function hasMissingAgreementTitle(workspace, targetAgreements, titles) {
-return [
-...targetAgreements ?? [],
-...workspace.waiting_agreements,
-...workspace.preparing_agreements,
-...workspace.set_aside_agreements,
-...workspace.ready_agreements,
-...workspace.checkable_merges.flatMap((merge2) => merge2.agreements)
-].some((agreement) => !titles.has(changeRevisionKey(agreement)));
-}
 function stageKeyFor(stage) {
 switch (stage) {
 case "Discover":
@@ -118465,25 +118475,6 @@ return { ok: !1, message: "An earlier proposal changed. Review the current propo
 confirmations.push(confirmationFor(expected.change_id, proposed));
 }
 return { ok: !0, confirmations };
-}
-function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
-let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey));
-return {
-agreementRow,
-included: activeTarget === void 0 ? [] : activeTarget.agreements.map((agreement) => ({
-...agreementRow(agreement),
-setAside: missingAgreementTitle ? void 0 : () => onSetAside(activeTarget.id, agreement)
-})),
-waitingAgreements: workspace.waiting_agreements.map((agreement) => ({
-...agreementRow(agreement),
-detail: workspace.ready_agreements.length < workspace.waiting_agreements.length && readyKeys.has(changeRevisionKey(agreement)) ? "Ready to add" : void 0
-})),
-preparingAgreements: workspace.preparing_agreements.map(agreementRow),
-setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
-...agreementRow(agreement),
-restore: () => onRestore(agreement)
-}))
-};
 }
 function browserPause(ms2, signal) {
 return signal.aborted ? Promise.resolve() : new Promise((resolve) => {
@@ -122748,6 +122739,75 @@ label: build === void 0 ? "Open Work" : "Open Build"
 };
 }
 
+function agreementRowFor(agreement, titles) {
+let id = changeRevisionKey(agreement), address = {
+kind: "change",
+id: agreement.change_id,
+proposal: { revision: agreement.request_revision, saved: !0, design: { kind: "overview" } }
+};
+return { id, title: titles.get(id) ?? "Request title unavailable", address };
+}
+function hasMissingAgreementTitle(workspace, targetAgreements, titles) {
+return [
+...targetAgreements ?? [],
+...workspace.waiting_agreements,
+...workspace.preparing_agreements,
+...workspace.set_aside_agreements,
+...workspace.ready_agreements,
+...workspace.checkable_merges.flatMap((merge2) => merge2.agreements)
+].some((agreement) => !titles.has(changeRevisionKey(agreement)));
+}
+function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
+let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2?.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2?.approval_blockers.map(changeRevisionKey)), waitingRow = (agreement, detail) => {
+let row = agreementRow(agreement);
+return {
+...row,
+detail,
+setAside: missingAgreementTitle || details2 === void 0 ? void 0 : {
+kind: "waiting",
+id: row.id,
+title: row.title,
+holdsApproval: approvalBlockers.has(row.id),
+confirm: () => onSetAside({ agreement, from: { kind: "waiting" } })
+}
+};
+}, waitingAgreements = workspace.waiting_agreements.map((agreement) => {
+let key = changeRevisionKey(agreement);
+return key === blockerKey ? waitingRow(agreement, "Agreed against a different set of earlier requests") : readyKeys.has(key) ? waitingRow(agreement, blocker === void 0 ? void 0 : "Ready to add") : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D"));
+}), preparingAgreements = workspace.preparing_agreements.map((agreement) => {
+let key = changeRevisionKey(agreement);
+return key === blockerKey || approvalBlockers.has(key) ? waitingRow(agreement, "Needs review with the earlier requests") : agreementRow(agreement);
+}), preparingBlocker = preparingAgreements.find((row) => row.id === blockerKey), buildWaitingAgreements = [
+...waitingAgreements.slice(0, readyKeys.size),
+...preparingBlocker === void 0 ? [] : [preparingBlocker],
+...waitingAgreements.slice(readyKeys.size),
+...preparingAgreements.filter((row) => row.id !== blockerKey && approvalBlockers.has(row.id))
+];
+return {
+agreementRow,
+included: activeTarget === void 0 ? [] : activeTarget.agreements.map((agreement, index2) => {
+let row = agreementRow(agreement);
+return {
+...row,
+setAside: missingAgreementTitle ? void 0 : {
+kind: "included",
+title: row.title,
+endsBuild: index2 === 0,
+hasDependentChanges: index2 < activeTarget.agreements.length - 1,
+confirm: () => onSetAside({ agreement, from: { kind: "current_target", target_id: activeTarget.id } })
+}
+};
+}),
+waitingAgreements,
+preparingAgreements,
+buildWaitingAgreements,
+setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
+...agreementRow(agreement),
+restore: () => onRestore(agreement)
+}))
+};
+}
+
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
 }
@@ -123714,10 +123774,26 @@ onSetAside: busy ? void 0 : setChangeToSetAside
 ] }),
 groups.map(({ title, agreements, start }) => agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "project-band", "aria-label": title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h2", { children: title }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(ProjectAgreementList, { label: title, agreements, onNavigate }),
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+ProjectAgreementList,
+{
+label: title,
+agreements,
+onNavigate,
+onSetAside: busy ? void 0 : setChangeToSetAside
+}
+),
 start === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "primary", onClick: start, disabled: busy, children: "Start build" })
 ] }, title)),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SetAsideDialog, { selection: changeToSetAside, busy, onClose: () => setChangeToSetAside(void 0) })
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+SetAsideDialog,
+{
+selection: changeToSetAside,
+waiting: [...waiting, ...preparing],
+busy,
+onClose: () => setChangeToSetAside(void 0)
+}
+)
 ] });
 }
 function BuildRequestsView({ build, included, setAside: setAside2, busy, onNavigate }) {
@@ -124041,7 +124117,10 @@ tabIndex: -1,
 "data-proposal-arrival": "agreed:".concat(item.id),
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h3", { children: "Agreed for the next build" }),
+/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "build-waiting-request-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceLink, { address: item.address, onNavigate, children: item.title }),
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, disabled: busy, onSelect: setChangeToSetAside })
+] }),
 item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("small", { children: item.detail }),
 waiting.length === 1 ? addWaiting : null
 ]
@@ -124054,12 +124133,12 @@ waiting.length > 1 ? addWaiting : null
 included.length === 0 && agreedDesign === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(
 BuildScopeCard,
 {
-requests: included.slice(0, 3).map((item, index2) => ({
+requests: included.slice(0, 3).map((item) => ({
 ...item,
-action: busy || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, index: index2, count: included.length, onSelect: setChangeToSetAside })
+action: busy || included.length === 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, onSelect: setChangeToSetAside })
 })),
 onNavigate,
-headerAction: included.length === 1 && !busy ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item: included[0], index: 0, count: 1, onSelect: setChangeToSetAside }) : null,
+headerAction: included.length === 1 && !busy ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item: included[0], onSelect: setChangeToSetAside }) : null,
 children: [
 included.length <= 3 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "quiet", address: { kind: "build-requests" }, onNavigate, children: [
 "All ",
@@ -124211,28 +124290,31 @@ children: buildToRebuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runt
 ] })
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SetAsideDialog, { selection: changeToSetAside, busy, onClose: () => setChangeToSetAside(void 0) })
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+SetAsideDialog,
+{
+selection: changeToSetAside,
+waiting,
+busy,
+onClose: () => setChangeToSetAside(void 0)
+}
+)
 ] });
 }
 function ProjectAgreementList({ label, agreements, onNavigate, onSetAside }) {
-return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item, index2) => /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("li", { className: "project-build-agreement", children: [
+return agreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("ul", { className: "workspace-rows", "aria-label": label, children: agreements.map((item) => /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("li", { className: "project-build-agreement", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { address: item.address, onNavigate, children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: item.title }),
 item.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("span", { children: item.detail })
 ] }),
-onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, index: index2, count: agreements.length, onSelect: onSetAside })
+onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildChangeMenu, { item, onSelect: onSetAside })
 ] }, item.id)) });
 }
-function BuildChangeMenu({ item, index: index2, count: count3, onSelect }) {
-let confirm2 = item.setAside;
-return confirm2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
-BuildActionMenu,
-{
-label: "Actions for ".concat(item.title),
-action: "Set aside",
-onSelect: () => onSelect({ title: item.title, endsBuild: index2 === 0, hasDependentChanges: index2 < count3 - 1, confirm: confirm2 })
-}
-);
+function BuildChangeMenu({ item, disabled, onSelect }) {
+let selection = item.setAside;
+if (selection === void 0) return null;
+let label = selection.kind === "waiting" ? "Actions for waiting request ".concat(item.title) : "Actions for ".concat(item.title);
+return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildActionMenu, { label, action: "Set aside", disabled, onSelect: () => onSelect(selection) });
 }
 function BuildActionMenu({ label, action, disabled, onSelect }) {
 let pending = (0, import_react38.useRef)(void 0);
@@ -124252,8 +124334,8 @@ pending.current = onSelect;
 }
 );
 }
-function SetAsideDialog({ selection, busy, onClose }) {
-let dialog = /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+function SetAsideDialog({ selection, waiting, busy, onClose }) {
+let stale = selection?.kind === "waiting" && !waiting?.some(({ id, setAside: setAside2 }) => id === selection.id && setAside2?.kind === "waiting" && setAside2.holdsApproval === selection.holdsApproval), keep = stale ? "Close" : selection?.kind === "waiting" ? "Keep waiting" : selection?.endsBuild ? "Cancel" : "Keep in build", dialog = /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 ModalDialog,
 {
 id: "build-set-aside",
@@ -124261,14 +124343,17 @@ open: selection !== void 0,
 title: selection === void 0 ? "Set this request aside?" : "Set aside \u201C".concat(selection.title, "\u201D?"),
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("div", { className: "build-confirm-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "primary", onClick: onClose, children: selection?.endsBuild ? "Cancel" : "Keep in build" }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
+stale ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => {
 onClose(), selection?.confirm();
 }, children: "Set aside" })
 ] }),
 children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: selection.title }),
-selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("p", { children: [
+selection.kind === "included" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: selection.title }) : null,
+stale ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "This request changed. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "You can resume this request from Set aside in Work." }),
+selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "This fix will no longer block approval of the verified build." }) : null
+] }) : selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("p", { children: [
 "This build will end. Its working copies and commits will be kept.",
 selection.hasDependentChanges ? " You\u2019ll review the requests that depend on it before building them again." : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { children: "The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again." })
@@ -135661,6 +135746,7 @@ agreementRow,
 included,
 waitingAgreements,
 preparingAgreements,
+buildWaitingAgreements,
 setAsideAgreements,
 buildWork,
 guideWork,
@@ -135836,7 +135922,7 @@ buildVerdict,
 missingAgreementTitle,
 agreementRow,
 included,
-waitingAgreements,
+waitingAgreements: buildWaitingAgreements,
 work: buildWork,
 buildDesign,
 testFindings,
@@ -135957,6 +136043,7 @@ onCheckAgain: checkableTarget === void 0 ? void 0 : () => onCheckTargetAgain(che
 onSetAside: target?.id !== run.target_id || target.agreements.length < 2 || run.state.type !== "completed" || run.state.value.report.passed ? void 0 : (agreement) => {
 let index2 = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
 index2 < 0 || onSelectVerdictSetAside({
+kind: "included",
 title: agreement.summary,
 endsBuild: index2 === 0,
 hasDependentChanges: index2 < target.agreements.length - 1,
@@ -136578,7 +136665,10 @@ function editingProposal(current) {
 return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
 }
 async function refreshOnce(current, controller, preserveStage) {
-let overview = await request("get_workspace", { baseline_details: !0 }, controller.signal);
+let overview = await request("get_workspace", {
+baseline_details: !0,
+waiting_agreement_details: !0
+}, controller.signal);
 if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
@@ -136819,15 +136909,13 @@ agreementRow,
 included,
 waitingAgreements,
 preparingAgreements,
+buildWaitingAgreements,
 setAsideAgreements
 } = buildWorkspaceAgreementLists(
 workspace,
 agreementTitles,
 missingAgreementTitle,
-(targetID, agreement) => void updateBuild({
-operation: "set_aside_change",
-payload: { agreement, from: { kind: "current_target", target_id: targetID } }
-}),
+(payload) => void updateBuild({ operation: "set_aside_change", payload }),
 (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement })
 ), buildBusy = disabled || pendingBuild !== void 0 || proposalPending, agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
@@ -136960,6 +137048,7 @@ agreementRow,
 included,
 waitingAgreements,
 preparingAgreements,
+buildWaitingAgreements,
 setAsideAgreements,
 buildWork,
 guideWork,

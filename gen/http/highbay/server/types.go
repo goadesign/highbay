@@ -2232,6 +2232,9 @@ type GetWorkspaceResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -2990,6 +2993,9 @@ type DeferProposalResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3291,6 +3297,9 @@ type SetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3357,6 +3366,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval, returned
+	// only when requested.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -15795,6 +15807,19 @@ type BuildAgreementResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Identifier of the exact saved revision.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// WaitingAgreementDetailsResponseBody is used to define fields on response
+// body types.
+type WaitingAgreementDetailsResponseBody struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *BuildAgreementResponseBody `form:"order_blocker,omitempty" json:"order_blocker,omitempty" xml:"order_blocker,omitempty"`
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*BuildAgreementResponseBody `form:"approval_blockers" json:"approval_blockers" xml:"approval_blockers"`
 }
 
 // BuildTargetResponseBody is used to define fields on response body types.
@@ -38591,6 +38616,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
 	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
+	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
 		for i, val := range res.SetAsideAgreements {
@@ -40028,6 +40056,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
 	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
+	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
 		for i, val := range res.SetAsideAgreements {
@@ -40603,6 +40634,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
 	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
+	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
 		for i, val := range res.SetAsideAgreements {
@@ -40777,6 +40811,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 		}
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
+	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
 	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
@@ -51452,9 +51489,10 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 
 // NewGetWorkspacePayload builds a highbay service get_workspace endpoint
 // payload.
-func NewGetWorkspacePayload(baselineDetails *bool) *highbay.GetWorkspacePayload {
+func NewGetWorkspacePayload(baselineDetails *bool, waitingAgreementDetails *bool) *highbay.GetWorkspacePayload {
 	v := &highbay.GetWorkspacePayload{}
 	v.BaselineDetails = baselineDetails
+	v.WaitingAgreementDetails = waitingAgreementDetails
 
 	return v
 }

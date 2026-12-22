@@ -8638,6 +8638,9 @@ func EncodeGetWorkspaceRequest(encoder func(*http.Request) goahttp.Encoder) func
 		if p.BaselineDetails != nil {
 			values.Add("baseline_details", strconv.FormatBool(*p.BaselineDetails))
 		}
+		if p.WaitingAgreementDetails != nil {
+			values.Add("waiting_agreement_details", strconv.FormatBool(*p.WaitingAgreementDetails))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -23647,6 +23650,26 @@ func unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(v *BuildAgreemen
 	res := &highbay.BuildAgreement{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails
+// builds a value of type *highbay.WaitingAgreementDetails from a value of type
+// *WaitingAgreementDetailsResponseBody.
+func unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails(v *WaitingAgreementDetailsResponseBody) *highbay.WaitingAgreementDetails {
+	res := &highbay.WaitingAgreementDetails{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(v.OrderBlocker)
+	}
+	res.ApprovalBlockers = make([]*highbay.BuildAgreement, len(v.ApprovalBlockers))
+	for i, val := range v.ApprovalBlockers {
+		if val == nil {
+			res.ApprovalBlockers[i] = nil
+			continue
+		}
+		res.ApprovalBlockers[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
 	}
 
 	return res

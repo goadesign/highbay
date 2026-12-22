@@ -296,6 +296,92 @@ page.close();
 `)
 }
 
+// TestViewsPageRecoversAWaitingFix follows the existing set-aside and resume
+// actions from Build and Work using the exact agreement shown in each row.
+func TestViewsPageRecoversAWaitingFix(t *testing.T) {
+	t.Parallel()
+	f, _, older, fix := waitingFixMergeFixture(t)
+	olderTitle, ok := loadMetadataRecord(t, f.cp, older.ChangeID).agreementSummary(older.RequestRevision)
+	require.True(t, ok)
+	fixTitle, ok := loadMetadataRecord(t, f.cp, fix.ChangeID).agreementSummary(fix.RequestRevision)
+	require.True(t, ok)
+	ps := startPageServer(t, f.cp)
+	ps.act("set-aside-in-another-tab", func() {
+		_, err := f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
+			Agreement: older, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+		})
+		require.NoError(t, err)
+	})
+	ps.act("restore-in-another-tab", func() {
+		_, err := f.cp.RestoreSetAsideChange(f.ctx, older)
+		require.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"older": older, "fix": fix, "olderTitle": olderTitle, "fixTitle": fixTitle,
+	}, `
+const route = "/build/set-aside";
+const waiting = '[aria-label="Requests for the next build"]';
+const dialog = '#build-set-aside[open]';
+const button = (page, text, selector = "main") =>
+  page.$$(selector + " button").find(item => item.textContent.trim() === text);
+const openMenu = async (page, title) => {
+  const trigger = await until(() => page.$$('button[aria-label]').find(item =>
+    item.getAttribute("aria-label") === "Actions for waiting request " + title),
+  "the waiting request has no action");
+  trigger.focus();
+  trigger.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+  const item = await until(() => page.$$('[role="menuitem"]').find(item => item.textContent === "Set aside"),
+    "the waiting request cannot be set aside");
+  item.click();
+  return until(() => page.$(dialog), "set aside did not ask for confirmation");
+};
+let page = await openPage(origin, {link: input.link, search: "?view=build"});
+await until(() => page.text(waiting).includes('Waiting behind “' + input.olderTitle + '”'),
+  "Build did not name the waiting fix's actual blocker");
+expect(page.text(waiting).includes("Agreed against a different set of earlier requests"),
+  "the earlier agreement did not explain why it holds the queue");
+await openMenu(page, input.fixTitle);
+expect(page.text(dialog).includes("This fix will no longer block approval of the verified build."),
+  "the required fix did not explain the effect on approval");
+button(page, "Keep waiting", dialog).click();
+await until(() => !page.$(dialog), "the confirmation did not dismiss");
+expect(page.sent("POST", route).length === 0, "dismissing the confirmation changed placement");
+await openMenu(page, input.olderTitle);
+expect(!page.text(dialog).includes("approval"), "the unrelated request claimed to control approval");
+await control(origin, "act", {key: "set-aside-in-another-tab"});
+await until(() => page.text(dialog).includes("This request changed.") && !button(page, "Set aside", dialog),
+  "the old confirmation still offered to change a placement that moved");
+button(page, "Close", dialog).click();
+await control(origin, "act", {key: "restore-in-another-tab"});
+await until(() => page.text(waiting).includes('Waiting behind “' + input.olderTitle + '”'),
+  "Build did not pick up the restored blocker through the workspace wait");
+await openMenu(page, input.olderTitle);
+button(page, "Set aside", dialog).click();
+const action = await until(() => page.sent("POST", route)[0], "Build did not set aside the blocking agreement");
+expect(action.body.agreement.change_id === input.older.ChangeID &&
+  action.body.agreement.request_revision === input.older.RequestRevision &&
+  action.body.from.kind === "waiting" && action.body.from.target_id === undefined,
+  "Build did not send the exact revision from waiting");
+await until(() => page.text(waiting).includes(input.fixTitle) &&
+  !page.text(waiting).includes(input.olderTitle) && !page.text(waiting).includes("Waiting behind"),
+  "the waiting list did not update after setting aside the blocker");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-2"});
+const aside = await until(() => button(page, "Set aside (1)"), "Work did not show the saved placement");
+aside.click();
+const resume = await until(() => page.$$('#project-set-aside button').find(item =>
+  item.getAttribute("aria-label") === "Resume " + input.olderTitle), "Work could not resume the older agreement");
+resume.click();
+const restored = await until(() => page.sent("POST", route + "/restore")[0], "Work did not resume the saved agreement");
+expect(restored.body.change_id === input.older.ChangeID && restored.body.request_revision === input.older.RequestRevision,
+  "Work did not resume the exact saved revision");
+await until(() => page.text('section[aria-label="Agreed for the next build"]').includes('Waiting behind “' + input.olderTitle + '”'),
+  "Work lost the blocker after restoring the older agreement");
+page.close();
+`)
+}
+
 // TestViewsPageKeepsASeparateProposalInWork reopens a ready proposal whose
 // change is outside the active build after the owner chooses Not now.
 func TestViewsPageKeepsASeparateProposalInWork(t *testing.T) {

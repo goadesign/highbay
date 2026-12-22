@@ -10028,6 +10028,11 @@ paths:
                   description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
                   required: false
                   type: boolean
+                - name: waiting_agreement_details
+                  in: query
+                  description: Request the exact waiting agreements that affect build order or approval. Omit to keep the response shape understood by earlier workspace pages.
+                  required: false
+                  type: boolean
             responses:
                 "200":
                     description: OK response.
@@ -75045,6 +75050,34 @@ definitions:
         required:
             - request_revision
             - candidate_commit
+    WaitingAgreementDetails:
+        title: WaitingAgreementDetails
+        type: object
+        properties:
+            approval_blockers:
+                type: array
+                items:
+                    $ref: '#/definitions/BuildAgreement'
+                description: Exact waiting agreements that address confirmed defects in the current build, in build order. Proposed fixes not yet agreed are absent. Empty when no waiting agreement blocks approval.
+                example:
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+            order_blocker:
+                $ref: '#/definitions/BuildAgreement'
+        description: The saved agreements outside the build that determine whether the owner can add requests or approve the current build.
+        example:
+            approval_blockers:
+                - change_id: "0"
+                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                - change_id: "0"
+                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+            order_blocker:
+                change_id: "0"
+                request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+        required:
+            - approval_blockers
     WithdrawQuestionPayload:
         title: WithdrawQuestionPayload
         type: object
@@ -76559,6 +76592,8 @@ definitions:
                             role: test_writer
                             service_key: Expedita dolores fugit vero.
                             summary: Debitis eligendi ut dignissimos delectus.
+            waiting_agreement_details:
+                $ref: '#/definitions/WaitingAgreementDetails'
             waiting_agreements:
                 type: array
                 items:
@@ -77375,6 +77410,15 @@ definitions:
                         role: test_writer
                         service_key: Expedita dolores fugit vero.
                         summary: Debitis eligendi ut dignissimos delectus.
+            waiting_agreement_details:
+                approval_blockers:
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                order_blocker:
+                    change_id: "0"
+                    request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
             waiting_agreements:
                 - change_id: "0"
                   request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
