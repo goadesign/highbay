@@ -7502,6 +7502,137 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.equal(sent.length, 2, "reopening or discarding an unsent reply never posts to Chorus");
 });
 
+test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<button>Other work</button><div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = new Map();
+  let nextFrame = 0;
+  window.requestAnimationFrame = (callback) => { frames.set(++nextFrame, callback); return nextFrame; };
+  window.cancelAnimationFrame = (id) => { frames.delete(id); };
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", new Map(), runtime);
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
+    const architect = { handle: "guide-1", role: "guide", has_terminal: false, availability: "stopped" };
+    const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect], recent_messages: [] };
+    const question = {
+      question_id: "q-one", handle: architect.handle, role: architect.role,
+      subject: { subject: { type: "project", value: {} } }, question: "Which window should apply?", context: "Review timing.",
+      message: { channel: team.channel, seq: 1, sent_at_ms: 1000 }, asked_at: "2026-12-21T00:00:00Z",
+    };
+    const posted = { id: "#demo:2", target: team.channel, seq: 2, sent_at_ms: 2000,
+      sender: "you", sender_role: "you", reply_to: 1, text: "Use one day." };
+    const recordingError = "Your message was posted to Project channel. Highbay could not save it as the answer.";
+    const container = document.getElementById("root");
+    const other = document.querySelector("body > button");
+    const cases = [
+      { name: "response before the workspace refresh", focusReceipt: true },
+      { name: "workspace refresh removes the question before the response", refreshed: true, focusReceipt: true },
+      { name: "the person moves to another control", moveFocus: true },
+      { name: "the other control loses focus before the response", moveFocus: true, blur: true },
+      { name: "the person leaves and returns to Activity before the response", switchTab: true },
+      { name: "the post succeeds but the answer is not recorded", recordError: true },
+    ];
+    for (const scenario of cases) await t.test(scenario.name, async () => {
+      window.localStorage.clear();
+      const root = createRoot(container);
+      const sent = [];
+      let finish;
+      let waiting = [{ request: { type: "person_question", value: question } }];
+      const agents = createAgentsController({
+        draftScope: "activity-receipt", canAct: () => true, isSessionActive: () => true,
+        // Explicit commits let the test expose a frame that runs before React inserts the receipt.
+        render: () => {}, refresh: async () => true,
+        request(op, payload) {
+          assert.equal(op, "send_team_message");
+          sent.push(JSON.parse(JSON.stringify(payload)));
+          return new Promise((resolve) => { finish = resolve; });
+        },
+      });
+      const commit = () => React.act(() => root.render(React.createElement(WorkspaceActivity, {
+        address: { kind: "project" }, workspace: { activity: [], team, waiting }, observed: [], stageAgents: [],
+        displayedChangeID: null, working: new Set(), changes: [], serviceTitles: new Map(),
+        agents, disabled: false, disconnected: false, onNavigate: () => {},
+        channel: React.createElement("p", null, agents.state.channelError),
+      })));
+      try {
+        agents.replyToPersonQuestion(team, question);
+        agents.setAgentMessageWords(agents.state.agentComposerKey, posted.text);
+        await commit();
+        const field = container.querySelector("[data-current-question] textarea");
+        // React may load before jsdom, which selects its legacy focus-event polyfill.
+        field.attachEvent = () => {};
+        field.detachEvent = () => {};
+        field.focus();
+        assert.ok(document.activeElement === field, "the reply editor owns focus before submit");
+        await React.act(() => field.dispatchEvent(new window.KeyboardEvent("keydown", {
+          key: "Enter", ctrlKey: true, bubbles: true, cancelable: true,
+        })));
+        assert.deepEqual(sent, [{ to: "team", text: posted.text, reply_to: 1 }], "one action replies to the exact post");
+        if (scenario.refreshed) {
+          waiting = [];
+          await commit();
+          assert.ok(!field.isConnected, "the concurrent refresh removed the editor while send was pending");
+        }
+        if (scenario.moveFocus) other.focus();
+        if (scenario.blur) other.blur();
+        if (scenario.switchTab) {
+          agents.selectTab("channel");
+          await commit();
+          field.blur();
+          agents.selectTab("activity");
+          await commit();
+        }
+        await React.act(async () => {
+          finish(scenario.recordError ? { ok: false, body: { name: "answer_not_recorded", posted_message: posted }, message: recordingError }
+            : { ok: true, result: posted });
+        });
+        assert.equal(agents.state.agentComposerKey, null, "the accepted reply clears its own composer");
+        // The callback can run while the old DOM is still present, before the receipt is committed.
+        await React.act(() => {
+          for (const [id, frame] of [...frames]) {
+            frames.delete(id);
+            frame(0);
+          }
+        });
+        await commit();
+        const receipt = container.querySelector("[data-activity-reply-sent]");
+        if (scenario.recordError) {
+          assert.equal(agents.state.tab, "channel");
+          assert.equal(agents.state.focusMessageID, posted.id);
+          assert.ok(receipt === null, "an unrecorded answer does not show a success receipt");
+          assert.ok(container.textContent.includes(recordingError), "the accepted post retains its answer-recording error");
+        } else {
+          assert.ok(receipt?.textContent.startsWith("Reply sent"), "the exact reply has a receipt");
+          assert.ok(container.querySelector("[data-current-question] textarea") === null, "the accepted reply closes the editor");
+          const expectedFocus = scenario.focusReceipt ? receipt : scenario.blur || scenario.switchTab ? document.body : other;
+          assert.ok(document.activeElement === expectedFocus, scenario.focusReceipt
+            ? "focus follows the reply to the committed receipt" : "the receipt does not take focus after leaving the editor");
+        }
+      } finally {
+        await React.act(() => root.unmount());
+        frames.clear();
+      }
+    });
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
   const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
   const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);
