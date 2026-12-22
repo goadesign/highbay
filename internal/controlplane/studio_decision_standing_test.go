@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // TestViewsPageKeepsAnAgreedPredecessorChoice checks the proposal, Agreement,
@@ -254,6 +256,10 @@ func TestDependentSnapshotRefusesAnUnavailableEarlierRequest(t *testing.T) {
 				ChangeID: &dependent.ChangeID, RequestRevision: &dependent.RequestRevision,
 			})
 			assert.ErrorContains(t, err, damage.refusal)
+			// The browser keeps this output behind Technical details because
+			// Goa reports an error the service did not name as a fault.
+			var named *goa.ServiceError
+			assert.False(t, errors.As(err, &named), "the refusal is not a named service error")
 			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: dependent.ChangeID})
 			require.NoError(t, err)
 			assert.Equal(t, basis, card.BasedOn, "the dependent's own card still names the exact earlier revision")
