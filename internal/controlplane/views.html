@@ -93541,13 +93541,22 @@ slotRef.current = null, closeDetailSlot(id);
 slotRef.current !== null && retitleDetailSlot(slotRef.current, title);
 }, [title]), (0, import_react23.useEffect)(() => (headingRef.current?.focus({ preventScroll: !0 }), () => {
 if (typeof document > "u") return;
+let opener = openerRef.current, restore = () => {
 resolveDialogReturnFocus({
 active: document.activeElement,
 body: document.body,
 documentElement: document.documentElement,
 dialog: null,
-opener: openerRef.current
+opener
 })?.focus();
+};
+if (opener?.closest("#highbay-agents[hidden]") != null) {
+let previousFocus = document.activeElement;
+window.requestAnimationFrame(() => {
+document.activeElement === previousFocus && opener.closest("[hidden], [inert]") === null && restore();
+});
+} else
+restore();
 }), []), (0, import_react23.useEffect)(() => {
 let handleKeyDown = (event) => {
 event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || onCloseRef.current();
