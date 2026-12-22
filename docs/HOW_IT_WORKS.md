@@ -652,18 +652,20 @@ you), and passing verifications. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Everyone in **Project channel** can read
-the messages and attachments you send from Highbay. Use **Notify agent** to
-address an agent, and use `@` mentions to address other agents. **Notify
-automatically** uses the reply and mentions, or addresses the Architect if
-neither addresses an agent. For an inbox message, choose **Reply in Project channel** to
-write a shared message that notifies its sender. The original stays in your
-inbox. In Activity, the agent's card shows its latest project message. Choose
-**Reply** to answer on the card, or **Open in Project channel** to read the
-message in context. Choose **Open terminal** to
-see the live session and use the switcher to open another agent's terminal. An attached
-terminal opens read-only. Reply in the window where you started it. Use **Models**
-to choose a managed agent’s model and permission setting for the next start,
-or to restart an eligible managed agent. To
+the messages and attachments you send from Highbay. The notification picker
+shows **Notify automatically** or the agent you chose. **Notify automatically**
+uses the reply and `@` mentions, or notifies the Architect if neither addresses
+an agent. Messages sent directly to you are marked **Direct to you**. Choose
+**Reply in Project channel** to share your reply and notify the sender. The
+shared reply leaves out the original message. In Activity, the agent's card
+shows its latest project message. Choose **Reply** to answer on the card, or
+**Open in Project channel** to read the message in context. Choose **Open
+terminal** to see the live session and use the switcher to open another agent's
+terminal. Copy selected text with `Cmd+C` on Mac or `Ctrl+Shift+C`. On Mac, hold
+Option while dragging to select text when the terminal app handles mouse input.
+An attached terminal opens read-only. Reply in the window where you started it.
+Use **Models** to choose a managed agent’s model and permission setting for
+the next start, or to restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 If a managed agent finishes its first assigned turn without using Highbay's

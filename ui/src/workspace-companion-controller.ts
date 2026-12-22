@@ -400,7 +400,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     } else if (canFocusCopyRecovery(opener, previousFocus)) {
       state.editablePath = { ...opening, path: outcome.result.editable_path };
     } else {
-      state.editablePath = null;
+      state.editablePath = { ...opening, error: "Couldn't copy the file path. Choose Copy path to try again." };
     }
     host.render();
   }

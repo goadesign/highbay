@@ -108,6 +108,15 @@
   min-block-size: 28px;
 }
 
+.channel-message-byline {
+  display: flex;
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  min-inline-size: 0;
+}
+
 .channel-from {
   min-inline-size: 0;
   color: var(--text);
@@ -133,7 +142,7 @@
   color: var(--accent);
 }
 
-.channel-message-head time {
+.channel-message-head :is(time, .channel-direct-label) {
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -164,8 +173,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* Inbox replies publish in Project channel, so their destination stays visible. */
-  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action:not([data-inbox-reply]) {
+  /* Replies to direct messages publish in Project channel. Keep that action visible. */
+  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action:not([data-direct-reply]) {
     opacity: 0;
   }
 }

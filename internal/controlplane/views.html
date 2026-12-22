@@ -10839,6 +10839,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 0 var(--s2);
     min-block-size: 28px;
   }
+  .channel-message-byline {
+    display: flex;
+    flex: 1 1 min-content;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--s2);
+    min-inline-size: 0;
+  }
   .channel-from {
     min-inline-size: 0;
     color: var(--text);
@@ -10861,7 +10869,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     background: transparent;
     color: var(--accent);
   }
-  .channel-message-head time {
+  .channel-message-head :is(time, .channel-direct-label) {
     color: var(--muted);
     font-size: 12px;
     white-space: nowrap;
@@ -10886,7 +10894,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--text);
   }
   @media (hover: hover) and (pointer: fine) {
-    .channel-line:not(:hover):not(:focus-within):not([data-needs-you=true]) .channel-reply-action:not([data-inbox-reply]) {
+    .channel-line:not(:hover):not(:focus-within):not([data-needs-you=true]) .channel-reply-action:not([data-direct-reply]) {
       opacity: 0;
     }
   }
@@ -118221,6 +118229,7 @@ try {
 term = new Dl({
 disableStdin: isReadOnly,
 cursorBlink: !isReadOnly,
+macOptionClickForcesSelection: !0,
 scrollback: 5e3,
 fontSize: 13,
 lineHeight: 1.24,
@@ -118241,7 +118250,7 @@ syncScrollPosition();
 }), term.attachCustomKeyEventHandler((event) => {
 if (event.type === "keydown" && event.ctrlKey && event.shiftKey && event.key === "Escape")
 return event.preventDefault(), event.stopPropagation(), onFocusEscapeRef.current(), !1;
-if (event.type === "keydown" && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "c" && term !== null) {
+if (event.type === "keydown" && event.key.toLowerCase() === "c" && !event.altKey && term !== null && (event.metaKey && !event.ctrlKey || event.ctrlKey && event.shiftKey && !event.metaKey)) {
 let text = term.getSelection();
 if (text !== "") {
 event.preventDefault();
@@ -124033,7 +124042,7 @@ state.editablePath = opening, host.render();
 let outcome = await host.request("open_design_document", { change_id: changeID, request_revision: revision, path: file2 });
 if (state.editablePath !== opening) return;
 let copied = outcome.ok && opener.isConnected && window.location.href === source && await writeClipboardText(outcome.result.editable_path);
-state.editablePath === opening && (!opener.isConnected || window.location.href !== source ? state.editablePath = null : outcome.ok ? copied ? (state.editablePath = null, host.announceStatus("Editable path copied.")) : canFocusCopyRecovery(opener, previousFocus) ? state.editablePath = { ...opening, path: outcome.result.editable_path } : state.editablePath = null : state.editablePath = { ...opening, error: outcome.message }, host.render());
+state.editablePath === opening && (!opener.isConnected || window.location.href !== source ? state.editablePath = null : outcome.ok ? copied ? (state.editablePath = null, host.announceStatus("Editable path copied.")) : canFocusCopyRecovery(opener, previousFocus) ? state.editablePath = { ...opening, path: outcome.result.editable_path } : state.editablePath = { ...opening, error: "Couldn't copy the file path. Choose Copy path to try again." } : state.editablePath = { ...opening, error: outcome.message }, host.render());
 }
 function diagramLayoutKey(viewKey) {
 return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
@@ -127664,7 +127673,7 @@ remembered.current.scrollTop = pane.scrollTop, remembered.current.following = at
 children: [
 start > 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "channel-earlier", children: /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: showEarlier, children: "Load earlier messages" }) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("ol", { className: "workspace-messages", children: allMessages.slice(start).map((entry) => {
-let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, inboxRecipient = canChannelReply ? void 0 : replyRecipientForMessage(entry, roles), entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissingEntry = entryQuestionID !== void 0 && dismissingQuestionIDs?.has(entryQuestionID) === !0, parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
+let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, directToYou = entry.target.startsWith("@"), directRecipient = directToYou ? replyRecipientForMessage(entry, roles) : void 0, entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissingEntry = entryQuestionID !== void 0 && dismissingQuestionIDs?.has(entryQuestionID) === !0, parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
 channelMessageContent(parent.text).prose,
 parent.mentions,
 serviceTitles,
@@ -127683,6 +127692,7 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(RoleAvatar, { role: entry.sender_role, initial: messageSenderInitial(entry) }),
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "channel-message", children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "channel-message-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "channel-message-byline", children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("div", { className: "channel-from", children: agent !== void 0 && (mention !== void 0 || agent.has_terminal) ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(
 DropdownMenu2,
 {
@@ -127711,7 +127721,9 @@ sender,
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("strong", { children: sender }) }),
 entry.sent_at_ms > 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("time", { dateTime: new Date(entry.sent_at_ms).toISOString(), children: formatRelativeTime(entry.sent_at_ms) }) : null,
-canChannelReply || inboxRecipient !== void 0 || needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { className: "channel-reply-action", "data-inbox-reply": inboxRecipient !== void 0 || void 0, children: [
+directToYou ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { className: "channel-direct-label", children: "Direct to you" }) : null
+] }),
+canChannelReply || directRecipient !== void 0 || needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { className: "channel-reply-action", "data-direct-reply": directRecipient !== void 0 || void 0, children: [
 needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
 Button,
 {
@@ -127722,9 +127734,9 @@ onClick: () => entryQuestionID !== void 0 && onDismissQuestion(entryQuestionID),
 children: dismissingEntry ? "Dismissing\u2026" : "Dismiss"
 }
 ) : null,
-canChannelReply || inboxRecipient !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: () => onReplyMessage(
+canChannelReply || directRecipient !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(Button, { variant: "ghost", onClick: () => onReplyMessage(
 entry,
-inboxRecipient?.to === "builder" ? formatSenderName("builder", inboxRecipient.serviceKey, serviceTitles, singleServiceKey) : personQuestionByRefKey?.get(entryRefKey)?.askerName ?? sender
+directRecipient?.to === "builder" ? formatSenderName("builder", directRecipient.serviceKey, serviceTitles, singleServiceKey) : personQuestionByRefKey?.get(entryRefKey)?.askerName ?? sender
 ), "aria-label": canChannelReply ? "Reply to ".concat(sender) : "Reply in Project channel to ".concat(sender), children: canChannelReply ? "Reply" : "Reply in Project channel" }) : null
 ] }) : null
 ] }),
@@ -127794,7 +127806,7 @@ replyChoice ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className:
 nextMessage === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("p", { role: "status", children: "The selected message is no longer available." }) : replyChoice.reply.replyTo === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("p", { role: "status", children: [
 replyChoice.kind === "next" ? "Notify ".concat(replyChoice.reply.name, " when you send the next draft.") : "Notify ".concat(replyChoice.reply.name, " instead?"),
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime77.jsx)(LinkButton, { variant: "text", onClick: () => showReplyTarget(nextMessage), children: "Read inbox message" })
+/* @__PURE__ */ (0, import_jsx_runtime77.jsx)(LinkButton, { variant: "text", onClick: () => showReplyTarget(nextMessage), children: "Read original message" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("p", { role: "status", children: [
 replyChoice.kind === "next" ? "Next reply to " : "Switch reply to ",
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
@@ -136680,7 +136692,9 @@ let timer = setTimeout(() => setCopyState(void 0), 2e3);
 return () => clearTimeout(timer);
 }, [copyState]);
 let copyTechnicalDetails = async (opener) => {
-let attempt = ++latestCopy.current, source = window.location.href, previousFocus = document.activeElement, lines = [
+let attempt = ++latestCopy.current, source = window.location.href, previousFocus = document.activeElement;
+setCopyState(void 0);
+let lines = [
 "Check: ".concat(result.run_id),
 "Build commit: ".concat(result.candidate_commit),
 "".concat(result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit", ": ").concat(result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit)
@@ -136691,10 +136705,11 @@ for (let [service, digest] of Object.entries(digests))
 lines.push("  ".concat(service, ": ").concat(digest));
 }
 let text = lines.join("\n"), copied = await writeClipboardText(text);
-latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source || !copied && !canFocusCopyRecovery(opener, previousFocus) || setCopyState(copied ? { kind: "copied" } : { kind: "manual", text, opener });
+latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source || (copied ? setCopyState({ kind: "copied" }) : canFocusCopyRecovery(opener, previousFocus) ? setCopyState({ kind: "manual", text, opener }) : setCopyState({ kind: "failed" }));
 }, recovery = copyState?.kind === "manual" ? copyState : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(LinkButton, { variant: "text", onClick: (event) => void copyTechnicalDetails(event.currentTarget), children: copyState?.kind === "copied" ? "Copied technical details" : "Copy technical details" }),
+copyState?.kind === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime107.jsx)("span", { role: "status", children: "Couldn't copy technical details. Choose Copy technical details to try again." }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
 CopyRecoveryDialog,
 {

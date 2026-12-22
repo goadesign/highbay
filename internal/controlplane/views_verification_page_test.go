@@ -123,7 +123,8 @@ copy().click();
 const selectedRun = page.$('.verification-evidence [role="combobox"]');
 selectedRun.focus();
 refuseDetails();
-await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+await until(() => page.text('.verification-evidence [role="status"]').includes("Couldn't copy technical details."),
+  "the refused copy did not explain the failure beside the original action");
 expect(!page.$(detailRecovery) && page.doc.activeElement === selectedRun,
   "a late refusal took focus away from the run picker on the same Evidence page");
 copy().focus();

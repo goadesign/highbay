@@ -246,6 +246,7 @@ export function TerminalPane({
       term = new Terminal({
         disableStdin: isReadOnly,
         cursorBlink: !isReadOnly,
+        macOptionClickForcesSelection: true,
         scrollback: 5000,
         fontSize: 13,
         lineHeight: 1.24,
@@ -289,10 +290,8 @@ export function TerminalPane({
           onFocusEscapeRef.current();
           return false;
         }
-        // Standard browser Copy (including Cmd+C) already reaches xterm's
-        // native copy handler. Only the terminal-specific shortcut needs a write.
-        if (event.type === "keydown" && event.ctrlKey && event.shiftKey &&
-            !event.altKey && !event.metaKey && event.key.toLowerCase() === "c" && term !== null) {
+        if (event.type === "keydown" && event.key.toLowerCase() === "c" && !event.altKey && term !== null &&
+            ((event.metaKey && !event.ctrlKey) || (event.ctrlKey && event.shiftKey && !event.metaKey))) {
           const text = term.getSelection();
           if (text !== "") {
             event.preventDefault();

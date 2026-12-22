@@ -330,7 +330,7 @@ export function contextualQuickPrompts(
 }
 
 // replyRecipientForMessage selects who to notify when writing in Project channel.
-// A channel post can be threaded. An inbox message has no channel parent, so
+// A channel post can be threaded. A direct message has no channel parent, so
 // answering it requires an addressable sender to notify.
 export function replyRecipientForMessage(
   message: Pick<TeamMessage, "target" | "sender_role" | "sender">,

@@ -288,7 +288,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `RoleAvatar`, `renderProseWithMentions` | Render role identity and display Project channel prose. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
-| `TerminalPane` | Attach to a role's terminal. Keep native Copy, focused OSC 52 writes, manual recovery for a refused Ctrl+Shift+C on selected text, and a keyboard exit. |
+| `TerminalPane` | Attach to a role's terminal. Keep browser Copy, focused OSC 52 writes, manual recovery for a refused Cmd+C or Ctrl+Shift+C on selected text, and a keyboard exit. |
 | `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
 | `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
