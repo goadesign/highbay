@@ -244,6 +244,9 @@
 }
 
 .activity-panel-terminal-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 12px 16px;
   align-self: start;
 }

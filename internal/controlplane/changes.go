@@ -532,13 +532,15 @@ func (c *ControlPlane) readProjectChanges(
 	if team != nil {
 		facts := milestoneContext{
 			build: saved, buildFound: activeFound, runs: heldRuns,
-			records: make(map[string]storedChangeCard, len(records)),
+			records:           make(map[string]storedChangeCard, len(records)),
+			pendingActivities: workspaceTeam.PendingActivities,
 		}
 		for _, record := range records {
 			if record.card != nil {
 				facts.records[record.card.ChangeID] = record
 			}
 		}
+		facts.skepticRecords = facts.records
 		c.composeProgressMilestoneEntries(team, facts)
 	}
 	var agreements agreementPlacements

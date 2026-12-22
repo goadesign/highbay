@@ -4,7 +4,8 @@
 
 import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
-  formatMessageSender, formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
+  formatMessageSender, formatSenderName, roleAttentionKind, terminalActivityNotice, type RoleAttentionMap,
+  type ServerRoleAttentionKind,
 } from "./roles";
 
 interface ChannelAttachment {
@@ -176,6 +177,7 @@ export interface MessageDeliveryTracker {
   readonly agent: TeamRoleState;
   readonly queuedCount: number;
   readonly readByAgent: boolean;
+  readonly terminalActivity?: string;
   readonly blockedReason?: ServerRoleAttentionKind;
 }
 
@@ -196,11 +198,9 @@ function sameHandle(a: string, b: string): boolean {
 }
 
 // messageDeliveryStatus computes the truthful delivery state of the user's
-// newest unanswered message in channel using Chorus Channel.Positions
-// (channel_read_seq) and observed role state. Once the addressed agent posts a
-// reply after sent.seq, tracking clears cleanly; if the agent reads the message
-// and returns to waiting without posting, it settles to "read" rather than
-// spinning indefinitely.
+// newest unanswered project-channel message. Chorus's read position confirms
+// reading and a reply from the addressed agent ends the receipt. Current
+// project work and terminal activity describe the agent independently.
 export function messageDeliveryStatus(
   messages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
@@ -271,7 +271,13 @@ export function messageDeliveryStatus(
   if (blockedReason !== undefined) {
     return { phase: "blocked", sent, agent, queuedCount, readByAgent: true, blockedReason };
   }
-  return { phase: agent.state === "working" ? "working" : "read", sent, agent, queuedCount, readByAgent: true };
+  // For an attached agent outside Herdr, the server reports working only
+  // during a pending Highbay operation. A terminal's state is independent.
+  const projectWork = !agent.has_terminal && agent.availability === "connected" && agent.state === "working";
+  return {
+    phase: projectWork ? "working" : "read", sent, agent, queuedCount, readByAgent: true,
+    terminalActivity: terminalActivityNotice(agent),
+  };
 }
 
 // QuickPromptSuggestion is a contextual starter chip shown in the quick-message

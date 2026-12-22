@@ -51,7 +51,7 @@ export function DeliveryStatusLine({
   compact = false,
   inChannel = false,
 }: DeliveryStatusLineProps) {
-  const { phase, agent, queuedCount, sent } = tracker;
+  const { phase, agent, queuedCount, sent, terminalActivity } = tracker;
   const name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey);
   const errorID = useId();
   const messageKey = teamMessageRefKey(teamMessageToRef(sent));
@@ -60,7 +60,7 @@ export function DeliveryStatusLine({
   const failure = start?.failure;
   const error = failure != null && matchesStart(failure.target, agent.role, agent.service_key, messageKey)
     ? failure.message : undefined;
-  const animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking");
+  const animate = !offline && agent.availability === "running" && phase === "waking";
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
   const showRecovery = recovery !== undefined && !offline && phase === "unread" &&
     agent.state === "waiting" && agent.has_terminal;
@@ -77,7 +77,7 @@ export function DeliveryStatusLine({
       summary = `${countPrefix} · Read status unavailable`;
       break;
     case "working":
-      summary = `Read by ${name} · Working…`;
+      summary = `Read by ${name} · Project work in progress`;
       break;
     case "blocked":
       if (tracker.blockedReason === "error") {
@@ -101,7 +101,7 @@ export function DeliveryStatusLine({
         : `${countPrefix} · ${name} isn’t running`;
       break;
     case "read":
-      summary = `Read by ${name}`;
+      summary = terminalActivity === undefined || offline ? `Read by ${name}` : `Read by ${name} · ${terminalActivity}`;
       break;
   }
 

@@ -392,7 +392,7 @@ func (c *ControlPlane) GetTeam(ctx context.Context) (*genhighbay.TeamSnapshot, e
 		return nil, err
 	}
 	c.retireSettledDesignWorkForRoles(ctx, wt.Snapshot, wt.PendingActivities)
-	c.composeProgressMilestonesForSnapshot(ctx, wt.Snapshot)
+	c.composeProgressMilestonesForSnapshot(ctx, wt.Snapshot, wt.PendingActivities)
 	return wt.Snapshot, nil
 }
 

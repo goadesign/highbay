@@ -6368,10 +6368,20 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(unread?.phase, "unread");
   assert.equal(unread?.queuedCount, 2);
 
-  // 2. Read watermark advances past userMsg2 while working -> working.
-  const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, channel_read_seq: 6 }], "#team");
+  // 2. The read position confirms delivery. Live project work is a separate fact.
+  const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{
+    ...baseRole, channel_read_seq: 6, has_terminal: false, terminal_managed: false, availability: "connected",
+  }], "#team");
   assert.equal(working?.phase, "working");
   assert.equal(working?.readByAgent, true);
+
+  const readWhileTerminalRuns = {
+    ...baseRole, channel_read_seq: 6, assignment: "no_work", progress: undefined, observed_activity: "Working",
+  };
+  const readWhileActive = conv.messageDeliveryStatus([userMsg2], [readWhileTerminalRuns], "#team");
+  assert.equal(readWhileActive?.phase, "read");
+  assert.equal(readWhileActive?.terminalActivity, "Terminal active");
+  assert.equal(working?.terminalActivity, undefined, "the receipt shows one activity fact");
 
   // 3. Read watermark advances and role goes idle without replying -> calm "read" (no infinite spinner).
   const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined }], "#team");
@@ -6450,6 +6460,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     stageAgents: [],
+    working: new Set(),
     observed: [{
       subject: { type: "change", value: "chg-updating" },
       work: [agentActivityFixture(stoppedArchitect.handle, "stopped")],
@@ -6484,6 +6495,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
       stageAgents: [],
+      working: new Set(),
       observed: [{
         subject: { type: "change", value: followingRequest },
         work: [agentActivityFixture(stoppedArchitect.handle, "stopped_before_open")],
@@ -6502,6 +6514,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   for (const { change_id, summary } of requestTitles) {
     const activityProps = {
       stageAgents: [],
+      working: new Set([baseRole.handle]),
       observed: [{
         subject: { type: "change", value: change_id },
         work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
@@ -6535,28 +6548,57 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
-  const renderProjectActivity = (work, roles = roster, open = false, delivery) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [],
-    observed: [{ subject: { type: "project", value: {} }, work }],
-    workspace: {
-      designing: [], merged: [], waiting: [],
-      team: { roles, recent_messages: [], channel: "#team" },
-    },
-    address: { kind: "project" }, delivery,
-    changes: [], serviceTitles: new Map(),
-    agents: { state: { open, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
-    disabled: false, disconnected: false,
-  }));
+  const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
+  const renderProjectActivity = (work, roles = roster, open = false, delivery) => {
+    const observed = [{ subject: { type: "project", value: {} }, work }];
+    return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      stageAgents: [],
+      observed, working: workingAgentHandles(observed),
+      workspace: {
+        designing: [], merged: [], waiting: [],
+        team: { roles, recent_messages: [], channel: "#team" },
+      },
+      address: { kind: "project" }, delivery,
+      changes: [], serviceTitles: new Map(),
+      agents: { state: { open, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      disabled: false, disconnected: false,
+    }));
+  };
   const finishedSkeptic = {
     ...skepticRole, state: "waiting",
     milestones: [{ kind: "review_submitted", status: "done", title: "Review submitted" }],
   };
-  const finished = renderProjectActivity([{ actor: { type: "agent", value: {
+  const finishedReview = [{ actor: { type: "agent", value: {
     handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
-  } } }], [finishedSkeptic], true);
+  } } }];
+  const finished = renderProjectActivity(finishedReview, [finishedSkeptic], true);
   assert.match(finished, /data-milestone="review_submitted"[\s\S]*Review submitted/);
   assert.doesNotMatch(finished, /class="activity-panel-state"[^>]*>Finished/,
     "A saved review supplies the completed card's outcome without implying a channel post");
+  assert.doesNotMatch(finished, /Terminal active/);
+
+  // A follow-up can be read and answered in the same terminal turn as the
+  // review submission. Compare the observed state without inferring a reply.
+  const activeSkeptic = { ...finishedSkeptic, state: "working", assignment: "no_work" };
+  const unassignedBuilder = { ...builderRole, assignment: "no_work", channel_read_seq: 9 };
+  const terminalOnlyActivity = renderProjectActivity(finishedReview, [activeSkeptic, unassignedBuilder], true);
+  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Terminal active</);
+  assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Terminal active</);
+  assert.doesNotMatch(terminalOnlyActivity, /data-activity-working|1 working/);
+  for (const [role, name] of [[activeSkeptic, "Skeptic"], [unassignedBuilder, "Builder · Orders"]]) {
+    const question = { ...userMsg2, recipient: { type: "one", value: role.handle } };
+    const receiptMarkup = (agent) => renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, {
+      tracker: conv.messageDeliveryStatus([question], [agent], "#team"),
+    }));
+    const activeReceipt = receiptMarkup(role);
+    assert.ok(activeReceipt.includes(`Read by ${name} · Terminal active`));
+    assert.doesNotMatch(activeReceipt, /data-animated|Working|reply in progress/);
+    const waitingReceipt = receiptMarkup({ ...role, state: "waiting" });
+    assert.ok(waitingReceipt.includes(`Read by ${name}</strong>`));
+    assert.doesNotMatch(waitingReceipt, /Terminal active/);
+    assert.equal(conv.messageDeliveryStatus([question, { ...directReply, sender: role.handle }], [role], "#team"),
+      undefined, "an exact reply ends the receipt even if the terminal remains active");
+  }
   for (const { states, first, order } of [
     {
       states: ["working", "working", "working"],
@@ -6594,7 +6636,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const mixedActivity = renderProjectActivity(mixedWork, mixedRoster, true);
   assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
   assert.match(mixedActivity, /1 working/, "one active role is not multiplied by two retained checklists");
-  const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
   const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
@@ -6707,9 +6748,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "the channel route does not show an individual recipient or that agent's availability");
 
   const workingReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: working }));
-  assert.match(workingReceipt, /Read by Architect · Working…/);
+  assert.match(workingReceipt, /Read by Architect · Project work in progress/);
   assert.doesNotMatch(workingReceipt, /delivery-detail|Modeling refund approval flow/,
     "Reading a reply must not repeat the Architect's previous work in the delivery receipt");
+  const architectTerminalReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readWhileActive }));
+  assert.match(architectTerminalReceipt, /Read by Architect · Terminal active/);
+  assert.doesNotMatch(architectTerminalReceipt, /data-animated|Project work in progress/);
   const unreadReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: unread }));
   assert.match(unreadReceipt, /2 messages sent · Waiting to be read/);
   assert.doesNotMatch(unreadReceipt, /Busy|Delivering|Modeling refund approval flow/);
@@ -7343,7 +7387,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
     },
   };
   const render = (agents) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    workspace, agents, observed, stageAgents: [builder], address: { kind: "build" }, disabled: false, disconnected: false,
+    workspace, agents, observed, stageAgents: [builder], working: new Set(), address: { kind: "build" }, disabled: false, disconnected: false,
     changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
     serviceTitles: new Map(),
   }));
@@ -13150,6 +13194,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let collapsed = false;
     React.act(() => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
+      working: new Set(),
       observed: [{
         subject: { type: "change", value: "receipts" },
         work: [{ actor: { type: "design_update", value: {
@@ -13185,6 +13230,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     }));
     const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
+      working: new Set(roles.filter(({ handle }) => handle !== needingInput).map(({ handle }) => handle)),
       observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
@@ -13221,6 +13267,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           React.createElement(WorkspaceActivity, {
             key: "new-phone-question",
             stageAgents: [],
+            working: new Set(hasBackgroundWork ? [roster[0].handle] : []),
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
               work: [agentActivityFixture(roster[0].handle, "working")] }] : [],
             workspace: { team, waiting: [] }, address: { kind: "change", id: "request" }, changes: [], serviceTitles: new Map(),
@@ -13271,6 +13318,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           stage,
           address: { kind: "change", id: "saved-request", discover: stage === "Discover" },
           stageAgents: [],
+          working: new Set(roleVisible && state === "working" ? [worker.handle] : []),
           observed: roleVisible ? [{ subject: { type: "project", value: {} },
             work: [agentActivityFixture(worker.handle, state)] }] : [],
           workspace: {
