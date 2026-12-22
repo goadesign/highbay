@@ -10854,7 +10854,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -10870,7 +10871,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -10886,7 +10888,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -10902,7 +10905,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -10913,15 +10917,18 @@ paths:
                                 message: Reprehenderit maxime architecto rem in corporis accusamus.
                                 op_id: Soluta quasi qui.
                                 service_placements:
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
@@ -11960,6 +11967,241 @@ paths:
                                         name: working_copy_busy
                                         temporary: false
                                         timeout: false
+    /changes/{change_id}/revisions/{request_revision}/command-file:
+        get:
+            tags:
+                - highbay
+            summary: get_proposal_command_file highbay
+            description: Read one regular file from the adopted command's directory at the current proposal's inspected commit. Only the project owner can read the file.
+            operationId: highbay#get_proposal_command_file
+            parameters:
+                - name: path
+                  in: query
+                  description: A module-relative path in the proposal's command file list.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: A module-relative path in the proposal's command file list.
+                    example: ztr
+                    minLength: 1
+                    maxLength: 4096
+                  example: ztr
+                - name: change_id
+                  in: path
+                  description: The owner's Change Card identifier.
+                  required: true
+                  schema:
+                    type: string
+                    description: The owner's Change Card identifier.
+                    example: cej
+                    minLength: 1
+                  example: cej
+                - name: request_revision
+                  in: path
+                  description: Exact saved proposal revision before Agreement.
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact saved proposal revision before Agreement.
+                    example: yu
+                    minLength: 1
+                  example: yu
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CheckedFileSource'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                content:
+                                    type: text
+                                    value: Quos impedit magni nihil non.
+                                path: yo6
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The proposal has no existing command, or the path is not one of its committed command files.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The current proposal or its repository module changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The path is not a valid module-relative file path.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The committed file could not be read.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/revisions/{request_revision}/command-files:
+        get:
+            tags:
+                - highbay
+            summary: list_proposal_command_files highbay
+            description: List the committed files in the command the current proposal adopts. Only the project owner can read the list.
+            operationId: highbay#list_proposal_command_files
+            parameters:
+                - name: cursor
+                  in: query
+                  description: The next cursor from this proposal's file list.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: The next cursor from this proposal's file list.
+                    example: p0u
+                    maxLength: 512
+                  example: p0u
+                - name: change_id
+                  in: path
+                  description: The owner's Change Card identifier.
+                  required: true
+                  schema:
+                    type: string
+                    description: The owner's Change Card identifier.
+                    example: "63"
+                    minLength: 1
+                  example: "63"
+                - name: request_revision
+                  in: path
+                  description: Exact saved proposal revision before Agreement.
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact saved proposal revision before Agreement.
+                    example: "1"
+                    minLength: 1
+                  example: "1"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ProposalCommandFiles'
+                            example:
+                                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                next_cursor: Ex at tempore repellendus tempora.
+                                paths:
+                                    - Et commodi.
+                                    - Unde atque quis ut dolorem qui.
+                                    - Consequatur vero.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The proposal has no existing command or its repository is unavailable.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The current proposal or its repository module changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The cursor is invalid or belongs to another proposal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The committed directory could not be listed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/studio/repository-document:
         get:
             tags:
@@ -23559,7 +23801,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -23575,7 +23818,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -23591,7 +23835,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -23607,7 +23852,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -25056,19 +25302,23 @@ paths:
                                 layout_json: Aspernatur suscipit suscipit.
                                 model_json: Ut commodi vitae itaque.
                                 new_service_code:
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
@@ -33797,7 +34047,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -33813,7 +34064,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -33829,7 +34081,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -33840,11 +34093,13 @@ paths:
                                 message: Repellat necessitatibus quia.
                                 op_id: Sunt blanditiis rerum dicta aut est.
                                 service_placements:
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
@@ -34190,7 +34445,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -34206,7 +34462,8 @@ paths:
                                             - Eveniet omnis explicabo repudiandae non ea vero.
                                             - Quidem dicta nemo.
                                             - Exercitationem velit aliquid.
-                                      code: incomplete_c4_notation
+                                      code: missing_c4_edge
+                                      command_dir: "139"
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
@@ -34217,15 +34474,18 @@ paths:
                                 message: Et suscipit soluta repellat.
                                 op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
                                 service_placements:
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
-                                    - code: new
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
@@ -44347,11 +44607,11 @@ components:
                             - value
                 path:
                     type: string
-                    description: Module-relative path the owner selected in the review.
+                    description: Module-relative path the owner selected.
                     example: a8
                     minLength: 1
                     maxLength: 4096
-            description: Complete text from the selected checked version, or the reason it cannot be displayed.
+            description: Complete text from a file at the selected commit, or the reason it cannot be displayed.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 content:
@@ -51112,6 +51372,39 @@ components:
                 - target_id
                 - run_id
                 - agreements
+        ProposalCommandFiles:
+            type: object
+            properties:
+                commit:
+                    type: string
+                    description: The project commit the proposal inspected.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                next_cursor:
+                    type: string
+                    description: Selects the next page of this proposal's files. Omitted at the end of the list.
+                    example: Ex at tempore repellendus tempora.
+                paths:
+                    type: array
+                    items:
+                        type: string
+                        example: Et commodi.
+                    description: Module-relative paths within the selected command's writable scope, in path order.
+                    example:
+                        - Et commodi.
+                        - Unde atque quis ut dolorem qui.
+                        - Consequatur vero.
+            description: A page of the existing command's committed files the owner can open before agreeing to the proposal.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                next_cursor: Ex at tempore repellendus tempora.
+                paths:
+                    - Et commodi.
+                    - Unde atque quis ut dolorem qui.
+                    - Consequatur vero.
+            required:
+                - commit
+                - paths
         ProposalDeferral:
             type: object
             properties:
@@ -55960,6 +56253,12 @@ components:
         ServicePlacement:
             type: object
             properties:
+                adopted_command_file_count:
+                    type: integer
+                    description: Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.
+                    example: 1825694379096978260
+                    format: int64
+                    minimum: 1
                 code:
                     type: string
                     description: Whether the evaluated design uses existing code or reserves the location for new code.
@@ -55984,6 +56283,7 @@ components:
                     minLength: 1
             description: A service's resolved implementation and command in the project module. Existing code has a package link, and new code has a location reserved for the Builder.
             example:
+                adopted_command_file_count: 1825694379096978260
                 code: new
                 command_dir: nt
                 implementation_dir: "4"
@@ -58938,7 +59238,8 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: incomplete_c4_notation
+                          code: missing_c4_edge
+                          command_dir: "139"
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -58954,7 +59255,8 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: incomplete_c4_notation
+                          code: missing_c4_edge
+                          command_dir: "139"
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -58986,15 +59288,18 @@ components:
                         $ref: '#/components/schemas/ServicePlacement'
                     description: Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.
                     example:
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
@@ -59331,7 +59636,8 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -59347,7 +59653,8 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -59358,15 +59665,18 @@ components:
                 message: Et suscipit soluta repellat.
                 op_id: Minus voluptas qui dicta molestiae omnis reprehenderit.
                 service_placements:
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
@@ -60782,7 +61092,7 @@ components:
                 code:
                     type: string
                     description: Diagnostic category.
-                    example: incomplete_c4_notation
+                    example: missing_c4_edge
                     enum:
                         - compile_error
                         - refresh_error
@@ -60794,6 +61104,12 @@ components:
                         - missing_service_doc
                         - client_package_name
                         - service_location
+                        - missing_program_entrypoint
+                command_dir:
+                    type: string
+                    description: Module-relative command directory when code is missing_program_entrypoint.
+                    example: "139"
+                    minLength: 1
                 file:
                     type: string
                     description: Repository-relative file path when known.
@@ -60830,7 +61146,8 @@ components:
                         - Eveniet omnis explicabo repudiandae non ea vero.
                         - Quidem dicta nemo.
                         - Exercitationem velit aliquid.
-                code: incomplete_c4_notation
+                code: missing_c4_edge
+                command_dir: "139"
                 file: Quo rerum repudiandae.
                 flow_key: ddh
                 line: 8700192173967439402
@@ -64775,7 +65092,8 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: incomplete_c4_notation
+                          code: missing_c4_edge
+                          command_dir: "139"
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -64791,7 +65109,8 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: incomplete_c4_notation
+                          code: missing_c4_edge
+                          command_dir: "139"
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -64807,7 +65126,8 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: incomplete_c4_notation
+                          code: missing_c4_edge
+                          command_dir: "139"
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -64823,7 +65143,8 @@ components:
                                 - Eveniet omnis explicabo repudiandae non ea vero.
                                 - Quidem dicta nemo.
                                 - Exercitationem velit aliquid.
-                          code: incomplete_c4_notation
+                          code: missing_c4_edge
+                          command_dir: "139"
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
@@ -66278,19 +66599,23 @@ components:
                         $ref: '#/components/schemas/ServicePlacement'
                     description: Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.
                     example:
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
-                        - code: new
+                        - adopted_command_file_count: 1825694379096978260
+                          code: new
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
@@ -68143,7 +68468,8 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -68159,7 +68485,8 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -68175,7 +68502,8 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -68191,7 +68519,8 @@ components:
                             - Eveniet omnis explicabo repudiandae non ea vero.
                             - Quidem dicta nemo.
                             - Exercitationem velit aliquid.
-                      code: incomplete_c4_notation
+                      code: missing_c4_edge
+                      command_dir: "139"
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
@@ -69640,19 +69969,23 @@ components:
                 layout_json: Aspernatur suscipit suscipit.
                 model_json: Ut commodi vitae itaque.
                 new_service_code:
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
-                    - code: new
+                    - adopted_command_file_count: 1825694379096978260
+                      code: new
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja

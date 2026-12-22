@@ -71,6 +71,20 @@ can name a package that a main imports together with the exact Goa service
 contract. `Prop("commandPackage", "cmd/order-api")` selects a command when
 several match.
 
+When a request selects a plain Go program in Discover, the Architect names
+that main package in `commandPackage` and a free implementation directory in
+`implementationPackage`. Story refresh verifies the command's active Go files
+declare `func main` and checks placement at the draft's project commit.
+Saving a proposal or a refreshed
+revision requires the same command and commit in that request's saved scope.
+The proposal records a file count. The owner can page through those files and
+open each one at the inspected commit. Those reads use the assignment's
+command scope and never consult working files. Agreement authorizes the
+Builder to update the command and write the new implementation. At the module
+root, the assignment covers only the command's Go package files there.
+`highbay gen` uses committed package links and existing generation ownership,
+so the Model properties alone cannot claim a plain command.
+
 For a Goa service that declares an agent and has zero methods, the Architect
 can adopt an existing worker by setting both properties in its Model container.
 The command must directly import one of that service's generated agent packages

@@ -631,6 +631,18 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 				return "", nil, err
 			}
 			project.Selections = combined.ServiceSelections
+			project.ProgramAdoptions = make(map[string]string, len(revision.systemEval.AdoptedPrograms))
+			for _, key := range slices.Sorted(maps.Keys(revision.systemEval.AdoptedPrograms)) {
+				command := locations[key].Command
+				if err := checkCommittedProgramEntrypoint(ctx, repo, prefix, projectCommit, project, command); err != nil {
+					var missing *missingProgramEntrypoint
+					if errors.As(err, &missing) {
+						return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf("%w. Retry Build setup after restoring the program", err))
+					}
+					return "", nil, err
+				}
+				project.ProgramAdoptions[key] = command
+			}
 			resolved, newCode, issues := designeval.ResolveProjectServiceLocations(combined.ServicePackages, project)
 			if len(issues) > 0 {
 				return "", nil, buildLocationError(issues)

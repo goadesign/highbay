@@ -484,6 +484,14 @@ type Client struct {
 	// to the get_revision_repository_document endpoint.
 	GetRevisionRepositoryDocumentDoer goahttp.Doer
 
+	// ListProposalCommandFiles Doer is the HTTP client used to make requests to
+	// the list_proposal_command_files endpoint.
+	ListProposalCommandFilesDoer goahttp.Doer
+
+	// GetProposalCommandFile Doer is the HTTP client used to make requests to the
+	// get_proposal_command_file endpoint.
+	GetProposalCommandFileDoer goahttp.Doer
+
 	// GetStudioSnapshot Doer is the HTTP client used to make requests to the
 	// get_studio_snapshot endpoint.
 	GetStudioSnapshotDoer goahttp.Doer
@@ -711,6 +719,8 @@ func NewClient(
 		ReviewVerificationDoer:            doer,
 		GetRepositoryDocumentDoer:         doer,
 		GetRevisionRepositoryDocumentDoer: doer,
+		ListProposalCommandFilesDoer:      doer,
+		GetProposalCommandFileDoer:        doer,
 		GetStudioSnapshotDoer:             doer,
 		GetStudioSourceIndexDoer:          doer,
 		AnswerDecisionsDoer:               doer,
@@ -3325,6 +3335,54 @@ func (c *Client) GetRevisionRepositoryDocument() goa.Endpoint {
 		resp, err := c.GetRevisionRepositoryDocumentDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_revision_repository_document", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListProposalCommandFiles returns an endpoint that makes HTTP requests to the
+// highbay service list_proposal_command_files server.
+func (c *Client) ListProposalCommandFiles() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListProposalCommandFilesRequest(c.encoder)
+		decodeResponse = DecodeListProposalCommandFilesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListProposalCommandFilesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListProposalCommandFilesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_proposal_command_files", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetProposalCommandFile returns an endpoint that makes HTTP requests to the
+// highbay service get_proposal_command_file server.
+func (c *Client) GetProposalCommandFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetProposalCommandFileRequest(c.encoder)
+		decodeResponse = DecodeGetProposalCommandFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetProposalCommandFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetProposalCommandFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_proposal_command_file", err)
 		}
 		return decodeResponse(resp)
 	}

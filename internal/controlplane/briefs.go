@@ -474,7 +474,7 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 // checkProposalBrief verifies the scope the Architect read before publishing
 // the proposal. The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposalBrief(
-	before briefRecord, madeFrom *madeFromSnapshot, authored map[string]string, outcomesRevision *int64,
+	before briefRecord, snapshot refreshedSnapshot, authored map[string]string, outcomesRevision *int64,
 ) error {
 	current, found, err := c.cards.loadBrief(before.ChangeID)
 	if err != nil {
@@ -490,17 +490,25 @@ func (c *ControlPlane) checkProposalBrief(
 		!reflect.DeepEqual(before.Delivery.briefRepositoryScope, current.Delivery.briefRepositoryScope) {
 		return genhighbay.MakeConflict(errors.New("the owner changed this request's repository scope; open the brief again"))
 	}
-	if current.Delivery != nil && madeFrom != nil && madeFrom.projectCommit() != string(current.Delivery.Commit) {
+	if current.Delivery != nil && snapshot.madeFrom != nil && snapshot.madeFrom.projectCommit() != string(current.Delivery.Commit) {
 		return genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
+	}
+	if err := checkProposedProgram(current, snapshot); err != nil {
+		return err
 	}
 	return checkBriefSourcePrivacy(current, authored)
 }
 
-// checkProposalSourcePrivacy reads the current private brief for a revision.
+// checkRevisedProposalBrief checks the saved program choice and private source references.
 // The caller holds the card lock through the proposal write.
-func (c *ControlPlane) checkProposalSourcePrivacy(changeID string, authored map[string]string) error {
+func (c *ControlPlane) checkRevisedProposalBrief(
+	changeID string, snapshot refreshedSnapshot, authored map[string]string,
+) error {
 	brief, _, err := c.cards.loadBrief(changeID)
 	if err != nil {
+		return err
+	}
+	if err := checkProposedProgram(brief, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(brief, authored)

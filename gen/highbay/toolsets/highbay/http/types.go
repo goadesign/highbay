@@ -702,6 +702,9 @@ type (
 		// has a next step. The Skeptic's read does not return it.
 		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 		// The repository commit and any service the owner selected for this request.
+		// For a selected plain Go program, name its package_dir as commandPackage in
+		// the service's Model container and name a free implementationPackage for the
+		// new service.
 		RepositoryScope *RepositoryScopeTransport `json:"repository_scope,omitempty"`
 		// Committed Markdown references for the Architect, using the authorized
 		// repository scope when present.
@@ -4865,6 +4868,10 @@ type (
 		// Whether the evaluated design uses existing code or reserves the location for
 		// new code.
 		Code *string `json:"code"`
+		// Committed files in the writable scope of the existing command the proposal
+		// would use with a new implementation. Omitted for ordinary new or already
+		// linked commands.
+		AdoptedCommandFileCount *int `json:"adopted_command_file_count,omitempty"`
 	}
 	// ServiceStartupApprovedTransport is the internal JSON transport type for ServiceStartupApprovedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5355,6 +5362,8 @@ type (
 		TargetKey *string `json:"target_key,omitempty"`
 		// Structured naming failure; present exactly when code is client_package_name.
 		ClientPackage *ClientPackageNamingTransport `json:"client_package,omitempty"`
+		// Module-relative command directory when code is missing_program_entrypoint.
+		CommandDir *string `json:"command_dir,omitempty"`
 		// Plain-English explanation and fix guidance. A refresh_error names the failed
 		// action and any known remedy without including compiler or Git output.
 		Message *string `json:"message"`

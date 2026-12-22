@@ -17440,6 +17440,358 @@ func DecodeGetRevisionRepositoryDocumentResponse(decoder func(*http.Response) go
 	}
 }
 
+// BuildListProposalCommandFilesRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "list_proposal_command_files" endpoint
+func (c *Client) BuildListProposalCommandFilesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID        string
+		requestRevision string
+	)
+	{
+		p, ok := v.(*highbay.ListProposalCommandFilesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "list_proposal_command_files", "*highbay.ListProposalCommandFilesPayload", v)
+		}
+		changeID = p.ChangeID
+		requestRevision = p.RequestRevision
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/revisions/%v/command-files", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(requestRevision)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListProposalCommandFilesHighbayPath(changeID, requestRevision), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_proposal_command_files", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListProposalCommandFilesRequest returns an encoder for requests sent
+// to the highbay list_proposal_command_files server.
+func EncodeListProposalCommandFilesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ListProposalCommandFilesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "list_proposal_command_files", "*highbay.ListProposalCommandFilesPayload", v)
+		}
+		values := req.URL.Query()
+		if p.Cursor != nil {
+			values.Add("cursor", *p.Cursor)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListProposalCommandFilesResponse returns a decoder for responses
+// returned by the highbay list_proposal_command_files endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListProposalCommandFilesResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListProposalCommandFilesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListProposalCommandFilesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			err = ValidateListProposalCommandFilesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_command_files", err)
+			}
+			res := NewListProposalCommandFilesProposalCommandFilesOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ListProposalCommandFilesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			err = ValidateListProposalCommandFilesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_command_files", err)
+			}
+			return nil, NewListProposalCommandFilesNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ListProposalCommandFilesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			err = ValidateListProposalCommandFilesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_command_files", err)
+			}
+			return nil, NewListProposalCommandFilesConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ListProposalCommandFilesUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			err = ValidateListProposalCommandFilesUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_command_files", err)
+			}
+			return nil, NewListProposalCommandFilesUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListProposalCommandFilesUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			err = ValidateListProposalCommandFilesUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_command_files", err)
+			}
+			return nil, NewListProposalCommandFilesUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListProposalCommandFilesForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			err = ValidateListProposalCommandFilesForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_command_files", err)
+			}
+			return nil, NewListProposalCommandFilesForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_command_files", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_proposal_command_files", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetProposalCommandFileRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_proposal_command_file" endpoint
+func (c *Client) BuildGetProposalCommandFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID        string
+		requestRevision string
+	)
+	{
+		p, ok := v.(*highbay.GetProposalCommandFilePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_proposal_command_file", "*highbay.GetProposalCommandFilePayload", v)
+		}
+		changeID = p.ChangeID
+		requestRevision = p.RequestRevision
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/revisions/%v/command-file", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(requestRevision)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetProposalCommandFileHighbayPath(changeID, requestRevision), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_proposal_command_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetProposalCommandFileRequest returns an encoder for requests sent to
+// the highbay get_proposal_command_file server.
+func EncodeGetProposalCommandFileRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetProposalCommandFilePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_proposal_command_file", "*highbay.GetProposalCommandFilePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetProposalCommandFileResponse returns a decoder for responses
+// returned by the highbay get_proposal_command_file endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetProposalCommandFileResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetProposalCommandFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetProposalCommandFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			err = ValidateGetProposalCommandFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_command_file", err)
+			}
+			res := NewGetProposalCommandFileCheckedFileSourceOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetProposalCommandFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			err = ValidateGetProposalCommandFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_command_file", err)
+			}
+			return nil, NewGetProposalCommandFileNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetProposalCommandFileConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			err = ValidateGetProposalCommandFileConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_command_file", err)
+			}
+			return nil, NewGetProposalCommandFileConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetProposalCommandFileUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			err = ValidateGetProposalCommandFileUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_command_file", err)
+			}
+			return nil, NewGetProposalCommandFileUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetProposalCommandFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			err = ValidateGetProposalCommandFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_command_file", err)
+			}
+			return nil, NewGetProposalCommandFileUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetProposalCommandFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			err = ValidateGetProposalCommandFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_command_file", err)
+			}
+			return nil, NewGetProposalCommandFileForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_command_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_proposal_command_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetStudioSnapshotRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "get_studio_snapshot" endpoint
 func (c *Client) BuildGetStudioSnapshotRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -22674,12 +23026,13 @@ func unmarshalTraceSpanResponseBodyToHighbayTraceSpan(v *TraceSpanResponseBody) 
 // *StudioDesignDiagnosticResponseBody.
 func unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(v *StudioDesignDiagnosticResponseBody) *highbay.StudioDesignDiagnostic {
 	res := &highbay.StudioDesignDiagnostic{
-		Code:      *v.Code,
-		File:      v.File,
-		Line:      v.Line,
-		FlowKey:   v.FlowKey,
-		TargetKey: v.TargetKey,
-		Message:   *v.Message,
+		Code:       *v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    *v.Message,
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming(v.ClientPackage)
@@ -22712,10 +23065,11 @@ func unmarshalClientPackageNamingResponseBodyToHighbayClientPackageNaming(v *Cli
 // *ServicePlacementResponseBody.
 func unmarshalServicePlacementResponseBodyToHighbayServicePlacement(v *ServicePlacementResponseBody) *highbay.ServicePlacement {
 	res := &highbay.ServicePlacement{
-		ServiceKey:        *v.ServiceKey,
-		ImplementationDir: *v.ImplementationDir,
-		CommandDir:        v.CommandDir,
-		Code:              *v.Code,
+		ServiceKey:              *v.ServiceKey,
+		ImplementationDir:       *v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    *v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
 	}
 
 	return res

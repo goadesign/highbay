@@ -594,6 +594,16 @@ func GetRevisionRepositoryDocumentHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/studio/repository-document", changeID)
 }
 
+// ListProposalCommandFilesHighbayPath returns the URL path to the highbay service list_proposal_command_files HTTP endpoint.
+func ListProposalCommandFilesHighbayPath(changeID string, requestRevision string) string {
+	return fmt.Sprintf("/changes/%v/revisions/%v/command-files", changeID, requestRevision)
+}
+
+// GetProposalCommandFileHighbayPath returns the URL path to the highbay service get_proposal_command_file HTTP endpoint.
+func GetProposalCommandFileHighbayPath(changeID string, requestRevision string) string {
+	return fmt.Sprintf("/changes/%v/revisions/%v/command-file", changeID, requestRevision)
+}
+
 // GetStudioSnapshotHighbayPath returns the URL path to the highbay service get_studio_snapshot HTTP endpoint.
 func GetStudioSnapshotHighbayPath() string {
 	return "/studio/snapshot"

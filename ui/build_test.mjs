@@ -12562,12 +12562,20 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       launchUnavailable: false,
       updating: false,
       includes: [],
+      request: async () => ({ ok: false, status: 500 }),
       newServiceCode: [{
         service_key: "refunds",
         title: "Refunds",
         implementation_dir: "services/refudns-api",
         command_dir: "services/refudns-api/cmd/run",
         code: "new",
+      }, {
+        service_key: "receipts",
+        title: "Receipts",
+        implementation_dir: "services/receipts-api",
+        command_dir: ".",
+        code: "new",
+        adopted_command_file_count: 16,
       }],
       waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: baseSnapshot.flows, affectedFlowKeys: new Set(baseSnapshot.flows.map((flow) => flow.key)), changeID: "chg-orders", revision: "rev-1" },
@@ -12592,6 +12600,11 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     "the primary action keeps its position when the reserved paths change");
   assert.match(proposalHtml, /Refunds: new code in <code[^>]*>services\/refudns-api<\/code>/);
   assert.match(proposalHtml, /Refunds: command in <code[^>]*>services\/refudns-api\/cmd\/run<\/code>/);
+  assertAppearsBefore(proposalHtml, "Connect Receipts to the program in the root Go package", "Agree and build",
+    "the adoption plan appears before Agreement");
+  assert.match(proposalHtml, /will add the service in <code[^>]*>services\/receipts-api<\/code>/);
+  assert.match(proposalHtml, /aria-expanded="false">Browse 16 existing files/);
+  assert.match(proposalHtml, /The Builder can edit files in the root Go package/);
 
   const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
   const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {

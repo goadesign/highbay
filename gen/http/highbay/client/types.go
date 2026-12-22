@@ -2517,6 +2517,9 @@ type GetBriefResponseBody struct {
 	// has a next step. The Skeptic's read does not return it.
 	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
@@ -2739,7 +2742,7 @@ type GetLegacyCleanupDiffResponseBody struct {
 type GetLegacyCleanupFileSourceResponseBody struct {
 	// Commit containing the selected version of the file.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Module-relative path the owner selected in the review.
+	// Module-relative path the owner selected.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 	// Complete source text or a reason Highbay cannot show it.
 	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
@@ -2922,7 +2925,7 @@ type GetTestRepairFileResponseBody struct {
 type GetTestRepairFileSourceResponseBody struct {
 	// Commit containing the selected version of the file.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
-	// Module-relative path the owner selected in the review.
+	// Module-relative path the owner selected.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 	// Complete source text or a reason Highbay cannot show it.
 	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
@@ -3726,6 +3729,30 @@ type GetRepositoryDocumentResponseBody struct {
 type GetRevisionRepositoryDocumentResponseBody struct {
 	// Committed UTF-8 Markdown for the selected file.
 	Markdown *string `form:"markdown,omitempty" json:"markdown,omitempty" xml:"markdown,omitempty"`
+}
+
+// ListProposalCommandFilesResponseBody is the type of the "highbay" service
+// "list_proposal_command_files" endpoint HTTP response body.
+type ListProposalCommandFilesResponseBody struct {
+	// The project commit the proposal inspected.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Module-relative paths within the selected command's writable scope, in path
+	// order.
+	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
+	// Selects the next page of this proposal's files. Omitted at the end of the
+	// list.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// GetProposalCommandFileResponseBody is the type of the "highbay" service
+// "get_proposal_command_file" endpoint HTTP response body.
+type GetProposalCommandFileResponseBody struct {
+	// Commit containing the selected version of the file.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// Module-relative path the owner selected.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// Complete source text or a reason Highbay cannot show it.
+	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
 }
 
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
@@ -12930,6 +12957,196 @@ type GetRevisionRepositoryDocumentForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// ListProposalCommandFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListProposalCommandFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalCommandFilesConflictResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListProposalCommandFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalCommandFilesUnprocessableResponseBody is the type of the
+// "highbay" service "list_proposal_command_files" endpoint HTTP response body
+// for the "unprocessable" error.
+type ListProposalCommandFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalCommandFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListProposalCommandFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalCommandFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_proposal_command_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListProposalCommandFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalCommandFileNotFoundResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetProposalCommandFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalCommandFileConflictResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetProposalCommandFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalCommandFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetProposalCommandFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalCommandFileUnavailableResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetProposalCommandFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalCommandFileForbiddenResponseBody is the type of the "highbay"
+// service "get_proposal_command_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetProposalCommandFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetStudioSnapshotNotFoundResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "not_found" error.
 type GetStudioSnapshotNotFoundResponseBody struct {
@@ -15454,6 +15671,8 @@ type StudioDesignDiagnosticResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
 	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `form:"command_dir,omitempty" json:"command_dir,omitempty" xml:"command_dir,omitempty"`
 	// Plain-English explanation and fix guidance. A refresh_error names the failed
 	// action and any known remedy without including compiler or Git output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
@@ -15484,6 +15703,10 @@ type ServicePlacementResponseBody struct {
 	// Whether the evaluated design uses existing code or reserves the location for
 	// new code.
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int `form:"adopted_command_file_count,omitempty" json:"adopted_command_file_count,omitempty" xml:"adopted_command_file_count,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -51109,6 +51332,198 @@ func NewGetRevisionRepositoryDocumentForbidden(body *GetRevisionRepositoryDocume
 	return v
 }
 
+// NewListProposalCommandFilesProposalCommandFilesOK builds a "highbay" service
+// "list_proposal_command_files" endpoint result from a HTTP "OK" response.
+func NewListProposalCommandFilesProposalCommandFilesOK(body *ListProposalCommandFilesResponseBody) *highbay.ProposalCommandFiles {
+	v := &highbay.ProposalCommandFiles{
+		Commit:     highbay.RepositoryCommit(*body.Commit),
+		NextCursor: body.NextCursor,
+	}
+	v.Paths = make([]string, len(body.Paths))
+	for i, val := range body.Paths {
+		v.Paths[i] = val
+	}
+
+	return v
+}
+
+// NewListProposalCommandFilesNotFound builds a highbay service
+// list_proposal_command_files endpoint not_found error.
+func NewListProposalCommandFilesNotFound(body *ListProposalCommandFilesNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalCommandFilesConflict builds a highbay service
+// list_proposal_command_files endpoint conflict error.
+func NewListProposalCommandFilesConflict(body *ListProposalCommandFilesConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalCommandFilesUnprocessable builds a highbay service
+// list_proposal_command_files endpoint unprocessable error.
+func NewListProposalCommandFilesUnprocessable(body *ListProposalCommandFilesUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalCommandFilesUnavailable builds a highbay service
+// list_proposal_command_files endpoint unavailable error.
+func NewListProposalCommandFilesUnavailable(body *ListProposalCommandFilesUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalCommandFilesForbidden builds a highbay service
+// list_proposal_command_files endpoint forbidden error.
+func NewListProposalCommandFilesForbidden(body *ListProposalCommandFilesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalCommandFileCheckedFileSourceOK builds a "highbay" service
+// "get_proposal_command_file" endpoint result from a HTTP "OK" response.
+func NewGetProposalCommandFileCheckedFileSourceOK(body *GetProposalCommandFileResponseBody) *highbay.CheckedFileSource {
+	v := &highbay.CheckedFileSource{
+		Commit: highbay.RepositoryCommit(*body.Commit),
+		Path:   *body.Path,
+	}
+	switch string(body.Content.Kind()) {
+	case "text":
+		actual, _ := body.Content.AsText()
+		obj := highbay.CheckedFileTextBranchText(actual)
+
+		u := v.Content
+		u.SetText((highbay.CheckedFileTextBranchText)(obj))
+		v.Content = u
+	case "omitted":
+		actual, _ := body.Content.AsOmitted()
+		obj := highbay.SourceTextOmission(actual)
+
+		u := v.Content
+		u.SetOmitted((highbay.SourceTextOmission)(obj))
+		v.Content = u
+	}
+
+	return v
+}
+
+// NewGetProposalCommandFileNotFound builds a highbay service
+// get_proposal_command_file endpoint not_found error.
+func NewGetProposalCommandFileNotFound(body *GetProposalCommandFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalCommandFileConflict builds a highbay service
+// get_proposal_command_file endpoint conflict error.
+func NewGetProposalCommandFileConflict(body *GetProposalCommandFileConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalCommandFileUnprocessable builds a highbay service
+// get_proposal_command_file endpoint unprocessable error.
+func NewGetProposalCommandFileUnprocessable(body *GetProposalCommandFileUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalCommandFileUnavailable builds a highbay service
+// get_proposal_command_file endpoint unavailable error.
+func NewGetProposalCommandFileUnavailable(body *GetProposalCommandFileUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalCommandFileForbidden builds a highbay service
+// get_proposal_command_file endpoint forbidden error.
+func NewGetProposalCommandFileForbidden(body *GetProposalCommandFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetStudioSnapshotStudioSnapshotOK builds a "highbay" service
 // "get_studio_snapshot" endpoint result from a HTTP "OK" response.
 func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *highbay.StudioSnapshot {
@@ -60115,6 +60530,62 @@ func ValidateGetRepositoryDocumentResponseBody(body *GetRepositoryDocumentRespon
 func ValidateGetRevisionRepositoryDocumentResponseBody(body *GetRevisionRepositoryDocumentResponseBody) (err error) {
 	if body.Markdown == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return
+}
+
+// ValidateListProposalCommandFilesResponseBody runs the validations defined on
+// ListProposalCommandFilesResponseBody
+func ValidateListProposalCommandFilesResponseBody(body *ListProposalCommandFilesResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateGetProposalCommandFileResponseBody runs the validations defined on
+// GetProposalCommandFileResponseBody
+func ValidateGetProposalCommandFileResponseBody(body *GetProposalCommandFileResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 4096, false))
+		}
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -73203,6 +73674,246 @@ func ValidateGetRevisionRepositoryDocumentForbiddenResponseBody(body *GetRevisio
 	return
 }
 
+// ValidateListProposalCommandFilesNotFoundResponseBody runs the validations
+// defined on ListProposalCommandFilesNotFoundResponseBody
+func ValidateListProposalCommandFilesNotFoundResponseBody(body *ListProposalCommandFilesNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalCommandFilesConflictResponseBody runs the validations
+// defined on ListProposalCommandFilesConflictResponseBody
+func ValidateListProposalCommandFilesConflictResponseBody(body *ListProposalCommandFilesConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalCommandFilesUnprocessableResponseBody runs the
+// validations defined on ListProposalCommandFilesUnprocessableResponseBody
+func ValidateListProposalCommandFilesUnprocessableResponseBody(body *ListProposalCommandFilesUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalCommandFilesUnavailableResponseBody runs the validations
+// defined on ListProposalCommandFilesUnavailableResponseBody
+func ValidateListProposalCommandFilesUnavailableResponseBody(body *ListProposalCommandFilesUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalCommandFilesForbiddenResponseBody runs the validations
+// defined on ListProposalCommandFilesForbiddenResponseBody
+func ValidateListProposalCommandFilesForbiddenResponseBody(body *ListProposalCommandFilesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalCommandFileNotFoundResponseBody runs the validations
+// defined on GetProposalCommandFileNotFoundResponseBody
+func ValidateGetProposalCommandFileNotFoundResponseBody(body *GetProposalCommandFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalCommandFileConflictResponseBody runs the validations
+// defined on GetProposalCommandFileConflictResponseBody
+func ValidateGetProposalCommandFileConflictResponseBody(body *GetProposalCommandFileConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalCommandFileUnprocessableResponseBody runs the validations
+// defined on GetProposalCommandFileUnprocessableResponseBody
+func ValidateGetProposalCommandFileUnprocessableResponseBody(body *GetProposalCommandFileUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalCommandFileUnavailableResponseBody runs the validations
+// defined on GetProposalCommandFileUnavailableResponseBody
+func ValidateGetProposalCommandFileUnavailableResponseBody(body *GetProposalCommandFileUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalCommandFileForbiddenResponseBody runs the validations
+// defined on GetProposalCommandFileForbiddenResponseBody
+func ValidateGetProposalCommandFileForbiddenResponseBody(body *GetProposalCommandFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetStudioSnapshotNotFoundResponseBody runs the validations defined
 // on GetStudioSnapshotNotFoundResponseBody
 func ValidateGetStudioSnapshotNotFoundResponseBody(body *GetStudioSnapshotNotFoundResponseBody) (err error) {
@@ -79727,8 +80438,8 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location" || *body.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if body.Line != nil {
@@ -79744,6 +80455,11 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 	if body.ClientPackage != nil {
 		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, "body.client_package"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
 		}
 	}
 	if body.Message != nil {
@@ -79764,8 +80480,8 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location" || *body.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if body.Line != nil {
@@ -79781,6 +80497,11 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 	if body.ClientPackage != nil {
 		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, path+".client_package"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
 		}
 	}
 	if body.Message != nil {
@@ -79847,6 +80568,11 @@ func ValidateServicePlacementResponseBody(body *ServicePlacementResponseBody) (e
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"existing", "new"}))
 		}
 	}
+	if body.AdoptedCommandFileCount != nil {
+		if *body.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", *body.AdoptedCommandFileCount, 1, true))
+		}
+	}
 	return
 }
 
@@ -79880,6 +80606,11 @@ func validateServicePlacementResponseBody(body *ServicePlacementResponseBody, pa
 	if body.Code != nil {
 		if !(*body.Code == "existing" || *body.Code == "new") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".code", *body.Code, []any{"existing", "new"}))
+		}
+	}
+	if body.AdoptedCommandFileCount != nil {
+		if *body.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".adopted_command_file_count", *body.AdoptedCommandFileCount, 1, true))
 		}
 	}
 	return

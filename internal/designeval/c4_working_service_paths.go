@@ -23,23 +23,51 @@ import (
 // establish that the worker's implementation belongs to the chosen directory.
 func HasAuthoredPackageCode(pkg ProjectPackage, open func(string) (io.ReadCloser, error)) (bool, error) {
 	for _, name := range pkg.SourceFiles {
-		file, err := open(name)
+		parsed, err := parseProjectGoFile(name, open)
 		if err != nil {
-			return false, fmt.Errorf("read project source %q: %w", name, err)
-		}
-		data, err := io.ReadAll(file)
-		if err := errors.Join(err, file.Close()); err != nil {
-			return false, fmt.Errorf("read project source %q: %w", name, err)
-		}
-		parsed, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ParseComments|parser.SkipObjectResolution)
-		if err != nil {
-			return false, fmt.Errorf("parse project source %q: %w", name, err)
+			return false, err
 		}
 		if !ast.IsGenerated(parsed) && hasApplicationDeclarations(parsed) {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// HasMainEntrypoint checks the active Go sources of a selected command.
+// go list can still say package main after the last func main was removed.
+func HasMainEntrypoint(pkg ProjectPackage, open func(string) (io.ReadCloser, error)) (bool, error) {
+	for _, name := range pkg.SourceFiles {
+		parsed, err := parseProjectGoFile(name, open)
+		if err != nil {
+			return false, err
+		}
+		for _, decl := range parsed.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if ok && fn.Name.Name == "main" && fn.Recv == nil &&
+				fn.Type.TypeParams == nil && fn.Type.Params.NumFields() == 0 && fn.Type.Results.NumFields() == 0 {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// parseProjectGoFile parses the same pinned or working source the caller opened.
+func parseProjectGoFile(name string, open func(string) (io.ReadCloser, error)) (*ast.File, error) {
+	file, err := open(name)
+	if err != nil {
+		return nil, fmt.Errorf("read project source %q: %w", name, err)
+	}
+	data, err := io.ReadAll(file)
+	if err := errors.Join(err, file.Close()); err != nil {
+		return nil, fmt.Errorf("read project source %q: %w", name, err)
+	}
+	parsed, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		return nil, fmt.Errorf("parse project source %q: %w", name, err)
+	}
+	return parsed, nil
 }
 
 // workingWorkerCode checks the selected package inside the module Go listed.

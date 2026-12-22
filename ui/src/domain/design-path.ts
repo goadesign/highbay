@@ -143,6 +143,11 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
       const name = target === undefined ? undefined : serviceTitle(snapshot, target);
       return `Where ${name ?? "this service"} runs isn't confirmed.`;
     }
+    case "missing_program_entrypoint": {
+      const directory = diagnostic.command_dir;
+      const place = directory === "." ? " at the module root" : directory === undefined ? "" : ` in ${directory}`;
+      return `Restore the main function for the selected program${place}, then check the design again.`;
+    }
     case "missing_service_doc": {
       if (target === undefined || target === "index") return "The design overview document is missing.";
       const name = serviceTitle(snapshot, target);

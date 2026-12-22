@@ -8659,6 +8659,11 @@ func ValidateServicePlacementTransport(body *ServicePlacementTransport) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"existing", "new"}))
 		}
 	}
+	if body.AdoptedCommandFileCount != nil {
+		if *body.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", *body.AdoptedCommandFileCount, 1, true))
+		}
+	}
 	return
 }
 
@@ -9572,8 +9577,8 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Code != nil {
-		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location"}))
+		if !(*body.Code == "compile_error" || *body.Code == "refresh_error" || *body.Code == "unresolved_key" || *body.Code == "missing_c4_edge" || *body.Code == "incomplete_c4_notation" || *body.Code == "option_mismatch" || *body.Code == "missing_doc_anchor" || *body.Code == "missing_service_doc" || *body.Code == "client_package_name" || *body.Code == "service_location" || *body.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *body.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
 		}
 	}
 	if body.Line != nil {
@@ -9589,6 +9594,11 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 	if body.ClientPackage != nil {
 		if err2 := ValidateClientPackageNamingTransport(body.ClientPackage); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.CommandDir != nil {
+		if utf8.RuneCountInString(*body.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *body.CommandDir, utf8.RuneCountInString(*body.CommandDir), 1, true))
 		}
 	}
 	if body.Message != nil {

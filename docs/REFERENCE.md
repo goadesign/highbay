@@ -1259,6 +1259,8 @@ all act for that owner.
 | [`get_studio_source_index`](#get_studio_source_index) | ✓ | | | | | | HTTP |
 | [`get_repository_document`](#get_repository_document) | ✓ | | | | | | HTTP |
 | [`get_revision_repository_document`](#get_revision_repository_document) | ✓ | | | | | | HTTP |
+| [`list_proposal_command_files`](#list_proposal_command_files) | ✓ | | | | | | HTTP |
+| [`get_proposal_command_file`](#get_proposal_command_file) | ✓ | | | | | | HTTP |
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
@@ -2771,7 +2773,7 @@ source files, and step-through data.
 | `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
-| `new_service_code` | The implementation and command locations a proposal reserves for new source. The proposal shows the folders before Agreement. |
+| `new_service_code` | The implementation and command locations a proposal reserves for new source. An adopted command also has an `adopted_command_file_count` for its eligible committed files. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
 | `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
 | `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
@@ -2898,6 +2900,23 @@ the same path and size rules as [`get_repository_document`](#get_repository_docu
 | `not_found` (`404`) | The request, its committed repository baseline, or the eligible regular Markdown file is unavailable. |
 | `conflict` (`409`) | The revision is unavailable or its document baseline changed. Reopen the saved design to read its references. |
 | `unprocessable` (`422`) | The file exceeds the 1 MiB read limit or is not UTF-8 text. |
+
+#### `list_proposal_command_files`
+
+The project owner sends `GET /changes/{change_id}/revisions/{request_revision}/command-files`
+for the current proposal. Highbay reads the proposal's selected program at the
+inspected commit and returns its `commit` and a page of eligible regular files
+in `paths`. Use `next_cursor`, when present, as `cursor` on the same proposal
+to read the next page.
+
+#### `get_proposal_command_file`
+
+The project owner sends `GET /changes/{change_id}/revisions/{request_revision}/command-file`
+with a `path` from that list. Highbay returns `commit`, `path`, and the exact
+UTF-8 `content`, or an omission reason for a binary file or a file over 1 MiB.
+The file read refuses paths outside the command's scope. Both reads refuse a
+superseded proposal or a different repository module. Working-tree edits do
+not change the result.
 
 #### `export_agreed_design_view`
 

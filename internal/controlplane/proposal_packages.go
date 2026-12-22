@@ -19,6 +19,7 @@ import (
 	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testwriter"
 )
 
 // proposalSourceError retains a committed source failure for the Go caller
@@ -26,6 +27,14 @@ import (
 type proposalSourceError struct {
 	kind string
 	err  error
+}
+
+// missingProgramEntrypoint names an adopted command with no usable Go entrypoint.
+type missingProgramEntrypoint struct{ command string }
+
+// Error names the command and the missing declaration.
+func (e *missingProgramEntrypoint) Error() string {
+	return fmt.Sprintf("the selected program at %s needs a func main in its active Go files", e.command)
 }
 
 const (
@@ -70,16 +79,110 @@ func (c *ControlPlane) resolveProposalServices(
 		}
 	}
 	project.Selections = eval.ServiceSelections
+	for key, selection := range project.Selections {
+		if _, published := project.Published[key]; published || project.Managed[key] {
+			continue
+		}
+		if _, found := project.MainPackage(selection.Command); !found {
+			continue
+		}
+		if project.ProgramAdoptions == nil {
+			project.ProgramAdoptions = make(map[string]string)
+		}
+		project.ProgramAdoptions[key] = selection.Command
+	}
 	locations, newCode, issues := designeval.ResolveProjectServiceLocations(eval.ServicePackages, project)
 	eval.ServiceLocations = locations
-	eval.NewServiceCode = newCode
+	eval.AdoptedPrograms = nil
+	for _, key := range newCode {
+		if _, found := project.ProgramAdoptions[key]; !found {
+			continue
+		}
+		location := locations[key]
+		if err := checkCommittedProgramEntrypoint(ctx, repo, prefix, commit, project, location.Command); err != nil {
+			var missing *missingProgramEntrypoint
+			if !errors.As(err, &missing) {
+				return err
+			}
+			issues[key] = err
+			delete(locations, key)
+			continue
+		}
+		generated, err := testwriter.SliceHighbayGeneratedFiles(ctx, repo, prefix, commit, location)
+		if err != nil {
+			return err
+		}
+		files, err := listCommittedProposalCommandFiles(ctx, repo, prefix, commit, location, generated)
+		if err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return fmt.Errorf("the selected main at %s has no committed command files", location.Command)
+		}
+		if eval.AdoptedPrograms == nil {
+			eval.AdoptedPrograms = make(map[string]designeval.AdoptedProgram)
+		}
+		eval.AdoptedPrograms[key] = designeval.AdoptedProgram{ModulePrefix: prefix, FileCount: len(files)}
+	}
+	eval.NewServiceCode = slices.DeleteFunc(newCode, func(key string) bool { return issues[key] != nil })
 	for _, key := range slices.Sorted(maps.Keys(issues)) {
-		eval.Diagnostics = append(eval.Diagnostics, &genhighbay.StudioDesignDiagnostic{
+		diagnostic := &genhighbay.StudioDesignDiagnostic{
 			Code: "service_location", TargetKey: &key, Message: issues[key].Error(),
-		})
+		}
+		var missing *missingProgramEntrypoint
+		if errors.As(issues[key], &missing) {
+			diagnostic.Code = "missing_program_entrypoint"
+			diagnostic.CommandDir = &missing.command
+			diagnostic.Message += ". Restore that entrypoint and refresh the Story."
+		}
+		eval.Diagnostics = append(eval.Diagnostics, diagnostic)
 	}
 	if len(issues) > 0 {
 		eval.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	}
+	return nil
+}
+
+// checkCommittedProgramEntrypoint reads only a claimed command's active Go
+// files. Ordinary generated, linked, and worker placements keep their checks.
+func checkCommittedProgramEntrypoint(
+	ctx context.Context, repo, prefix, commit string, project designeval.ProjectServiceLayout, command string,
+) error {
+	main, found := project.MainPackage(command)
+	if !found {
+		return &missingProgramEntrypoint{command: command}
+	}
+	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
+	entrypoint, err := designeval.HasMainEntrypoint(main, source.OpenFile)
+	if err := errors.Join(err, source.Close()); err != nil {
+		return err
+	}
+	if !entrypoint {
+		return &missingProgramEntrypoint{command: command}
+	}
+	return nil
+}
+
+// checkProposedProgram binds a refresh's plain program to the person's saved
+// choice for this request. The caller holds the card lock through publication.
+func checkProposedProgram(brief briefRecord, snapshot refreshedSnapshot) error {
+	if snapshot.systemEval == nil || len(snapshot.systemEval.AdoptedPrograms) == 0 {
+		return nil
+	}
+	if len(snapshot.systemEval.AdoptedPrograms) != 1 {
+		return genhighbay.MakeUnprocessable(errors.New("a proposal can adopt only the main package selected for this request"))
+	}
+	if brief.Delivery == nil || brief.Delivery.Service == nil || snapshot.madeFrom == nil {
+		return genhighbay.MakeUnprocessable(errors.New("the saved request must select this existing main package in Discover"))
+	}
+	selected, existing := brief.Delivery.Service.AsExisting()
+	for key := range snapshot.systemEval.AdoptedPrograms {
+		if !existing || selected.PackageDir != snapshot.systemEval.ServiceLocations[key].Command {
+			return genhighbay.MakeUnprocessable(errors.New("the proposal must use the main package selected for this request in Discover"))
+		}
+	}
+	if string(brief.Delivery.Commit) != snapshot.madeFrom.projectCommit() {
+		return genhighbay.MakeUnprocessable(errors.New("the proposal must use the project commit saved with the selected program in Discover"))
 	}
 	return nil
 }
@@ -100,6 +203,9 @@ func servicePlacements(eval *designeval.SystemEvaluation, keys []string) []*genh
 		}
 		if location.Command != "" {
 			placement.CommandDir = new(location.Command)
+		}
+		if program, adopts := eval.AdoptedPrograms[key]; adopts {
+			placement.AdoptedCommandFileCount = new(program.FileCount)
 		}
 		placements = append(placements, placement)
 	}
@@ -155,8 +261,10 @@ func (c *ControlPlane) readCommittedServicePackages(
 		if selection.Implementation != "" {
 			candidates[selection.Implementation] = true
 		}
-		if len(eval.WorkerAgentPackages[key]) > 0 {
+		if selection.Command != "" {
 			candidates[selection.Command] = true
+		}
+		if len(eval.WorkerAgentPackages[key]) > 0 {
 			if selection.Implementation != "" {
 				workerImplementations = append(workerImplementations, selection.Implementation)
 			}

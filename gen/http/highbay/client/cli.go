@@ -4034,6 +4034,110 @@ func BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocum
 	return v, nil
 }
 
+// BuildListProposalCommandFilesPayload builds the payload for the highbay
+// list_proposal_command_files endpoint from CLI flags.
+func BuildListProposalCommandFilesPayload(highbayListProposalCommandFilesChangeID *string, highbayListProposalCommandFilesRequestRevision *string, highbayListProposalCommandFilesCursor *string) (*highbay.ListProposalCommandFilesPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayListProposalCommandFilesChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayListProposalCommandFilesChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayListProposalCommandFilesRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayListProposalCommandFilesRequestRevision
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cursor *string
+	{
+		if highbayListProposalCommandFilesCursor != nil {
+			cursor = highbayListProposalCommandFilesCursor
+			if utf8.RuneCountInString(*highbayListProposalCommandFilesCursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *highbayListProposalCommandFilesCursor, utf8.RuneCountInString(*highbayListProposalCommandFilesCursor), 512, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &highbay.ListProposalCommandFilesPayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.Cursor = cursor
+
+	return v, nil
+}
+
+// BuildGetProposalCommandFilePayload builds the payload for the highbay
+// get_proposal_command_file endpoint from CLI flags.
+func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *string, highbayGetProposalCommandFileRequestRevision *string, highbayGetProposalCommandFilePath *string) (*highbay.GetProposalCommandFilePayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetProposalCommandFileChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetProposalCommandFileChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayGetProposalCommandFileRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayGetProposalCommandFileRequestRevision
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetProposalCommandFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetProposalCommandFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetProposalCommandFilePayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.Path = path
+
+	return v, nil
+}
+
 // BuildGetStudioSnapshotPayload builds the payload for the highbay
 // get_studio_snapshot endpoint from CLI flags.
 func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string) (*highbay.GetStudioSnapshotPayload, error) {
