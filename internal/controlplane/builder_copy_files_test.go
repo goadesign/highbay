@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,7 +18,8 @@ import (
 )
 
 // TestBuilderWorkingCopyFileReads proves that paths beyond the saved summary
-// open, staged and unstaged changes both survive, and stale reads are refused.
+// open, staged and unstaged changes both survive, unresolved merge stages
+// report no comparison, and stale reads are refused.
 func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
@@ -119,13 +122,15 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	}
 	file, err := cp.GetBuildWorkingCopyFile(user, open)
 	require.NoError(t, err)
-	current, ok := file.Current.AsText()
+	current, ok := file.Current.Content.AsText()
 	require.True(t, ok)
 	assert.Equal(t, "7\n", string(current))
-	staged, ok := file.Staged.Content.AsPatch()
+	index, ok := file.Index.AsResolved()
+	require.True(t, ok)
+	staged, ok := index.Staged.Content.AsPatch()
 	require.True(t, ok)
 	assert.Contains(t, string(staged), "-7\n+8\n")
-	unstaged, ok := file.Unstaged.Content.AsPatch()
+	unstaged, ok := index.Unstaged.Content.AsPatch()
 	require.True(t, ok)
 	assert.Contains(t, string(unstaged), "-8\n+7\n")
 	assert.Equal(t, "8", productionBuildGit(t, dir, "show", ":rate.txt"))
@@ -137,7 +142,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	writeWorkspaceFiles(t, dir, map[string]string{"untracked.txt": "new current text\n"})
 	file, err = cp.GetBuildWorkingCopyFile(user, open)
 	require.NoError(t, err)
-	current, ok = file.Current.AsText()
+	current, ok = file.Current.Content.AsText()
 	require.True(t, ok)
 	assert.Equal(t, "new current text\n", string(current))
 
@@ -168,9 +173,9 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	open.Revision, open.File = listed.Revision, listed.Files[0].Key
 	file, err = cp.GetBuildWorkingCopyFile(user, open)
 	require.NoError(t, err)
-	why, ok := file.Current.AsOmitted()
+	why, ok := file.Current.Content.AsOmitted()
 	require.True(t, ok)
-	assert.Equal(t, genhighbay.WorkingCopyTextOmission("non_regular"), why)
+	assert.Equal(t, genhighbay.FileTextOmission("non_regular"), why)
 
 	// A typed backslash-t finds both the file named with one and the tab file
 	// whose label shows one. Their rows differ, and each key opens its own file.
@@ -201,7 +206,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 		open.Revision, open.File = listed.Revision, item.Key
 		file, err = cp.GetBuildWorkingCopyFile(user, open)
 		require.NoError(t, err)
-		current, ok = file.Current.AsText()
+		current, ok = file.Current.Content.AsText()
 		require.True(t, ok)
 		assert.Equal(t, map[string]string{tabLabel: "tab\n", slashLabel: "backslash\n"}[item.Name], string(current))
 	}
@@ -217,11 +222,43 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	open.Revision, open.File = listed.Revision, listed.Files[0].Key
 	file, err = cp.GetBuildWorkingCopyFile(user, open)
 	require.NoError(t, err)
-	_, ok = file.Current.AsAbsent()
+	_, ok = file.Current.Content.AsAbsent()
 	assert.True(t, ok)
-	unstaged, ok = file.Unstaged.Content.AsPatch()
+	index, ok = file.Index.AsResolved()
+	require.True(t, ok)
+	unstaged, ok = index.Unstaged.Content.AsPatch()
 	require.True(t, ok)
 	assert.Contains(t, string(unstaged), "-previous text\n")
+
+	// Unresolved merge stages have no single index version: the file keeps its
+	// current text and reports the unresolved index instead of any comparison.
+	writeWorkspaceFiles(t, dir, map[string]string{"merged.txt": "ours\n"})
+	var stages strings.Builder
+	for stage, text := range []string{"base\n", "ours\n", "theirs\n"} {
+		blob := filepath.Join(t.TempDir(), "stage")
+		require.NoError(t, os.WriteFile(blob, []byte(text), 0o600))
+		object := productionBuildGit(t, dir, "hash-object", "-w", "--", blob)
+		fmt.Fprintf(&stages, "100644 %s %d\tmerged.txt\n", object, stage+1)
+	}
+	record := exec.CommandContext(t.Context(), "git", "-C", dir, "update-index", "--index-info")
+	record.Stdin = strings.NewReader(stages.String())
+	out, err := record.CombinedOutput()
+	require.NoError(t, err, string(out))
+	search = "merged.txt"
+	listed, err = cp.ListBuildWorkingCopyFiles(user, list)
+	require.NoError(t, err)
+	require.Len(t, listed.Files, 1)
+	assert.Equal(t, "U", listed.Files[0].IndexStatus)
+	open.Revision, open.File = listed.Revision, listed.Files[0].Key
+	file, err = cp.GetBuildWorkingCopyFile(user, open)
+	require.NoError(t, err)
+	current, ok = file.Current.Content.AsText()
+	require.True(t, ok)
+	assert.Equal(t, "ours\n", string(current))
+	_, ok = file.Index.AsUnresolved()
+	assert.True(t, ok)
+	productionBuildGit(t, dir, "update-index", "--force-remove", "--", "merged.txt")
+	require.NoError(t, os.Remove(filepath.Join(dir, "merged.txt")))
 
 	productionBuildGit(t, dir, append([]string{"add", "--"}, filesToSave...)...)
 	productionBuildGit(t, dir, "commit", "-m", "Preserve the person's files")

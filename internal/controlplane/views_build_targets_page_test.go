@@ -960,18 +960,19 @@ func (fixture *buildOperationsPageFixture) GetBuildWorkingCopyFile(
 		return nil, genhighbay.MakeNotFound(errors.New("The review is no longer open."))
 	}
 	detail := &genhighbay.WorkingCopyFileDetail{
-		File: file, Head: genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
-		Staged: &genhighbay.WorkingCopyPatch{}, Unstaged: &genhighbay.WorkingCopyPatch{},
+		File: file, Head: genhighbay.RepositoryCommit(strings.Repeat("a", 40)), Current: &genhighbay.FileText{},
 	}
+	changes := &genhighbay.ResolvedWorkingCopyIndex{Staged: &genhighbay.FilePatch{}, Unstaged: &genhighbay.FilePatch{}}
+	detail.Index.SetResolved(changes)
 	if file.IndexStatus == "?" {
-		detail.Current.SetText(genhighbay.WorkingCopyFileTextBranchText("fixture text for " + file.Name + "\n"))
-		detail.Staged.Content.SetUnchanged(&genhighbay.UnchangedWorkingCopyFile{})
-		detail.Unstaged.Content.SetUnchanged(&genhighbay.UnchangedWorkingCopyFile{})
+		detail.Current.Content.SetText(genhighbay.FileTextContentBranchText("fixture text for " + file.Name + "\n"))
+		changes.Staged.Content.SetUnchanged(&genhighbay.UnchangedFile{})
+		changes.Unstaged.Content.SetUnchanged(&genhighbay.UnchangedFile{})
 		return detail, nil
 	}
-	detail.Current.SetText("7\n")
-	detail.Staged.Content.SetPatch("@@ -1 +1 @@\n-7\n+8\n")
-	detail.Unstaged.Content.SetPatch("@@ -1 +1 @@\n-8\n+7\n")
+	detail.Current.Content.SetText("7\n")
+	changes.Staged.Content.SetPatch("@@ -1 +1 @@\n-7\n+8\n")
+	changes.Unstaged.Content.SetPatch("@@ -1 +1 @@\n-8\n+7\n")
 	return detail, nil
 }
 

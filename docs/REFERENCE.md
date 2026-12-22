@@ -4341,7 +4341,8 @@ Reopen the list if the copy or listing changed (`409`). Highbay returns
 The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{review_id}/file`
 with the listing `revision` and selected `file` key. The result shows the current
 working-file text when available, with separate HEAD-to-index and index-to-working-file
-comparisons. Highbay refuses to return the result if the review, copy or selected
+comparisons. When the index still holds unresolved merge entries for the path,
+the result says so once and has neither comparison. Highbay refuses to return the result if the review, copy or selected
 versions change during the read. If the given revision is current and the file
 is absent, Highbay returns `working_copy_file_missing` (`404`). Reopen the
 list to choose a file. A closed review or absent copy returns `not_found`

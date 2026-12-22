@@ -27984,54 +27984,122 @@ func unmarshalWorkingCopyPathMatchResponseBodyToHighbayWorkingCopyPathMatch(v *W
 	return res
 }
 
-// unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile
-// builds a value of type *highbay.AbsentWorkingCopyFile from a value of type
-// *AbsentWorkingCopyFileResponseBody.
-func unmarshalAbsentWorkingCopyFileResponseBodyToHighbayAbsentWorkingCopyFile(v *AbsentWorkingCopyFileResponseBody) *highbay.AbsentWorkingCopyFile {
-	res := &highbay.AbsentWorkingCopyFile{}
-
-	return res
-}
-
-// unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch builds a
-// value of type *highbay.WorkingCopyPatch from a value of type
-// *WorkingCopyPatchResponseBody.
-func unmarshalWorkingCopyPatchResponseBodyToHighbayWorkingCopyPatch(v *WorkingCopyPatchResponseBody) *highbay.WorkingCopyPatch {
-	res := &highbay.WorkingCopyPatch{}
+// unmarshalFileTextResponseBodyToHighbayFileText builds a value of type
+// *highbay.FileText from a value of type *FileTextResponseBody.
+func unmarshalFileTextResponseBodyToHighbayFileText(v *FileTextResponseBody) *highbay.FileText {
+	res := &highbay.FileText{}
 	switch string(v.Content.Kind()) {
-	case "patch":
-		actual, _ := v.Content.AsPatch()
-		obj := highbay.WorkingCopyPatchContentBranchPatch(actual)
+	case "text":
+		actual, _ := v.Content.AsText()
+		obj := highbay.FileTextContentBranchText(actual)
 
 		u := res.Content
-		u.SetPatch((highbay.WorkingCopyPatchContentBranchPatch)(obj))
+		u.SetText((highbay.FileTextContentBranchText)(obj))
 		res.Content = u
-	case "unchanged":
-		actual, _ := v.Content.AsUnchanged()
-		var obj *highbay.UnchangedWorkingCopyFile
+	case "absent":
+		actual, _ := v.Content.AsAbsent()
+		var obj *highbay.AbsentFile
 		if actual != nil {
-			obj = unmarshalUnchangedWorkingCopyFileResponseBodyToHighbayUnchangedWorkingCopyFile(actual)
+			obj = unmarshalAbsentFileResponseBodyToHighbayAbsentFile(actual)
 		}
 		u := res.Content
-		u.SetUnchanged((*highbay.UnchangedWorkingCopyFile)(obj))
+		u.SetAbsent((*highbay.AbsentFile)(obj))
 		res.Content = u
 	case "omitted":
 		actual, _ := v.Content.AsOmitted()
-		obj := highbay.WorkingCopyTextOmission(actual)
+		obj := highbay.FileTextOmission(actual)
 
 		u := res.Content
-		u.SetOmitted((highbay.WorkingCopyTextOmission)(obj))
+		u.SetOmitted((highbay.FileTextOmission)(obj))
 		res.Content = u
 	}
 
 	return res
 }
 
-// unmarshalUnchangedWorkingCopyFileResponseBodyToHighbayUnchangedWorkingCopyFile
-// builds a value of type *highbay.UnchangedWorkingCopyFile from a value of
-// type *UnchangedWorkingCopyFileResponseBody.
-func unmarshalUnchangedWorkingCopyFileResponseBodyToHighbayUnchangedWorkingCopyFile(v *UnchangedWorkingCopyFileResponseBody) *highbay.UnchangedWorkingCopyFile {
-	res := &highbay.UnchangedWorkingCopyFile{}
+// unmarshalAbsentFileResponseBodyToHighbayAbsentFile builds a value of type
+// *highbay.AbsentFile from a value of type *AbsentFileResponseBody.
+func unmarshalAbsentFileResponseBodyToHighbayAbsentFile(v *AbsentFileResponseBody) *highbay.AbsentFile {
+	res := &highbay.AbsentFile{}
+
+	return res
+}
+
+// unmarshalResolvedWorkingCopyIndexResponseBodyToHighbayResolvedWorkingCopyIndex
+// builds a value of type *highbay.ResolvedWorkingCopyIndex from a value of
+// type *ResolvedWorkingCopyIndexResponseBody.
+func unmarshalResolvedWorkingCopyIndexResponseBodyToHighbayResolvedWorkingCopyIndex(v *ResolvedWorkingCopyIndexResponseBody) *highbay.ResolvedWorkingCopyIndex {
+	res := &highbay.ResolvedWorkingCopyIndex{}
+	res.Staged = unmarshalFilePatchResponseBodyToHighbayFilePatch(v.Staged)
+	res.Unstaged = unmarshalFilePatchResponseBodyToHighbayFilePatch(v.Unstaged)
+
+	return res
+}
+
+// unmarshalFilePatchResponseBodyToHighbayFilePatch builds a value of type
+// *highbay.FilePatch from a value of type *FilePatchResponseBody.
+func unmarshalFilePatchResponseBodyToHighbayFilePatch(v *FilePatchResponseBody) *highbay.FilePatch {
+	res := &highbay.FilePatch{}
+	switch string(v.Content.Kind()) {
+	case "patch":
+		actual, _ := v.Content.AsPatch()
+		obj := highbay.FilePatchContentBranchPatch(actual)
+
+		u := res.Content
+		u.SetPatch((highbay.FilePatchContentBranchPatch)(obj))
+		res.Content = u
+	case "unchanged":
+		actual, _ := v.Content.AsUnchanged()
+		var obj *highbay.UnchangedFile
+		if actual != nil {
+			obj = unmarshalUnchangedFileResponseBodyToHighbayUnchangedFile(actual)
+		}
+		u := res.Content
+		u.SetUnchanged((*highbay.UnchangedFile)(obj))
+		res.Content = u
+	case "metadata_only":
+		actual, _ := v.Content.AsMetadataOnly()
+		var obj *highbay.FileMetadataChange
+		if actual != nil {
+			obj = unmarshalFileMetadataChangeResponseBodyToHighbayFileMetadataChange(actual)
+		}
+		u := res.Content
+		u.SetMetadataOnly((*highbay.FileMetadataChange)(obj))
+		res.Content = u
+	case "omitted":
+		actual, _ := v.Content.AsOmitted()
+		obj := highbay.FileTextOmission(actual)
+
+		u := res.Content
+		u.SetOmitted((highbay.FileTextOmission)(obj))
+		res.Content = u
+	}
+
+	return res
+}
+
+// unmarshalUnchangedFileResponseBodyToHighbayUnchangedFile builds a value of
+// type *highbay.UnchangedFile from a value of type *UnchangedFileResponseBody.
+func unmarshalUnchangedFileResponseBodyToHighbayUnchangedFile(v *UnchangedFileResponseBody) *highbay.UnchangedFile {
+	res := &highbay.UnchangedFile{}
+
+	return res
+}
+
+// unmarshalFileMetadataChangeResponseBodyToHighbayFileMetadataChange builds a
+// value of type *highbay.FileMetadataChange from a value of type
+// *FileMetadataChangeResponseBody.
+func unmarshalFileMetadataChangeResponseBodyToHighbayFileMetadataChange(v *FileMetadataChangeResponseBody) *highbay.FileMetadataChange {
+	res := &highbay.FileMetadataChange{}
+
+	return res
+}
+
+// unmarshalUnresolvedWorkingCopyIndexResponseBodyToHighbayUnresolvedWorkingCopyIndex
+// builds a value of type *highbay.UnresolvedWorkingCopyIndex from a value of
+// type *UnresolvedWorkingCopyIndexResponseBody.
+func unmarshalUnresolvedWorkingCopyIndexResponseBodyToHighbayUnresolvedWorkingCopyIndex(v *UnresolvedWorkingCopyIndexResponseBody) *highbay.UnresolvedWorkingCopyIndex {
+	res := &highbay.UnresolvedWorkingCopyIndex{}
 
 	return res
 }

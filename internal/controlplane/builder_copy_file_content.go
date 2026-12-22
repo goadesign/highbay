@@ -24,14 +24,14 @@ import (
 )
 
 // workingCopyTextLimit reserves at most 64 KiB each for current text and the
-// two patches in a single browser file response.
+// two index comparisons in a single browser file response.
 const workingCopyTextLimit = 64 << 10
 
 // copyVersion is one bounded version. A present version can have omitted text.
 type copyVersion struct {
 	present bool
 	text    []byte
-	omitted genhighbay.WorkingCopyTextOmission
+	omitted genhighbay.FileTextOmission
 }
 
 // file reads a selected path and refuses to display bytes if the listing,
@@ -48,18 +48,19 @@ func (read workingCopyFilesRead) file(
 		return nil, err
 	}
 	detail := &genhighbay.WorkingCopyFileDetail{
-		File: describeWorkingCopyPath(changed, workingCopyDisplayName(changed.Path)),
-		Head: genhighbay.RepositoryCommit(read.head),
+		File:    describeWorkingCopyPath(changed, workingCopyDisplayName(changed.Path)),
+		Head:    genhighbay.RepositoryCommit(read.head),
+		Current: &genhighbay.FileText{},
 	}
 	switch {
 	case !current.present:
-		detail.Current.SetAbsent(&genhighbay.AbsentWorkingCopyFile{})
+		detail.Current.Content.SetAbsent(&genhighbay.AbsentFile{})
 	case current.omitted != "":
-		detail.Current.SetOmitted(current.omitted)
+		detail.Current.Content.SetOmitted(current.omitted)
 	default:
-		detail.Current.SetText(genhighbay.WorkingCopyFileTextBranchText(current.text))
+		detail.Current.Content.SetText(genhighbay.FileTextContentBranchText(current.text))
 	}
-	if err := read.compareFileVersions(ctx, changed, versions, current, detail); err != nil {
+	if err := read.compareFileVersions(ctx, changed, versions, current, &detail.Index); err != nil {
 		return nil, err
 	}
 	latest, err := read.copy.FileEntries(ctx, read.head, changed.Path)
@@ -83,38 +84,40 @@ func (read workingCopyFilesRead) file(
 	return detail, nil
 }
 
-// compareFileVersions builds only the comparisons the current status supports.
-// Unresolved index stages can still have a readable current working file.
+// compareFileVersions records the index state and builds only the comparisons
+// the current status supports. Unresolved merge stages have no comparisons,
+// while the current working file can still have text.
 func (read workingCopyFilesRead) compareFileVersions(
 	ctx context.Context, changed testwriter.CopyPathChange, versions testwriter.CopyFileEntries,
-	current copyVersion, detail *genhighbay.WorkingCopyFileDetail,
+	current copyVersion, state *genhighbay.WorkingCopyIndex,
 ) error {
-	detail.Staged, detail.Unstaged = unchangedCopyPatch(), unchangedCopyPatch()
 	if versions.Conflict != ([3]testwriter.CopyFileEntry{}) {
-		detail.Staged, detail.Unstaged = omittedCopyPatch("conflict"), omittedCopyPatch("conflict")
+		state.SetUnresolved(&genhighbay.UnresolvedWorkingCopyIndex{})
 		return nil
 	}
-	if changed.Index == '?' {
-		return nil
-	}
-	index, err := read.readGitVersion(ctx, versions.Index)
-	if err != nil {
-		return err
-	}
-	if changed.Index != ' ' {
-		head, err := read.readGitVersion(ctx, versions.Head)
+	resolved := &genhighbay.ResolvedWorkingCopyIndex{Staged: unchangedCopyPatch(), Unstaged: unchangedCopyPatch()}
+	if changed.Index != '?' {
+		index, err := read.readGitVersion(ctx, versions.Index)
 		if err != nil {
 			return err
 		}
-		detail.Staged, err = compareCopyVersions(ctx, read.scratch, head, index)
-		if err != nil {
-			return err
+		if changed.Index != ' ' {
+			head, err := read.readGitVersion(ctx, versions.Head)
+			if err != nil {
+				return err
+			}
+			if resolved.Staged, err = compareCopyVersions(ctx, read.scratch, head, index); err != nil {
+				return err
+			}
+		}
+		if changed.Worktree != ' ' {
+			if resolved.Unstaged, err = compareCopyVersions(ctx, read.scratch, index, current); err != nil {
+				return err
+			}
 		}
 	}
-	if changed.Worktree != ' ' {
-		detail.Unstaged, err = compareCopyVersions(ctx, read.scratch, index, current)
-	}
-	return err
+	state.SetResolved(resolved)
+	return nil
 }
 
 // workingFile opens a regular file relative to the held root without following
@@ -207,14 +210,16 @@ func describeCopyText(raw []byte) copyVersion {
 // are never written, and the input files are removed before this read returns.
 func compareCopyVersions(
 	ctx context.Context, scratch string, before, after copyVersion,
-) (_ *genhighbay.WorkingCopyPatch, err error) {
+) (_ *genhighbay.FilePatch, err error) {
 	for _, version := range []copyVersion{before, after} {
 		if version.omitted != "" {
 			return omittedCopyPatch(version.omitted), nil
 		}
 	}
 	if bytes.Equal(before.text, after.text) {
-		return omittedCopyPatch("metadata_only"), nil
+		patch := &genhighbay.FilePatch{}
+		patch.Content.SetMetadataOnly(&genhighbay.FileMetadataChange{})
+		return patch, nil
 	}
 	dir, err := os.MkdirTemp(scratch, "working-copy-diff-")
 	if err != nil {
@@ -244,21 +249,21 @@ func compareCopyVersions(
 	if !ok {
 		return nil, errors.New("Git returned no hunks for the changed file")
 	}
-	patch := &genhighbay.WorkingCopyPatch{}
-	patch.Content.SetPatch(genhighbay.WorkingCopyPatchContentBranchPatch("@@ " + hunks))
+	patch := &genhighbay.FilePatch{}
+	patch.Content.SetPatch(genhighbay.FilePatchContentBranchPatch("@@ " + hunks))
 	return patch, nil
 }
 
 // unchangedCopyPatch reports that the requested comparison has no changes.
-func unchangedCopyPatch() *genhighbay.WorkingCopyPatch {
-	patch := &genhighbay.WorkingCopyPatch{}
-	patch.Content.SetUnchanged(&genhighbay.UnchangedWorkingCopyFile{})
+func unchangedCopyPatch() *genhighbay.FilePatch {
+	patch := &genhighbay.FilePatch{}
+	patch.Content.SetUnchanged(&genhighbay.UnchangedFile{})
 	return patch
 }
 
 // omittedCopyPatch preserves why an affected path has no displayable patch.
-func omittedCopyPatch(reason genhighbay.WorkingCopyTextOmission) *genhighbay.WorkingCopyPatch {
-	patch := &genhighbay.WorkingCopyPatch{}
+func omittedCopyPatch(reason genhighbay.FileTextOmission) *genhighbay.FilePatch {
+	patch := &genhighbay.FilePatch{}
 	patch.Content.SetOmitted(reason)
 	return patch
 }

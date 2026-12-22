@@ -19848,9 +19848,11 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     const copyRequest = async (operation, payload) => operation === "list_build_working_copy_files"
       ? { ok: true, result: { revision: "e".repeat(64), total: 2, last_check_matches: [{ name: trailing, key: "trailing" }],
         files: [tab, slash].map((name) => ({ key: name, name: labelOf[name], index_status: "?", worktree_status: "?" })) } }
-      : { ok: true, result: { head: "f".repeat(40), current: { type: "text", value: "package a\n" },
+      : { ok: true, result: { head: "f".repeat(40), current: { content: { type: "text", value: "package a\n" } },
         file: { key: payload.file, name: labelOf[trailing], index_status: "?", worktree_status: "?" },
-        staged: { content: { type: "unchanged", value: {} } }, unstaged: { content: { type: "unchanged", value: {} } } } };
+        index: { type: "resolved", value: {
+          staged: { content: { type: "unchanged", value: {} } }, unstaged: { content: { type: "unchanged", value: {} } },
+        } } } };
     await React.act(async () => root.render(React.createElement(labels.WorkingCopyFilesPane, {
       review: { target_id: "target", review_id: "review", lastCheckPath: trailing }, request: copyRequest, onClose: () => {},
     })));
