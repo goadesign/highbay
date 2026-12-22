@@ -2819,9 +2819,12 @@ async function runFirstBriefScenario(dt, input, facts) {
       !correctionInput.idempotency_key) {
       throw new Error("Discover did not save the complete words against the exact viewed outcome revision");
     }
-    const receipt = `(${correctOutcome})?.closest('li')?.querySelector('.brief-correction-receipt')`;
+    const outcomeRow = `Array.from(document.querySelectorAll('main .ui-ledger-row')).find(row =>
+      row.querySelector('.ui-ledger-body')?.textContent.startsWith('Find parcels with a missing scan.'))`;
+    const receipt = `(${outcomeRow})?.querySelector('.brief-correction-receipt')`;
+    const receiptWords = `(${receipt})?.querySelector('[data-brief-correction-words]')?.textContent`;
     const saved = await until(tab, `(${receipt})?.textContent.includes("Waiting for the Architect") &&
-      (${receipt})?.querySelector('p')?.textContent === ${JSON.stringify("Requested correction " + correctionWords)}`);
+      ${receiptWords} === ${JSON.stringify(correctionWords)}`);
     if (saved.timed_out) throw new Error("Discover did not show the exact saved correction beneath the second outcome");
     const { body } = await dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
     const received = JSON.parse(body);
@@ -2833,12 +2836,34 @@ async function runFirstBriefScenario(dt, input, facts) {
       throw new Error("Saving in Discover also posted a Project channel message");
     }
     await reload(tab);
-    if ((await until(tab, `(${receipt})?.querySelector('p')?.textContent === ${JSON.stringify("Requested correction " + correctionWords)}`)).timed_out) {
+    if ((await until(tab, `${receiptWords} === ${JSON.stringify(correctionWords)} && !(${correctOutcome})`)).timed_out) {
       throw new Error("Discover did not reopen the saved correction and its original outcome");
     }
     await captureBriefScreens(tab, input.capture_directory, "brief-correction-saved", async () => {
       await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'start', behavior: 'instant' }), true`);
     });
+    await setViewport(tab, 1440, 900);
+    const correctScope = `document.querySelector('main button[aria-label="Correct system scope"]')`;
+    const scopeEditor = `(${correctScope})?.closest('li')?.querySelector('.row-request')`;
+    const scopeDraft = "Include scans that come from international carriers.";
+    await evaluate(tab, `(${correctScope}).click(), true`);
+    if ((await until(tab, `Boolean((${scopeEditor})?.querySelector('textarea:focus'))`)).timed_out) {
+      throw new Error("Correct opened a scope editor without moving focus to it");
+    }
+    await dt.send("Input.insertText", { text: scopeDraft }, tab.sessionId);
+    const replace = `Array.from((${receipt})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === 'Replace correction')`;
+    await evaluate(tab, `(${replace}).click(), true`);
+    const replacementEditor = `(${outcomeRow})?.querySelector('.row-request')`;
+    if ((await until(tab, `(${replacementEditor})?.querySelector('textarea')?.value === ${JSON.stringify(correctionWords)} &&
+      (${replacementEditor})?.querySelector('button[type="submit"]')?.textContent.trim() === 'Save replacement'`)).timed_out) {
+      throw new Error("Replace correction did not reopen the accepted words on the outcome");
+    }
+    await evaluate(tab, `Array.from((${replacementEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
+    await evaluate(tab, `(${correctScope}).click(), true`);
+    if ((await until(tab, `(${scopeEditor})?.querySelector('textarea')?.value === ${JSON.stringify(scopeDraft)}`)).timed_out) {
+      throw new Error("Replacing an outcome removed the unsent scope words");
+    }
+    await evaluate(tab, `Array.from((${scopeEditor}).querySelectorAll('button')).find(button => button.textContent.trim() === 'Cancel').click(), true`);
 
     // Long quoted parents must ellipsize inside .channel-body without pushing
     // the reply prose into horizontal overflow at mid-width viewports (756px).
@@ -3987,7 +4012,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
   const manualSendShown = await evaluate(tab,
-    `Array.from(document.querySelectorAll('main button')).some((b) => b.textContent.trim() === 'Send to Architect')`);
+    `Array.from(document.querySelectorAll('main button')).some(button =>
+      ['Send to Architect', 'Retry request delivery', 'Retry test result notice'].includes(button.textContent.trim()))`);
   const autoSentNoManual = !autoSent.timed_out && !manualSendShown;
   if (await evaluate(tab, `document.querySelector('main')?.textContent.includes(${JSON.stringify(baselinePurpose)})`)) {
     throw new Error("The saved request still explained the test check after it passed");

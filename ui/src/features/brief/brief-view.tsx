@@ -100,7 +100,7 @@ export function BriefView({
   const direction = brief.outcomes?.direction;
   const revision = brief.outcomes?.revision;
   const version: CorrectionVersion | undefined = revision === undefined ? undefined : { kind: "discover", revision };
-  const read = brief.architect_read_at !== undefined || direction !== undefined;
+  const hasArchitectProgress = brief.architect_read_at !== undefined || direction !== undefined;
   const hasDesign = designAddress !== undefined;
   const [replacing, setReplacing] = useState<BriefCorrection>();
   const [withdrawing, setWithdrawing] = useState(false);
@@ -157,7 +157,7 @@ export function BriefView({
     heldByMigration ||
     repositoryHeading !== undefined ||
     activeRepair !== undefined ||
-    (!read && (
+    (!hasArchitectProgress && (
       delivery === undefined ||
       delivery.state === "queued" ||
       delivery.state === "retry" ||
@@ -168,14 +168,19 @@ export function BriefView({
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
-  const architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery &&
+  const retryMigrationNotice = heldByMigration && migration.state === "retry_architect";
+  // After the Architect opens the request, its only delivery retry is the tests-passed notice.
+  const retryCheckNotice = !retryMigrationNotice && brief.action === "retry" && brief.architect_read_at !== undefined;
+  const architectStopped = !hasArchitectProgress && !hasDesign && !waitingOnAdoption && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
-  const architectNeedsStart = brief.architect_read_at !== undefined && !hasDesign && !waitingOnAdoption && sent &&
+  const architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== undefined && !hasDesign && !waitingOnAdoption && sent &&
     architect !== undefined && canStartRoleSession(architect);
-  const showManualRetry = !architectStopped && brief.action === "retry" &&
-    (waitingOnAdoption || !running);
+  const showManualRetry = brief.action === "retry" && (retryCheckNotice || (!architectStopped && (waitingOnAdoption || !running)));
   const showSend = showManualRetry || (sending && !running && !architectStopped);
+  const retryingDelivery = delivery?.state === "retry";
+  const sendLabel = retryMigrationNotice ? "Retry migration notice"
+    : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect";
   const underway = !hasDesign && waitingOnAdoption
     ? baselineRepairUnderway(testRepair, adoption) : undefined;
   const settledRepair = !hasDesign && waitingOnAdoption
@@ -194,7 +199,7 @@ export function BriefView({
     : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor"
       ? "Dependency update discarded" : "Test repair discarded"
       : undefined;
-  const repairLeads = setupHeading === undefined && requestLeads && !read && repairResult !== undefined;
+  const repairLeads = setupHeading === undefined && requestLeads && !hasArchitectProgress && repairResult !== undefined;
   const earlierStartingCheck = hasDesign ? undefined
     : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline);
   const previousBaseline = hasDesign ? undefined : adoption?.previous_baseline;
@@ -218,7 +223,7 @@ export function BriefView({
   const showSavedStatus = check !== undefined || heldImportReview ||
     (canStartSaved && (startingBaseline || notice !== undefined));
   const commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === undefined &&
-    (showSavedStatus || (canStartSaved && !read));
+    (showSavedStatus || (canStartSaved && !hasArchitectProgress));
   const showDeliveryStatus = requestLeads && setupHeading === undefined && !waitingOnAdoption &&
     !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend;
   const waitsToOpen = guideWork?.state.type === "current" && guideWork.state.value.status === "waiting_to_open";
@@ -226,7 +231,8 @@ export function BriefView({
     ? undefined : <ArchitectWork work={guideWork} />;
   const deliveryStatus = showSavedStatus || (incompleteCheck !== undefined && !staleDelivery && !canStartSaved)
     ? "Your request is saved."
-    : read ? "The Architect read this request."
+    : brief.architect_read_at !== undefined ? "The Architect read this request."
+      : direction !== undefined ? "The Architect reported the scope and outcomes."
       : sent ? "Sent to the Architect. It hasn’t been opened yet."
         : importReview !== undefined ? "Your request is saved. Choose how to handle the existing service boundaries."
         : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
@@ -250,7 +256,7 @@ export function BriefView({
   const heading = setupHeading ?? (repairLeads ? repairResult
     : canStartSaved
       ? importReview !== undefined ? "Review existing service boundaries"
-        : read && !staleDelivery ? "Your request"
+        : hasArchitectProgress && !staleDelivery ? "Your request"
         : staleDelivery
         ? "Repository moved to a newer commit"
         : needsServiceChoice(adoption)
@@ -264,22 +270,16 @@ export function BriefView({
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
   }
 
-  function toggleCorrection(row: CorrectionRow<DiscoverCorrectionTarget>) {
-    if (replacing === undefined && rowNoteFor(row.target) !== null) onCancelNote();
-    else if (revision !== undefined) {
-      onCorrect(row, revision, replacing);
-      setReplacing(undefined);
-    }
-  }
-
   function renderCorrectionBox(target: DiscoverCorrectionTarget): React.ReactNode | undefined {
     const current = rowNoteFor(target);
     if (current === null) return undefined;
+    const replacingSaved = current.context.kind === "correction" && current.context.replaces !== undefined;
     return (
       <RowRequest
         words={current.words}
-        help="The first proposal waits while this correction is open."
-        intent="correction"
+        help={replacingSaved ? "Saving these words replaces your earlier correction."
+          : "The Architect addresses saved corrections before the first proposal."}
+        intent={replacingSaved ? "replacement" : "correction"}
         saving={sendingNote}
         disabled={hasDesign || disabled}
         error={current.error}
@@ -290,9 +290,40 @@ export function BriefView({
     );
   }
 
-  function renderCorrection(correction: BriefCorrection) {
-    return <BriefCorrectionReceipt key={correction.correction_id} correction={correction} canEdit={canCorrect}
-      onReplace={() => setReplacing(correction)} onWithdraw={() => void withdraw(correction.correction_id)} />;
+  function openCorrection(row: CorrectionRow<DiscoverCorrectionTarget>, replace?: BriefCorrection) {
+    if (revision === undefined) return;
+    if (replace === undefined && rowNoteFor(row.target) !== null) onCancelNote();
+    else onCorrect(row, revision, replace);
+    setReplacing(undefined);
+  }
+
+  function renderCorrection(correction: BriefCorrection, row?: CorrectionRow<DiscoverCorrectionTarget>) {
+    return <BriefCorrectionReceipt key={correction.correction_id} correction={correction} canEdit={canCorrect && replacing === undefined}
+      onReplace={() => {
+        if (row !== undefined) openCorrection(row, correction);
+        else {
+          onCancelNote();
+          setReplacing(correction);
+        }
+      }} onWithdraw={() => void withdraw(correction.correction_id)} />;
+  }
+
+  function renderDirectionRow(row: CorrectionRow<DiscoverCorrectionTarget>, index?: number) {
+    const pending = pendingByRow.get(index ?? 0);
+    const label = index === undefined ? "system scope" : `outcome ${index}: ${row.subject}`;
+    const correction = hasDesign || (pending !== undefined && replacing === undefined) ? undefined : {
+      label: replacing === undefined ? `Correct ${label}` : `Replace correction on ${label}`,
+      text: replacing === undefined ? "Correct" : index === undefined ? "Use scope" : "Use outcome",
+      expanded: rowNoteFor(row.target) !== null,
+      disabled: !canCorrect,
+      onClick: () => openCorrection(row, replacing),
+    };
+    return (
+      <LedgerRow key={index ?? "scope"} index={index} correction={correction} request={renderCorrectionBox(row.target)}>
+        {index === undefined ? <strong>{row.subject}</strong> : row.subject}
+        {pending?.map((saved) => renderCorrection(saved, row))}
+      </LedgerRow>
+    );
   }
 
   async function withdraw(correctionID: string) {
@@ -395,6 +426,9 @@ export function BriefView({
         {direction !== undefined ? (
           <>
             {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}
+            {!hasDesign && !heldByMigration && adoption?.next_action === "wait_for_baseline" ? (
+              <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
+            ) : null}
             {hasDesign ? null : <p className="stage-subtitle">Correct anything that misses what you meant.</p>}
             {replacing === undefined || hasDesign ? null : (
               <div className="workspace-actions">
@@ -404,34 +438,8 @@ export function BriefView({
             )}
             {withdrawalError === null ? null : <p className="workspace-error" role="alert">{withdrawalError}</p>}
             <Ledger label="System scope and outcomes">
-              <LedgerRow
-                correction={hasDesign ? undefined : {
-                  label: "Correct system scope",
-                  expanded: rowNoteFor(["scope"]) !== null,
-                  disabled: !canCorrect,
-                  onClick: () => toggleCorrection({ target: ["scope"], subject: direction.system_scope }),
-                }}
-                request={renderCorrectionBox(["scope"])}
-              >
-                <strong>{direction.system_scope}</strong>
-                {pendingByRow.get(0)?.map(renderCorrection)}
-              </LedgerRow>
-              {direction.outcomes.map((outcome, index) => (
-                <LedgerRow
-                  key={index}
-                  index={index + 1}
-                  correction={hasDesign ? undefined : {
-                    label: `Correct outcome ${index + 1}: ${outcome}`,
-                    expanded: rowNoteFor(["outcome", index + 1]) !== null,
-                    disabled: !canCorrect,
-                    onClick: () => toggleCorrection({ target: ["outcome", index + 1], subject: outcome }),
-                  }}
-                  request={renderCorrectionBox(["outcome", index + 1])}
-                >
-                  {outcome}
-                  {pendingByRow.get(index + 1)?.map(renderCorrection)}
-                </LedgerRow>
-              ))}
+              {renderDirectionRow({ target: ["scope"], subject: direction.system_scope })}
+              {direction.outcomes.map((outcome, index) => renderDirectionRow({ target: ["outcome", index + 1], subject: outcome }, index + 1))}
             </Ledger>
           </>
         ) : null}
@@ -465,16 +473,20 @@ export function BriefView({
         {showSend ? (
           <div className="brief-delivery">
             {offline ? (
-              <p>Run <code>highbay up</code> in your terminal, then send your request to the Architect.</p>
-            ) : heldByMigration && migration.state === "retry_architect" ? (
+              <p>Run <code>highbay up</code> in your terminal to reconnect the Architect.</p>
+            ) : retryMigrationNotice ? (
               <p>Highbay could not confirm that the Architect received the migration notice.</p>
+            ) : retryCheckNotice ? (
+              <p>Highbay could not confirm that the Architect was told your tests passed.</p>
+            ) : retryingDelivery ? (
+              <p>Highbay could not confirm that the Architect received your saved request.</p>
             ) : null}
             <Button
               variant="primary"
               disabled={disabled || sending}
               onClick={onSend}
             >
-              {sending ? "Sending…" : "Send to Architect"}
+              {sending ? "Sending…" : sendLabel}
             </Button>
             {message !== null ? <p className="workspace-error" role="alert">{message}</p> : null}
           </div>

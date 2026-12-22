@@ -14,8 +14,8 @@ export function BriefCorrectionReceipt({ correction, canEdit, onReplace, onWithd
   const open = disposition.type === "pending" || disposition.type === "clarification_requested";
   return (
     <div className="brief-correction-receipt">
-      {disposition.type === "pending" ? null : <p><strong>Original wording</strong> {correction.original}</p>}
-      <p><strong>Requested correction</strong> {correction.text}</p>
+      {disposition.type === "pending" ? null : <div><strong>Original wording</strong><p>{correction.original}</p></div>}
+      <div><strong>Requested correction</strong><p data-brief-correction-words>{correction.text}</p></div>
       {(() => {
         switch (disposition.type) {
           case "pending":

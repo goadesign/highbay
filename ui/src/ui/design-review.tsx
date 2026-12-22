@@ -20,7 +20,7 @@ interface LedgerRowProps {
   icon?: "check" | "close" | "info" | "warn";
   tone?: "ok" | "warn" | "danger";
   children: React.ReactNode;
-  correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
+  correction?: { label: string; text?: string; expanded?: boolean; disabled: boolean; onClick: () => void };
   request?: React.ReactNode;
 }
 
@@ -46,7 +46,7 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
           disabled={correction.disabled}
           onClick={correction.onClick}
         >
-          <Icon name="edit" />
+          {correction.text ?? <Icon name="edit" />}
         </Button>
       )}
       {request === undefined ? null : <div className="row-request-slot">{request}</div>}
@@ -57,7 +57,7 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
 export interface RowRequestProps {
   words: string;
   help?: string;
-  intent?: "ask" | "request" | "correction";
+  intent?: "ask" | "request" | "correction" | "replacement";
   saving: boolean;
   disabled: boolean;
   error: string | null;
@@ -114,7 +114,9 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
   if (!available && reading === undefined) return null;
   return (
     <>
-      <Button variant="ghost" aria-haspopup="dialog" onClick={openDrafts}>Earlier correction drafts</Button>
+      <div className="workspace-actions">
+        <Button variant="secondary" aria-haspopup="dialog" onClick={openDrafts}>Earlier correction drafts</Button>
+      </div>
       <ModalDialog id={id} open={reading !== undefined} title="Earlier correction drafts" onClose={() => setReading(undefined)}
         footer={reading === undefined || reading.words === null ? undefined : (
           <>
@@ -197,7 +199,8 @@ export function RowRequest({
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
         <Button variant="secondary" type="submit" disabled={!canSend}>
-          {intent === "correction" ? (saving ? "Saving…" : "Save correction") : saving ? "Sending…"
+          {intent === "correction" || intent === "replacement"
+            ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
             : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
         </Button>
         <Button variant="ghost" type="button" disabled={saving} onClick={onCancel}>
