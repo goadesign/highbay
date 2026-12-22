@@ -68,7 +68,7 @@ func TestCommittedRepositoryFindingFiles(t *testing.T) {
 	}
 
 	// The advisory and blocking files retain the exact order the UI previews.
-	view, err := client.GetWorkspace(owner, &genhighbay.GetWorkspacePayload{})
+	view, err := client.GetWorkspace(owner)
 	require.NoError(t, err)
 	workspace := findingFileSummary(t, view, "go_work_present")
 	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
@@ -193,7 +193,7 @@ func TestLocalRepositoryFindingFiles(t *testing.T) {
 		},
 	})
 	owner := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, Kind: CallerUser})
-	view, err := cp.GetWorkspace(owner, nil)
+	view, err := cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	files := findingFileSummary(t, view, "go_work_present")
 	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
@@ -216,7 +216,7 @@ func TestLocalRepositoryFindingFiles(t *testing.T) {
 		Selection: files.Selection, Path: "nested/go.work",
 	})
 	require.ErrorContains(t, err, "could not read the selected file")
-	view, err = cp.GetWorkspace(owner, nil)
+	view, err = cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	current := findingFileSummary(t, view, "go_work_present")
 	assert.Equal(t, []*genhighbay.RepositoryFindingPath{
@@ -238,7 +238,7 @@ func TestLocalRepositoryFindingFiles(t *testing.T) {
 		Selection: current.Selection, Path: "go.work",
 	})
 	require.ErrorContains(t, err, "select Check again")
-	view, err = cp.GetWorkspace(owner, nil)
+	view, err = cp.GetWorkspace(owner)
 	require.NoError(t, err)
 	current = findingFileSummary(t, view, "go_work_present")
 	assert.Equal(t, []*genhighbay.RepositoryFindingPath{

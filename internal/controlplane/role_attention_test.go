@@ -167,7 +167,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 					cp.team.Service.(*teamServiceFixture).restartingWorkers = team.RestartingWorkers
 				}
 
-				ws, err := cp.GetWorkspace(userCtx, nil)
+				ws, err := cp.GetWorkspace(userCtx)
 				require.NoError(t, err)
 				progress, err := cp.targetProgress(t.Context(), cp.currentWorkspaceDir(), build, rec, team, nil, genhighbay.BuildDispositionKindBuilding)
 				require.NoError(t, err)
@@ -227,7 +227,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 		for _, tc := range cases {
 			role.State, role.Attention = tc.state, tc.attention
-			ws, err := cp.GetWorkspace(userCtx, nil)
+			ws, err := cp.GetWorkspace(userCtx)
 			require.NoError(t, err)
 			assert.Empty(t, ws.Waiting, tc.kind)
 			status, err := cp.ProjectStatus(t.Context())
@@ -236,7 +236,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 		// An explicit interaction still needs attention without a design assignment.
 		role.State, role.Attention = "needs_you", "auth"
-		ws, err := cp.GetWorkspace(userCtx, nil)
+		ws, err := cp.GetWorkspace(userCtx)
 		require.NoError(t, err)
 		require.Len(t, ws.Waiting, 1)
 		request, ok := ws.Waiting[0].Request.AsAgent()
@@ -247,7 +247,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		saveBriefFixture(t, cp, owner, "refunds", "Cap daily refunds")
 		for _, tc := range cases {
 			role.State, role.Attention = tc.state, tc.attention
-			ws, err := cp.GetWorkspace(userCtx, nil)
+			ws, err := cp.GetWorkspace(userCtx)
 			require.NoError(t, err)
 			require.Len(t, ws.Waiting, 1)
 			request, ok := ws.Waiting[0].Request.AsAgent()
@@ -271,7 +271,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}}
 		cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
 
-		wsIdle, err := cp.GetWorkspace(userCtx, nil)
+		wsIdle, err := cp.GetWorkspace(userCtx)
 		require.NoError(t, err)
 		assert.Empty(t, wsIdle.Waiting)
 		statusIdle, err := cp.ProjectStatus(t.Context())
@@ -280,7 +280,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 
 		for _, assignment := range []string{"unread", "nothing_owed"} {
 			skeptic.Assignment = assignment
-			wsActive, err := cp.GetWorkspace(userCtx, nil)
+			wsActive, err := cp.GetWorkspace(userCtx)
 			require.NoError(t, err)
 			require.Len(t, wsActive.Waiting, 1, "assignment %s must surface the Skeptic prompt", assignment)
 			req, ok := wsActive.Waiting[0].Request.AsAgent()
@@ -354,7 +354,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		failedAt := build.StartedAt.Add(2 * time.Second)
 		writeListedRunAt(t, runsDir, owner, card, strings.Repeat("f", 32), failedAt, false, build.AssembledCommit, story)
 
-		ws, err := cp.GetWorkspace(userCtx, nil)
+		ws, err := cp.GetWorkspace(userCtx)
 		require.NoError(t, err)
 		require.NotNil(t, ws.OpenBuild)
 		require.NotNil(t, ws.OpenBuild.TargetProgress)

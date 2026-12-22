@@ -331,7 +331,7 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	id := started.ChangeID
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
 	require.NoError(t, err)
-	initial, err := cp.GetWorkspace(user, nil)
+	initial, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 
 	report := &genhighbay.RecordBriefOutcomesPayload{

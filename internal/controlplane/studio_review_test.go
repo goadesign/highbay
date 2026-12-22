@@ -113,7 +113,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 		return err
 	}
 	require.ErrorContains(t, agree(card, true), "must repair")
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, workspace.Waiting, "the Architect owns the repair")
 	require.Len(t, workspace.Designing, 1)
@@ -207,7 +207,7 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	replayed, err = cp.SubmitDesignReview(skeptic, recheck)
 	require.NoError(t, err)
 	assert.Equal(t, passed.Work, replayed.Work)
-	workspace, err = cp.GetWorkspace(user, nil)
+	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, workspace.Waiting, 1)
 	ready, ok := workspace.Waiting[0].Request.AsProposal()
@@ -354,7 +354,7 @@ func TestSkepticLateReviewRetryRetainsOriginalEvidence(t *testing.T) {
 	owed, ok := saved.Work.AsReviewOwed()
 	require.True(t, ok, "the newer proposal is the next owed review")
 	assert.Equal(t, newer.RequestRevision, owed.ReviewedRevision)
-	before, err := cp.GetWorkspace(user, nil)
+	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	retry, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
@@ -365,7 +365,7 @@ func TestSkepticLateReviewRetryRetainsOriginalEvidence(t *testing.T) {
 	var svcErr *goa.ServiceError
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
-	after, err := cp.GetWorkspace(user, nil)
+	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, before.Version, after.Version, "replays must not change the observable record")
 }
@@ -406,7 +406,7 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotEqual(t, first.RequestRevision, newer.RequestRevision)
-	before, err := cp.GetWorkspace(user, nil)
+	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	report.ReviewedRevision = newer.RequestRevision
 	retry, err := cp.SubmitDesignReview(skeptic, report)
@@ -414,7 +414,7 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 	_, isNoWork := retry.Work.AsNoWork()
 	assert.True(t, isNoWork, "the retained pass covers the newer revision")
 	assert.Equal(t, first.RequestRevision, savedSkepticFindings(t, cp, user, first.ChangeID, "")[0].ReviewedRevision)
-	after, err := cp.GetWorkspace(user, nil)
+	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, before.Version, after.Version)
 }

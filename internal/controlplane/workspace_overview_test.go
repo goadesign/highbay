@@ -40,18 +40,18 @@ func TestWorkspaceReadIdentifiesReplacedDirectory(t *testing.T) {
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
 
-	_, err := client.GetWorkspace(t.Context(), &genhighbay.GetWorkspacePayload{})
+	_, err := client.GetWorkspace(t.Context())
 	require.NoError(t, err)
 	require.NoError(t, os.Rename(workspace, original))
 	require.NoError(t, os.Mkdir(workspace, 0o700))
-	_, err = client.GetWorkspace(t.Context(), &genhighbay.GetWorkspacePayload{})
+	_, err = client.GetWorkspace(t.Context())
 	var refusal *goa.ServiceError
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, "workspace_replaced", refusal.Name)
 
 	require.NoError(t, os.Rename(workspace, filepath.Join(parent, "replacement")))
 	require.NoError(t, os.Rename(original, workspace))
-	_, err = client.GetWorkspace(t.Context(), &genhighbay.GetWorkspacePayload{})
+	_, err = client.GetWorkspace(t.Context())
 	require.NoError(t, err)
 }
 
@@ -98,7 +98,7 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 	transport := genhttpclient.NewClient("http", strings.TrimPrefix(server.URL, "http://"),
 		server.Client(), goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
-	workspace, err := client.GetWorkspace(t.Context(), &genhighbay.GetWorkspacePayload{})
+	workspace, err := client.GetWorkspace(t.Context())
 	require.NoError(t, err)
 	require.Len(t, workspace.Waiting, 6, "each active request contributes one item")
 	require.Len(t, proposal.Ambiguities, 2)
@@ -144,7 +144,7 @@ func TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner(t *testin
 	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
 	other := WithPrincipal(t.Context(), Principal{ID: "bob", CallerID: "browser", Kind: CallerUser})
 
-	before, err := cp.GetWorkspace(user, nil)
+	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, before.Waiting, 1)
 
@@ -154,7 +154,7 @@ func TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner(t *testin
 	require.Error(t, cp.DismissPersonQuestion(user, &genhighbay.DismissPersonQuestionPayload{QuestionID: ""}))
 
 	require.NoError(t, cp.DismissPersonQuestion(user, &genhighbay.DismissPersonQuestionPayload{QuestionID: "q-dismiss-1"}))
-	after, err := cp.GetWorkspace(user, nil)
+	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, after.Waiting)
 	assert.NotEqual(t, before.Version, after.Version, "silent dismissal must advance workspace version for wait_for_changes")
@@ -178,7 +178,7 @@ func TestWorkspaceDeliversOwedWorkerErrors(t *testing.T) {
 	}}
 	cp := newControlPlane(t, Options{Team: team})
 	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser})
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	var errored []string
 	for _, item := range workspace.Waiting {
@@ -209,7 +209,7 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 		&genhighbay.CP1AnalysisAmbiguity{Question: "Which limit applies?", Options: []string{"$50", "$100"}},
 	))
 	owned := mustPropose(t, cp, guide, "credits", "Record credits", refundAnalysis("Record credits"))
-	initial, err := cp.GetWorkspace(user, nil)
+	initial, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, initial.Waiting, 3, "one ready proposal, one unanswered question, and one agent request")
 	assert.Equal(t, []*genhighbay.WorkspaceProposal{{
@@ -225,7 +225,7 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	good, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
-	partial, err := cp.GetWorkspace(user, nil)
+	partial, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, partial.Designing, 1)
 	assert.Equal(t, readable.ChangeID, partial.Designing[0].ChangeID)
@@ -259,13 +259,13 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	waited, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: partial.Version})
 	require.NoError(t, err)
 	assert.NotEqual(t, partial.Version, waited.Version)
-	withOrphan, err := cp.GetWorkspace(user, nil)
+	withOrphan, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, waited.Version, withOrphan.Version)
 	require.Len(t, withOrphan.Unreadable, 2)
 	assert.Contains(t, withOrphan.Unreadable, &genhighbay.UnreadableWorkspaceChange{})
 	nonOwner := WithPrincipal(t.Context(), Principal{ID: "bob", CallerID: "browser", Kind: CallerUser})
-	_, err = cp.GetWorkspace(nonOwner, nil)
+	_, err = cp.GetWorkspace(nonOwner)
 	require.Error(t, err)
 
 	require.NoError(t, os.Remove(orphan))
@@ -273,7 +273,7 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	waited, err = cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: withOrphan.Version})
 	require.NoError(t, err)
 	assert.Equal(t, initial.Version, waited.Version, "repair wakes the browser and restores its readable state")
-	repaired, err := cp.GetWorkspace(user, nil)
+	repaired, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, repaired.Unreadable)
 	assert.Equal(t, initial.Waiting, repaired.Waiting)
@@ -302,7 +302,7 @@ func TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	before, err := cp.GetWorkspace(user, nil)
+	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.WorkspaceProposal{{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
@@ -327,7 +327,7 @@ func TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow(t *testing.T) {
 	assert.Equal(t, choice, saved.Answer)
 	assert.Equal(t, decisionStatusDraft, saved.Status)
 
-	after, err := cp.GetWorkspace(user, nil)
+	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	for _, item := range after.Waiting {
 		_, isQuestion := item.Request.AsQuestion()
@@ -361,7 +361,7 @@ func TestWorkspaceNamesTheSameLiveProposalAsGetChange(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.OpenBuild)
 	require.Equal(t, built.ChangeID, workspace.OpenBuild.ChangeID)
@@ -470,14 +470,14 @@ func TestWorkspaceOrdersMergedByLanding(t *testing.T) {
 	}
 	first := landing(1, newer, "1")
 	save(first)
-	before, err := cp.GetWorkspace(user, nil)
+	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, before.Merged, 1)
 	assert.Equal(t, newer.ChangeID, before.Merged[0].ChangeID)
 
 	last := landing(2, older, "2")
 	save(first, last)
-	after, err := cp.GetWorkspace(user, nil)
+	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, after.Merged, 2)
 	assert.Equal(t, older.ChangeID, after.Merged[0].ChangeID)
@@ -496,7 +496,7 @@ func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "browser", Kind: CallerUser})
 	card := mustPropose(t, cp, guide, "refunds", "Cap refunds.", refundAnalysis("Cap refunds."))
 	require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName(card.ChangeID), briefManifest)))
-	view, err := cp.GetWorkspace(user, nil)
+	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, view.Designing)
 	require.Len(t, view.Unreadable, 1)
@@ -587,7 +587,7 @@ func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
 	guide := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "guide", Kind: CallerGuide})
 	saved := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds"))
 	saveBriefFixture(t, cp, owner, "credits", "Keep track of credits")
-	initial, err := cp.GetWorkspace(user, nil)
+	initial, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, initial.Designing, 2)
 
@@ -595,7 +595,7 @@ func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
 	good, err := os.ReadFile(manifest)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(manifest, []byte("{"), 0o600))
-	partial, err := cp.GetWorkspace(user, nil)
+	partial, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, partial.Designing, 1)
 	assert.Equal(t, saved.ChangeID, partial.Designing[0].ChangeID)
@@ -615,7 +615,7 @@ func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
 	assert.Nil(t, partialList.UnreadableChanges[0].ChangeID, "no brief could be read to establish the change ID")
 
 	require.NoError(t, os.Remove(manifest))
-	missing, err := cp.GetWorkspace(user, nil)
+	missing, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, partial.Unreadable, missing.Unreadable)
 	assert.Equal(t, partial.Version, missing.Version)
@@ -674,7 +674,7 @@ func TestWorkspaceHasCurrentDesign(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
 
 	// Non-git workspace has no committed current design.
-	ws, err := cp.GetWorkspace(user, nil)
+	ws, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.False(t, ws.HasCurrentDesign)
 
@@ -682,7 +682,7 @@ func TestWorkspaceHasCurrentDesign(t *testing.T) {
 	runGitForTest(t, dir, "init", "-b", "main")
 	runGitForTest(t, dir, "config", "user.email", "test@example.com")
 	runGitForTest(t, dir, "config", "user.name", "Test")
-	ws, err = cp.GetWorkspace(user, nil)
+	ws, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.False(t, ws.HasCurrentDesign)
 
@@ -708,7 +708,7 @@ func TestWorkspaceHasCurrentDesign(t *testing.T) {
 		"design/types.go":        "package design\ntype Note struct{}\n",
 		"services/catalog/db.go": "package catalog\n",
 	}, nil, "plain go repo with docs and plain design package")
-	plainWS, err := cp.GetWorkspace(user, nil)
+	plainWS, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.False(t, plainWS.HasCurrentDesign, "ordinary Go repos with docs/design or plain design packages must stay false")
 
@@ -722,7 +722,7 @@ import . "goa.design/goa/v3/dsl"
 var _ = API("shop", func() {})
 `,
 	}, []string{"design/types.go"}, "off-path goa repo")
-	offPathWS, err := cp.GetWorkspace(user, nil)
+	offPathWS, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.False(t, offPathWS.HasCurrentDesign, "off-path Goa repo without Golden Path service designs must stay false")
 
@@ -737,14 +737,14 @@ var _ = Service("catalog", func() {
 })
 `,
 	}, nil, "add golden path service design")
-	goldenWS, err := cp.GetWorkspace(user, nil)
+	goldenWS, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.True(t, goldenWS.HasCurrentDesign, "committed Goa Golden Path repository enables Current design")
 	assert.NotEqual(t, offPathWS.Version, goldenWS.Version, "workspace version must change when Golden Path design lands")
 
 	// Removing the Golden Path service design flips has_current_design back to false and advances version.
 	writeAndCommit(nil, []string{"services/catalog/design/design.go"}, "remove golden path service design")
-	clearedWS, err := cp.GetWorkspace(user, nil)
+	clearedWS, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.False(t, clearedWS.HasCurrentDesign, "removing Golden Path service design disables Current design")
 	assert.NotEqual(t, goldenWS.Version, clearedWS.Version, "workspace version must change when Golden Path design is removed")

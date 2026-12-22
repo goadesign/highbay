@@ -148,7 +148,7 @@ func (c *ControlPlane) startWaitingAgreements(ctx context.Context, finish func()
 	if last.Merge == nil || last.ChangeID != merged.ChangeID || !last.StartedAt.Equal(merged.StartedAt) {
 		return
 	}
-	workspace, err := c.GetWorkspace(work, nil)
+	workspace, err := c.GetWorkspace(work)
 	if err == nil && workspace.OpenBuild == nil && len(workspace.ReadyAgreements) > 0 {
 		_, err = c.AddToBuild(work, &genhighbay.AddToBuildPayload{
 			Agreements: workspace.ReadyAgreements,

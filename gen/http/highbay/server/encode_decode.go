@@ -6339,34 +6339,6 @@ func EncodeGetWorkspaceResponse(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
-// DecodeGetWorkspaceRequest returns a decoder for requests sent to the highbay
-// get_workspace endpoint.
-func DecodeGetWorkspaceRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetWorkspacePayload, error) {
-	return func(r *http.Request) (*highbay.GetWorkspacePayload, error) {
-		var payload *highbay.GetWorkspacePayload
-		var (
-			baselineDetails *bool
-			err             error
-		)
-		{
-			baselineDetailsRaw := r.URL.Query().Get("baseline_details")
-			if baselineDetailsRaw != "" {
-				v, err2 := strconv.ParseBool(baselineDetailsRaw)
-				if err2 != nil {
-					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("baseline_details", baselineDetailsRaw, "boolean"))
-				}
-				baselineDetails = &v
-			}
-		}
-		if err != nil {
-			return payload, err
-		}
-		payload = NewGetWorkspacePayload(baselineDetails)
-
-		return payload, nil
-	}
-}
-
 // EncodeGetWorkspaceError returns an encoder for errors returned by the
 // get_workspace highbay endpoint.
 func EncodeGetWorkspaceError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
@@ -11392,6 +11364,19 @@ func EncodeGetBuildWorkingCopyFileError(encoder func(context.Context, http.Respo
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
+		case "working_copy_file_missing":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
 		case "conflict":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -12672,10 +12657,8 @@ func DecodeGetStudioSnapshotRequest(mux goahttp.Muxer, decoder func(*http.Reques
 	return func(r *http.Request) (*highbay.GetStudioSnapshotPayload, error) {
 		var payload *highbay.GetStudioSnapshotPayload
 		var (
-			changeID             *string
-			requestRevision      *string
-			earlierRequestStates *bool
-			err                  error
+			changeID        *string
+			requestRevision *string
 		)
 		qp := r.URL.Query()
 		changeIDRaw := qp.Get("change_id")
@@ -12686,20 +12669,7 @@ func DecodeGetStudioSnapshotRequest(mux goahttp.Muxer, decoder func(*http.Reques
 		if requestRevisionRaw != "" {
 			requestRevision = &requestRevisionRaw
 		}
-		{
-			earlierRequestStatesRaw := qp.Get("earlier_request_states")
-			if earlierRequestStatesRaw != "" {
-				v, err2 := strconv.ParseBool(earlierRequestStatesRaw)
-				if err2 != nil {
-					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("earlier_request_states", earlierRequestStatesRaw, "boolean"))
-				}
-				earlierRequestStates = &v
-			}
-		}
-		if err != nil {
-			return payload, err
-		}
-		payload = NewGetStudioSnapshotPayload(changeID, requestRevision, earlierRequestStates)
+		payload = NewGetStudioSnapshotPayload(changeID, requestRevision)
 
 		return payload, nil
 	}
@@ -18640,6 +18610,30 @@ func marshalHighbayBuildAgreementToBuildAgreementResponseBody(v *highbay.BuildAg
 	return res
 }
 
+// marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody
+// builds a value of type *WaitingAgreementDetailsResponseBody from a value of
+// type *highbay.WaitingAgreementDetails.
+func marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(v *highbay.WaitingAgreementDetails) *WaitingAgreementDetailsResponseBody {
+	res := &WaitingAgreementDetailsResponseBody{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = marshalHighbayBuildAgreementToBuildAgreementResponseBody(v.OrderBlocker)
+	}
+	if v.ApprovalBlockers != nil {
+		res.ApprovalBlockers = make([]*BuildAgreementResponseBody, len(v.ApprovalBlockers))
+		for i, val := range v.ApprovalBlockers {
+			if val == nil {
+				res.ApprovalBlockers[i] = nil
+				continue
+			}
+			res.ApprovalBlockers[i] = marshalHighbayBuildAgreementToBuildAgreementResponseBody(val)
+		}
+	} else {
+		res.ApprovalBlockers = []*BuildAgreementResponseBody{}
+	}
+
+	return res
+}
+
 // marshalHighbayBuildTargetToBuildTargetResponseBody builds a value of type
 // *BuildTargetResponseBody from a value of type *highbay.BuildTarget.
 func marshalHighbayBuildTargetToBuildTargetResponseBody(v *highbay.BuildTarget) *BuildTargetResponseBody {
@@ -22958,7 +22952,6 @@ func marshalHighbayEarlierRequestToEarlierRequestResponseBody(v *highbay.Earlier
 		RequestRevision: v.RequestRevision,
 	}
 	if v.State.Kind() != "" {
-		var stateValue EarlierRequestStateResponseBody
 		switch string(v.State.Kind()) {
 		case "agreed":
 			actual, _ := v.State.AsAgreed()
@@ -22966,38 +22959,37 @@ func marshalHighbayEarlierRequestToEarlierRequestResponseBody(v *highbay.Earlier
 			if actual != nil {
 				obj = marshalHighbayEarlierRequestAgreementToEarlierRequestAgreementResponseBody(actual)
 			}
-			u := stateValue
+			u := res.State
 			u.SetAgreed((*EarlierRequestAgreementResponseBody)(obj))
-			stateValue = u
+			res.State = u
 		case "proposal":
 			actual, _ := v.State.AsProposal()
 			var obj *EarlierProposalResponseBody
 			if actual != nil {
 				obj = marshalHighbayEarlierProposalToEarlierProposalResponseBody(actual)
 			}
-			u := stateValue
+			u := res.State
 			u.SetProposal((*EarlierProposalResponseBody)(obj))
-			stateValue = u
+			res.State = u
 		case "revised":
 			actual, _ := v.State.AsRevised()
 			var obj *RevisedEarlierRequestResponseBody
 			if actual != nil {
 				obj = marshalHighbayRevisedEarlierRequestToRevisedEarlierRequestResponseBody(actual)
 			}
-			u := stateValue
+			u := res.State
 			u.SetRevised((*RevisedEarlierRequestResponseBody)(obj))
-			stateValue = u
+			res.State = u
 		case "unavailable":
 			actual, _ := v.State.AsUnavailable()
 			var obj *UnavailableEarlierRequestResponseBody
 			if actual != nil {
 				obj = marshalHighbayUnavailableEarlierRequestToUnavailableEarlierRequestResponseBody(actual)
 			}
-			u := stateValue
+			u := res.State
 			u.SetUnavailable((*UnavailableEarlierRequestResponseBody)(obj))
-			stateValue = u
+			res.State = u
 		}
-		res.State = &stateValue
 	}
 
 	return res
