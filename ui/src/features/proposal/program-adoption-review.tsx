@@ -75,7 +75,7 @@ export function ProgramAdoptionReview({
       {expanded ? "Hide" : "Browse"} {fileCount} existing {fileCount === 1 ? "file" : "files"}
     </LinkButton>
     <div id={groupID} hidden={!expanded} aria-busy={list.loading}>
-      {list.page === undefined || list.page.paths.length === fileCount ? null : <div className="workspace-actions">
+      {list.page === undefined || list.page.paths.length === fileCount ? null : <div className="workspace-actions" data-command-file-pages>
         <Button variant="secondary" aria-disabled={!canGoBack} tabIndex={canGoBack ? undefined : -1} onClick={() => {
           if (!canGoBack) return;
           startListRead();

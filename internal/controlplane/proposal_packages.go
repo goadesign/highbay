@@ -133,7 +133,7 @@ func (c *ControlPlane) resolveProposalServices(
 		if errors.As(issues[key], &missing) {
 			diagnostic.Code = "missing_program_entrypoint"
 			diagnostic.CommandDir = &missing.command
-			diagnostic.Message += ". Restore that entrypoint and refresh the Story."
+			diagnostic.Message += ". Use the program selected in Discover. If it needs a main function, ask the owner to restore and commit it and reopen the saved request in Discover on the new commit before you refresh the Story."
 		}
 		eval.Diagnostics = append(eval.Diagnostics, diagnostic)
 	}

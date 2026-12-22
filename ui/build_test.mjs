@@ -18330,6 +18330,10 @@ test("agreement blocker person text names evaluation states plainly", () => {
     "choose an option before confirming Agreement",
     "other kinds keep the server's message",
   );
+  const { designCheckPersonText } = loadDomain("src/domain/design-path.ts");
+  assert.equal(designCheckPersonText({
+    code: "missing_program_entrypoint", command_dir: "cmd/ping",
+  }, {}), "The checked Go files in cmd/ping have no main function. Ask the Architect to use the program you chose. To repair that program, commit the restored main function and reopen this request in Discover.");
   const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
   assert.ok(proposalView.includes("designCheckLines(designChecks, snapshot)"), "the Design checks pane renders through agreementCheckLines");
 });

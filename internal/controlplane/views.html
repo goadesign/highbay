@@ -6390,6 +6390,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.2;
     text-align: start;
   }
+  [data-command-file-pages] .ui-button[aria-disabled=true] {
+    color: var(--muted);
+    border-color: var(--border);
+    background: var(--surface);
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
   @media (max-width: 600px) {
     .answer-receipt-heading,
     .answer-receipt > ul > li,
@@ -93584,7 +93592,7 @@ return "Where ".concat(name ?? "this service", " runs isn't confirmed.");
 }
 case "missing_program_entrypoint": {
 let directory = diagnostic.command_dir, place = directory === "." ? " at the module root" : directory === void 0 ? "" : " in ".concat(directory);
-return "Restore the main function for the selected program".concat(place, ", then check the design again.");
+return "The checked Go files".concat(place, " have no main function. Ask the Architect to use the program you chose. To repair that program, commit the restored main function and reopen this request in Discover.");
 }
 case "missing_service_doc": {
 if (target === void 0 || target === "index") return "The design overview document is missing.";
@@ -134267,7 +134275,7 @@ fileCount,
 fileCount === 1 ? "file" : "files"
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { id: groupID, hidden: !expanded, "aria-busy": list2.loading, children: [
-list2.page === void 0 || list2.page.paths.length === fileCount ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "workspace-actions", children: [
+list2.page === void 0 || list2.page.paths.length === fileCount ? null : /* @__PURE__ */ (0, import_jsx_runtime98.jsxs)("div", { className: "workspace-actions", "data-command-file-pages": !0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime98.jsx)(Button, { variant: "secondary", "aria-disabled": !canGoBack, tabIndex: canGoBack ? void 0 : -1, onClick: () => {
 canGoBack && (startListRead(), setCursors(cursors.slice(0, -1)));
 }, children: "Previous files" }),

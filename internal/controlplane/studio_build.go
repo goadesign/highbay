@@ -637,7 +637,9 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 				if err := checkCommittedProgramEntrypoint(ctx, repo, prefix, projectCommit, project, command); err != nil {
 					var missing *missingProgramEntrypoint
 					if errors.As(err, &missing) {
-						return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf("%w. Retry Build setup after restoring the program", err))
+						return "", nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+							"%w. Commit the restored main function, then retry Build setup", err,
+						))
 					}
 					return "", nil, err
 				}

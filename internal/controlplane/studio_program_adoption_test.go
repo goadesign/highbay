@@ -96,7 +96,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	assert.Empty(t, unusable.ServicePlacements)
 	assert.True(t, slices.ContainsFunc(unusable.Diagnostics, func(diagnostic *genhighbay.StudioDesignDiagnostic) bool {
 		return diagnostic.Code == "missing_program_entrypoint" && derefStr(diagnostic.CommandDir) == noEntrypoint &&
-			strings.Contains(diagnostic.Message, "Restore that entrypoint")
+			strings.Contains(diagnostic.Message, "reopen the saved request in Discover on the new commit")
 	}), "the first refresh explains which program needs a main function")
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{model: files[model]})
 

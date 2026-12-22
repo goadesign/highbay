@@ -146,7 +146,7 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapsh
     case "missing_program_entrypoint": {
       const directory = diagnostic.command_dir;
       const place = directory === "." ? " at the module root" : directory === undefined ? "" : ` in ${directory}`;
-      return `Restore the main function for the selected program${place}, then check the design again.`;
+      return `The checked Go files${place} have no main function. Ask the Architect to use the program you chose. To repair that program, commit the restored main function and reopen this request in Discover.`;
     }
     case "missing_service_doc": {
       if (target === undefined || target === "index") return "The design overview document is missing.";
