@@ -266,9 +266,11 @@ func (c *ControlPlane) requirePendingAdoption() error {
 	return nil
 }
 
-// readWorkspaceAdoption returns the first-use view. A completed starter or
-// a saved evaluated design means this is ordinary project work.
-func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+// readWorkspaceAdoption returns first-use readiness. Only a workspace read
+// that requests baseline details receives the newer failure reason field.
+func (c *ControlPlane) readWorkspaceAdoption(
+	ctx context.Context, baselineDetails bool,
+) (*genhighbay.WorkspaceAdoption, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
@@ -281,6 +283,17 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 	if err != nil {
 		return nil, err
 	}
+	return c.inspectedWorkspaceAdoption(insp, target, baselineDetails)
+}
+
+// inspectedWorkspaceAdoption returns first-use readiness for an inspection the
+// caller already holds, with the saved checks and the running baseline as
+// they are now. readWorkspaceAdoption reads the checkout for it; a new
+// repository request's reply uses the inspection that admitted it. The caller
+// holds the workspace read lock across the inspection and this call.
+func (c *ControlPlane) inspectedWorkspaceAdoption(
+	insp repoclass.Inspection, target adoptionTarget, baselineDetails bool,
+) (*genhighbay.WorkspaceAdoption, error) {
 	if insp.Class == "" {
 		return nil, nil
 	}
@@ -291,7 +304,17 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 	if err != nil {
 		return nil, err
 	}
-	return c.adoptionForDesign(insp, target, saved, active), nil
+	state := c.adoptionForDesign(insp, target, saved, active)
+	if !baselineDetails {
+		// These records belong to this read. Earlier closed response shapes
+		// omit the reason without changing the saved check.
+		for _, baseline := range []*genhighbay.BaselineCheck{state.Baseline, state.PreviousBaseline} {
+			if baseline != nil {
+				baseline.FailureReason = nil
+			}
+		}
+	}
+	return state, nil
 }
 
 // adoptionForDesign projects the current commit's saved dependency and import
@@ -304,6 +327,12 @@ func (c *ControlPlane) adoptionForDesign(
 		return state
 	}
 	result := c.adoptionDependencyResult(saved, target)
+	if result != nil && result.OpID == active {
+		// A passed check keeps the slot until its follow-up step starts the
+		// baseline or releases it, so Discover never offers that step meanwhile.
+		state.NextAction = "checking_design_dependencies"
+		return state
+	}
 	if result == nil || result.State != "passed" {
 		switch {
 		case result != nil && result.State == "update":
@@ -318,8 +347,6 @@ func (c *ControlPlane) adoptionForDesign(
 				Files: genhighbay.NewRepositoryFindingFilesNone(&genhighbay.NoRepositoryFindingFiles{}),
 			})
 			state.NextAction = "resolve_findings"
-		case result != nil && result.OpID == active:
-			state.NextAction = "checking_design_dependencies"
 		case result != nil && result.State == "checking",
 			state.NextAction == "send_request", state.NextAction == "review_service_imports":
 			state.NextAction = "check_design_dependencies"
@@ -487,7 +514,7 @@ func (c *ControlPlane) workspaceAdoption(
 // requireAdoptionReady holds design work until the currently bound repository
 // is ready. Saving or reading the user's words remains available during setup.
 func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	state, err := c.readWorkspaceAdoption(ctx)
+	state, err := c.readWorkspaceAdoption(ctx, false)
 	if errors.Is(err, errCardsClosed) {
 		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
 	}
@@ -590,6 +617,11 @@ func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	var saved savedAdoption
 	if err := decodeObject(raw, &saved); err != nil {
 		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %w", err)
+	}
+	for _, baseline := range []*genhighbay.BaselineCheck{saved.Baseline, saved.PreviousBaseline} {
+		if baseline != nil && !validBaselineFailureReason(baseline.State, baseline.FailureReason) {
+			return savedAdoption{}, fmt.Errorf("saved baseline operation %s has an invalid failure reason", baseline.OpID)
+		}
 	}
 	return saved, nil
 }

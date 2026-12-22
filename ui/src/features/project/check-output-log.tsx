@@ -1,13 +1,12 @@
 // Read the saved output in sections and search or copy across those sections.
 import React, { useEffect, useRef, useState } from "react";
 import { Button, CheckLogText, DropdownItem, DropdownMenu, Icon, LinkButton, TextInput } from "../../ui";
-import type { BaselineEvidence, BaselineOutputState } from "../../domain/adoption";
+import type { BaselineOutputState } from "../../domain/adoption";
 import { formatBytes } from "../../domain/attachments";
 import { findCheckLogMatch, type CheckLogMatch, type CheckLogSection } from "../../domain/check-log";
 
 interface CheckOutputLogProps {
   output: BaselineOutputState;
-  baseline?: BaselineEvidence;
   disabled: boolean;
   onLoadMore: () => void;
   onReadFullOutput: () => void;
@@ -16,7 +15,7 @@ interface CheckOutputLogProps {
 
 // CheckOutputLog shows the available evidence and the status of an unfinished read.
 export function CheckOutputLog({
-  output, baseline, disabled, onLoadMore, onReadFullOutput, viewSource,
+  output, disabled, onLoadMore, onReadFullOutput, viewSource,
 }: CheckOutputLogProps) {
   const { pages, selection, loading, error, droppedBytes, nextCursor } = output;
   const cursor = selection?.kind === "test" ? selection.cursor : undefined;
@@ -25,11 +24,6 @@ export function CheckOutputLog({
   const complete = !atTest && nextCursor === undefined && error === null && !loading;
   return (
     <>
-      {baseline?.diagnostic === undefined ? null : (
-        <div className="check-output-diagnostic">
-          <pre className="adoption-output-pre" tabIndex={0}>{baseline.diagnostic}</pre>
-        </div>
-      )}
       {!atTest ? null : (
         <div className="check-output-context">
           <span>From this test onward</span>
@@ -55,7 +49,7 @@ export function CheckOutputLog({
       {pages.length > 0 ? (
         <LoadedOutput key={cursor ?? "full"} pages={pages} loading={loading} complete={complete} disabled={disabled}
           onReadFullOutput={atTest ? onReadFullOutput : undefined} />
-      ) : !loading && error === null && baseline?.diagnostic === undefined ? (
+      ) : !loading && error === null ? (
         <p className="adoption-baseline-copy">This check saved no output.</p>
       ) : null}
       {atTest && nextCursor !== undefined && error === null ? (

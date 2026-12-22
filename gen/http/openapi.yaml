@@ -6281,6 +6281,48 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /team/installed-agents:
+        get:
+            tags:
+                - highbay
+            summary: list_team_installed_agents highbay
+            description: List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.
+            operationId: highbay#list_team_installed_agents
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/HighbayListTeamInstalledAgentsResponseBody'
+                        required:
+                            - agents
+                            - build_roles
+                            - suggested_choices
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayListTeamInstalledAgentsForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the installed coding-agent executables.'
+                    schema:
+                        $ref: '#/definitions/HighbayListTeamInstalledAgentsTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /team/messages:
         post:
             tags:
@@ -7540,6 +7582,11 @@ paths:
                   type: string
                   maxLength: 128
                   minLength: 1
+                - name: log_details
+                  in: query
+                  description: Include log_status by inspecting the saved output without reading the log itself.
+                  required: false
+                  type: boolean
             responses:
                 "200":
                     description: OK response.
@@ -9975,6 +10022,12 @@ paths:
             summary: get_workspace highbay
             description: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
             operationId: highbay#get_workspace
+            parameters:
+                - name: baseline_details
+                  in: query
+                  description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                  required: false
+                  type: boolean
             responses:
                 "200":
                     description: OK response.
@@ -10756,6 +10809,7 @@ definitions:
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -10766,6 +10820,7 @@ definitions:
                 next_action: fix_tests
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -11392,9 +11447,17 @@ definitions:
                 description: Exact commit of the files used by the test runner.
                 example: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            failure_reason:
+                type: string
+                description: A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.
+                example: dependency_preparation
+                enum:
+                    - time_limit
+                    - dependency_preparation
+                    - service_imports_unreadable
             message:
                 type: string
-                description: Result or recovery instructions after the operation ends.
+                description: Original diagnostic or result from the operation, available beside its saved output.
                 example: Quaerat et occaecati quasi iusto.
             module_path:
                 type: string
@@ -11417,6 +11480,7 @@ definitions:
         description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
         example:
             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            failure_reason: dependency_preparation
             message: Quaerat et occaecati quasi iusto.
             module_path: Qui et quo et.
             op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -11512,6 +11576,14 @@ definitions:
                     - output_cursor: Harum autem consectetur non unde aut ullam.
                       package: o
                       test: w
+            log_status:
+                type: string
+                description: Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.
+                example: absent
+                enum:
+                    - available
+                    - absent
+                    - unreadable
             next_cursor:
                 type: string
                 description: Continuation of this check's failure list, absent on its last page.
@@ -11537,6 +11609,7 @@ definitions:
                 - output_cursor: Harum autem consectetur non unde aut ullam.
                   package: o
                   test: w
+            log_status: absent
             next_cursor: Facilis ab assumenda.
             op_id: In suscipit sed sunt.
         required:
@@ -11627,6 +11700,7 @@ definitions:
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -11637,6 +11711,7 @@ definitions:
                 next_action: fix_tests
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13413,7 +13488,7 @@ definitions:
                 example: Alias labore velit eveniet a molestiae vel.
             writable_command_dir:
                 type: string
-                description: Package directory relative to working_folder whose project-owned service command files the Builder can edit.
+                description: 'Package directory relative to working_folder whose project-owned service command files the Builder can edit. When it is ".", the command sits at the module root beside repository files, and the Builder can edit only the files Go builds into that package: Go sources and tests for any platform, cgo and assembly sources, and .syso objects, for example main.go or main_test.go. Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.'
                 example: o
                 minLength: 1
             written_tests:
@@ -32969,6 +33044,160 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayListTeamInstalledAgentsForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayListTeamInstalledAgentsResponseBody:
+        title: HighbayListTeamInstalledAgentsResponseBody
+        type: object
+        properties:
+            agents:
+                type: array
+                items:
+                    $ref: '#/definitions/InstalledAgentExecutable'
+                description: Installed coding-agent executables. Empty when none are on PATH.
+                example:
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+            build_roles:
+                type: array
+                items:
+                    type: string
+                    example: builder
+                    enum:
+                        - builder
+                        - test_writer
+                description: Role choices for starting a build with the project's current verification settings.
+                example:
+                    - builder
+                minItems: 1
+                maxItems: 2
+            suggested_choices:
+                type: object
+                description: Saved choices or installed defaults before checking launch switches. Empty when no suitable client is installed.
+                example:
+                    skeptic:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                additionalProperties:
+                    $ref: '#/definitions/RoleAgentChoice'
+        example:
+            agents:
+                - client: cursor
+                  program: Laboriosam rerum ipsam ea labore sunt.
+                  title: Eaque facilis est quos ea dolorum.
+                - client: cursor
+                  program: Laboriosam rerum ipsam ea labore sunt.
+                  title: Eaque facilis est quos ea dolorum.
+                - client: cursor
+                  program: Laboriosam rerum ipsam ea labore sunt.
+                  title: Eaque facilis est quos ea dolorum.
+            build_roles:
+                - builder
+            suggested_choices:
+                skeptic:
+                    client: antigravity
+                    model: Et voluptates occaecati consequatur eos.
+                    program: f
+                    thinking: Sapiente vero ut impedit.
+                    yolo: true
+        required:
+            - agents
+            - build_roles
+            - suggested_choices
+    HighbayListTeamInstalledAgentsTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
     HighbayListTracesForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -44509,6 +44738,37 @@ definitions:
         type: object
         description: The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.
         example: {}
+    InstalledAgentExecutable:
+        title: InstalledAgentExecutable
+        type: object
+        properties:
+            client:
+                type: string
+                description: Coding-agent client family.
+                example: cursor
+                enum:
+                    - claude
+                    - codex
+                    - antigravity
+                    - cursor
+                    - opencode
+            program:
+                type: string
+                description: Resolved installed executable.
+                example: Laboriosam rerum ipsam ea labore sunt.
+            title:
+                type: string
+                description: Human-readable client name.
+                example: Eaque facilis est quos ea dolorum.
+        description: A coding-agent executable available on the project server's PATH. Presence alone does not establish model access, sign-in, or supported launch switches.
+        example:
+            client: cursor
+            program: Laboriosam rerum ipsam ea labore sunt.
+            title: Eaque facilis est quos ea dolorum.
+        required:
+            - client
+            - program
+            - title
     InstalledAgentModel:
         title: InstalledAgentModel
         type: object
@@ -75354,6 +75614,7 @@ definitions:
         example:
             baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                failure_reason: dependency_preparation
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
@@ -75364,6 +75625,7 @@ definitions:
             next_action: fix_tests
             previous_baseline:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                failure_reason: dependency_preparation
                 message: Provident ullam consequatur quos non ullam.
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
@@ -76345,6 +76607,7 @@ definitions:
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -76355,6 +76618,7 @@ definitions:
                 next_action: fix_tests
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.

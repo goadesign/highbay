@@ -62,7 +62,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	require.NoError(t, cp.Close())
 	cp = newBuildControlPlane(t, opts)
 
-	workspace, err := cp.GetWorkspace(user)
+	workspace, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.OpenBuild)
 	require.Len(t, workspace.OpenBuild.TargetProgress.WorkerBlockers, 1)
@@ -117,7 +117,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, progress.WorkerBlockers)
 	assert.Equal(t, preserved, productionBuildGit(t, dir, "rev-parse", "HEAD"))
-	workspace, err = cp.GetWorkspace(user)
+	workspace, err = cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, workspace.Waiting)
 

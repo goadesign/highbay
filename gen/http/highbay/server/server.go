@@ -60,6 +60,7 @@ type Server struct {
 	RestartTeamRole               http.Handler
 	CreateTerminalTicket          http.Handler
 	AttachRoleTerminal            http.Handler
+	ListTeamInstalledAgents       http.Handler
 	ListTeamAgentOptions          http.Handler
 	DismissTeamNotice             http.Handler
 	ReportProgress                http.Handler
@@ -225,6 +226,7 @@ func New(
 			{"RestartTeamRole", "POST", "/team/roles/{role}/restart"},
 			{"CreateTerminalTicket", "POST", "/team/roles/{role}/terminal-ticket"},
 			{"AttachRoleTerminal", "GET", "/team/roles/{role}/terminal"},
+			{"ListTeamInstalledAgents", "GET", "/team/installed-agents"},
 			{"ListTeamAgentOptions", "GET", "/team/agent-options"},
 			{"DismissTeamNotice", "POST", "/team/notices/dismiss"},
 			{"ReportProgress", "POST", "/team/progress"},
@@ -357,6 +359,7 @@ func New(
 		RestartTeamRole:               NewRestartTeamRoleHandler(e.RestartTeamRole, mux, decoder, encoder, errhandler, formatter),
 		CreateTerminalTicket:          NewCreateTerminalTicketHandler(e.CreateTerminalTicket, mux, decoder, encoder, errhandler, formatter),
 		AttachRoleTerminal:            NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
+		ListTeamInstalledAgents:       NewListTeamInstalledAgentsHandler(e.ListTeamInstalledAgents, mux, decoder, encoder, errhandler, formatter),
 		ListTeamAgentOptions:          NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
 		DismissTeamNotice:             NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
 		ReportProgress:                NewReportProgressHandler(e.ReportProgress, mux, decoder, encoder, errhandler, formatter),
@@ -496,6 +499,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.RestartTeamRole = m(s.RestartTeamRole)
 	s.CreateTerminalTicket = m(s.CreateTerminalTicket)
 	s.AttachRoleTerminal = m(s.AttachRoleTerminal)
+	s.ListTeamInstalledAgents = m(s.ListTeamInstalledAgents)
 	s.ListTeamAgentOptions = m(s.ListTeamAgentOptions)
 	s.DismissTeamNotice = m(s.DismissTeamNotice)
 	s.ReportProgress = m(s.ReportProgress)
@@ -634,6 +638,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountRestartTeamRoleHandler(mux, h.RestartTeamRole)
 	MountCreateTerminalTicketHandler(mux, h.CreateTerminalTicket)
 	MountAttachRoleTerminalHandler(mux, h.AttachRoleTerminal)
+	MountListTeamInstalledAgentsHandler(mux, h.ListTeamInstalledAgents)
 	MountListTeamAgentOptionsHandler(mux, h.ListTeamAgentOptions)
 	MountDismissTeamNoticeHandler(mux, h.DismissTeamNotice)
 	MountReportProgressHandler(mux, h.ReportProgress)
@@ -2849,6 +2854,53 @@ func NewAttachRoleTerminalHandler(
 	})
 }
 
+// MountListTeamInstalledAgentsHandler configures the mux to serve the
+// "highbay" service "list_team_installed_agents" endpoint.
+func MountListTeamInstalledAgentsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/team/installed-agents", f)
+}
+
+// NewListTeamInstalledAgentsHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "list_team_installed_agents"
+// endpoint.
+func NewListTeamInstalledAgentsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeListTeamInstalledAgentsResponse(encoder)
+		encodeError    = EncodeListTeamInstalledAgentsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_team_installed_agents")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountListTeamAgentOptionsHandler configures the mux to serve the "highbay"
 // service "list_team_agent_options" endpoint.
 func MountListTeamAgentOptionsHandler(mux goahttp.Muxer, h http.Handler) {
@@ -3709,6 +3761,7 @@ func NewGetWorkspaceHandler(
 	formatter func(ctx context.Context, err error) goahttp.Statuser,
 ) http.Handler {
 	var (
+		decodeRequest  = DecodeGetWorkspaceRequest(mux, decoder)
 		encodeResponse = EncodeGetWorkspaceResponse(encoder)
 		encodeError    = EncodeGetWorkspaceError(encoder, formatter)
 	)
@@ -3716,8 +3769,14 @@ func NewGetWorkspaceHandler(
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_workspace")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		var err error
-		res, err := endpoint(ctx, nil)
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

@@ -112,6 +112,7 @@ const PAGE_OPERATIONS = [
   "highbay#set_parallel_builder_limit",
   "highbay#set_team_agent_choice",
   "highbay#list_team_agent_options",
+  "highbay#list_team_installed_agents",
   "highbay#create_terminal_ticket",
   "highbay#list_traces",
 ];

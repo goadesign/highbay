@@ -384,7 +384,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.EventuallyWithT(t, func(probe *assert.CollectT) {
-		workspace, err := cp.GetWorkspace(user)
+		workspace, err := cp.GetWorkspace(user, nil)
 		if assert.NoError(probe, err) && assert.NotNil(probe, workspace.Adoption) {
 			assert.Equal(probe, "send_request", string(workspace.Adoption.NextAction))
 		}

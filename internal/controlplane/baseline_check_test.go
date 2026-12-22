@@ -1,8 +1,12 @@
-// This file checks the outcome a baseline check saves when the project server
-// stops while the check helper reads the Go settings.
+// These tests cover baseline outcomes when a helper fails or is interrupted.
 package controlplane
 
 import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +14,120 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestInterruptedBaselineKeepsNamedFailures reopens a canceled check after
+// an earlier failed verdict, then retries without reusing either verdict.
+func TestInterruptedBaselineKeepsNamedFailures(t *testing.T) {
+	repo := realTempDir(t)
+	const testSource = "package main\nimport \"testing\"\nfunc TestShop(t *testing.T) {}\n"
+	writeTree(t, repo, map[string]string{
+		"go.mod":       "module example.com/shop\n\ngo 1.27\n",
+		"main.go":      "package main\nfunc main() {}\n",
+		"main_test.go": testSource,
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", ".")
+	adoptionTestGit(t, repo, "commit", "-m", "Starting module")
+	commit := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+
+	fake := newFakeCheckGo(t)
+	fake.setOnRun(func(cmd *checkGoCommand) (string, string, int) {
+		if cmd.Args[0] != "test" {
+			return "", "", 0
+		}
+		return `{"Action":"start","Package":"example.com/shop"}
+{"Action":"fail","Package":"example.com/shop","Test":"TestShop/earlier"}
+{"Action":"fail","Package":"example.com/shop"}
+`, "", 1
+	})
+	fixtureGo := os.Getenv(testGoExecutableEnv)
+	team := testTeamBinding()
+	owner := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo, Team: team, ObserveWorkspace: ObserveLocalWorkspace,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
+	cp := newControlPlane(t, opts)
+	request := &genhighbay.RunBaselineCheckPayload{Commit: commit}
+	earlier, err := cp.RunBaselineCheck(owner, request)
+	require.NoError(t, err)
+	cp.work.wait(checkWork)
+
+	// Let the real helper capture an observed subtest failure. The command
+	// never supplies a package exit or complete Go verdict before cancellation.
+	heldGo := filepath.Join(t.TempDir(), "held-go")
+	require.NoError(t, os.WriteFile(heldGo, []byte(`#!/bin/sh
+if [ "$1" != test ]; then exit 0; fi
+cat <<'EVENTS'
+{"Action":"start","Package":"example.com/shop"}
+{"Action":"output","Package":"example.com/shop","Test":"TestShop/currency","Output":"saw a failed subtest\n"}
+{"Action":"fail","Package":"example.com/shop","Test":"TestShop/currency"}
+{"Action":"output","Package":"example.com/shop","Output":"holding after the subtest\n"}
+EVENTS
+while :; do sleep 1; done
+`), 0o700))
+	t.Setenv(testGoExecutableEnv, heldGo)
+	accepted, err := cp.RerunBaselineCheck(owner, &genhighbay.RerunBaselineCheckPayload{OpID: earlier.OpID})
+	require.NoError(t, err)
+	logPath := filepath.Join(cp.checkWorkDir, accepted.OpID, outputFile)
+	require.Eventually(t, func() bool {
+		log, err := os.ReadFile(logPath)
+		return err == nil && strings.Contains(string(log), "holding after the subtest")
+	}, 10*time.Second, 20*time.Millisecond)
+	cp.cancelServer()
+	cp.work.wait(checkWork)
+	require.NoError(t, cp.Close())
+
+	t.Setenv(testGoExecutableEnv, fixtureGo)
+	fake.setOnRun(nil)
+	cp = newControlPlane(t, opts)
+	view, err := cp.GetWorkspace(owner, nil)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	require.NotNil(t, view.Adoption.Baseline)
+	assert.Equal(t, accepted.OpID, view.Adoption.Baseline.OpID)
+	assert.Equal(t, "interrupted", view.Adoption.Baseline.State)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
+	require.NotNil(t, view.Adoption.PreviousBaseline)
+	assert.Equal(t, earlier.OpID, view.Adoption.PreviousBaseline.OpID)
+	assert.Equal(t, "tests_failed", view.Adoption.PreviousBaseline.State)
+	_, err = cp.StartTestRepair(owner, &genhighbay.StartTestRepairPayload{Commit: commit})
+	assert.Equal(t, "unprocessable", goaErrorName(err))
+
+	pageRequest := &genhighbay.GetBaselineTestFailuresPayload{OpID: accepted.OpID}
+	page, err := cp.GetBaselineTestFailures(owner, pageRequest)
+	require.NoError(t, err)
+	assert.Equal(t, "partial", page.Capture)
+	require.Len(t, page.Failures, 1)
+	subtest := page.Failures[0]
+	assert.Equal(t, "TestShop/currency", subtest.Test)
+	require.NotNil(t, subtest.OutputCursor)
+	log, err := cp.ReadCheckOutput(owner, &genhighbay.ReadCheckOutputPayload{Cursor: subtest.OutputCursor})
+	require.NoError(t, err)
+	assert.Contains(t, log.Text, "saw a failed subtest")
+
+	sourceRequest := &genhighbay.GetBaselineTestSourcePayload{OpID: accepted.OpID, Package: subtest.Package, Test: subtest.Test}
+	source, err := cp.GetBaselineTestSource(owner, sourceRequest)
+	require.NoError(t, err)
+	assert.Equal(t, commit, source.Commit)
+	require.Len(t, source.Files, 1)
+	assert.Equal(t, "main_test.go", source.Files[0].Path)
+	assert.Equal(t, testSource, source.Files[0].Text)
+
+	retry, err := cp.RunBaselineCheck(owner, request)
+	require.NoError(t, err)
+	assert.Equal(t, "running", retry.State)
+	assert.NotEqual(t, accepted.OpID, retry.OpID)
+	cp.work.wait(checkWork)
+	view, err = cp.GetWorkspace(owner, nil)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	require.NotNil(t, view.Adoption.Baseline)
+	assert.Equal(t, retry.OpID, view.Adoption.Baseline.OpID)
+	assert.Equal(t, "passed", view.Adoption.Baseline.State)
+	_, err = cp.GetBaselineTestFailures(owner, pageRequest)
+	assert.Equal(t, "not_found", goaErrorName(err), "an incomplete operation is not retained as a past failed verdict")
+}
 
 // TestBaselineKeepsAMissingGoWhenTheServerStops holds the helper in its Go
 // settings read, stops the server, and reads the saved baseline. A read the
@@ -65,12 +183,74 @@ func TestBaselineKeepsAMissingGoWhenTheServerStops(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, saved.Baseline)
 			assert.Equal(t, tc.state, saved.Baseline.State)
+			assert.Nil(t, saved.Baseline.FailureReason)
 			require.NotNil(t, saved.Baseline.Message)
 			if tc.unavailable {
 				assert.Contains(t, *saved.Baseline.Message, "go: command not found")
 			} else {
 				assert.Contains(t, *saved.Baseline.Message, "check was canceled while reading the local Go settings")
 			}
+			assert.NotContains(t, *saved.Baseline.Message, "read_check_output")
+		})
+	}
+}
+
+// TestSettleBaselineOutcomeKeepsTheOwnerCause checks the parent cause with a
+// controlled context, independently of when a child process reports failure.
+func TestSettleBaselineOutcomeKeepsTheOwnerCause(t *testing.T) {
+	t.Parallel()
+	helperDiagnostic := errors.New("check was canceled during test of .: context canceled")
+	for _, tc := range []struct {
+		name    string
+		cause   error
+		result  *baselineOutcome
+		err     error
+		state   string
+		reason  *genhighbay.BaselineFailureReason
+		message string
+	}{
+		{
+			name: "owner time limit", cause: errCheckTimeLimit, err: helperDiagnostic,
+			state: "interrupted", reason: new(genhighbay.BaselineFailureReason("time_limit")),
+			message: helperDiagnostic.Error(),
+		},
+		{
+			name: "other cancellation", cause: context.Canceled, err: helperDiagnostic,
+			state: "interrupted", message: helperDiagnostic.Error(),
+		},
+		{
+			name: "unknown cause", err: helperDiagnostic, state: "setup_failed",
+			message: helperDiagnostic.Error(),
+		},
+		{
+			name: "completed test failure precedes deadline", cause: errCheckTimeLimit,
+			result: &baselineOutcome{State: "tests_failed", Message: "Go reported a test failure"},
+			state:  "tests_failed", message: "Go reported a test failure",
+		},
+		{
+			name: "helper reached dependency preparation verdict", cause: errCheckTimeLimit,
+			result: &baselineOutcome{State: "setup_failed", Message: "module download failed"},
+			state:  "setup_failed", reason: new(genhighbay.BaselineFailureReason("dependency_preparation")),
+			message: "module download failed",
+		},
+		{
+			name: "specific refusal survives deadline", cause: errCheckTimeLimit,
+			err:   genhighbay.MakeUnavailable(errors.New("Go is unavailable")),
+			state: "setup_failed", message: "Go is unavailable",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancelCause(t.Context())
+			defer cancel(nil)
+			if tc.cause != nil {
+				cancel(tc.cause)
+			}
+			result := settleBaselineOutcome(ctx, tc.result, tc.err)
+			require.NotNil(t, result)
+			assert.Equal(t, tc.state, result.State)
+			assert.Equal(t, tc.reason, result.FailureReason)
+			assert.Contains(t, result.Message, tc.message)
+			assert.True(t, validBaselineFailureReason(result.State, result.FailureReason))
 		})
 	}
 }

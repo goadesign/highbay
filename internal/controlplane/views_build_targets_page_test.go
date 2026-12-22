@@ -559,8 +559,8 @@ page.close();
 
 // GetWorkspace reports the saved placement of the agreement and the target
 // after each action. The merged target remains available while Build is closed.
-func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
+func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -722,7 +722,7 @@ func (fixture *buildOperationsPageFixture) SetAsideChange(
 	fixture.mu.Lock()
 	fixture.aside, fixture.progress = true, nil
 	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx)
+	return fixture.GetWorkspace(ctx, nil)
 }
 
 // RestoreSetAsideChange puts the agreement back in the waiting list.
@@ -732,7 +732,7 @@ func (fixture *buildOperationsPageFixture) RestoreSetAsideChange(
 	fixture.mu.Lock()
 	fixture.aside, fixture.waiting = false, true
 	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx)
+	return fixture.GetWorkspace(ctx, nil)
 }
 
 // RunChecksAgain exposes a verifying target for the earlier merge.
@@ -811,8 +811,8 @@ func (fixture *buildProposalPageFixture) GetStudioSnapshot(
 
 // GetWorkspace exposes the accepted target alongside the owner’s real saved
 // proposal and agreement lists.
-func (fixture *buildProposalPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
+func (fixture *buildProposalPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

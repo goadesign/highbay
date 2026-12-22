@@ -530,6 +530,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -540,6 +541,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -1502,6 +1504,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -1512,6 +1515,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -8354,6 +8358,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -8364,6 +8369,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13267,6 +13273,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13277,6 +13284,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13685,6 +13693,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13695,6 +13704,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -16869,6 +16879,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -16879,6 +16890,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -26205,6 +26217,66 @@ paths:
                                 name: forbidden
                                 temporary: false
                                 timeout: false
+    /team/installed-agents:
+        get:
+            tags:
+                - highbay
+            summary: list_team_installed_agents highbay
+            description: List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.
+            operationId: highbay#list_team_installed_agents
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListTeamInstalledAgentsResponseBody'
+                            example:
+                                agents:
+                                    - client: cursor
+                                      program: Laboriosam rerum ipsam ea labore sunt.
+                                      title: Eaque facilis est quos ea dolorum.
+                                    - client: cursor
+                                      program: Laboriosam rerum ipsam ea labore sunt.
+                                      title: Eaque facilis est quos ea dolorum.
+                                    - client: cursor
+                                      program: Laboriosam rerum ipsam ea labore sunt.
+                                      title: Eaque facilis est quos ea dolorum.
+                                build_roles:
+                                    - builder
+                                suggested_choices:
+                                    skeptic:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Highbay could not read the installed coding-agent executables.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
     /team/messages:
         post:
             tags:
@@ -27830,6 +27902,7 @@ paths:
                                 $ref: '#/components/schemas/BaselineCheck'
                             example:
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
                                 message: Quaerat et occaecati quasi iusto.
                                 module_path: Qui et quo et.
                                 op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -27928,6 +28001,15 @@ paths:
                     minLength: 1
                     maxLength: 128
                   example: zjt
+                - name: log_details
+                  in: query
+                  description: Include log_status by inspecting the saved output without reading the log itself.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Include log_status by inspecting the saved output without reading the log itself.
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -27951,6 +28033,7 @@ paths:
                                     - output_cursor: Harum autem consectetur non unde aut ullam.
                                       package: o
                                       test: w
+                                log_status: absent
                                 next_cursor: Facilis ab assumenda.
                                 op_id: In suscipit sed sunt.
                 "403":
@@ -28111,6 +28194,7 @@ paths:
                                 $ref: '#/components/schemas/BaselineCheck'
                             example:
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
                                 message: Quaerat pariatur.
                                 module_path: Ut fugit explicabo deleniti quasi rerum.
                                 op_id: Fuga dolore.
@@ -30021,6 +30105,7 @@ paths:
                                     type: failed_baseline
                                     value:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31464,6 +31549,16 @@ paths:
             summary: get_workspace highbay
             description: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
             operationId: highbay#get_workspace
+            parameters:
+                - name: baseline_details
+                  in: query
+                  description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                    example: false
+                  example: false
             responses:
                 "200":
                     description: OK response.
@@ -31504,6 +31599,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31514,6 +31610,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -33975,6 +34072,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -33985,6 +34083,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34674,9 +34773,11 @@ components:
             properties:
                 commit:
                     $ref: '#/components/schemas/RepositoryCommit'
+                failure_reason:
+                    $ref: '#/components/schemas/BaselineFailureReason'
                 message:
                     type: string
-                    description: Result or recovery instructions after the operation ends.
+                    description: Original diagnostic or result from the operation, available beside its saved output.
                     example: Quaerat et occaecati quasi iusto.
                 module_path:
                     type: string
@@ -34699,6 +34800,7 @@ components:
             description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                failure_reason: dependency_preparation
                 message: Quaerat et occaecati quasi iusto.
                 module_path: Qui et quo et.
                 op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -34708,6 +34810,14 @@ components:
                 - commit
                 - module_path
                 - state
+        BaselineFailureReason:
+            type: string
+            description: The operation reached its own time limit, could not prepare dependencies, or could not read required service import evidence.
+            example: dependency_preparation
+            enum:
+                - time_limit
+                - dependency_preparation
+                - service_imports_unreadable
         BaselineSourceLocation:
             type: object
             properties:
@@ -34788,6 +34898,14 @@ components:
                         - output_cursor: Harum autem consectetur non unde aut ullam.
                           package: o
                           test: w
+                log_status:
+                    type: string
+                    description: Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.
+                    example: absent
+                    enum:
+                        - available
+                        - absent
+                        - unreadable
                 next_cursor:
                     type: string
                     description: Continuation of this check's failure list, absent on its last page.
@@ -34813,6 +34931,7 @@ components:
                     - output_cursor: Harum autem consectetur non unde aut ullam.
                       package: o
                       test: w
+                log_status: absent
                 next_cursor: Facilis ab assumenda.
                 op_id: In suscipit sed sunt.
             required:
@@ -34910,6 +35029,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34920,6 +35040,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -36672,7 +36793,7 @@ components:
                     example: Alias labore velit eveniet a molestiae vel.
                 writable_command_dir:
                     type: string
-                    description: Package directory relative to working_folder whose project-owned service command files the Builder can edit.
+                    description: 'Package directory relative to working_folder whose project-owned service command files the Builder can edit. When it is ".", the command sits at the module root beside repository files, and the Builder can edit only the files Go builds into that package: Go sources and tests for any platform, cgo and assembly sources, and .syso objects, for example main.go or main_test.go. Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.'
                     example: o
                     minLength: 1
                 written_tests:
@@ -45225,6 +45346,36 @@ components:
             type: object
             description: The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.
             example: {}
+        InstalledAgentExecutable:
+            type: object
+            properties:
+                client:
+                    type: string
+                    description: Coding-agent client family.
+                    example: cursor
+                    enum:
+                        - claude
+                        - codex
+                        - antigravity
+                        - cursor
+                        - opencode
+                program:
+                    type: string
+                    description: Resolved installed executable.
+                    example: Laboriosam rerum ipsam ea labore sunt.
+                title:
+                    type: string
+                    description: Human-readable client name.
+                    example: Eaque facilis est quos ea dolorum.
+            description: A coding-agent executable available on the project server's PATH. Presence alone does not establish model access, sign-in, or supported launch switches.
+            example:
+                client: cursor
+                program: Laboriosam rerum ipsam ea labore sunt.
+                title: Eaque facilis est quos ea dolorum.
+            required:
+                - client
+                - program
+                - title
         InstalledAgentModel:
             type: object
             properties:
@@ -45851,6 +46002,73 @@ components:
                         thinking: Sapiente vero ut impedit.
                         yolo: true
                     test_writer:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+            required:
+                - agents
+                - build_roles
+                - suggested_choices
+        ListTeamInstalledAgentsResponseBody:
+            type: object
+            properties:
+                agents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/InstalledAgentExecutable'
+                    description: Installed coding-agent executables. Empty when none are on PATH.
+                    example:
+                        - client: cursor
+                          program: Laboriosam rerum ipsam ea labore sunt.
+                          title: Eaque facilis est quos ea dolorum.
+                        - client: cursor
+                          program: Laboriosam rerum ipsam ea labore sunt.
+                          title: Eaque facilis est quos ea dolorum.
+                        - client: cursor
+                          program: Laboriosam rerum ipsam ea labore sunt.
+                          title: Eaque facilis est quos ea dolorum.
+                build_roles:
+                    type: array
+                    items:
+                        type: string
+                        example: builder
+                        enum:
+                            - builder
+                            - test_writer
+                    description: Role choices for starting a build with the project's current verification settings.
+                    example:
+                        - builder
+                    minItems: 1
+                    maxItems: 2
+                suggested_choices:
+                    type: object
+                    description: Saved choices or installed defaults before checking launch switches. Empty when no suitable client is installed.
+                    example:
+                        skeptic:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                    additionalProperties:
+                        $ref: '#/components/schemas/RoleAgentChoice'
+            example:
+                agents:
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                    - client: cursor
+                      program: Laboriosam rerum ipsam ea labore sunt.
+                      title: Eaque facilis est quos ea dolorum.
+                build_roles:
+                    - builder
+                suggested_choices:
+                    skeptic:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
@@ -77664,6 +77882,7 @@ components:
             example:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -77674,6 +77893,7 @@ components:
                 next_action: fix_tests
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -78670,6 +78890,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -78680,6 +78901,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.

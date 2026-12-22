@@ -92,7 +92,7 @@ func TestLegacyCleanupKeepsAFinishedCheckWhenTheServerStops(t *testing.T) {
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
 	cp.work.wait(checkWork)
-	view, err := cp.GetWorkspace(user)
+	view, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NotNil(t, view.Migration)
 	require.NotNil(t, view.Migration.Cleanup)

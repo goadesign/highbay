@@ -4,7 +4,7 @@ import type {
   LegacyCleanup, LegacyCleanupCandidate, RepositoryMigration, TestRepair,
   VerificationRun, WorkspaceChange,
 } from "../types";
-import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
+import { shortCommit, type AdoptionBadgeVariant, type CheckDetails } from "./adoption";
 import { repairRowLabel } from "./test-repair";
 
 export interface MigrationStatusSummary {
@@ -112,6 +112,7 @@ export function migrationOffersImportReview(migration: RepositoryMigration | und
 export function migrationStatusSummary(
   migration: RepositoryMigration,
   failedBaselineCommit?: string,
+  incompleteBaseline?: Pick<CheckDetails, "title">,
 ): MigrationStatusSummary {
   const startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit;
   const checkedShort = shortCommit(failedBaselineCommit ?? migration.checkout_commit);
@@ -119,6 +120,10 @@ export function migrationStatusSummary(
   const featureShort = shortCommit(migration.feature_commit);
   switch (migration.state) {
     case "waiting_for_baseline":
+      if (incompleteBaseline !== undefined) {
+        return { badgeVariant: "warning", badgeLabel: incompleteBaseline.title,
+          detail: "Your request is saved. Migration can continue after a passing check." };
+      }
       if (failedBaselineCommit !== undefined) {
         return {
           badgeVariant: "warning",

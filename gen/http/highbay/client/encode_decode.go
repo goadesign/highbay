@@ -5965,6 +5965,106 @@ func DecodeAttachRoleTerminalResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// BuildListTeamInstalledAgentsRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "list_team_installed_agents" endpoint
+func (c *Client) BuildListTeamInstalledAgentsRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTeamInstalledAgentsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_team_installed_agents", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeListTeamInstalledAgentsResponse returns a decoder for responses
+// returned by the highbay list_team_installed_agents endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListTeamInstalledAgentsResponse may return the following errors:
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListTeamInstalledAgentsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_team_installed_agents", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_team_installed_agents", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListTeamInstalledAgentsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_team_installed_agents", err)
+			}
+			err = ValidateListTeamInstalledAgentsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_team_installed_agents", err)
+			}
+			res := NewListTeamInstalledAgentsResultOK(&body)
+			return res, nil
+		case http.StatusServiceUnavailable:
+			var (
+				body ListTeamInstalledAgentsTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_team_installed_agents", err)
+			}
+			err = ValidateListTeamInstalledAgentsTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_team_installed_agents", err)
+			}
+			return nil, NewListTeamInstalledAgentsTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListTeamInstalledAgentsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_team_installed_agents", err)
+			}
+			err = ValidateListTeamInstalledAgentsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_team_installed_agents", err)
+			}
+			return nil, NewListTeamInstalledAgentsForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_team_installed_agents", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_team_installed_agents", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListTeamAgentOptionsRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "list_team_agent_options"
 // endpoint
@@ -7625,6 +7725,9 @@ func EncodeGetBaselineTestFailuresRequest(encoder func(*http.Request) goahttp.En
 		if p.Cursor != nil {
 			values.Add("cursor", *p.Cursor)
 		}
+		if p.LogDetails != nil {
+			values.Add("log_details", strconv.FormatBool(*p.LogDetails))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -8521,6 +8624,23 @@ func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Req
 	}
 
 	return req, nil
+}
+
+// EncodeGetWorkspaceRequest returns an encoder for requests sent to the
+// highbay get_workspace server.
+func EncodeGetWorkspaceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetWorkspacePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_workspace", "*highbay.GetWorkspacePayload", v)
+		}
+		values := req.URL.Query()
+		if p.BaselineDetails != nil {
+			values.Add("baseline_details", strconv.FormatBool(*p.BaselineDetails))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
 }
 
 // DecodeGetWorkspaceResponse returns a decoder for responses returned by the
@@ -22667,6 +22787,19 @@ func marshalHighbayTerminalCreditFrameToTerminalCreditFrameStreamingBody(v *high
 	return res
 }
 
+// unmarshalInstalledAgentExecutableResponseBodyToHighbayInstalledAgentExecutable
+// builds a value of type *highbay.InstalledAgentExecutable from a value of
+// type *InstalledAgentExecutableResponseBody.
+func unmarshalInstalledAgentExecutableResponseBodyToHighbayInstalledAgentExecutable(v *InstalledAgentExecutableResponseBody) *highbay.InstalledAgentExecutable {
+	res := &highbay.InstalledAgentExecutable{
+		Client:  *v.Client,
+		Program: *v.Program,
+		Title:   *v.Title,
+	}
+
+	return res
+}
+
 // unmarshalInstalledAgentOptionResponseBodyToHighbayInstalledAgentOption
 // builds a value of type *highbay.InstalledAgentOption from a value of type
 // *InstalledAgentOptionResponseBody.
@@ -24669,6 +24802,10 @@ func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckRe
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+	if v.FailureReason != nil {
+		failureReason := highbay.BaselineFailureReason(*v.FailureReason)
+		res.FailureReason = &failureReason
 	}
 
 	return res

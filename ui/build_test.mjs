@@ -16,6 +16,7 @@ import postcss from "postcss";
 import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
+import testAgentsFocus from "./testing/agents_focus.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -168,7 +169,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     getTeam: () => team,
     getAdoption: () => undefined,
     adoption: { isOutputOpen: () => false, openImportPath: () => undefined },
-    agents: { state: { options } },
+    agents: { state: { installedChoices: options, options: null } },
     canAct: () => true,
     render() {},
     request: async (operation, payload) => {
@@ -351,15 +352,12 @@ test("the Work brief shows saved Models choices and submits only draft overrides
 
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const launchNotice = () => renderToStaticMarkup(composer().launchOptions);
-  Object.assign(host.agents.state, { options: null, optionsChecked: false, refreshingOptions: false, optionsError: null });
+  Object.assign(host.agents.state, { installedChoices: null, waitingForInstalledChoices: true, installedChoicesError: null });
   assert.match(launchNotice(), /class="model-discovery-progress" role="status">Looking for installed coding agents/);
   assert.doesNotMatch(launchNotice(), /model-install|role="alert"|Check installed agents/);
-  Object.assign(host.agents.state, { optionsChecked: true, refreshingOptions: true });
-  assert.match(launchNotice(), /model-discovery-progress/);
-  assert.doesNotMatch(launchNotice(), /model-install|role="alert"/);
-  Object.assign(host.agents.state, { refreshingOptions: false, optionsError: "Could not check installed agents." });
+  Object.assign(host.agents.state, { waitingForInstalledChoices: false, installedChoicesError: "Could not check installed agents." });
   assert.match(launchNotice(), /role="alert">Could not check installed agents\.[\s\S]*Check installed agents/);
-  Object.assign(host.agents.state, { options: { ...options, agents: [] }, optionsError: null });
+  Object.assign(host.agents.state, { installedChoices: { ...options, agents: [] }, installedChoicesError: null });
   assert.match(launchNotice(), /class="model-install"[\s\S]*Highbay found no supported coding agents\.[\s\S]*Check installed agents/);
 });
 
@@ -1299,8 +1297,19 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
       next_action: "run_baseline",
       baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
     }).badgeLabel,
-    "Setup failed",
+    "Check couldn’t finish",
   );
+  const timedOut = {
+    ...ambiguousGo,
+    baseline: {
+      ...earlierFailure.baseline, state: "interrupted", failure_reason: "time_limit",
+      message: "helper canceled; call read_check_output for details",
+    },
+  };
+  assert.equal(baselineSummary(timedOut).badgeLabel, "Check timed out");
+  assert.match(baselineSummary(timedOut).detail, /reached its time limit/);
+  assert.doesNotMatch(baselineSummary(timedOut).detail, /read_check_output/);
+  assert.equal(baselineSummary({ ...timedOut, repository: staleBaseline.repository }).badgeLabel, "Outdated");
 
   // The manual check button explains the idle baseline. Stale evidence and
   // blockers still need their own explanations.
@@ -5388,6 +5397,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
   let resolveLog;
   let holdLog = false;
   let logReads = 0;
+  let failureCapture = "complete";
   const controller = createAdoptionController({
     request: (op, payload, signal) => {
       if (op === "get_baseline_test_source") {
@@ -5404,7 +5414,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
         return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
       }
       assert.equal(op, "get_baseline_test_failures");
-      return Promise.resolve({ ok: true, result: { capture: "complete", failures: [failure] } });
+      return Promise.resolve({ ok: true, result: { capture: failureCapture, failures: [failure] } });
     },
     refresh: async () => true,
     render() {},
@@ -5461,6 +5471,16 @@ test("starting test source cancels when the check is replaced, but a repair can 
   assert.equal(controller.state.evidence.output.source, undefined);
   assert.equal(controller.state.evidence.output.pages.length, 0);
   assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+
+  failureCapture = "partial";
+  const priorLogReads = logReads;
+  const details = { title: "Check timed out", summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." } };
+  controller.openBaselineOutput(oldCheck, details.title, opener, details);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.evidence.output.details, details);
+  assert.equal(controller.state.evidence.output.failures.page.capture, "partial");
+  assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+  assert.equal(logReads, priorLogReads, "opening an incomplete check reads its failure index without fetching its log");
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
@@ -7079,6 +7099,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-reading-footer"'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+  const timeoutOutput = {
+    title: "Check timed out", opID: "op-timeout", loading: false,
+    pages: [{ text: "saved test progress", lines: 1 }], capturedBytes: 19, droppedBytes: 0, error: null,
+    details: {
+      summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." },
+      diagnostic: "legacy diagnostic: read_check_output(op_id: ...)",
+    },
+    failures: {
+      page: { capture: "partial", log_status: "available", failures: [
+        { package: "example.com/shop", test: "TestShop/currency", output_cursor: "test-cursor" },
+        { package: "example.com/shop", test: "TestShop/tax" },
+      ] },
+      loading: false,
+      error: null,
+    },
+  };
+  const timeoutHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: timeoutOutput, disabled: false,
+  }));
+  assert.match(timeoutHtml, /stopped the check at its time limit[\s\S]*View saved log[\s\S]*Show original diagnostic/);
+  assert.match(timeoutHtml, /failed-test list is incomplete/);
+  assert.match(timeoutHtml, /Read output for TestShop\/currency/);
+  assert.match(timeoutHtml, /View source for TestShop\/tax/);
+  assert.doesNotMatch(timeoutHtml, /Full check log/);
+  assert.doesNotMatch(timeoutHtml, /read_check_output|saved test progress/);
+  const timeoutLog = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: { ...timeoutOutput, selection: { kind: "full" } }, disabled: false,
+  }));
+  assert.match(timeoutLog, /saved test progress/);
   const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       title: "Existing tests", opID: "op-old", loading: false, pages: [{ text: "Earlier output", lines: 1 }],
@@ -10197,6 +10246,8 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
   assert.deepEqual(result.unchanged.map(({ key }) => key), ["intake"]);
 });
 
+test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
+
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -12507,7 +12558,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       restartRequests.push({ op, payload });
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
-      if (op === "list_team_agent_options") return {
+      if (op === "list_team_agent_options" || op === "list_team_installed_agents") return {
         ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
       };
       return { ok: true, result: {} };
@@ -12559,7 +12610,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.pendingModelAction, null);
   const failedStart = { target: failedStartTarget, message: "Could not read launch options" };
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
-  await ctrl.refreshOptions();
+  await ctrl.refreshPickerOptions();
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.modelActionFailure)), failedStart);
   failStart = false;
   await ctrl.startModelRole("builder", "billing");

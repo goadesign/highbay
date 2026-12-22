@@ -1276,7 +1276,9 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 			{Client: "opencode", Program: "/bin/opencode", Title: "OpenCode", LaunchOptionsStatus: "unavailable"},
 		}
 	}
+	catalogReads := 0
 	server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		catalogReads++
 		return options(), nil
 	}
 	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
@@ -1294,6 +1296,13 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 		return agent, nil
 	}
 
+	installed, err := server.ListInstalledAgents(ctx)
+	require.NoError(t, err)
+	require.Len(t, installed.Agents, 3)
+	assert.Equal(t, "/bin/codex", installed.Agents[0].Program)
+	assert.Zero(t, catalogReads, "installed choices must be available before catalog discovery")
+	assert.Empty(t, probes, "presence does not check advertised switches")
+
 	first, err := server.ListAgentOptions(ctx)
 	require.NoError(t, err)
 	require.Len(t, first.Agents, 3)
@@ -1301,6 +1310,7 @@ func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
 	codex := first.SuggestedChoices["guide"]
 	require.NotNil(t, codex)
 	require.Equal(t, "codex", codex.Client)
+	assert.Equal(t, codex, installed.SuggestedChoices["guide"])
 	refreshed, err := server.ListAgentOptions(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, codex, refreshed.SuggestedChoices["guide"])

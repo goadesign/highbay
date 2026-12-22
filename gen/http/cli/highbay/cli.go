@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -229,6 +229,8 @@ func ParseEndpoint(
 		highbayAttachRoleTerminalRowsFlag       = highbayAttachRoleTerminalFlags.String("rows", "30", "")
 		highbayAttachRoleTerminalObserveFlag    = highbayAttachRoleTerminalFlags.String("observe", "false", "")
 
+		highbayListTeamInstalledAgentsFlags = flag.NewFlagSet("list-team-installed-agents", flag.ExitOnError)
+
 		highbayListTeamAgentOptionsFlags = flag.NewFlagSet("list-team-agent-options", flag.ExitOnError)
 
 		highbayDismissTeamNoticeFlags    = flag.NewFlagSet("dismiss-team-notice", flag.ExitOnError)
@@ -260,9 +262,10 @@ func ParseEndpoint(
 		highbayRerunBaselineCheckFlags    = flag.NewFlagSet("rerun-baseline-check", flag.ExitOnError)
 		highbayRerunBaselineCheckBodyFlag = new(cliStringFlag)
 
-		highbayGetBaselineTestFailuresFlags      = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
-		highbayGetBaselineTestFailuresOpIDFlag   = new(cliStringFlag)
-		highbayGetBaselineTestFailuresCursorFlag = new(cliStringFlag)
+		highbayGetBaselineTestFailuresFlags          = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
+		highbayGetBaselineTestFailuresOpIDFlag       = new(cliStringFlag)
+		highbayGetBaselineTestFailuresCursorFlag     = new(cliStringFlag)
+		highbayGetBaselineTestFailuresLogDetailsFlag = new(cliStringFlag)
 
 		highbayGetBaselineTestSourceFlags       = flag.NewFlagSet("get-baseline-test-source", flag.ExitOnError)
 		highbayGetBaselineTestSourceOpIDFlag    = new(cliStringFlag)
@@ -287,7 +290,8 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
+		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -605,6 +609,7 @@ func ParseEndpoint(
 	highbayRerunBaselineCheckFlags.Var(highbayRerunBaselineCheckBodyFlag, "body", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresCursorFlag, "cursor", "")
+	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresLogDetailsFlag, "log-details", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceOpIDFlag, "op-id", "Operation ID from the selected starting check.")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourcePackageFlag, "package", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceTestFlag, "test", "")
@@ -618,6 +623,7 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
+	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -785,6 +791,7 @@ func ParseEndpoint(
 	highbayRestartTeamRoleFlags.Usage = highbayRestartTeamRoleUsage
 	highbayCreateTerminalTicketFlags.Usage = highbayCreateTerminalTicketUsage
 	highbayAttachRoleTerminalFlags.Usage = highbayAttachRoleTerminalUsage
+	highbayListTeamInstalledAgentsFlags.Usage = highbayListTeamInstalledAgentsUsage
 	highbayListTeamAgentOptionsFlags.Usage = highbayListTeamAgentOptionsUsage
 	highbayDismissTeamNoticeFlags.Usage = highbayDismissTeamNoticeUsage
 	highbayReportProgressFlags.Usage = highbayReportProgressUsage
@@ -1074,6 +1081,9 @@ func ParseEndpoint(
 
 			case "attach-role-terminal":
 				epf = highbayAttachRoleTerminalFlags
+
+			case "list-team-installed-agents":
+				epf = highbayListTeamInstalledAgentsFlags
 
 			case "list-team-agent-options":
 				epf = highbayListTeamAgentOptionsFlags
@@ -1515,6 +1525,8 @@ func ParseEndpoint(
 			case "attach-role-terminal":
 				endpoint = c.AttachRoleTerminal()
 				data, err = highbayc.BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRoleFlag.value, highbayAttachRoleTerminalServiceKeyFlag.value, highbayAttachRoleTerminalTicketFlag.value, *highbayAttachRoleTerminalColsFlag, *highbayAttachRoleTerminalRowsFlag, *highbayAttachRoleTerminalObserveFlag)
+			case "list-team-installed-agents":
+				endpoint = c.ListTeamInstalledAgents()
 			case "list-team-agent-options":
 				endpoint = c.ListTeamAgentOptions()
 			case "dismiss-team-notice":
@@ -1545,7 +1557,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBodyFlag.value)
 			case "get-baseline-test-failures":
 				endpoint = c.GetBaselineTestFailures()
-				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value)
+				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value, highbayGetBaselineTestFailuresLogDetailsFlag.value)
 			case "get-baseline-test-source":
 				endpoint = c.GetBaselineTestSource()
 				data, err = highbayc.BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpIDFlag.value, highbayGetBaselineTestSourcePackageFlag.value, highbayGetBaselineTestSourceTestFlag.value)
@@ -1563,6 +1575,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
+				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -2052,6 +2065,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
+	fmt.Fprintln(os.Stderr, `    list-team-installed-agents: List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.`)
 	fmt.Fprintln(os.Stderr, `    list-team-agent-options: List installed coding-agent executables and check their launch options when the user opens or refreshes the picker. A failed option check is reported beside the executable.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-notice: Save the user's dismissal of one project notice without changing agent capability or startup behavior.`)
 	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.`)
@@ -2896,6 +2910,22 @@ func highbayAttachRoleTerminalUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay attach-role-terminal --role \"test_writer\" --service-key \"wrz\" --ticket \"e7j\" --cols 195 --rows 130 --observe false")
 }
 
+func highbayListTeamInstalledAgentsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-team-installed-agents", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-team-installed-agents")
+}
+
 func highbayListTeamAgentOptionsUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-team-agent-options", os.Args[0])
@@ -3083,6 +3113,7 @@ func highbayGetBaselineTestFailuresUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-baseline-test-failures", os.Args[0])
 	fmt.Fprint(os.Stderr, " -op-id STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprint(os.Stderr, " -log-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3092,10 +3123,11 @@ func highbayGetBaselineTestFailuresUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID from the selected baseline.`)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+	fmt.Fprintln(os.Stderr, `    -log-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\" --log-details true")
 }
 
 func highbayGetBaselineTestSourceUsage() {
@@ -3207,6 +3239,7 @@ func highbayGetServiceImportFileUsage() {
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
+	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3214,10 +3247,11 @@ func highbayGetWorkspaceUsage() {
 	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 
 	// Flags list
+	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
 }
 
 func highbayListChangesUsage() {

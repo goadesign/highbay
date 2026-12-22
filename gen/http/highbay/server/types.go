@@ -1959,6 +1959,19 @@ type AttachRoleTerminalResponseBody struct {
 	ServerFrame TerminalServerEventResponseBody `form:"server_frame" json:"server_frame" xml:"server_frame"`
 }
 
+// ListTeamInstalledAgentsResponseBody is the type of the "highbay" service
+// "list_team_installed_agents" endpoint HTTP response body.
+type ListTeamInstalledAgentsResponseBody struct {
+	// Installed coding-agent executables. Empty when none are on PATH.
+	Agents []*InstalledAgentExecutableResponseBody `form:"agents" json:"agents" xml:"agents"`
+	// Role choices for starting a build with the project's current verification
+	// settings.
+	BuildRoles []string `form:"build_roles" json:"build_roles" xml:"build_roles"`
+	// Saved choices or installed defaults before checking launch switches. Empty
+	// when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoiceResponseBody `form:"suggested_choices" json:"suggested_choices" xml:"suggested_choices"`
+}
+
 // ListTeamAgentOptionsResponseBody is the type of the "highbay" service
 // "list_team_agent_options" endpoint HTTP response body.
 type ListTeamAgentOptionsResponseBody struct {
@@ -2085,7 +2098,12 @@ type RunBaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State string `form:"state" json:"state" xml:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2100,7 +2118,12 @@ type RerunBaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State string `form:"state" json:"state" xml:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2117,6 +2140,9 @@ type GetBaselineTestFailuresResponseBody struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailureResponseBody `form:"failures" json:"failures" xml:"failures"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `form:"log_status,omitempty" json:"log_status,omitempty" xml:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
@@ -7037,6 +7063,44 @@ type AttachRoleTerminalUnprocessableResponseBody struct {
 // AttachRoleTerminalForbiddenResponseBody is the type of the "highbay" service
 // "attach_role_terminal" endpoint HTTP response body for the "forbidden" error.
 type AttachRoleTerminalForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTeamInstalledAgentsTeamUnavailableResponseBody is the type of the
+// "highbay" service "list_team_installed_agents" endpoint HTTP response body
+// for the "team_unavailable" error.
+type ListTeamInstalledAgentsTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ListTeamInstalledAgentsForbiddenResponseBody is the type of the "highbay"
+// service "list_team_installed_agents" endpoint HTTP response body for the
+// "forbidden" error.
+type ListTeamInstalledAgentsForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15322,6 +15386,17 @@ type TerminalClosedResponseBody struct {
 	Signal *int `form:"signal,omitempty" json:"signal,omitempty" xml:"signal,omitempty"`
 }
 
+// InstalledAgentExecutableResponseBody is used to define fields on response
+// body types.
+type InstalledAgentExecutableResponseBody struct {
+	// Coding-agent client family.
+	Client string `form:"client" json:"client" xml:"client"`
+	// Resolved installed executable.
+	Program string `form:"program" json:"program" xml:"program"`
+	// Human-readable client name.
+	Title string `form:"title" json:"title" xml:"title"`
+}
+
 // InstalledAgentOptionResponseBody is used to define fields on response body
 // types.
 type InstalledAgentOptionResponseBody struct {
@@ -16357,7 +16432,12 @@ type BaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State string `form:"state" json:"state" xml:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -17191,7 +17271,11 @@ type BuilderAssignmentResponseBody struct {
 	// service's implementation files.
 	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
 	// Package directory relative to working_folder whose project-owned service
-	// command files the Builder can edit.
+	// command files the Builder can edit. When it is ".", the command sits at the
+	// module root beside repository files, and the Builder can edit only the files
+	// Go builds into that package: Go sources and tests for any platform, cgo and
+	// assembly sources, and .syso objects, for example main.go or main_test.go.
+	// Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.
 	WritableCommandDir *string `form:"writable_command_dir,omitempty" json:"writable_command_dir,omitempty" xml:"writable_command_dir,omitempty"`
 	// Read-only Highbay-generated files in the assigned implementation or command
 	// package, sorted by path relative to working_folder. Highbay derives the list
@@ -37983,6 +38067,45 @@ func NewAttachRoleTerminalResponseBody(res *highbay.TerminalServerFrame) *Attach
 	return body
 }
 
+// NewListTeamInstalledAgentsResponseBody builds the HTTP response body from
+// the result of the "list_team_installed_agents" endpoint of the "highbay"
+// service.
+func NewListTeamInstalledAgentsResponseBody(res *highbay.ListTeamInstalledAgentsResult) *ListTeamInstalledAgentsResponseBody {
+	body := &ListTeamInstalledAgentsResponseBody{}
+	if res.Agents != nil {
+		body.Agents = make([]*InstalledAgentExecutableResponseBody, len(res.Agents))
+		for i, val := range res.Agents {
+			if val == nil {
+				body.Agents[i] = nil
+				continue
+			}
+			body.Agents[i] = marshalHighbayInstalledAgentExecutableToInstalledAgentExecutableResponseBody(val)
+		}
+	} else {
+		body.Agents = []*InstalledAgentExecutableResponseBody{}
+	}
+	if res.BuildRoles != nil {
+		body.BuildRoles = make([]string, len(res.BuildRoles))
+		for i, val := range res.BuildRoles {
+			body.BuildRoles[i] = val
+		}
+	} else {
+		body.BuildRoles = []string{}
+	}
+	if res.SuggestedChoices != nil {
+		body.SuggestedChoices = make(map[string]*RoleAgentChoiceResponseBody, len(res.SuggestedChoices))
+		for key, val := range res.SuggestedChoices {
+			tk := key
+			if val == nil {
+				body.SuggestedChoices[tk] = nil
+				continue
+			}
+			body.SuggestedChoices[tk] = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(val)
+		}
+	}
+	return body
+}
+
 // NewListTeamAgentOptionsResponseBody builds the HTTP response body from the
 // result of the "list_team_agent_options" endpoint of the "highbay" service.
 func NewListTeamAgentOptionsResponseBody(res *highbay.ListTeamAgentOptionsResult) *ListTeamAgentOptionsResponseBody {
@@ -38175,6 +38298,10 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 		State:      res.State,
 		Message:    res.Message,
 	}
+	if res.FailureReason != nil {
+		failureReason := string(*res.FailureReason)
+		body.FailureReason = &failureReason
+	}
 	return body
 }
 
@@ -38188,6 +38315,10 @@ func NewRerunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RerunBaselin
 		State:      res.State,
 		Message:    res.Message,
 	}
+	if res.FailureReason != nil {
+		failureReason := string(*res.FailureReason)
+		body.FailureReason = &failureReason
+	}
 	return body
 }
 
@@ -38199,6 +38330,7 @@ func NewGetBaselineTestFailuresResponseBody(res *highbay.BaselineTestFailurePage
 		OpID:       res.OpID,
 		Commit:     string(res.Commit),
 		Capture:    res.Capture,
+		LogStatus:  res.LogStatus,
 		NextCursor: res.NextCursor,
 	}
 	if res.Failures != nil {
@@ -45270,6 +45402,36 @@ func NewAttachRoleTerminalForbiddenResponseBody(res *goa.ServiceError) *AttachRo
 	return body
 }
 
+// NewListTeamInstalledAgentsTeamUnavailableResponseBody builds the HTTP
+// response body from the result of the "list_team_installed_agents" endpoint
+// of the "highbay" service.
+func NewListTeamInstalledAgentsTeamUnavailableResponseBody(res *goa.ServiceError) *ListTeamInstalledAgentsTeamUnavailableResponseBody {
+	body := &ListTeamInstalledAgentsTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewListTeamInstalledAgentsForbiddenResponseBody builds the HTTP response
+// body from the result of the "list_team_installed_agents" endpoint of the
+// "highbay" service.
+func NewListTeamInstalledAgentsForbiddenResponseBody(res *goa.ServiceError) *ListTeamInstalledAgentsForbiddenResponseBody {
+	body := &ListTeamInstalledAgentsForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewListTeamAgentOptionsTeamUnavailableResponseBody builds the HTTP response
 // body from the result of the "list_team_agent_options" endpoint of the
 // "highbay" service.
@@ -51226,10 +51388,11 @@ func NewRerunBaselineCheckPayload(body *RerunBaselineCheckRequestBody) *highbay.
 
 // NewGetBaselineTestFailuresPayload builds a highbay service
 // get_baseline_test_failures endpoint payload.
-func NewGetBaselineTestFailuresPayload(opID string, cursor *string) *highbay.GetBaselineTestFailuresPayload {
+func NewGetBaselineTestFailuresPayload(opID string, cursor *string, logDetails *bool) *highbay.GetBaselineTestFailuresPayload {
 	v := &highbay.GetBaselineTestFailuresPayload{}
 	v.OpID = opID
 	v.Cursor = cursor
+	v.LogDetails = logDetails
 
 	return v
 }
@@ -51283,6 +51446,15 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
+
+	return v
+}
+
+// NewGetWorkspacePayload builds a highbay service get_workspace endpoint
+// payload.
+func NewGetWorkspacePayload(baselineDetails *bool) *highbay.GetWorkspacePayload {
+	v := &highbay.GetWorkspacePayload{}
+	v.BaselineDetails = baselineDetails
 
 	return v
 }

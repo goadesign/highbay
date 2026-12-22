@@ -1959,6 +1959,19 @@ type AttachRoleTerminalResponseBody struct {
 	ServerFrame *TerminalServerEventResponseBody `form:"server_frame,omitempty" json:"server_frame,omitempty" xml:"server_frame,omitempty"`
 }
 
+// ListTeamInstalledAgentsResponseBody is the type of the "highbay" service
+// "list_team_installed_agents" endpoint HTTP response body.
+type ListTeamInstalledAgentsResponseBody struct {
+	// Installed coding-agent executables. Empty when none are on PATH.
+	Agents []*InstalledAgentExecutableResponseBody `form:"agents,omitempty" json:"agents,omitempty" xml:"agents,omitempty"`
+	// Role choices for starting a build with the project's current verification
+	// settings.
+	BuildRoles []string `form:"build_roles,omitempty" json:"build_roles,omitempty" xml:"build_roles,omitempty"`
+	// Saved choices or installed defaults before checking launch switches. Empty
+	// when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoiceResponseBody `form:"suggested_choices,omitempty" json:"suggested_choices,omitempty" xml:"suggested_choices,omitempty"`
+}
+
 // ListTeamAgentOptionsResponseBody is the type of the "highbay" service
 // "list_team_agent_options" endpoint HTTP response body.
 type ListTeamAgentOptionsResponseBody struct {
@@ -2085,7 +2098,12 @@ type RunBaselineCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2100,7 +2118,12 @@ type RerunBaselineCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2117,6 +2140,9 @@ type GetBaselineTestFailuresResponseBody struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailureResponseBody `form:"failures,omitempty" json:"failures,omitempty" xml:"failures,omitempty"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `form:"log_status,omitempty" json:"log_status,omitempty" xml:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
@@ -7037,6 +7063,44 @@ type AttachRoleTerminalUnprocessableResponseBody struct {
 // AttachRoleTerminalForbiddenResponseBody is the type of the "highbay" service
 // "attach_role_terminal" endpoint HTTP response body for the "forbidden" error.
 type AttachRoleTerminalForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListTeamInstalledAgentsTeamUnavailableResponseBody is the type of the
+// "highbay" service "list_team_installed_agents" endpoint HTTP response body
+// for the "team_unavailable" error.
+type ListTeamInstalledAgentsTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListTeamInstalledAgentsForbiddenResponseBody is the type of the "highbay"
+// service "list_team_installed_agents" endpoint HTTP response body for the
+// "forbidden" error.
+type ListTeamInstalledAgentsForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15322,6 +15386,17 @@ type TerminalClosedResponseBody struct {
 	Signal *int `form:"signal,omitempty" json:"signal,omitempty" xml:"signal,omitempty"`
 }
 
+// InstalledAgentExecutableResponseBody is used to define fields on response
+// body types.
+type InstalledAgentExecutableResponseBody struct {
+	// Coding-agent client family.
+	Client *string `form:"client,omitempty" json:"client,omitempty" xml:"client,omitempty"`
+	// Resolved installed executable.
+	Program *string `form:"program,omitempty" json:"program,omitempty" xml:"program,omitempty"`
+	// Human-readable client name.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+}
+
 // InstalledAgentOptionResponseBody is used to define fields on response body
 // types.
 type InstalledAgentOptionResponseBody struct {
@@ -16357,7 +16432,12 @@ type BaselineCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -17191,7 +17271,11 @@ type BuilderAssignmentResponseBody struct {
 	// service's implementation files.
 	ImplementationDir *string `form:"implementation_dir,omitempty" json:"implementation_dir,omitempty" xml:"implementation_dir,omitempty"`
 	// Package directory relative to working_folder whose project-owned service
-	// command files the Builder can edit.
+	// command files the Builder can edit. When it is ".", the command sits at the
+	// module root beside repository files, and the Builder can edit only the files
+	// Go builds into that package: Go sources and tests for any platform, cgo and
+	// assembly sources, and .syso objects, for example main.go or main_test.go.
+	// Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.
 	WritableCommandDir *string `form:"writable_command_dir,omitempty" json:"writable_command_dir,omitempty" xml:"writable_command_dir,omitempty"`
 	// Read-only Highbay-generated files in the assigned implementation or command
 	// package, sorted by path relative to working_folder. Highbay derives the list
@@ -41231,6 +41315,65 @@ func NewAttachRoleTerminalForbidden(body *AttachRoleTerminalForbiddenResponseBod
 	return v
 }
 
+// NewListTeamInstalledAgentsResultOK builds a "highbay" service
+// "list_team_installed_agents" endpoint result from a HTTP "OK" response.
+func NewListTeamInstalledAgentsResultOK(body *ListTeamInstalledAgentsResponseBody) *highbay.ListTeamInstalledAgentsResult {
+	v := &highbay.ListTeamInstalledAgentsResult{}
+	v.Agents = make([]*highbay.InstalledAgentExecutable, len(body.Agents))
+	for i, val := range body.Agents {
+		if val == nil {
+			v.Agents[i] = nil
+			continue
+		}
+		v.Agents[i] = unmarshalInstalledAgentExecutableResponseBodyToHighbayInstalledAgentExecutable(val)
+	}
+	v.BuildRoles = make([]string, len(body.BuildRoles))
+	for i, val := range body.BuildRoles {
+		v.BuildRoles[i] = val
+	}
+	v.SuggestedChoices = make(map[string]*highbay.RoleAgentChoice, len(body.SuggestedChoices))
+	for key, val := range body.SuggestedChoices {
+		tk := key
+		if val == nil {
+			v.SuggestedChoices[tk] = nil
+			continue
+		}
+		v.SuggestedChoices[tk] = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(val)
+	}
+
+	return v
+}
+
+// NewListTeamInstalledAgentsTeamUnavailable builds a highbay service
+// list_team_installed_agents endpoint team_unavailable error.
+func NewListTeamInstalledAgentsTeamUnavailable(body *ListTeamInstalledAgentsTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListTeamInstalledAgentsForbidden builds a highbay service
+// list_team_installed_agents endpoint forbidden error.
+func NewListTeamInstalledAgentsForbidden(body *ListTeamInstalledAgentsForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewListTeamAgentOptionsResultOK builds a "highbay" service
 // "list_team_agent_options" endpoint result from a HTTP "OK" response.
 func NewListTeamAgentOptionsResultOK(body *ListTeamAgentOptionsResponseBody) *highbay.ListTeamAgentOptionsResult {
@@ -42000,6 +42143,10 @@ func NewRunBaselineCheckBaselineCheckAccepted(body *RunBaselineCheckResponseBody
 		State:      *body.State,
 		Message:    body.Message,
 	}
+	if body.FailureReason != nil {
+		failureReason := highbay.BaselineFailureReason(*body.FailureReason)
+		v.FailureReason = &failureReason
+	}
 
 	return v
 }
@@ -42089,6 +42236,10 @@ func NewRerunBaselineCheckBaselineCheckAccepted(body *RerunBaselineCheckResponse
 		State:      *body.State,
 		Message:    body.Message,
 	}
+	if body.FailureReason != nil {
+		failureReason := highbay.BaselineFailureReason(*body.FailureReason)
+		v.FailureReason = &failureReason
+	}
 
 	return v
 }
@@ -42176,6 +42327,7 @@ func NewGetBaselineTestFailuresBaselineTestFailurePageOK(body *GetBaselineTestFa
 		OpID:       *body.OpID,
 		Commit:     highbay.RepositoryCommit(*body.Commit),
 		Capture:    *body.Capture,
+		LogStatus:  body.LogStatus,
 		NextCursor: body.NextCursor,
 	}
 	v.Failures = make([]*highbay.BaselineTestFailure, len(body.Failures))
@@ -53059,6 +53211,49 @@ func ValidateAttachRoleTerminalResponseBody(body *AttachRoleTerminalResponseBody
 	return
 }
 
+// ValidateListTeamInstalledAgentsResponseBody runs the validations defined on
+// ListTeamInstalledAgentsResponseBody
+func ValidateListTeamInstalledAgentsResponseBody(body *ListTeamInstalledAgentsResponseBody) (err error) {
+	if body.Agents == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agents", "body"))
+	}
+	if body.BuildRoles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_roles", "body"))
+	}
+	if body.SuggestedChoices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suggested_choices", "body"))
+	}
+	for _, e := range body.Agents {
+		if e != nil {
+			if err2 := validateInstalledAgentExecutableResponseBody(e, "body.agents[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(body.BuildRoles) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.build_roles", body.BuildRoles, len(body.BuildRoles), 1, true))
+	}
+	if len(body.BuildRoles) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.build_roles", body.BuildRoles, len(body.BuildRoles), 2, false))
+	}
+	for _, e := range body.BuildRoles {
+		if !(e == "builder" || e == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.build_roles[*]", e, []any{"builder", "test_writer"}))
+		}
+	}
+	for k, v := range body.SuggestedChoices {
+		if !(k == "guide" || k == "skeptic" || k == "builder" || k == "test_writer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.suggested_choices.key", k, []any{"guide", "skeptic", "builder", "test_writer"}))
+		}
+		if v != nil {
+			if err2 := validateRoleAgentChoiceResponseBody(v, "body.suggested_choices[key]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateListTeamAgentOptionsResponseBody runs the validations defined on
 // ListTeamAgentOptionsResponseBody
 func ValidateListTeamAgentOptionsResponseBody(body *ListTeamAgentOptionsResponseBody) (err error) {
@@ -53367,6 +53562,11 @@ func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (e
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
 	return
 }
 
@@ -53391,6 +53591,11 @@ func ValidateRerunBaselineCheckResponseBody(body *RerunBaselineCheckResponseBody
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return
@@ -53424,6 +53629,11 @@ func ValidateGetBaselineTestFailuresResponseBody(body *GetBaselineTestFailuresRe
 			if err2 := validateBaselineTestFailureResponseBody(e, "body.failures[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.LogStatus != nil {
+		if !(*body.LogStatus == "available" || *body.LogStatus == "absent" || *body.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.log_status", *body.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return
@@ -62667,6 +62877,54 @@ func ValidateAttachRoleTerminalUnprocessableResponseBody(body *AttachRoleTermina
 // ValidateAttachRoleTerminalForbiddenResponseBody runs the validations defined
 // on AttachRoleTerminalForbiddenResponseBody
 func ValidateAttachRoleTerminalForbiddenResponseBody(body *AttachRoleTerminalForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListTeamInstalledAgentsTeamUnavailableResponseBody runs the
+// validations defined on ListTeamInstalledAgentsTeamUnavailableResponseBody
+func ValidateListTeamInstalledAgentsTeamUnavailableResponseBody(body *ListTeamInstalledAgentsTeamUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListTeamInstalledAgentsForbiddenResponseBody runs the validations
+// defined on ListTeamInstalledAgentsForbiddenResponseBody
+func ValidateListTeamInstalledAgentsForbiddenResponseBody(body *ListTeamInstalledAgentsForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -77635,6 +77893,46 @@ func validateTerminalClosedResponseBody(body *TerminalClosedResponseBody, path s
 	return
 }
 
+// ValidateInstalledAgentExecutableResponseBody runs the validations defined on
+// InstalledAgentExecutable
+func ValidateInstalledAgentExecutableResponseBody(body *InstalledAgentExecutableResponseBody) (err error) {
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	return
+}
+
+// validateInstalledAgentExecutableResponseBody checks InstalledAgentExecutable
+// and reports errors using the path supplied by its caller
+func validateInstalledAgentExecutableResponseBody(body *InstalledAgentExecutableResponseBody, path string) (err error) {
+	if body.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", path))
+	}
+	if body.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", path))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Client != nil {
+		if !(*body.Client == "claude" || *body.Client == "codex" || *body.Client == "antigravity" || *body.Client == "cursor" || *body.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".client", *body.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
+	return
+}
+
 // ValidateInstalledAgentOptionResponseBody runs the validations defined on
 // InstalledAgentOption
 func ValidateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponseBody) (err error) {
@@ -82645,6 +82943,11 @@ func ValidateBaselineCheckResponseBody(body *BaselineCheckResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
 	return
 }
 
@@ -82669,6 +82972,11 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return

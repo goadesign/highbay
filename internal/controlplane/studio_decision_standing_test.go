@@ -550,7 +550,7 @@ func checkRestoredProposalDecision(t *testing.T, choseShorter, unrelatedEdit, ne
 // proposal inherits either an unresolved choice or its settled commitment.
 func assertNoDuplicateDecisionRequest(t *testing.T, cp *ControlPlane, changeID, key string) {
 	t.Helper()
-	workspace, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+	workspace, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser), nil)
 	require.NoError(t, err)
 	for _, attention := range workspace.Waiting {
 		if question, ok := attention.Request.AsQuestion(); ok && question.ChangeID == changeID {

@@ -110,6 +110,7 @@ export interface AutoVerifyFailure {
 
 export interface BaselineCheck {
   commit: string;
+  failure_reason?: "time_limit" | "dependency_preparation" | "service_imports_unreadable";
   message?: string;
   module_path: string;
   op_id: string;
@@ -131,6 +132,7 @@ export interface BaselineTestFailurePage {
   capture: "complete" | "partial" | "unavailable";
   commit: string;
   failures: BaselineTestFailure[];
+  log_status?: "available" | "absent" | "unreadable";
   next_cursor?: string;
   op_id: string;
 }
@@ -600,6 +602,12 @@ export interface GoaTypeSource {
 
 export type IdleAgentActivity = Record<string, never>;
 
+export interface InstalledAgentExecutable {
+  client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
+  program: string;
+  title: string;
+}
+
 export interface InstalledAgentModel {
   default_effort?: string;
   display_name: string;
@@ -645,6 +653,12 @@ export interface LegacyCleanupCandidate {
 
 export interface ListTeamAgentOptionsResponseBody {
   agents: InstalledAgentOption[];
+  build_roles: ("builder" | "test_writer")[];
+  suggested_choices: Record<string, RoleAgentChoice>;
+}
+
+export interface ListTeamInstalledAgentsResponseBody {
+  agents: InstalledAgentExecutable[];
   build_roles: ("builder" | "test_writer")[];
   suggested_choices: Record<string, RoleAgentChoice>;
 }
@@ -2291,7 +2305,9 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export type GetWorkspaceRequest = Record<string, never>;
+export interface GetWorkspaceRequest {
+  "baseline_details"?: boolean;
+}
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2300,6 +2316,7 @@ export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
 export interface GetBaselineTestFailuresRequest {
   "op_id": string;
   "cursor"?: string;
+  "log_details"?: boolean;
 }
 
 export interface GetBaselineTestSourceRequest {
@@ -2567,6 +2584,8 @@ export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role"
 
 export type ListTeamAgentOptionsRequest = Record<string, never>;
 
+export type ListTeamInstalledAgentsRequest = Record<string, never>;
+
 export interface CreateTerminalTicketRequest {
   "agent_handle": string;
   "service_key"?: string;
@@ -2677,6 +2696,7 @@ export interface Operations {
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
   list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
+  list_team_installed_agents: { request: ListTeamInstalledAgentsRequest; result: ListTeamInstalledAgentsResponseBody; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
 }
@@ -2746,8 +2766,13 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
-  return { path: "/workspace/overview", body: undefined };
+function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.baseline_details !== undefined) {
+    query.set("baseline_details", String(request.baseline_details));
+  }
+  const search = query.toString();
+  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -2762,6 +2787,9 @@ function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest):
   const query = new URLSearchParams();
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
+  }
+  if (request.log_details !== undefined) {
+    query.set("log_details", String(request.log_details));
   }
   const search = query.toString();
   return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
@@ -3190,6 +3218,10 @@ function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): Enco
   return { path: "/team/agent-options", body: undefined };
 }
 
+function encodeListTeamInstalledAgents(_request: ListTeamInstalledAgentsRequest): EncodedRequest {
+  return { path: "/team/installed-agents", body: undefined };
+}
+
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
   const query = new URLSearchParams();
   query.set("agent_handle", String(request.agent_handle));
@@ -3590,6 +3622,10 @@ function decodeListTeamAgentOptionsFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeListTeamInstalledAgentsFailure(_status: number, value: unknown): value is Operations["list_team_installed_agents"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeCreateTerminalTicketFailure(_status: number, value: unknown): value is Operations["create_terminal_ticket"]["failure"] {
   return isServerError(value);
 }
@@ -3698,6 +3734,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
   list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
+  list_team_installed_agents: { method: "GET", success: 200, encode: encodeListTeamInstalledAgents, decode: isListTeamInstalledAgentsResponseBody, decodeFailure: decodeListTeamInstalledAgentsFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
 };
@@ -4196,6 +4233,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "failure_reason": {
+        "type": "string",
+        "enum": [
+          "time_limit",
+          "dependency_preparation",
+          "service_imports_unreadable"
+        ]
+      },
       "message": {
         "type": "string"
       },
@@ -4284,6 +4329,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BaselineTestFailure"
         }
+      },
+      "log_status": {
+        "type": "string",
+        "enum": [
+          "available",
+          "absent",
+          "unreadable"
+        ]
       },
       "next_cursor": {
         "type": "string"
@@ -7653,6 +7706,33 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "InstalledAgentExecutable": {
+    "type": "object",
+    "required": [
+      "client",
+      "program",
+      "title"
+    ],
+    "properties": {
+      "client": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "antigravity",
+          "cursor",
+          "opencode"
+        ]
+      },
+      "program": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "InstalledAgentModel": {
     "type": "object",
     "required": [
@@ -7912,6 +7992,39 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/InstalledAgentOption"
+        }
+      },
+      "build_roles": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "builder",
+            "test_writer"
+          ]
+        }
+      },
+      "suggested_choices": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/RoleAgentChoice"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "ListTeamInstalledAgentsResponseBody": {
+    "type": "object",
+    "required": [
+      "agents",
+      "build_roles",
+      "suggested_choices"
+    ],
+    "properties": {
+      "agents": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/InstalledAgentExecutable"
         }
       },
       "build_roles": {
@@ -17451,6 +17564,11 @@ export function isLegacyCleanup(value: unknown): value is LegacyCleanup {
 // isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.
 export function isListTeamAgentOptionsResponseBody(value: unknown): value is ListTeamAgentOptionsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
+}
+
+// isListTeamInstalledAgentsResponseBody validates a parsed answer against the generated ListTeamInstalledAgentsResponseBody schema.
+export function isListTeamInstalledAgentsResponseBody(value: unknown): value is ListTeamInstalledAgentsResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/ListTeamInstalledAgentsResponseBody" });
 }
 
 // isLiveTargetStatus validates a parsed answer against the generated LiveTargetStatus schema.

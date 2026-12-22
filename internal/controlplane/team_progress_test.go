@@ -254,7 +254,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 	}
 	assertAllAPIs := func(check func(label string, snap *genhighbay.TeamSnapshot), checkStatus func(guideAct, guideChg, skepticAct, skepticChg *string)) {
 		t.Helper()
-		ws, err := cp.GetWorkspace(userCtx)
+		ws, err := cp.GetWorkspace(userCtx, nil)
 		require.NoError(t, err)
 		check("GetWorkspace", ws.Team)
 		tm, err := cp.GetTeam(userCtx)

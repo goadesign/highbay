@@ -236,9 +236,11 @@ saves your request and returns the current setup state. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
 saves its first proposal.
 
-Before starting, **Design agents** shows the coding client, model, and effort for
-the Architect and Skeptic. The Architect starts when needed after the request
-is saved. The Skeptic uses its choice when there is a proposal to review.
+Before starting, open **Design agents** to choose the coding client, model, and
+effort for the Architect and Skeptic. Highbay checks which clients are installed
+before you start. It reads model choices and sign-in status when you open the
+picker or **Models**. The Architect starts when needed after the request is
+saved. The Skeptic uses its choice when there is a proposal to review.
 Open **Models** to read what **Skip permission prompts** allows for that client
 and change the permission setting for its next managed start. If Highbay finds
 no installed client, install one and select **Check installed agents**.

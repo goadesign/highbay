@@ -447,6 +447,10 @@ type Service interface {
 	// Upgrade to a bidirectional WebSocket attached to a role's live herdr-core
 	// PTY with 256 KiB credit flow control.
 	AttachRoleTerminal(context.Context, *AttachRoleTerminalPayload, AttachRoleTerminalServerStream) (err error)
+	// List the owner's installed coding agents and role choices before a design or
+	// build starts. Highbay resolves executable paths without running the clients.
+	// Launch still checks the selected executable and required switches.
+	ListTeamInstalledAgents(context.Context) (res *ListTeamInstalledAgentsResult, err error)
 	// List installed coding-agent executables and check their launch options when
 	// the user opens or refreshes the picker. A failed option check is reported
 	// beside the executable.
@@ -536,7 +540,7 @@ type Service interface {
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
-	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
+	GetWorkspace(context.Context, *GetWorkspacePayload) (res *WorkspaceOverview, err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
@@ -924,7 +928,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [134]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [135]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1359,9 +1363,18 @@ type BaselineCheck struct {
 	ModulePath string
 	// Progress or outcome of the selected module's check.
 	State string
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *BaselineFailureReason
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string
 }
+
+// The operation reached its own time limit, could not prepare dependencies, or
+// could not read required service import evidence.
+type BaselineFailureReason string
 
 // One physical line in a file from the original check, showing the reported
 // failure, the test declaration, or both when they share a line.
@@ -1398,6 +1411,9 @@ type BaselineTestFailurePage struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailure
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string
 }
@@ -1857,7 +1873,11 @@ type BuilderAssignment struct {
 	// service's implementation files.
 	ImplementationDir *string
 	// Package directory relative to working_folder whose project-owned service
-	// command files the Builder can edit.
+	// command files the Builder can edit. When it is ".", the command sits at the
+	// module root beside repository files, and the Builder can edit only the files
+	// Go builds into that package: Go sources and tests for any platform, cgo and
+	// assembly sources, and .syso objects, for example main.go or main_test.go.
+	// Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.
 	WritableCommandDir *string
 	// Read-only Highbay-generated files in the assigned implementation or command
 	// package, sorted by path relative to working_folder. Highbay derives the list
@@ -3546,6 +3566,9 @@ type GenerateCodeResult struct {
 type GetBaselineTestFailuresPayload struct {
 	// Operation ID from the selected baseline.
 	OpID string
+	// Include log_status by inspecting the saved output without reading the log
+	// itself.
+	LogDetails *bool
 	// Continuation returned by the previous page of this same baseline.
 	Cursor *string
 }
@@ -3735,6 +3758,14 @@ type GetVerificationPayload struct {
 	RunID string
 }
 
+// GetWorkspacePayload is the payload type of the highbay service get_workspace
+// method.
+type GetWorkspacePayload struct {
+	// Request typed details about the baseline operation Highbay selects. Omit to
+	// receive the original baseline response shape.
+	BaselineDetails *bool
+}
+
 // A physical position in an authored Go file from the same design.
 type GoSourceLocation struct {
 	// Repository-relative design file containing the position.
@@ -3851,6 +3882,17 @@ type InitProjectResult struct {
 // The bound folder is a clean new workspace. The Architect initializes the
 // project in place; the owner has no setup step to finish first.
 type InitializeProject struct {
+}
+
+// A coding-agent executable available on the project server's PATH. Presence
+// alone does not establish model access, sign-in, or supported launch switches.
+type InstalledAgentExecutable struct {
+	// Coding-agent client family.
+	Client string
+	// Resolved installed executable.
+	Program string
+	// Human-readable client name.
+	Title string
 }
 
 // A model advertised by an installed coding agent. The catalog is not an
@@ -4017,6 +4059,19 @@ type ListTeamAgentOptionsResult struct {
 	BuildRoles []string
 	// Choices Highbay would use for newly started roles with this installed
 	// inventory. Empty when no suitable client is installed.
+	SuggestedChoices map[string]*RoleAgentChoice
+}
+
+// ListTeamInstalledAgentsResult is the result type of the highbay service
+// list_team_installed_agents method.
+type ListTeamInstalledAgentsResult struct {
+	// Installed coding-agent executables. Empty when none are on PATH.
+	Agents []*InstalledAgentExecutable
+	// Role choices for starting a build with the project's current verification
+	// settings.
+	BuildRoles []string
+	// Saved choices or installed defaults before checking launch switches. Empty
+	// when no suitable client is installed.
 	SuggestedChoices map[string]*RoleAgentChoice
 }
 
@@ -10755,7 +10810,12 @@ type jsonBaselineCheckTransport struct {
 	ModulePath *string `json:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State *string `json:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *jsonBaselineFailureReasonTransport `json:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `json:"message,omitempty"`
 }
 
@@ -10783,6 +10843,22 @@ func validatejsonBaselineCheckTransport(value *jsonBaselineCheckTransport) (err 
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return err
+}
+
+// jsonBaselineFailureReasonTransport stores JSON fields until they have been validated.
+type jsonBaselineFailureReasonTransport string
+
+// validatejsonBaselineFailureReasonTransport checks decoded JSON before it becomes a service value.
+func validatejsonBaselineFailureReasonTransport(value jsonBaselineFailureReasonTransport) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 	}
 	return err
 }
@@ -10831,6 +10907,9 @@ type jsonBaselineTestFailurePageTransport struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*jsonBaselineTestFailureTransport `json:"failures"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `json:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
@@ -10865,6 +10944,11 @@ func validatejsonBaselineTestFailurePageTransport(value *jsonBaselineTestFailure
 			if err2 := validatejsonBaselineTestFailureTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.LogStatus != nil {
+		if !(*value.LogStatus == "available" || *value.LogStatus == "absent" || *value.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.log_status", *value.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return err
@@ -12359,7 +12443,11 @@ type jsonBuilderAssignmentTransport struct {
 	// service's implementation files.
 	ImplementationDir *string `json:"implementation_dir,omitempty"`
 	// Package directory relative to working_folder whose project-owned service
-	// command files the Builder can edit.
+	// command files the Builder can edit. When it is ".", the command sits at the
+	// module root beside repository files, and the Builder can edit only the files
+	// Go builds into that package: Go sources and tests for any platform, cgo and
+	// assembly sources, and .syso objects, for example main.go or main_test.go.
+	// Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.
 	WritableCommandDir *string `json:"writable_command_dir,omitempty"`
 	// Read-only Highbay-generated files in the assigned implementation or command
 	// package, sorted by path relative to working_folder. Highbay derives the list
@@ -17606,6 +17694,38 @@ func validatejsonInitializeProjectTransport(value *jsonInitializeProjectTranspor
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonInstalledAgentExecutableTransport stores JSON fields until they have been validated.
+type jsonInstalledAgentExecutableTransport struct {
+	// Coding-agent client family.
+	Client *string `json:"client"`
+	// Resolved installed executable.
+	Program *string `json:"program"`
+	// Human-readable client name.
+	Title *string `json:"title"`
+}
+
+// validatejsonInstalledAgentExecutableTransport checks decoded JSON before it becomes a service value.
+func validatejsonInstalledAgentExecutableTransport(value *jsonInstalledAgentExecutableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Client == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("client", "body"))
+	}
+	if value.Program == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("program", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Client != nil {
+		if !(*value.Client == "claude" || *value.Client == "codex" || *value.Client == "antigravity" || *value.Client == "cursor" || *value.Client == "opencode") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.client", *value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+		}
+	}
 	return err
 }
 
@@ -34022,6 +34142,11 @@ func validateBaselineCheckOriginal(value *BaselineCheck) (err error) {
 	if !(value.State == "running" || value.State == "passed" || value.State == "tests_failed" || value.State == "setup_failed" || value.State == "interrupted") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 	}
+	if value.FailureReason != nil {
+		if !(string(*value.FailureReason) == "time_limit" || string(*value.FailureReason) == "dependency_preparation" || string(*value.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.failure_reason", string(*value.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
 	return err
 }
 
@@ -34549,6 +34674,14 @@ func validateAutoVerifyFailureOriginal(value *AutoVerifyFailure) (err error) {
 	return err
 }
 
+// validateBaselineFailureReasonOriginal checks the original typed value before JSON conversion.
+func validateBaselineFailureReasonOriginal(value BaselineFailureReason) (err error) {
+	if !(string(value) == "time_limit" || string(value) == "dependency_preparation" || string(value) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+	}
+	return err
+}
+
 // validateBaselineSourceLocationOriginal checks the original typed value before JSON conversion.
 func validateBaselineSourceLocationOriginal(value *BaselineSourceLocation) (err error) {
 	if value.Line < 1 {
@@ -34585,6 +34718,11 @@ func validateBaselineTestFailurePageOriginal(value *BaselineTestFailurePage) (er
 			if err2 := validateBaselineTestFailureOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.LogStatus != nil {
+		if !(*value.LogStatus == "available" || *value.LogStatus == "absent" || *value.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.log_status", *value.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return err
@@ -38645,6 +38783,14 @@ func validateInitProjectPayloadOriginal(value *InitProjectPayload) (err error) {
 // validateInitProjectResultOriginal checks the original typed value before JSON conversion.
 func validateInitProjectResultOriginal(value *InitProjectResult) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateInstalledAgentExecutableOriginal checks the original typed value before JSON conversion.
+func validateInstalledAgentExecutableOriginal(value *InstalledAgentExecutable) (err error) {
+	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.client", value.Client, []any{"claude", "codex", "antigravity", "cursor", "opencode"}))
+	}
 	return err
 }
 
@@ -59482,6 +59628,10 @@ func EncodeBaselineCheck(in *BaselineCheck) ([]byte, error) {
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
+		if in.FailureReason != nil {
+			failureReason := jsonBaselineFailureReasonTransport(*in.FailureReason)
+			body.FailureReason = &failureReason
+		}
 	}
 	if err := validatejsonBaselineCheckTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BaselineCheck JSON: %w", err)
@@ -59518,6 +59668,10 @@ func ValidateBaselineCheckValue(in *BaselineCheck) error {
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
 		body.Commit = &commit
+		if in.FailureReason != nil {
+			failureReason := jsonBaselineFailureReasonTransport(*in.FailureReason)
+			body.FailureReason = &failureReason
+		}
 	}
 	if err := validatejsonBaselineCheckTransport(body); err != nil {
 		return fmt.Errorf("validate BaselineCheck value: %w", err)
@@ -59557,6 +59711,83 @@ func DecodeBaselineCheck(data []byte) (out *BaselineCheck, err error) {
 			State:      *body.State,
 			Message:    body.Message,
 		}
+		if body.FailureReason != nil {
+			failureReason := BaselineFailureReason(*body.FailureReason)
+			out.FailureReason = &failureReason
+		}
+	}
+	return out, nil
+}
+
+// EncodeBaselineFailureReason turns a service value into JSON using the field names in the Goa design.
+func EncodeBaselineFailureReason(in BaselineFailureReason) ([]byte, error) {
+	if err := checkBaselineFailureReasonValue(in); err != nil {
+		return nil, fmt.Errorf("encode BaselineFailureReason JSON: %w", err)
+	}
+	if err := validateBaselineFailureReasonOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+	var body jsonBaselineFailureReasonTransport
+	{
+		body = jsonBaselineFailureReasonTransport(in)
+	}
+	if err := validatejsonBaselineFailureReasonTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BaselineFailureReason JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BaselineFailureReason JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateBaselineFailureReasonValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateBaselineFailureReasonValue(in BaselineFailureReason) error {
+	if err := checkBaselineFailureReasonValue(in); err != nil {
+		return fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+	if err := validateBaselineFailureReasonOriginal(in); err != nil {
+		return fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+
+	var body jsonBaselineFailureReasonTransport
+	{
+		body = jsonBaselineFailureReasonTransport(in)
+	}
+	if err := validatejsonBaselineFailureReasonTransport(body); err != nil {
+		return fmt.Errorf("validate BaselineFailureReason value: %w", err)
+	}
+	return nil
+}
+
+// DecodeBaselineFailureReason checks JSON field names from the Goa design and returns a service value.
+func DecodeBaselineFailureReason(data []byte) (out BaselineFailureReason, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode BaselineFailureReason JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode BaselineFailureReason JSON: %w", err)
+	}
+	var body jsonBaselineFailureReasonTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BaselineFailureReason JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BaselineFailureReason JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BaselineFailureReason JSON after first value: %w", err)
+	}
+	if err := validatejsonBaselineFailureReasonTransport(body); err != nil {
+		return out, fmt.Errorf("validate BaselineFailureReason JSON: %w", err)
+	}
+	{
+		out = BaselineFailureReason(body)
 	}
 	return out, nil
 }
@@ -59751,6 +59982,7 @@ func EncodeBaselineTestFailurePage(in *BaselineTestFailurePage) ([]byte, error) 
 		body = &jsonBaselineTestFailurePageTransport{
 			OpID:       &in.OpID,
 			Capture:    &in.Capture,
+			LogStatus:  in.LogStatus,
 			NextCursor: in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
@@ -59794,6 +60026,7 @@ func ValidateBaselineTestFailurePageValue(in *BaselineTestFailurePage) error {
 		body = &jsonBaselineTestFailurePageTransport{
 			OpID:       &in.OpID,
 			Capture:    &in.Capture,
+			LogStatus:  in.LogStatus,
 			NextCursor: in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
@@ -59842,6 +60075,7 @@ func DecodeBaselineTestFailurePage(data []byte) (out *BaselineTestFailurePage, e
 			OpID:       *body.OpID,
 			Commit:     RepositoryCommit(*body.Commit),
 			Capture:    *body.Capture,
+			LogStatus:  body.LogStatus,
 			NextCursor: body.NextCursor,
 		}
 		out.Failures = make([]*BaselineTestFailure, len(body.Failures))
@@ -76415,6 +76649,95 @@ func DecodeInitializeProject(data []byte) (out *InitializeProject, err error) {
 	}
 	{
 		out = &InitializeProject{}
+	}
+	return out, nil
+}
+
+// EncodeInstalledAgentExecutable turns a service value into JSON using the field names in the Goa design.
+func EncodeInstalledAgentExecutable(in *InstalledAgentExecutable) ([]byte, error) {
+	if err := checkInstalledAgentExecutableValue(in); err != nil {
+		return nil, fmt.Errorf("encode InstalledAgentExecutable JSON: %w", err)
+	}
+	if err := validateInstalledAgentExecutableOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+	var body *jsonInstalledAgentExecutableTransport
+	{
+		body = &jsonInstalledAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+			Title:   &in.Title,
+		}
+	}
+	if err := validatejsonInstalledAgentExecutableTransport(body); err != nil {
+		return nil, fmt.Errorf("validate InstalledAgentExecutable JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode InstalledAgentExecutable JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateInstalledAgentExecutableValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateInstalledAgentExecutableValue(in *InstalledAgentExecutable) error {
+	if err := checkInstalledAgentExecutableValue(in); err != nil {
+		return fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+	if err := validateInstalledAgentExecutableOriginal(in); err != nil {
+		return fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "InstalledAgentExecutable")
+	}
+
+	var body *jsonInstalledAgentExecutableTransport
+	{
+		body = &jsonInstalledAgentExecutableTransport{
+			Client:  &in.Client,
+			Program: &in.Program,
+			Title:   &in.Title,
+		}
+	}
+	if err := validatejsonInstalledAgentExecutableTransport(body); err != nil {
+		return fmt.Errorf("validate InstalledAgentExecutable value: %w", err)
+	}
+	return nil
+}
+
+// DecodeInstalledAgentExecutable checks JSON field names from the Goa design and returns a service value.
+func DecodeInstalledAgentExecutable(data []byte) (out *InstalledAgentExecutable, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON: %w", err)
+	}
+	if err := validateInstalledAgentExecutableJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON: %w", err)
+	}
+	var body *jsonInstalledAgentExecutableTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode InstalledAgentExecutable JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode InstalledAgentExecutable JSON after first value: %w", err)
+	}
+	if err := validatejsonInstalledAgentExecutableTransport(body); err != nil {
+		return out, fmt.Errorf("validate InstalledAgentExecutable JSON: %w", err)
+	}
+	{
+		out = &InstalledAgentExecutable{
+			Client:  *body.Client,
+			Program: *body.Program,
+			Title:   *body.Title,
+		}
 	}
 	return out, nil
 }
@@ -115466,6 +115789,10 @@ func decodeBaselineCheckTransportToBaselineCheck(v *jsonBaselineCheckTransport) 
 		State:      *v.State,
 		Message:    v.Message,
 	}
+	if v.FailureReason != nil {
+		failureReason := BaselineFailureReason(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -122427,6 +122754,10 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *jsonBaseline
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := jsonBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -122440,6 +122771,10 @@ func encodeBaselineCheckToBaselineCheckTransport2(v *BaselineCheck) *jsonBaselin
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := jsonBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -122453,6 +122788,10 @@ func encodeBaselineCheckToBaselineCheckTransport3(v *BaselineCheck) *jsonBaselin
 	}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := jsonBaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -133335,10 +133674,17 @@ func validateArchitectBriefJSONValue13(path string, value any, description strin
 			); err != nil {
 				return err
 			}
+		case "failure_reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+			); err != nil {
+				return err
+			}
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Result or recovery instructions after the operation ends.",
+				typed[key], "Original diagnostic or result from the operation, available beside its saved output.",
 			); err != nil {
 				return err
 			}
@@ -133366,6 +133712,7 @@ func validateArchitectBriefJSONValue13(path string, value any, description strin
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
+				"failure_reason",
 				"message",
 				"module_path",
 				"op_id",
@@ -136532,6 +136879,13 @@ func validateBaselineTestFailurePageJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "log_status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.",
+			); err != nil {
+				return err
+			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -136551,6 +136905,7 @@ func validateBaselineTestFailurePageJSONValue(path string, value any, descriptio
 				"capture",
 				"commit",
 				"failures",
+				"log_status",
 				"next_cursor",
 				"op_id",
 			})
@@ -141481,7 +141836,7 @@ func validateBuilderAssignedJSONValue2(path string, value any, description strin
 		case "writable_command_dir":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit. When it is \".\", the command sits at the module root beside repository files, and the Builder can edit only the files Go builds into that package: Go sources and tests for any platform, cgo and assembly sources, and .syso objects, for example main.go or main_test.go. Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.",
 			); err != nil {
 				return err
 			}
@@ -153084,6 +153439,58 @@ func validateInitProjectResultJSONValue(path string, value any, description stri
 				"dir",
 				"module_path",
 				"service_name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateInstalledAgentExecutableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateInstalledAgentExecutableJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "client":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Coding-agent client family.",
+			); err != nil {
+				return err
+			}
+		case "program":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Resolved installed executable.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Human-readable client name.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"client",
+				"program",
+				"title",
 			})
 		}
 	}
@@ -172320,11 +172727,24 @@ func checkArchitectBriefBaselineCheckValue(in *BaselineCheck, active map[any]boo
 		if !utf8.ValidString(string(in.State)) {
 			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
 		}
+		if in.FailureReason != nil {
+			if suffix, err := checkArchitectBriefBaselineFailureReasonValue(*in.FailureReason, active); err != nil {
+				return generatedJSONChildPath("", "failure_reason", false) + suffix, err
+			}
+		}
 		if in.Message != nil {
 			if !utf8.ValidString(string(*in.Message)) {
 				return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+	}
+	return "", nil
+}
+
+// checkArchitectBriefBaselineFailureReasonValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkArchitectBriefBaselineFailureReasonValue(in BaselineFailureReason, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
 	}
 	return "", nil
 }
@@ -173407,6 +173827,15 @@ func checkBaselineCheckValue(in *BaselineCheck) error {
 	return nil
 }
 
+// checkBaselineFailureReasonValue checks text and cycles before conversion.
+func checkBaselineFailureReasonValue(in BaselineFailureReason) error {
+	active := make(map[any]bool)
+	if suffix, err := checkArchitectBriefBaselineFailureReasonValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
 // checkBaselineSourceLocationValue checks text and cycles before conversion.
 func checkBaselineSourceLocationValue(in *BaselineSourceLocation) error {
 	if in == nil {
@@ -173512,6 +173941,11 @@ func checkBaselineTestFailurePageBaselineTestFailurePageValue(in *BaselineTestFa
 			_ = item1
 			if suffix, err := checkBaselineTestFailureBaselineTestFailureValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "failures", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.LogStatus != nil {
+			if !utf8.ValidString(string(*in.LogStatus)) {
+				return generatedJSONChildPath("", "log_status", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.NextCursor != nil {
@@ -182261,6 +182695,42 @@ func checkInitializeProjectValue(in *InitializeProject) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
+}
+
+// checkInstalledAgentExecutableValue checks text and cycles before conversion.
+func checkInstalledAgentExecutableValue(in *InstalledAgentExecutable) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkInstalledAgentExecutableInstalledAgentExecutableValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkInstalledAgentExecutableInstalledAgentExecutableValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkInstalledAgentExecutableInstalledAgentExecutableValue(in *InstalledAgentExecutable, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Client)) {
+			return generatedJSONChildPath("", "client", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Program)) {
+			return generatedJSONChildPath("", "program", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Title)) {
+			return generatedJSONChildPath("", "title", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
 }
 
 // checkInstalledAgentModelValue checks text and cycles before conversion.

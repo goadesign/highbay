@@ -1977,9 +1977,16 @@ type (
 		ModulePath string
 		// Progress or outcome of the selected module's check.
 		State string
-		// Result or recovery instructions after the operation ends.
+		// A confirmed cause of an incomplete check. time_limit requires interrupted.
+		// The other causes require setup_failed. Absent for older records and outcomes
+		// without a confirmed cause.
+		FailureReason *BaselineFailureReason
+		// Original diagnostic or result from the operation, available beside its saved
+		// output.
 		Message *string
 	}
+	// BaselineFailureReason is a nested type used by the generated JSON contract.
+	BaselineFailureReason = string
 	// BranchCommit is a nested type used by the generated JSON contract.
 	BranchCommit = struct {
 		// Local Git branch name.
@@ -2258,7 +2265,11 @@ type (
 		// service's implementation files.
 		ImplementationDir *string
 		// Package directory relative to working_folder whose project-owned service
-		// command files the Builder can edit.
+		// command files the Builder can edit. When it is ".", the command sits at the
+		// module root beside repository files, and the Builder can edit only the files
+		// Go builds into that package: Go sources and tests for any platform, cgo and
+		// assembly sources, and .syso objects, for example main.go or main_test.go.
+		// Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.
 		WritableCommandDir *string
 		// Read-only Highbay-generated files in the assigned implementation or command
 		// package, sorted by path relative to working_folder. Highbay derives the list

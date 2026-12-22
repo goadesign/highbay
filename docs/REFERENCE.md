@@ -1334,6 +1334,7 @@ all act for that owner.
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
+| [`list_team_installed_agents`](#list_team_installed_agents) | ✓ | | | | | | HTTP |
 | [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
 | [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | [`ask_person`](#ask_person) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
@@ -1485,8 +1486,11 @@ committed `commit` returned by [`get_workspace`](#get_workspace). Starts or
 rejoins a server-owned baseline check (`GOWORK=off go test ./...`) on an
 immutable snapshot of the selected Go module at that commit and returns
 `BaselineCheck` (`op_id`, `commit`, `module_path`, `state`, and optional
-`message`). Before running Go tests, if the snapshot contains a regular
-committed `gen/highbay_imports.json`, Highbay scans service sources against that
+`message`). A completed failure reports `tests_failed`. An interrupted run
+or a check that couldn't produce a complete result remains available for a
+retry on the same commit. The check details retain the original diagnostic
+and link to any saved output. Before running Go tests, if the snapshot contains
+a regular committed `gen/highbay_imports.json`, Highbay scans service sources against that
 inventory (applying [shared constants](#shared-constants) eligibility), saves
 any service-source findings with the check, and writes every finding
 (`Service import "<file>": <message>`) at the start of the captured output ahead
@@ -1551,6 +1555,9 @@ summaries. Discover and the repair worker both read it with `read_check_output`.
 `capture` reports whether the named evidence is complete, partial, or
 unavailable. A package may fail to build without any named test failures.
 An older check can still have readable output even when it saved no names.
+Pass `log_details=true` to receive `log_status` (`available`, `absent`, or
+`unreadable`). Highbay checks the saved files without reading the log text.
+The named failures and their source remain available if the log is unreadable.
 Use its original check ID to read the whole available log. Reading the
 evidence never starts another check. An unknown check returns `not_found`,
 a caller outside the project owner session gets `forbidden`, and an invalid
@@ -2159,6 +2166,16 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
+
+Pass `baseline_details=true` to receive the cause of an incomplete baseline
+when Highbay recorded it. `time_limit` means an `interrupted` check reached
+its own configured deadline. `dependency_preparation` and
+`service_imports_unreadable` identify a `setup_failed` check for which Highbay
+recorded that specific cause. Earlier results can have no recorded
+cause. Requests that omit the parameter or pass `false` receive the original
+response shape so a page open across an update can keep reading the project.
+Highbay can remove this compatibility choice once it requires those earlier
+pages to reload before they can read an updated workspace.
 
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
@@ -3502,7 +3519,8 @@ or a separate copy when the original tests need a separate run.
    slice's targets and those changed replacement packages.
 5. It records the verdict on the slice. The Builder may change project-owned
    files under the assigned implementation directory and in the command
-   package if the assignment includes `writable_command_dir`. Highbay's
+   package if the assignment includes `writable_command_dir` (at the module
+   root, only the files Go builds into that package). Highbay's
    generated files and Go module files are read-only.
    The message names paths outside the Builder's scope. A failed check
    sets the slice to `needs_changes` and adds its latest
@@ -4814,7 +4832,11 @@ For a Studio slice, `service_key` names the service whose
 implementation the Builder can edit. `implementation_dir` names it relative
 to the working copy. When this service has an existing project-owned command,
 `writable_command_dir` names the package whose project-owned files the
-Builder can edit. `highbay_generated_files` lists the read-only files
+Builder can edit. When it is `.`, the command sits at the module root beside
+repository files, so only the files Go builds into that package are editable:
+Go sources and tests for any platform, cgo and assembly sources, and `.syso`
+objects. `README.md`, `AGENTS.md`, a `Dockerfile` and other root files stay
+read-only. `highbay_generated_files` lists the read-only files
 Highbay generates in these assigned directories, sorted by path relative to
 `working_folder` and read from `base_commit`. For example, a generated
 client appears in the list. A project-owned `dependencies_gen.go` stays
@@ -5234,6 +5256,17 @@ Architect. An attempt to replace a running Architect or use an invalid client
 option returns `422`. A failed launch can leave saved registration and
 choices for the next request.
 
+### `list_team_installed_agents`
+
+`GET /team/installed-agents` gives the project owner the choices needed to
+start design or a build. Highbay looks up supported executables on PATH.
+Each entry in `agents` gives its `client`, `program`, and `title`.
+`suggested_choices` gives saved choices or installed defaults by role.
+`build_roles` gives the role choices for a new build under the current
+verification settings. A caller who needs model suggestions, supported
+switches, or sign-in status can use [`list_team_agent_options`](#list_team_agent_options).
+Highbay checks the selected executable and required switches at launch.
+
 ### `list_team_agent_options`
 
 `GET /team/agent-options` reports installed executables and supported launch
@@ -5541,10 +5574,17 @@ commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
 list reported tests by package. A test opens the log at its saved position.
 **Full check log** reads all retained output via [`read_check_output`](#read_check_output).
-When a check has no named failures, the log opens directly.
+When a completed failure has no named tests, the log opens directly.
+For an incomplete baseline, Work shows a known cause or the first line of the
+diagnostic. **View check details** shows the failures Go reported before the
+check ended and can open the original diagnostic. **View saved log** appears
+when Highbay has readable output. This partial evidence leaves the check incomplete,
+so retry the check for a verdict before starting a repair or using that baseline
+for new work.
 **View source** uses
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
-line and test declaration from the checked commit. **Have Highbay fix tests**
+line and test declaration from the checked commit when the saved run can
+identify them. **Have Highbay fix tests**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a

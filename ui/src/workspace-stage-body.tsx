@@ -599,19 +599,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const next: WorkspaceAddress = { kind: "change", id: changeID, proposal: shownVersion };
     const launchDraft = buildLaunchDraft?.revision === requestRevision
       ? buildLaunchDraft : { revision: requestRevision, choices: {} };
-    const buildRoles = agentsState.options?.build_roles ?? [];
-    const availableAgents = agentsState.options?.agents ?? [];
+    const installedChoices = agentsState.installedChoices;
+    const buildRoles = installedChoices?.build_roles ?? [];
+    const availableAgents = installedChoices?.agents ?? [];
     const buildChoices: AgentChoices = {};
     const buildOverrides: AgentModels = {};
     for (const role of buildRoles) {
       const saved = team.saved_choices[role];
       const installedSaved = installedClient(availableAgents, saved) === undefined ? undefined : saved;
-      const current = displayedAgentChoice(installedSaved, agentsState.options?.suggested_choices[role]);
+      const current = displayedAgentChoice(installedSaved, installedChoices?.suggested_choices[role]);
       const override = launchDraft.choices[role];
       if (override !== undefined) buildOverrides[role] = modelForSave(override);
       buildChoices[role] = override ?? current;
     }
-    const launchUnavailable = agentsState.options === null || buildRoles.some((role) =>
+    const launchUnavailable = installedChoices === null || buildRoles.some((role) =>
       installedClient(availableAgents, buildChoices[role]) === undefined);
     const boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
     const { questionsToAnswer } = design;
@@ -713,18 +714,19 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       <LaunchChoicesBox
         roles={buildRoles}
         choices={buildChoices}
-        agents={availableAgents}
+        agents={agentsState.options?.agents ?? null}
         onChoice={(role, choice) => onChangeBuildLaunchChoice(launchDraft, role, choice)}
-        onRefresh={() => void agents.refreshOptions()}
+        onOpen={agents.loadPickerOptions}
+        onRefresh={agents.refreshPickerOptions}
         onModels={agents.openModels}
         refreshing={agentsState.refreshingOptions}
         refreshError={agentsState.optionsError}
       />
     ) : (
       <AgentDiscoveryNotice
-        checking={agentsState.refreshingOptions || !agentsState.optionsChecked}
-        error={agentsState.optionsError}
-        onRefresh={() => void agents.refreshOptions()}
+        checking={agentsState.waitingForInstalledChoices}
+        error={agentsState.installedChoicesError}
+        onRefresh={() => void agents.refreshInstalledChoices()}
       />
     );
     const confirmation = confirmationFor(changeID, design.revision);

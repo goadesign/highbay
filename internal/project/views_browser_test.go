@@ -456,8 +456,10 @@ rl.once("line", async (line) => {
   }
   const beforeTest = "Running Go tests in the selected module\n";
   const unnamed = mode === "unnamed-fail";
+  const single = mode === "single-fail";
   const damagedLog = mode === "setup-damaged-log";
   const setupFailed = mode === "setup-fail" || damagedLog;
+  const incomplete = mode === "incomplete";
   let output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
     : unnamed ? beforeTest : beforeTest + "--- FAIL: TestOrdersBaseline (0.00s)\n" +
@@ -468,7 +470,7 @@ rl.once("line", async (line) => {
     reported_site: { path: "cmd/worker/main_test.go", line: 4 },
   }];
   if (!passing) {
-    for (const [index, pkg] of (unnamed ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
+    for (const [index, pkg] of (unnamed || single ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
       for (let item = 0; item < 11; item++) {
         const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item +
           "/when_the_order_has_several_shipments_in_different_warehouses" +
@@ -478,6 +480,34 @@ rl.once("line", async (line) => {
         failures.push(failure);
         output += "--- FAIL: " + test + " (0.00s)\n";
       }
+      if (mode === "partial-fail" && index === 0) {
+        // Related subtests include repeated leaf names and a test whose
+        // committed source cannot be located.
+        for (const subtest of [
+          "missing_order/when_the_customer_changes_the_delivery_window_and_pickup_address",
+          "first_attempt/network_timeout", "retry/network_timeout",
+          "retry/missing_currency", "retry/carrier_closed", "retry/invalid_address",
+          "pickup/no_window", "pickup/window_expired", "pickup/unknown_depot",
+          "delivery/no_driver", "delivery/duplicate_scan", "delivery/missing_signature",
+          "shipment/incorrect_weight", "shipment/no_tracking_number", "shipment/already_delivered",
+          "return/no_label", "return/unknown_shipment",
+        ]) {
+          const test = "TestReconcileDelivery/" + subtest;
+          const failure = { package: "example.com/orders/" + pkg, test };
+          if (!subtest.startsWith("missing_order/")) failure.output_offset = Buffer.byteLength(output);
+          failures.push(failure);
+          output += "--- FAIL: " + test + " (0.00s)\n";
+        }
+      }
+    }
+    if (mode === "partial-fail") {
+      // The first page has one TestReport2 failure in cmd/worker.
+      // Its second report is stored after the first page boundary.
+      const test = "TestReport2/after_another_attempt";
+      failures.push({
+        package: "example.com/orders/cmd/worker", test, output_offset: Buffer.byteLength(output),
+      });
+      output += "--- FAIL: " + test + " (0.00s)\n";
     }
     if (mode === "hold-fail") {
       // Put diagnostic text across the direct-browser page boundary.
@@ -502,14 +532,17 @@ rl.once("line", async (line) => {
   }
   if (!passing && !setupFailed) {
     fs.writeFileSync(path.join(spec.dir, "baseline-test-failures.json"), JSON.stringify({
-      complete: mode !== "partial-fail",
+      complete: mode !== "partial-fail" && !incomplete,
       failures,
     }));
   }
+  const diagnostic = incomplete ? "Go test ended before reporting a verdict."
+    : damagedLog ? "The preparation command stopped.\n" + "Additional command output.\n".repeat(64) + "End of the original diagnostic."
+    : "Go toolchain unavailable.\nInstall a Go toolchain and try again.";
   const result = passing
     ? { baseline: { state: "passed", message: "The selected Go module passed go test ./... with GOWORK=off." } }
-    : setupFailed
-      ? { baseline: { state: "setup_failed", message: "Go toolchain unavailable.\nInstall a Go toolchain and try again." } }
+    : setupFailed || incomplete
+      ? { error: { message: diagnostic } }
       : { baseline: { state: "tests_failed", message: "Go tests failed in the selected module.\n" + output.slice(-6000) } };
   process.stdin.destroy();
   process.stdout.write(JSON.stringify(result) + "\n", () => process.exit(0));
@@ -650,6 +683,10 @@ rl.once("line", async (line) => {
 				mode = "unnamed-fail"
 			case "partial":
 				mode = "partial-fail"
+			case "single":
+				mode = "single-fail"
+			case "incomplete":
+				mode = "incomplete"
 			case "setup":
 				mode = "setup-fail"
 			case "damaged":
@@ -843,7 +880,7 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		}, nil,
 	))
 	observeCore(t, server, &teamFakes{core: core})
-	work, err := vp.cp.Load().GetWorkspace(user)
+	work, err := vp.cp.Load().GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, work.Activity, 1)
 	require.Len(t, work.Activity[0].Work, 2)

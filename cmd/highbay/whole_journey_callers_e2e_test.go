@@ -201,7 +201,7 @@ func (j *wholeJourney) awaitAutomaticRun(
 	startCtx, cancel := context.WithTimeout(ctx, journeyQuickWait)
 	defer cancel()
 	for {
-		workspace, err := j.user.GetWorkspace(startCtx)
+		workspace, err := j.user.GetWorkspace(startCtx, &genhighbay.GetWorkspacePayload{})
 		require.NoError(t, err)
 		require.NotNil(t, workspace.OpenBuild)
 		progress := workspace.OpenBuild.TargetProgress
