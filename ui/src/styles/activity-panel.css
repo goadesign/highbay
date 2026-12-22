@@ -155,6 +155,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "New messages" opens Project channel on the first post the person hasn't
+   read. It ends the row, or is the row's only control when nobody works. */
+.activity-panel-header > .ui-button[data-news] {
+  margin-inline-start: var(--s1);
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.activity-panel-header[data-news-only] { padding: var(--s2); }
+
+.activity-panel-header[data-news-only] > .ui-button[data-news] { margin-inline-start: 0; }
+
+.activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
+  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
+}
+
 .workspace-activity-panel[data-tone="you"] .activity-panel-header { background: var(--warning-soft); }
 .workspace-activity-panel[data-tone="you"] .activity-panel-dot { background: var(--warning); }
 .workspace-activity-panel[data-tone="stopped"] .activity-panel-dot { background: var(--faint); }

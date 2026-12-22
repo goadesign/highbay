@@ -120,12 +120,15 @@ function keepFocusedActionVisible(
 // on unmount), the same way the Agents dock publishes --workspace-dock-h
 // (dock.tsx). Panes and stage scrolling read the published value; the
 // stylesheet's :has rule is only the pre-measurement fallback.
+// onNewMessages, when given, adds "New messages": posts the person hasn't
+// read in Project channel. Without a row it is the panel's only control.
 export function ActivitySummary({
-  row, details, onOpen,
+  row, details, onOpen, onNewMessages,
 }: {
-  row: ActivityPanelRow;
+  row: ActivityPanelRow | undefined;
   details: boolean;
   onOpen: (trigger: HTMLButtonElement) => void;
+  onNewMessages?: (trigger: HTMLButtonElement) => void;
 }) {
   const panelRef = useRef<HTMLElement | null>(null);
   useIsomorphicLayoutEffect(() => {
@@ -145,6 +148,18 @@ export function ActivitySummary({
       host.style.removeProperty("--workspace-activity-h");
     };
   }, []);
+  const newMessages = onNewMessages === undefined ? null : (
+    <Button id="highbay-news-toggle" variant="secondary" data-news onClick={(event) => onNewMessages(event.currentTarget)}>
+      New messages
+    </Button>
+  );
+  if (row === undefined) {
+    return (
+      <section ref={panelRef} className="workspace-activity-panel" aria-label="Activity" data-tone="idle">
+        <div className="activity-panel-header" data-news-only>{newMessages}</div>
+      </section>
+    );
+  }
   const compact = row.action?.compact;
   const headline = <>
     {row.tone === "idle" ? null : <span className="activity-panel-dot" aria-hidden="true" />}
@@ -175,6 +190,7 @@ export function ActivitySummary({
             )}
           </Button>
         )}
+        {newMessages}
       </div>
     </section>
   );

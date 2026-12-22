@@ -3811,6 +3811,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13px;
     font-variant-numeric: tabular-nums;
   }
+  .activity-panel-header > .ui-button[data-news] {
+    margin-inline-start: var(--s1);
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  .activity-panel-header[data-news-only] {
+    padding: var(--s2);
+  }
+  .activity-panel-header[data-news-only] > .ui-button[data-news] {
+    margin-inline-start: 0;
+  }
+  .activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
+    grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
+  }
   .workspace-activity-panel[data-tone=you] .activity-panel-header {
     background: var(--warning-soft);
   }
@@ -24318,13 +24334,13 @@ var validateAsync = async (schema, value, _ctx) => {
 let ctx = _ctx ? { ..._ctx, async: !0, abortEarly: !0 } : { async: !0, abortEarly: !0 }, result = schema._zod.run({ value, issues: [] }, ctx);
 return result instanceof Promise && (result = await result), result.issues.length === 0;
 }, _encode = (_Err) => {
-let parse4 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => {
+let parse5 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => {
 let ctx = _ctx ? { ..._ctx, direction: "backward" } : { direction: "backward" };
-return parse4(schema, value, ctx, finalizeParams(fn3, _params));
+return parse5(schema, value, ctx, finalizeParams(fn3, _params));
 };
 return fn3;
 }, encode = /* @__PURE__ */ _encode($ZodRealError), _decode = (_Err) => {
-let parse4 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => parse4(schema, value, _ctx, finalizeParams(fn3, _params));
+let parse5 = _parse(_Err), fn3 = (schema, value, _ctx, _params) => parse5(schema, value, _ctx, finalizeParams(fn3, _params));
 return fn3;
 }, decode = /* @__PURE__ */ _decode($ZodRealError), _encodeAsync = (_Err) => {
 let parseAsync3 = _parseAsync(_Err), fn3 = async (schema, value, _ctx, _params) => {
@@ -25380,7 +25396,7 @@ function capSize(inst, size4) {
 let caps = sizeCaps(inst._zod.def.checks);
 if (!caps.length)
 return;
-let cap = Math.min(...caps.map((c2) => c2[0])), parse4 = inst._zod.parse;
+let cap = Math.min(...caps.map((c2) => c2[0])), parse5 = inst._zod.parse;
 inst._zod.parse = (payload, ctx) => {
 let n2 = size4(payload.value);
 if (n2 > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
@@ -25390,7 +25406,7 @@ let start = payload.issues.length;
 return ch._zod.check(payload), payload.issues[start].continue = !1, attachSchema(payload.issues, start, inst), payload;
 }
 }
-return parse4(payload, ctx);
+return parse5(payload, ctx);
 };
 }
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1, mapSize = (input2) => input2 instanceof Map ? input2.size : -1, setSize = (input2) => input2 instanceof Set ? input2.size : -1;
@@ -118077,7 +118093,8 @@ return vertical ? viewport.scrollTop = previousScroll + movement : viewport.scro
 function ActivitySummary({
 row,
 details: details2,
-onOpen
+onOpen,
+onNewMessages
 }) {
 let panelRef = (0, import_react28.useRef)(null);
 useIsomorphicLayoutEffect4(() => {
@@ -118094,6 +118111,9 @@ return observer?.observe(panel), () => {
 observer?.disconnect(), host.style.removeProperty("--workspace-activity-h");
 };
 }, []);
+let newMessages = onNewMessages === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { id: "highbay-news-toggle", variant: "secondary", "data-news": !0, onClick: (event) => onNewMessages(event.currentTarget), children: "New messages" });
+if (row === void 0)
+return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("section", { ref: panelRef, className: "workspace-activity-panel", "aria-label": "Activity", "data-tone": "idle", children: /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-header", "data-news-only": !0, children: newMessages }) });
 let compact = row.action?.compact, headline = /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
 row.tone === "idle" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true" }),
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("span", { className: "activity-panel-line", children: [
@@ -118125,7 +118145,8 @@ compact.verb,
 /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { children: compact.subject })
 ] })
 }
-)
+),
+newMessages
 ] }) });
 }
 function ActivityDetails({
@@ -120959,6 +120980,90 @@ function sameRoute(left, right) {
 return left.replyTo === right.replyTo && encodeRecipient(left.recipient) === encodeRecipient(right.recipient);
 }
 
+function createReadMarks(scope) {
+let key = draftKey(scope, "read-marks"), marks = parse4(storedValue(key));
+function current() {
+return marks = forward(marks, parse4(storedValue(key))) ?? marks, marks;
+}
+function advance(next) {
+let merged = forward(current(), next);
+return merged === null ? !1 : (marks = merged, saveStoredValue(key, JSON.stringify(Object.fromEntries(merged))), !0);
+}
+return {
+get marks() {
+return current();
+},
+advance
+};
+}
+function forward(base, next) {
+let merged = null;
+for (let [name, seq] of next) {
+let current = base.get(name);
+current !== void 0 && current >= seq || (merged ?? (merged = new Map(base)), merged.set(name, seq));
+}
+return merged;
+}
+function parse4(saved) {
+let marks = /* @__PURE__ */ new Map();
+if (saved === null) return marks;
+let value;
+try {
+value = JSON.parse(saved);
+} catch {
+return marks;
+}
+if (typeof value != "object" || value === null || Array.isArray(value)) return marks;
+for (let [name, seq] of Object.entries(value))
+typeof seq == "number" && Number.isSafeInteger(seq) && seq >= 0 && marks.set(name, seq);
+return marks;
+}
+
+function firstMarks(marks, activity) {
+let first = /* @__PURE__ */ new Map();
+for (let position of [activity.channel, activity.inbox])
+seenBefore(marks, position.target) || first.set(markName(position.target, position.generation), position.latest_incoming_seq);
+return first;
+}
+function hasUnread(marks, activity) {
+return [activity.channel, activity.inbox].some((position) => {
+if (position.generation === void 0) return !1;
+let seen = markIn(marks, position.target, position.generation);
+return seen !== void 0 && position.latest_incoming_seq > seen;
+});
+}
+function firstUnread(marks, messages) {
+return messages.find((message) => isUnread(marks, message));
+}
+function unreadCount(marks, messages) {
+return messages.filter((message) => isUnread(marks, message)).length;
+}
+function readThrough(shown2) {
+let read = /* @__PURE__ */ new Map();
+for (let message of shown2) {
+if (message.incoming_generation === void 0) continue;
+let name = markName(message.target, message.incoming_generation);
+read.set(name, Math.max(read.get(name) ?? 0, message.seq));
+}
+return read;
+}
+function isUnread(marks, message) {
+if (message.incoming_generation === void 0) return !1;
+let seen = markIn(marks, message.target, message.incoming_generation);
+return seen !== void 0 && message.seq > seen;
+}
+function markIn(marks, target, generation) {
+return marks.get(markName(target, generation)) ?? (seenBefore(marks, target) ? 0 : void 0);
+}
+function seenBefore(marks, target) {
+for (let name of marks.keys())
+if (name === target || name.startsWith("".concat(target, "\n"))) return !0;
+return !1;
+}
+function markName(target, generation) {
+return generation === void 0 ? target : "".concat(target, "\n").concat(generation);
+}
+
 var personReplyPrefix = "person-question:";
 function restoreAgentMessage(storageKey, channel) {
 let raw = storedValue(storageKey);
@@ -121132,7 +121237,7 @@ setParallelBuilderLimit
 }
 
 function createAgentsController(host) {
-let channel = createChannelDraft(host.draftScope), channelReading = {
+let channel = createChannelDraft(host.draftScope), readMarks = createReadMarks(host.draftScope), activity, channelReading = {
 firstVisibleID: null,
 following: !0,
 scrollTop: 0,
@@ -121192,6 +121297,14 @@ agentComposerKey: null,
 focusComposerSeq: 0,
 focusMessageID: null,
 focusMessageSeq: 0,
+// landOnUnread holds Project channel's reading while "New messages" waits
+// for the transcript that holds the first unread post.
+landOnUnread: !1,
+// newMessages shows "New messages": someone else posted in Project
+// channel after the person last read it.
+get newMessages() {
+return activity !== void 0 && hasUnread(readMarks.marks, activity);
+},
 quickMessageOpen: !1,
 quickMessageOpener: null,
 channelError: null,
@@ -121235,7 +121348,7 @@ function channelVisible(waiting) {
 return state.open && state.tab === "channel" && !waiting;
 }
 function resetSession() {
-state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
+activity = void 0, state.landOnUnread = !1, state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.needsYouOpen = !1, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.arrivalToastKey = null, state.dismissingQuestionIDs = /* @__PURE__ */ new Set(), state.dismissQuestionError = null, state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), hasInitializedWaiting = !1, knownMessageKeys.clear(), state.restartFailure = null, state.modelActionFailure = null;
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -121262,10 +121375,9 @@ for (let item of team.recent_messages)
 byID.set(item.id, item);
 return Array.from(byID.values()).sort((left, right) => left.target === right.target && left.seq !== right.seq ? left.seq - right.seq : left.sent_at_ms !== right.sent_at_ms ? left.sent_at_ms - right.sent_at_ms : left.seq - right.seq);
 }
-function resetChannelReadingToLatest(seenID) {
+function resetChannelReadingToLatest() {
 state.channelReading = {
 firstVisibleID: null,
-seenID,
 scrollTop: state.channelReading.scrollTop,
 following: !0,
 hasOffscreenLatest: !1,
@@ -121345,6 +121457,20 @@ focusChannelMessage(targetID);
 function focusChannelMessage(messageID, opener) {
 state.focusMessageID = messageID, state.focusMessageSeq++, state.quickMessageOpen = !1, state.quickMessageOpener = null, cancelQuickMessageRestore(), state.open && opener !== void 0 && (state.opener = opener), reveal("channel", opener);
 }
+function openNewMessages(trigger) {
+state.landOnUnread = !0, landOnFirstUnread(!1), reveal("channel", trigger);
+}
+function landOnFirstUnread(current) {
+if (!state.landOnUnread) return;
+let first = state.conversation === null ? void 0 : firstUnread(readMarks.marks, state.conversation.messages);
+first === void 0 && !current || (state.landOnUnread = !1, first !== void 0 && (state.focusMessageID = first.id, state.focusMessageSeq++));
+}
+function unreadIn(messages) {
+return unreadCount(readMarks.marks, messages);
+}
+function markRead(shown2) {
+state.landOnUnread || typeof document > "u" || document.visibilityState !== "visible" || readMarks.advance(readThrough(shown2)) && host.render();
+}
 function replyToPersonQuestion(team, question) {
 state.needsYouOpen = !1, state.arrivalToastKey = null, state.dismissQuestionError = null, openAgentActivity({ role: question, subject: questionActivitySubject(question) }), openPersonReply(team, question);
 }
@@ -121406,13 +121532,13 @@ function dismissChannelReplyChoice() {
 channel.clearChoice(), host.render();
 }
 function collapse() {
-state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
+state.open = !1, state.landOnUnread = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
 let previousFocus = document.activeElement;
 collapse(), window.requestAnimationFrame(() => {
 if (state.open || !stillOwnsFocus(previousFocus)) return;
-((opener?.isConnected ? opener : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
+((opener?.isConnected ? opener : opener?.id === "highbay-activity-toggle" || opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }
 function toggle() {
@@ -121424,26 +121550,27 @@ reveal(tab);
 function askArchitect(suggestedWords) {
 channel.prepareMessage({ to: "guide" }, suggestedWords) && !state.sendingMessage && state.focusComposerSeq++, openChannel();
 }
-async function refreshConversationIfNeeded(team, waiting, signal, current) {
-activityDrafts.restorePersonReplies(team);
-let observed = team.conversation_version, needsMessage = waiting.some(({ request }) => {
+async function refreshConversationIfNeeded(team, waiting, signal, observed, current) {
+activityDrafts.restorePersonReplies(team), activity = observed, observed !== void 0 && readMarks.advance(firstMarks(readMarks.marks, observed));
+let version2 = team.conversation_version, needsMessage = waiting.some(({ request }) => {
 if (request.type !== "person_question" || request.value.message === void 0)
 return !1;
 let ref = request.value.message;
 return !team.recent_messages.some((item) => teamMessageRefMatches(item, ref)) && !state.conversation?.messages.some((item) => teamMessageRefMatches(item, ref));
 }), readingProposalQuestions = current?.kind === "change" && !current.discover && hasProposalQuestions(host.draftScope, team, current.id);
-if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions || state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status && observed !== void 0 && observed === state.readConversationVersion)
-return !0;
-let chat = await host.request("get_team_conversation", {}, signal);
+if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions) return !0;
+if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status && version2 !== void 0 && version2 === state.readConversationVersion)
+return landOnFirstUnread(!0), !0;
+let chat = await host.request("get_team_conversation", { conversation_activity: !0 }, signal);
 if (signal.aborted || !chat.ok && chat.kind === "session") return !1;
 if (chat.ok) {
-state.conversation = chat.result, state.readConversationVersion = observed;
+state.conversation = chat.result, state.readConversationVersion = version2, landOnFirstUnread(!0);
 let loadedIDs = new Set(chat.result.messages.map((item) => item.id));
 state.acceptedMessages = state.acceptedMessages.filter(
 (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id)
 ), state.channelReadError = state.conversation.chorus_status === "unavailable" ? "Project channel is offline. Run highbay up in your terminal. Your unsent message is kept." : null;
 } else
-state.channelReadError = chat.message;
+state.channelReadError = chat.message, landOnFirstUnread(!0);
 return !0;
 }
 function setChannelWords(words, recipient) {
@@ -121476,7 +121603,7 @@ text,
 attachments,
 reply_to: draft.replyTo
 }), posted = postedFromSend(result);
-posted !== void 0 && (wasPosted = !0, rememberAcceptedMessage(posted), resetChannelReadingToLatest(posted.id)), result.ok || (state.channelError = result.message);
+posted !== void 0 && (wasPosted = !0, rememberAcceptedMessage(posted), resetChannelReadingToLatest()), result.ok || (state.channelError = result.message);
 } catch {
 state.channelError = "A selected file could not be read. Remove it and attach it again.";
 } finally {
@@ -121566,6 +121693,9 @@ toggleQuickMessage,
 offerActivity,
 focusAgentInChannel,
 focusChannelMessage,
+openNewMessages,
+markRead,
+unreadIn,
 replyToPersonQuestion,
 openActivity,
 openAgentActivity,
@@ -126427,6 +126557,8 @@ deliveryTracker,
 offline = !1,
 readingPosition,
 onRememberReading,
+unreadCount: unreadCount2,
+onRead,
 busy,
 disabled,
 message,
@@ -126447,9 +126579,9 @@ onWords,
 onFiles,
 onSend
 }) {
-let active = (0, import_react49.useContext)(DockTabActive), mentionListID = (0, import_react49.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react49.useState)(readingPosition.firstVisibleID), [seenID, setSeenID] = (0, import_react49.useState)(readingPosition.seenID), [following, setFollowing] = (0, import_react49.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react49.useState)(
+let active = (0, import_react49.useContext)(DockTabActive), mentionListID = (0, import_react49.useId)(), roles = team?.roles ?? [], allMessages = conversation?.messages.filter((item) => showsChannelMessage(item, personQuestionMessageKeys)) ?? [], showAudience = conversation !== null && allMessages.length === 0 && readError === null, [firstVisibleID, setFirstVisibleID] = (0, import_react49.useState)(readingPosition.firstVisibleID), [following, setFollowing] = (0, import_react49.useState)(readingPosition.following), [hasOffscreenLatest, setHasOffscreenLatest] = (0, import_react49.useState)(
 readingPosition.hasOffscreenLatest ?? !readingPosition.following
-), [fileError, setFileError] = (0, import_react49.useState)(null), [caret, setCaret] = (0, import_react49.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react49.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react49.useState)(), [highlightedID, setHighlightedID] = (0, import_react49.useState)(null), picker = (0, import_react49.useRef)(null), composer = (0, import_react49.useRef)(null), moveDraftButton = (0, import_react49.useRef)(null), mentionList = (0, import_react49.useRef)(null), focusedSeq = (0, import_react49.useRef)(0), focusedMsgSeq = (0, import_react49.useRef)(0), sendSeq = (0, import_react49.useRef)(0), followSeqRef = (0, import_react49.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react49.useRef)(null), remembered = (0, import_react49.useRef)(readingPosition), earlierHeight = (0, import_react49.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, seenIndex = seenID === void 0 ? -1 : allMessages.findIndex((item) => item.id === seenID), unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1, parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
+), [fileError, setFileError] = (0, import_react49.useState)(null), [caret, setCaret] = (0, import_react49.useState)(words.length), [activeMentionKey, setActiveMentionKey] = (0, import_react49.useState)(null), [dismissedMentionAt, setDismissedMentionAt] = (0, import_react49.useState)(), [highlightedID, setHighlightedID] = (0, import_react49.useState)(null), picker = (0, import_react49.useRef)(null), composer = (0, import_react49.useRef)(null), moveDraftButton = (0, import_react49.useRef)(null), mentionList = (0, import_react49.useRef)(null), focusedSeq = (0, import_react49.useRef)(0), focusedMsgSeq = (0, import_react49.useRef)(0), sendSeq = (0, import_react49.useRef)(0), followSeqRef = (0, import_react49.useRef)(readingPosition.followSeq ?? 0), scroller = (0, import_react49.useRef)(null), remembered = (0, import_react49.useRef)(readingPosition), earlierHeight = (0, import_react49.useRef)(null), start = firstVisibleID === null ? Math.max(0, allMessages.length - 20) : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID)), latest = allMessages.at(-1)?.id, shown2 = allMessages.slice(start), shownRef = (0, import_react49.useRef)(shown2), parentMessage = channelReplyParent(allMessages, conversation?.channel, replyTo), nextMessage = replyChoice === null ? void 0 : allMessages.find((message2) => teamMessageRefMatches(message2, replyChoice.reply.source)), messagesByID = new Map(allMessages.map((item) => [item.id, item])), roleBySender = new Map(roles.map((role) => [role.handle, role])), builders = roles.filter((role) => role.role === "builder"), addressableBuilders = builders.filter((builder) => builders.length === 1 || builder.service_key !== void 0), tester = roles.find((role) => role.role === "test_writer"), canSend = !busy && !disabled && (words.trim() !== "" || files.length > 0), isApple = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform);
 (0, import_react49.useEffect)(() => {
 active && focusSeq > focusedSeq.current && (composer.current?.focus({ preventScroll: !0 }), focusedSeq.current = focusSeq);
 }, [focusSeq, active]), (0, import_react49.useEffect)(() => {
@@ -126492,17 +126624,16 @@ return () => window.clearTimeout(timer);
 }, [highlightedID]), (0, import_react49.useLayoutEffect)(() => () => onRememberReading(remembered.current), [onRememberReading]), (0, import_react49.useLayoutEffect)(() => {
 let nextFollowSeq = readingPosition.followSeq ?? 0;
 if (nextFollowSeq <= followSeqRef.current) return;
-followSeqRef.current = nextFollowSeq, sendSeq.current++, setHighlightedID(null), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null), setSeenID(readingPosition.seenID ?? latest);
+followSeqRef.current = nextFollowSeq, sendSeq.current++, setHighlightedID(null), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null);
 let pane = scroller.current;
 active && pane !== null && (pane.scrollTop = pane.scrollHeight), remembered.current = {
 firstVisibleID: null,
-seenID: readingPosition.seenID ?? latest,
 scrollTop: pane?.scrollTop ?? readingPosition.scrollTop,
 following: !0,
 hasOffscreenLatest: !1,
 followSeq: nextFollowSeq
 };
-}, [active, latest, readingPosition]), (0, import_react49.useLayoutEffect)(() => {
+}, [active, readingPosition]), (0, import_react49.useLayoutEffect)(() => {
 let pane = scroller.current;
 active && pane !== null && !remembered.current.following && (pane.scrollTop = remembered.current.scrollTop);
 }, [active]);
@@ -126511,15 +126642,20 @@ let deliveryPhase = deliveryTracker?.phase, messageCount = allMessages.length;
 let pane = scroller.current;
 if (!active || pane === null) return;
 let nextOffscreen = hasOffscreenLatest;
-earlierHeight.current !== null ? (pane.scrollTop += pane.scrollHeight - earlierHeight.current, earlierHeight.current = null, hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), setHasOffscreenLatest(nextOffscreen))) : following && remembered.current.following ? (pane.scrollTop = pane.scrollHeight, setSeenID(latest), hasOffscreenLatest && (nextOffscreen = !1, setHasOffscreenLatest(!1))) : hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), nextOffscreen !== hasOffscreenLatest && setHasOffscreenLatest(nextOffscreen)), remembered.current = {
+earlierHeight.current !== null ? (pane.scrollTop += pane.scrollHeight - earlierHeight.current, earlierHeight.current = null, hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), setHasOffscreenLatest(nextOffscreen))) : following && remembered.current.following ? (pane.scrollTop = pane.scrollHeight, onRead(shown2), hasOffscreenLatest && (nextOffscreen = !1, setHasOffscreenLatest(!1))) : hasLayoutMetrics(pane) && (nextOffscreen = isPaneScrolledUp(pane), nextOffscreen !== hasOffscreenLatest && setHasOffscreenLatest(nextOffscreen)), shownRef.current = shown2, remembered.current = {
 firstVisibleID,
-seenID: following ? latest : seenID,
 scrollTop: pane.scrollTop,
 following,
 hasOffscreenLatest: following ? !1 : nextOffscreen,
 followSeq: followSeqRef.current
 };
-}, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]), (0, import_react49.useEffect)(() => {
+}, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, start]), (0, import_react49.useEffect)(() => {
+if (!active) return;
+let onVisible = () => {
+document.visibilityState === "visible" && remembered.current.following && onRead(shownRef.current);
+};
+return document.addEventListener("visibilitychange", onVisible), () => document.removeEventListener("visibilitychange", onVisible);
+}, [active, onRead]), (0, import_react49.useEffect)(() => {
 let pane = scroller.current;
 if (!active || pane === null || typeof ResizeObserver > "u") return;
 let observer = new ResizeObserver(() => {
@@ -126599,9 +126735,8 @@ composer.current?.focus({ preventScroll: !0 }), composer.current?.setSelectionRa
 }
 function jumpToLatest(focusLatest) {
 let pane = scroller.current;
-pane !== null && (pane.scrollTop = pane.scrollHeight), setFollowing(!0), setHasOffscreenLatest(!1), setSeenID(latest), setFirstVisibleID(null), remembered.current = {
+pane !== null && (pane.scrollTop = pane.scrollHeight), setFollowing(!0), setHasOffscreenLatest(!1), setFirstVisibleID(null), remembered.current = {
 firstVisibleID: null,
-seenID: latest,
 scrollTop: pane?.scrollTop ?? 0,
 following: !0,
 hasOffscreenLatest: !1,
@@ -126634,7 +126769,7 @@ setFollowing(!offscreen), setHasOffscreenLatest(offscreen), remembered.current.f
 }
 });
 }
-let showJumpToLatest = active && !following && (hasOffscreenLatest || unseen > 0), jumpButton = (0, import_react49.useRef)(null), jumpPresence = usePresence2(showJumpToLatest, jumpButton);
+let showJumpToLatest = active && !following && (hasOffscreenLatest || unreadCount2 > 0), jumpButton = (0, import_react49.useRef)(null), jumpPresence = usePresence2(showJumpToLatest, jumpButton);
 return /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "workspace-channel", children: [
 readError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "channel-offline", role: "status", children: [
 readError,
@@ -126652,12 +126787,12 @@ tabIndex: 0,
 onScroll: (event) => {
 if (!active) return;
 let pane = event.currentTarget, offscreen = isPaneScrolledUp(pane), atLatest = !offscreen;
-remembered.current.scrollTop = pane.scrollTop, remembered.current.following = atLatest, remembered.current.hasOffscreenLatest = offscreen, setFollowing(atLatest), setHasOffscreenLatest(offscreen), atLatest ? setSeenID(latest) : firstVisibleID === null && setFirstVisibleID(allMessages[start]?.id ?? null);
+remembered.current.scrollTop = pane.scrollTop, remembered.current.following = atLatest, remembered.current.hasOffscreenLatest = offscreen, setFollowing(atLatest), setHasOffscreenLatest(offscreen), atLatest ? onRead(shown2) : firstVisibleID === null && setFirstVisibleID(allMessages[start]?.id ?? null);
 },
 children: [
 showAudience ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "channel-audience", children: "You and the agents can read these messages." }) : null,
 start > 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "channel-earlier", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "ghost", onClick: showEarlier, children: "Load earlier messages" }) }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("ol", { className: "workspace-messages", children: allMessages.slice(start).map((entry) => {
+/* @__PURE__ */ (0, import_jsx_runtime73.jsx)("ol", { className: "workspace-messages", children: shown2.map((entry) => {
 let agent = entry.sender_role === "peer" ? void 0 : roleBySender.get(entry.sender), mention = agent === void 0 ? void 0 : allCandidates.find((candidate) => candidate.role === agent.role && (candidate.key === agent.handle || candidate.key === agent.role)), sender = formatMessageSender(entry), parent = messagesByID.get(entry.target + ":" + entry.reply_to), content = channelMessageContent(entry.text), prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey), canChannelReply = entry.target === conversation?.channel, directRecipient = canChannelReply ? void 0 : replyRecipientForMessage(entry, roles), entryRef = teamMessageToRef(entry), entryRefKey = teamMessageRefKey(entryRef), entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID, needsYouDismiss = onDismissQuestion !== void 0 && entryQuestionID !== void 0 && waitingMessageKeys?.has(entryRefKey) === !0, dismissingEntry = entryQuestionID !== void 0 && dismissingQuestionIDs?.has(entryQuestionID) === !0, parentPreview = parent === void 0 ? "" : rewriteTeamMentions(
 channelMessageContent(parent.text).prose,
 parent.mentions,
@@ -126746,7 +126881,7 @@ entry.id
 ),
 jumpPresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { ref: jumpButton, className: "channel-jump ui-scroll-jump", "data-state": jumpPresence.state, inert: !showJumpToLatest, children: /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(Button, { variant: "secondary", onClick: () => jumpToLatest(!0), children: [
 "Jump to latest",
-unseen === 0 ? "" : " \xB7 ".concat(unseen, " new")
+unreadCount2 === 0 ? "" : " \xB7 ".concat(unreadCount2, " new")
 ] }) }) : null
 ] }),
 deliveryTracker === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
@@ -127767,11 +127902,19 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length;
+let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length, newMessages = agents.state.newMessages, announcement = [row?.announcement, newMessages ? "New messages in Project channel." : void 0].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: row?.announcement }),
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
-expanded || keyboard || row === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(ActivitySummary, { row, details: !summaryOnly, onOpen: agents.openActivity }),
+expanded || keyboard || row === void 0 && !newMessages ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
+ActivitySummary,
+{
+row,
+details: !summaryOnly,
+onOpen: agents.openActivity,
+onNewMessages: newMessages ? agents.openNewMessages : void 0
+}
+),
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
 Dock,
 {
@@ -128734,6 +128877,8 @@ deliveryTracker,
 offline: disconnected,
 readingPosition: agentsState.channelReading,
 onRememberReading: agents.rememberChannelReading,
+unreadCount: agents.unreadIn(agentsState.conversation?.messages ?? []),
+onRead: agents.markRead,
 busy: agentsState.sendingMessage,
 disabled: disabled || agentsState.channelReadError !== null,
 message: agentsState.channelError ?? agentsState.dismissQuestionError,
@@ -137167,12 +137312,14 @@ function editingProposal(current) {
 return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
 }
 async function refreshOnce(current, controller, preserveStage) {
-let overview = await request("get_workspace", { baseline_details: !0 }, controller.signal);
+let overview = await request("get_workspace", { baseline_details: !0, conversation_activity: !0 }, controller.signal);
 if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
-if (sessionCtrl.observeWorkspace(latest.version), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render())), !await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, current)) return !1;
+sessionCtrl.observeWorkspace(latest.version), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
+let activity = latest.conversation_activity;
+if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
 if (showsBuild && openBuild !== void 0) {
 let loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);

@@ -12,6 +12,8 @@ import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createChannelDraft } from "./features/agents/channel-draft";
+import { createReadMarks } from "./features/agents/read-marks";
+import { firstMarks, firstUnread, hasUnread, readThrough, unreadCount } from "./domain/unread";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions } from "./features/agents/model-actions";
 import {
@@ -19,7 +21,8 @@ import {
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
+  ConversationActivity, ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations,
+  PersonQuestionRequest, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceActivity, WorkspaceAttention,
 } from "./types";
@@ -33,7 +36,6 @@ import { saveStoredValue } from "./browser-storage";
 // ChannelReadingPosition restores the displayed window when the dock unmounts.
 export interface ChannelReadingPosition {
   firstVisibleID: string | null;
-  seenID?: string;
   scrollTop: number;
   following: boolean;
   hasOffscreenLatest?: boolean;
@@ -58,6 +60,10 @@ export interface AgentsControllerHost {
 
 export function createAgentsController(host: AgentsControllerHost) {
   const channel = createChannelDraft(host.draftScope);
+  const readMarks = createReadMarks(host.draftScope);
+  // activity is the latest refresh's word on both conversations, or
+  // undefined while Chorus has supplied none: then nothing is claimed unread.
+  let activity: ConversationActivity | undefined;
   const channelReading: ChannelReadingPosition = {
     firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false,
   };
@@ -117,6 +123,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
     focusMessageSeq: 0,
+    // landOnUnread holds Project channel's reading while "New messages" waits
+    // for the transcript that holds the first unread post.
+    landOnUnread: false,
+    // newMessages shows "New messages": someone else posted in Project
+    // channel after the person last read it.
+    get newMessages(): boolean {
+      return activity !== undefined && hasUnread(readMarks.marks, activity);
+    },
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
     channelError: null as string | null,
@@ -195,6 +209,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function resetSession() {
+    activity = undefined;
+    state.landOnUnread = false;
     state.conversation = null;
     state.acceptedMessages = [];
     state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false };
@@ -261,10 +277,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     });
   }
 
-  function resetChannelReadingToLatest(seenID: string) {
+  function resetChannelReadingToLatest() {
     state.channelReading = {
       firstVisibleID: null,
-      seenID,
       scrollTop: state.channelReading.scrollTop,
       following: true,
       hasOffscreenLatest: false,
@@ -419,6 +434,42 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel", opener);
   }
 
+  // openNewMessages opens Project channel on the first post the person hasn't
+  // read. A loaded transcript that already holds it lands there now;
+  // otherwise the transcript that opening the channel loads does, and until
+  // then Project channel marks nothing read.
+  function openNewMessages(trigger: HTMLElement) {
+    state.landOnUnread = true;
+    landOnFirstUnread(false);
+    reveal("channel", trigger);
+  }
+
+  // landOnFirstUnread focuses the first unread post in the loaded transcript,
+  // through the same request an explicit message link uses. A current
+  // transcript settles the landing: without an unread post in it, as when
+  // another tab read them, Project channel opens where the reader left it.
+  function landOnFirstUnread(current: boolean) {
+    if (!state.landOnUnread) return;
+    const first = state.conversation === null ? undefined : firstUnread(readMarks.marks, state.conversation.messages);
+    if (first === undefined && !current) return;
+    state.landOnUnread = false;
+    if (first === undefined) return;
+    state.focusMessageID = first.id;
+    state.focusMessageSeq++;
+  }
+
+  // unreadIn counts the posts in messages the person hasn't read.
+  function unreadIn(messages: readonly TeamMessage[]): number {
+    return unreadCount(readMarks.marks, messages);
+  }
+
+  // markRead records that the person has read every post Project channel
+  // displayed. Only a visible page reads.
+  function markRead(shown: readonly TeamMessage[]) {
+    if (state.landOnUnread || typeof document === "undefined" || document.visibilityState !== "visible") return;
+    if (readMarks.advance(readThrough(shown))) host.render();
+  }
+
   function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
@@ -562,6 +613,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   // Collapse can also follow a phone navigation while the destination owns focus.
   function collapse() {
     state.open = false;
+    state.landOnUnread = false;
     state.opener = null;
     state.focusTerminalHandle = null;
     terminalOpener = undefined;
@@ -574,8 +626,11 @@ export function createAgentsController(host: AgentsControllerHost) {
     collapse();
     window.requestAnimationFrame(() => {
       if (state.open || !stillOwnsFocus(previousFocus)) return;
+      // The closed row's controls unmount while the panel is open; closing
+      // focuses the same control again when the row shows it.
       const renderedOpener = opener?.isConnected ? opener
-        : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null;
+        : opener?.id === "highbay-activity-toggle" || opener?.id === "highbay-news-toggle"
+          ? document.getElementById(opener.id) : null;
       (renderedOpener ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
     });
   }
@@ -605,11 +660,15 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function refreshConversationIfNeeded(
-    team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal, current?: WorkspaceAddress,
+    team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal,
+    observed: ConversationActivity | undefined, current?: WorkspaceAddress,
   ): Promise<boolean> {
     // Restore replies from the authenticated workspace even when the panel is closed.
     activityDrafts.restorePersonReplies(team);
-    const observed = team.conversation_version;
+    // A refresh without Chorus's view claims nothing and records nothing.
+    activity = observed;
+    if (observed !== undefined) readMarks.advance(firstMarks(readMarks.marks, observed));
+    const version = team.conversation_version;
     const needsMessage = waiting.some(({ request }) => {
       if (request.type !== "person_question" || request.value.message === undefined) {
         return false;
@@ -621,14 +680,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     const readingProposalQuestions = current?.kind === "change" && !current.discover && hasProposalQuestions(host.draftScope, team, current.id);
     if ((!state.open || state.tab === "activity" && state.terminal !== null) && !needsMessage && !readingProposalQuestions) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
-      observed !== undefined && observed === state.readConversationVersion) {
+      version !== undefined && version === state.readConversationVersion) {
+      landOnFirstUnread(true);
       return true;
     }
-    const chat = await host.request("get_team_conversation", {}, signal);
+    const chat = await host.request("get_team_conversation", { conversation_activity: true }, signal);
     if (signal.aborted || (!chat.ok && chat.kind === "session")) return false;
     if (chat.ok) {
       state.conversation = chat.result;
-      state.readConversationVersion = observed;
+      state.readConversationVersion = version;
+      landOnFirstUnread(true);
       const loadedIDs = new Set(chat.result.messages.map((item) => item.id));
       state.acceptedMessages = state.acceptedMessages.filter(
         (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id),
@@ -638,6 +699,7 @@ export function createAgentsController(host: AgentsControllerHost) {
         : null;
     } else {
       state.channelReadError = chat.message;
+      landOnFirstUnread(true);
     }
     return true;
   }
@@ -694,7 +756,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       if (posted !== undefined) {
         wasPosted = true;
         rememberAcceptedMessage(posted);
-        resetChannelReadingToLatest(posted.id);
+        resetChannelReadingToLatest();
       }
       if (!result.ok) state.channelError = result.message;
     } catch {
@@ -849,6 +911,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     offerActivity,
     focusAgentInChannel,
     focusChannelMessage,
+    openNewMessages,
+    markRead,
+    unreadIn,
     replyToPersonQuestion,
     openActivity,
     openAgentActivity,

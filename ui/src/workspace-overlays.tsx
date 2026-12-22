@@ -624,6 +624,8 @@ export function WorkspaceOverlays({
             offline={disconnected}
             readingPosition={agentsState.channelReading}
             onRememberReading={agents.rememberChannelReading}
+            unreadCount={agents.unreadIn(agentsState.conversation?.messages ?? [])}
+            onRead={agents.markRead}
             busy={agentsState.sendingMessage}
             disabled={disabled || agentsState.channelReadError !== null}
             message={agentsState.channelError ?? agentsState.dismissQuestionError}

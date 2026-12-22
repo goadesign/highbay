@@ -891,7 +891,9 @@ page.close();
 }
 
 // TestViewsPageKeepsPlaceInProjectChannel keeps the transcript at the reader's
-// position and requests a new transcript when the conversation changes.
+// position and requests a new transcript when the conversation changes. The
+// reader saw the first 240 posts at the bottom, so the one that arrives while
+// they read earlier posts is the one new post.
 func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}
@@ -899,6 +901,7 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 		message := fixtureTeamMessage(fmt.Sprintf("Architect update %d", seq))
 		message.ID, message.Seq = fmt.Sprintf("%s:%d", fixtureTeamChannel, seq), seq
 		message.Sender, message.SenderRole = "architect", "guide"
+		message.IncomingGeneration = new(fixtureChannelGeneration)
 		team.conversation.Messages = append(team.conversation.Messages, message)
 	}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
@@ -924,6 +927,7 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 			"- `policy.txt` (text/plain, 12 B) — saved at `/fixture/files/policy.txt`")
 		message.ID, message.Seq = fixtureTeamChannel+":241", 241
 		message.Sender, message.SenderRole = "skeptic", "skeptic"
+		message.IncomingGeneration = new(fixtureChannelGeneration)
 		team.conversation.Messages = append(team.conversation.Messages, message)
 	})
 	runPageScript(t, ps, nil, `

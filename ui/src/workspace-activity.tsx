@@ -419,11 +419,17 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail &&
     !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length;
 
+  // "New messages" joins the row, or stands alone when nobody is working.
+  const newMessages = agents.state.newMessages;
+  const announcement = [row?.announcement, newMessages ? "New messages in Project channel." : undefined]
+    .filter(Boolean).join(" ");
+
   return <>
-    <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
+    <span className="highbay-visually-hidden" role="status">{announcement}</span>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
-    {expanded || keyboard || row === undefined ? null : (
-      <ActivitySummary row={row} details={!summaryOnly} onOpen={agents.openActivity} />
+    {expanded || keyboard || (row === undefined && !newMessages) ? null : (
+      <ActivitySummary row={row} details={!summaryOnly} onOpen={agents.openActivity}
+        onNewMessages={newMessages ? agents.openNewMessages : undefined} />
     )}
     <Dock<AgentsTab>
       open={expanded}

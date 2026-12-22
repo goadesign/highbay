@@ -5036,6 +5036,135 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
     "a request missing from the short recent list loads its full transcript context after reloading");
 });
 
+// The person's read marks decide "New messages" on the closed Agents row and
+// the "Jump to latest · N new" count: a first visit shows no old backlog, a
+// conversation seen empty or replaced counts its first post, own sends and
+// posts without a generation never count, only a visible page reads, and
+// marks only move forward across tabs, reloads and blocked storage.
+test("Project channel read marks count only unread incoming posts and land New messages on the first one", async (t) => {
+  const generation = "g1";
+  const post = (seq, sender, incoming = true) => ({
+    id: "#team:" + seq, seq, target: "#team", sender, sender_role: sender === "you" ? "you" : "guide",
+    text: "Post " + seq, mentions: [], sent_at_ms: 1000 + seq,
+    ...(incoming ? { incoming_generation: generation } : {}),
+  });
+  const activity = (channel, inbox = { target: "@you", latest_incoming_seq: 0 }) => ({
+    channel: { target: "#team", ...channel }, inbox,
+  });
+
+  await t.test("the unread rules", () => {
+    const unread = bundleChannelModule("src/domain/unread.ts");
+    const first = unread.firstMarks(new Map(), activity({ generation, latest_incoming_seq: 7 }));
+    assert.equal(JSON.stringify([...first]), JSON.stringify([["#team\ng1", 7], ["@you", 0]]),
+      "a first visit marks the channel's newest post and records the inbox as seen empty");
+    assert.equal(unread.hasUnread(first, activity({ generation, latest_incoming_seq: 7 })), false,
+      "a first visit shows no old backlog");
+    assert.equal(unread.firstMarks(first, activity({ generation, latest_incoming_seq: 9 })).size, 0,
+      "a conversation seen before keeps its mark");
+    assert.equal(unread.hasUnread(first, activity({ generation, latest_incoming_seq: 7 },
+      { target: "@you", generation: "i1", latest_incoming_seq: 1 })), true,
+    "the first post in an inbox seen empty is new");
+    assert.equal(unread.hasUnread(first, activity({ generation: "g2", latest_incoming_seq: 1 })), true,
+      "a replaced channel counts its first post");
+    assert.equal(unread.hasUnread(first, activity({ latest_incoming_seq: 0 })), false,
+      "a position without a generation claims nothing");
+    assert.equal(unread.hasUnread(new Map(), activity({ generation, latest_incoming_seq: 7 })), false,
+      "a conversation this profile never saw has no mark to be after");
+
+    const messages = [post(7, "architect"), post(8, "you", false), post(9, "builder"), post(10, "architect")];
+    assert.equal(unread.firstUnread(first, messages)?.id, "#team:9", "an own send is never the first unread post");
+    assert.equal(unread.unreadCount(first, messages), 2, "own sends are not counted");
+    assert.equal(JSON.stringify([...unread.readThrough(messages.slice(0, 3))]), JSON.stringify([["#team\ng1", 9]]),
+      "reading moves the mark to the last incoming post shown");
+    assert.equal(unread.readThrough([post(8, "you", false)]).size, 0,
+      "posts without a generation move no mark");
+    const read = new Map([...first, ...unread.readThrough(messages)]);
+    assert.equal(unread.hasUnread(read, activity({ generation: "g2", latest_incoming_seq: 1 })), true,
+      "a transcript from the old generation cannot mark the replaced channel read");
+  });
+
+  await t.test("marks are saved forward only for this project", () => {
+    const stored = new Map();
+    const { createReadMarks } = bundleChannelModule("src/features/agents/read-marks.ts", stored);
+    const tab = createReadMarks("project-a");
+    const other = createReadMarks("project-a");
+    assert.equal(tab.advance(new Map([["#team\ng1", 9], ["@you", 0]])), true);
+    assert.equal(other.advance(new Map([["#team\ng1", 5]])), false, "another tab cannot move a mark back");
+    assert.equal(other.marks.get("#team\ng1"), 9, "another tab reads the saved mark");
+    assert.equal(createReadMarks("project-b").marks.size, 0, "a new project at the same address starts unread-free");
+    stored.set("highbay.project-c.read-marks", JSON.stringify({ "#team\ng1": -1, "@you": "3", "#other": 2 }));
+    assert.equal(JSON.stringify([...createReadMarks("project-c").marks]), JSON.stringify([["#other", 2]]),
+      "a saved mark that is not a whole number of posts is dropped");
+
+    const blocked = bundleChannelModule("src/features/agents/read-marks.ts", new Map(), {
+      window: { localStorage: {
+        getItem: () => { throw new Error("blocked"); },
+        setItem: () => { throw new Error("blocked"); },
+      } },
+    }).createReadMarks("project-a");
+    assert.equal(blocked.advance(new Map([["#team\ng1", 4]])), true);
+    assert.equal(blocked.marks.get("#team\ng1"), 4, "blocked storage keeps the marks while the tab stays open");
+  });
+
+  await t.test("only a visible page reads, and New messages lands on the first unread post", async () => {
+    const stored = new Map();
+    const page = { activeElement: null, visibilityState: "hidden" };
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", stored, {
+      document: page,
+    });
+    const messages = [post(1, "architect"), post(2, "architect"), post(3, "you", false), post(4, "builder"), post(5, "architect")];
+    const team = (version) => ({
+      team: "team", channel: "#team", chorus_status: "connected", roles: [], recent_messages: [], conversation_version: version,
+    });
+    const before = activity({ generation, latest_incoming_seq: 2 });
+    const after = activity({ generation, latest_incoming_seq: 5 });
+    const signal = new AbortController().signal;
+    let ctrl;
+    let refreshing;
+    const reads = [];
+    const host = {
+      draftScope: "project-a",
+      request: async (method, payload) => {
+        reads.push({ method, payload });
+        return { ok: true, result: { team: "team", channel: "#team", chorus_status: "connected", messages } };
+      },
+      refresh: () => (refreshing = ctrl.refreshConversationIfNeeded(team("v2"), [], signal, after)),
+      render: () => {},
+      canAct: () => true,
+      isSessionActive: () => true,
+    };
+    ctrl = createAgentsController(host);
+    await ctrl.refreshConversationIfNeeded(team("v1"), [], signal, undefined);
+    assert.equal(stored.size, 0, "a refresh without Chorus's view records nothing");
+    await ctrl.refreshConversationIfNeeded(team("v1"), [], signal, before);
+    assert.equal(ctrl.state.newMessages, false, "the first view records the backlog as seen");
+    await ctrl.refreshConversationIfNeeded(team("v2"), [], signal, after);
+    assert.equal(ctrl.state.newMessages, true, "posts 4 and 5 are new");
+    assert.equal(reads.length, 0, "the closed panel loads no transcript");
+
+    ctrl.markRead(messages);
+    assert.equal(ctrl.state.newMessages, true, "a hidden page reads nothing");
+    page.visibilityState = "visible";
+    ctrl.openNewMessages({});
+    assert.equal(ctrl.state.open && ctrl.state.tab, "channel");
+    ctrl.markRead(messages);
+    assert.equal(ctrl.state.newMessages, true, "nothing is read while New messages waits for its transcript");
+    await refreshing;
+    assert.equal(JSON.stringify(reads.map(({ method, payload }) => [method, payload.conversation_activity])),
+      JSON.stringify([["get_team_conversation", true]]), "opening the channel loads one transcript with its generations");
+    assert.equal(ctrl.state.focusMessageID, "#team:4", "New messages lands on the first unread post, after the own send");
+    assert.equal(ctrl.unreadIn(messages), 2);
+
+    ctrl.markRead(messages.slice(0, 4));
+    assert.equal(ctrl.unreadIn(messages), 1, "only the posts shown are read");
+    ctrl.markRead(messages);
+    assert.equal(ctrl.state.newMessages, false);
+    const reloaded = createAgentsController({ ...host, refresh: async () => true });
+    await reloaded.refreshConversationIfNeeded(team("v2"), [], signal, after);
+    assert.equal(reloaded.state.newMessages, false, "the read position survives a reload");
+  });
+});
+
 test("server-attributed message senders avoid Teammate, preserve reassigned Builder history, and guard unreplyable inbox DMs", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -5127,8 +5256,10 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
     files: [],
     recipient: { to: "team" },
     focusSeq: 0,
-    readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true },
+    readingPosition: { firstVisibleID: null, scrollTop: 0, following: true },
     onRememberReading: () => {},
+    unreadCount: 0,
+    onRead: () => {},
     busy: false,
     disabled: false,
     message: null,
@@ -6620,6 +6751,31 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, />Start</);
   assert.match(stopped, /class="activity-panel-line"><strong>Architect<\/strong> <span class="activity-panel-separator">·<\/span> Stopped/);
   assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
+
+  // "New messages" ends the row, or is the row's only control when nobody is
+  // working, and the row never says that nobody is working.
+  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {} };
+  const idleProject = {
+    stageAgents: [], working: new Set(), observed: [],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [], recent_messages: [], channel: "#team" } },
+    address: { kind: "build" }, changes: [], serviceTitles: new Map(), disabled: false, disconnected: false,
+  };
+  const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...idleProject, agents: { state: idleActivity } }));
+  assert.doesNotMatch(quiet, /workspace-activity-panel|New messages/, "an idle project with nothing unread shows no row");
+  const unreadIdle = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...idleProject, agents: unreadAgents }));
+  assert.match(unreadIdle, /data-tone="idle"[\s\S]*data-news-only="true"><button[^>]*data-news="true">New messages<\/button><\/div><\/section>$/,
+    "an idle project with unread posts shows only New messages");
+  assert.doesNotMatch(unreadIdle, /Nobody is working|<strong>/, "the idle cue names no agent and no idle state");
+  assert.match(unreadIdle, /role="status">New messages in Project channel\.</, "the cue is announced");
+  const stoppedUnread = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], working: new Set(),
+    observed: [{ subject: { type: "change", value: "chg-updating" }, work: [agentActivityFixture(stoppedArchitect.handle, "stopped")] }],
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" } },
+    address: { kind: "change", id: "chg-updating" }, changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
+    delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
+    serviceTitles: new Map(), agents: unreadAgents, disabled: false, disconnected: false,
+  }));
+  assertAppearsBefore(stoppedUnread, ">Start<", ">New messages<", "New messages follows the row's own action");
 
   const firstRequest = "chg-first";
   const followingRequest = "chg-next";
@@ -13913,8 +14069,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
       files: [],
       recipient: { to: "team" },
       focusSeq: 0,
-      readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true, hasOffscreenLatest: false },
+      readingPosition: { firstVisibleID: null, scrollTop: 0, following: true, hasOffscreenLatest: false },
       onRememberReading: () => {},
+      unreadCount: 0,
+      onRead: () => {},
       busy: false,
       disabled: false,
       message: null,
@@ -14008,12 +14166,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
     React.act(() => {
       renderChannel(makeProps({
-        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+        readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }), false);
     });
     React.act(() => {
       renderChannel(makeProps({
-        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+        readingPosition: { firstVisibleID: null, scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       }));
     });
     assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
@@ -16412,8 +16570,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     files: [],
     recipient: { to: "team" },
     focusSeq: 0,
-    readingPosition: { firstVisibleID: null, seenID: null, scrollTop: 0, following: true, hasOffscreenLatest: false, followSeq: 0 },
+    readingPosition: { firstVisibleID: null, scrollTop: 0, following: true, hasOffscreenLatest: false, followSeq: 0 },
     onRememberReading: () => {},
+    unreadCount: 0,
+    onRead: () => {},
     busy: false,
     disabled: false,
     message: null,
@@ -17466,8 +17626,10 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         focusMessageSeq: 1,
         waitingMessageKeys: new Set(["#shop:1:1700000001000"]),
         onDismissQuestion: (questionID) => dismissedIDs.push(questionID),
-        readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true },
+        readingPosition: { firstVisibleID: null, scrollTop: 0, following: true },
         onRememberReading: () => {},
+        unreadCount: 0,
+        onRead: () => {},
         busy: false,
         disabled: false,
         message: null,

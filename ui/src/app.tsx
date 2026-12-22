@@ -258,7 +258,7 @@ function openWorkspace(
   }
 
   async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
-    const overview = await request("get_workspace", { baseline_details: true }, controller.signal);
+    const overview = await request("get_workspace", { baseline_details: true, conversation_activity: true }, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
       if (overview.kind !== "session") {
@@ -274,7 +274,8 @@ function openWorkspace(
       currentDesign.observe(latest.current_design_source);
       if (workspace === null) { workspace = latest; render(); }
     }
-    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, current)) return false;
+    const activity = latest.conversation_activity;
+    if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return false;
 
     const openBuild = latest.open_build;
     const showsBuild = showsOpenBuild(current, openBuild);
