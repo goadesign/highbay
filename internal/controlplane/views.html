@@ -2341,6 +2341,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .ui-dock[data-tab=channel] {
       --dock-default-height: round(down, 72dvh, 1px);
     }
+    .ui-dock[data-state=open][data-tab=channel]:not([data-terminal], [data-expanded=true]) {
+      max-block-size: calc(100dvh - var(--topbar-h));
+    }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
       block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
       border-start-start-radius: var(--r-lg);
@@ -10784,6 +10787,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-block-size: 0;
     display: flex;
     flex-direction: column;
+  }
+  .workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage {
+    min-block-size: 50%;
   }
   .workspace-transcript {
     flex: 1;

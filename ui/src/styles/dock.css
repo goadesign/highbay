@@ -363,9 +363,13 @@
 
   /* Project channel opens as tall as Activity's sheet, so a phone shows the
      conversation above its composer, not two lines of it. A height the
-     person chose by dragging still wins. Whole pixels match the opening
-     height the panel records, so switching tabs never moves it. */
+     person chose by dragging still wins, and dragging can raise it to the
+     top bar to read more. Whole pixels match the opening height the panel
+     records, so switching tabs never moves it. */
   .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
+  .ui-dock[data-state="open"][data-tab="channel"]:not([data-terminal], [data-expanded="true"]) {
+    max-block-size: calc(100dvh - var(--topbar-h));
+  }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
     block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
