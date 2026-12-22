@@ -1,8 +1,10 @@
 // Earlier requests are the saved designs a proposal builds on, in the order
 // Highbay recorded them with the proposal (StudioSnapshot.based_on). Agreeing
 // to the proposal confirms each earlier request it still needs at that exact
-// revision, so Agree waits until each one is a ready proposal at it.
-import type { ChangeRevision, WorkspaceOverview } from "../types";
+// revision, so Agree waits until each one is a ready proposal at it. The
+// server says what each earlier request's Change Card shows now; the
+// workspace read supplies titles and which proposals are ready.
+import type { ChangeRevision, EarlierRequest, WorkspaceOverview } from "../types";
 import { changeRevisionKey, type WorkspaceAddress } from "./journey";
 
 // EarlierRequestLink opens one earlier request from the Agreement panel.
@@ -24,18 +26,10 @@ export interface MissingEarlierRequest {
   changeID: string;
 }
 
-// EarlierRequestStates sorts the earlier requests the person has not agreed
-// to by what each needs before Agree can confirm the proposal.
-export interface EarlierRequestStates {
-  // included are ready proposals at the recorded revision; Agree confirms them.
-  included: EarlierRequestLink[];
-  // notReady are still at the recorded revision but not ready to include;
-  // each opens at that revision, where its own blockers show.
-  notReady: EarlierRequestLink[];
-  // changed were revised or sent back for redesign after this design was
-  // made. The recorded revision can never become ready again, so only an
-  // update to this design can let the person agree.
-  changed: EarlierRequestLink[];
+// UnavailableEarlierRequests are earlier requests the person cannot open as
+// designs: the workspace lists each one it could not read, and lists nothing
+// for one that is gone or belongs to someone else.
+export interface UnavailableEarlierRequests {
   // unreadable are saved requests Highbay could not read; each opens to show
   // why, and nothing says whether they changed.
   unreadable: EarlierRequestLink[];
@@ -46,34 +40,93 @@ export interface EarlierRequestStates {
   missing: MissingEarlierRequest[];
 }
 
-// earlierRequestStates sorts pending, the earlier requests not yet agreed,
-// keeping the design order Highbay recorded, so the panel reads the same
-// each time the person returns to the proposal.
-export function earlierRequestStates(pending: readonly ChangeRevision[], workspace: WorkspaceOverview): EarlierRequestStates {
+// EarlierRequestStates sorts the earlier requests the person has not agreed
+// to by what each needs before Agree can confirm the proposal.
+export interface EarlierRequestStates extends UnavailableEarlierRequests {
+  // included are ready proposals at the recorded revision; Agree confirms them.
+  included: EarlierRequestLink[];
+  // notReady are still at the recorded revision but not ready to include;
+  // each opens at that revision, where its own blockers show.
+  notReady: EarlierRequestLink[];
+  // agreeFirst are proposals recorded before an earlier request the person
+  // already agreed to. Agree here includes an agreement only once every
+  // request before it is agreed, so the person agrees to each of these on
+  // its own first; each opens at the recorded revision, where its Agree is.
+  agreeFirst: EarlierRequestLink[];
+  // alreadyAgreed are agreements that keep what this design recorded, but
+  // follow a request in agreeFirst. Each opens the agreement.
+  alreadyAgreed: EarlierRequestLink[];
+  // changed were revised or sent back for redesign after this design was
+  // made. The recorded revision can never become ready again, so only an
+  // update to this design can let the person agree.
+  changed: EarlierRequestLink[];
+}
+
+// earlierRequestStates sorts pending, the earlier requests after those Agree
+// already includes, keeping the design order Highbay recorded, so the panel
+// reads the same each time the person returns to the proposal. A request
+// without a state is treated as unavailable, never as agreed or ready.
+export function earlierRequestStates(pending: readonly EarlierRequest[], workspace: WorkspaceOverview): EarlierRequestStates {
   const ready = new Set(workspace.ready_proposals.map(changeRevisionKey));
-  const states: EarlierRequestStates = { included: [], notReady: [], changed: [], unreadable: [], missing: [] };
-  for (const ref of pending) {
-    const id = changeRevisionKey(ref);
-    const changeID = ref.change_id;
-    const atRevision = { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } } satisfies WorkspaceAddress;
-    // Each list names the change's current revision, except a brief or a
-    // redesign in progress, which has no proposal yet.
-    const current = [
-      ...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged,
-    ].find((item) => item.change_id === ref.change_id);
-    if (current !== undefined && ready.has(id)) {
-      states.included.push({ id, changeID, title: current.summary, address: atRevision });
-    } else if (current !== undefined && current.request_revision === ref.request_revision) {
-      states.notReady.push({ id, changeID, title: current.summary, address: atRevision });
-    } else if (current !== undefined) {
-      states.changed.push({ id, changeID, title: current.summary, address: { kind: "change", id: changeID } });
-    } else {
-      const unreadable = workspace.unreadable.find((item) => item.change_id === changeID);
-      if (unreadable === undefined) states.missing.push({ id, changeID });
-      else states.unreadable.push({ id, changeID, title: unreadable.summary, address: { kind: "change", id: changeID } });
+  const lastAgreed = pending.map((request) => request.state).lastIndexOf("agreed");
+  const states: EarlierRequestStates = {
+    included: [], notReady: [], agreeFirst: [], alreadyAgreed: [], changed: [], unreadable: [], missing: [],
+  };
+  pending.forEach((request, index) => {
+    const id = changeRevisionKey(request);
+    const changeID = request.change_id;
+    const title = listedRequest(workspace, changeID)?.summary;
+    const atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } } satisfies WorkspaceAddress;
+    switch (request.state) {
+      case "agreed":
+        states.alreadyAgreed.push({
+          id, changeID, address: { kind: "change", id: changeID },
+          title: workspace.agreement_summaries.find((item) => item.change_id === changeID)?.summary ?? title,
+        });
+        break;
+      case "proposal":
+        if (index < lastAgreed) states.agreeFirst.push({ id, changeID, title, address: atRevision });
+        else if (ready.has(id)) states.included.push({ id, changeID, title, address: atRevision });
+        else states.notReady.push({ id, changeID, title, address: atRevision });
+        break;
+      case "revised":
+        states.changed.push({ id, changeID, title, address: { kind: "change", id: changeID } });
+        break;
+      default:
+        placeUnavailable(states, request, workspace);
     }
-  }
+  });
   return states;
+}
+
+// unavailableEarlierRequests finds the requests in basedOn that this
+// workspace read lists only as unreadable, or does not list at all. It is
+// all a failed design read can say about what the design builds on.
+export function unavailableEarlierRequests(
+  basedOn: readonly ChangeRevision[], workspace: WorkspaceOverview,
+): UnavailableEarlierRequests {
+  const unavailable: UnavailableEarlierRequests = { unreadable: [], missing: [] };
+  for (const request of basedOn) {
+    if (listedRequest(workspace, request.change_id) === undefined) placeUnavailable(unavailable, request, workspace);
+  }
+  return unavailable;
+}
+
+// placeUnavailable adds request to the unreadable requests when the
+// workspace could not read it, and to the missing ones otherwise.
+function placeUnavailable(into: UnavailableEarlierRequests, request: ChangeRevision, workspace: WorkspaceOverview) {
+  const id = changeRevisionKey(request);
+  const changeID = request.change_id;
+  const unreadable = workspace.unreadable.find((item) => item.change_id === changeID);
+  if (unreadable === undefined) into.missing.push({ id, changeID });
+  else into.unreadable.push({ id, changeID, title: unreadable.summary, address: { kind: "change", id: changeID } });
+}
+
+// listedRequest finds changeID in the workspace lists that name a change's
+// current revision; a brief or a redesign in progress has no proposal yet.
+function listedRequest(workspace: WorkspaceOverview, changeID: string) {
+  return [...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged]
+    .find((item) => item.change_id === changeID);
 }
 
 // earlierRequestUpdateWords drafts the person's change request for the update

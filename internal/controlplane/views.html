@@ -102984,7 +102984,7 @@ return { path: "/cp1/model", body: JSON.stringify(request) };
 }
 function encodeGetStudioSnapshot(request) {
 let query = new URLSearchParams();
-request.change_id !== void 0 && query.set("change_id", String(request.change_id)), request.request_revision !== void 0 && query.set("request_revision", String(request.request_revision));
+request.change_id !== void 0 && query.set("change_id", String(request.change_id)), request.request_revision !== void 0 && query.set("request_revision", String(request.request_revision)), request.earlier_request_states !== void 0 && query.set("earlier_request_states", String(request.earlier_request_states));
 let search = query.toString();
 return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -107407,6 +107407,31 @@ type: "string"
 },
 previous: {
 $ref: "#/$defs/RecordedPreservedBehavior"
+}
+},
+additionalProperties: !1
+},
+EarlierRequest: {
+type: "object",
+required: [
+"change_id",
+"request_revision"
+],
+properties: {
+change_id: {
+type: "string"
+},
+request_revision: {
+type: "string"
+},
+state: {
+type: "string",
+enum: [
+"agreed",
+"proposal",
+"revised",
+"unavailable"
+]
 }
 },
 additionalProperties: !1
@@ -113187,7 +113212,7 @@ type: "string"
 based_on: {
 type: "array",
 items: {
-$ref: "#/$defs/ChangeRevision"
+$ref: "#/$defs/EarlierRequest"
 }
 },
 baseline_layout_dirty: {
@@ -118784,7 +118809,8 @@ let targetID = openBuild.target_progress?.target.id, [read, design] = await Prom
 openBuild.target_progress === void 0 ? null : request("get_build", { change_id: openBuild.change_id }, signal),
 targetID === void 0 || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
 change_id: openBuild.change_id,
-request_revision: openBuild.request_revision
+request_revision: openBuild.request_revision,
+earlier_request_states: !0
 }, signal)
 ]);
 if (signal.aborted || read !== null && !read.ok && read.kind === "session") return { aborted: !0 };
@@ -118899,7 +118925,8 @@ if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
 change_id: current.id,
-request_revision: requested
+request_revision: requested,
+earlier_request_states: !0
 }, signal);
 if (signal.aborted || !snapshot.ok && snapshot.kind === "session") return { kind: "aborted" };
 if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
@@ -127475,21 +127502,41 @@ return error62.failure?.kind === "fault" ? { message: "Highbay couldn\u2019t rea
 }
 
 var import_react52 = __toESM(require_react());
-var import_jsx_runtime77 = __toESM(require_jsx_runtime()), earlierRequestKinds = ["notReady", "changed", "unreadable", "missing"], earlierRequestKindLabels = {
+var import_jsx_runtime77 = __toESM(require_jsx_runtime()), earlierRequestKinds = [
+"agreeFirst",
+"alreadyAgreed",
+"notReady",
+"changed",
+"unreadable",
+"missing"
+], earlierRequestKindLabels = {
+agreeFirst: "Agree first",
+alreadyAgreed: "Already agreed",
 notReady: "Not ready yet",
 changed: "Revised since this design",
 unreadable: "Can\u2019t be read",
 missing: "Not listed in this workspace"
 }, shownWithoutExpanding = 2;
-function earlierRequestConsequence({ notReady, changed, unreadable, missing }) {
+function earlierRequestConsequence(waiting) {
+let { agreeFirst, notReady, changed, unreadable, missing } = waiting;
 if (changed.length > 0) return "The Architect needs to update this design before you can agree.";
 if (unreadable.length + missing.length > 0) return "You can\u2019t agree while Highbay can\u2019t read or find an earlier request below.";
-if (notReady.length > 0) return "You can agree once each earlier request below is ready.";
+if (agreeFirst.length === 1) {
+let [first] = agreeFirst;
+return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)(import_jsx_runtime77.Fragment, { children: [
+"Agree to ",
+first.title === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("code", { children: first.changeID }) : "\u201C".concat(first.title, "\u201D"),
+" on its own, then agree here."
+] });
+}
+return agreeFirst.length > 1 ? "Agree to each request under Agree first on its own, then agree here." : notReady.length > 0 ? "You can agree once each earlier request below is ready." : void 0;
 }
 function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpdate }) {
 let consequence = earlierRequestConsequence(waiting);
 if (consequence === void 0) return null;
 let listed = {
+agreeFirst: waiting.agreeFirst,
+alreadyAgreed: waiting.alreadyAgreed,
 notReady: waiting.notReady,
 changed: waiting.changed,
 unreadable: waiting.unreadable,
@@ -133151,6 +133198,8 @@ reassurance
 (controls.revision !== revision || controls.reviewing !== reviewing) && setControls({ revision, reviewing, early: !1, expanded: !1 });
 let earlyOpen = reviewing && controls.early, blockerID = (0, import_react68.useId)(), coverageID = (0, import_react68.useId)(), flowListID = (0, import_react68.useId)(), earlierIDs = {
 consequence: (0, import_react68.useId)(),
+agreeFirst: (0, import_react68.useId)(),
+alreadyAgreed: (0, import_react68.useId)(),
 notReady: (0, import_react68.useId)(),
 changed: (0, import_react68.useId)(),
 unreadable: (0, import_react68.useId)(),
@@ -136445,26 +136494,49 @@ JSON.stringify([changeID, revision, row.target])
 }
 
 function earlierRequestStates(pending, workspace) {
-let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), states = { included: [], notReady: [], changed: [], unreadable: [], missing: [] };
-for (let ref of pending) {
-let id = changeRevisionKey(ref), changeID = ref.change_id, atRevision = { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } }, current = [
-...workspace.ready_proposals,
-...workspace.designing,
-...workspace.agreement_summaries,
-...workspace.merged
-].find((item) => item.change_id === ref.change_id);
-if (current !== void 0 && ready.has(id))
-states.included.push({ id, changeID, title: current.summary, address: atRevision });
-else if (current !== void 0 && current.request_revision === ref.request_revision)
-states.notReady.push({ id, changeID, title: current.summary, address: atRevision });
-else if (current !== void 0)
-states.changed.push({ id, changeID, title: current.summary, address: { kind: "change", id: changeID } });
-else {
-let unreadable = workspace.unreadable.find((item) => item.change_id === changeID);
-unreadable === void 0 ? states.missing.push({ id, changeID }) : states.unreadable.push({ id, changeID, title: unreadable.summary, address: { kind: "change", id: changeID } });
+let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state).lastIndexOf("agreed"), states = {
+included: [],
+notReady: [],
+agreeFirst: [],
+alreadyAgreed: [],
+changed: [],
+unreadable: [],
+missing: []
+};
+return pending.forEach((request, index2) => {
+let id = changeRevisionKey(request), changeID = request.change_id, title = listedRequest(workspace, changeID)?.summary, atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } };
+switch (request.state) {
+case "agreed":
+states.alreadyAgreed.push({
+id,
+changeID,
+address: { kind: "change", id: changeID },
+title: workspace.agreement_summaries.find((item) => item.change_id === changeID)?.summary ?? title
+});
+break;
+case "proposal":
+index2 < lastAgreed ? states.agreeFirst.push({ id, changeID, title, address: atRevision }) : ready.has(id) ? states.included.push({ id, changeID, title, address: atRevision }) : states.notReady.push({ id, changeID, title, address: atRevision });
+break;
+case "revised":
+states.changed.push({ id, changeID, title, address: { kind: "change", id: changeID } });
+break;
+default:
+placeUnavailable(states, request, workspace);
 }
+}), states;
 }
-return states;
+function unavailableEarlierRequests(basedOn, workspace) {
+let unavailable = { unreadable: [], missing: [] };
+for (let request of basedOn)
+listedRequest(workspace, request.change_id) === void 0 && placeUnavailable(unavailable, request, workspace);
+return unavailable;
+}
+function placeUnavailable(into, request, workspace) {
+let id = changeRevisionKey(request), changeID = request.change_id, unreadable = workspace.unreadable.find((item) => item.change_id === changeID);
+unreadable === void 0 ? into.missing.push({ id, changeID }) : into.unreadable.push({ id, changeID, title: unreadable.summary, address: { kind: "change", id: changeID } });
+}
+function listedRequest(workspace, changeID) {
+return [...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged].find((item) => item.change_id === changeID);
 }
 function earlierRequestUpdateWords(changed) {
 return [
@@ -136848,7 +136920,8 @@ proposal: { revision: (successor ?? card).request_revision }
 }, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 || disabled ? void 0 : {
 readCurrent: () => request("get_studio_snapshot", {
 change_id: card.change_id,
-request_revision: (successor ?? card).request_revision
+request_revision: (successor ?? card).request_revision,
+earlier_request_states: !0
 }),
 send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
 change_id: card.change_id,
@@ -137276,7 +137349,7 @@ receiptUpdate.update_id
 ),
 earlierDesign: selected?.earlierDesign,
 decisionKey: address.kind === "change" ? address.proposal?.decision : void 0,
-earlierRequests: subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn ? earlierRequestStates(subjectError.failure.basedOn, workspace) : void 0,
+earlierRequests: subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn ? unavailableEarlierRequests(subjectError.failure.basedOn, workspace) : void 0,
 onNavigate,
 onRetry: subjectError === null || disabled ? void 0 : onRefresh,
 openCurrent: address.kind === "change" && address.proposal !== void 0 ? currentDesignAction : void 0,

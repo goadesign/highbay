@@ -12659,8 +12659,10 @@ func DecodeGetStudioSnapshotRequest(mux goahttp.Muxer, decoder func(*http.Reques
 	return func(r *http.Request) (*highbay.GetStudioSnapshotPayload, error) {
 		var payload *highbay.GetStudioSnapshotPayload
 		var (
-			changeID        *string
-			requestRevision *string
+			changeID             *string
+			requestRevision      *string
+			earlierRequestStates *bool
+			err                  error
 		)
 		qp := r.URL.Query()
 		changeIDRaw := qp.Get("change_id")
@@ -12671,7 +12673,20 @@ func DecodeGetStudioSnapshotRequest(mux goahttp.Muxer, decoder func(*http.Reques
 		if requestRevisionRaw != "" {
 			requestRevision = &requestRevisionRaw
 		}
-		payload = NewGetStudioSnapshotPayload(changeID, requestRevision)
+		{
+			earlierRequestStatesRaw := qp.Get("earlier_request_states")
+			if earlierRequestStatesRaw != "" {
+				v, err2 := strconv.ParseBool(earlierRequestStatesRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("earlier_request_states", earlierRequestStatesRaw, "boolean"))
+				}
+				earlierRequestStates = &v
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetStudioSnapshotPayload(changeID, requestRevision, earlierRequestStates)
 
 		return payload, nil
 	}
@@ -22847,6 +22862,19 @@ func marshalHighbayRunApprovalAvailableToRunApprovalAvailableResponseBody(v *hig
 func marshalHighbayRunApprovalBlockedToRunApprovalBlockedResponseBody(v *highbay.RunApprovalBlocked) *RunApprovalBlockedResponseBody {
 	res := &RunApprovalBlockedResponseBody{
 		Reason: v.Reason,
+	}
+
+	return res
+}
+
+// marshalHighbayEarlierRequestToEarlierRequestResponseBody builds a value of
+// type *EarlierRequestResponseBody from a value of type
+// *highbay.EarlierRequest.
+func marshalHighbayEarlierRequestToEarlierRequestResponseBody(v *highbay.EarlierRequest) *EarlierRequestResponseBody {
+	res := &EarlierRequestResponseBody{
+		State:           v.State,
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
 	}
 
 	return res

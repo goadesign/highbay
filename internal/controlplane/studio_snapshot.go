@@ -111,7 +111,7 @@ func buildStudioSnapshotFromEval(
 ) *genhighbay.StudioSnapshot {
 	res := &genhighbay.StudioSnapshot{
 		SubjectKind:         subjectKind,
-		BasedOn:             []*genhighbay.ChangeRevision{},
+		BasedOn:             []*genhighbay.EarlierRequest{},
 		AgreedPredecessors:  []*genhighbay.BuildAgreement{},
 		HeadVerified:        false,
 		RefreshState:        refreshState,
@@ -447,7 +447,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
 		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
 	}
-	agreedPredecessors, err := c.agreedDesignPredecessors(record.owner, targetRev.card.BasedOn)
+	agreedPredecessors, earlierRequests, err := c.designPredecessors(record.owner, targetRev.card.BasedOn)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err
@@ -593,7 +593,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if principal.Kind == CallerUser && targetRev.baselineCommit != "" {
 		res.RepositoryDocumentCommit = new(genhighbay.RepositoryCommit(targetRev.baselineCommit))
 	}
-	res.BasedOn = targetRev.card.BasedOn
+	if p.EarlierRequestStates == nil || !*p.EarlierRequestStates {
+		// A page built before these states keeps the shape it validates.
+		for _, earlier := range earlierRequests {
+			earlier.State = nil
+		}
+	}
+	res.BasedOn = earlierRequests
 	res.AgreedPredecessors = agreedPredecessors
 	return &studioDesign{
 		snapshot: res, evaluation: targetRev.systemEval, architecture: targetRev.architecture,

@@ -3731,7 +3731,7 @@ type GetStudioSnapshotResponseBody struct {
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
+	BasedOn []*EarlierRequestResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -18172,6 +18172,21 @@ type RunApprovalAvailableResponseBody struct {
 type RunApprovalBlockedResponseBody struct {
 	// Owner's safe explanation and enabling step.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// EarlierRequestResponseBody is used to define fields on response body types.
+type EarlierRequestResponseBody struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// agreed: its current agreement keeps the commitments of the recorded
+	// revision. proposal: its latest revision is the recorded one and still waits
+	// for Agree. revised: its latest design is a different revision. unavailable:
+	// the caller cannot read it, and nothing more is said. Present on every item
+	// exactly when get_studio_snapshot is called with earlier_request_states.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // StudioModelViewResponseBody is used to define fields on response body types.
@@ -43122,16 +43137,16 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		body.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
 	if res.BasedOn != nil {
-		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
+		body.BasedOn = make([]*EarlierRequestResponseBody, len(res.BasedOn))
 		for i, val := range res.BasedOn {
 			if val == nil {
 				body.BasedOn[i] = nil
 				continue
 			}
-			body.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
+			body.BasedOn[i] = marshalHighbayEarlierRequestToEarlierRequestResponseBody(val)
 		}
 	} else {
-		body.BasedOn = []*ChangeRevisionResponseBody{}
+		body.BasedOn = []*EarlierRequestResponseBody{}
 	}
 	if res.AgreedPredecessors != nil {
 		body.AgreedPredecessors = make([]*BuildAgreementResponseBody, len(res.AgreedPredecessors))
@@ -54213,10 +54228,11 @@ func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision st
 
 // NewGetStudioSnapshotPayload builds a highbay service get_studio_snapshot
 // endpoint payload.
-func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string) *highbay.GetStudioSnapshotPayload {
+func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string, earlierRequestStates *bool) *highbay.GetStudioSnapshotPayload {
 	v := &highbay.GetStudioSnapshotPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.EarlierRequestStates = earlierRequestStates
 
 	return v
 }

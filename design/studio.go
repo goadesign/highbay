@@ -545,6 +545,16 @@ var StudioModelView = Type("StudioModelView", func() {
 	Required("view_key")
 })
 
+// EarlierRequest is one earlier request a design was made on, at the revision
+// Highbay recorded with the design, and what its Change Card shows now.
+var EarlierRequest = Type("EarlierRequest", func() {
+	Description("An earlier request this design was made on, at the exact revision Highbay recorded with the design. Agreeing to the design needs each earlier request agreed with the commitments of that revision.")
+	Extend(ChangeRevision)
+	Attribute("state", String, `What the earlier request's Change Card shows now, read with this snapshot. agreed: its current agreement keeps the commitments of the recorded revision. proposal: its latest revision is the recorded one and still waits for Agree. revised: its latest design is a different revision. unavailable: the caller cannot read it, and nothing more is said. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.`, func() {
+		Enum("agreed", "proposal", "revised", "unavailable")
+	})
+})
+
 // StudioSnapshot is the complete live twin payload rendered by the System Studio.
 var StudioSnapshot = Type("StudioSnapshot", func() {
 	Description("Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.")
@@ -553,7 +563,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	})
 	Attribute("change_id", String, "Bound Change Card ID when subject_kind is proposal or confirmed.")
 	Attribute("request_revision", String, "Bound request_revision when subject_kind is proposal or confirmed.")
-	Attribute("based_on", ArrayOf(ChangeRevision), "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.")
+	Attribute("based_on", ArrayOf(EarlierRequest), "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.")
 	Attribute("agreed_predecessors", ArrayOf(BuildAgreement), "The first earlier designs whose current agreements keep the reviewed design and commitments. Stops before the first predecessor that has no matching agreement.")
 	Attribute("head_commit", String, "Repository HEAD commit when subject_kind is repository_head.")
 	Attribute("repository_documents", RepositoryDocumentCatalog, "Read-only repository Markdown paths at head_commit for the user in Current design.")
@@ -739,6 +749,11 @@ func studioMethods() {
 		Payload(func() {
 			Attribute("change_id", String, "Optional Change Card identifier; omit to read repository HEAD.")
 			Attribute("request_revision", String, "Exact saved revision on change_id. Omit to open the latest revision.")
+			// Pages built before earlier request states omit this and keep the
+			// response shape their closed validators accept. Remove it, and make
+			// EarlierRequest.state required, once Highbay requires those earlier
+			// pages to reload before they can read an updated snapshot.
+			Attribute("earlier_request_states", Boolean, "Return the state of every earlier request in based_on. Omit to receive based_on without states.")
 		})
 		Result(StudioSnapshot)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
@@ -749,6 +764,7 @@ func studioMethods() {
 			GET("/studio/snapshot")
 			Param("change_id")
 			Param("request_revision")
+			Param("earlier_request_states")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

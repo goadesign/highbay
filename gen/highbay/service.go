@@ -3579,6 +3579,23 @@ type EarlierPreservedReview struct {
 	Current []string
 }
 
+// An earlier request this design was made on, at the exact revision Highbay
+// recorded with the design. Agreeing to the design needs each earlier request
+// agreed with the commitments of that revision.
+type EarlierRequest struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// agreed: its current agreement keeps the commitments of the recorded
+	// revision. proposal: its latest revision is the recorded one and still waits
+	// for Agree. revised: its latest design is a different revision. unavailable:
+	// the caller cannot read it, and nothing more is said. Present on every item
+	// exactly when get_studio_snapshot is called with earlier_request_states.
+	State *string
+	// Identifier of the Change Card.
+	ChangeID string
+	// Identifier of the exact saved revision.
+	RequestRevision string
+}
+
 // Review evidence for an agreement made before the Skeptic finished. The
 // findings describe design risks and checks observed after agreement. The
 // verification result still describes the built candidate.
@@ -3843,6 +3860,9 @@ type GetStudioSnapshotPayload struct {
 	ChangeID *string
 	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string
+	// Return the state of every earlier request in based_on. Omit to receive
+	// based_on without states.
+	EarlierRequestStates *bool
 }
 
 // GetTestFindingsPayload is the payload type of the highbay service
@@ -7407,7 +7427,7 @@ type StudioSnapshot struct {
 	RequestRevision *string
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevision
+	BasedOn []*EarlierRequest
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -17664,6 +17684,51 @@ func validatejsonEarlierPreservedReviewTransport(value *jsonEarlierPreservedRevi
 	return err
 }
 
+// jsonEarlierRequestTransport stores JSON fields until they have been validated.
+type jsonEarlierRequestTransport struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// agreed: its current agreement keeps the commitments of the recorded
+	// revision. proposal: its latest revision is the recorded one and still waits
+	// for Agree. revised: its latest design is a different revision. unavailable:
+	// the caller cannot read it, and nothing more is said. Present on every item
+	// exactly when get_studio_snapshot is called with earlier_request_states.
+	State *string `json:"state,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// validatejsonEarlierRequestTransport checks decoded JSON before it becomes a service value.
+func validatejsonEarlierRequestTransport(value *jsonEarlierRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "agreed" || *value.State == "proposal" || *value.State == "revised" || *value.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"agreed", "proposal", "revised", "unavailable"}))
+		}
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // jsonEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type jsonEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -27789,7 +27854,7 @@ type jsonStudioSnapshotTransport struct {
 	RequestRevision *string `json:"request_revision,omitempty"`
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*jsonChangeRevisionTransport `json:"based_on"`
+	BasedOn []*jsonEarlierRequestTransport `json:"based_on"`
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -27984,7 +28049,7 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	}
 	for _, e := range value.BasedOn {
 		if e != nil {
-			if err2 := validatejsonChangeRevisionTransport(e); err2 != nil {
+			if err2 := validatejsonEarlierRequestTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -39514,6 +39579,23 @@ func validateDraftUpdateResultOriginal(value *DraftUpdateResult) (err error) {
 	return err
 }
 
+// validateEarlierRequestOriginal checks the original typed value before JSON conversion.
+func validateEarlierRequestOriginal(value *EarlierRequest) (err error) {
+	if value.State != nil {
+		if !(*value.State == "agreed" || *value.State == "proposal" || *value.State == "revised" || *value.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", *value.State, []any{"agreed", "proposal", "revised", "unavailable"}))
+		}
+	}
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	if utf8.RuneCountInString(value.ChangeID) > 128 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 128, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
+	return err
+}
+
 // validateEditableDesignDocumentOriginal checks the original typed value before JSON conversion.
 func validateEditableDesignDocumentOriginal(value *EditableDesignDocument) (err error) {
 	if value.Base == nil {
@@ -42400,7 +42482,7 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	}
 	for _, e := range value.BasedOn {
 		if e != nil {
-			if err2 := validateChangeRevisionOriginal(e); err2 != nil {
+			if err2 := validateEarlierRequestOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -77724,6 +77806,95 @@ func DecodeEarlierPreservedReview(data []byte) (out *EarlierPreservedReview, err
 	return out, nil
 }
 
+// EncodeEarlierRequest turns a service value into JSON using the field names in the Goa design.
+func EncodeEarlierRequest(in *EarlierRequest) ([]byte, error) {
+	if err := checkEarlierRequestValue(in); err != nil {
+		return nil, fmt.Errorf("encode EarlierRequest JSON: %w", err)
+	}
+	if err := validateEarlierRequestOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+	var body *jsonEarlierRequestTransport
+	{
+		body = &jsonEarlierRequestTransport{
+			State:           in.State,
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+	}
+	if err := validatejsonEarlierRequestTransport(body); err != nil {
+		return nil, fmt.Errorf("validate EarlierRequest JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode EarlierRequest JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateEarlierRequestValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateEarlierRequestValue(in *EarlierRequest) error {
+	if err := checkEarlierRequestValue(in); err != nil {
+		return fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+	if err := validateEarlierRequestOriginal(in); err != nil {
+		return fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "EarlierRequest")
+	}
+
+	var body *jsonEarlierRequestTransport
+	{
+		body = &jsonEarlierRequestTransport{
+			State:           in.State,
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+	}
+	if err := validatejsonEarlierRequestTransport(body); err != nil {
+		return fmt.Errorf("validate EarlierRequest value: %w", err)
+	}
+	return nil
+}
+
+// DecodeEarlierRequest checks JSON field names from the Goa design and returns a service value.
+func DecodeEarlierRequest(data []byte) (out *EarlierRequest, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode EarlierRequest JSON: %w", err)
+	}
+	if err := validateEarlierRequestJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode EarlierRequest JSON: %w", err)
+	}
+	var body *jsonEarlierRequestTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode EarlierRequest JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode EarlierRequest JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode EarlierRequest JSON after first value: %w", err)
+	}
+	if err := validatejsonEarlierRequestTransport(body); err != nil {
+		return out, fmt.Errorf("validate EarlierRequest JSON: %w", err)
+	}
+	{
+		out = &EarlierRequest{
+			State:           body.State,
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+		}
+	}
+	return out, nil
+}
+
 // EncodeEarlyAgreementReview turns a service value into JSON using the field names in the Goa design.
 func EncodeEarlyAgreementReview(in *EarlyAgreementReview) ([]byte, error) {
 	if err := checkEarlyAgreementReviewValue(in); err != nil {
@@ -103884,13 +104055,13 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
+		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
 				body.BasedOn[i] = nil
 				continue
 			}
-			body.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+			body.BasedOn[i] = encodeEarlierRequestToEarlierRequestTransport(val)
 		}
 		body.AgreedPredecessors = make([]*jsonBuildAgreementTransport, len(in.AgreedPredecessors))
 		for i, val := range in.AgreedPredecessors {
@@ -104089,13 +104260,13 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
 			body.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		body.BasedOn = make([]*jsonChangeRevisionTransport, len(in.BasedOn))
+		body.BasedOn = make([]*jsonEarlierRequestTransport, len(in.BasedOn))
 		for i, val := range in.BasedOn {
 			if val == nil {
 				body.BasedOn[i] = nil
 				continue
 			}
-			body.BasedOn[i] = encodeChangeRevisionToChangeRevisionTransport(val)
+			body.BasedOn[i] = encodeEarlierRequestToEarlierRequestTransport(val)
 		}
 		body.AgreedPredecessors = make([]*jsonBuildAgreementTransport, len(in.AgreedPredecessors))
 		for i, val := range in.AgreedPredecessors {
@@ -104298,13 +104469,13 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 			repositoryDocumentCommit := RepositoryCommit(*body.RepositoryDocumentCommit)
 			out.RepositoryDocumentCommit = &repositoryDocumentCommit
 		}
-		out.BasedOn = make([]*ChangeRevision, len(body.BasedOn))
+		out.BasedOn = make([]*EarlierRequest, len(body.BasedOn))
 		for i, val := range body.BasedOn {
 			if val == nil {
 				out.BasedOn[i] = nil
 				continue
 			}
-			out.BasedOn[i] = decodeChangeRevisionTransportToChangeRevision(val)
+			out.BasedOn[i] = decodeEarlierRequestTransportToEarlierRequest(val)
 		}
 		out.AgreedPredecessors = make([]*BuildAgreement, len(body.AgreedPredecessors))
 		for i, val := range body.AgreedPredecessors {
@@ -121298,6 +121469,16 @@ func decodeEarlierPreservedReviewTransportToEarlierPreservedReview(v *jsonEarlie
 	return res
 }
 
+func decodeEarlierRequestTransportToEarlierRequest(v *jsonEarlierRequestTransport) *EarlierRequest {
+	res := &EarlierRequest{
+		State:           v.State,
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
 func decodeEarlyAgreementReviewTransportToEarlyAgreementReview(v *jsonEarlyAgreementReviewTransport) *EarlyAgreementReview {
 	res := &EarlyAgreementReview{
 		ProposalRevision: *v.ProposalRevision,
@@ -129572,6 +129753,16 @@ func encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(v *EarlierPre
 	res.Current = make([]string, len(v.Current))
 	for i, val := range v.Current {
 		res.Current[i] = val
+	}
+
+	return res
+}
+
+func encodeEarlierRequestToEarlierRequestTransport(v *EarlierRequest) *jsonEarlierRequestTransport {
+	res := &jsonEarlierRequestTransport{
+		State:           v.State,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
 	}
 
 	return res
@@ -157483,6 +157674,58 @@ func validateDraftUpdateResultJSONValue4(path string, value any, description str
 	return nil
 }
 
+// validateEarlierRequestJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateEarlierRequestJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the exact saved revision.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the earlier request's Change Card shows now, read with this snapshot. agreed: its current agreement keeps the commitments of the recorded revision. proposal: its latest revision is the recorded one and still waits for Agree. revised: its latest design is a different revision. unavailable: the caller cannot read it, and nothing more is said. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+				"state",
+			})
+		}
+	}
+	return nil
+}
+
 // validateEditableDesignDocumentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateEditableDesignDocumentJSONValue(path string, value any, description string) error {
 	field := path
@@ -170007,7 +170250,7 @@ func validateStudioSnapshotJSONValue18(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue68(
+		if err := validateEarlierRequestJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -187600,6 +187843,44 @@ func checkEarlierPreservedReviewValue(in *EarlierPreservedReview) error {
 	return nil
 }
 
+// checkEarlierRequestValue checks text and cycles before conversion.
+func checkEarlierRequestValue(in *EarlierRequest) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkEarlierRequestEarlierRequestValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkEarlierRequestEarlierRequestValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkEarlierRequestEarlierRequestValue(in *EarlierRequest, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.State != nil {
+			if !utf8.ValidString(string(*in.State)) {
+				return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkEarlyAgreementReviewValue checks text and cycles before conversion.
 func checkEarlyAgreementReviewValue(in *EarlyAgreementReview) error {
 	if in == nil {
@@ -195357,7 +195638,7 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		for index1, item1 := range in.BasedOn {
 			_ = index1
 			_ = item1
-			if suffix, err := checkChangeCardChangeRevisionValue(item1, active); err != nil {
+			if suffix, err := checkEarlierRequestEarlierRequestValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "based_on", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}

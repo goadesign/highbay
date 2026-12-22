@@ -3731,7 +3731,7 @@ type GetStudioSnapshotResponseBody struct {
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Earlier design revisions Highbay recorded with this exact design, in design
 	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
+	BasedOn []*EarlierRequestResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
 	// The first earlier designs whose current agreements keep the reviewed design
 	// and commitments. Stops before the first predecessor that has no matching
 	// agreement.
@@ -18172,6 +18172,21 @@ type RunApprovalAvailableResponseBody struct {
 type RunApprovalBlockedResponseBody struct {
 	// Owner's safe explanation and enabling step.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// EarlierRequestResponseBody is used to define fields on response body types.
+type EarlierRequestResponseBody struct {
+	// What the earlier request's Change Card shows now, read with this snapshot.
+	// agreed: its current agreement keeps the commitments of the recorded
+	// revision. proposal: its latest revision is the recorded one and still waits
+	// for Agree. revised: its latest design is a different revision. unavailable:
+	// the caller cannot read it, and nothing more is said. Present on every item
+	// exactly when get_studio_snapshot is called with earlier_request_states.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Identifier of the Change Card.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
 // StudioModelViewResponseBody is used to define fields on response body types.
@@ -50635,13 +50650,13 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		repositoryDocumentCommit := highbay.RepositoryCommit(*body.RepositoryDocumentCommit)
 		v.RepositoryDocumentCommit = &repositoryDocumentCommit
 	}
-	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
+	v.BasedOn = make([]*highbay.EarlierRequest, len(body.BasedOn))
 	for i, val := range body.BasedOn {
 		if val == nil {
 			v.BasedOn[i] = nil
 			continue
 		}
-		v.BasedOn[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
+		v.BasedOn[i] = unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(val)
 	}
 	v.AgreedPredecessors = make([]*highbay.BuildAgreement, len(body.AgreedPredecessors))
 	for i, val := range body.AgreedPredecessors {
@@ -59687,7 +59702,7 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	for _, e := range body.BasedOn {
 		if e != nil {
-			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
+			if err2 := validateEarlierRequestResponseBody(e, "body.based_on[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -91448,6 +91463,62 @@ func validateRunApprovalBlockedResponseBody(body *RunApprovalBlockedResponseBody
 		if utf8.RuneCountInString(*body.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateEarlierRequestResponseBody runs the validations defined on
+// EarlierRequest
+func ValidateEarlierRequestResponseBody(body *EarlierRequestResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "agreed" || *body.State == "proposal" || *body.State == "revised" || *body.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"agreed", "proposal", "revised", "unavailable"}))
+		}
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateEarlierRequestResponseBody checks EarlierRequest and reports errors
+// using the path supplied by its caller
+func validateEarlierRequestResponseBody(body *EarlierRequestResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "agreed" || *body.State == "proposal" || *body.State == "revised" || *body.State == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"agreed", "proposal", "revised", "unavailable"}))
+		}
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }

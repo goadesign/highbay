@@ -75,7 +75,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const coverageID = useId();
   const flowListID = useId();
   const earlierIDs: EarlierRequestBlockerIDs = {
-    consequence: useId(), notReady: useId(), changed: useId(), unreadable: useId(), missing: useId(),
+    consequence: useId(), agreeFirst: useId(), alreadyAgreed: useId(), notReady: useId(), changed: useId(),
+    unreadable: useId(), missing: useId(),
   };
   const feedback = useRef<HTMLDivElement>(null);
   const message = admission?.message;

@@ -228,31 +228,12 @@ func TestDependentSnapshotRefusesAnUnavailableEarlierRequest(t *testing.T) {
 	} {
 		t.Run(damage.name, func(t *testing.T) {
 			t.Parallel()
-			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
-			guide := asCaller(pageOwner, CallerGuide)
+			cp, earlier, dependent := dependentProposalFixture(t)
 			user := asCaller(pageOwner, CallerUser)
-			earlierOp := seedStudioRefreshOp(t, cp, pageOwner, "11111111111111111111111111111111", "earlier", baseStudioSystemEval())
-			earlier, err := proposeWithBriefFixture(t, cp, guide, "Record the earlier policy", &genhighbay.ProposeChangePayload{
-				ChangeID: "chg-earlier-request", StoryRefreshOpID: &earlierOp, Analysis: studioCP1Analysis(),
-			})
-			require.NoError(t, err)
-			dependentOp := seedStudioRefreshOp(t, cp, pageOwner, "22222222222222222222222222222222", "dependent", baseStudioSystemEval())
-			wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
-			slot := storyRefreshKey{owner: pageOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
-			cp.storyRefreshMu.Lock()
-			cp.storyRefreshes[slot].revisions = []draftDesignRevision{{
-				Ref: changeRevision{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}, InDraft: true,
-			}}
-			cp.storyRefreshMu.Unlock()
-			dependent, err := proposeWithBriefFixture(t, cp, guide, "Build on the earlier policy", &genhighbay.ProposeChangePayload{
-				ChangeID: "chg-dependent", StoryRefreshOpID: &dependentOp, Analysis: studioCP1Analysis(),
-			})
-			require.NoError(t, err)
 			basis := []*genhighbay.ChangeRevision{{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}}
-			require.Equal(t, basis, dependent.BasedOn)
 
 			require.NoError(t, damage.apply(cp.cards.path(earlier.ChangeID)))
-			_, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+			_, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 				ChangeID: &dependent.ChangeID, RequestRevision: &dependent.RequestRevision,
 			})
 			assert.ErrorContains(t, err, damage.refusal)
@@ -265,6 +246,34 @@ func TestDependentSnapshotRefusesAnUnavailableEarlierRequest(t *testing.T) {
 			assert.Equal(t, basis, card.BasedOn, "the dependent's own card still names the exact earlier revision")
 		})
 	}
+}
+
+// dependentProposalFixture saves pageOwner's proposal chg-earlier-request and
+// a proposal chg-dependent whose design Highbay recorded as made on it.
+func dependentProposalFixture(t *testing.T) (cp *ControlPlane, earlier, dependent *genhighbay.ChangeCard) {
+	t.Helper()
+	cp = pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	earlierOp := seedStudioRefreshOp(t, cp, pageOwner, "11111111111111111111111111111111", "earlier", baseStudioSystemEval())
+	earlier, err := proposeWithBriefFixture(t, cp, guide, "Record the earlier policy", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-earlier-request", StoryRefreshOpID: &earlierOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	dependentOp := seedStudioRefreshOp(t, cp, pageOwner, "22222222222222222222222222222222", "dependent", baseStudioSystemEval())
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	slot := storyRefreshKey{owner: pageOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes[slot].revisions = []draftDesignRevision{{
+		Ref: changeRevision{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}, InDraft: true,
+	}}
+	cp.storyRefreshMu.Unlock()
+	dependent, err = proposeWithBriefFixture(t, cp, guide, "Build on the earlier policy", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-dependent", StoryRefreshOpID: &dependentOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	require.Equal(t, []*genhighbay.ChangeRevision{{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}},
+		dependent.BasedOn)
+	return cp, earlier, dependent
 }
 
 func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {

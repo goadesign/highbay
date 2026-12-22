@@ -43,7 +43,7 @@ import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices,
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
-import { earlierRequestStates, earlierRequestUpdateWords } from "./domain/earlier-requests";
+import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
 import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
 import type {
   BuildAgreement, ChangeRevision,
@@ -539,7 +539,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const receiptDrafts: ReceiptDraftActions | undefined = card === undefined || disabled
     ? undefined : {
       readCurrent: () => request("get_studio_snapshot", {
-        change_id: card.change_id, request_revision: (successor ?? card).request_revision,
+        change_id: card.change_id, request_revision: (successor ?? card).request_revision, earlier_request_states: true,
       }),
       send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
         change_id: card.change_id, request_revision: revision, answers: [answer],
@@ -990,7 +990,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       earlierRequests={subjectError?.failure?.kind === "fault" && subjectError.failure.basedOn
-        ? earlierRequestStates(subjectError.failure.basedOn, workspace) : undefined}
+        ? unavailableEarlierRequests(subjectError.failure.basedOn, workspace) : undefined}
       onNavigate={onNavigate} onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
       onAsk={subjectNotice === null ? undefined : () => agents.askArchitect(subjectNotice.architectRequest)} />

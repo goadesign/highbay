@@ -17450,6 +17450,9 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 		if p.RequestRevision != nil {
 			values.Add("request_revision", *p.RequestRevision)
 		}
+		if p.EarlierRequestStates != nil {
+			values.Add("earlier_request_states", strconv.FormatBool(*p.EarlierRequestStates))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -28784,6 +28787,19 @@ func unmarshalRunApprovalAvailableResponseBodyToHighbayRunApprovalAvailable(v *R
 func unmarshalRunApprovalBlockedResponseBodyToHighbayRunApprovalBlocked(v *RunApprovalBlockedResponseBody) *highbay.RunApprovalBlocked {
 	res := &highbay.RunApprovalBlocked{
 		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest builds a value of
+// type *highbay.EarlierRequest from a value of type
+// *EarlierRequestResponseBody.
+func unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(v *EarlierRequestResponseBody) *highbay.EarlierRequest {
+	res := &highbay.EarlierRequest{
+		State:           v.State,
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
 	}
 
 	return res

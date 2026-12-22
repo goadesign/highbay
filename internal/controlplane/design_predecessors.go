@@ -11,6 +11,15 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// The states of an earlier request in StudioSnapshot.based_on. See
+// earlierRequestState for what each one means.
+const (
+	earlierRequestAgreed      = "agreed"
+	earlierRequestProposal    = "proposal"
+	earlierRequestRevised     = "revised"
+	earlierRequestUnavailable = "unavailable"
+)
+
 // draftDesignRevision keeps a saved revision's position and whether the
 // evaluated draft's own provenance includes it.
 type draftDesignRevision struct {
@@ -145,30 +154,61 @@ func changeRevisions(refs []*genhighbay.ChangeRevision) []changeRevision {
 	return revisions
 }
 
-// agreedDesignPredecessors resolves the prefix the owner can include without
-// asking them to agree to a predecessor they already confirmed unchanged.
-// Callers hold the card lock so an adoption cannot race this read.
-func (c *ControlPlane) agreedDesignPredecessors(owner string, basis []*genhighbay.ChangeRevision) ([]*genhighbay.BuildAgreement, error) {
+// designPredecessors reads each earlier request a design was made on once, in
+// design order. It returns the prefix the owner can include without agreeing
+// again to a predecessor they already confirmed unchanged, and every earlier
+// request with the state its Change Card shows now. Both come from the same
+// read and the same commitment check, so the Agreement panel never disagrees
+// with what Agree includes. A card that is missing or held by another owner is
+// unavailable and reveals nothing more; a card that cannot be read fails the
+// snapshot. Callers hold the card lock so an adoption cannot race this read.
+func (c *ControlPlane) designPredecessors(
+	owner string, basis []*genhighbay.ChangeRevision,
+) ([]*genhighbay.BuildAgreement, []*genhighbay.EarlierRequest, error) {
 	agreements := []*genhighbay.BuildAgreement{}
+	earlier := make([]*genhighbay.EarlierRequest, 0, len(basis))
 	for _, reference := range changeRevisions(basis) {
-		record, found, err := c.cards.loadWorkflow(reference.ChangeID)
+		state, agreed, err := c.earlierRequestState(owner, reference)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if !found || record.owner != owner || record.agreedRevision() == "" {
-			break
+		if state == earlierRequestAgreed && len(agreements) == len(earlier) {
+			agreements = append(agreements, agreed.reference())
 		}
-		agreement := buildAgreement{ChangeID: reference.ChangeID, RequestRevision: record.agreedRevision()}
-		matching, err := sameDesignCommitments(record, reference.RequestRevision, agreement.RequestRevision)
-		if err != nil {
-			return nil, err
-		}
-		if !matching {
-			break
-		}
-		agreements = append(agreements, agreement.reference())
+		earlier = append(earlier, &genhighbay.EarlierRequest{
+			ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision, State: new(state),
+		})
 	}
-	return agreements, nil
+	return agreements, earlier, nil
+}
+
+// earlierRequestState says what the Change Card of one earlier request shows
+// now about the revision a design recorded. An agreement that keeps the
+// recorded commitments wins over a newer proposal waiting beside it, because
+// Agree includes that agreement. agreed names the agreement when the state is
+// earlierRequestAgreed.
+func (c *ControlPlane) earlierRequestState(owner string, reference changeRevision) (string, buildAgreement, error) {
+	record, found, err := c.cards.loadWorkflow(reference.ChangeID)
+	if err != nil {
+		return "", buildAgreement{}, err
+	}
+	if !found || record.owner != owner {
+		return earlierRequestUnavailable, buildAgreement{}, nil
+	}
+	if revision := record.agreedRevision(); revision != "" {
+		matching, err := sameDesignCommitments(record, reference.RequestRevision, revision)
+		if err != nil {
+			return "", buildAgreement{}, err
+		}
+		if matching {
+			return earlierRequestAgreed, buildAgreement{ChangeID: reference.ChangeID, RequestRevision: revision}, nil
+		}
+	}
+	latest := record.latest().card
+	if latest.RequestRevision == reference.RequestRevision && latest.Status == StatusNeedsConfirmation {
+		return earlierRequestProposal, buildAgreement{}, nil
+	}
+	return earlierRequestRevised, buildAgreement{}, nil
 }
 
 // designBasisMatches checks that every saved predecessor has the same design

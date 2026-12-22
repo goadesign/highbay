@@ -8,10 +8,12 @@ import type { EarlierRequestStates } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
 
 // EarlierRequestKind names one kind of earlier request Agree waits for.
-export type EarlierRequestKind = "notReady" | "changed" | "unreadable" | "missing";
+export type EarlierRequestKind = "agreeFirst" | "alreadyAgreed" | "notReady" | "changed" | "unreadable" | "missing";
 
 // earlierRequestKinds lists the kinds in the order the panel shows them.
-export const earlierRequestKinds: readonly EarlierRequestKind[] = ["notReady", "changed", "unreadable", "missing"];
+export const earlierRequestKinds: readonly EarlierRequestKind[] = [
+  "agreeFirst", "alreadyAgreed", "notReady", "changed", "unreadable", "missing",
+];
 
 // EarlierRequestBlockerIDs names the consequence line and each kind's label,
 // so Agree can be described by exactly what the panel shows.
@@ -32,6 +34,8 @@ export interface EarlierRequestBlockersProps {
 // earlierRequestKindLabels are the short labels that say what each kind of
 // request needs, wherever a view groups earlier requests by kind.
 export const earlierRequestKindLabels: Record<EarlierRequestKind, string> = {
+  agreeFirst: "Agree first",
+  alreadyAgreed: "Already agreed",
   notReady: "Not ready yet",
   changed: "Revised since this design",
   unreadable: "Can’t be read",
@@ -62,12 +66,21 @@ export interface EarlierRequestGroupList {
 // earlierRequestConsequence says once what Agree waits for. A revised request
 // can never become ready at the recorded revision, so this design needs an
 // update. A request Highbay can't read or find is not something the Architect
-// can repair, so that line states only that Agree waits.
-export function earlierRequestConsequence({ notReady, changed, unreadable, missing }: Omit<EarlierRequestStates, "included">) {
+// can repair, so that line states only that Agree waits. An agreement after a
+// request the person has not agreed to joins this design only once that
+// request is agreed on its own, so the line names that request.
+export function earlierRequestConsequence(waiting: Omit<EarlierRequestStates, "included">) {
+  const { agreeFirst, notReady, changed, unreadable, missing } = waiting;
   if (changed.length > 0) return "The Architect needs to update this design before you can agree.";
   if (unreadable.length + missing.length > 0) return "You can’t agree while Highbay can’t read or find an earlier request below.";
-  if (notReady.length > 0) return "You can agree once each earlier request below is ready.";
-  return undefined;
+  if (agreeFirst.length === 1) {
+    const [first] = agreeFirst;
+    return <>Agree to {first.title === undefined ? <code>{first.changeID}</code> : `“${first.title}”`} on its own, then agree here.</>;
+  }
+  if (agreeFirst.length > 1) return "Agree to each request under Agree first on its own, then agree here.";
+  // Agree already includes the leading agreements, so an agreement here
+  // always follows a request in one of the groups above.
+  return notReady.length > 0 ? "You can agree once each earlier request below is ready." : undefined;
 }
 
 // EarlierRequestBlockers renders nothing when Agree waits for no earlier request.
@@ -75,6 +88,7 @@ export function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpda
   const consequence = earlierRequestConsequence(waiting);
   if (consequence === undefined) return null;
   const listed: Record<EarlierRequestKind, readonly ListedEarlierRequest[]> = {
+    agreeFirst: waiting.agreeFirst, alreadyAgreed: waiting.alreadyAgreed,
     notReady: waiting.notReady, changed: waiting.changed, unreadable: waiting.unreadable,
     missing: waiting.missing.map((request) => ({ ...request, address: null })),
   };

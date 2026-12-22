@@ -5865,7 +5865,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waiting: { notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -8674,7 +8674,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waiting: { notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -10992,7 +10992,7 @@ test("early agreement closes when the review finishes or the proposal changes", 
   ];
   const render = (state, revision) => React.act(() => root.render(React.createElement(ProposalAgreement, {
     state, prominent: true, disabled: false, launchUnavailable: false, updating: false,
-    includes: [], newServiceCode: [], waiting: { notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
+    includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
@@ -11030,19 +11030,24 @@ test("early agreement closes when the review finishes or the proposal changes", 
 });
 
 test("earlier requests say what Agree needs and what a failed design read builds on", () => {
-  const { earlierRequestStates, earlierRequestUpdateWords } = bundleChannelModule("src/domain/earlier-requests.ts");
+  const { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } =
+    bundleChannelModule("src/domain/earlier-requests.ts");
   const key = (change, revision) => JSON.stringify([change, revision]);
   // Saved change IDs are "change-" and 32 hex digits.
   const change = (seed) => "change-" + seed.repeat(32 / seed.length);
   const [lookup, holds, refunds, partial, notes, broken, untitled, gone] =
     ["0a1b", "1c2d", "2e3f", "3a4b", "4c5d", "5e6f", "6a7b", "7c8d"].map(change);
   const refundTitle = "Let a support agent refund a cancelled order that was paid with two cards and a gift balance";
-  // Design order: a ready proposal, one blocked at the recorded revision, two
-  // revised since with the same long title, one sent back for redesign, two
-  // unreadable (one without a summary), and one Highbay no longer lists.
-  const pending = [lookup, holds, refunds, partial, notes, broken, untitled, gone]
+  // Design order, with the state the server read for each: a ready proposal,
+  // one blocked at the recorded revision, two revised since with the same
+  // long title, one sent back for redesign, two unreadable (one without a
+  // summary), and one Highbay no longer lists, whose state is absent.
+  const recorded = [lookup, holds, refunds, partial, notes, broken, untitled, gone]
     .map((id) => ({ change_id: id, request_revision: id + "@1" }));
-  const states = earlierRequestStates(pending, {
+  const serverStates = ["proposal", "proposal", "revised", "revised", "revised", "unavailable", "unavailable", undefined];
+  const pending = recorded.map((request, index) => serverStates[index] === undefined ? request
+    : { ...request, state: serverStates[index] });
+  const workspace = {
     ready_proposals: [
       { change_id: refunds, request_revision: refunds + "@2", summary: refundTitle },
       { change_id: lookup, request_revision: lookup + "@1", summary: "Look up an order" },
@@ -11054,11 +11059,14 @@ test("earlier requests say what Agree needs and what a failed design read builds
     ],
     agreement_summaries: [], merged: [],
     unreadable: [{ change_id: broken, summary: "Split an order" }, { change_id: untitled }],
-  });
+  };
+  const states = earlierRequestStates(pending, workspace);
   const at = (id) => ({ kind: "change", id, proposal: { revision: id + "@1" } });
   assert.deepEqual(JSON.parse(JSON.stringify(states)), {
     included: [{ id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: at(lookup) }],
     notReady: [{ id: key(holds, holds + "@1"), changeID: holds, title: "Hold an order for review", address: at(holds) }],
+    agreeFirst: [],
+    alreadyAgreed: [],
     changed: [
       { id: key(refunds, refunds + "@1"), changeID: refunds, title: refundTitle, address: { kind: "change", id: refunds } },
       { id: key(partial, partial + "@1"), changeID: partial, title: refundTitle, address: { kind: "change", id: partial } },
@@ -11070,6 +11078,32 @@ test("earlier requests say what Agree needs and what a failed design read builds
     ],
     missing: [{ id: key(gone, gone + "@1"), changeID: gone }],
   }, "only a request still at the recorded revision can become ready; an unreadable one is not assumed changed");
+  assert.deepEqual(JSON.parse(JSON.stringify(earlierRequestStates([
+    { change_id: lookup, request_revision: lookup + "@1", state: "revised" },
+  ], workspace).changed)), [
+    { id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: { kind: "change", id: lookup } },
+  ], "the server's state decides, even when the workspace lists a ready proposal at the recorded revision");
+
+  // A request agreed after one the person has not agreed to: Agree here
+  // includes it only once the request before it is agreed on its own.
+  const [later, after] = ["8e9f", "9a0b"].map(change);
+  const agreedLater = earlierRequestStates([
+    { change_id: lookup, request_revision: lookup + "@1", state: "proposal" },
+    { change_id: later, request_revision: later + "@1", state: "agreed" },
+    { change_id: after, request_revision: after + "@1", state: "proposal" },
+  ], {
+    ...workspace,
+    ready_proposals: [...workspace.ready_proposals, { change_id: after, request_revision: after + "@1", summary: "Print a packing slip" }],
+    designing: [{ change_id: later, summary: "Email a pickup code, revised", state: "proposal", request_revision: later + "@3" }],
+    agreement_summaries: [{ change_id: later, request_revision: later + "@2", summary: "Email a pickup code" }],
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(agreedLater)), {
+    included: [{ id: key(after, after + "@1"), changeID: after, title: "Print a packing slip", address: at(after) }],
+    notReady: [],
+    agreeFirst: [{ id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: at(lookup) }],
+    alreadyAgreed: [{ id: key(later, later + "@1"), changeID: later, title: "Email a pickup code", address: { kind: "change", id: later } }],
+    changed: [], unreadable: [], missing: [],
+  }, "a ready proposal before an agreement is agreed on its own first; the agreement is named by its agreed title");
   assert.equal(earlierRequestUpdateWords(states.changed), [
     "Update this design to use the current version of these earlier requests:",
     `- “${refundTitle}” (${refunds})`,
@@ -11092,7 +11126,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
   const opened = [];
   let requested = 0;
   const { included, ...blocked } = states;
-  const none = { notReady: [], changed: [], unreadable: [], missing: [] };
+  const none = { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] };
   const render = (waiting, editable = true) => React.act(() => root.render(React.createElement(ProposalAgreement, {
     state: "ready", prominent: true, disabled: true, launchUnavailable: false, updating: false,
     includes: included, newServiceCode: [], waiting, holdFirst: false,
@@ -11157,6 +11191,18 @@ test("earlier requests say what Agree needs and what a failed design read builds
     assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three", "Four"]);
     assert.equal(button("Show fewer").getAttribute("aria-expanded"), "true");
 
+    const { included: alsoIncluded, ...waitingFirst } = agreedLater;
+    render(waitingFirst);
+    assert.equal(consequence().textContent, "Agree to “Look up an order” on its own, then agree here.",
+      "the panel names the request to agree to first, not an automatic inclusion");
+    assert.deepEqual(groups().map((group) => label(group).textContent), ["Agree first", "Already agreed"]);
+    assert.deepEqual(groups().map(shown), [["Look up an order"], ["Email a pickup code"]]);
+    assert.equal(button("Agree and build").disabled, true);
+    assert.equal(alsoIncluded.map(({ title }) => title).join(), "Print a packing slip",
+      "a proposal after the agreement stays included once the requests before it are agreed");
+    render({ ...waitingFirst, agreeFirst: [...waitingFirst.agreeFirst, waitingFirst.alreadyAgreed[0]] });
+    assert.equal(consequence().textContent, "Agree to each request under Agree first on its own, then agree here.");
+
     render(none);
     assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "no earlier request leaves nothing to explain");
     assert.equal(describedBy(), null);
@@ -11176,13 +11222,14 @@ test("earlier requests say what Agree needs and what a failed design read builds
     const headings = () => [...host.querySelectorAll("h1")].map((item) => item.textContent);
     const details = () => host.querySelector(".technical-details pre");
     const announced = () => [...host.querySelectorAll("[role=alert]")].map((item) => item.textContent);
-    fallback(states, readError, fault);
+    const unlisted = unavailableEarlierRequests(recorded, workspace);
+    fallback(unlisted, readError, fault);
     assert.deepEqual(headings(), ["Could not read the design for this request."]);
     assert.deepEqual(announced(), ["Could not read the design for this request."],
       "a server fault announces the summary, not its output");
     assert.equal(host.querySelector("[role=alert] h1") !== null, true, "the announced summary stays the page heading");
     const alertNode = host.querySelector("[role=alert]");
-    fallback(states, readError, { kind: "fault" });
+    fallback(unlisted, readError, { kind: "fault" });
     assert.equal(host.querySelector("[role=alert]") === alertNode, true, "the same failure read again is not announced again");
     assert.deepEqual([...host.querySelectorAll("button")].map((item) => item.textContent),
       ["Retry", "Ask the Architect", "Technical details"], "recovery comes before the server's output");
@@ -11767,7 +11814,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       updating: false,
       includes: [],
       newServiceCode: [],
-      waiting: { notReady: [], changed: [], unreadable: [], missing: [] },
+      waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: () => {},
       onAgree: () => {},
@@ -12304,7 +12351,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
         command_dir: "services/refudns-api/cmd/run",
         code: "new",
       }],
-      waiting: { notReady: [], changed: [], unreadable: [], missing: [] },
+      waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: baseSnapshot.flows, affectedFlowKeys: new Set(baseSnapshot.flows.map((flow) => flow.key)), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: noop,
       onAgree: noop,

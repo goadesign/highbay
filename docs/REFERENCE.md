@@ -2790,6 +2790,7 @@ source files, and step-through data.
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
+| `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
 | `new_service_code` | The implementation and command locations a proposal reserves for new source. The proposal shows the folders before Agreement. |
@@ -2801,6 +2802,28 @@ source files, and step-through data.
 | `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |
 | `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 | `repository_document_commit` | For the owner reading a saved design, the repository commit that supplied its linked references, when available. Use it as `expected_commit` through [`get_revision_repository_document`](#get_revision_repository_document). |
+
+Pass `earlier_request_states=true` to receive, on every `based_on` request,
+the `state` its Change Card shows when the snapshot is read:
+
+| `state` | Meaning |
+| --- | --- |
+| `agreed` | The request's current agreement keeps the commitments of the recorded revision. |
+| `proposal` | The request's latest revision is the recorded one, and it still waits for agreement. |
+| `revised` | The request's latest design is a different revision, so this design needs an update. |
+| `unavailable` | The caller cannot read the request. Highbay says nothing more about it. |
+
+The browser offers Agree only when every request after `agreed_predecessors`
+is a `proposal` ready for agreement, and then agrees those proposals in design
+order before this one. A request with no state is never treated as ready. When
+an `agreed` request follows a `proposal`, as in `[proposal, agreed]`, the
+person first agrees to the `proposal` on its own; the next snapshot then lists
+both in `agreed_predecessors`.
+Requests that omit the parameter or pass `false` receive `based_on` without
+states, the original response shape, so a page open across an update can keep
+reading the proposal. Highbay can remove this compatibility choice once it
+requires those earlier pages to reload before they can read an updated
+snapshot.
 
 | Refusal | When |
 | --- | --- |

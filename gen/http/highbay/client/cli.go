@@ -4041,7 +4041,8 @@ func BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocum
 
 // BuildGetStudioSnapshotPayload builds the payload for the highbay
 // get_studio_snapshot endpoint from CLI flags.
-func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string) (*highbay.GetStudioSnapshotPayload, error) {
+func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string, highbayGetStudioSnapshotEarlierRequestStates *string) (*highbay.GetStudioSnapshotPayload, error) {
+	var err error
 	var changeID *string
 	{
 		if highbayGetStudioSnapshotChangeID != nil {
@@ -4054,9 +4055,21 @@ func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, hig
 			requestRevision = highbayGetStudioSnapshotRequestRevision
 		}
 	}
+	var earlierRequestStates *bool
+	{
+		if highbayGetStudioSnapshotEarlierRequestStates != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayGetStudioSnapshotEarlierRequestStates)
+			earlierRequestStates = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for earlierRequestStates, must be BOOL")
+			}
+		}
+	}
 	v := &highbay.GetStudioSnapshotPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
+	v.EarlierRequestStates = earlierRequestStates
 
 	return v, nil
 }
