@@ -6984,8 +6984,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const channelPopHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
     ...quickMessage, words: "@Builder · catalog Please check this", recipient: { to: "team" }, busy: false, tracker: undefined,
   }));
-  assert.match(channelPopHtml, /role="combobox"[^>]*>[^]*?<span[^>]*>Project channel<\/span>/,
-    "the shared channel draft keeps the Project channel recipient in Quick message");
+  assert.match(channelPopHtml, /role="combobox"[^>]*>[^]*?<span[^>]*>Notify automatically<\/span>/,
+    "Quick Message keeps the channel draft's default notification choice");
+  assert.match(channelPopHtml, /Everyone in Project channel can read this\./,
+    "Quick Message names the shared audience before typing");
   assert.doesNotMatch(channelPopHtml, /data-role="guide"|quick-message-busy/,
     "the channel route does not show an individual recipient or that agent's availability");
 
@@ -14544,7 +14546,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       "focusing a message when all messages fit on screen must not show Jump to latest");
     assert.equal(host.querySelector('button[aria-label="Agent terminals"]') === null, true,
       "ProjectChannel omits duplicate Agent terminals dropdown");
-    assert.equal(host.querySelector('.channel-recipient-select [role="combobox"]')?.textContent, "To: Project channel",
+    assert.equal(host.querySelector('.channel-recipient-select [role="combobox"]')?.textContent, "Notify automatically",
       "the picker names the channel before the sender selects or mentions a recipient");
 
     // Long feed: scrolling up reveals Jump to latest; sending a reply re-anchors auto-follow & scrolls to bottom.

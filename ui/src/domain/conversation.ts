@@ -329,10 +329,9 @@ export function contextualQuickPrompts(
   }
 }
 
-// replyRecipientForMessage returns the composer recipient that routes a reply
-// back to message's sender, or undefined when no live target can receive it.
-// Project channel posts thread via { to: "team" } + reply_to; inbox DMs require
-// an exact addressable sender.
+// replyRecipientForMessage selects who to notify when writing in Project channel.
+// A channel post can be threaded. An inbox message has no channel parent, so
+// answering it requires an addressable sender to notify.
 export function replyRecipientForMessage(
   message: Pick<TeamMessage, "target" | "sender_role" | "sender">,
   roles: readonly TeamRoleState[],

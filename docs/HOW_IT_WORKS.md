@@ -641,9 +641,15 @@ agents that owe work, failed active sessions, and questions agents asked
 you), and passing verifications. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
-from any view to send a quick message. In Activity, the agent's card shows its
-latest project message. Choose **Reply** to answer on the card, or **Open in
-Project channel** to read the message in context. Choose **Open terminal** to
+from any view to send a quick message. Everyone in **Project channel** can read
+the messages and attachments you send from Highbay. Use **Notify agent** to
+address an agent, and use `@` mentions to address other agents. **Notify
+automatically** uses the reply and mentions, or addresses the Architect if
+neither addresses an agent. For an inbox message, choose **Reply in Project channel** to
+write a shared message that notifies its sender. The original stays in your
+inbox. In Activity, the agent's card shows its latest project message. Choose
+**Reply** to answer on the card, or **Open in Project channel** to read the
+message in context. Choose **Open terminal** to
 see the live session and use the switcher to open another agent's terminal. An attached
 terminal opens read-only. Reply in the window where you started it. Use **Models**
 to choose a managed agent’s model and permission setting for the next start,

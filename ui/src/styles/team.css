@@ -16,17 +16,16 @@
   overflow-wrap: break-word;
 }
 
-.channel-audience,
 .workspace-messages,
 .workspace-channel-compose {
   inline-size: min(100%, var(--channel-column-w));
   margin-inline: auto;
 }
 
-.channel-audience {
-  padding-block: var(--s3);
+.channel-composer-audience {
+  margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .channel-offline,

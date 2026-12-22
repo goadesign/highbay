@@ -258,9 +258,36 @@ export function ChannelReplyDraft({ disabled, onCancel, ...parent }: ReplyMessag
   );
 }
 
+// ProjectChannelAudience names who can read text and files sent from the editors.
+export function ProjectChannelAudience({ id, notify }: { id: string; notify?: string }) {
+  return <p id={id} className="channel-composer-audience">
+    {notify === undefined ? "" : `Notify ${notify}. `}Everyone in Project channel can read this.
+  </p>;
+}
+
+// channelNotificationOptions gives the two editors the same notification choices.
+export function channelNotificationOptions(
+  builders: readonly TeamRoleState[], tester: TeamRoleState | undefined,
+  serviceTitles?: ReadonlyMap<string, string>, singleServiceKey?: string,
+): SelectOption[] {
+  const also = "Agents you @mention or reply to may also be notified.";
+  return [
+    { value: "team", label: "Notify automatically", detail: "Use the reply and @mentions. If neither addresses an agent, notify the Architect." },
+    { value: "guide", label: "Notify Architect", detail: also },
+    { value: "skeptic", label: "Notify Skeptic", detail: also },
+    ...builders.filter((builder) => builders.length === 1 || builder.service_key !== undefined).map((builder) => ({
+      value: builder.service_key === undefined ? "builder" : `builder:${builder.service_key}`,
+      label: `Notify ${formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey)}`,
+      detail: also,
+    })),
+    ...(tester === undefined ? [] : [{ value: "test_writer", label: "Notify Tester", detail: also }]),
+    { value: "all", label: "Notify everyone", detail: "Notify every active agent." },
+  ];
+}
+
 // QuickMessagePopover floats cleanly at the bottom-right corner without blocking
-// the active stage, sharing the Project channel draft and sending directly to
-// the selected agent on Enter (Shift+Enter for newline).
+// the active stage. Enter sends the shared Project channel draft with its
+// chosen notifications. Shift+Enter inserts a newline.
 export function QuickMessagePopover({
   open,
   stage,
@@ -283,7 +310,7 @@ export function QuickMessagePopover({
   onOpenChannel,
   startRole,
 }: QuickMessagePopoverProps) {
-  const titleID = useId();
+  const audienceID = useId();
   const shortcutID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const onCloseRef = useRef(onClose);
@@ -310,22 +337,6 @@ export function QuickMessagePopover({
 
   if (!open) return null;
 
-  const recipientOptions: SelectOption[] = [
-    { value: "team", label: "Project channel", detail: reply === undefined
-      ? "Notify the Architect unless you mention another agent" : "Post this reply in Project channel" },
-    { value: "guide", label: "Architect", detail: "Always notify the Architect" },
-    { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
-    ...builders.map((builder) => {
-      const display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
-      const value = builders.length === 1 && builder.service_key === undefined
-        ? "builder"
-        : builder.service_key === undefined ? "builder" : `builder:${builder.service_key}`;
-      return { value, label: display, detail: "Implements the service" };
-    }),
-    ...(tester === undefined ? [] : [{ value: "test_writer", label: "Tester", detail: "Writes verification tests" }]),
-    { value: "all", label: "Everyone", detail: "Notify every active agent" },
-  ];
-
   const targetRole = recipient.to === "team" ? undefined : roles.find((role) =>
     role.role === recipient.to &&
     (recipient.to !== "builder" || recipient.serviceKey === undefined || role.service_key === recipient.serviceKey));
@@ -334,18 +345,18 @@ export function QuickMessagePopover({
     <aside
       className="quick-message-popover"
       role="dialog"
-      aria-labelledby={titleID}
+      aria-label="Quick Message"
     >
       <div className="quick-message-head">
-        <div className="quick-message-title" id={titleID}>
+        <div className="quick-message-title">
           {recipient.to === "team"
             ? <RoleAvatar role="service" initial={recipient.broadcast ? "@" : "#"} />
             : <RoleAvatar role={recipient.to} />}
           <Select
             size="sm"
-            aria-label="Message recipient"
+            aria-label="Notify agent"
             value={encodeRecipient(recipient)}
-            options={recipientOptions}
+            options={channelNotificationOptions(builders, tester, serviceTitles, singleServiceKey)}
             disabled={busy || disabled}
             onValueChange={(next) => {
               const parsed = decodeRecipient(next);
@@ -408,10 +419,11 @@ export function QuickMessagePopover({
               inputRef.current?.focus({ preventScroll: true });
             }} />
         )}
+        <ProjectChannelAudience id={audienceID} />
         <Textarea
           ref={inputRef}
-          aria-label="Quick message to agent"
-          aria-describedby={shortcutID}
+          aria-label="Quick message"
+          aria-describedby={`${audienceID} ${shortcutID}`}
           rows={3}
           value={words}
           readOnly={busy}
