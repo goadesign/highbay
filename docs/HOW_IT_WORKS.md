@@ -413,7 +413,8 @@ question. Select an option to send it. Use **See what changes** to preview an
 option's effect before choosing it, or enter your own words and select **Send**.
 A question that is not linked to a flow says before you answer that your
 answer goes to the Architect in Project channel. The post quotes the question
-and a chosen option as text, so only mentions in your own words notify agents.
+and a chosen option as text, so a mention in them notifies nobody; a mention in
+your own words notifies that agent.
 The answer appears where the question was, and the next open question appears
 below it. The activity panel shows when the Architect can take the work. When
 the updated design is ready, the answer links to the parts that changed.

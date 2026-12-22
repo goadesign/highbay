@@ -100,14 +100,45 @@ func TestMessageText(t *testing.T) {
 		},
 		{
 			// The person's words are the message text, so the post does not
-			// repeat them; get_change reports the exact answer.
+			// repeat them.
 			name: "an answer in the person's own words",
-			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Count refunds too.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
-				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Count refunds too."}},
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Count refunds too. ", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Count refunds too. "}},
 			)},
 			answers: []controlplane.RequestedAnswer{{QuestionID: "q1", Question: "What does the limit count?", Answer: "Count refunds too."}},
+			want: "@guide-1 Count refunds too. \n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`, answered by my message above:\n\n> What does the limit count?\n\n" + answerInstructions,
+		},
+		{
+			// Typed answers other than the message text are the person's
+			// words too: each is quoted under its question, and a mention in
+			// one notifies nobody.
+			name: "answers in the person's own words beside a different message",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Please revise", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Refund @all members", "q2": "Ask the manager first"}},
+			)},
+			answers: []controlplane.RequestedAnswer{
+				{QuestionID: "q1", Question: "Who gets the refund?", Answer: "Refund @all members"},
+				{QuestionID: "q2", Question: "Who approves?", Answer: "Ask the manager first"},
+			},
+			want: "@guide-1 Please revise\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
+				"\n\nQuestion `q1`, answered in my own words:\n\n> Who gets the refund?  \n> → Refund &#64;all members" +
+				"\n\nQuestion `q2`, answered in my own words:\n\n> Who approves?  \n> → Ask the manager first\n\n" + answerInstructions,
+		},
+		{
+			// Only the answer equal to the message points to it; the other
+			// keeps its own words under its own question.
+			name: "an answer equal to the message beside another typed answer",
+			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Count refunds too.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q1": "Count refunds too.", "q2": "Ask the manager first"}},
+			)},
+			answers: []controlplane.RequestedAnswer{
+				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Count refunds too."},
+				{QuestionID: "q2", Question: "Who approves?", Answer: "Ask the manager first"},
+			},
 			want: "@guide-1 Count refunds too.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):" +
-				"\n\nQuestion `q1`, answered in my own words:\n\n> What does the limit count?\n\n" + answerInstructions,
+				"\n\nQuestion `q1`, answered by my message above:\n\n> What does the limit count?" +
+				"\n\nQuestion `q2`, answered in my own words:\n\n> Who approves?  \n> → Ask the manager first\n\n" + answerInstructions,
 		},
 		{
 			name: "answers taken back to what the draft implements",
@@ -279,6 +310,63 @@ func TestDesignNoteMessage(t *testing.T) {
 	assert.Equal(t, "unprocessable", errorName(err))
 	assert.ErrorContains(t, err, "message and its design reference are too long")
 	assert.ErrorContains(t, err, "copy it before selecting a shorter passage")
+}
+
+// TestAnswersMessageLimit checks a post of answers against the pinned Chorus
+// decoder. The questions it quotes are the Architect's words, so the post may
+// fill a Chorus message, and a longer one is refused with a recovery that
+// does not ask the person to shorten words they did not write.
+func TestAnswersMessageLimit(t *testing.T) {
+	guide := teamRole{Role: "guide", Handle: "guide-1"}
+	skeptic := teamRole{Role: "skeptic", Handle: "skeptic-1"}
+	send := func(text string, answers ...controlplane.RequestedAnswer) (string, error) {
+		chosen := make(map[string]string, len(answers))
+		for _, answer := range answers {
+			chosen[answer.QuestionID] = answer.Answer
+		}
+		payload := genhighbay.SendTeamMessagePayload{To: "guide", Text: text, Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
+			&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: chosen},
+		)}
+		got, _, err := messageText(&payload, guide, skeptic, []teamRole{guide}, "", false, answers, nil)
+		return got, err
+	}
+
+	// Quoting escapes each backtick, dot, dash, bracket and colon, so this
+	// 3,500-character question, which fit in an ordinary 4,000-character
+	// message before questions were quoted, now takes more.
+	question := strings.Repeat("Use `refund.limit` - e.g. 500.00 - or [store.max]: which one? ", 57)[:3500]
+	choice := controlplane.RequestedAnswer{QuestionID: "q1", Question: question, Answer: "Use refund.limit", Option: true}
+	got, err := send("I chose this option.", choice)
+	require.NoError(t, err)
+	assert.Greater(t, utf8.RuneCountInString(got), chorusTextLimit)
+
+	// A post that fills a Chorus message is accepted, and Chorus refuses
+	// one character more.
+	choice.Question += strings.Repeat("語", chorusPostLimit-utf8.RuneCountInString(got))
+	got, err = send("I chose this option.", choice)
+	require.NoError(t, err)
+	assert.Equal(t, chorusPostLimit, utf8.RuneCountInString(got))
+	post := &genchorusserver.PostMessageRequestBody{
+		Sender: new("you-1"), Kind: new("human"), To: new("#design"), Text: &got,
+	}
+	require.NoError(t, genchorusserver.ValidatePostMessageRequestBody(post))
+	over := got + "語"
+	post.Text = &over
+	require.Error(t, genchorusserver.ValidatePostMessageRequestBody(post))
+
+	// Highbay refuses that post before sending it, and names who can
+	// shorten the question.
+	choice.Question += "語"
+	_, err = send("I chose this option.", choice)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.ErrorContains(t, err, "This question is too long to quote with your answer in one Project channel message")
+	assert.ErrorContains(t, err, "Ask the Architect to shorten it, then send your answer again.")
+
+	// Several answers can also be sent one at a time.
+	second := controlplane.RequestedAnswer{QuestionID: "q2", Question: "Who approves?", Answer: "Ask the manager first"}
+	_, err = send("Please revise", choice, second)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.ErrorContains(t, err, "Send the answers one at a time, or ask the Architect to shorten the questions.")
 }
 
 // TestMessageTextResolvesRoleMentions follows a user's role names through the
@@ -592,7 +680,7 @@ func TestSendMessageQuotesSavedAnswers(t *testing.T) {
 		},
 		{
 			name: "the person's own words", text: "Ask @Skeptic first.", answer: "Ask @Skeptic first.",
-			context: "Question `q1`, answered in my own words:\n\n> Should we notify &#64;all members when a hold expires?\n\n",
+			context: "Question `q1`, answered by my message above:\n\n> Should we notify &#64;all members when a hold expires?\n\n",
 			started: []string{"guide", "skeptic"},
 		},
 	} {

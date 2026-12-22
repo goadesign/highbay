@@ -5268,12 +5268,17 @@ question, and
 `pending_answers`. On an agreed revision, an answer equal to the confirmed one
 is recorded only when it replaces a recorded answer, which takes back an
 earlier request to change it. The message
-the Architect reads quotes each question's text, and the option the person
-chose, as literal text, so a mention in a question or an option notifies
-nobody. An answer in the person's own words is not repeated there: the
-browser sends it as `text`, or a short sentence when the person chose an
-option, so an option is never posted as the person's words. `get_change`
-reports the exact answers. A message that
+the Architect reads quotes each question's text and its answer as literal
+text, so a mention in a question, an option or an answer notifies nobody. An
+answer equal to `text` is not repeated: its question says that the message
+answers it. The browser sends the person's own words as `text`, or a short
+sentence when the person chose an option, so an option is never posted as the
+person's words. `get_change` reports the exact answers. The complete post
+must fit in one 16,000-character Chorus message; `text` keeps its
+3,500-character limit. When the quoted questions make the post longer,
+Highbay returns `422` before posting, asks the person to have the Architect
+shorten the question or to send several answers one at a time, and the
+browser keeps the answer. A message that
 cannot be posted records nothing, so no answer is ever reported as waiting for
 an Architect who did not receive it. Highbay handles one such message at a time.
 
@@ -5281,7 +5286,7 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 | --- | --- |
 | `not_found` (`404`) | `revise_answers` names a `change_id` with no card. |
 | `conflict` (`409`) | A person question already has an answer awaiting delivery, or it was delivered or withdrawn during this send. The duplicate reply is refused before posting. A verification check no longer has the repair assignment the person saw. For `revise_answers`, a `request_revision` is no longer latest. If the revision changed while posting, the message was sent and no answer was recorded. |
-| `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. A verification reply supplies another recipient or subject through the top-level `to`, `service_key`, `reply_to`, or `guide_choice`. |
+| `unprocessable` (`422`) | `revise_answers` carries no answer, answers a question the revision does not ask, or quotes questions that make the post longer than 16,000 characters. A verification reply supplies another recipient or subject through the top-level `to`, `service_key`, `reply_to`, or `guide_choice`. |
 | `delivery_unknown` (`502`) | Highbay could not confirm whether Chorus posted the message. Check Project channel before sending again. |
 
 <a id="show_team_pane"></a>
