@@ -516,7 +516,7 @@ func TestUpdateCommandHandsTheProjectToTheNextServer(t *testing.T) {
 						func(context.Context, *project.State) (string, error) {
 							observed.launched = true
 							return "", errors.New("the test starts no server")
-						}, nil)
+						})
 					stopOpening()
 				}
 				seen <- observed

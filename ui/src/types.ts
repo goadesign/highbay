@@ -565,7 +565,7 @@ export interface EarlierPreservedReview {
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
-  state?: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
 }
 
 export interface EarlyAgreementReview {
@@ -2223,6 +2223,11 @@ export interface VerifiedBuildTarget {
   target: BuildTarget;
 }
 
+export interface WaitingAgreementDetails {
+  approval_blockers: BuildAgreement[];
+  order_blocker?: BuildAgreement;
+}
+
 export interface WorkingCopyFile {
   index_status: " " | "M" | "T" | "A" | "D" | "U" | "?";
   key: string;
@@ -2349,6 +2354,7 @@ export interface WorkspaceOverview {
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
+  waiting_agreement_details: WaitingAgreementDetails;
   waiting_agreements: BuildAgreement[];
 }
 
@@ -2396,10 +2402,7 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export interface GetWorkspaceRequest {
-  "baseline_details"?: boolean;
-  "conversation_activity"?: boolean;
-}
+export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2620,7 +2623,6 @@ export type ConfigureModelRequest = ConfigureModelPayload;
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
-  "earlier_request_states"?: boolean;
 }
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
@@ -2668,9 +2670,7 @@ export type DeclineRevisionRequest = DeclineRevisionPayload;
 
 export type DeferProposalRequest = ChangeRevision2 & { "change_id": string };
 
-export interface GetTeamConversationRequest {
-  "conversation_activity"?: boolean;
-}
+export type GetTeamConversationRequest = Record<string, never>;
 
 export type SendTeamMessageRequest = SendTeamMessagePayload;
 
@@ -2872,16 +2872,8 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  if (request.baseline_details !== undefined) {
-    query.set("baseline_details", String(request.baseline_details));
-  }
-  if (request.conversation_activity !== undefined) {
-    query.set("conversation_activity", String(request.conversation_activity));
-  }
-  const search = query.toString();
-  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
+function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
+  return { path: "/workspace/overview", body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -3209,9 +3201,6 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   if (request.request_revision !== undefined) {
     query.set("request_revision", String(request.request_revision));
   }
-  if (request.earlier_request_states !== undefined) {
-    query.set("earlier_request_states", String(request.earlier_request_states));
-  }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
 }
@@ -3302,13 +3291,8 @@ function encodeDeferProposal(request: DeferProposalRequest): EncodedRequest {
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/defer", body: JSON.stringify(payload) };
 }
 
-function encodeGetTeamConversation(request: GetTeamConversationRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  if (request.conversation_activity !== undefined) {
-    query.set("conversation_activity", String(request.conversation_activity));
-  }
-  const search = query.toString();
-  return { path: "/team/conversation" + (search === "" ? "" : "?" + search), body: undefined };
+function encodeGetTeamConversation(_request: GetTeamConversationRequest): EncodedRequest {
+  return { path: "/team/conversation", body: undefined };
 }
 
 function encodeSendTeamMessage(request: SendTeamMessageRequest): EncodedRequest {
@@ -7870,6 +7854,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "EarlierRequest": {
     "type": "object",
     "required": [
+      "state",
       "change_id",
       "request_revision"
     ],
@@ -16880,6 +16865,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WaitingAgreementDetails": {
+    "type": "object",
+    "required": [
+      "approval_blockers"
+    ],
+    "properties": {
+      "approval_blockers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildAgreement"
+        }
+      },
+      "order_blocker": {
+        "$ref": "#/$defs/BuildAgreement"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkingCopyFile": {
     "type": "object",
     "required": [
@@ -17821,6 +17824,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "ready_agreements",
       "waiting_agreements",
       "preparing_agreements",
+      "waiting_agreement_details",
       "set_aside_agreements",
       "checkable_merges",
       "agreement_summaries",
@@ -17931,6 +17935,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/WorkspaceAttention"
         }
+      },
+      "waiting_agreement_details": {
+        "$ref": "#/$defs/WaitingAgreementDetails"
       },
       "waiting_agreements": {
         "type": "array",

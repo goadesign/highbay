@@ -185,16 +185,18 @@ export function WorkspaceLink({ address, current, muted, attention, label, title
   documentLink?: boolean;
   proposalLink?: boolean;
 }) {
+  const waitingLink = address.kind === "build" && address.focus === "waiting-requests";
   return (
     <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
       data-document-link={documentLink || undefined}
       data-proposal-link={proposalLink || undefined}
+      data-waiting-build-link={waitingLink || undefined}
       data-muted={muted || undefined} data-attention={attention || undefined} title={title}
       aria-current={current === true ? "page" : current || undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (documentLink || proposalLink) event.currentTarget.focus({ preventScroll: true });
+        if (documentLink || proposalLink || waitingLink) event.currentTarget.focus({ preventScroll: true });
         onNavigate(address);
       }}>
       {children}

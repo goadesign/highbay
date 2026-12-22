@@ -399,7 +399,7 @@ type Service interface {
 	// Read the project's Chorus conversation messages and active pin for the
 	// browser workspace. Only the user's browser session may call it;
 	// wait_for_changes advances whenever new Chorus messages arrive.
-	GetTeamConversation(context.Context, *GetTeamConversationPayload) (res *TeamConversation, err error)
+	GetTeamConversation(context.Context) (res *TeamConversation, err error)
 	// Post a message from the user in the browser workspace to the project's
 	// Chorus channel. Highbay resolves role mentions to registered handles and
 	// addresses a plain team message to the Architect when it does not reply to a
@@ -542,7 +542,7 @@ type Service interface {
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
-	GetWorkspace(context.Context, *GetWorkspacePayload) (res *WorkspaceOverview, err error)
+	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
@@ -2728,20 +2728,21 @@ type ContinueDesign struct {
 	Commit RepositoryCommit
 }
 
-// The project's channel and the person's inbox as observed together in Chorus.
-// A page compares each position with what the person has seen in that target
-// and stream generation.
+// The project's channel and the messages sent directly to the person, as
+// observed together in Chorus. A page compares each position with what the
+// person has seen in that target and stream generation.
 type ConversationActivity struct {
 	// Project channel and its latest retained, readable incoming position.
 	Channel *ConversationPosition
-	// The person's inbox and its latest retained, readable incoming position.
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
 	Inbox *ConversationPosition
 }
 
 // The newest readable incoming message in a Chorus target. Zero means the
 // current view has no such message.
 type ConversationPosition struct {
-	// Exact Chorus #channel or @inbox address.
+	// Exact Chorus #channel or @handle address.
 	Target string
 	// Chorus stream generation, required whenever latest_incoming_seq is positive.
 	// Absent when the current view does not identify the stream, which gives no
@@ -3616,8 +3617,6 @@ type EarlierProposal struct {
 // agreed with the commitments of that revision.
 type EarlierRequest struct {
 	// What the earlier request's Change Card shows now, read with this snapshot.
-	// Present on every item exactly when get_studio_snapshot is called with
-	// earlier_request_states.
 	State EarlierRequestState
 	// Identifier of the Change Card.
 	ChangeID string
@@ -3898,17 +3897,6 @@ type GetStudioSnapshotPayload struct {
 	ChangeID *string
 	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string
-	// Return the state of every earlier request in based_on. Omit to receive
-	// based_on without states.
-	EarlierRequestStates *bool
-}
-
-// GetTeamConversationPayload is the payload type of the highbay service
-// get_team_conversation method.
-type GetTeamConversationPayload struct {
-	// Include read positions for readable incoming messages from a connected
-	// Chorus observation. Omit or pass false to receive the original message shape.
-	ConversationActivity *bool
 }
 
 // GetTestFindingsPayload is the payload type of the highbay service
@@ -3954,18 +3942,6 @@ type GetTestRepairFileSourcePayload struct {
 type GetVerificationPayload struct {
 	// Verification run identifier returned by verify_change.
 	RunID string
-}
-
-// GetWorkspacePayload is the payload type of the highbay service get_workspace
-// method.
-type GetWorkspacePayload struct {
-	// Request typed details about the baseline operation Highbay selects. Omit to
-	// receive the original baseline response shape.
-	BaselineDetails *bool
-	// Request the latest readable incoming position for the Project channel and
-	// the person's inbox. Omit or pass false to receive the original workspace
-	// response shape.
-	ConversationActivity *bool
 }
 
 // A physical position in an authored Go file from the same design.
@@ -9014,6 +8990,19 @@ type WaitForChangesPayload struct {
 	Since string
 }
 
+// The saved agreements outside the build that determine whether the owner can
+// add requests or approve the current build.
+type WaitingAgreementDetails struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *BuildAgreement
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*BuildAgreement
+}
+
 // WithdrawBriefCorrectionPayload is the payload type of the highbay service
 // withdraw_brief_correction method.
 type WithdrawBriefCorrectionPayload struct {
@@ -9316,9 +9305,9 @@ type WorkspaceOverview struct {
 	Version string
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshot
-	// The latest readable incoming positions, included when requested and Highbay
-	// has a connected Chorus observation. Absent activity gives no evidence that
-	// either target is empty.
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
 	ConversationActivity *ConversationActivity
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -9338,6 +9327,8 @@ type WorkspaceOverview struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreement
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetails
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreement
@@ -9714,6 +9705,11 @@ func MakeCopyFolderInUse(err error) *goa.ServiceError {
 // MakeTestsBranchInUse builds a goa.ServiceError from an error.
 func MakeTestsBranchInUse(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "tests_branch_in_use", false, false, false)
+}
+
+// MakeWorkingCopyFileMissing builds a goa.ServiceError from an error.
+func MakeWorkingCopyFileMissing(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "working_copy_file_missing", false, false, false)
 }
 
 // MakeAnswerUpdateStarted builds a goa.ServiceError from an error.
@@ -15058,7 +15054,8 @@ func validatejsonContinueDesignTransport(value *jsonContinueDesignTransport) (er
 type jsonConversationActivityTransport struct {
 	// Project channel and its latest retained, readable incoming position.
 	Channel *jsonConversationPositionTransport `json:"channel"`
-	// The person's inbox and its latest retained, readable incoming position.
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
 	Inbox *jsonConversationPositionTransport `json:"inbox"`
 }
 
@@ -15088,7 +15085,7 @@ func validatejsonConversationActivityTransport(value *jsonConversationActivityTr
 
 // jsonConversationPositionTransport stores JSON fields until they have been validated.
 type jsonConversationPositionTransport struct {
-	// Exact Chorus #channel or @inbox address.
+	// Exact Chorus #channel or @handle address.
 	Target *string `json:"target"`
 	// Chorus stream generation, required whenever latest_incoming_seq is positive.
 	// Absent when the current view does not identify the stream, which gives no
@@ -17933,9 +17930,7 @@ func validatejsonEarlierRequestAgreementTransport(value *jsonEarlierRequestAgree
 // jsonEarlierRequestTransport stores JSON fields until they have been validated.
 type jsonEarlierRequestTransport struct {
 	// What the earlier request's Change Card shows now, read with this snapshot.
-	// Present on every item exactly when get_studio_snapshot is called with
-	// earlier_request_states.
-	State *jsonEarlierRequestStateTransport `json:"state,omitempty"`
+	State *jsonEarlierRequestStateTransport `json:"state"`
 	// Identifier of the Change Card.
 	ChangeID *string `json:"change_id"`
 	// Identifier of the exact saved revision.
@@ -17946,6 +17941,9 @@ type jsonEarlierRequestTransport struct {
 func validatejsonEarlierRequestTransport(value *jsonEarlierRequestTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
@@ -32838,6 +32836,41 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	return err
 }
 
+// jsonWaitingAgreementDetailsTransport stores JSON fields until they have been validated.
+type jsonWaitingAgreementDetailsTransport struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *jsonBuildAgreementTransport `json:"order_blocker,omitempty"`
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*jsonBuildAgreementTransport `json:"approval_blockers"`
+}
+
+// validatejsonWaitingAgreementDetailsTransport checks decoded JSON before it becomes a service value.
+func validatejsonWaitingAgreementDetailsTransport(value *jsonWaitingAgreementDetailsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ApprovalBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_blockers", "body"))
+	}
+	if value.OrderBlocker != nil {
+		if err2 := validatejsonBuildAgreementTransport(value.OrderBlocker); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.ApprovalBlockers {
+		if e != nil {
+			if err2 := validatejsonBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonWithdrawQuestionPayloadTransport stores JSON fields until they have been validated.
 type jsonWithdrawQuestionPayloadTransport struct {
 	// Saved person question to withdraw.
@@ -33948,9 +33981,9 @@ type jsonWorkspaceOverviewTransport struct {
 	Version *string `json:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *jsonTeamSnapshotTransport `json:"team"`
-	// The latest readable incoming positions, included when requested and Highbay
-	// has a connected Chorus observation. Absent activity gives no evidence that
-	// either target is empty.
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
 	ConversationActivity *jsonConversationActivityTransport `json:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -33970,6 +34003,8 @@ type jsonWorkspaceOverviewTransport struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*jsonBuildAgreementTransport `json:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *jsonWaitingAgreementDetailsTransport `json:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*jsonBuildAgreementTransport `json:"set_aside_agreements"`
@@ -34039,6 +34074,9 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.PreparingAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preparing_agreements", "body"))
+	}
+	if value.WaitingAgreementDetails == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("waiting_agreement_details", "body"))
 	}
 	if value.SetAsideAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("set_aside_agreements", "body"))
@@ -34111,6 +34149,11 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 			if err2 := validatejsonBuildAgreementTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.WaitingAgreementDetails != nil {
+		if err2 := validatejsonWaitingAgreementDetailsTransport(value.WaitingAgreementDetails); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.SetAsideAgreements {
@@ -40089,18 +40132,19 @@ func validateDraftUpdateResultOriginal(value *DraftUpdateResult) (err error) {
 
 // validateEarlierRequestOriginal checks the original typed value before JSON conversion.
 func validateEarlierRequestOriginal(value *EarlierRequest) (err error) {
+	if value.State.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "value"))
+	}
 
-	if value.State.Kind() != "" {
-		if err2 := value.State.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.State.Kind()) {
-			case "agreed":
-				actual, _ := value.State.AsAgreed()
-				if actual != nil {
-					if err2 := validateEarlierRequestAgreementOriginal(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
+	if err2 := value.State.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.State.Kind()) {
+		case "agreed":
+			actual, _ := value.State.AsAgreed()
+			if actual != nil {
+				if err2 := validateEarlierRequestAgreementOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
 				}
 			}
 		}
@@ -44427,6 +44471,26 @@ func validateVerifyChangePayloadOriginal(value *VerifyChangePayload) (err error)
 	return err
 }
 
+// validateWaitingAgreementDetailsOriginal checks the original typed value before JSON conversion.
+func validateWaitingAgreementDetailsOriginal(value *WaitingAgreementDetails) (err error) {
+	if value.ApprovalBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_blockers", "value"))
+	}
+	if value.OrderBlocker != nil {
+		if err2 := validateBuildAgreementOriginal(value.OrderBlocker); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.ApprovalBlockers {
+		if e != nil {
+			if err2 := validateBuildAgreementOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // validateWithdrawQuestionPayloadOriginal checks the original typed value before JSON conversion.
 func validateWithdrawQuestionPayloadOriginal(value *WithdrawQuestionPayload) (err error) {
 	if utf8.RuneCountInString(value.QuestionID) < 1 {
@@ -44920,6 +44984,9 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	if value.PreparingAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preparing_agreements", "value"))
 	}
+	if value.WaitingAgreementDetails == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("waiting_agreement_details", "value"))
+	}
 	if value.SetAsideAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("set_aside_agreements", "value"))
 	}
@@ -44981,6 +45048,11 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 			if err2 := validateBuildAgreementOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.WaitingAgreementDetails != nil {
+		if err2 := validateWaitingAgreementDetailsOriginal(value.WaitingAgreementDetails); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	for _, e := range value.SetAsideAgreements {
@@ -78913,48 +78985,46 @@ func EncodeEarlierRequest(in *EarlierRequest) ([]byte, error) {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 		}
-		if in.State.Kind() != "" {
-			var stateValue jsonEarlierRequestStateTransport
-			switch string(in.State.Kind()) {
-			case "agreed":
-				actual, _ := in.State.AsAgreed()
-				var obj *jsonEarlierRequestAgreementTransport
-				if actual != nil {
-					obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
-				}
-				u := stateValue
-				u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
-				stateValue = u
-			case "proposal":
-				actual, _ := in.State.AsProposal()
-				var obj *jsonEarlierProposalTransport
-				if actual != nil {
-					obj = encodeEarlierProposalToEarlierProposalTransport(actual)
-				}
-				u := stateValue
-				u.SetProposal((*jsonEarlierProposalTransport)(obj))
-				stateValue = u
-			case "revised":
-				actual, _ := in.State.AsRevised()
-				var obj *jsonRevisedEarlierRequestTransport
-				if actual != nil {
-					obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
-				stateValue = u
-			case "unavailable":
-				actual, _ := in.State.AsUnavailable()
-				var obj *jsonUnavailableEarlierRequestTransport
-				if actual != nil {
-					obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
-				stateValue = u
+		var stateValue jsonEarlierRequestStateTransport
+		switch string(in.State.Kind()) {
+		case "agreed":
+			actual, _ := in.State.AsAgreed()
+			var obj *jsonEarlierRequestAgreementTransport
+			if actual != nil {
+				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
 			}
-			body.State = &stateValue
+			u := stateValue
+			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+			stateValue = u
+		case "proposal":
+			actual, _ := in.State.AsProposal()
+			var obj *jsonEarlierProposalTransport
+			if actual != nil {
+				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+			}
+			u := stateValue
+			u.SetProposal((*jsonEarlierProposalTransport)(obj))
+			stateValue = u
+		case "revised":
+			actual, _ := in.State.AsRevised()
+			var obj *jsonRevisedEarlierRequestTransport
+			if actual != nil {
+				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+			stateValue = u
+		case "unavailable":
+			actual, _ := in.State.AsUnavailable()
+			var obj *jsonUnavailableEarlierRequestTransport
+			if actual != nil {
+				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+			stateValue = u
 		}
+		body.State = &stateValue
 	}
 	if err := validatejsonEarlierRequestTransport(body); err != nil {
 		return nil, fmt.Errorf("validate EarlierRequest JSON: %w", err)
@@ -78987,48 +79057,46 @@ func ValidateEarlierRequestValue(in *EarlierRequest) error {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 		}
-		if in.State.Kind() != "" {
-			var stateValue jsonEarlierRequestStateTransport
-			switch string(in.State.Kind()) {
-			case "agreed":
-				actual, _ := in.State.AsAgreed()
-				var obj *jsonEarlierRequestAgreementTransport
-				if actual != nil {
-					obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
-				}
-				u := stateValue
-				u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
-				stateValue = u
-			case "proposal":
-				actual, _ := in.State.AsProposal()
-				var obj *jsonEarlierProposalTransport
-				if actual != nil {
-					obj = encodeEarlierProposalToEarlierProposalTransport(actual)
-				}
-				u := stateValue
-				u.SetProposal((*jsonEarlierProposalTransport)(obj))
-				stateValue = u
-			case "revised":
-				actual, _ := in.State.AsRevised()
-				var obj *jsonRevisedEarlierRequestTransport
-				if actual != nil {
-					obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
-				stateValue = u
-			case "unavailable":
-				actual, _ := in.State.AsUnavailable()
-				var obj *jsonUnavailableEarlierRequestTransport
-				if actual != nil {
-					obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
-				stateValue = u
+		var stateValue jsonEarlierRequestStateTransport
+		switch string(in.State.Kind()) {
+		case "agreed":
+			actual, _ := in.State.AsAgreed()
+			var obj *jsonEarlierRequestAgreementTransport
+			if actual != nil {
+				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
 			}
-			body.State = &stateValue
+			u := stateValue
+			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+			stateValue = u
+		case "proposal":
+			actual, _ := in.State.AsProposal()
+			var obj *jsonEarlierProposalTransport
+			if actual != nil {
+				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+			}
+			u := stateValue
+			u.SetProposal((*jsonEarlierProposalTransport)(obj))
+			stateValue = u
+		case "revised":
+			actual, _ := in.State.AsRevised()
+			var obj *jsonRevisedEarlierRequestTransport
+			if actual != nil {
+				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+			stateValue = u
+		case "unavailable":
+			actual, _ := in.State.AsUnavailable()
+			var obj *jsonUnavailableEarlierRequestTransport
+			if actual != nil {
+				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+			stateValue = u
 		}
+		body.State = &stateValue
 	}
 	if err := validatejsonEarlierRequestTransport(body); err != nil {
 		return fmt.Errorf("validate EarlierRequest value: %w", err)
@@ -79065,45 +79133,43 @@ func DecodeEarlierRequest(data []byte) (out *EarlierRequest, err error) {
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
 		}
-		if body.State != nil {
-			switch string(body.State.Kind()) {
-			case "agreed":
-				actual, _ := body.State.AsAgreed()
-				var obj *EarlierRequestAgreement
-				if actual != nil {
-					obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
-				}
-				u := out.State
-				u.SetAgreed((*EarlierRequestAgreement)(obj))
-				out.State = u
-			case "proposal":
-				actual, _ := body.State.AsProposal()
-				var obj *EarlierProposal
-				if actual != nil {
-					obj = decodeEarlierProposalTransportToEarlierProposal(actual)
-				}
-				u := out.State
-				u.SetProposal((*EarlierProposal)(obj))
-				out.State = u
-			case "revised":
-				actual, _ := body.State.AsRevised()
-				var obj *RevisedEarlierRequest
-				if actual != nil {
-					obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
-				}
-				u := out.State
-				u.SetRevised((*RevisedEarlierRequest)(obj))
-				out.State = u
-			case "unavailable":
-				actual, _ := body.State.AsUnavailable()
-				var obj *UnavailableEarlierRequest
-				if actual != nil {
-					obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
-				}
-				u := out.State
-				u.SetUnavailable((*UnavailableEarlierRequest)(obj))
-				out.State = u
+		switch string(body.State.Kind()) {
+		case "agreed":
+			actual, _ := body.State.AsAgreed()
+			var obj *EarlierRequestAgreement
+			if actual != nil {
+				obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
 			}
+			u := out.State
+			u.SetAgreed((*EarlierRequestAgreement)(obj))
+			out.State = u
+		case "proposal":
+			actual, _ := body.State.AsProposal()
+			var obj *EarlierProposal
+			if actual != nil {
+				obj = decodeEarlierProposalTransportToEarlierProposal(actual)
+			}
+			u := out.State
+			u.SetProposal((*EarlierProposal)(obj))
+			out.State = u
+		case "revised":
+			actual, _ := body.State.AsRevised()
+			var obj *RevisedEarlierRequest
+			if actual != nil {
+				obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
+			}
+			u := out.State
+			u.SetRevised((*RevisedEarlierRequest)(obj))
+			out.State = u
+		case "unavailable":
+			actual, _ := body.State.AsUnavailable()
+			var obj *UnavailableEarlierRequest
+			if actual != nil {
+				obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
+			}
+			u := out.State
+			u.SetUnavailable((*UnavailableEarlierRequest)(obj))
+			out.State = u
 		}
 	}
 	return out, nil
@@ -116964,6 +117030,116 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 	return out, nil
 }
 
+// EncodeWaitingAgreementDetails turns a service value into JSON using the field names in the Goa design.
+func EncodeWaitingAgreementDetails(in *WaitingAgreementDetails) ([]byte, error) {
+	if err := checkWaitingAgreementDetailsValue(in); err != nil {
+		return nil, fmt.Errorf("encode WaitingAgreementDetails JSON: %w", err)
+	}
+	if err := validateWaitingAgreementDetailsOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+	var body *jsonWaitingAgreementDetailsTransport
+	{
+		body = &jsonWaitingAgreementDetailsTransport{}
+		if in.OrderBlocker != nil {
+			body.OrderBlocker = encodeBuildAgreementToBuildAgreementTransport2(in.OrderBlocker)
+		}
+		body.ApprovalBlockers = make([]*jsonBuildAgreementTransport, len(in.ApprovalBlockers))
+		for i, val := range in.ApprovalBlockers {
+			if val == nil {
+				body.ApprovalBlockers[i] = nil
+				continue
+			}
+			body.ApprovalBlockers[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+		}
+	}
+	if err := validatejsonWaitingAgreementDetailsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WaitingAgreementDetails JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WaitingAgreementDetails JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWaitingAgreementDetailsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWaitingAgreementDetailsValue(in *WaitingAgreementDetails) error {
+	if err := checkWaitingAgreementDetailsValue(in); err != nil {
+		return fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+	if err := validateWaitingAgreementDetailsOriginal(in); err != nil {
+		return fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WaitingAgreementDetails")
+	}
+
+	var body *jsonWaitingAgreementDetailsTransport
+	{
+		body = &jsonWaitingAgreementDetailsTransport{}
+		if in.OrderBlocker != nil {
+			body.OrderBlocker = encodeBuildAgreementToBuildAgreementTransport2(in.OrderBlocker)
+		}
+		body.ApprovalBlockers = make([]*jsonBuildAgreementTransport, len(in.ApprovalBlockers))
+		for i, val := range in.ApprovalBlockers {
+			if val == nil {
+				body.ApprovalBlockers[i] = nil
+				continue
+			}
+			body.ApprovalBlockers[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+		}
+	}
+	if err := validatejsonWaitingAgreementDetailsTransport(body); err != nil {
+		return fmt.Errorf("validate WaitingAgreementDetails value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWaitingAgreementDetails checks JSON field names from the Goa design and returns a service value.
+func DecodeWaitingAgreementDetails(data []byte) (out *WaitingAgreementDetails, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON: %w", err)
+	}
+	if err := validateWaitingAgreementDetailsJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON: %w", err)
+	}
+	var body *jsonWaitingAgreementDetailsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WaitingAgreementDetails JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WaitingAgreementDetails JSON after first value: %w", err)
+	}
+	if err := validatejsonWaitingAgreementDetailsTransport(body); err != nil {
+		return out, fmt.Errorf("validate WaitingAgreementDetails JSON: %w", err)
+	}
+	{
+		out = &WaitingAgreementDetails{}
+		if body.OrderBlocker != nil {
+			out.OrderBlocker = decodeBuildAgreementTransportToBuildAgreement(body.OrderBlocker)
+		}
+		out.ApprovalBlockers = make([]*BuildAgreement, len(body.ApprovalBlockers))
+		for i, val := range body.ApprovalBlockers {
+			if val == nil {
+				out.ApprovalBlockers[i] = nil
+				continue
+			}
+			out.ApprovalBlockers[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeWithdrawQuestionPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeWithdrawQuestionPayload(in *WithdrawQuestionPayload) ([]byte, error) {
 	if err := checkWithdrawQuestionPayloadValue(in); err != nil {
@@ -120102,6 +120278,7 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			}
 			body.PreparingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
 		}
+		body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
 		body.SetAsideAgreements = make([]*jsonBuildAgreementTransport, len(in.SetAsideAgreements))
 		for i, val := range in.SetAsideAgreements {
 			if val == nil {
@@ -120252,6 +120429,7 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 			}
 			body.PreparingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
 		}
+		body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
 		body.SetAsideAgreements = make([]*jsonBuildAgreementTransport, len(in.SetAsideAgreements))
 		for i, val := range in.SetAsideAgreements {
 			if val == nil {
@@ -120406,6 +120584,7 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 			}
 			out.PreparingAgreements[i] = decodeBuildAgreementTransportToBuildAgreement(val)
 		}
+		out.WaitingAgreementDetails = decodeWaitingAgreementDetailsTransportToWaitingAgreementDetails(body.WaitingAgreementDetails)
 		out.SetAsideAgreements = make([]*BuildAgreement, len(body.SetAsideAgreements))
 		for i, val := range body.SetAsideAgreements {
 			if val == nil {
@@ -123268,45 +123447,43 @@ func decodeEarlierRequestTransportToEarlierRequest(v *jsonEarlierRequestTranspor
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 	}
-	if v.State != nil {
-		switch string(v.State.Kind()) {
-		case "agreed":
-			actual, _ := v.State.AsAgreed()
-			var obj *EarlierRequestAgreement
-			if actual != nil {
-				obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
-			}
-			u := res.State
-			u.SetAgreed((*EarlierRequestAgreement)(obj))
-			res.State = u
-		case "proposal":
-			actual, _ := v.State.AsProposal()
-			var obj *EarlierProposal
-			if actual != nil {
-				obj = decodeEarlierProposalTransportToEarlierProposal(actual)
-			}
-			u := res.State
-			u.SetProposal((*EarlierProposal)(obj))
-			res.State = u
-		case "revised":
-			actual, _ := v.State.AsRevised()
-			var obj *RevisedEarlierRequest
-			if actual != nil {
-				obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetRevised((*RevisedEarlierRequest)(obj))
-			res.State = u
-		case "unavailable":
-			actual, _ := v.State.AsUnavailable()
-			var obj *UnavailableEarlierRequest
-			if actual != nil {
-				obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetUnavailable((*UnavailableEarlierRequest)(obj))
-			res.State = u
+	switch string(v.State.Kind()) {
+	case "agreed":
+		actual, _ := v.State.AsAgreed()
+		var obj *EarlierRequestAgreement
+		if actual != nil {
+			obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
 		}
+		u := res.State
+		u.SetAgreed((*EarlierRequestAgreement)(obj))
+		res.State = u
+	case "proposal":
+		actual, _ := v.State.AsProposal()
+		var obj *EarlierProposal
+		if actual != nil {
+			obj = decodeEarlierProposalTransportToEarlierProposal(actual)
+		}
+		u := res.State
+		u.SetProposal((*EarlierProposal)(obj))
+		res.State = u
+	case "revised":
+		actual, _ := v.State.AsRevised()
+		var obj *RevisedEarlierRequest
+		if actual != nil {
+			obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetRevised((*RevisedEarlierRequest)(obj))
+		res.State = u
+	case "unavailable":
+		actual, _ := v.State.AsUnavailable()
+		var obj *UnavailableEarlierRequest
+		if actual != nil {
+			obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetUnavailable((*UnavailableEarlierRequest)(obj))
+		res.State = u
 	}
 
 	return res
@@ -127734,6 +127911,23 @@ func decodeVerifiedBuildTargetTransportToVerifiedBuildTarget(v *jsonVerifiedBuil
 	return res
 }
 
+func decodeWaitingAgreementDetailsTransportToWaitingAgreementDetails(v *jsonWaitingAgreementDetailsTransport) *WaitingAgreementDetails {
+	res := &WaitingAgreementDetails{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = decodeBuildAgreementTransportToBuildAgreement(v.OrderBlocker)
+	}
+	res.ApprovalBlockers = make([]*BuildAgreement, len(v.ApprovalBlockers))
+	for i, val := range v.ApprovalBlockers {
+		if val == nil {
+			res.ApprovalBlockers[i] = nil
+			continue
+		}
+		res.ApprovalBlockers[i] = decodeBuildAgreementTransportToBuildAgreement(val)
+	}
+
+	return res
+}
+
 func decodeWorkingCopyBranchTransportToWorkingCopyBranch(v *jsonWorkingCopyBranchTransport) *WorkingCopyBranch {
 	res := &WorkingCopyBranch{
 		Name: *v.Name,
@@ -129460,6 +129654,15 @@ func encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(v *BriefWorkspace
 }
 
 func encodeBuildAgreementToBuildAgreementTransport(v *BuildAgreement) *jsonBuildAgreementTransport {
+	res := &jsonBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToBuildAgreementTransport2(v *BuildAgreement) *jsonBuildAgreementTransport {
 	res := &jsonBuildAgreementTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -131688,48 +131891,46 @@ func encodeEarlierRequestToEarlierRequestTransport(v *EarlierRequest) *jsonEarli
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 	}
-	if v.State.Kind() != "" {
-		var stateValue jsonEarlierRequestStateTransport
-		switch string(v.State.Kind()) {
-		case "agreed":
-			actual, _ := v.State.AsAgreed()
-			var obj *jsonEarlierRequestAgreementTransport
-			if actual != nil {
-				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
-			}
-			u := stateValue
-			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
-			stateValue = u
-		case "proposal":
-			actual, _ := v.State.AsProposal()
-			var obj *jsonEarlierProposalTransport
-			if actual != nil {
-				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
-			}
-			u := stateValue
-			u.SetProposal((*jsonEarlierProposalTransport)(obj))
-			stateValue = u
-		case "revised":
-			actual, _ := v.State.AsRevised()
-			var obj *jsonRevisedEarlierRequestTransport
-			if actual != nil {
-				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
-			}
-			u := stateValue
-			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
-			stateValue = u
-		case "unavailable":
-			actual, _ := v.State.AsUnavailable()
-			var obj *jsonUnavailableEarlierRequestTransport
-			if actual != nil {
-				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
-			}
-			u := stateValue
-			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
-			stateValue = u
+	var stateValue jsonEarlierRequestStateTransport
+	switch string(v.State.Kind()) {
+	case "agreed":
+		actual, _ := v.State.AsAgreed()
+		var obj *jsonEarlierRequestAgreementTransport
+		if actual != nil {
+			obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
 		}
-		res.State = &stateValue
+		u := stateValue
+		u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+		stateValue = u
+	case "proposal":
+		actual, _ := v.State.AsProposal()
+		var obj *jsonEarlierProposalTransport
+		if actual != nil {
+			obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+		}
+		u := stateValue
+		u.SetProposal((*jsonEarlierProposalTransport)(obj))
+		stateValue = u
+	case "revised":
+		actual, _ := v.State.AsRevised()
+		var obj *jsonRevisedEarlierRequestTransport
+		if actual != nil {
+			obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+		}
+		u := stateValue
+		u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+		stateValue = u
+	case "unavailable":
+		actual, _ := v.State.AsUnavailable()
+		var obj *jsonUnavailableEarlierRequestTransport
+		if actual != nil {
+			obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+		}
+		u := stateValue
+		u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+		stateValue = u
 	}
+	res.State = &stateValue
 
 	return res
 }
@@ -138174,6 +138375,23 @@ func encodeVerifiedBuildTargetToVerifiedBuildTargetTransport(v *VerifiedBuildTar
 		ReportDigest:    &v.ReportDigest,
 	}
 	res.Target = encodeBuildTargetToBuildTargetTransport4(v.Target)
+
+	return res
+}
+
+func encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(v *WaitingAgreementDetails) *jsonWaitingAgreementDetailsTransport {
+	res := &jsonWaitingAgreementDetailsTransport{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = encodeBuildAgreementToBuildAgreementTransport2(v.OrderBlocker)
+	}
+	res.ApprovalBlockers = make([]*jsonBuildAgreementTransport, len(v.ApprovalBlockers))
+	for i, val := range v.ApprovalBlockers {
+		if val == nil {
+			res.ApprovalBlockers[i] = nil
+			continue
+		}
+		res.ApprovalBlockers[i] = encodeBuildAgreementToBuildAgreementTransport(val)
+	}
 
 	return res
 }
@@ -157261,7 +157479,7 @@ func validateConversationActivityJSONValue(path string, value any, description s
 		case "inbox":
 			if err := validateConversationActivityJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The person's inbox and its latest retained, readable incoming position.",
+				typed[key], "The Chorus target holding messages sent directly to the person, and its latest retained, readable incoming position.",
 			); err != nil {
 				return err
 			}
@@ -157312,7 +157530,7 @@ func validateConversationActivityJSONValue2(path string, value any, description 
 		case "target":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact Chorus #channel or @inbox address.",
+				typed[key], "Exact Chorus #channel or @handle address.",
 			); err != nil {
 				return err
 			}
@@ -159983,7 +160201,7 @@ func validateEarlierRequestJSONValue(path string, value any, description string)
 		case "state":
 			if err := validateEarlierRequestJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.",
+				typed[key], "What the earlier request's Change Card shows now, read with this snapshot.",
 			); err != nil {
 				return err
 			}
@@ -177187,6 +177405,77 @@ func validateVerifyChangePayloadJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateWaitingAgreementDetailsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWaitingAgreementDetailsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "approval_blockers":
+			if err := validateWaitingAgreementDetailsJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact waiting agreements that address confirmed defects in the current build, in build order. Proposed fixes not yet agreed are absent. Empty when no waiting agreement blocks approval.",
+			); err != nil {
+				return err
+			}
+		case "order_blocker":
+			if err := validateBuildAgreementJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The first agreement whose saved design must be reconciled with the earlier agreements or merged design before it and later requests can enter a build. Omitted when no agreement stops the ready list.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"approval_blockers",
+				"order_blocker",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWaitingAgreementDetailsJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWaitingAgreementDetailsJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBuildAgreementJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateWithdrawQuestionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWithdrawQuestionPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -178732,7 +179021,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "conversation_activity":
 			if err := validateConversationActivityJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The latest readable incoming positions, included when requested and Highbay has a connected Chorus observation. Absent activity gives no evidence that either target is empty.",
+				typed[key], "The latest readable incoming positions, present when Highbay has a connected Chorus observation. Absent activity gives no evidence that either target is empty.",
 			); err != nil {
 				return err
 			}
@@ -178862,6 +179151,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "waiting_agreement_details":
+			if err := validateWaitingAgreementDetailsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact waiting agreements that affect build order or approval.",
+			); err != nil {
+				return err
+			}
 		case "waiting_agreements":
 			if err := validateWorkspaceOverviewJSONValue5(
 				generatedJSONChildPath(path, key, false),
@@ -178894,6 +179190,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"unreadable",
 				"version",
 				"waiting",
+				"waiting_agreement_details",
 				"waiting_agreements",
 			})
 		}
@@ -201317,6 +201614,43 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, a
 	return "", nil
 }
 
+// checkWaitingAgreementDetailsValue checks text and cycles before conversion.
+func checkWaitingAgreementDetailsValue(in *WaitingAgreementDetails) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkWaitingAgreementDetailsWaitingAgreementDetailsValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkWaitingAgreementDetailsWaitingAgreementDetailsValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkWaitingAgreementDetailsWaitingAgreementDetailsValue(in *WaitingAgreementDetails, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkBuildAgreementBuildAgreementValue(in.OrderBlocker, active); err != nil {
+			return generatedJSONChildPath("", "order_blocker", false) + suffix, err
+		}
+		for index1, item1 := range in.ApprovalBlockers {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBuildAgreementBuildAgreementValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "approval_blockers", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
 // checkWithdrawQuestionPayloadValue checks text and cycles before conversion.
 func checkWithdrawQuestionPayloadValue(in *WithdrawQuestionPayload) error {
 	if in == nil {
@@ -202391,6 +202725,9 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, active 
 			if suffix, err := checkBuildAgreementBuildAgreementValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "preparing_agreements", false), strconv.Itoa(index1), true) + suffix, err
 			}
+		}
+		if suffix, err := checkWaitingAgreementDetailsWaitingAgreementDetailsValue(in.WaitingAgreementDetails, active); err != nil {
+			return generatedJSONChildPath("", "waiting_agreement_details", false) + suffix, err
 		}
 		for index1, item1 := range in.SetAsideAgreements {
 			_ = index1

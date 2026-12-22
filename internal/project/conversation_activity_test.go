@@ -38,20 +38,19 @@ func TestConversationActivityRoutes(t *testing.T) {
 		require.Equal(t, http.StatusOK, reply.Code, reply.Body.String())
 		return reply
 	}
-	const optIn = "?conversation_activity=true"
 	workspacePath := genhighbayserver.GetWorkspaceHighbayPath()
 	conversationPath := genhighbayserver.GetTeamConversationHighbayPath()
 	readWorkspace := func() *genhighbay.WorkspaceOverview {
 		t.Helper()
 		decode := genhighbayclient.DecodeGetWorkspaceResponse(goahttp.ResponseDecoder, false)
-		result, err := decode(read(workspacePath + optIn).Result())
+		result, err := decode(read(workspacePath).Result())
 		require.NoError(t, err)
 		return result.(*genhighbay.WorkspaceOverview)
 	}
 	readConversation := func() *genhighbay.TeamConversation {
 		t.Helper()
 		decode := genhighbayclient.DecodeGetTeamConversationResponse(goahttp.ResponseDecoder, false)
-		result, err := decode(read(conversationPath + optIn).Result())
+		result, err := decode(read(conversationPath).Result())
 		require.NoError(t, err)
 		return result.(*genhighbay.TeamConversation)
 	}
@@ -114,10 +113,6 @@ func TestConversationActivityRoutes(t *testing.T) {
 		}
 	}
 	assert.Equal(t, map[string]string{channel + ":1": "1", channel + ":2": "1", "@" + owner + ":1": "3"}, seen)
-	for _, query := range []string{"", "?conversation_activity=false"} {
-		assert.NotContains(t, read(workspacePath+query).Body.String(), `"conversation_activity"`)
-		assert.NotContains(t, read(conversationPath+query).Body.String(), `"incoming_generation"`)
-	}
 
 	changeChorus(t, server, fakes, func(view *genchorus.SwarmView) {
 		view.Channels[0].Generation = new("2")

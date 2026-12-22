@@ -242,8 +242,7 @@ agent's next Highbay call can fail with *`"program_id" is missing from
 body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
-Projects created with v0.4.0 or earlier start fresh in v0.5.0. Their Git
-history stays available.
+Compatibility across Highbay releases before 1.0 is not guaranteed.
 
 If an earlier build wrote generated files to the wrong folder because the
 project folder name contains a literal backslash, end that build before
@@ -377,33 +376,8 @@ reloading keeps its unsent text.
   when another `highbay` command opened the project first, and when it could
   not confirm the result within a minute.
 
-A server whose build cannot switch in place can only stop. In a terminal,
-`highbay` first asks whether to restart it, naming what a restart loses:
-sign-ins in open pages, a model chosen on the page, and model settings from
-other shells. Any other answer, or a run without a terminal, leaves
-everything running. While a question waits for your answer, other `highbay`
-commands and coding sessions can still open the project. After a yes, Highbay
-checks that the same server is still there, then asks it to stop when the
-project is idle. A check, build
-preparation, test run, live prompt target, or active managed agent keeps it
-running. If the server accepts, Highbay starts your build and opens a fresh
-browser session. Agent terminals stay open, as when the server stops after
-an idle period, and the agents' next calls reach your build. If the running
-build cannot answer whether it is safe to restart, finish its work, run
-`highbay stop`, then run the same command again.
-
-An agent that has never reported whether it is busy also keeps that server
-running, because the server cannot tell whether it is working. Highbay names
-the agent and asks whether to close its terminal, for example
-`The Builder (api) runs in Cursor, which doesn't report whether it's busy. Type close to close its terminal and restart Highbay, or press Enter to cancel:`.
-A `y` does not close a terminal. After you type `close`, Highbay checks that
-the same server is still running and that the same agents are still silent in
-the same terminals, then closes only those terminals. Herdr closes a terminal
-by its address, so an agent that starts working after that last check, in the
-moment before Herdr closes it, is closed too. Press Enter or answer anything
-else to cancel: no terminal is closed and the project keeps running. When the
-agent is waiting for you, run the same command again and type `close`, or run
-`highbay stop`, then the same command again.
+If Highbay cannot confirm that the server switched, run the same command
+again to check which build answers.
 
 The `--print-link` command never switches builds, and Architect `stdio`
 attachment requires a server from its own build. A coding session that is
@@ -2223,31 +2197,34 @@ files, a deployment or an approval.
 `GET /workspace/overview` for the browser session of the project owner.
 Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `ready_agreements`, `waiting_agreements`, `preparing_agreements`,
-`set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
-`has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
+`waiting_agreement_details`, `set_aside_agreements`, `checkable_merges`,
+`agreement_summaries`, `merged`, `has_current_design`, `waiting`, and
+`unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
 
-Pass `baseline_details=true` to receive the cause of an incomplete baseline
-when Highbay recorded it. `time_limit` means an `interrupted` check reached
-its own configured deadline. `dependency_preparation` and
-`service_imports_unreadable` identify a `setup_failed` check for which Highbay
-recorded that specific cause. Earlier results can have no recorded
-cause. Requests that omit the parameter or pass `false` receive the original
-response shape so a page open across an update can keep reading the project.
-Highbay can remove this compatibility choice once it requires those earlier
-pages to reload before they can read an updated workspace.
+The workspace includes the cause of an incomplete baseline when Highbay
+recorded it. `time_limit` means an `interrupted` check reached its deadline.
+`dependency_preparation` and `service_imports_unreadable` identify a
+`setup_failed` check for which Highbay recorded that cause.
 
-Pass `conversation_activity=true` to receive the latest readable incoming
-position in the Project channel and in your inbox. Each position names its
-target, its Chorus stream generation when known, and the latest incoming
-sequence. Zero means the current view has no retained incoming post from
-someone else. Service and system notices do not count. When Chorus is
+In `waiting_agreement_details`, `order_blocker` names the exact saved revision
+that must be reconciled with earlier agreements or the merged design before
+later requests can enter a build. Highbay omits it when no agreement stops the
+ready list.
+`approval_blockers` lists the exact waiting agreements that fix confirmed
+defects in the current build. Each entry names the saved change and revision.
+Validate also shows the first required fix when it is still a proposal.
+
+`conversation_activity` gives the latest readable incoming position in the
+Project channel and among the messages sent directly to you. Each position
+names its target, its Chorus stream generation when known, and the latest
+incoming sequence. Zero means the current view has no retained incoming post
+from someone else. Service and system notices do not count. When Chorus is
 unavailable or Highbay has yet to read a view, the result omits
 `conversation_activity`. An omitted generation gives no evidence that a
 stream was replaced. Read positions come from [the displayed
-conversation](#get_team_conversation). The conversation opt-ins have the same
-reload requirement for removal as `baseline_details`.
+conversation](#get_team_conversation).
 
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
@@ -2814,9 +2791,8 @@ source files, and step-through data.
 | `repository_documents` | For a committed repository design, the paths of regular Markdown files at the top of the project folder and under its `docs/`, excluding `docs/design/`. A failed scan reports `unavailable`. Read a file through [`get_repository_document`](#get_repository_document). |
 | `repository_document_commit` | For the owner reading a saved design, the repository commit that supplied its linked references, when available. Use it as `expected_commit` through [`get_revision_repository_document`](#get_revision_repository_document). |
 
-Pass `earlier_request_states=true` to receive, on every `based_on` request,
-the `state` its Change Card shows when the snapshot is read. `state.kind`
-selects one of:
+Every `based_on` request includes the `state` its Change Card shows when
+Highbay reads the snapshot.
 
 | `state.kind` | Meaning |
 | --- | --- |
@@ -2831,16 +2807,11 @@ agreed to it unchanged as `r2`, lists
 
 The browser offers Agree only when every request after `agreed_predecessors`
 is a `proposal` ready for agreement, and then agrees those proposals in design
-order before this one. A request with no state is never treated as ready. When
-an `agreed` request follows a `proposal`, as in `[proposal, agreed]`, the
-person first agrees to the `proposal` on its own; the next snapshot then lists
-both in `agreed_predecessors`. Until then, the browser links the `agreed`
-request to its `agreed_revision`, even while a newer proposal waits beside it.
-Requests that omit the parameter or pass `false` receive `based_on` without
-states, the original response shape, so a page open across an update can keep
-reading the proposal. Highbay can remove this compatibility choice once it
-requires those earlier pages to reload before they can read an updated
-snapshot.
+order before this one. When an `agreed` request follows a `proposal`, as in
+`[proposal, agreed]`, the person first agrees to the `proposal` on its own.
+The next snapshot lists both in `agreed_predecessors`. Until then, the browser
+links the `agreed` request to its `agreed_revision`, even while a newer
+proposal waits beside it.
 
 | Refusal | When |
 | --- | --- |
@@ -4370,8 +4341,8 @@ the file by its key.
 The first unfiltered page also returns exact current matches for the paths
 named by the last check. Each match carries its current file key. A name
 the check could not display safely has no match.
-Reopen the list if the copy or listing changed (`409`). A cleared review
-returns `not_found` (`404`).
+Reopen the list if the copy or listing changed (`409`). Highbay returns
+`not_found` (`404`) when the review closed or its registered copy is missing.
 
 #### `get_build_working_copy_file`
 
@@ -4379,8 +4350,11 @@ The project owner calls `GET /build/target/{target_id}/working-copy-reviews/{rev
 with the listing `revision` and selected `file` key. The result shows the current
 working-file text when available, with separate HEAD-to-index and index-to-working-file
 comparisons. Highbay refuses to return the result if the review, copy or selected
-versions change during the read. This operation preserves the review and Git
-state. The response describes a live read.
+versions change during the read. If the given revision is current and the file
+is absent, Highbay returns `working_copy_file_missing` (`404`). Reopen the
+list to choose a file. A closed review or absent copy returns `not_found`
+(`404`). This operation reads the current file without changing the review
+or Git state.
 
 #### `check_build_working_copy`
 
@@ -5215,12 +5189,10 @@ Builder that names the Skeptic. The page shows whether a message was read
 only for a message with `one` recipient. New messages, answers to person
 questions, and silent question dismissals advance `wait_for_changes`.
 
-Pass `conversation_activity=true` to include `incoming_generation` on
-readable incoming posts in a connected Chorus view. The page can mark a
-displayed message's target, generation, and sequence as seen. A message
-without `incoming_generation` cannot advance that position. Omitting the
-query parameter or passing `false` keeps the original response shape on
-both conversation reads.
+In a connected Chorus view, readable incoming posts carry
+`incoming_generation`. The page can mark a displayed message's target,
+generation, and sequence as seen. A message without `incoming_generation`
+cannot advance that position.
 
 ### `send_team_message`
 

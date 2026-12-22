@@ -2260,9 +2260,9 @@ type GetWorkspaceResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// The latest readable incoming positions, included when requested and Highbay
-	// has a connected Chorus observation. Absent activity gives no evidence that
-	// either target is empty.
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
 	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -2282,6 +2282,8 @@ type GetWorkspaceResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3088,9 +3090,9 @@ type DeferProposalResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// The latest readable incoming positions, included when requested and Highbay
-	// has a connected Chorus observation. Absent activity gives no evidence that
-	// either target is empty.
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
 	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -3110,6 +3112,8 @@ type DeferProposalResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3393,9 +3397,9 @@ type SetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// The latest readable incoming positions, included when requested and Highbay
-	// has a connected Chorus observation. Absent activity gives no evidence that
-	// either target is empty.
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
 	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -3415,6 +3419,8 @@ type SetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3463,9 +3469,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// The latest readable incoming positions, included when requested and Highbay
-	// has a connected Chorus observation. Absent activity gives no evidence that
-	// either target is empty.
+	// The latest readable incoming positions, present when Highbay has a connected
+	// Chorus observation. Absent activity gives no evidence that either target is
+	// empty.
 	ConversationActivity *ConversationActivityResponseBody `form:"conversation_activity,omitempty" json:"conversation_activity,omitempty" xml:"conversation_activity,omitempty"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -3485,6 +3491,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -12052,6 +12060,25 @@ type GetBuildWorkingCopyFileNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody is the type of the
+// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
+// for the "working_copy_file_missing" error.
+type GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // GetBuildWorkingCopyFileConflictResponseBody is the type of the "highbay"
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "conflict" error.
@@ -16023,14 +16050,15 @@ type TeamSnapshotResponseBody struct {
 type ConversationActivityResponseBody struct {
 	// Project channel and its latest retained, readable incoming position.
 	Channel *ConversationPositionResponseBody `form:"channel" json:"channel" xml:"channel"`
-	// The person's inbox and its latest retained, readable incoming position.
+	// The Chorus target holding messages sent directly to the person, and its
+	// latest retained, readable incoming position.
 	Inbox *ConversationPositionResponseBody `form:"inbox" json:"inbox" xml:"inbox"`
 }
 
 // ConversationPositionResponseBody is used to define fields on response body
 // types.
 type ConversationPositionResponseBody struct {
-	// Exact Chorus #channel or @inbox address.
+	// Exact Chorus #channel or @handle address.
 	Target string `form:"target" json:"target" xml:"target"`
 	// Chorus stream generation, required whenever latest_incoming_seq is positive.
 	// Absent when the current view does not identify the stream, which gives no
@@ -16238,6 +16266,19 @@ type BuildAgreementResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Identifier of the exact saved revision.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// WaitingAgreementDetailsResponseBody is used to define fields on response
+// body types.
+type WaitingAgreementDetailsResponseBody struct {
+	// The first agreement whose saved design must be reconciled with the earlier
+	// agreements or merged design before it and later requests can enter a build.
+	// Omitted when no agreement stops the ready list.
+	OrderBlocker *BuildAgreementResponseBody `form:"order_blocker,omitempty" json:"order_blocker,omitempty" xml:"order_blocker,omitempty"`
+	// Exact waiting agreements that address confirmed defects in the current
+	// build, in build order. Proposed fixes not yet agreed are absent. Empty when
+	// no waiting agreement blocks approval.
+	ApprovalBlockers []*BuildAgreementResponseBody `form:"approval_blockers" json:"approval_blockers" xml:"approval_blockers"`
 }
 
 // BuildTargetResponseBody is used to define fields on response body types.
@@ -18274,9 +18315,7 @@ type RunApprovalBlockedResponseBody struct {
 // EarlierRequestResponseBody is used to define fields on response body types.
 type EarlierRequestResponseBody struct {
 	// What the earlier request's Change Card shows now, read with this snapshot.
-	// Present on every item exactly when get_studio_snapshot is called with
-	// earlier_request_states.
-	State *EarlierRequestStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	State EarlierRequestStateResponseBody `form:"state" json:"state" xml:"state"`
 	// Identifier of the Change Card.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Identifier of the exact saved revision.
@@ -40698,6 +40737,9 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
 	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
+	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
 		for i, val := range res.SetAsideAgreements {
@@ -42342,6 +42384,9 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
 	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
+	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
 		for i, val := range res.SetAsideAgreements {
@@ -42920,6 +42965,9 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
 	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
+	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
 		for i, val := range res.SetAsideAgreements {
@@ -43097,6 +43145,9 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 		}
 	} else {
 		body.PreparingAgreements = []*BuildAgreementResponseBody{}
+	}
+	if res.WaitingAgreementDetails != nil {
+		body.WaitingAgreementDetails = marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(res.WaitingAgreementDetails)
 	}
 	if res.SetAsideAgreements != nil {
 		body.SetAsideAgreements = make([]*BuildAgreementResponseBody, len(res.SetAsideAgreements))
@@ -51549,6 +51600,21 @@ func NewGetBuildWorkingCopyFileNotFoundResponseBody(res *goa.ServiceError) *GetB
 	return body
 }
 
+// NewGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody builds the HTTP
+// response body from the result of the "get_build_working_copy_file" endpoint
+// of the "highbay" service.
+func NewGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody {
+	body := &GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewGetBuildWorkingCopyFileConflictResponseBody builds the HTTP response body
 // from the result of the "get_build_working_copy_file" endpoint of the
 // "highbay" service.
@@ -53590,15 +53656,6 @@ func NewRefreshDesignUpdatePayload(body *RefreshDesignUpdateRequestBody, changeI
 	return v
 }
 
-// NewGetTeamConversationPayload builds a highbay service get_team_conversation
-// endpoint payload.
-func NewGetTeamConversationPayload(conversationActivity *bool) *highbay.GetTeamConversationPayload {
-	v := &highbay.GetTeamConversationPayload{}
-	v.ConversationActivity = conversationActivity
-
-	return v
-}
-
 // NewSendTeamMessagePayload builds a highbay service send_team_message
 // endpoint payload.
 func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTeamMessagePayload {
@@ -54009,16 +54066,6 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
-
-	return v
-}
-
-// NewGetWorkspacePayload builds a highbay service get_workspace endpoint
-// payload.
-func NewGetWorkspacePayload(baselineDetails *bool, conversationActivity *bool) *highbay.GetWorkspacePayload {
-	v := &highbay.GetWorkspacePayload{}
-	v.BaselineDetails = baselineDetails
-	v.ConversationActivity = conversationActivity
 
 	return v
 }
@@ -54727,11 +54774,10 @@ func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision st
 
 // NewGetStudioSnapshotPayload builds a highbay service get_studio_snapshot
 // endpoint payload.
-func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string, earlierRequestStates *bool) *highbay.GetStudioSnapshotPayload {
+func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string) *highbay.GetStudioSnapshotPayload {
 	v := &highbay.GetStudioSnapshotPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
-	v.EarlierRequestStates = earlierRequestStates
 
 	return v
 }

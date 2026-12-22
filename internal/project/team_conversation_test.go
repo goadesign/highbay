@@ -749,7 +749,7 @@ func TestReadConversation(t *testing.T) {
 	require.NoError(t, err)
 	user, channel := teamName("you", record.ID), "#"+record.Team
 
-	empty, err := server.ReadConversation(t.Context(), false)
+	empty, err := server.ReadConversation(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, &genhighbay.TeamConversation{
 		Team: record.Team, Channel: channel, ChorusStatus: "unavailable", Messages: []*genhighbay.TeamMessage{},
@@ -782,7 +782,7 @@ func TestReadConversation(t *testing.T) {
 	})
 	observeChorus(t, server, fakes)
 
-	conversation, err := server.ReadConversation(t.Context(), false)
+	conversation, err := server.ReadConversation(t.Context())
 	require.NoError(t, err)
 	message := func(
 		target string, seq int, sender, role string, kind *string, text string,
@@ -986,7 +986,7 @@ func TestSendMessageAttachments(t *testing.T) {
 	}, nil)
 	require.NoError(t, err)
 	observeChorus(t, server, fakes)
-	conversation, err := server.ReadConversation(t.Context(), false)
+	conversation, err := server.ReadConversation(t.Context())
 	require.NoError(t, err)
 	require.NotEmpty(t, conversation.Messages)
 	last := conversation.Messages[len(conversation.Messages)-1]

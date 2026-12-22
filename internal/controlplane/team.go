@@ -54,7 +54,7 @@ type (
 		RecordRoleProgress(
 			role, callerID, program, terminal string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 		) error
-		ReadConversation(ctx context.Context, includeActivity bool) (*genhighbay.TeamConversation, error)
+		ReadConversation(ctx context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
@@ -410,15 +410,12 @@ func (c *ControlPlane) GetTeam(ctx context.Context) (*genhighbay.TeamSnapshot, e
 
 // GetTeamConversation returns the project's Chorus conversation as the team
 // owner last read it.
-func (c *ControlPlane) GetTeamConversation(
-	ctx context.Context, p *genhighbay.GetTeamConversationPayload,
-) (*genhighbay.TeamConversation, error) {
+func (c *ControlPlane) GetTeamConversation(ctx context.Context) (*genhighbay.TeamConversation, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
 	}
-	includeActivity := p.ConversationActivity != nil && *p.ConversationActivity
-	return team.ReadConversation(ctx, includeActivity)
+	return team.ReadConversation(ctx)
 }
 
 // SendTeamMessage posts the user's message through the team owner, which

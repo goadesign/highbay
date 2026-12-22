@@ -727,8 +727,7 @@ func NewGetTeamEndpoint(s Service) goa.Endpoint {
 // method "get_team_conversation" of service "highbay".
 func NewGetTeamConversationEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*GetTeamConversationPayload)
-		return s.GetTeamConversation(ctx, p)
+		return s.GetTeamConversation(ctx)
 	}
 }
 
@@ -967,8 +966,7 @@ func NewGetServiceImportFileEndpoint(s Service) goa.Endpoint {
 // "get_workspace" of service "highbay".
 func NewGetWorkspaceEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*GetWorkspacePayload)
-		return s.GetWorkspace(ctx, p)
+		return s.GetWorkspace(ctx)
 	}
 }
 

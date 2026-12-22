@@ -324,9 +324,9 @@ var TeamMessage = Type("TeamMessage", func() {
 // ConversationActivity identifies the latest readable incoming post in each
 // target displayed in Project channel.
 var ConversationActivity = Type("ConversationActivity", func() {
-	Description("The project's channel and the person's inbox as observed together in Chorus. A page compares each position with what the person has seen in that target and stream generation.")
+	Description("The project's channel and the messages sent directly to the person, as observed together in Chorus. A page compares each position with what the person has seen in that target and stream generation.")
 	Attribute("channel", ConversationPosition, "Project channel and its latest retained, readable incoming position.")
-	Attribute("inbox", ConversationPosition, "The person's inbox and its latest retained, readable incoming position.")
+	Attribute("inbox", ConversationPosition, "The Chorus target holding messages sent directly to the person, and its latest retained, readable incoming position.")
 	Required("channel", "inbox")
 })
 
@@ -334,7 +334,7 @@ var ConversationActivity = Type("ConversationActivity", func() {
 // the person can read there, if any.
 var ConversationPosition = Type("ConversationPosition", func() {
 	Description("The newest readable incoming message in a Chorus target. Zero means the current view has no such message.")
-	Attribute("target", String, "Exact Chorus #channel or @inbox address.", func() {
+	Attribute("target", String, "Exact Chorus #channel or @handle address.", func() {
 		Pattern("^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
 	})
 	Attribute("generation", String, "Chorus stream generation, required whenever latest_incoming_seq is positive. Absent when the current view does not identify the stream, which gives no evidence of a replacement.", func() {
@@ -593,13 +593,9 @@ func teamMethods() {
 	})
 	Method("get_team_conversation", func() {
 		Description("Read the project's Chorus conversation messages and active pin for the browser workspace. Only the user's browser session may call it; wait_for_changes advances whenever new Chorus messages arrive.")
-		Payload(func() {
-			Attribute("conversation_activity", Boolean, "Include read positions for readable incoming messages from a connected Chorus observation. Omit or pass false to receive the original message shape.")
-		})
 		Result(TeamConversation)
 		HTTP(func() {
 			GET("/team/conversation")
-			Param("conversation_activity")
 			Response(StatusOK)
 		})
 	})

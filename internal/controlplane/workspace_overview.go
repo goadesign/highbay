@@ -20,9 +20,7 @@ import (
 // warning, whose identity is available only from a readable matching brief.
 // If repository inspection proves the project directory was replaced, the
 // owner receives the workspace_replaced error to guide reopening.
-func (c *ControlPlane) GetWorkspace(
-	ctx context.Context, p *genhighbay.GetWorkspacePayload,
-) (*genhighbay.WorkspaceOverview, error) {
+func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -38,14 +36,11 @@ func (c *ControlPlane) GetWorkspace(
 		span.SetStatus(codes.Error, "read saved changes")
 	}
 	overview := c.workspaceOverview(ctx, state)
-	if p != nil && p.ConversationActivity != nil && *p.ConversationActivity {
-		overview.ConversationActivity = state.workspaceTeam.ConversationActivity
-	}
+	overview.ConversationActivity = state.workspaceTeam.ConversationActivity
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			baselineDetails := p != nil && p.BaselineDetails != nil && *p.BaselineDetails
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx, baselineDetails)
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
 		}
 		c.initGate.RUnlock()
 	}
@@ -77,6 +72,27 @@ func (c *ControlPlane) GetWorkspace(
 	return overview, err
 }
 
+// waitingAgreementDetails exposes required fixes only when their exact
+// revisions are already waiting agreements the owner can set aside here.
+func (state *projectChanges) waitingAgreementDetails() *genhighbay.WaitingAgreementDetails {
+	agreements := make(map[buildAgreement]*genhighbay.BuildAgreement,
+		len(state.agreements.Waiting)+len(state.agreements.Preparing))
+	for _, group := range [][]*genhighbay.BuildAgreement{state.agreements.Waiting, state.agreements.Preparing} {
+		for _, agreement := range group {
+			agreements[buildAgreement{ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision}] = agreement
+		}
+	}
+	details := &genhighbay.WaitingAgreementDetails{
+		OrderBlocker: state.agreements.Blocker, ApprovalBlockers: []*genhighbay.BuildAgreement{},
+	}
+	for _, fix := range state.requiredFixes {
+		if agreement := agreements[buildAgreement{ChangeID: fix.ChangeID, RequestRevision: fix.RequestRevision}]; agreement != nil {
+			details.ApprovalBlockers = append(details.ApprovalBlockers, agreement)
+		}
+	}
+	return details
+}
+
 // workspaceOverview groups the owner's saved changes and exact agreements.
 func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChanges) *genhighbay.WorkspaceOverview {
 	list := state.list
@@ -95,7 +111,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
 		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
 		CheckableMerges:    nonNilSlice(state.checkableMerges),
-		AgreementSummaries: state.agreements.Summaries,
+		AgreementSummaries: state.agreements.Summaries, WaitingAgreementDetails: state.waitingAgreementDetails(),
 	}
 	for _, brief := range list.Designing {
 		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}
@@ -244,12 +260,16 @@ func addWorkspaceBuild(
 		build.CheckedSlices, build.TotalSlices = &checked, &total
 	}
 	if passed := state.workspacePassingBuild(); passed != nil {
+		var nextFix *genhighbay.WorkspaceProposal
+		if len(state.requiredFixes) > 0 {
+			nextFix = state.requiredFixes[0]
+		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,
 				StartedAt: open.StartedAt, RunID: passed.RunID, TargetID: target.Target.ID,
 				EarlyAgreementReview: held.EarlyAgreementReview,
-				WaitingEnhancement:   state.waitingEnhancement, BlockingDefectProposal: state.blockingDefect,
+				WaitingEnhancement:   state.waitingEnhancement, BlockingDefectProposal: nextFix,
 			}),
 		})
 	}

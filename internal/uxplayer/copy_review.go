@@ -111,13 +111,11 @@ func readResumedBuilderCopy(ctx context.Context, ws *workspace) error {
 // channel. The workspace's recent message preview excludes service posts.
 func awaitBuilderCopyNotice(ctx context.Context, ws *workspace, handle string) error {
 	for {
-		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
+		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 		if err != nil {
 			return err
 		}
-		channel, err := invoke[genhighbay.TeamConversation](
-			ctx, ws.user.GetTeamConversation(), &genhighbay.GetTeamConversationPayload{},
-		)
+		channel, err := invoke[genhighbay.TeamConversation](ctx, ws.user.GetTeamConversation(), nil)
 		if err != nil {
 			return err
 		}

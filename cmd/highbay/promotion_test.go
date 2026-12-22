@@ -209,7 +209,7 @@ func (f *workflowTeamFixture) ReadWorkspaceTeam(ctx context.Context) (controlpla
 }
 
 // ReadConversation returns this test host's empty conversation.
-func (f *workflowTeamFixture) ReadConversation(context.Context, bool) (*genhighbay.TeamConversation, error) {
+func (f *workflowTeamFixture) ReadConversation(context.Context) (*genhighbay.TeamConversation, error) {
 	return &genhighbay.TeamConversation{
 		Team: "test-workflow", Channel: "#test-workflow", ChorusStatus: "unavailable", Messages: []*genhighbay.TeamMessage{},
 	}, nil

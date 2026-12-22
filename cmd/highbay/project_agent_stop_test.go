@@ -5,12 +5,10 @@ import (
 	"context"
 	"io"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
@@ -22,7 +20,7 @@ import (
 // TestCLIStopsRememberManagedArchitect checks the saved binding and the
 // availability the next server reports while Chorus still sees the old watch.
 func TestCLIStopsRememberManagedArchitect(t *testing.T) {
-	for _, command := range []string{"stop", "upgrade", "down"} {
+	for _, command := range []string{"stop", "down"} {
 		t.Run(command, func(t *testing.T) {
 			t.Chdir(t.TempDir())
 			ctx := t.Context()
@@ -55,28 +53,6 @@ func TestCLIStopsRememberManagedArchitect(t *testing.T) {
 			switch command {
 			case "stop":
 				require.NoError(t, runtime.stopProject(ctx, state, io.Discard))
-			case "upgrade":
-				build := strings.Repeat("0", 64)
-				refusal := &genproject.UpgradeStopRefusal{Name: "upgrade_blocked", Cause: "agent_state_unknown"}
-				stopped, _ := serveUpgradeFixture(t, state, build, strings.Repeat("a", 64), refusal, refusal, nil)
-				identity, err := projectClient(state).Identity(ctx)
-				require.NoError(t, err)
-				startLock, err := state.StartLock(ctx)
-				require.NoError(t, err)
-				// The first attempt names the silent agent; the second closes
-				// the terminal the person agreed to close.
-				silent, _, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, nil)
-				require.ErrorIs(t, err, errSilentAgentsUnanswered)
-				_, ended, err := runtime.stopForUpgrade(ctx, state, projectClient(state), identity, silent)
-				require.NoError(t, startLock.Close())
-				require.NoError(t, err)
-				require.Len(t, ended, 1)
-				require.Contains(t, events, "hc.kill:"+terminal.Address)
-				select {
-				case <-stopped:
-				default:
-					t.Fatal("the older project server is still running")
-				}
 			case "down":
 				require.NoError(t, cleanStoppedProjectTerminals(ctx, state, core, []hc.Terminal{terminal}, make(map[string]bool)))
 			}

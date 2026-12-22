@@ -720,8 +720,8 @@ func (f *viewsWorkspacePageFixture) WaitForChanges(
 }
 
 // GetWorkspace supplies two managed terminals in an otherwise real project overview.
-func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := f.ObservedService.GetWorkspace(ctx, nil)
+func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := f.ObservedService.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -764,9 +764,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context, _ *genhigh
 }
 
 // GetTeamConversation returns an empty Chorus conversation for the workspace page test.
-func (f *viewsWorkspacePageFixture) GetTeamConversation(
-	context.Context, *genhighbay.GetTeamConversationPayload,
-) (*genhighbay.TeamConversation, error) {
+func (f *viewsWorkspacePageFixture) GetTeamConversation(context.Context) (*genhighbay.TeamConversation, error) {
 	return &genhighbay.TeamConversation{
 		Team:         "refunds-team",
 		Channel:      "#refunds-team",

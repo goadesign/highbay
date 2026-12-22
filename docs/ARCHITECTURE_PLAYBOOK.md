@@ -280,22 +280,8 @@ When the Architect first calls through `highbay stdio`, or an operator runs `hig
 
 1. A start lock lets one caller start the server at a time. The folder lock, an operating-system file lock on the Change Card folder that a running server holds for its whole life, is the only proof that a server is running.
 2. The CLI passes the state folder explicitly to `highbay serve -state <dir>`. Foreground `highbay serve` uses the same explicit state folder.
-3. After binding its port, the server publishes a fresh management credential in a private record. `highbay` reads that credential for each request, confirms that the answering server names the same project, folder and owner, and that the same build of `highbay` started it (the server reports the SHA-256 of its executable, read when it started), and only then continues. `highbay status` reads compatible servers and `highbay stop` accepts a server of any build. Before the listener closes, the server revokes the credential and withdraws the record, even when accepting connections failed.
+3. After binding its port, the server publishes a fresh management credential in a private record. `highbay` reads that credential for each request, confirms that the answering server names the same project, folder and owner, and that the same build of `highbay` started it (the server reports the SHA-256 of its executable, read when it started), and only then continues. `highbay status` and `highbay stop` check the server’s project identity without comparing executable digests. Before the listener closes, the server revokes the credential and withdraws the record, even when accepting connections failed.
 4. If the server exits before answering, `highbay` reads the last lines from the startup log and includes them in the error.
-
-When the answering server's build cannot switch in place, because it has no
-`replace_build`, the launcher asks the person first, then asks that server to
-stop only while its requests, owned work and managed terminals are idle.
-Agent terminals stay open across the restart, as when a server stops after
-an idle period: each agent's relay presents the agent's saved credential to
-the next server. If a local managed terminal has run for at least a minute
-without reporting status, the launcher can ask the person to end that exact
-terminal. After consent it checks the server again, confirms the terminal's
-identity and status from Herdr Core, and ends only the approved terminal.
-Herdr Core ends a terminal by its address, so that last check and the end
-are two steps. It then asks the same server to stop through its idle check.
-The existing server owns the decision about ongoing project work throughout
-the upgrade.
 
 The project state store keeps managed agent lifetimes in a private file.
 The guide's live address stays with its credential registration so stdio
@@ -356,7 +342,7 @@ changes, and refuses both afterwards, so the replacement starts with exactly
 what the old server held. When the system cannot hold them, the replacement is
 refused and the server keeps serving. The next server reads only a handoff it
 can prove its writer finished: a sealed memory file, a socket whose writer
-closed it, or, for one release, the pipe v0.4.0 hands over. Herdr Core owns
+closed it. Herdr Core owns
 the continuing agent terminals. The browser waits for the selected server
 version before it offers a reload.
 

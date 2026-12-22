@@ -591,8 +591,8 @@ func pageRunSummary(review *genhighbay.VerificationReviewResult) *genhighbay.Ver
 }
 
 // GetWorkspace reports either the open target or the saved landed result.
-func (fixture *verificationPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
+func (fixture *verificationPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}

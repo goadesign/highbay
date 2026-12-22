@@ -689,7 +689,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       landOnFirstUnread();
       return true;
     }
-    const chat = await host.request("get_team_conversation", { conversation_activity: true }, signal);
+    const chat = await host.request("get_team_conversation", {}, signal);
     if (signal.aborted || (!chat.ok && chat.kind === "session")) return false;
     if (chat.ok) {
       state.conversation = chat.result;

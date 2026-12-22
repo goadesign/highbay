@@ -698,27 +698,6 @@ func BuildRefreshDesignUpdatePayload(highbayRefreshDesignUpdateBody *string, hig
 	return v, nil
 }
 
-// BuildGetTeamConversationPayload builds the payload for the highbay
-// get_team_conversation endpoint from CLI flags.
-func BuildGetTeamConversationPayload(highbayGetTeamConversationConversationActivity *string) (*highbay.GetTeamConversationPayload, error) {
-	var err error
-	var conversationActivity *bool
-	{
-		if highbayGetTeamConversationConversationActivity != nil {
-			var val bool
-			val, err = strconv.ParseBool(*highbayGetTeamConversationConversationActivity)
-			conversationActivity = &val
-			if err != nil {
-				return nil, fmt.Errorf("invalid value for conversationActivity, must be BOOL")
-			}
-		}
-	}
-	v := &highbay.GetTeamConversationPayload{}
-	v.ConversationActivity = conversationActivity
-
-	return v, nil
-}
-
 // BuildSendTeamMessagePayload builds the payload for the highbay
 // send_team_message endpoint from CLI flags.
 func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.SendTeamMessagePayload, error) {
@@ -1914,39 +1893,6 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
-
-	return v, nil
-}
-
-// BuildGetWorkspacePayload builds the payload for the highbay get_workspace
-// endpoint from CLI flags.
-func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string, highbayGetWorkspaceConversationActivity *string) (*highbay.GetWorkspacePayload, error) {
-	var err error
-	var baselineDetails *bool
-	{
-		if highbayGetWorkspaceBaselineDetails != nil {
-			var val bool
-			val, err = strconv.ParseBool(*highbayGetWorkspaceBaselineDetails)
-			baselineDetails = &val
-			if err != nil {
-				return nil, fmt.Errorf("invalid value for baselineDetails, must be BOOL")
-			}
-		}
-	}
-	var conversationActivity *bool
-	{
-		if highbayGetWorkspaceConversationActivity != nil {
-			var val bool
-			val, err = strconv.ParseBool(*highbayGetWorkspaceConversationActivity)
-			conversationActivity = &val
-			if err != nil {
-				return nil, fmt.Errorf("invalid value for conversationActivity, must be BOOL")
-			}
-		}
-	}
-	v := &highbay.GetWorkspacePayload{}
-	v.BaselineDetails = baselineDetails
-	v.ConversationActivity = conversationActivity
 
 	return v, nil
 }
@@ -4090,8 +4036,7 @@ func BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocum
 
 // BuildGetStudioSnapshotPayload builds the payload for the highbay
 // get_studio_snapshot endpoint from CLI flags.
-func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string, highbayGetStudioSnapshotEarlierRequestStates *string) (*highbay.GetStudioSnapshotPayload, error) {
-	var err error
+func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, highbayGetStudioSnapshotRequestRevision *string) (*highbay.GetStudioSnapshotPayload, error) {
 	var changeID *string
 	{
 		if highbayGetStudioSnapshotChangeID != nil {
@@ -4104,21 +4049,9 @@ func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, hig
 			requestRevision = highbayGetStudioSnapshotRequestRevision
 		}
 	}
-	var earlierRequestStates *bool
-	{
-		if highbayGetStudioSnapshotEarlierRequestStates != nil {
-			var val bool
-			val, err = strconv.ParseBool(*highbayGetStudioSnapshotEarlierRequestStates)
-			earlierRequestStates = &val
-			if err != nil {
-				return nil, fmt.Errorf("invalid value for earlierRequestStates, must be BOOL")
-			}
-		}
-	}
 	v := &highbay.GetStudioSnapshotPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
-	v.EarlierRequestStates = earlierRequestStates
 
 	return v, nil
 }

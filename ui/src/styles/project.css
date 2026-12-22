@@ -220,6 +220,15 @@
   padding-inline-end: 6px;
 }
 
+.project-build-agreement-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0 10px 12px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .project-build-agreement button.workspace-link {
   width: 36px;
   min-height: 36px;
@@ -285,7 +294,7 @@
 .recovery-draft { margin: var(--s3) auto; width: min(100%, 700px); }
 
 @media (pointer: coarse) {
-  .project-build-agreement button.workspace-link {
+  .project-build-agreement > button {
     min-inline-size: 44px;
     min-block-size: 44px;
   }

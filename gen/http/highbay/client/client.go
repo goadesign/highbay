@@ -1423,15 +1423,10 @@ func (c *Client) GetTeam() goa.Endpoint {
 // highbay service get_team_conversation server.
 func (c *Client) GetTeamConversation() goa.Endpoint {
 	var (
-		encodeRequest  = EncodeGetTeamConversationRequest(c.encoder)
 		decodeResponse = DecodeGetTeamConversationResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetTeamConversationRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}
@@ -2058,15 +2053,10 @@ func (c *Client) GetServiceImportFile() goa.Endpoint {
 // service get_workspace server.
 func (c *Client) GetWorkspace() goa.Endpoint {
 	var (
-		encodeRequest  = EncodeGetWorkspaceRequest(c.encoder)
 		decodeResponse = DecodeGetWorkspaceResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildGetWorkspaceRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}

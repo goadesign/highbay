@@ -53,11 +53,9 @@ const (
 // ReadConversation returns the project's Chorus channel and the direct
 // messages sent to the user, oldest first, as last read from Chorus. It calls
 // nothing: before the first read, and for a project nobody has joined, the
-// conversation is empty. When includeActivity is true and Chorus is
-// connected, it identifies the incoming messages the person can mark seen.
-func (s *Server) ReadConversation(
-	ctx context.Context, includeActivity bool,
-) (*genhighbay.TeamConversation, error) {
+// conversation is empty. When Chorus is connected, it identifies the
+// incoming messages the person can mark seen.
+func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversation, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -72,7 +70,7 @@ func (s *Server) ReadConversation(
 		return conversation, nil
 	}
 	user := userHandle(record)
-	canMarkSeen := includeActivity && chorusStatus == "connected"
+	canMarkSeen := chorusStatus == "connected"
 	appendMessages := func(target string, messages []*genchorus.Message) {
 		for _, message := range messages {
 			item := teamMessage(target, message, record, effectiveRoles)

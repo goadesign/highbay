@@ -620,7 +620,7 @@ export async function readOpenBuild(
   const [read, design] = await Promise.all([
     openBuild.target_progress === undefined ? null : request("get_build", { change_id: openBuild.change_id }, signal),
     targetID === undefined || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
-      change_id: openBuild.change_id, request_revision: openBuild.request_revision, earlier_request_states: true,
+      change_id: openBuild.change_id, request_revision: openBuild.request_revision,
     }, signal),
   ]);
   if (signal.aborted || (read !== null && !read.ok && read.kind === "session")) return { aborted: true };
@@ -846,7 +846,7 @@ export async function readSelectedChange(
   const requested = changed && (opened.saved || pinEarlierDesign || keepDraft())
     ? opened.revision : published.request_revision;
   const snapshot = await request("get_studio_snapshot", {
-    change_id: current.id, request_revision: requested, earlier_request_states: true,
+    change_id: current.id, request_revision: requested,
   }, signal);
   if (signal.aborted || (!snapshot.ok && snapshot.kind === "session")) return { kind: "aborted" };
   if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
