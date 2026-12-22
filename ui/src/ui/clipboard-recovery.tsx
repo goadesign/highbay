@@ -15,6 +15,14 @@ export async function writeClipboardText(text: string): Promise<boolean> {
   }
 }
 
+// canFocusCopyRecovery keeps a delayed refusal from interrupting another control.
+// A pointer activation can leave focus where it was, and a disabled opener can
+// temporarily release focus to the document while its request is in flight.
+export function canFocusCopyRecovery(opener: HTMLElement, previousFocus: Element | null): boolean {
+  const { activeElement, body } = opener.ownerDocument;
+  return activeElement === opener || activeElement === previousFocus || activeElement === body;
+}
+
 // CopyRecoveryText keeps the original text in a native read-only field.
 export function CopyRecoveryText({ label, describedBy, text, fieldRef }: {
   label: string;

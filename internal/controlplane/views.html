@@ -38971,6 +38971,10 @@ return typeof navigator > "u" || typeof navigator.clipboard?.writeText != "funct
 return !1;
 }
 }
+function canFocusCopyRecovery(opener, previousFocus) {
+let { activeElement, body } = opener.ownerDocument;
+return activeElement === opener || activeElement === previousFocus || activeElement === body;
+}
 function CopyRecoveryText({ label, describedBy, text, fieldRef }) {
 return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
 Textarea,
@@ -123741,12 +123745,12 @@ idempotency_key: idempotencyKey
 }, retryKey);
 }
 async function copyEditablePath(changeID, revision, file2, opener) {
-let opening = { changeID, file: file2, opener }, source = window.location.href;
+let opening = { changeID, file: file2, opener }, source = window.location.href, previousFocus = document.activeElement;
 state.editablePath = opening, host.render();
 let outcome = await host.request("open_design_document", { change_id: changeID, request_revision: revision, path: file2 });
 if (state.editablePath !== opening) return;
 let copied = outcome.ok && opener.isConnected && window.location.href === source && await writeClipboardText(outcome.result.editable_path);
-state.editablePath === opening && (!opener.isConnected || window.location.href !== source ? state.editablePath = null : outcome.ok ? copied ? (state.editablePath = null, host.announceStatus("Editable path copied.")) : state.editablePath = { ...opening, path: outcome.result.editable_path } : state.editablePath = { ...opening, error: outcome.message }, host.render());
+state.editablePath === opening && (!opener.isConnected || window.location.href !== source ? state.editablePath = null : outcome.ok ? copied ? (state.editablePath = null, host.announceStatus("Editable path copied.")) : canFocusCopyRecovery(opener, previousFocus) ? state.editablePath = { ...opening, path: outcome.result.editable_path } : state.editablePath = null : state.editablePath = { ...opening, error: outcome.message }, host.render());
 }
 function diagramLayoutKey(viewKey) {
 return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
@@ -136129,7 +136133,7 @@ let timer = setTimeout(() => setCopyState(void 0), 2e3);
 return () => clearTimeout(timer);
 }, [copyState]);
 let copyTechnicalDetails = async (opener) => {
-let attempt = ++latestCopy.current, source = window.location.href, lines = [
+let attempt = ++latestCopy.current, source = window.location.href, previousFocus = document.activeElement, lines = [
 "Check: ".concat(result.run_id),
 "Build commit: ".concat(result.candidate_commit),
 "".concat(result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit", ": ").concat(result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit)
@@ -136140,7 +136144,7 @@ for (let [service, digest] of Object.entries(digests))
 lines.push("  ".concat(service, ": ").concat(digest));
 }
 let text = lines.join("\n"), copied = await writeClipboardText(text);
-latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source || setCopyState(copied ? { kind: "copied" } : { kind: "manual", text, opener });
+latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source || !copied && !canFocusCopyRecovery(opener, previousFocus) || setCopyState(copied ? { kind: "copied" } : { kind: "manual", text, opener });
 }, recovery = copyState?.kind === "manual" ? copyState : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)(import_jsx_runtime105.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(LinkButton, { variant: "text", onClick: (event) => void copyTechnicalDetails(event.currentTarget), children: copyState?.kind === "copied" ? "Copied technical details" : "Copy technical details" }),

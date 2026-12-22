@@ -11,7 +11,7 @@ import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion
 import { workspaceURL, type DesignPosition } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
-import { writeClipboardText } from "./ui";
+import { canFocusCopyRecovery, writeClipboardText } from "./ui";
 
 export interface CompanionControllerHost {
   draftScope: string;
@@ -382,6 +382,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   async function copyEditablePath(changeID: string, revision: string, file: string, opener: HTMLButtonElement) {
     const opening = { changeID, file, opener };
     const source = window.location.href;
+    const previousFocus = document.activeElement;
     state.editablePath = opening;
     host.render();
     const outcome = await host.request("open_design_document", { change_id: changeID, request_revision: revision, path: file });
@@ -394,8 +395,10 @@ export function createCompanionController(host: CompanionControllerHost) {
     else if (copied) {
       state.editablePath = null;
       host.announceStatus("Editable path copied.");
-    } else {
+    } else if (canFocusCopyRecovery(opener, previousFocus)) {
       state.editablePath = { ...opening, path: outcome.result.editable_path };
+    } else {
+      state.editablePath = null;
     }
     host.render();
   }

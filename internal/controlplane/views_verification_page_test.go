@@ -120,6 +120,14 @@ expect(page.doc.activeElement === selected && selected.selectionStart === 0 && s
 details.querySelector('button[aria-label="Close Copy technical details"]').click();
 await until(() => page.doc.activeElement === copy(), "closing manual copy did not return to the initiating button");
 copy().click();
+const selectedRun = page.$('.verification-evidence [role="combobox"]');
+selectedRun.focus();
+refuseDetails();
+await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+expect(!page.$(detailRecovery) && page.doc.activeElement === selectedRun,
+  "a late refusal took focus away from the run picker on the same Evidence page");
+copy().focus();
+copy().click();
 link(page, "Overview").click();
 const restored = await until(() => findButton(page, "Approve and merge"), "returning to Overview did not reopen the current run");
 expect(page.win.location.search === search, "returning to Overview changed which run was selected");

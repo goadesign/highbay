@@ -6,7 +6,10 @@ import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import { readVerificationReplyDraftKeys, verificationReplyDraftKey } from "../../domain/verification-reply-drafts";
 import type { BuildVerificationList, VerificationCheckLocation, VerificationReviewResult, VerificationScenario } from "../../types";
-import { Badge, Button, CopyRecoveryDialog, Icon, Ledger, LedgerRow, LinkButton, Select, WorkspaceLink, writeClipboardText } from "../../ui";
+import {
+  Badge, Button, CopyRecoveryDialog, Icon, Ledger, LedgerRow, LinkButton,
+  Select, WorkspaceLink, canFocusCopyRecovery, writeClipboardText,
+} from "../../ui";
 import { EvidenceReply } from "./evidence-reply";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
@@ -341,6 +344,7 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
   const copyTechnicalDetails = async (opener: HTMLButtonElement) => {
     const attempt = ++latestCopy.current;
     const source = window.location.href;
+    const previousFocus = document.activeElement;
     const lines = [
       `Check: ${result.run_id}`,
       `Build commit: ${result.candidate_commit}`,
@@ -359,6 +363,7 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
     const text = lines.join("\n");
     const copied = await writeClipboardText(text);
     if (latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source) return;
+    if (!copied && !canFocusCopyRecovery(opener, previousFocus)) return;
     setCopyState(copied ? { kind: "copied" } : { kind: "manual", text, opener });
   };
   const recovery = copyState?.kind === "manual" ? copyState : undefined;
