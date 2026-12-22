@@ -291,6 +291,11 @@ reading position and opener. Close returns to the project opener. Other
 reading panes use the place-based header controls described above.
 
 Run the build to enforce these boundaries and regenerate the embedded page.
+
+In tests that inspect live DOM nodes, assert a boolean comparison for node
+identity or exact absence (`null` or `undefined`). Give the assertion a message
+that names the expected behavior so failure output contains no live DOM tree.
+
 For a journey change, check the rendered widescreen, desktop, and phone layouts
 in both themes. Inspect each final screen at reading size before hovering.
 Check which actions are recognizable, how real values read in headings, and
