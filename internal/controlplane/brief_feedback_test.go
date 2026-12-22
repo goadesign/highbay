@@ -160,6 +160,13 @@ func TestBriefReportAfterWithdrawalKeepsEvidence(t *testing.T) {
 	guide, person := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
 	require.NoError(t, err)
+	later := &genhighbay.BriefSourceRead{Label: "Carrier scan codes", Locator: "/evidence/scans.md",
+		Observed: "Arrival scans include a carrier code."}
+	readReport := &genhighbay.RecordBriefSourceReadsPayload{
+		ChangeID: brief.ChangeID, SourceReads: []*genhighbay.BriefSourceRead{later},
+	}
+	_, err = cp.RecordBriefSourceReads(guide, readReport)
+	assertServiceError(t, err, "conflict")
 	report := &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: brief.ChangeID,
 		Direction: &genhighbay.BriefDesignDirection{
@@ -183,16 +190,40 @@ func TestBriefReportAfterWithdrawalKeepsEvidence(t *testing.T) {
 		AdditionalSourceReads: []*genhighbay.BriefSourceRead{read},
 	})
 	require.NoError(t, err)
+	_, err = cp.RecordBriefSourceReads(person, readReport)
+	assertServiceError(t, err, "forbidden")
+	_, err = cp.RecordBriefSourceReads(asCaller("other-owner", CallerGuide), readReport)
+	assertServiceError(t, err, "not_found")
+	beforeRead, err := cp.ListChanges(person)
+	require.NoError(t, err)
+	added, err := cp.RecordBriefSourceReads(guide, readReport)
+	require.NoError(t, err)
+	assert.Equal(t, 1, added.Added)
+	updated, err := cp.WaitForChanges(person, &genhighbay.WaitForChangesPayload{Since: beforeRead.Version})
+	require.NoError(t, err)
+	assert.NotEqual(t, beforeRead.Version, updated.Version, "an open Discover page must see new sources")
+	stillWaiting, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, answer.Revision, stillWaiting.Outcomes.Revision)
+	assert.Equal(t, genhighbay.BriefNextActionKindClarifyCorrection, stillWaiting.NextAction.Action.Kind())
 	withdrawn, err := cp.WithdrawBriefCorrection(person, &genhighbay.WithdrawBriefCorrectionPayload{
 		ChangeID: brief.ChangeID, CorrectionID: correction.CorrectionID, OutcomesRevision: answer.Revision,
 	})
 	require.NoError(t, err)
+	beforeReplay, err := cp.ListChanges(person)
+	require.NoError(t, err)
+	replay, err := cp.RecordBriefSourceReads(guide, readReport)
+	require.NoError(t, err)
+	assert.Zero(t, replay.Added)
+	afterReplay, err := cp.ListChanges(person)
+	require.NoError(t, err)
+	assert.Equal(t, beforeReplay.Version, afterReplay.Version)
 	report.PreviousRevision = withdrawn.OutcomesRevision
 	report.Direction.Outcomes = []string{"Show arrival times."}
 	next, err := cp.RecordBriefOutcomes(guide, report)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Show arrival times."}, next.Direction.Outcomes)
-	assert.Equal(t, []*genhighbay.BriefSourceRead{read}, next.Direction.SourceReads)
+	assert.Equal(t, []*genhighbay.BriefSourceRead{read, later}, next.Direction.SourceReads)
 }
 
 // TestBriefCorrectionDispositions distinguishes an explanation from an actual edit,
@@ -211,6 +242,13 @@ func TestBriefCorrectionDispositions(t *testing.T) {
 		covered := genhighbay.NewBriefCorrectionResponseAlreadyCovered(&genhighbay.ExistingBriefWording{
 			Subject: briefCorrectionTarget(1).result(), Reason: "The scan is already visible.",
 		})
+		unchanged := genhighbay.NewBriefCorrectionResponseReword(&genhighbay.BriefWordingEdit{Wording: direction.Outcomes[0]})
+		assertServiceError(t, brief.applyBriefCorrection(unchanged), "unprocessable")
+		missing := genhighbay.NewBriefCorrectionResponseAlreadyCovered(&genhighbay.ExistingBriefWording{
+			Subject: briefCorrectionTarget(3).result(), Reason: "The third outcome covers it.",
+		})
+		assertServiceError(t, brief.applyBriefCorrection(missing), "unprocessable")
+		assert.EqualValues(t, 3, brief.Outcomes.Revision)
 		require.NoError(t, brief.applyBriefCorrection(covered))
 		assert.Equal(t, correctionCovered, brief.Corrections[0].State)
 		assert.Equal(t, "Show scans.", brief.Corrections[0].Revised)
@@ -222,6 +260,7 @@ func TestBriefCorrectionDispositions(t *testing.T) {
 		assert.Equal(t, []string{"Show scans.", "Show delivery times."}, direction.Outcomes)
 		assert.Nil(t, brief.actionableCorrection())
 		assert.True(t, brief.hasOpenCorrection())
+		assertServiceError(t, brief.applyBriefCorrection(covered), "conflict")
 	})
 	t.Run("removing a row only moves an unaffected target", func(t *testing.T) {
 		direction := &genhighbay.BriefDesignDirection{

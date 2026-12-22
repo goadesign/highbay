@@ -268,6 +268,47 @@ func (c *ControlPlane) RecordBriefOutcomes(
 	})
 }
 
+// RecordBriefSourceReads adds private observations to the Architect's saved
+// direction before its first proposal. The proposal and this write share the
+// card lock. An exact replay before the proposal adds nothing.
+func (c *ControlPlane) RecordBriefSourceReads(
+	ctx context.Context, p *genhighbay.RecordBriefSourceReadsPayload,
+) (*genhighbay.RecordBriefSourceReadsResult, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	brief, found, err := c.cards.loadBrief(p.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if !found || brief.Owner != principal.ID {
+		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if brief.Outcomes == nil {
+		return nil, genhighbay.MakeConflict(errors.New("include the first source reads in record_brief_outcomes"))
+	}
+	_, proposed, err := c.cards.loadWorkflow(brief.ChangeID)
+	if err != nil {
+		return nil, err
+	}
+	if proposed {
+		return nil, genhighbay.MakeConflict(errors.New("report private source reads before saving the first proposal"))
+	}
+	direction := brief.Outcomes.Direction
+	reads := includeBriefSourceReads(direction.SourceReads, p.SourceReads)
+	added := len(reads) - len(direction.SourceReads)
+	if added > 0 {
+		direction.SourceReads = reads
+		if err := c.cards.replaceBriefManifest(brief); err != nil {
+			return nil, err
+		}
+	}
+	return &genhighbay.RecordBriefSourceReadsResult{Added: added}, nil
+}
+
 // updateBriefDirection reads adoption and publishes the Architect's direction
 // or correction with the next-step obligation from that same revision.
 // Rechecking adoption under the card lock ensures a check wait gets its notice.

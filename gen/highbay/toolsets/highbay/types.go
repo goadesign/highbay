@@ -1157,9 +1157,9 @@ type (
 	ProposeChangePayload = struct {
 		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID string
-		// Revision of the brief direction the author used for the analysis. Required
-		// when the brief has accepted a correction. Zero names a brief with no
-		// outcomes report.
+		// Revision of the scope, outcomes and corrections the Architect used in the
+		// analysis. Use zero for a brief without reported outcomes. Older callers may
+		// omit it for a brief with no accepted corrections.
 		OutcomesRevision *int64
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -1343,6 +1343,19 @@ type (
 		Revision int64
 		// The system's scope and the outcomes the Architect plans to cover.
 		Direction *BriefDesignDirection
+	}
+	// RecordBriefSourceReadsPayload defines the JSON payload for the highbay.record_brief_source_reads tool.
+	RecordBriefSourceReadsPayload = struct {
+		// The saved brief whose direction the Architect is working from.
+		ChangeID string
+		// The newly consulted private sources, including the facts they establish.
+		SourceReads []*BriefSourceRead
+	}
+	// RecordBriefSourceReadsResult defines the JSON result for the highbay.record_brief_source_reads tool.
+	RecordBriefSourceReadsResult = struct {
+		// Number of new observations saved before the first proposal. Zero means these
+		// observations were already saved.
+		Added int
 	}
 	// RecordDissentResponsePayload defines the JSON payload for the highbay.record_dissent_response tool.
 	RecordDissentResponsePayload = struct {

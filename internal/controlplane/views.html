@@ -129019,9 +129019,9 @@ correction.correction_id
 );
 }
 function renderDirectionRow(row, index2) {
-let pending = pendingByRow.get(index2 ?? 0), label = index2 === void 0 ? "system scope" : "outcome ".concat(index2, ": ").concat(row.subject), correction = hasDesign || pending !== void 0 && replacing === void 0 ? void 0 : {
-label: replacing === void 0 ? "Request a change to ".concat(label) : "Replace correction on ".concat(label),
-text: replacing === void 0 ? "Request a change" : index2 === void 0 ? "Use scope" : "Use outcome",
+let pending = pendingByRow.get(index2 ?? 0), label = index2 === void 0 ? "system scope" : "outcome ".concat(index2, ": ").concat(row.subject), text = replacing === void 0 ? "Request a change" : index2 === void 0 ? "Use scope" : "Use outcome", replacementSubject = index2 === void 0 ? text : "".concat(text, " ").concat(index2, ": ").concat(row.subject), correction = hasDesign || pending !== void 0 && replacing === void 0 ? void 0 : {
+label: replacing === void 0 ? "".concat(text, " to ").concat(label) : "".concat(replacementSubject, " for the replacement correction"),
+text,
 expanded: rowNoteFor(row.target) !== null,
 disabled: !canCorrect,
 onClick: () => openCorrection(row, replacing)

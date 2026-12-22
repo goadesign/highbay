@@ -419,6 +419,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	require.NoError(t, err)
 	const locator = "/evidence/carrier-interface.yaml"
 	const correctionLocator = "/evidence/carrier-arrival-example.yaml"
+	const lateLocator = "/evidence/carrier-timestamp-notes.md"
 	const document = "docs/design/boundary/report.md"
 	initial, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: brief.ChangeID,
@@ -450,6 +451,30 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, initial.Direction.Outcomes, covered.Direction.Outcomes)
 	require.Len(t, covered.Direction.SourceReads, 3)
+	beforeRead, found, err := cp.lookupOwnedBrief(pageOwner, brief.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	lateRead := &genhighbay.RecordBriefSourceReadsPayload{
+		ChangeID: brief.ChangeID, SourceReads: []*genhighbay.BriefSourceRead{{
+			Label: "Timestamp notes", Locator: lateLocator, Observed: "A scan uses the carrier's local time.",
+		}},
+	}
+	added, err := cp.RecordBriefSourceReads(guide, lateRead)
+	require.NoError(t, err)
+	assert.Equal(t, 1, added.Added)
+	// A proposal may have read the brief before the new observation was saved.
+	cp.mu.Lock()
+	err = cp.checkProposalBrief(beforeRead, nil, map[string]string{document: lateLocator}, &covered.Revision)
+	cp.mu.Unlock()
+	assertServiceError(t, err, "unprocessable")
+	require.ErrorContains(t, err, document+" includes a private source reference")
+	assert.NotContains(t, err.Error(), lateLocator)
+	changeWording := *covered.Direction
+	changeWording.Outcomes = []string{"Show only departure scans."}
+	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
+		ChangeID: brief.ChangeID, PreviousRevision: covered.Revision, Direction: &changeWording,
+	})
+	assertServiceError(t, err, "conflict")
 	workspace, dev, ino := cp.currentWorkspaceTarget()
 	const operationID = "abababababababababababababababab"
 	stageReport := func(report string) {
@@ -472,7 +497,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 		ChangeID: brief.ChangeID, OutcomesRevision: &covered.Revision,
 		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
 	}
-	for _, privateLocator := range []string{locator, correctionLocator} {
+	for _, privateLocator := range []string{locator, correctionLocator, lateLocator} {
 		stageReport("The carrier documents its arrival scans in `" + privateLocator + "`.")
 		_, err = cp.ProposeChange(guide, proposal)
 		assertServiceError(t, err, "unprocessable")
@@ -484,6 +509,13 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	first, err := cp.ProposeChange(guide, proposal)
 	require.NoError(t, err)
 	assert.Equal(t, "Track arrivals.", first.Prompt)
+	afterProposal := &genhighbay.RecordBriefSourceReadsPayload{
+		ChangeID: brief.ChangeID, SourceReads: []*genhighbay.BriefSourceRead{{
+			Label: "Later scan", Locator: "/evidence/later-scan.md", Observed: "A later scan has a route code.",
+		}},
+	}
+	_, err = cp.RecordBriefSourceReads(guide, afterProposal)
+	assertServiceError(t, err, "conflict")
 	stageReport("Looked at " + locator + " for the carrier's arrival scan.")
 	revised := revisionPayload(brief.ChangeID, first.RequestRevision, "Find late arrivals", first.Examples[0].ID)
 	revised.StoryRefreshOpID = new(operationID)

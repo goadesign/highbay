@@ -22,9 +22,9 @@ import (
 type ProposeChangeRequestBody struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Revision of the brief direction the author used for the analysis. Required
-	// when the brief has accepted a correction. Zero names a brief with no
-	// outcomes report.
+	// Revision of the scope, outcomes and corrections the Architect used in the
+	// analysis. Use zero for a brief without reported outcomes. Older callers may
+	// omit it for a brief with no accepted corrections.
 	OutcomesRevision *int64 `form:"outcomes_revision,omitempty" json:"outcomes_revision,omitempty" xml:"outcomes_revision,omitempty"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -502,6 +502,13 @@ type RecordBriefOutcomesRequestBody struct {
 	PreviousRevision int64 `form:"previous_revision" json:"previous_revision" xml:"previous_revision"`
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirectionRequestBody `form:"direction" json:"direction" xml:"direction"`
+}
+
+// RecordBriefSourceReadsRequestBody is the type of the "highbay" service
+// "record_brief_source_reads" endpoint HTTP request body.
+type RecordBriefSourceReadsRequestBody struct {
+	// The newly consulted private sources, including the facts they establish.
+	SourceReads []*BriefSourceReadRequestBody `form:"source_reads" json:"source_reads" xml:"source_reads"`
 }
 
 // AddressBriefCorrectionRequestBody is the type of the "highbay" service
@@ -2525,6 +2532,14 @@ type RecordBriefOutcomesResponseBody struct {
 	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
 	// The system's scope and the outcomes the Architect plans to cover.
 	Direction *BriefDesignDirectionResponseBody `form:"direction,omitempty" json:"direction,omitempty" xml:"direction,omitempty"`
+}
+
+// RecordBriefSourceReadsResponseBody is the type of the "highbay" service
+// "record_brief_source_reads" endpoint HTTP response body.
+type RecordBriefSourceReadsResponseBody struct {
+	// Number of new observations saved before the first proposal. Zero means these
+	// observations were already saved.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
 }
 
 // AddressBriefCorrectionResponseBody is the type of the "highbay" service
@@ -9200,6 +9215,63 @@ type RecordBriefOutcomesUnprocessableResponseBody struct {
 // service "record_brief_outcomes" endpoint HTTP response body for the
 // "forbidden" error.
 type RecordBriefOutcomesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RecordBriefSourceReadsNotFoundResponseBody is the type of the "highbay"
+// service "record_brief_source_reads" endpoint HTTP response body for the
+// "not_found" error.
+type RecordBriefSourceReadsNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RecordBriefSourceReadsConflictResponseBody is the type of the "highbay"
+// service "record_brief_source_reads" endpoint HTTP response body for the
+// "conflict" error.
+type RecordBriefSourceReadsConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RecordBriefSourceReadsForbiddenResponseBody is the type of the "highbay"
+// service "record_brief_source_reads" endpoint HTTP response body for the
+// "forbidden" error.
+type RecordBriefSourceReadsForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -38191,6 +38263,25 @@ func NewRecordBriefOutcomesRequestBody(p *highbay.RecordBriefOutcomesPayload) *R
 	return body
 }
 
+// NewRecordBriefSourceReadsRequestBody builds the HTTP request body from the
+// payload of the "record_brief_source_reads" endpoint of the "highbay" service.
+func NewRecordBriefSourceReadsRequestBody(p *highbay.RecordBriefSourceReadsPayload) *RecordBriefSourceReadsRequestBody {
+	body := &RecordBriefSourceReadsRequestBody{}
+	if p.SourceReads != nil {
+		body.SourceReads = make([]*BriefSourceReadRequestBody, len(p.SourceReads))
+		for i, val := range p.SourceReads {
+			if val == nil {
+				body.SourceReads[i] = nil
+				continue
+			}
+			body.SourceReads[i] = marshalHighbayBriefSourceReadToBriefSourceReadRequestBody(val)
+		}
+	} else {
+		body.SourceReads = []*BriefSourceReadRequestBody{}
+	}
+	return body
+}
+
 // NewAddressBriefCorrectionRequestBody builds the HTTP request body from the
 // payload of the "address_brief_correction" endpoint of the "highbay" service.
 func NewAddressBriefCorrectionRequestBody(p *highbay.AddressBriefCorrectionPayload) *AddressBriefCorrectionRequestBody {
@@ -45371,6 +45462,61 @@ func NewRecordBriefOutcomesUnprocessable(body *RecordBriefOutcomesUnprocessableR
 // NewRecordBriefOutcomesForbidden builds a highbay service
 // record_brief_outcomes endpoint forbidden error.
 func NewRecordBriefOutcomesForbidden(body *RecordBriefOutcomesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRecordBriefSourceReadsResultOK builds a "highbay" service
+// "record_brief_source_reads" endpoint result from a HTTP "OK" response.
+func NewRecordBriefSourceReadsResultOK(body *RecordBriefSourceReadsResponseBody) *highbay.RecordBriefSourceReadsResult {
+	v := &highbay.RecordBriefSourceReadsResult{
+		Added: *body.Added,
+	}
+
+	return v
+}
+
+// NewRecordBriefSourceReadsNotFound builds a highbay service
+// record_brief_source_reads endpoint not_found error.
+func NewRecordBriefSourceReadsNotFound(body *RecordBriefSourceReadsNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRecordBriefSourceReadsConflict builds a highbay service
+// record_brief_source_reads endpoint conflict error.
+func NewRecordBriefSourceReadsConflict(body *RecordBriefSourceReadsConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRecordBriefSourceReadsForbidden builds a highbay service
+// record_brief_source_reads endpoint forbidden error.
+func NewRecordBriefSourceReadsForbidden(body *RecordBriefSourceReadsForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -56363,6 +56509,20 @@ func ValidateRecordBriefOutcomesResponseBody(body *RecordBriefOutcomesResponseBo
 	if body.Direction != nil {
 		if err2 := validateBriefDesignDirectionResponseBody(body.Direction, "body.direction"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRecordBriefSourceReadsResponseBody runs the validations defined on
+// RecordBriefSourceReadsResponseBody
+func ValidateRecordBriefSourceReadsResponseBody(body *RecordBriefSourceReadsResponseBody) (err error) {
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Added != nil {
+		if *body.Added < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.added", *body.Added, 0, true))
 		}
 	}
 	return
@@ -67715,6 +67875,78 @@ func ValidateRecordBriefOutcomesUnprocessableResponseBody(body *RecordBriefOutco
 // ValidateRecordBriefOutcomesForbiddenResponseBody runs the validations
 // defined on RecordBriefOutcomesForbiddenResponseBody
 func ValidateRecordBriefOutcomesForbiddenResponseBody(body *RecordBriefOutcomesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRecordBriefSourceReadsNotFoundResponseBody runs the validations
+// defined on RecordBriefSourceReadsNotFoundResponseBody
+func ValidateRecordBriefSourceReadsNotFoundResponseBody(body *RecordBriefSourceReadsNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRecordBriefSourceReadsConflictResponseBody runs the validations
+// defined on RecordBriefSourceReadsConflictResponseBody
+func ValidateRecordBriefSourceReadsConflictResponseBody(body *RecordBriefSourceReadsConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRecordBriefSourceReadsForbiddenResponseBody runs the validations
+// defined on RecordBriefSourceReadsForbiddenResponseBody
+func ValidateRecordBriefSourceReadsForbiddenResponseBody(body *RecordBriefSourceReadsForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

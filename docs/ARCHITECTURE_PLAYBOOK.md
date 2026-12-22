@@ -335,10 +335,16 @@ proposal. The team reads the saved correction to wake the Architect along the
 existing assignment route. The Architect answers through
 [`address_brief_correction`](REFERENCE.md#address_brief_correction).
 The control plane applies the answer to the selected item and adds any newly
-consulted private sources in the same save. The evaluated proposal carries the authored boundary document in
-`docs/design/boundary/report.md` when the draft includes one. Its scope and
-claims travel with the design revision. The private brief record owns local
-source locators and recorded read times.
+consulted private sources in the same save. After an initial direction exists,
+the Architect can also add newly consulted sources through
+[`record_brief_source_reads`](REFERENCE.md#record_brief_source_reads).
+That write keeps the direction revision and the next action. It shares the
+card lock with the first proposal, so the proposal checks every source saved
+before it and later reports receive a conflict. The workspace refreshes the
+open request when new sources are added. The evaluated proposal carries the
+authored boundary document in `docs/design/boundary/report.md` when the draft
+includes one. Its scope and claims travel with the design revision. The
+private brief record owns local source locators and recorded read times.
 
 For an accepted in-place release update, the project server verifies the
 selected release through `internal/selfupdate`. It refreshes setup and

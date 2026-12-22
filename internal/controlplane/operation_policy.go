@@ -87,10 +87,11 @@ var operationRoles = map[string][]CallerKind{
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
 	"submit_brief_correction": {CallerUser}, "withdraw_brief_correction": {CallerUser},
 	"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
-	"get_brief":                {CallerGuide, CallerSkeptic},
-	"record_brief_outcomes":    {CallerGuide},
-	"address_brief_correction": {CallerGuide},
-	"propose_change":           {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
+	"get_brief":                 {CallerGuide, CallerSkeptic},
+	"record_brief_outcomes":     {CallerGuide},
+	"record_brief_source_reads": {CallerGuide},
+	"address_brief_correction":  {CallerGuide},
+	"propose_change":            {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
 	"refresh_design_update": {CallerGuide},
 	"get_story_refresh":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
@@ -262,6 +263,7 @@ func applyOperationPolicy(
 	e.BeginMigrationChange = wrap("begin_migration_change", e.BeginMigrationChange)
 	e.GetBrief = wrap("get_brief", e.GetBrief)
 	e.RecordBriefOutcomes = wrap("record_brief_outcomes", e.RecordBriefOutcomes)
+	e.RecordBriefSourceReads = wrap("record_brief_source_reads", e.RecordBriefSourceReads)
 	e.AddressBriefCorrection = wrap("address_brief_correction", e.AddressBriefCorrection)
 	e.ProposeChange = wrap("propose_change", e.ProposeChange)
 	e.ReviseChange = wrap("revise_change", e.ReviseChange)

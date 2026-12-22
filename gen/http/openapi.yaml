@@ -4283,6 +4283,72 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /changes/briefs/{change_id}/source-reads:
+        post:
+            tags:
+                - highbay
+            summary: record_brief_source_reads highbay
+            description: Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.
+            operationId: highbay#record_brief_source_reads
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved brief whose direction the Architect is working from.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: record_brief_source_reads_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayRecordBriefSourceReadsRequestBody'
+                    required:
+                        - source_reads
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/HighbayRecordBriefSourceReadsResponseBody'
+                        required:
+                            - added
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecordBriefSourceReadsForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The Architect has no saved brief with this change ID.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecordBriefSourceReadsNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The brief has no saved direction yet or its first proposal is already saved.'
+                    schema:
+                        $ref: '#/definitions/HighbayRecordBriefSourceReadsConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /changes/confirm:
         post:
             tags:
@@ -36408,6 +36474,180 @@ definitions:
             - temporary
             - timeout
             - fault
+    HighbayRecordBriefSourceReadsConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecordBriefSourceReadsForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecordBriefSourceReadsNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayRecordBriefSourceReadsRequestBody:
+        title: HighbayRecordBriefSourceReadsRequestBody
+        type: object
+        properties:
+            source_reads:
+                type: array
+                items:
+                    $ref: '#/definitions/BriefSourceRead'
+                description: The newly consulted private sources, including the facts they establish.
+                example:
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                minItems: 1
+        example:
+            source_reads:
+                - label: 0cv
+                  locator: b1m
+                  observed: al5
+                  read_at: "1978-02-20T04:06:01Z"
+                - label: 0cv
+                  locator: b1m
+                  observed: al5
+                  read_at: "1978-02-20T04:06:01Z"
+        required:
+            - source_reads
+    HighbayRecordBriefSourceReadsResponseBody:
+        title: HighbayRecordBriefSourceReadsResponseBody
+        type: object
+        properties:
+            added:
+                type: integer
+                description: Number of new observations saved before the first proposal. Zero means these observations were already saved.
+                example: 4113271063376272033
+                format: int64
+                minimum: 0
+        example:
+            added: 4113271063376272033
+        required:
+            - added
     HighbayRecordDissentResponseConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -50681,7 +50921,7 @@ definitions:
                 example: Omnis nesciunt vero aut.
             outcomes_revision:
                 type: integer
-                description: Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.
+                description: Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.
                 example: 2853325375914214508
                 format: int64
                 minimum: 0

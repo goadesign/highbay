@@ -89,6 +89,7 @@ type Server struct {
 	BeginChange                   http.Handler
 	GetBrief                      http.Handler
 	RecordBriefOutcomes           http.Handler
+	RecordBriefSourceReads        http.Handler
 	AddressBriefCorrection        http.Handler
 	SubmitBriefCorrection         http.Handler
 	WithdrawBriefCorrection       http.Handler
@@ -258,6 +259,7 @@ func New(
 			{"BeginChange", "POST", "/changes/begin"},
 			{"GetBrief", "POST", "/changes/briefs/{change_id}/open"},
 			{"RecordBriefOutcomes", "PUT", "/changes/briefs/{change_id}/outcomes"},
+			{"RecordBriefSourceReads", "POST", "/changes/briefs/{change_id}/source-reads"},
 			{"AddressBriefCorrection", "PUT", "/changes/briefs/{change_id}/correction-response"},
 			{"SubmitBriefCorrection", "POST", "/changes/briefs/{change_id}/corrections"},
 			{"WithdrawBriefCorrection", "DELETE", "/changes/briefs/{change_id}/corrections/{correction_id}"},
@@ -394,6 +396,7 @@ func New(
 		BeginChange:                   NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
 		GetBrief:                      NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
 		RecordBriefOutcomes:           NewRecordBriefOutcomesHandler(e.RecordBriefOutcomes, mux, decoder, encoder, errhandler, formatter),
+		RecordBriefSourceReads:        NewRecordBriefSourceReadsHandler(e.RecordBriefSourceReads, mux, decoder, encoder, errhandler, formatter),
 		AddressBriefCorrection:        NewAddressBriefCorrectionHandler(e.AddressBriefCorrection, mux, decoder, encoder, errhandler, formatter),
 		SubmitBriefCorrection:         NewSubmitBriefCorrectionHandler(e.SubmitBriefCorrection, mux, decoder, encoder, errhandler, formatter),
 		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionHandler(e.WithdrawBriefCorrection, mux, decoder, encoder, errhandler, formatter),
@@ -537,6 +540,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.BeginChange = m(s.BeginChange)
 	s.GetBrief = m(s.GetBrief)
 	s.RecordBriefOutcomes = m(s.RecordBriefOutcomes)
+	s.RecordBriefSourceReads = m(s.RecordBriefSourceReads)
 	s.AddressBriefCorrection = m(s.AddressBriefCorrection)
 	s.SubmitBriefCorrection = m(s.SubmitBriefCorrection)
 	s.WithdrawBriefCorrection = m(s.WithdrawBriefCorrection)
@@ -679,6 +683,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountBeginChangeHandler(mux, h.BeginChange)
 	MountGetBriefHandler(mux, h.GetBrief)
 	MountRecordBriefOutcomesHandler(mux, h.RecordBriefOutcomes)
+	MountRecordBriefSourceReadsHandler(mux, h.RecordBriefSourceReads)
 	MountAddressBriefCorrectionHandler(mux, h.AddressBriefCorrection)
 	MountSubmitBriefCorrectionHandler(mux, h.SubmitBriefCorrection)
 	MountWithdrawBriefCorrectionHandler(mux, h.WithdrawBriefCorrection)
@@ -4360,6 +4365,59 @@ func NewRecordBriefOutcomesHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "record_brief_outcomes")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRecordBriefSourceReadsHandler configures the mux to serve the "highbay"
+// service "record_brief_source_reads" endpoint.
+func MountRecordBriefSourceReadsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/briefs/{change_id}/source-reads", f)
+}
+
+// NewRecordBriefSourceReadsHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "record_brief_source_reads" endpoint.
+func NewRecordBriefSourceReadsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRecordBriefSourceReadsRequest(mux, decoder)
+		encodeResponse = EncodeRecordBriefSourceReadsResponse(encoder)
+		encodeError    = EncodeRecordBriefSourceReadsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "record_brief_source_reads")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

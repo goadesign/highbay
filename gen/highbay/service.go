@@ -606,6 +606,10 @@ type Service interface {
 	// applied correction, or an answer that cites existing wording protects the
 	// direction from a full replacement.
 	RecordBriefOutcomes(context.Context, *RecordBriefOutcomesPayload) (res *BriefDirectionStatus, err error)
+	// Add newly consulted private sources to a brief with saved direction, before
+	// its first proposal. A correction can be open or settled. Highbay keeps the
+	// wording and direction revision and records each exact observation once.
+	RecordBriefSourceReads(context.Context, *RecordBriefSourceReadsPayload) (res *RecordBriefSourceReadsResult, err error)
 	// Answer the next pending correction in the brief revision the Architect read.
 	// Highbay applies the response to that correction and adds any newly consulted
 	// private sources while keeping the rest of the direction. The result returns
@@ -943,7 +947,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [138]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [139]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "rerun_baseline_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_working_copy_files", "get_build_working_copy_file", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -4798,9 +4802,9 @@ type ProposalDeferral struct {
 type ProposeChangePayload struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID string
-	// Revision of the brief direction the author used for the analysis. Required
-	// when the brief has accepted a correction. Zero names a brief with no
-	// outcomes report.
+	// Revision of the scope, outcomes and corrections the Architect used in the
+	// analysis. Use zero for a brief without reported outcomes. Older callers may
+	// omit it for a brief with no accepted corrections.
 	OutcomesRevision *int64
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -5001,6 +5005,23 @@ type RecordBriefOutcomesPayload struct {
 	PreviousRevision int64
 	// The complete replacement scope and outcomes.
 	Direction *BriefDesignDirection
+}
+
+// RecordBriefSourceReadsPayload is the payload type of the highbay service
+// record_brief_source_reads method.
+type RecordBriefSourceReadsPayload struct {
+	// The saved brief whose direction the Architect is working from.
+	ChangeID string
+	// The newly consulted private sources, including the facts they establish.
+	SourceReads []*BriefSourceRead
+}
+
+// RecordBriefSourceReadsResult is the result type of the highbay service
+// record_brief_source_reads method.
+type RecordBriefSourceReadsResult struct {
+	// Number of new observations saved before the first proposal. Zero means these
+	// observations were already saved.
+	Added int
 }
 
 // RecordDissentResponsePayload is the payload type of the highbay service
@@ -20555,9 +20576,9 @@ func validatejsonProposalDeferralTransport(value *jsonProposalDeferralTransport)
 type jsonProposeChangePayloadTransport struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
-	// Revision of the brief direction the author used for the analysis. Required
-	// when the brief has accepted a correction. Zero names a brief with no
-	// outcomes report.
+	// Revision of the scope, outcomes and corrections the Architect used in the
+	// analysis. Use zero for a brief without reported outcomes. Older callers may
+	// omit it for a brief with no accepted corrections.
 	OutcomesRevision *proposeChangePayloadInt64Transport `json:"outcomes_revision,omitempty"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -161297,7 +161318,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "outcomes_revision":
 			if err := validateArchitectBriefJSONValue42(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.",
+				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.",
 			); err != nil {
 				return err
 			}

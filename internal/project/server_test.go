@@ -676,6 +676,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"check_legacy_cleanup", http.MethodPost, "/workspace/adoption/cleanup-assignment/check", ""},
 		{"get_brief", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/open", ""},
 		{"record_brief_outcomes", http.MethodPut, "/changes/briefs/" + card.ChangeID + "/outcomes", `{"previous_revision":0,"direction":{"system_scope":"Track refunds","outcomes":["Reconcile completed refunds"]}}`},
+		{"record_brief_source_reads", http.MethodPost, "/changes/briefs/" + card.ChangeID + "/source-reads",
+			`{"source_reads":[{"label":"Refund policy","locator":"/evidence/refunds.md","observed":"Refunds require approval."}]}`},
 		{"address_brief_correction", http.MethodPut, "/changes/briefs/" + card.ChangeID + "/correction-response",
 			`{"previous_revision":1,"response":{"type":"reword","value":{"wording":"Reconcile the refund with its receipt."}}}`},
 		{"revise_change", "POST", "/changes/revise", revise},

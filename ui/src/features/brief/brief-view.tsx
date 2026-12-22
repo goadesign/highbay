@@ -320,9 +320,11 @@ export function BriefView({
   function renderDirectionRow(row: CorrectionRow<DiscoverCorrectionTarget>, index?: number) {
     const pending = pendingByRow.get(index ?? 0);
     const label = index === undefined ? "system scope" : `outcome ${index}: ${row.subject}`;
+    const text = replacing === undefined ? "Request a change" : index === undefined ? "Use scope" : "Use outcome";
+    const replacementSubject = index === undefined ? text : `${text} ${index}: ${row.subject}`;
     const correction = hasDesign || (pending !== undefined && replacing === undefined) ? undefined : {
-      label: replacing === undefined ? `Request a change to ${label}` : `Replace correction on ${label}`,
-      text: replacing === undefined ? "Request a change" : index === undefined ? "Use scope" : "Use outcome",
+      label: replacing === undefined ? `${text} to ${label}` : `${replacementSubject} for the replacement correction`,
+      text,
       expanded: rowNoteFor(row.target) !== null,
       disabled: !canCorrect,
       onClick: () => openCorrection(row, replacing),

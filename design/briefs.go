@@ -305,6 +305,27 @@ func briefMethods() {
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
+	Method("record_brief_source_reads", func() {
+		Description("Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.")
+		Payload(func() {
+			Attribute("change_id", String, "The saved brief whose direction the Architect is working from.", func() { MinLength(1) })
+			Attribute("source_reads", ArrayOf(BriefSourceRead), "The newly consulted private sources, including the facts they establish.", func() { MinLength(1) })
+			Required("change_id", "source_reads")
+		})
+		Result(func() {
+			Attribute("added", Int, "Number of new observations saved before the first proposal. Zero means these observations were already saved.", func() { Minimum(0) })
+			Required("added")
+		})
+		Error("not_found", ErrorResult, "The Architect has no saved brief with this change ID.")
+		Error("conflict", ErrorResult, "The brief has no saved direction yet or its first proposal is already saved.")
+		Tool("record_brief_source_reads", "Report newly consulted private sources as soon as you read them after the first scope and outcomes report and before proposing. You can report reads while a correction awaits clarification. Returns the number of new observations saved.")
+		HTTP(func() {
+			POST("/changes/briefs/{change_id}/source-reads")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
 	briefFeedbackMethods()
 }
 

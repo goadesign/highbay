@@ -2481,6 +2481,45 @@ func ValidateRecordBriefOutcomesResultTransport(body *RecordBriefOutcomesResultT
 	return
 }
 
+// ValidateRecordBriefSourceReadsPayloadTransport runs the validations defined on RecordBriefSourceReadsPayloadTransport.
+func ValidateRecordBriefSourceReadsPayloadTransport(body *RecordBriefSourceReadsPayloadTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.SourceReads == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source_reads", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if len(body.SourceReads) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.source_reads", body.SourceReads, len(body.SourceReads), 1, true))
+	}
+	for _, e := range body.SourceReads {
+		if e != nil {
+			if err2 := ValidateBriefSourceReadTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateRecordBriefSourceReadsResultTransport runs the validations defined on RecordBriefSourceReadsResultTransport.
+func ValidateRecordBriefSourceReadsResultTransport(body *RecordBriefSourceReadsResultTransport) (err error) {
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Added != nil {
+		if *body.Added < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.added", *body.Added, 0, true))
+		}
+	}
+	return
+}
+
 // ValidateRecordDissentResponsePayloadTransport runs the validations defined on RecordDissentResponsePayloadTransport.
 func ValidateRecordDissentResponsePayloadTransport(body *RecordDissentResponsePayloadTransport) (err error) {
 	if body.ChangeID == nil {

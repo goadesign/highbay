@@ -614,6 +614,22 @@ func RecordBriefOutcomesResultCodec() tools.JSONCodec[*RecordBriefOutcomesResult
 	}
 }
 
+// RecordBriefSourceReadsPayloadCodec returns a fresh codec for *RecordBriefSourceReadsPayload.
+func RecordBriefSourceReadsPayloadCodec() tools.JSONCodec[*RecordBriefSourceReadsPayload] {
+	return tools.JSONCodec[*RecordBriefSourceReadsPayload]{
+		ToJSON:   MarshalRecordBriefSourceReadsPayload,
+		FromJSON: UnmarshalRecordBriefSourceReadsPayload,
+	}
+}
+
+// RecordBriefSourceReadsResultCodec returns a fresh codec for *RecordBriefSourceReadsResult.
+func RecordBriefSourceReadsResultCodec() tools.JSONCodec[*RecordBriefSourceReadsResult] {
+	return tools.JSONCodec[*RecordBriefSourceReadsResult]{
+		ToJSON:   MarshalRecordBriefSourceReadsResult,
+		FromJSON: UnmarshalRecordBriefSourceReadsResult,
+	}
+}
+
 // RecordDissentResponsePayloadCodec returns a fresh codec for *RecordDissentResponsePayload.
 func RecordDissentResponsePayloadCodec() tools.JSONCodec[*RecordDissentResponsePayload] {
 	return tools.JSONCodec[*RecordDissentResponsePayload]{
@@ -1831,6 +1847,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalRecordBriefOutcomesResult(data)
+		},
+	}
+	// recordBriefSourceReadsPayloadCodec provides an untyped codec for *RecordBriefSourceReadsPayload.
+	recordBriefSourceReadsPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RecordBriefSourceReadsPayload); ok {
+				return MarshalRecordBriefSourceReadsPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RecordBriefSourceReadsPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRecordBriefSourceReadsPayload(data)
+		},
+	}
+	// recordBriefSourceReadsResultCodec provides an untyped codec for *RecordBriefSourceReadsResult.
+	recordBriefSourceReadsResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RecordBriefSourceReadsResult); ok {
+				return MarshalRecordBriefSourceReadsResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RecordBriefSourceReadsResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRecordBriefSourceReadsResult(data)
 		},
 	}
 	// recordDissentResponsePayloadCodec provides an untyped codec for *RecordDissentResponsePayload.
@@ -40889,7 +40931,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes_revision")},
 		JSONType:    "integer",
-		Description: "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.",
+		Description: "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
@@ -46734,6 +46776,56 @@ var recordBriefOutcomesResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("direction"), tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
 		JSONType:    "string",
 		Description: "The information from this source that matters to this change.",
+	},
+}
+var recordBriefSourceReadsPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "The saved brief whose direction the Architect is working from.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source_reads")},
+		JSONType:    "array",
+		Description: "The newly consulted private sources, including the facts they establish.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source_reads"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The newly consulted private sources, including the facts they establish.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Short name the person can recognize.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("locator")},
+		JSONType:    "string",
+		Description: "Private path or reference that identifies what the Architect read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("read_at")},
+		JSONType:    "string",
+		Description: "When the Architect read it, if the source read recorded a time.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source_reads"), tools.DynamicField{}, tools.FixedField("observed")},
+		JSONType:    "string",
+		Description: "The information from this source that matters to this change.",
+	},
+}
+var recordBriefSourceReadsResultFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("added")},
+		JSONType:    "integer",
+		Description: "Number of new observations saved before the first proposal. Zero means these observations were already saved.",
 	},
 }
 var recordDissentResponsePayloadFields = []tools.FieldMetadata{
@@ -60285,6 +60377,40 @@ func enrichRecordBriefOutcomesResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichRecordBriefSourceReadsPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(recordBriefSourceReadsPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichRecordBriefSourceReadsResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(recordBriefSourceReadsResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichRecordDissentResponsePayloadValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -63052,6 +63178,68 @@ func invalidRecordBriefOutcomesResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(recordBriefOutcomesResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRecordBriefSourceReadsPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RecordBriefSourceReadsPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(recordBriefSourceReadsPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRecordBriefSourceReadsResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RecordBriefSourceReadsResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(recordBriefSourceReadsResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -69925,6 +70113,102 @@ func UnmarshalRecordBriefOutcomesResult(data []byte) (*RecordBriefOutcomesResult
 	return out, nil
 }
 
+// MarshalRecordBriefSourceReadsPayload serializes *RecordBriefSourceReadsPayload into JSON.
+func MarshalRecordBriefSourceReadsPayload(v *RecordBriefSourceReadsPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("recordBriefSourceReadsPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RecordBriefSourceReadsPayloadTransport
+	out = &toolhttp.RecordBriefSourceReadsPayloadTransport{
+		ChangeID: &in.ChangeID,
+	}
+	out.SourceReads = make([]*toolhttp.BriefSourceReadTransport, len(in.SourceReads))
+	for i, val := range in.SourceReads {
+		if val == nil {
+			out.SourceReads[i] = nil
+			continue
+		}
+		out.SourceReads[i] = encodeBriefSourceReadToBriefSourceReadTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalRecordBriefSourceReadsPayload deserializes JSON into *RecordBriefSourceReadsPayload.
+func UnmarshalRecordBriefSourceReadsPayload(data []byte) (*RecordBriefSourceReadsPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("recordBriefSourceReadsPayload JSON is empty")
+	}
+	var tv toolhttp.RecordBriefSourceReadsPayloadTransport
+	if err := validateRecordBriefSourceReadsPayloadJSON(data); err != nil {
+		return nil, invalidRecordBriefSourceReadsPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRecordBriefSourceReadsPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRecordBriefSourceReadsPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRecordBriefSourceReadsPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RecordBriefSourceReadsPayload
+	out = &RecordBriefSourceReadsPayload{
+		ChangeID: *in.ChangeID,
+	}
+	out.SourceReads = make([]*BriefSourceRead, len(in.SourceReads))
+	for i, val := range in.SourceReads {
+		if val == nil {
+			out.SourceReads[i] = nil
+			continue
+		}
+		out.SourceReads[i] = decodeBriefSourceReadTransportToBriefSourceRead(val)
+	}
+	return out, nil
+}
+
+// MarshalRecordBriefSourceReadsResult serializes *RecordBriefSourceReadsResult into JSON.
+func MarshalRecordBriefSourceReadsResult(v *RecordBriefSourceReadsResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("recordBriefSourceReadsResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RecordBriefSourceReadsResultTransport
+	out = &toolhttp.RecordBriefSourceReadsResultTransport{
+		Added: &in.Added,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalRecordBriefSourceReadsResult deserializes JSON into *RecordBriefSourceReadsResult.
+func UnmarshalRecordBriefSourceReadsResult(data []byte) (*RecordBriefSourceReadsResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("recordBriefSourceReadsResult JSON is empty")
+	}
+	var tv toolhttp.RecordBriefSourceReadsResultTransport
+	if err := validateRecordBriefSourceReadsResultJSON(data); err != nil {
+		return nil, invalidRecordBriefSourceReadsResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRecordBriefSourceReadsResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRecordBriefSourceReadsResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRecordBriefSourceReadsResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RecordBriefSourceReadsResult
+	out = &RecordBriefSourceReadsResult{
+		Added: *in.Added,
+	}
+	return out, nil
+}
+
 // MarshalRecordDissentResponsePayload serializes *RecordDissentResponsePayload into JSON.
 func MarshalRecordDissentResponsePayload(v *RecordDissentResponsePayload) ([]byte, error) {
 	if v == nil {
@@ -73088,6 +73372,26 @@ func validateRecordBriefOutcomesResultJSON(data []byte) error {
 	return validateRecordBriefOutcomesResultJSONValue("", root, "")
 }
 
+// validateRecordBriefSourceReadsPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRecordBriefSourceReadsPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateRecordBriefSourceReadsPayloadJSONValue("", root, "")
+}
+
+// validateRecordBriefSourceReadsResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRecordBriefSourceReadsResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateRecordBriefSourceReadsResultJSONValue("", root, "")
+}
+
 // validateAddressBriefCorrectionPayloadJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateAddressBriefCorrectionPayloadJSON(data []byte) error {
@@ -73507,7 +73811,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "outcomes_revision":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.",
+				typed[key], "Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.",
 			); err != nil {
 				return err
 			}
@@ -86039,6 +86343,86 @@ func validateRecordBriefOutcomesResultJSONValue(path string, value any, descript
 				"direction",
 				"next_action",
 				"revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefSourceReadsPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefSourceReadsPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The saved brief whose direction the Architect is working from.",
+			); err != nil {
+				return err
+			}
+		case "source_reads":
+			if err := validateGetBriefResultBriefDesignDirectionTransportSourceReadsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The newly consulted private sources, including the facts they establish.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"source_reads",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRecordBriefSourceReadsResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRecordBriefSourceReadsResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "added":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of new observations saved before the first proposal. Zero means these observations were already saved.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"added",
 			})
 		}
 	}

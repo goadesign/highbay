@@ -2388,6 +2388,67 @@ func BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBody *string, hig
 	return v, nil
 }
 
+// BuildRecordBriefSourceReadsPayload builds the payload for the highbay
+// record_brief_source_reads endpoint from CLI flags.
+func BuildRecordBriefSourceReadsPayload(highbayRecordBriefSourceReadsBody *string, highbayRecordBriefSourceReadsChangeID *string) (*highbay.RecordBriefSourceReadsPayload, error) {
+	var err error
+	var body RecordBriefSourceReadsRequestBody
+	{
+		if highbayRecordBriefSourceReadsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayRecordBriefSourceReadsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"source_reads\": [\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         },\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         }\n      ]\n   }'")
+		}
+		if body.SourceReads == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("source_reads", "body"))
+		}
+		if len(body.SourceReads) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source_reads", body.SourceReads, len(body.SourceReads), 1, true))
+		}
+		for _, e := range body.SourceReads {
+			if e != nil {
+				if err2 := validateBriefSourceReadRequestBody(e, "body.source_reads[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayRecordBriefSourceReadsChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRecordBriefSourceReadsChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RecordBriefSourceReadsPayload{}
+	if body.SourceReads != nil {
+		v.SourceReads = make([]*highbay.BriefSourceRead, len(body.SourceReads))
+		for i, val := range body.SourceReads {
+			if val == nil {
+				v.SourceReads[i] = nil
+				continue
+			}
+			v.SourceReads[i] = marshalBriefSourceReadRequestBodyToHighbayBriefSourceRead(val)
+		}
+	} else {
+		v.SourceReads = []*highbay.BriefSourceRead{}
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
 // BuildAddressBriefCorrectionPayload builds the payload for the highbay
 // address_brief_correction endpoint from CLI flags.
 func BuildAddressBriefCorrectionPayload(highbayAddressBriefCorrectionBody *string, highbayAddressBriefCorrectionChangeID *string) (*highbay.AddressBriefCorrectionPayload, error) {

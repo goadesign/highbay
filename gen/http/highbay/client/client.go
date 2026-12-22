@@ -296,6 +296,10 @@ type Client struct {
 	// record_brief_outcomes endpoint.
 	RecordBriefOutcomesDoer goahttp.Doer
 
+	// RecordBriefSourceReads Doer is the HTTP client used to make requests to the
+	// record_brief_source_reads endpoint.
+	RecordBriefSourceReadsDoer goahttp.Doer
+
 	// AddressBriefCorrection Doer is the HTTP client used to make requests to the
 	// address_brief_correction endpoint.
 	AddressBriefCorrectionDoer goahttp.Doer
@@ -660,6 +664,7 @@ func NewClient(
 		BeginChangeDoer:                   doer,
 		GetBriefDoer:                      doer,
 		RecordBriefOutcomesDoer:           doer,
+		RecordBriefSourceReadsDoer:        doer,
 		AddressBriefCorrectionDoer:        doer,
 		SubmitBriefCorrectionDoer:         doer,
 		WithdrawBriefCorrectionDoer:       doer,
@@ -2307,6 +2312,30 @@ func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 		resp, err := c.RecordBriefOutcomesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "record_brief_outcomes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RecordBriefSourceReads returns an endpoint that makes HTTP requests to the
+// highbay service record_brief_source_reads server.
+func (c *Client) RecordBriefSourceReads() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRecordBriefSourceReadsRequest(c.encoder)
+		decodeResponse = DecodeRecordBriefSourceReadsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRecordBriefSourceReadsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RecordBriefSourceReadsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "record_brief_source_reads", err)
 		}
 		return decodeResponse(resp)
 	}

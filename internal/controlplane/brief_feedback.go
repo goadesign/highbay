@@ -315,7 +315,7 @@ func (c *ControlPlane) recordBriefDirection(
 	if slices.ContainsFunc(brief.Corrections, func(correction briefCorrection) bool {
 		return correction.State == correctionApplied || correction.State == correctionCovered
 	}) {
-		return false, genhighbay.MakeConflict(errors.New("a correction already settled the saved direction; reopen the brief with get_brief"))
+		return false, genhighbay.MakeConflict(errors.New("a correction already settled the saved direction; reopen it with get_brief and report new private sources with record_brief_source_reads"))
 	}
 	brief.Outcomes = &genhighbay.BriefOutcomes{Revision: revision + 1, Direction: &direction}
 	return true, nil

@@ -1352,9 +1352,9 @@ type (
 	ProposeChangePayloadTransport struct {
 		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID *string `json:"change_id"`
-		// Revision of the brief direction the author used for the analysis. Required
-		// when the brief has accepted a correction. Zero names a brief with no
-		// outcomes report.
+		// Revision of the scope, outcomes and corrections the Architect used in the
+		// analysis. Use zero for a brief without reported outcomes. Older callers may
+		// omit it for a brief with no accepted corrections.
 		OutcomesRevision *int64 `json:"outcomes_revision,omitempty"`
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
@@ -1565,6 +1565,25 @@ type (
 		Revision *int64 `json:"revision"`
 		// The system's scope and the outcomes the Architect plans to cover.
 		Direction *BriefDesignDirectionTransport `json:"direction"`
+	}
+	// RecordBriefSourceReadsPayloadTransport is the internal JSON transport type for RecordBriefSourceReadsPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordBriefSourceReadsPayloadTransport struct {
+		// The saved brief whose direction the Architect is working from.
+		ChangeID *string `json:"change_id"`
+		// The newly consulted private sources, including the facts they establish.
+		SourceReads []*BriefSourceReadTransport `json:"source_reads"`
+	}
+	// RecordBriefSourceReadsResultTransport is the internal JSON transport type for RecordBriefSourceReadsResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordBriefSourceReadsResultTransport struct {
+		// Number of new observations saved before the first proposal. Zero means these
+		// observations were already saved.
+		Added *int `json:"added"`
 	}
 	// RecordDissentResponsePayloadTransport is the internal JSON transport type for RecordDissentResponsePayload.
 	// It lives in the toolset-local http package and is used only for JSON

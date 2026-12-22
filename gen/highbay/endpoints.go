@@ -85,6 +85,7 @@ type Endpoints struct {
 	BeginChange                   goa.Endpoint
 	GetBrief                      goa.Endpoint
 	RecordBriefOutcomes           goa.Endpoint
+	RecordBriefSourceReads        goa.Endpoint
 	AddressBriefCorrection        goa.Endpoint
 	SubmitBriefCorrection         goa.Endpoint
 	WithdrawBriefCorrection       goa.Endpoint
@@ -238,6 +239,7 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                   NewBeginChangeEndpoint(s),
 		GetBrief:                      NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:           NewRecordBriefOutcomesEndpoint(s),
+		RecordBriefSourceReads:        NewRecordBriefSourceReadsEndpoint(s),
 		AddressBriefCorrection:        NewAddressBriefCorrectionEndpoint(s),
 		SubmitBriefCorrection:         NewSubmitBriefCorrectionEndpoint(s),
 		WithdrawBriefCorrection:       NewWithdrawBriefCorrectionEndpoint(s),
@@ -381,6 +383,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
+	e.RecordBriefSourceReads = m(e.RecordBriefSourceReads)
 	e.AddressBriefCorrection = m(e.AddressBriefCorrection)
 	e.SubmitBriefCorrection = m(e.SubmitBriefCorrection)
 	e.WithdrawBriefCorrection = m(e.WithdrawBriefCorrection)
@@ -1063,6 +1066,15 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RecordBriefOutcomesPayload)
 		return s.RecordBriefOutcomes(ctx, p)
+	}
+}
+
+// NewRecordBriefSourceReadsEndpoint returns an endpoint function that calls
+// the method "record_brief_source_reads" of service "highbay".
+func NewRecordBriefSourceReadsEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RecordBriefSourceReadsPayload)
+		return s.RecordBriefSourceReads(ctx, p)
 	}
 }
 
