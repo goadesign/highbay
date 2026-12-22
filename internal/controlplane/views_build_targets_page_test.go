@@ -377,6 +377,16 @@ func TestViewsPageRecoversAWaitingFix(t *testing.T) {
 		_, err := f.cp.RestoreSetAsideChange(f.ctx, followUp.reference())
 		require.NoError(t, err)
 	})
+	ps.act("set-aside-fix", func() {
+		_, err := f.cp.SetAsideChange(f.ctx, &genhighbay.SetAsideChangePayload{
+			Agreement: fix, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
+		})
+		require.NoError(t, err)
+	})
+	ps.act("restore-fix", func() {
+		_, err := f.cp.RestoreSetAsideChange(f.ctx, fix)
+		require.NoError(t, err)
+	})
 	runPageScript(t, ps, map[string]any{
 		"older": older, "fix": fix, "olderTitle": olderTitle, "fixTitle": fixTitle,
 		"followUp": followUp.reference(), "target": f.payload.TargetID,
@@ -490,6 +500,24 @@ await until(() => page.doc.activeElement === page.$(readyLinkSelector),
 await control(origin, "act", {key: "restore-follow-up"});
 await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review 2 ready requests in Build",
   "Work did not pick up the restored ready group");
+const reviewWaiting = page.$(readyLinkSelector);
+reviewWaiting.focus();
+reviewWaiting.click();
+await focusedAdd();
+await control(origin, "act", {key: "set-aside-follow-up"});
+await control(origin, "act", {key: "set-aside-fix"});
+await until(() => page.$(waiting) === null, "Build still showed the waiting group after both requests were set aside");
+page.win.history.back();
+const asideWithoutWaiting = await until(() => page.$('main[data-view="project"]') && page.$(waiting) === null &&
+  button(page, "Set aside (3)"), "Back did not open Work without a waiting group");
+asideWithoutWaiting.focus();
+await control(origin, "act", {key: "restore-fix"});
+await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review the ready request in Build",
+  "the restored fix did not appear in Work's waiting group");
+expect(page.doc.activeElement === asideWithoutWaiting, "a later waiting request stole focus after Back returned to empty Work");
+await control(origin, "act", {key: "restore-follow-up"});
+await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review 2 ready requests in Build",
+  "Work did not restore both ready requests");
 page.$(readyLinkSelector).click();
 const add = await focusedAdd();
 const addPath = "/build/target";
