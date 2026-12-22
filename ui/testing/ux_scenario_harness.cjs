@@ -2689,20 +2689,18 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
       const response = await read(...args);
       const configured = sessionStorage.getItem("test-reply-assignment");
       if (!configured || !response.ok || new URL(response.url).pathname !== "/workspace/overview") return response;
-      const { run, generation } = JSON.parse(configured);
+      const { run, generation, keepOriginal } = JSON.parse(configured);
       const workspace = await response.json();
       const verification = workspace.open_build?.target_progress?.verification;
       const attempts = [verification?.repair_attempt, verification?.latest_attempt].filter(attempt => attempt?.run_id === run);
-      let assigned = 0;
       for (const attempt of attempts) {
         for (const failure of attempt.failure_reasons) {
-          if (failure.builder) {
-            failure.builder.generation = generation;
-            assigned++;
-          }
+          if (!failure.builder || (keepOriginal &&
+              failure.check?.scenario_id === keepOriginal.scenario_id &&
+              failure.check?.check_index === keepOriginal.check_index)) continue;
+          failure.builder.generation = generation;
         }
       }
-      window.__replyAssignmentProjection = { generation, assigned };
       return new Response(JSON.stringify(workspace), { status: response.status, headers: response.headers });
     };
   })()` });
@@ -2763,13 +2761,20 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
     const emptyEditor = `(${empty})?.querySelector('textarea')`;
     const openEmpty = action(empty, "Reply");
     const closeEmpty = action(empty, "Close");
-    const livePage = await evaluate(tab, "performance.timeOrigin");
-    const replaceAssignment = async (generation) => {
-      const config = JSON.stringify({ run, generation });
+    const openSaved = action(row, "Open saved reply");
+    const openDraft = action(row, "Open reply draft");
+    await evaluate(tab, `void (window.__originalEmptyReplyRow = ${empty})`);
+    const setAssignment = async (generation, keepOriginal) => {
+      const config = JSON.stringify({ run, generation, keepOriginal });
       await evaluate(tab, `sessionStorage.setItem("test-reply-assignment", ${JSON.stringify(config)})`);
+    };
+    const replaceAssignment = async (generation, keepOriginal) => {
+      await setAssignment(generation, keepOriginal);
       await openProjectChannel(tab);
-      const applied = await until(tab, `window.__replyAssignmentProjection?.generation === ${JSON.stringify(generation)} &&
-        window.__replyAssignmentProjection.assigned >= 3 && performance.timeOrigin === ${livePage}`);
+      // A successful fetch is not yet a committed render. The sibling draft
+      // changes its action when React receives this particular assignment.
+      const siblingAction = keepOriginal ? openDraft : openSaved;
+      const applied = await until(tab, `Boolean(${siblingAction}) && (${empty}) === window.__originalEmptyReplyRow`);
       if (applied.timed_out) throw new Error("the visible Verify tab did not read the replacement assignment on the same run");
       await closeAgentsDock(tab);
     };
@@ -2779,6 +2784,14 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
         document.activeElement === (${emptyEditor}) && (${empty}).querySelector('button[type="submit"]')?.disabled`);
       if (blank.timed_out) throw new Error(message);
     };
+    const eraseEmpty = async () => {
+      await evaluate(tab, `(${emptyEditor}).select()`);
+      const backspace = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 };
+      await send("Input.dispatchKeyEvent", { ...backspace, type: "keyDown" });
+      await send("Input.dispatchKeyEvent", { ...backspace, type: "keyUp" });
+      if ((await until(tab, `(${emptyEditor})?.value === ""`)).timed_out) throw new Error("the empty reply test did not erase its words");
+      await pressEnterOn(tab, closeEmpty);
+    };
     await checkEmpty("the empty composer did not open and focus");
     await pressEnterOn(tab, closeEmpty);
     const firstGeneration = "1".repeat(64);
@@ -2787,21 +2800,47 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
     const erasedWords = "Words I will erase.";
     await send("Input.insertText", { text: erasedWords });
     await requireSavedVerificationReply(tab, erasedWords, firstGeneration);
-    await evaluate(tab, `(${emptyEditor}).select()`);
-    const backspace = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 };
-    await send("Input.dispatchKeyEvent", { ...backspace, type: "keyDown" });
-    await send("Input.dispatchKeyEvent", { ...backspace, type: "keyUp" });
-    if ((await until(tab, `(${emptyEditor})?.value === ""`)).timed_out) throw new Error("the empty reply test did not erase its words");
-    await pressEnterOn(tab, closeEmpty);
+    await eraseEmpty();
     const lastGeneration = "2".repeat(64);
-    await replaceAssignment(lastGeneration);
+    // The sibling returns to its original assignment while the empty check
+    // moves to the next generation. Its action confirms this second render.
+    await replaceAssignment(lastGeneration, { scenario_id: scenario, check_index: Number(check) });
     await checkEmpty("typing and erasing a draft blocked a reply to the replacement Builder");
-    await pressEnterOn(tab, closeEmpty);
+    const replacementWords = "Fresh words after erasing the earlier reply.";
+    await send("Input.insertText", { text: replacementWords });
+    await requireSavedVerificationReply(tab, replacementWords, lastGeneration);
+    await eraseEmpty();
 
+    // Hold the refresh while the person types into the still-focused editor.
+    // The new assignment must recover those latest words and carry focus.
+    await pressEnterOn(tab, openDraft);
+    const overviewPath = "/workspace/overview";
+    await send("Fetch.enable", { patterns: [{ urlPattern: origin + overviewPath + "*", requestStage: "Response" }] });
+    const pending = pauseResponse(overviewPath, "the live assignment update");
+    await openProjectChannel(tab);
+    const { params: { requestId, responseStatusCode } } = await pending;
+    if (responseStatusCode !== 200) throw new Error("the live assignment update could not be loaded");
+    const snapshot = await send("Fetch.getResponseBody", { requestId });
+    const snapshotBody = JSON.parse(Buffer.from(snapshot.body, snapshot.base64Encoded ? "base64" : "utf8").toString("utf8"));
+    await closeAgentsDock(tab);
+    const addedDuringRefresh = " I am still typing.";
+    const recoveredWords = words + addedDuringRefresh;
+    await evaluate(tab, `(${editor}).focus(), (${editor}).setSelectionRange((${editor}).value.length, (${editor}).value.length)`);
+    await send("Input.insertText", { text: addedDuringRefresh });
+    if ((await until(tab, `document.activeElement === (${editor}) && (${editor}).value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
+      throw new Error("the open composer did not receive the words typed while its assignment update was pending");
+    }
+    await setAssignment(lastGeneration);
+    await respond(requestId, 200, snapshotBody);
+    const closeSaved = action(row, "Close saved reply");
+    if ((await until(tab, `document.activeElement === (${closeSaved}) && (${editor})?.readOnly &&
+        (${editor}).value === ${JSON.stringify(recoveredWords)} && !(${submit})`)).timed_out) {
+      throw new Error("live reassignment did not keep the focused reply and its latest words in recovery");
+    }
+    await send("Fetch.disable", {});
+    await requireSavedVerificationReply(tab, recoveredWords);
     await reloadWorkspace(tab);
     await openVerify();
-    const openSaved = action(row, "Open saved reply");
-    const closeSaved = action(row, "Close saved reply");
     const download = action(row, "Download " + fileName);
     const openRecovery = async (expected) => {
       if ((await until(tab, `Boolean(${openSaved})`)).timed_out) throw new Error("reload did not retain the saved reply action");
@@ -2813,18 +2852,18 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
         document.activeElement === (${closeSaved})`);
       if (recovered.timed_out) throw new Error("the saved reply did not restore the original words, file and uncertain delivery without Send");
     };
-    await openRecovery(words);
+    await openRecovery(recoveredWords);
     await captureVerificationReplyViews(tab, row, captureDir, "reply-assignment-changed", viewports, themes);
     await checkVerificationReplyDownload(tab, download, fileName, fileBytes, testDirectory);
     await pressEnterOn(tab, closeSaved);
     if ((await until(tab, `document.activeElement === (${openSaved})`)).timed_out) throw new Error("closing recovery did not focus its opener");
-    await openRecovery(words);
+    await openRecovery(recoveredWords);
     const discard = action(row, "Discard draft");
     const keep = action(row, "Keep draft");
     const confirm = action(row, "Discard saved reply");
     await pressEnterOn(tab, discard);
     await pressEnterOn(tab, keep);
-    if ((await until(tab, `document.activeElement === (${discard}) && (${editor})?.value === ${JSON.stringify(words)}`)).timed_out) {
+    if ((await until(tab, `document.activeElement === (${discard}) && (${editor})?.value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
       throw new Error("canceling discard did not keep the draft or return focus");
     }
 
@@ -2838,12 +2877,12 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
       const originalDraft = action(row, "Open reply draft");
       if ((await until(other, `Boolean(${originalDraft})`)).timed_out) throw new Error("the second tab did not find the draft");
       await pressEnterOn(other, originalDraft);
-      if ((await until(other, `document.activeElement === (${editor}) && (${editor}).value === ${JSON.stringify(words)}`)).timed_out) {
+      if ((await until(other, `document.activeElement === (${editor}) && (${editor}).value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
         throw new Error("the second tab did not open the original reply for editing");
       }
       await evaluate(other, `(${editor}).setSelectionRange((${editor}).value.length, (${editor}).value.length)`);
       await other.dt.send("Input.insertText", { text: extra }, other.sessionId);
-      await requireSavedVerificationReply(other, words + extra);
+      await requireSavedVerificationReply(other, recoveredWords + extra);
     } finally {
       await closeTab(other);
       await send("Page.bringToFront", {});
@@ -2851,12 +2890,12 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
     await pressEnterOn(tab, discard);
     await pressEnterOn(tab, confirm);
     if ((await until(tab, `(${row}).querySelector('[role="alert"]')?.textContent.includes('Another tab changed this reply') &&
-        (${editor})?.value === ${JSON.stringify(words)} && Boolean(${download})`)).timed_out) {
+        (${editor})?.value === ${JSON.stringify(recoveredWords)} && Boolean(${download})`)).timed_out) {
       throw new Error("a conflicting discard did not preserve the reader’s words and file");
     }
     await reloadWorkspace(tab);
     await openVerify();
-    await openRecovery(words + extra);
+    await openRecovery(recoveredWords + extra);
     await pressEnterOn(tab, discard);
     await pressEnterOn(tab, confirm);
     const newReply = action(row, "Reply");
