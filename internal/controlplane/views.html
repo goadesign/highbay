@@ -123628,7 +123628,7 @@ let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), a
 let row = agreementRow(agreement), holdsApproval = approvalBlockers.has(row.id);
 return {
 ...row,
-detail: [detail, holdsApproval ? "This fix blocks approval of the current build." : void 0].filter(Boolean).join(" ") || void 0,
+detail: [detail, holdsApproval ? "Before approval, include this fix or set it aside." : void 0].filter(Boolean).join(" ") || void 0,
 setAside: missingAgreementTitle || details2 === void 0 ? void 0 : {
 kind: "waiting",
 id: row.id,
@@ -124828,7 +124828,7 @@ phase === "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("secti
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("strong", { children: latest !== void 0 && latest.number > 1 ? "Verification passed on Run #".concat(latest.number) : "Verification passed" })
 ] }),
 verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(import_jsx_runtime64.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "build-detail-note", children: "Open the result to see which checks passed and whether this build is ready to merge." }),
+/* @__PURE__ */ (0, import_jsx_runtime64.jsx)("p", { className: "build-detail-note", children: "Open the result to see which checks passed." }),
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(Icon, { name: "arrow" })
@@ -125710,7 +125710,7 @@ children: selection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime65
 selection.kind === "included" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("strong", { children: selection.title }) : null,
 stale ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { children: "This request changed. Close this dialog and review the request again." }) : selection.kind === "waiting" ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)(import_jsx_runtime65.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { children: "You can resume this request from Set aside in Work." }),
-selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { children: "This fix will no longer block approval of this build." }) : null
+selection.holdsApproval ? /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("p", { children: "If you merge this build, it will leave out this fix." }) : null
 ] }) : selection.endsBuild ? /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("p", { children: [
 "This build will end. Its working copies and commits will be kept.",
 selection.hasDependentChanges ? " You\u2019ll review the requests that depend on it before building them again." : null

@@ -418,17 +418,17 @@ const readDecision = async page => {
   const fixRow = setAsideButton(page, input.fixTitle)?.closest("li");
   expect(olderRow?.textContent.includes("This design doesn’t include the requests in this build."),
     "the older request did not say why it cannot join the build");
-  expect(fixRow?.textContent.includes("This fix blocks approval of the current build."),
+  expect(fixRow?.textContent.includes("Before approval, include this fix or set it aside."),
     "the required fix did not say it blocks approval before the confirmation");
   const fixAction = setAsideButton(page, input.fixTitle);
-  expect(page.win.document.getElementById(fixAction?.getAttribute("aria-describedby"))?.textContent.includes("This fix blocks approval of the current build."),
+  expect(page.win.document.getElementById(fixAction?.getAttribute("aria-describedby"))?.textContent.includes("Before approval, include this fix or set it aside."),
     "the action did not announce the approval effect with its accessible name");
 };
 let page = await openPage(origin, {link: input.link, search: "?view=build"});
 await readDecision(page);
 expect(!page.$('section[aria-label="Proposals"]'), "Build relabeled waiting requests as proposals");
 await openConfirmation(page, input.fixTitle);
-expect(page.text(dialog).includes("This fix will no longer block approval of this build."),
+expect(page.text(dialog).includes("If you merge this build, it will leave out this fix."),
   "the required fix did not explain the effect on approval");
 button(page, "Keep waiting", dialog).click();
 await until(() => !page.$(dialog), "the confirmation did not dismiss");

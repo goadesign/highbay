@@ -935,7 +935,7 @@ export function SetAsideDialog({ selection, waiting, busy, onClose }: {
       {selection.kind === "included" ? <strong>{selection.title}</strong> : null}
       {stale ? <p>This request changed. Close this dialog and review the request again.</p> : selection.kind === "waiting" ? <>
         <p>You can resume this request from Set aside in Work.</p>
-        {selection.holdsApproval ? <p>This fix will no longer block approval of this build.</p> : null}
+        {selection.holdsApproval ? <p>If you merge this build, it will leave out this fix.</p> : null}
       </> : selection.endsBuild ? <p>
         This build will end. Its working copies and commits will be kept.
         {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}

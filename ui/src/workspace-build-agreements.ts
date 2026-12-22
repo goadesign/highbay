@@ -76,7 +76,7 @@ export function buildWorkspaceAgreementLists(
   const waitingRow = (agreement: BuildAgreement, detail: string | undefined): BuildAgreementRow => {
     const row = agreementRow(agreement);
     const holdsApproval = approvalBlockers.has(row.id);
-    const approval = holdsApproval ? "This fix blocks approval of the current build." : undefined;
+    const approval = holdsApproval ? "Before approval, include this fix or set it aside." : undefined;
     return {
       ...row, detail: [detail, approval].filter(Boolean).join(" ") || undefined,
       setAside: missingAgreementTitle || details === undefined ? undefined : {

@@ -1042,13 +1042,14 @@ test("workspace reads explain known recovery failures and preserve other errors"
       const followUp = { change_id: "reminder", request_revision: "reminder@1" };
       const ready = [agreement, followUp];
       const workspace = { ...latest, ready_agreements: ready, waiting_agreements: ready,
-        preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
+        preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [agreement] },
         open_build: { target_progress: { target: { id: "current-build", agreements: [] } } } };
       const sent = [];
       const titles = new Map([['["pickup","pickup@2"]', title], ['["reminder","reminder@1"]', "Send a reminder"]]);
       const rows = buildWorkspaceAgreementLists(workspace, titles, false,
         payload => sent.push({ operation: "set_aside_change", payload }), () => {});
       assert.equal(rows.waitingAgreements[0].title, title);
+      assert.equal(rows.waitingAgreements[0].detail, "Ready to add. Before approval, include this fix or set it aside.");
       assert.deepEqual(structuredClone(rows.waitingAgreements[0].address), structuredClone(address));
       waitingBuildActions(workspace, false, action => sent.push(action)).addWaiting.run();
       rows.waitingAgreements[0].setAside.confirm();
@@ -1056,6 +1057,12 @@ test("workspace reads explain known recovery failures and preserve other errors"
         { operation: "add_to_build", payload: { agreements: ready, base: { kind: "current_target", target_id: "current-build" } } },
         { operation: "set_aside_change", payload: { agreement, from: { kind: "waiting" } } },
       ]);
+
+      const underReview = { ...workspace, ready_agreements: [], waiting_agreements: [], preparing_agreements: [agreement] };
+      const preparing = buildWorkspaceAgreementLists(underReview, titles, false, () => {}, () => {}).buildWaitingAgreements[0];
+      assert.equal(preparing.detail, "This design still needs review with the earlier changes. Before approval, include this fix or set it aside.");
+      assert.equal(preparing.setAside.kind, "waiting");
+      assert.equal(waitingBuildActions(underReview, false, () => {}).addWaiting, undefined);
     }
   });
 });
@@ -10623,7 +10630,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
     passedHtml.includes("Review result") && !passedHtml.includes("Try it live"),
     "the completed build names the exact run and offers Review result");
-  assert.match(passedHtml, /Open the result to see which checks passed and whether this build is ready to merge\./);
+  assert.match(passedHtml, /Open the result to see which checks passed\./);
 
   // defaultSelectedBuildRow follows active phase and prioritizes blocked workers.
   assert.equal(defaultSelectedBuildRow([

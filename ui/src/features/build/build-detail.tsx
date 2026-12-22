@@ -538,7 +538,7 @@ export function BuildDetailPane({
         </div>
         {verdict === undefined ? null : (
           <>
-            <p className="build-detail-note">Open the result to see which checks passed and whether this build is ready to merge.</p>
+            <p className="build-detail-note">Open the result to see which checks passed.</p>
             <div className="workspace-actions">
               <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
                 Review result <Icon name="arrow" />
