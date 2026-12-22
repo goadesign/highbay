@@ -2,7 +2,8 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Button, Ledger, LedgerRow, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
-import type { EarlierRequestLink, WaitingEarlierRequest } from "../../domain/earlier-requests";
+import type { EarlierRequestLink, EarlierRequestStates } from "../../domain/earlier-requests";
+import { EarlierRequestBlockers, type EarlierRequestKind } from "./earlier-request-blockers";
 import type { WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type { ServicePlacement, StudioAgreementReadiness, StudioFlow } from "../../types";
 
@@ -34,8 +35,10 @@ export interface ProposalAgreementProps {
     walk?: WalkPosition;
   };
   newServiceCode: readonly (ServicePlacement & { title: string })[];
-  // waitingFor lists, in design order, the earlier requests Agree waits for.
-  waitingFor: readonly WaitingEarlierRequest[];
+  // waiting holds, in design order, the earlier requests Agree waits for.
+  waiting: Omit<EarlierRequestStates, "included">;
+  // onRequestUpdate drafts the change request this design needs for Agree.
+  onRequestUpdate?: () => void;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onAgree: (early: boolean) => void;
@@ -54,8 +57,8 @@ export function agreementUnfinishedFlows({ state, blocker, coverage }: ProposalA
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waitingFor,
-    holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
+    state, prominent, disabled, pending, admission, blocker, launchUnavailable, launchChoices, updating, includes, coverage, newServiceCode, waiting,
+    holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   const ready = state === "ready" && blocker === undefined;
@@ -69,39 +72,29 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const blockerID = useId();
   const coverageID = useId();
   const flowListID = useId();
-  const waitingID = useId();
+  const leadIDs: Record<EarlierRequestKind, string> = { notReady: useId(), changed: useId(), unreadable: useId(), missing: useId() };
   const feedback = useRef<HTMLDivElement>(null);
   const message = admission?.message;
   useLayoutEffect(() => {
     if (message !== undefined && document.activeElement === document.body) feedback.current?.focus({ preventScroll: true });
   }, [message]);
-  // The note names the first earlier request the person can open, in design
-  // order, and counts the rest, so the panel stays short however many there are.
-  const named = waitingFor.find((item) => item.kind === "listed");
-  const others = waitingFor.length - (named === undefined ? 0 : 1);
-  const waitingNote = waitingFor.length === 0 ? null : (
-    <p id={waitingID} className="proposal-agreement-note">
-      {named === undefined
-        ? `You can agree after the earlier ${waitingFor.length === 1 ? "request this design builds on is" : "requests this design builds on are"} ready. This project no longer lists ${waitingFor.length === 1 ? "it" : "them"}.`
-        : <>
-          You can agree after <WorkspaceLink address={named.address} onNavigate={onNavigate}>{named.title}</WorkspaceLink>
-          {others === 0 ? " is ready." : ` and ${others} more earlier ${others === 1 ? "request" : "requests"} are ready.`}
-        </>}
-    </p>
-  );
   const earlier = <>
     {includes.length === 0 ? null : <div className="workspace-actions">
       <span>Includes</span>
       {includes.map(({ id, title, address }) => <WorkspaceLink key={id} address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>)}
     </div>}
-    {waitingNote}
+    <EarlierRequestBlockers waiting={waiting} leadIDs={leadIDs} onNavigate={onNavigate} onRequestUpdate={onRequestUpdate} />
   </>;
   const unfinishedFlows = agreementUnfinishedFlows(props);
   const qualifiers = flowTitleQualifiers(flows, (flow) => flow.key);
   const describesCoverage = unfinishedFlows.length > 0 ? coverageID : undefined;
-  // A disabled Agree names what it waits for before any coverage note.
-  const describesAgree = [waitingNote === null ? undefined : waitingID, describesCoverage]
-    .filter((id) => id !== undefined).join(" ") || undefined;
+  // A disabled Agree is described by the lead of each kind of earlier
+  // request it waits for, then by any coverage note.
+  const earlierKinds: readonly EarlierRequestKind[] = ["notReady", "changed", "unreadable", "missing"];
+  const describesAgree = [
+    ...earlierKinds.filter((kind) => waiting[kind].length > 0).map((kind) => leadIDs[kind]),
+    describesCoverage,
+  ].filter((id) => id !== undefined).join(" ") || undefined;
   const currentFlowKey = walk?.kind === "flow" ? walk.flowKey : undefined;
   const otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey);
   const currentUnfinished = otherFlows.length < unfinishedFlows.length;

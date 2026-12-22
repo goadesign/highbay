@@ -158,7 +158,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     return updated.ok;
   }
 
-  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext) {
+  // openDesignNote opens the note editor for one subject. A saved draft wins;
+  // otherwise suggested words, when given, start the draft.
+  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext, suggested?: string) {
     let key: string;
     switch (context.kind) {
       case "correction":
@@ -182,7 +184,7 @@ export function createCompanionController(host: CompanionControllerHost) {
         break;
       }
     }
-    state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
+    state.designNote = { key, changeID, subject, words: storedValue(key) ?? suggested ?? "", error: null, context };
     host.render();
   }
 

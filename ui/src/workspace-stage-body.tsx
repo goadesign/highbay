@@ -43,7 +43,7 @@ import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices,
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
-import { earlierRequestStates } from "./domain/earlier-requests";
+import { earlierRequestStates, earlierRequestUpdateWords } from "./domain/earlier-requests";
 import type {
   BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -732,7 +732,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
-    const { included, waitingFor } = earlierRequestStates(pendingPredecessors, workspace);
+    const { included, ...waiting } = earlierRequestStates(pendingPredecessors, workspace);
     const includes = [...readyPredecessors.map(agreementRow), ...included];
     const addTo: AddAgreements["base"] = target === undefined
       ? { kind: "no_open_build", choices: buildOverrides }
@@ -745,7 +745,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ?? placement.service_key,
       })),
       state: currentDesign ? design.snapshot.agreement?.state : undefined,
-      disabled: proposalDisabled || waitingFor.length > 0,
+      disabled: proposalDisabled || Object.values(waiting).some((requests) => requests.length > 0),
       pending: agreementPhase,
       admission: buildRecovery === undefined ? undefined : {
         ...buildRecovery,
@@ -762,7 +762,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       updating: target !== undefined,
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
-      waitingFor,
+      waiting,
+      // The whole-proposal change request lives on the proposal overview, so a walk or design tab moves there.
+      onRequestUpdate: !editableFeedback ? undefined : () => {
+        companion.openDesignNote(changeID, design.revision.summary,
+          { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, earlierRequestUpdateWords(waiting));
+        if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+      },
       onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),

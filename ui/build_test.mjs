@@ -5680,7 +5680,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waitingFor: [], onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waiting: { notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -8044,7 +8044,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onDraft: () => {},
     agreement: {
       state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
-      updating: false, includes: [], newServiceCode: [], waitingFor: [], onNavigate: () => {}, onAgree: () => {},
+      updating: false, includes: [], newServiceCode: [], waiting: { notReady: [], changed: [], unreadable: [], missing: [] }, onNavigate: () => {}, onAgree: () => {},
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-1", revision: "rev-1" },
     },
     walkFlows: [],
@@ -10336,7 +10336,7 @@ test("early agreement closes when the review finishes or the proposal changes", 
   ];
   const render = (state, revision) => React.act(() => root.render(React.createElement(ProposalAgreement, {
     state, prominent: true, disabled: false, launchUnavailable: false, updating: false,
-    includes: [], newServiceCode: [], waitingFor: [], holdFirst: false,
+    includes: [], newServiceCode: [], waiting: { notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
     coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
     onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
   })));
@@ -10373,31 +10373,52 @@ test("early agreement closes when the review finishes or the proposal changes", 
   }
 });
 
-test("Agree names the earlier request it waits for and links it", () => {
-  const { earlierRequestStates } = bundleChannelModule("src/domain/earlier-requests.ts");
-  const ready = { change_id: "lookup", request_revision: "lookup-1", summary: "Look up an order" };
-  const redesigning = { change_id: "refunds", summary: "Refund a cancelled order", state: "reading" };
+test("Agree says what each earlier request needs and opens it", () => {
+  const { earlierRequestStates, earlierRequestUpdateWords } = bundleChannelModule("src/domain/earlier-requests.ts");
+  const key = (change, revision) => JSON.stringify([change, revision]);
+  // Design order: a ready proposal, one revised since, one blocked at the
+  // recorded revision, one sent back for redesign, one unreadable, one gone.
   const pending = [
     { change_id: "lookup", request_revision: "lookup-1" },
     { change_id: "refunds", request_revision: "refunds-1" },
-    { change_id: "gone", request_revision: "gone-1" },
+    { change_id: "holds", request_revision: "holds-1" },
+    { change_id: "notes", request_revision: "notes-1" },
+    { change_id: "broken", request_revision: "broken-1" },
+    { change_id: "gone-order", request_revision: "gone-1" },
   ];
-  const workspace = (readyProposals) => ({
-    ready_proposals: readyProposals, designing: [redesigning], agreement_summaries: [], merged: [], unreadable: [],
+  const states = earlierRequestStates(pending, {
+    ready_proposals: [
+      { change_id: "refunds", request_revision: "refunds-2", summary: "Refund a cancelled order" },
+      { change_id: "lookup", request_revision: "lookup-1", summary: "Look up an order" },
+    ],
+    designing: [
+      { change_id: "notes", summary: "Add delivery notes", state: "reading" },
+      { change_id: "holds", summary: "Hold an order for review", state: "proposal", request_revision: "holds-1" },
+    ],
+    agreement_summaries: [], merged: [],
+    unreadable: [{ change_id: "broken", summary: "Split an order" }],
   });
-  const states = earlierRequestStates(pending, workspace([
-    { change_id: "refunds", request_revision: "refunds-2", summary: "Refund a cancelled order" }, ready,
-  ]));
   assert.deepEqual(JSON.parse(JSON.stringify(states)), {
     included: [{
-      id: JSON.stringify(["lookup", "lookup-1"]), title: "Look up an order",
+      id: key("lookup", "lookup-1"), title: "Look up an order",
       address: { kind: "change", id: "lookup", proposal: { revision: "lookup-1" } },
     }],
-    waitingFor: [
-      { kind: "listed", id: JSON.stringify(["refunds", "refunds-1"]), title: "Refund a cancelled order", address: { kind: "change", id: "refunds" } },
-      { kind: "unlisted", id: JSON.stringify(["gone", "gone-1"]) },
+    notReady: [{
+      id: key("holds", "holds-1"), title: "Hold an order for review",
+      address: { kind: "change", id: "holds", proposal: { revision: "holds-1" } },
+    }],
+    changed: [
+      { id: key("refunds", "refunds-1"), title: "Refund a cancelled order", address: { kind: "change", id: "refunds" } },
+      { id: key("notes", "notes-1"), title: "Add delivery notes", address: { kind: "change", id: "notes" } },
     ],
-  }, "a request revised since this proposal waits at its current state, and design order decides which comes first");
+    unreadable: [{ id: key("broken", "broken-1"), title: "Split an order", address: { kind: "change", id: "broken" } }],
+    missing: [{ id: key("gone-order", "gone-1"), title: "Gone order" }],
+  }, "only a request still at the recorded revision can become ready; an unreadable one is not assumed changed");
+  assert.equal(earlierRequestUpdateWords(states),
+    "Update this design to build on the current versions of “Refund a cancelled order” and “Add delivery notes”. " +
+    "It should no longer build on “Gone order”, which Highbay can’t find.");
+  assert.equal(earlierRequestUpdateWords({ changed: [], missing: states.missing }),
+    "Update this design so it no longer builds on “Gone order”, which Highbay can’t find.");
 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
@@ -10406,36 +10427,73 @@ test("Agree names the earlier request it waits for and links it", () => {
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { document } = window;
   const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
-  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  const previous = Object.fromEntries(Object.keys(runtime).map((name) => [name, globalThis[name]]));
   Object.assign(globalThis, runtime);
   const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
   const host = document.getElementById("root");
   const root = createRoot(host);
   const opened = [];
-  const render = (waitingFor) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+  let requested = 0;
+  const { included, ...blocked } = states;
+  const none = { notReady: [], changed: [], unreadable: [], missing: [] };
+  const render = (waiting, editable = true) => React.act(() => root.render(React.createElement(ProposalAgreement, {
     state: "ready", prominent: true, disabled: true, launchUnavailable: false, updating: false,
-    includes: states.included, newServiceCode: [], waitingFor, holdFirst: false,
+    includes: included, newServiceCode: [], waiting, holdFirst: false,
     coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "returns", revision: "returns-1" },
     onNavigate: (address) => opened.push(address), onAgree: () => assert.fail("Agree waits for the earlier requests"),
+    onRequestUpdate: editable ? () => { requested += 1; } : undefined,
   })));
-  const note = () => host.querySelector(".proposal-agreement-note");
-  const agree = () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree and build");
+  const groups = () => [...host.querySelectorAll(".proposal-agreement-earlier")];
+  const lead = (group) => group.querySelector("p");
+  const shown = (group) => [...group.querySelectorAll("li")].filter((item) => !item.hidden).map((item) => item.textContent);
+  const button = (label) => [...host.querySelectorAll("button")].find((item) => item.textContent === label);
   try {
-    render(states.waitingFor);
-    assert.equal(note().textContent, "You can agree after Refund a cancelled order and 1 more earlier request are ready.");
-    assert.equal(agree().disabled, true);
-    assert.equal(agree().getAttribute("aria-describedby"), note().id, "the disabled Agree says what it waits for");
-    React.act(() => note().querySelector("a").click());
-    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{ kind: "change", id: "refunds" }]);
+    render(blocked);
+    assert.deepEqual(groups().map((group) => lead(group).textContent), [
+      "This earlier request isn’t ready to include yet:",
+      "This design was made with earlier versions of these 2 requests. The Architect needs to update the design before you can agree:",
+      "Highbay can’t read this earlier request. Open it to see why:",
+      "Highbay can’t find this earlier request. The Architect needs to update the design before you can agree:",
+    ]);
+    assert.deepEqual(groups().map(shown), [
+      ["Hold an order for review"], ["Refund a cancelled order", "Add delivery notes"], ["Split an order"], ["Gone order"],
+    ]);
+    assert.equal(button("Agree and build").disabled, true);
+    assert.equal(button("Agree and build").getAttribute("aria-describedby"), groups().map((group) => lead(group).id).join(" "),
+      "the disabled Agree is described by each kind it waits for");
+    for (const link of host.querySelectorAll(".proposal-agreement-earlier a")) React.act(() => link.click());
+    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [
+      { kind: "change", id: "holds", proposal: { revision: "holds-1" } },
+      { kind: "change", id: "refunds" }, { kind: "change", id: "notes" }, { kind: "change", id: "broken" },
+    ], "a request at the recorded revision opens there; a changed or unreadable one opens as it is now; a gone one has no link");
+    React.act(() => button("Request this update").click());
+    assert.equal(requested, 1);
+    render(blocked, false);
+    assert.equal(button("Request this update") === undefined, true, "a proposal that cannot change offers no request");
 
-    render(states.waitingFor.slice(0, 1));
-    assert.equal(note().textContent, "You can agree after Refund a cancelled order is ready.");
-    render(states.waitingFor.slice(1));
-    assert.equal(note().textContent,
-      "You can agree after the earlier request this design builds on is ready. This project no longer lists it.");
-    assert.equal(note().querySelector("a"), null);
-    render([]);
-    assert.equal(note(), null);
+    for (const waiting of [{ ...none, notReady: blocked.notReady }, { ...none, unreadable: blocked.unreadable }]) {
+      render(waiting);
+      assert.equal(button("Request this update") === undefined, true, "only a changed or missing request needs this design updated");
+    }
+    render({ ...none, notReady: blocked.notReady });
+    assert.equal(button("Agree and build").getAttribute("aria-describedby"), lead(groups()[0]).id);
+
+    const changed = ["One", "Two", "Three", "Four"].map((title) => ({ id: title, title, address: { kind: "change", id: title } }));
+    render({ ...none, changed: changed.slice(0, 3) });
+    assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three"], "one more than the short list shows whole");
+    assert.equal(host.querySelector("[aria-expanded]") === null, true, "a short list has nothing to expand");
+    render({ ...none, changed });
+    assert.deepEqual(shown(groups()[0]), ["One", "Two"]);
+    const more = button("Show 2 more");
+    assert.equal(more.getAttribute("aria-expanded"), "false");
+    assert.equal(more.getAttribute("aria-controls"), groups()[0].querySelector("ul").id);
+    React.act(() => more.click());
+    assert.deepEqual(shown(groups()[0]), ["One", "Two", "Three", "Four"]);
+    assert.equal(button("Show fewer").getAttribute("aria-expanded"), "true");
+
+    render(none);
+    assert.equal(groups().length, 0);
+    assert.equal(button("Agree and build").getAttribute("aria-describedby"), null);
   } finally {
     React.act(() => root.unmount());
     window.close();
@@ -10981,7 +11039,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       updating: false,
       includes: [],
       newServiceCode: [],
-      waitingFor: [],
+      waiting: { notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: () => {},
       onAgree: () => {},
@@ -11518,7 +11576,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
         command_dir: "services/refudns-api/cmd/run",
         code: "new",
       }],
-      waitingFor: [],
+      waiting: { notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: baseSnapshot.flows, affectedFlowKeys: new Set(baseSnapshot.flows.map((flow) => flow.key)), changeID: "chg-orders", revision: "rev-1" },
       onNavigate: noop,
       onAgree: noop,

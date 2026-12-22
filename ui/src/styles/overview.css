@@ -65,6 +65,30 @@
   text-underline-offset: 3px;
 }
 
+.proposal-agreement-earlier {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.proposal-agreement-earlier-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-inline-size: 46ch;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.proposal-agreement-earlier-list .workspace-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .proposal-agreement-flow-list {
   max-block-size: min(36dvh, 18rem);
   margin-block-start: var(--s2);
