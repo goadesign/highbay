@@ -465,7 +465,6 @@ export function WorkspaceOverlays({
       >
         {designNote?.context.kind !== "inspection" ? null : (
           <>
-            <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
             {/* The quoted passage or contract is part of the message the person sends. */}
             <figure className="document-question-included">
               <figcaption id="workspace-design-note-included" className="overview-status">
@@ -483,6 +482,7 @@ export function WorkspaceOverlays({
             )}
             <form
               id="workspace-design-note-form"
+              className="document-question-form"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (canSendInspectionQuestion) void companion.sendDesignNote();
@@ -505,6 +505,7 @@ export function WorkspaceOverlays({
                   }
                 }}
               />
+              <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
             </form>
             {designNote.error === null ? null : <p role="alert" className="workspace-error">{designNote.error}</p>}
           </>

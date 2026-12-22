@@ -7326,7 +7326,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .document-question-included {
     display: grid;
     gap: var(--s1);
-    margin: 0;
+    margin: 0 0 var(--s3);
+  }
+  .document-question-form {
+    display: grid;
+    gap: var(--s2);
   }
   .document-question-quote {
     max-block-size: min(28dvh, 12rem);
@@ -129612,7 +129616,6 @@ children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architec
 }
 ),
 children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(import_jsx_runtime85.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ProjectChannelAudience, { id: "workspace-design-note-audience", notify: "Architect and anyone you @mention" }),
 /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("figure", { className: "document-question-included", children: [
 /* @__PURE__ */ (0, import_jsx_runtime85.jsxs)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: [
 designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract",
@@ -129632,14 +129635,16 @@ children: designNote.subject
 newerProposal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ProposalVersionNotice, { onReview: () => {
 companion.closeDesignNote(), onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
 } }),
-/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime85.jsxs)(
 "form",
 {
 id: "workspace-design-note-form",
+className: "document-question-form",
 onSubmit: (event) => {
 event.preventDefault(), canSendInspectionQuestion && companion.sendDesignNote();
 },
-children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
 Textarea,
 {
 "aria-label": "Question",
@@ -129654,7 +129659,9 @@ onKeyDown: (event) => {
 event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendInspectionQuestion && (event.preventDefault(), companion.sendDesignNote());
 }
 }
-)
+),
+/* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ProjectChannelAudience, { id: "workspace-design-note-audience", notify: "Architect and anyone you @mention" })
+]
 }
 ),
 designNote.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("p", { role: "alert", className: "workspace-error", children: designNote.error })
