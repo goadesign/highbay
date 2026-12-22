@@ -372,7 +372,7 @@ func (op *checkOperation) start(ctx context.Context) error {
 			if finishErr := op.finish(nil); finishErr != nil {
 				return finishErr
 			}
-			return fmt.Errorf("%w. Read the full output with read_check_output(op_id: %q).", err, op.id)
+			return err
 		case errors.As(err, &changed):
 			return op.finish(err)
 		}
@@ -396,7 +396,7 @@ func (op *checkOperation) start(ctx context.Context) error {
 }
 
 // finish retains output and discards the operation's scratch after all of its
-// process groups have stopped. Service errors carry the output identifier.
+// process groups have stopped. The caller owns any recovery instructions.
 func (op *checkOperation) finish(cause error) error {
 	closeErr := op.closeLive()
 	if op.out != nil {
@@ -412,14 +412,11 @@ func (op *checkOperation) finish(cause error) error {
 	if err == nil {
 		return nil
 	}
-	withOutput := fmt.Errorf("%w\nRead saved output with read_check_output(op_id: %q); output may be incomplete.", err, op.id)
 	var serviceErr *goa.ServiceError
 	if errors.As(err, &serviceErr) {
-		result := goa.NewServiceError(err, serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault)
-		result.Message = withOutput.Error()
-		return result
+		return goa.NewServiceError(err, serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault)
 	}
-	return withOutput
+	return err
 }
 
 // message is the result message: the modules tested, whether the starter test
@@ -458,8 +455,7 @@ func (op *checkOperation) message(failures []moduleOutcome, leftOutTestModule bo
 // failed step's output when failed is non-nil, and the capture-gap note.
 // head and body are short fixed sentences; list (module names, written
 // files, refusal notes) and the output tail vary. list is cut to the room
-// left, or to a quarter of it when output follows, with a pointer to
-// read_check_output, which holds the full list; the tail gets the rest.
+// left, or to a quarter of it when output follows. The tail gets the rest.
 func (op *checkOperation) boundedMessage(head, list, body string, failed *moduleOutcome) string {
 	gap := op.gapNote()
 	room := maxCheckMessageBytes - len(head) - len(body) - len(gap)
@@ -676,10 +672,10 @@ func closeFD(fd int) error {
 	return unix.Close(fd)
 }
 
-// clipText returns s cut to at most n bytes on a UTF-8 boundary, ending with
-// a pointer to the full text in read_check_output when anything was cut.
+// clipText returns s cut to at most n bytes on a UTF-8 boundary and marks
+// truncation without prescribing how a caller opens the retained output.
 func clipText(s string, n int) string {
-	const more = " … (cut; read_check_output(op_id) has the full list)"
+	const more = " … (truncated)"
 	if len(s) <= n {
 		return s
 	}

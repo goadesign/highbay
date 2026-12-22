@@ -530,6 +530,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -540,6 +541,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -1502,6 +1504,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -1512,6 +1515,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -8354,6 +8358,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -8364,6 +8369,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13267,6 +13273,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13277,6 +13284,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13685,6 +13693,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -13695,6 +13704,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -16869,6 +16879,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -16879,6 +16890,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -27830,6 +27842,7 @@ paths:
                                 $ref: '#/components/schemas/BaselineCheck'
                             example:
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
                                 message: Quaerat et occaecati quasi iusto.
                                 module_path: Qui et quo et.
                                 op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -28111,6 +28124,7 @@ paths:
                                 $ref: '#/components/schemas/BaselineCheck'
                             example:
                                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                failure_reason: dependency_preparation
                                 message: Quaerat pariatur.
                                 module_path: Ut fugit explicabo deleniti quasi rerum.
                                 op_id: Fuga dolore.
@@ -30021,6 +30035,7 @@ paths:
                                     type: failed_baseline
                                     value:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31464,6 +31479,16 @@ paths:
             summary: get_workspace highbay
             description: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.
             operationId: highbay#get_workspace
+            parameters:
+                - name: baseline_details
+                  in: query
+                  description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
+                    example: false
+                  example: false
             responses:
                 "200":
                     description: OK response.
@@ -31504,6 +31529,7 @@ paths:
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -31514,6 +31540,7 @@ paths:
                                     next_action: fix_tests
                                     previous_baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                        failure_reason: dependency_preparation
                                         message: Provident ullam consequatur quos non ullam.
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -33975,6 +34002,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -33985,6 +34013,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34674,9 +34703,11 @@ components:
             properties:
                 commit:
                     $ref: '#/components/schemas/RepositoryCommit'
+                failure_reason:
+                    $ref: '#/components/schemas/BaselineFailureReason'
                 message:
                     type: string
-                    description: Result or recovery instructions after the operation ends.
+                    description: Original diagnostic or result from the operation, available beside its saved output.
                     example: Quaerat et occaecati quasi iusto.
                 module_path:
                     type: string
@@ -34699,6 +34730,7 @@ components:
             description: An owner-requested check of the selected committed Go module. Highbay runs go test ./... with GOWORK=off inside that module.
             example:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                failure_reason: dependency_preparation
                 message: Quaerat et occaecati quasi iusto.
                 module_path: Qui et quo et.
                 op_id: Est incidunt esse ut delectus ad reprehenderit.
@@ -34708,6 +34740,14 @@ components:
                 - commit
                 - module_path
                 - state
+        BaselineFailureReason:
+            type: string
+            description: The operation reached its own time limit, could not prepare dependencies, or could not read required service import evidence.
+            example: dependency_preparation
+            enum:
+                - time_limit
+                - dependency_preparation
+                - service_imports_unreadable
         BaselineSourceLocation:
             type: object
             properties:
@@ -34910,6 +34950,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -34920,6 +34961,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -77664,6 +77706,7 @@ components:
             example:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -77674,6 +77717,7 @@ components:
                 next_action: fix_tests
                 previous_baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    failure_reason: dependency_preparation
                     message: Provident ullam consequatur quos non ullam.
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
@@ -78670,6 +78714,7 @@ components:
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
@@ -78680,6 +78725,7 @@ components:
                     next_action: fix_tests
                     previous_baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                        failure_reason: dependency_preparation
                         message: Provident ullam consequatur quos non ullam.
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.

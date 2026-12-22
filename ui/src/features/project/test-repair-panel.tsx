@@ -61,6 +61,9 @@ export function RepairCheckCard({
 }) {
   const summary = repairCheckSummary(check, kind, commit);
   const canViewOutput = check.state !== "running" && check.op_id !== "";
+  const details = kind !== "shared" && (check.state === "setup_failed" || check.state === "interrupted")
+    ? { title: summary.badgeLabel, summary: summary.detail, diagnostic: check.message }
+    : undefined;
   return (
     <div className="repair-check" data-kind={kind} data-state={check.state}>
       <div className="repair-check-head">
@@ -94,9 +97,9 @@ export function RepairCheckCard({
           <LinkButton
             variant="text"
             disabled={disabled}
-            onClick={(event) => onOpenOutput(check.op_id, outputTitle, event.currentTarget)}
+            onClick={(event) => onOpenOutput(check.op_id, outputTitle, event.currentTarget, details)}
           >
-            {outputButtonLabel}
+            {details === undefined ? outputButtonLabel : "View check details"}
           </LinkButton>
         </div>
       ) : null}

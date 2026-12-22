@@ -20,7 +20,9 @@ import (
 // warning, whose identity is available only from a readable matching brief.
 // If repository inspection proves the project directory was replaced, the
 // owner receives the workspace_replaced error to guide reopening.
-func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+func (c *ControlPlane) GetWorkspace(
+	ctx context.Context, p *genhighbay.GetWorkspacePayload,
+) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -62,6 +64,16 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption, migration)
 		}
 		row.Action = &action
+	}
+	// A page already open across an update may validate the previous closed
+	// response. These records are from this request's read, so projecting the
+	// old shape leaves the stored results and the workspace version intact.
+	if overview.Adoption != nil && (p == nil || p.BaselineDetails == nil || !*p.BaselineDetails) {
+		for _, baseline := range []*genhighbay.BaselineCheck{overview.Adoption.Baseline, overview.Adoption.PreviousBaseline} {
+			if baseline != nil {
+				baseline.FailureReason = nil
+			}
+		}
 	}
 	return overview, err
 }

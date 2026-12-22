@@ -2085,7 +2085,12 @@ type RunBaselineCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2100,7 +2105,12 @@ type RerunBaselineCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -16357,7 +16367,12 @@ type BaselineCheckResponseBody struct {
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Progress or outcome of the selected module's check.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -42000,6 +42015,10 @@ func NewRunBaselineCheckBaselineCheckAccepted(body *RunBaselineCheckResponseBody
 		State:      *body.State,
 		Message:    body.Message,
 	}
+	if body.FailureReason != nil {
+		failureReason := highbay.BaselineFailureReason(*body.FailureReason)
+		v.FailureReason = &failureReason
+	}
 
 	return v
 }
@@ -42088,6 +42107,10 @@ func NewRerunBaselineCheckBaselineCheckAccepted(body *RerunBaselineCheckResponse
 		ModulePath: *body.ModulePath,
 		State:      *body.State,
 		Message:    body.Message,
+	}
+	if body.FailureReason != nil {
+		failureReason := highbay.BaselineFailureReason(*body.FailureReason)
+		v.FailureReason = &failureReason
 	}
 
 	return v
@@ -53367,6 +53390,11 @@ func ValidateRunBaselineCheckResponseBody(body *RunBaselineCheckResponseBody) (e
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
 	return
 }
 
@@ -53391,6 +53419,11 @@ func ValidateRerunBaselineCheckResponseBody(body *RerunBaselineCheckResponseBody
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return
@@ -82645,6 +82678,11 @@ func ValidateBaselineCheckResponseBody(body *BaselineCheckResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
 	return
 }
 
@@ -82669,6 +82707,11 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if body.FailureReason != nil {
+		if !(*body.FailureReason == "time_limit" || *body.FailureReason == "dependency_preparation" || *body.FailureReason == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".failure_reason", *body.FailureReason, []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
 		}
 	}
 	return

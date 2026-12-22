@@ -1863,6 +1863,27 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 	return v, nil
 }
 
+// BuildGetWorkspacePayload builds the payload for the highbay get_workspace
+// endpoint from CLI flags.
+func BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetails *string) (*highbay.GetWorkspacePayload, error) {
+	var err error
+	var baselineDetails *bool
+	{
+		if highbayGetWorkspaceBaselineDetails != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayGetWorkspaceBaselineDetails)
+			baselineDetails = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for baselineDetails, must be BOOL")
+			}
+		}
+	}
+	v := &highbay.GetWorkspacePayload{}
+	v.BaselineDetails = baselineDetails
+
+	return v, nil
+}
+
 // BuildWaitForChangesPayload builds the payload for the highbay
 // wait_for_changes endpoint from CLI flags.
 func BuildWaitForChangesPayload(highbayWaitForChangesSince *string) (*highbay.WaitForChangesPayload, error) {

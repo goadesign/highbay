@@ -591,6 +591,11 @@ func (s *cardStore) loadAdoption() (savedAdoption, error) {
 	if err := decodeObject(raw, &saved); err != nil {
 		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %w", err)
 	}
+	for _, baseline := range []*genhighbay.BaselineCheck{saved.Baseline, saved.PreviousBaseline} {
+		if baseline != nil && !validBaselineFailureReason(baseline.State, baseline.FailureReason) {
+			return savedAdoption{}, fmt.Errorf("saved baseline operation %s has an invalid failure reason", baseline.OpID)
+		}
+	}
 	return saved, nil
 }
 

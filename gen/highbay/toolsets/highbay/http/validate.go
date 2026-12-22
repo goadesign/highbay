@@ -3895,6 +3895,19 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
+	if body.FailureReason != nil {
+		if !(string(*body.FailureReason) == "time_limit" || string(*body.FailureReason) == "dependency_preparation" || string(*body.FailureReason) == "service_imports_unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.failure_reason", string(*body.FailureReason), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+		}
+	}
+	return
+}
+
+// ValidateBaselineFailureReasonTransport runs the validations defined on BaselineFailureReasonTransport.
+func ValidateBaselineFailureReasonTransport(body BaselineFailureReasonTransport) (err error) {
+	if !(string(body) == "time_limit" || string(body) == "dependency_preparation" || string(body) == "service_imports_unreadable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"time_limit", "dependency_preparation", "service_imports_unreadable"}))
+	}
 	return
 }
 

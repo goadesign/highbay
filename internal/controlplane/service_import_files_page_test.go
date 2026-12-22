@@ -43,7 +43,7 @@ func TestViewsPageOpensServiceImportFile(t *testing.T) {
 		}
 	}
 	saveServiceImportCheck(t, cp, target, []importguard.SourceFinding{finding(refundsPath), finding(quotePath)})
-	view, err := cp.GetWorkspace(owner)
+	view, err := cp.GetWorkspace(owner, nil)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	require.Equal(t, genhighbay.WorkspaceNextAction("review_service_imports"), view.Adoption.NextAction)

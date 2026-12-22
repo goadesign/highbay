@@ -2085,7 +2085,12 @@ type RunBaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State string `form:"state" json:"state" xml:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -2100,7 +2105,12 @@ type RerunBaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State string `form:"state" json:"state" xml:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -16357,7 +16367,12 @@ type BaselineCheckResponseBody struct {
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
 	// Progress or outcome of the selected module's check.
 	State string `form:"state" json:"state" xml:"state"`
-	// Result or recovery instructions after the operation ends.
+	// A confirmed cause of an incomplete check. time_limit requires interrupted.
+	// The other causes require setup_failed. Absent for older records and outcomes
+	// without a confirmed cause.
+	FailureReason *string `form:"failure_reason,omitempty" json:"failure_reason,omitempty" xml:"failure_reason,omitempty"`
+	// Original diagnostic or result from the operation, available beside its saved
+	// output.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -38175,6 +38190,10 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 		State:      res.State,
 		Message:    res.Message,
 	}
+	if res.FailureReason != nil {
+		failureReason := string(*res.FailureReason)
+		body.FailureReason = &failureReason
+	}
 	return body
 }
 
@@ -38187,6 +38206,10 @@ func NewRerunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RerunBaselin
 		ModulePath: res.ModulePath,
 		State:      res.State,
 		Message:    res.Message,
+	}
+	if res.FailureReason != nil {
+		failureReason := string(*res.FailureReason)
+		body.FailureReason = &failureReason
 	}
 	return body
 }
@@ -51283,6 +51306,15 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
+
+	return v
+}
+
+// NewGetWorkspacePayload builds a highbay service get_workspace endpoint
+// payload.
+func NewGetWorkspacePayload(baselineDetails *bool) *highbay.GetWorkspacePayload {
+	v := &highbay.GetWorkspacePayload{}
+	v.BaselineDetails = baselineDetails
 
 	return v
 }

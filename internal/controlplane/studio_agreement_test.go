@@ -267,7 +267,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		WaiveSkeptic:    true,
 	})
 	require.ErrorContains(t, err, `Day-2 change modifies service "commander"`)
-	workspace, err := cp.GetWorkspace(userCtx)
+	workspace, err := cp.GetWorkspace(userCtx, nil)
 	require.NoError(t, err)
 	assert.False(t, slices.ContainsFunc(workspace.ReadyProposals, func(proposal *genhighbay.WorkspaceProposal) bool {
 		return proposal.ChangeID == card.ChangeID
@@ -421,7 +421,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, snapB.Agreement)
 	assert.Equal(t, "blocked", snapB.Agreement.State, "active draft target B must stay blocked by the failed workspace refresh")
-	workspace, err = cp.GetWorkspace(userCtx)
+	workspace, err = cp.GetWorkspace(userCtx, nil)
 	require.NoError(t, err)
 	assert.True(t, slices.ContainsFunc(workspace.ReadyProposals, func(proposal *genhighbay.WorkspaceProposal) bool {
 		return proposal.ChangeID == cardA.ChangeID

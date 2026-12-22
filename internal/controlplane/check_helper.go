@@ -516,9 +516,8 @@ func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr err
 // runCheckHelper runs tool for the open build's builder copy. The workspace
 // lifetime gate and builder turn cover readiness, binding, the helper's whole
 // execution and cleanup, so assignment reads cannot move a copy still in use.
-// The helper receives held grant/workspace descriptors and returns its named
-// service error unchanged. Source copying and manifest publication stay in the
-// builder's copy rather than the user's project.
+// The Builder receives the operation ID for saved output if the helper fails.
+// Source copying and manifest publication stay in the Builder's copy.
 func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res checkHelperResult, retErr error) {
 	return c.runCheckHelperWithOpID(ctx, tool, newOperationID(), nil)
 }
@@ -667,7 +666,10 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	helperLock := lock
 	lock = nil
 	result, err := c.startCheckHelper(ctx, spec, helperLock, op)
-	if err == nil && result.Check != nil {
+	if err != nil {
+		return result, builderCheckFailure(err, opID)
+	}
+	if result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
 		result.Check.NextActions = []genhighbay.BuilderNextAction{}
@@ -678,12 +680,25 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 			result.Check.NextActions = []genhighbay.BuilderNextAction{"read_check_output", "check_project"}
 		}
 	}
-	if err == nil && result.StudioManifests != nil {
+	if result.StudioManifests != nil {
 		if baseErr := c.finishStudioDependencyUpdate(ctx, ready, result.Update, result.StudioManifests); baseErr != nil {
 			return checkHelperResult{}, baseErr
 		}
 	}
-	return result, err
+	return result, nil
+}
+
+// builderCheckFailure gives the Builder the operation's output read without
+// mixing tool guidance into diagnostics stored for the project owner.
+func builderCheckFailure(err error, opID string) error {
+	message := fmt.Errorf("%w\nRead saved output with read_check_output(op_id: %q); output may be incomplete.", err, opID)
+	var serviceErr *goa.ServiceError
+	if errors.As(err, &serviceErr) {
+		result := goa.NewServiceError(err, serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault)
+		result.Message = message.Error()
+		return result
+	}
+	return message
 }
 
 // openExportedSliceTree binds op to Highbay's private immutable export of a
@@ -807,8 +822,8 @@ func (c *ControlPlane) startCheckHelper(
 	closeErr = errors.Join(closeErr, releaseCheckLock(lock))
 	result, err := decodeCheckHelperResult(stdout.Bytes(), spec.Tool)
 	if err != nil {
-		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s\nRead saved output with read_check_output(op_id: %q); output may be incomplete.",
-			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String(), spec.OpID)
+		return checkHelperResult{}, fmt.Errorf("the check helper of operation %s ended without a result: %w: %s",
+			spec.OpID, errors.Join(err, waitErr, writeErr, closeErr, closeStdin(), recoveryErr), stderr.buf.String())
 	}
 	if err := errors.Join(waitErr, writeErr, closeErr, closeStdin(), recoveryErr); err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)

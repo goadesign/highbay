@@ -6260,6 +6260,34 @@ func EncodeGetWorkspaceResponse(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
+// DecodeGetWorkspaceRequest returns a decoder for requests sent to the highbay
+// get_workspace endpoint.
+func DecodeGetWorkspaceRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetWorkspacePayload, error) {
+	return func(r *http.Request) (*highbay.GetWorkspacePayload, error) {
+		var payload *highbay.GetWorkspacePayload
+		var (
+			baselineDetails *bool
+			err             error
+		)
+		{
+			baselineDetailsRaw := r.URL.Query().Get("baseline_details")
+			if baselineDetailsRaw != "" {
+				v, err2 := strconv.ParseBool(baselineDetailsRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("baseline_details", baselineDetailsRaw, "boolean"))
+				}
+				baselineDetails = &v
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetWorkspacePayload(baselineDetails)
+
+		return payload, nil
+	}
+}
+
 // EncodeGetWorkspaceError returns an encoder for errors returned by the
 // get_workspace highbay endpoint.
 func EncodeGetWorkspaceError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
@@ -19253,6 +19281,10 @@ func marshalHighbayBaselineCheckToBaselineCheckResponseBody(v *highbay.BaselineC
 		ModulePath: v.ModulePath,
 		State:      v.State,
 		Message:    v.Message,
+	}
+	if v.FailureReason != nil {
+		failureReason := string(*v.FailureReason)
+		res.FailureReason = &failureReason
 	}
 
 	return res

@@ -1401,7 +1401,7 @@ async function runDesignUpdateScenario(dt, input) {
     const reads = { started: 0, aborted: 0, release: gate.resolve };
     window.dependencyUpdateReads = reads;
     window.fetch = async (url, options) => {
-      if (url === "/workspace/overview") {
+      if (new URL(url, location.origin).pathname === "/workspace/overview") {
         reads.started++;
         await Promise.race([gate.promise, new Promise((_, reject) => {
           options.signal.addEventListener("abort", () => {
@@ -3851,7 +3851,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive.push(measured);
   }
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
-  await checkBaselineWithoutNamedTests(tab, input);
+  await checkBaselineEvidenceAvailability(tab, input);
   facts.adoption = {
     class_shown: !classShown.timed_out,
     service_selected: serviceSelected,
@@ -3867,16 +3867,22 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
-// Reopen checks that could not name an individual failed test. The owner can
-// distinguish a failed test command from setup and still reach the exact error.
-async function checkBaselineWithoutNamedTests(tab, input) {
+// Reopen checks with missing or partial evidence. The owner can read what
+// was saved and see whether a complete test verdict was recorded.
+async function checkBaselineEvidenceAvailability(tab, input) {
   const button = (label) => `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const paneButton = (label) => `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const visibleOutput = (text) => `Array.from(document.querySelectorAll('[data-baseline-output] pre:not([hidden])'))
+    .some(pre => pre.textContent.includes(${JSON.stringify(text)}))`;
   for (const test of [
     { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "setup", state: "setup_failed", next: "Retry tests", open: "View check details", detail: "Go toolchain unavailable." },
-    { mode: "damaged", state: "setup_failed", next: "Retry tests", open: "View check details", detail: "Go toolchain unavailable." },
+    { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "Go test ended before reporting a verdict.", detail: "starting failure" },
+    { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details", diagnostic: "Go toolchain unavailable." },
+    { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details", diagnostic: "Go toolchain unavailable." },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -3888,13 +3894,14 @@ async function checkBaselineWithoutNamedTests(tab, input) {
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The " + test.mode + " result did not show what to do next");
     }
-    const settled = (await readBrowserWorkspace(tab, input)).adoption.baseline;
-    if (settled.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.state);
+    const settled = (await readBrowserWorkspace(tab, input)).adoption;
+    if (settled.baseline.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.baseline.state);
     await reload(tab);
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
     }
-    if (await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(${JSON.stringify(test.detail)})`)) {
+    if (await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(
+      ${JSON.stringify(test.diagnostic ?? test.detail)})`)) {
       throw new Error("The " + test.mode + " verdict showed raw output on the main view");
     }
     await evaluate(tab, `(${button(test.open)}).click(), true`);
@@ -3906,11 +3913,39 @@ async function checkBaselineWithoutNamedTests(tab, input) {
       await captureBriefScreens(tab, input.capture_directory, "adoption-partial-result");
       await showBaselineLog(tab);
     }
-    if ((await until(tab, `Boolean(Array.from(document.querySelectorAll('[data-baseline-output] pre')).some(
-      pre => pre.textContent.includes(${JSON.stringify(test.detail)})))`)).timed_out) {
-      throw new Error("The original " + test.mode + " diagnostic could not be opened");
+    if (test.mode === "incomplete") {
+      const source = `document.querySelector('[data-baseline-output] button[aria-label="View source for TestOrdersBaseline/missing_order in example.com/orders/cmd/worker"]')`;
+      if (settled.next_action !== "run_baseline" || await evaluate(tab, `Boolean(${button("Have Highbay fix tests")})`) ||
+          (await until(tab, `Boolean(${source}) &&
+            document.querySelector('[data-baseline-output]')?.textContent.includes('The failed-test list is incomplete.')`)).timed_out) {
+        throw new Error("An incomplete check did not offer its recorded subtest without offering repair");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-result");
+      await evaluate(tab, `(${source}).click(), true`);
+      if ((await until(tab, `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent.includes('main_test.go')`)).timed_out) {
+        throw new Error("The source of the recorded subtest could not be opened");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-source");
+      const back = `document.querySelector('[data-baseline-output] button[aria-label="Back to check details"]')`;
+      await evaluate(tab, `(${back}).click(), true`);
+      if ((await until(tab, `document.activeElement === (${source})`)).timed_out) {
+        throw new Error("Returning from subtest source did not restore its opener");
+      }
     }
-    if (test.state === "setup_failed") {
+    if (test.diagnostic !== undefined) {
+      if (await evaluate(tab, visibleOutput(test.diagnostic))) {
+        throw new Error("The original diagnostic appeared before the owner opened it");
+      }
+      await evaluate(tab, `(${paneButton("Show original diagnostic")}).click(), true`);
+      if ((await until(tab, visibleOutput(test.diagnostic))).timed_out) {
+        throw new Error("The original " + test.mode + " diagnostic could not be opened");
+      }
+      await evaluate(tab, `(${paneButton("View saved log")}).click(), true`);
+    }
+    if (test.detail !== undefined && (await until(tab, visibleOutput(test.detail))).timed_out) {
+      throw new Error("The original " + test.mode + " output could not be opened");
+    }
+    if (test.mode === "setup" || test.mode === "damaged") {
       const readFailed = "document.querySelector('[data-baseline-output] [role=alert]') !== null";
       const noLog = "document.querySelector('[data-baseline-output]')?.textContent.includes('The saved check log is unavailable.')";
       if ((await until(tab, `(${readFailed}) || (${noLog})`)).timed_out ||

@@ -110,6 +110,7 @@ export interface AutoVerifyFailure {
 
 export interface BaselineCheck {
   commit: string;
+  failure_reason?: "time_limit" | "dependency_preparation" | "service_imports_unreadable";
   message?: string;
   module_path: string;
   op_id: string;
@@ -2291,7 +2292,9 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export type GetWorkspaceRequest = Record<string, never>;
+export interface GetWorkspaceRequest {
+  "baseline_details"?: boolean;
+}
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2746,8 +2749,13 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
-  return { path: "/workspace/overview", body: undefined };
+function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.baseline_details !== undefined) {
+    query.set("baseline_details", String(request.baseline_details));
+  }
+  const search = query.toString();
+  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -4195,6 +4203,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "commit": {
         "type": "string"
+      },
+      "failure_reason": {
+        "type": "string",
+        "enum": [
+          "time_limit",
+          "dependency_preparation",
+          "service_imports_unreadable"
+        ]
       },
       "message": {
         "type": "string"
