@@ -261,7 +261,7 @@ export function ChannelReplyDraft({ disabled, onCancel, ...parent }: ReplyMessag
 // ProjectChannelAudience names who can read text and files sent from the editors.
 export function ProjectChannelAudience({ id, notify }: { id: string; notify?: string }) {
   return <p id={id} className="channel-composer-audience">
-    {notify === undefined ? "" : `Notify ${notify}. `}Everyone in Project channel can read this.
+    {notify === undefined ? "" : `Notify ${notify}. `}Everyone in Project channel can read your message.
   </p>;
 }
 

@@ -7018,7 +7018,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.match(channelPopHtml, /role="combobox"[^>]*>[^]*?<span[^>]*>Notify automatically<\/span>/,
     "Quick Message keeps the channel draft's default notification choice");
-  assert.match(channelPopHtml, /Everyone in Project channel can read this\./,
+  assert.match(channelPopHtml, /Everyone in Project channel can read your message\./,
     "Quick Message names the shared audience before typing");
   assert.doesNotMatch(channelPopHtml, /data-role="guide"|quick-message-busy/,
     "the channel route does not show an individual recipient or that agent's availability");

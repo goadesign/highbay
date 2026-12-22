@@ -3450,7 +3450,7 @@ async function checkManagedLaunchRefusal(tab, input) {
     const descriptions = descriptionIDs.map(id => document.getElementById(id)?.textContent.trim());
     const shortcutHint = "Enter to send · Shift+Enter for a new line · Esc to close";
     return input?.placeholder === "Write a message" &&
-      descriptions.includes("Everyone in Project channel can read this.") &&
+      descriptions.includes("Everyone in Project channel can read your message.") &&
       descriptions.filter(text => text === shortcutHint).length === 1;
   })()`)) {
     throw new Error("Quick message did not describe the channel audience and keep all shortcuts in one editor hint");
