@@ -620,13 +620,16 @@ func (c *fakeChorus) interceptPosts(before func(context.Context, *genchorus.Post
 	c.beforePost = before
 }
 
-// bump changes the swarm's ETag. c.mu is held.
+// bump records a new snapshot of the fake's open channels. c.mu is held.
 func (c *fakeChorus) bump() {
 	current, err := strconv.Atoi(c.view.Etag)
 	if err != nil {
 		panic(fmt.Sprintf("fake Chorus ETag %q is not a number", c.view.Etag))
 	}
 	c.view.Etag = strconv.Itoa(current + 1)
+	for _, channel := range c.view.Channels {
+		channel.Lifecycle.SetOpen(&genchorus.OpenChannel{Revision: c.view.Etag})
+	}
 }
 
 // newFakeViewer returns a page end with room for frames in both directions.
