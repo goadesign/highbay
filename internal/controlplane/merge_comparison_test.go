@@ -3,6 +3,7 @@ package controlplane
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,15 +74,39 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	_, err = runGitRead(f.ctx, f.repo, "cat-file", "-t", comparison.tree)
 	require.Error(t, err, "the prepared object belongs exclusively to the private store")
 
-	productionBuildGit(t, f.repo, "config", "commit.gpgsign", "false")
-	landed, err := f.cp.MergeChange(f.ctx, &f.payload)
-	require.NoError(t, err)
-	assert.FileExists(t, filepath.Join(f.repo, "merge-hook-ran.txt"), "the real merge uses project hooks")
-	assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", landed.HeadCommit+"^{tree}"), comparison.tree)
 	assert.Equal(t, "docs/design/index.md", comparison.designPath)
-	previewPaths := productionBuildGit(t, comparison.repo, "diff-tree", "-r", "--name-only", base, comparison.tree)
-	assert.ElementsMatch(t, []string{"candidate.txt", "tests.txt", diagramLayoutPath, comparison.designPath},
-		strings.Split(previewPaths, "\n"))
+	first, more, err := comparison.page(f.ctx, 0, 2)
+	require.NoError(t, err)
+	require.Len(t, first, 2)
+	require.True(t, more)
+	last, more, err := comparison.page(f.ctx, len(first), 2)
+	require.NoError(t, err)
+	require.Len(t, last, 2)
+	assert.False(t, more)
+	assert.Equal(t, []mergeFileChange{
+		{path: "candidate.txt", status: 'A'},
+		{path: diagramLayoutPath, status: 'M'},
+		{path: comparison.designPath, status: 'M'},
+		{path: "tests.txt", status: 'A'},
+	}, slices.Concat(first, last))
+	previewText := make(map[string]string)
+	for _, file := range slices.Concat(first, last) {
+		detail, found, err := comparison.file(f.ctx, file.path)
+		require.NoError(t, err)
+		require.True(t, found)
+		text, ok := detail.after.Content.AsText()
+		require.True(t, ok)
+		previewText[file.path] = string(text)
+		if file.status == 'A' {
+			_, absent := detail.before.Content.AsAbsent()
+			assert.True(t, absent, file.path)
+		}
+		_, hasPatch := detail.patch.Content.AsPatch()
+		assert.True(t, hasPatch, file.path)
+	}
+	_, found, err := comparison.file(f.ctx, "owner.txt")
+	require.NoError(t, err)
+	assert.False(t, found, "an owner-supplied path cannot read an unchanged file")
 	doc := productionBuildGit(t, comparison.repo, "show", comparison.tree+":"+comparison.designPath)
 	assert.Contains(t, doc, "Keep this authored paragraph.")
 	assert.Contains(t, doc, "## Review and verification")
@@ -89,6 +114,18 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	layout := productionBuildGit(t, comparison.repo, "show", comparison.tree+":"+diagramLayoutPath)
 	assert.Contains(t, layout, `"landscape"`)
 	assert.Contains(t, layout, `"containers"`)
+
+	productionBuildGit(t, f.repo, "config", "commit.gpgsign", "false")
+	landed, err := f.cp.MergeChange(f.ctx, &f.payload)
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(f.repo, "merge-hook-ran.txt"), "the real merge uses project hooks")
+	assert.Equal(t, productionBuildGit(t, f.repo, "rev-parse", landed.HeadCommit+"^{tree}"), comparison.tree)
+
+	for path, preview := range previewText {
+		landedBytes, err := os.ReadFile(filepath.Join(f.repo, path))
+		require.NoError(t, err)
+		assert.Equal(t, string(landedBytes), preview, path)
+	}
 }
 
 // TestPrepareMergeComparisonRefusesInvalidResult proves a changed destination
@@ -112,6 +149,59 @@ func TestPrepareMergeComparisonRefusesInvalidResult(t *testing.T) {
 	productionBuildGit(t, f.repo, "commit", "-m", "Advance the destination")
 	_, err = prepareMergeComparison(f.ctx, f.repo, "", f.branch, base, t.TempDir(), evidence, nil)
 	requireMergeRefusal(t, err, "branch_changed", base)
+}
+
+// TestMergeComparisonFileDistinguishesNonTextChanges checks the exact paths,
+// including literal metacharacters, in two trees without projecting a checkout.
+func TestMergeComparisonFileDistinguishesNonTextChanges(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "written", "")
+	filename := "literal[1].txt"
+	f.write(t, filename, "A file with a literal name\n")
+	f.write(t, "removed.txt", "Gone after the merge\n")
+	productionBuildGit(t, f.repo, "add", "--", filename, "removed.txt")
+	productionBuildGit(t, f.repo, "commit", "-m", "Seed comparison files")
+	base := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+	require.NoError(t, os.Chmod(filepath.Join(f.repo, filename), 0o700))
+	require.NoError(t, os.Symlink("removed.txt", filepath.Join(f.repo, "reference")))
+	f.write(t, "binary.txt", "abc\x00def")
+	f.write(t, "large.txt", strings.Repeat("a", browserFileTextLimit+1))
+	productionBuildGit(t, f.repo, "rm", "--", "removed.txt")
+	productionBuildGit(t, f.repo, "add", "--", filename, "reference", "binary.txt", "large.txt")
+	productionBuildGit(t, f.repo, "commit", "-m", "Change file types and modes")
+	repo := t.TempDir()
+	require.NoError(t, initMergeObjectRepository(f.ctx, f.repo, repo))
+	comparison := mergeComparison{repo: repo, base: base, tree: productionBuildGit(t, f.repo, "rev-parse", "HEAD^{tree}")}
+	mode, found, err := comparison.file(f.ctx, filename)
+	require.NoError(t, err)
+	require.True(t, found)
+	_, metadataOnly := mode.patch.Content.AsMetadataOnly()
+	assert.True(t, metadataOnly)
+
+	removed, found, err := comparison.file(f.ctx, "removed.txt")
+	require.NoError(t, err)
+	require.True(t, found)
+	_, absent := removed.after.Content.AsAbsent()
+	assert.True(t, absent)
+
+	for _, file := range []struct {
+		name   string
+		reason genhighbay.FileTextOmission
+	}{
+		{name: "reference", reason: "non_regular"},
+		{name: "binary.txt", reason: "non_text"},
+		{name: "large.txt", reason: "too_large"},
+	} {
+		detail, found, err := comparison.file(f.ctx, file.name)
+		require.NoError(t, err)
+		require.True(t, found)
+		omission, ok := detail.after.Content.AsOmitted()
+		assert.True(t, ok, file.name)
+		assert.Equal(t, file.reason, omission, file.name)
+		patch, ok := detail.patch.Content.AsOmitted()
+		assert.True(t, ok, file.name)
+		assert.Equal(t, file.reason, patch, file.name)
+	}
 }
 
 // comparisonFixtureEvidence reads the actual saved run and revisions used by

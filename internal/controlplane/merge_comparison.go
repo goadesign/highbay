@@ -18,8 +18,13 @@ import (
 // against the reviewed branch tip. The caller owns the private scratch folder
 // that keeps the tree readable.
 type mergeComparison struct {
-	repo       string
-	tree       string
+	// repo holds the proposed tree and can read immutable project objects.
+	repo string
+	// base is the exact destination commit the proposed tree incorporates.
+	base string
+	// tree is the complete result Highbay expects the merge to write.
+	tree string
+	// designPath is the review document written into that tree, if any.
 	designPath string
 }
 
@@ -84,7 +89,7 @@ func compareMergedProject(
 	if err := checkMergeTip(ctx, repo, branch, baseCommit); err != nil {
 		return mergeComparison{}, err
 	}
-	return mergeComparison{repo: objectRepo, tree: tree, designPath: designPath}, nil
+	return mergeComparison{repo: objectRepo, base: baseCommit, tree: tree, designPath: designPath}, nil
 }
 
 // initMergeObjectRepository keeps preview-only Git objects outside the project.
