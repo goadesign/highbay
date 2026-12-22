@@ -61,7 +61,6 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setFailure(undefined);
     setBusy(true);
     return controller.signal;
   }, []);
@@ -82,8 +81,12 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     }, signal);
     if (signal.aborted) return;
     setBusy(false);
-    if (outcome.ok) setFile(outcome.result);
-    else setFailure(outcome);
+    if (outcome.ok) {
+      setFailure(undefined);
+      setFile(outcome.result);
+    } else {
+      setFailure(outcome);
+    }
   }, [beginRead, request, review.target_id, review.review_id]);
 
   const loadPage = useCallback(async (searchText: string, cursor?: string, lastCheckPath?: string) => {
@@ -101,6 +104,7 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       setFailure(outcome);
       return;
     }
+    setFailure(undefined);
     setPage((previous) => cursor === undefined || previous === undefined ? outcome.result : {
       ...outcome.result, files: [...previous.files, ...outcome.result.files],
     });
@@ -139,15 +143,18 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     if (busy || !focusAfterRetry.current) return;
     focusAfterRetry.current = false;
     if (document.activeElement === document.body) (retry.current ?? searchInput.current)?.focus({ preventScroll: true });
-  }, [busy]);
+  }, [busy, canRetry]);
 
   function backToFiles(reopen: boolean) {
+    setSelection(undefined);
+    setFile(undefined);
+    if (reopen) {
+      void loadPage(query);
+      return;
+    }
     requestRef.current?.abort();
     setBusy(false);
     setFailure(undefined);
-    setSelection(undefined);
-    setFile(undefined);
-    if (reopen) void loadPage(query);
   }
 
   return (
@@ -201,9 +208,10 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
         </section>
       )}
       {busy ? <p role="status">{selection === undefined ? "Reading current files…" : "Reading this file…"}</p> : null}
-      {failure === undefined ? null : <p role="status">{failure.message}</p>}
+      {failure === undefined || busy ? null : <p role="status">{failure.message}</p>}
       {canRetry ? (
-        <Button ref={retry} variant="secondary" onClick={(event) => {
+        <Button ref={retry} variant="secondary" aria-disabled={busy || undefined} onClick={(event) => {
+          if (busy) return;
           focusAfterRetry.current = document.activeElement === event.currentTarget;
           backToFiles(true);
         }}>{copyMissing ? "Check files again" : "Reopen current list"}</Button>

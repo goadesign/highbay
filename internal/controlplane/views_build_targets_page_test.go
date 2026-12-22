@@ -151,6 +151,23 @@ expect(page.text(".dp").includes("Restore it before checking again.") &&
   page.$('.dp input[aria-label="Search current files"]')?.closest("[hidden]") &&
   page.$('.dp-head button[aria-label="Back to Build"]'),
   "the missing folder left stale controls visible or no way back to Build");
+const filesRoute = "/build/target/" + input.target + "/working-copy-reviews/" + input.review + "/files";
+const readsBeforeRetry = page.sent("GET", filesRoute).length;
+const heldRetry = {key: "GET " + filesRoute};
+await control(origin, "answer-later", heldRetry);
+retry.focus();
+retry.click();
+await control(origin, "wait-held", heldRetry);
+await until(() => findFileAction("Check files again") === retry &&
+  retry.getAttribute("aria-disabled") === "true" && page.$(":focus") === retry,
+  "retry did not keep its button and focus while the read was pending");
+await control(origin, "release", heldRetry);
+await until(() => page.sent("GET", filesRoute).length === readsBeforeRetry + 1 &&
+  page.sent("GET", filesRoute).at(-1)?.status === 404 &&
+  retry.getAttribute("aria-disabled") === null && page.text(".dp").includes("Restore it before checking again."),
+  "retry did not reread the missing folder status");
+expect(findFileAction("Check files again") === retry && page.$(":focus") === retry,
+  "retry replaced the focused button while the copy was still missing");
 await control(origin, "act", {key: "restore-working-copy"});
 retry.focus();
 retry.click();
