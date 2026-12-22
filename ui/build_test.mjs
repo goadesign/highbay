@@ -5444,7 +5444,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
 
   failureCapture = "partial";
   const priorLogReads = logReads;
-  const details = { title: "Check timed out", summary: "Highbay stopped the check at its time limit." };
+  const details = { title: "Check timed out", summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." } };
   controller.openBaselineOutput(oldCheck, details.title, opener, details);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(controller.state.evidence.output.details, details);
@@ -7059,11 +7059,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     title: "Check timed out", opID: "op-timeout", loading: false,
     pages: [{ text: "saved test progress", lines: 1 }], capturedBytes: 19, droppedBytes: 0, error: null,
     details: {
-      summary: "Highbay stopped the check at its time limit.",
+      summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." },
       diagnostic: "legacy diagnostic: read_check_output(op_id: ...)",
     },
     failures: {
-      page: { capture: "partial", failures: [
+      page: { capture: "partial", log_status: "available", failures: [
         { package: "example.com/shop", test: "TestShop/currency", output_cursor: "test-cursor" },
         { package: "example.com/shop", test: "TestShop/tax" },
       ] },

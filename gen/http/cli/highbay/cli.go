@@ -260,9 +260,10 @@ func ParseEndpoint(
 		highbayRerunBaselineCheckFlags    = flag.NewFlagSet("rerun-baseline-check", flag.ExitOnError)
 		highbayRerunBaselineCheckBodyFlag = new(cliStringFlag)
 
-		highbayGetBaselineTestFailuresFlags      = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
-		highbayGetBaselineTestFailuresOpIDFlag   = new(cliStringFlag)
-		highbayGetBaselineTestFailuresCursorFlag = new(cliStringFlag)
+		highbayGetBaselineTestFailuresFlags          = flag.NewFlagSet("get-baseline-test-failures", flag.ExitOnError)
+		highbayGetBaselineTestFailuresOpIDFlag       = new(cliStringFlag)
+		highbayGetBaselineTestFailuresCursorFlag     = new(cliStringFlag)
+		highbayGetBaselineTestFailuresLogDetailsFlag = new(cliStringFlag)
 
 		highbayGetBaselineTestSourceFlags       = flag.NewFlagSet("get-baseline-test-source", flag.ExitOnError)
 		highbayGetBaselineTestSourceOpIDFlag    = new(cliStringFlag)
@@ -606,6 +607,7 @@ func ParseEndpoint(
 	highbayRerunBaselineCheckFlags.Var(highbayRerunBaselineCheckBodyFlag, "body", "")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresOpIDFlag, "op-id", "Operation ID from the selected baseline.")
 	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresCursorFlag, "cursor", "")
+	highbayGetBaselineTestFailuresFlags.Var(highbayGetBaselineTestFailuresLogDetailsFlag, "log-details", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceOpIDFlag, "op-id", "Operation ID from the selected starting check.")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourcePackageFlag, "package", "")
 	highbayGetBaselineTestSourceFlags.Var(highbayGetBaselineTestSourceTestFlag, "test", "")
@@ -1547,7 +1549,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBodyFlag.value)
 			case "get-baseline-test-failures":
 				endpoint = c.GetBaselineTestFailures()
-				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value)
+				data, err = highbayc.BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpIDFlag.value, highbayGetBaselineTestFailuresCursorFlag.value, highbayGetBaselineTestFailuresLogDetailsFlag.value)
 			case "get-baseline-test-source":
 				endpoint = c.GetBaselineTestSource()
 				data, err = highbayc.BuildGetBaselineTestSourcePayload(highbayGetBaselineTestSourceOpIDFlag.value, highbayGetBaselineTestSourcePackageFlag.value, highbayGetBaselineTestSourceTestFlag.value)
@@ -3086,6 +3088,7 @@ func highbayGetBaselineTestFailuresUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-baseline-test-failures", os.Args[0])
 	fmt.Fprint(os.Stderr, " -op-id STRING")
 	fmt.Fprint(os.Stderr, " -cursor STRING")
+	fmt.Fprint(os.Stderr, " -log-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3095,10 +3098,11 @@ func highbayGetBaselineTestFailuresUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -op-id STRING: Operation ID from the selected baseline.`)
 	fmt.Fprintln(os.Stderr, `    -cursor STRING: `)
+	fmt.Fprintln(os.Stderr, `    -log-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-baseline-test-failures --op-id \"aaf633643b0a0568dcd9c2d4a007446d\" --cursor \"zjt\" --log-details true")
 }
 
 func highbayGetBaselineTestSourceUsage() {

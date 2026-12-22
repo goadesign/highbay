@@ -93,7 +93,7 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+	adoption, err := c.readWorkspaceAdoption(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	var adoption *genhighbay.WorkspaceAdoption
 	if principal.Kind == CallerGuide && principal.ID == c.team.Owner {
 		var err error
-		adoption, err = c.readWorkspaceAdoption(ctx)
+		adoption, err = c.readWorkspaceAdoption(ctx, false)
 		if err != nil {
 			return nil, err
 		}
@@ -419,7 +419,7 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
 		return c.deliverMigratedFeature(ctx, brief, true)
 	}
-	adoption, err := c.readWorkspaceAdoption(ctx)
+	adoption, err := c.readWorkspaceAdoption(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -473,7 +473,7 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
 		}
 		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
-			adoption, err = c.readWorkspaceAdoption(ctx)
+			adoption, err = c.readWorkspaceAdoption(ctx, false)
 		}
 		if err == nil {
 			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, migration)

@@ -32,6 +32,15 @@ const browserCheckOutputBytes = 1 << 20
 // read. MCP calls use the smaller model-facing budget even for that owner.
 type browserCheckOutputKey struct{}
 
+// savedCheckOutput holds the opened original output and any appended import
+// report. logEnd counts the original bytes before appending the report.
+type savedCheckOutput struct {
+	meta   outputMeta
+	logEnd int64
+	log    *os.File
+	report *os.File
+}
+
 // opIDPattern is the shape of an operation ID: 32 lowercase hex digits.
 var opIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
@@ -83,54 +92,31 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	if !opIDPattern.MatchString(opID) || c.checkWorkDir == "" {
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q", opID))
 	}
-	dir := filepath.Join(c.checkWorkDir, opID)
-	raw, err := os.ReadFile(filepath.Join(dir, outputMetaFile))
-	if errors.Is(err, os.ErrNotExist) {
+	files, err := openSavedCheckOutput(filepath.Join(c.checkWorkDir, opID))
+	if err != nil {
+		return nil, err
+	}
+	if files == nil {
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q; it may still be running or was removed", opID))
 	}
-	if err != nil {
-		return nil, err
-	}
-	meta, err := decodeOutputMeta(raw)
-	if err != nil {
-		return nil, fmt.Errorf("decode the output accounting of op_id %q: %w", opID, err)
-	}
-	// An upgraded check has a report after its original last byte. Old
-	// cursors retain their offsets even when the old log reached its cap.
-	logEnd := meta.Captured
-	report, err := os.OpenFile(filepath.Join(dir, importReportFile), os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	if err == nil {
-		defer report.Close()
-		info, err := report.Stat()
-		if err != nil {
-			return nil, err
-		}
-		if !info.Mode().IsRegular() || info.Size() > maxCheckLogBytes {
-			return nil, errors.New("invalid service import report")
-		}
-		meta.Captured += info.Size()
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
+	defer files.close()
+	meta := files.meta
 	if offset > meta.Captured {
 		return nil, genhighbay.MakeUnprocessable(errors.New("cursor is past the end of the output"))
 	}
-	f, err := os.Open(filepath.Join(dir, outputFile))
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
 	pageBytes := maxCheckMessageBytes
 	if browser, _ := ctx.Value(browserCheckOutputKey{}).(bool); browser {
 		pageBytes = browserCheckOutputBytes
 	}
 	buf := make([]byte, min(int64(pageBytes), meta.Captured-offset))
-	logBytes := min(int64(len(buf)), max(0, logEnd-offset))
-	if n, err := f.ReadAt(buf[:logBytes], offset); int64(n) < logBytes {
-		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", opID, offset+logBytes, err)
+	logBytes := min(int64(len(buf)), max(0, files.logEnd-offset))
+	if logBytes > 0 {
+		if n, err := files.log.ReadAt(buf[:logBytes], offset); int64(n) < logBytes {
+			return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", opID, offset+logBytes, err)
+		}
 	}
 	if int64(len(buf)) > logBytes {
-		if _, err := report.ReadAt(buf[logBytes:], max(0, offset-logEnd)); err != nil {
+		if _, err := files.report.ReadAt(buf[logBytes:], max(0, offset-files.logEnd)); err != nil {
 			return nil, fmt.Errorf("read service import report of op_id %q: %w", opID, err)
 		}
 	}
@@ -141,6 +127,73 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 		page.NextCursor = &cursor
 	}
 	return page, nil
+}
+
+// openSavedCheckOutput inspects the original accounting and opens the files
+// a log read would use, without reading their contents. Missing accounting
+// means no log was saved. Damaged accounting or files return an error.
+func openSavedCheckOutput(dir string) (_ *savedCheckOutput, retErr error) {
+	raw, found, err := readNoFollow(dir, outputMetaFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, nil
+	}
+	opID := filepath.Base(dir)
+	meta, err := decodeOutputMeta(raw)
+	if err != nil {
+		return nil, fmt.Errorf("decode the output accounting of op_id %q: %w", opID, err)
+	}
+	files := &savedCheckOutput{meta: meta, logEnd: meta.Captured}
+	defer func() {
+		if retErr != nil {
+			files.close()
+		}
+	}()
+	files.log, err = os.OpenFile(filepath.Join(dir, outputFile), os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := files.log.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("the output of op_id %q is not a regular file", opID)
+	}
+	if info.Size() < files.logEnd {
+		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed", opID, files.logEnd)
+	}
+	// An upgraded check has a report after its original last byte. Old
+	// cursors retain their offsets even when the old log reached its cap.
+	files.report, err = os.OpenFile(filepath.Join(dir, importReportFile), os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err == nil {
+		info, err := files.report.Stat()
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() || info.Size() > maxCheckLogBytes {
+			return nil, errors.New("invalid service import report")
+		}
+		files.meta.Captured += info.Size()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return files, nil
+}
+
+// close releases the original log and optional report held for this read.
+func (files *savedCheckOutput) close() {
+	if files.log != nil {
+		files.log.Close()
+	}
+	if files.report != nil {
+		files.report.Close()
+	}
 }
 
 // browserCheckOutput marks only the direct HTTP owner's call before the

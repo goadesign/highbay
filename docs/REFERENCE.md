@@ -1554,6 +1554,9 @@ summaries. Discover and the repair worker both read it with `read_check_output`.
 `capture` reports whether the named evidence is complete, partial, or
 unavailable. A package may fail to build without any named test failures.
 An older check can still have readable output even when it saved no names.
+Pass `log_details=true` to receive `log_status` (`available`, `absent`, or
+`unreadable`). Highbay checks the saved files without reading the log text.
+The named failures and their source remain available if the log is unreadable.
 Use its original check ID to read the whole available log. Reading the
 evidence never starts another check. An unknown check returns `not_found`,
 a caller outside the project owner session gets `forbidden`, and an invalid
@@ -5555,9 +5558,10 @@ in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
 list reported tests by package. A test opens the log at its saved position.
 **Full check log** reads all retained output via [`read_check_output`](#read_check_output).
 When a completed failure has no named tests, the log opens directly.
-For an incomplete baseline, **View check details** shows its cause when known
-and the failures Go reported before the check ended. Use **View saved log**
-to read all retained output. This partial evidence leaves the check incomplete,
+For an incomplete baseline, Work shows a known cause or the first line of the
+diagnostic. **View check details** shows the failures Go reported before the
+check ended and can open the original diagnostic. **View saved log** appears
+when Highbay has readable output. This partial evidence leaves the check incomplete,
 so retry the check for a verdict before starting a repair or using that baseline
 for new work.
 **View source** uses

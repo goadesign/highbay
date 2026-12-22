@@ -4095,11 +4095,11 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
-      diagnostic: "Go test ended before reporting a verdict.", detail: "starting failure" },
+      diagnostic: "Go test ended before reporting a verdict.", log: "available", detail: "starting failure" },
     { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details",
-      diagnostic: "Install a Go toolchain and try again." },
+      diagnostic: "Go toolchain unavailable.", remainder: "Install a Go toolchain and try again.", log: "absent" },
     { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details",
-      diagnostic: "The preparation command stopped.", remainder: "End of the original diagnostic." },
+      diagnostic: "The preparation command stopped.", remainder: "End of the original diagnostic.", log: "unreadable" },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -4117,9 +4117,12 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
     }
-    if (test.diagnostic !== undefined && !await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(
-      ${JSON.stringify(test.diagnostic)})`)) {
-      throw new Error("The " + test.mode + " result hid its reason on the main view");
+    if (test.diagnostic !== undefined) {
+      const ready = "document.querySelector('.adoption-baseline')";
+      if (!await evaluate(tab, `(${ready})?.querySelector('.check-diagnostic-excerpt')?.textContent === ${JSON.stringify(test.diagnostic)} &&
+        !(${ready})?.textContent.includes(${JSON.stringify(test.remainder ?? "read_check_output")})`)) {
+        throw new Error("The " + test.mode + " result did not show just the first diagnostic line on Work");
+      }
     }
     await evaluate(tab, `(${button(test.open)}).click(), true`);
     if (test.mode === "partial") {
@@ -4150,13 +4153,20 @@ async function checkBaselineEvidenceAvailability(tab, input) {
       }
     }
     if (test.diagnostic !== undefined) {
-      const summary = "document.querySelector('.check-output-diagnostic p')?.textContent";
-      if ((await until(tab, `(${summary})?.includes(${JSON.stringify(test.diagnostic)})`)).timed_out) {
+      const summary = "document.querySelector('.check-output-diagnostic .check-diagnostic-excerpt')?.textContent";
+      if ((await until(tab, `(${summary}) === ${JSON.stringify(test.diagnostic)}`)).timed_out) {
         throw new Error("The " + test.mode + " details hid the recovery information");
       }
       if (await evaluate(tab, `document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes(
           'A list of failed tests is unavailable.')`)) {
         throw new Error("The " + test.mode + " details showed an unavailable failed-test list");
+      }
+      const stillLoading = "document.querySelector('[data-baseline-output] .baseline-test-failures [role=status]') !== null";
+      const viewLog = paneButton("View saved log");
+      const logFailed = "document.querySelector('.check-output-diagnostic [role=alert]')?.textContent.includes('couldn’t read the saved check log')";
+      if ((await until(tab, `!(${stillLoading}) && Boolean(${viewLog}) === ${test.log === "available"} &&
+        Boolean(${logFailed}) === ${test.log === "unreadable"}`)).timed_out) {
+        throw new Error("The " + test.mode + " details showed the wrong saved log action");
       }
       await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-details");
       if (test.remainder !== undefined) {
@@ -4169,18 +4179,10 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         }
         await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-diagnostic");
       }
-      await evaluate(tab, `(${paneButton("View saved log")}).click(), true`);
+      if (test.log === "available") await evaluate(tab, `(${viewLog}).click(), true`);
     }
     if (test.detail !== undefined && (await until(tab, visibleOutput(test.detail))).timed_out) {
       throw new Error("The original " + test.mode + " output could not be opened");
-    }
-    if (test.mode === "setup" || test.mode === "damaged") {
-      const readFailed = "document.querySelector('[data-baseline-output] [role=alert]') !== null";
-      const noLog = "document.querySelector('[data-baseline-output]')?.textContent.includes('The saved check log is unavailable.')";
-      if ((await until(tab, `(${readFailed}) || (${noLog})`)).timed_out ||
-          !await evaluate(tab, test.mode === "setup" ? `(${noLog}) && !(${readFailed})` : `(${readFailed}) && !(${noLog})`)) {
-        throw new Error("Setup details did not distinguish an absent log from a read error: " + test.mode);
-      }
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-output");
     await setViewport(tab, 1440, 900);

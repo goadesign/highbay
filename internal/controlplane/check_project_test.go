@@ -881,7 +881,7 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 		msg := op.message(nil, true)
 		assert.LessOrEqual(t, len(msg), maxCheckMessageBytes)
 		assert.True(t, strings.HasPrefix(msg, "tested 3000 module(s): services/module-0000"))
-		assert.Contains(t, msg, "(truncated)")
+		assert.Contains(t, msg, "read_check_output(op_id) has the full list")
 		assert.Contains(t, msg, skippedTestModuleNote)
 		assert.True(t, strings.HasSuffix(msg, ". All passed."))
 	})
@@ -915,7 +915,7 @@ func TestResultMessagesAreBoundedAsAWhole(t *testing.T) {
 		msg := op.updateMessage(written, notes, " The files were written, but finishing the operation failed: boom.", nil, "")
 		assert.LessOrEqual(t, len(msg), maxCheckMessageBytes)
 		assert.True(t, strings.HasPrefix(msg, "Wrote 2 file(s): go.mod, go.sum."))
-		assert.Contains(t, msg, "(truncated)")
+		assert.Contains(t, msg, "read_check_output(op_id) has the full list")
 		assert.True(t, strings.HasSuffix(msg, "finishing the operation failed: boom."))
 	})
 }

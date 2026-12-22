@@ -12023,7 +12023,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .check-output-diagnostic > p {
     margin: 0;
-    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .check-diagnostic-excerpt {
+    font: 400 12.5px/1.5 var(--mono);
     overflow-wrap: anywhere;
   }
   .check-output-pagination {
@@ -102271,7 +102274,7 @@ return { path: "/workspace/adoption/baseline/rerun", body: JSON.stringify(reques
 }
 function encodeGetBaselineTestFailures(request) {
 let query = new URLSearchParams();
-request.cursor !== void 0 && query.set("cursor", String(request.cursor));
+request.cursor !== void 0 && query.set("cursor", String(request.cursor)), request.log_details !== void 0 && query.set("log_details", String(request.log_details));
 let search = query.toString();
 return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -103535,6 +103538,14 @@ type: "array",
 items: {
 $ref: "#/$defs/BaselineTestFailure"
 }
+},
+log_status: {
+type: "string",
+enum: [
+"available",
+"absent",
+"unreadable"
+]
 },
 next_cursor: {
 type: "string"
@@ -118881,11 +118892,11 @@ let diagnostic = baseline.message;
 if (baseline.state === "interrupted")
 return baseline.failure_reason === "time_limit" ? {
 title: "Check timed out",
-summary: "The check reached its time limit before the tests reported a verdict.",
+summary: { kind: "guidance", text: "The check reached its time limit before the tests reported a verdict." },
 diagnostic
 } : {
 title: "Check interrupted",
-summary: "The check stopped before it could report a result.",
+summary: { kind: "guidance", text: "The check stopped before it could report a result." },
 diagnostic
 };
 if (baseline.state === "setup_failed")
@@ -118893,28 +118904,28 @@ switch (baseline.failure_reason) {
 case "dependency_preparation":
 return {
 title: "Couldn\u2019t prepare dependencies",
-summary: "Check that Go can download this commit\u2019s dependencies, then retry the check.",
+summary: { kind: "guidance", text: "Check that Go can download this commit\u2019s dependencies, then retry the check." },
 diagnostic
 };
 case "service_imports_unreadable":
 return {
 title: "Couldn\u2019t check service imports",
-summary: "The tests passed. Fix the file named in the original diagnostic, then commit your fix.",
+summary: { kind: "guidance", text: "The tests passed. Fix the file named in the original diagnostic, then commit your fix." },
 diagnostic
 };
 default: {
 let excerpt = diagnosticExcerpt(diagnostic ?? "");
 return {
 title: "Check couldn\u2019t finish",
-summary: excerpt || "Retry the check to look for a result.",
+summary: excerpt === "" ? { kind: "guidance", text: "Run the check again." } : { kind: "diagnostic", text: excerpt },
 diagnostic: excerpt === diagnostic?.trim() ? void 0 : diagnostic
 };
 }
 }
 }
 function diagnosticExcerpt(message) {
-let text = message.trim(), lines = text.split("\n", 3), excerpt = Array.from(lines.slice(0, 2).join("\n")).slice(0, 240).join("").trimEnd();
-return excerpt === text ? excerpt : "".concat(excerpt, "\u2026");
+let text = message.trim(), newline = text.indexOf("\n"), line = (newline < 0 ? text : text.slice(0, newline)).trimEnd(), excerpt = Array.from(line).slice(0, 240).join("").trimEnd();
+return excerpt === line ? excerpt : "".concat(excerpt, "\u2026");
 }
 function findingBadge(severity) {
 switch (severity) {
@@ -118957,7 +118968,7 @@ return {
 badgeVariant: "warning",
 badgeLabel: recovery.title,
 heading: "Baseline tests",
-detail: recovery.summary,
+detail: recovery.summary.text,
 stale: !1
 };
 switch (baseline.state) {
@@ -119583,7 +119594,11 @@ let output2 = shownOutput(), failures = output2?.failures;
 if (!host.canAct() || output2 === void 0 || failures === void 0 || failures.loading) return;
 let { opID } = output2, cursor = failures.page?.next_cursor;
 failures.loading = !0, failures.error = null, host.render();
-let result = await host.request("get_baseline_test_failures", cursor === void 0 ? { op_id: opID } : { op_id: opID, cursor });
+let result = await host.request("get_baseline_test_failures", {
+op_id: opID,
+cursor,
+log_details: output2.details === void 0 ? void 0 : !0
+});
 shownOutput()?.failures === failures && (failures.loading = !1, result.ok ? failures.page = {
 ...result.result,
 failures: [...failures.page?.failures ?? [], ...result.result.failures]
@@ -121226,7 +121241,7 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = checkDetails !== void 0 && !summary?.stale, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, checkDetails = baselineRecovery(baseline), incompleteCheck = checkDetails !== void 0 && !summary?.stale, diagnosticExcerpt2 = incompleteCheck && checkDetails.summary.kind === "diagnostic" ? checkDetails.summary.text : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, incompleteCheck ? void 0 : "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : incompleteCheck ? "Retry check" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 Button,
 {
 variant: primaryBaselineAction ? "primary" : "secondary",
@@ -121337,7 +121352,10 @@ summary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div"
 ] }),
 baselineDetail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: [
 failedCheck && requestSaved ? "Your request is saved. " : null,
-baselineDetail
+diagnosticExcerpt2 === void 0 ? baselineDetail : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { className: "check-diagnostic-excerpt", children: diagnosticExcerpt2 }),
+canRunBaseline && continuesRequest !== void 0 ? " ".concat(continuesRequest) : null
+] })
 ] })
 ] }),
 baselineError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { className: "workspace-error", role: "alert", children: baselineError }),
@@ -121676,7 +121694,7 @@ onReturnToResults,
 onViewSource,
 onReturnToOutput
 }) {
-let [expanded, setExpanded] = (0, import_react34.useState)(!1), [returned, setReturned] = (0, import_react34.useState)(), [diagnosticOpen, setDiagnosticOpen] = (0, import_react34.useState)(!1), diagnosticID = (0, import_react34.useId)(), log = (0, import_react34.useRef)(null), body = (0, import_react34.useRef)(null), back = (0, import_react34.useRef)(null), listPosition = (0, import_react34.useRef)(null), sourcePosition = (0, import_react34.useRef)(null), fullLogOpener = (0, import_react34.useRef)(null), pendingFocus = (0, import_react34.useRef)(null), showingSource = output2.source !== void 0, selection = output2.selection, index2 = output2.failures, hasList = index2 !== void 0 && (index2.page === null || index2.page.failures.length > 0 || index2.error !== null), details = output2.details, showingDetails = details !== void 0 && selection === void 0 && !showingSource, showingLog = !hasList && details === void 0 || selection !== void 0, selectedTest = selection?.kind === "test" ? selection : void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
+let [expanded, setExpanded] = (0, import_react34.useState)(!1), [returned, setReturned] = (0, import_react34.useState)(), [diagnosticOpen, setDiagnosticOpen] = (0, import_react34.useState)(!1), diagnosticID = (0, import_react34.useId)(), log = (0, import_react34.useRef)(null), body = (0, import_react34.useRef)(null), back = (0, import_react34.useRef)(null), listPosition = (0, import_react34.useRef)(null), sourcePosition = (0, import_react34.useRef)(null), fullLogOpener = (0, import_react34.useRef)(null), pendingFocus = (0, import_react34.useRef)(null), showingSource = output2.source !== void 0, selection = output2.selection, index2 = output2.failures, hasList = index2 !== void 0 && (index2.page === null || index2.page.failures.length > 0 || index2.error !== null), details = output2.details, logStatus = index2?.page?.log_status, canOpenSavedLog = index2 === void 0 || logStatus === "available", showingDetails = details !== void 0 && selection === void 0 && !showingSource, showingLog = !hasList && details === void 0 || selection !== void 0, selectedTest = selection?.kind === "test" ? selection : void 0, checkedCommit = baselineEvidence === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
 baselineEvidence.earlier ? "Earlier check \xB7 commit" : "Checked commit",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { title: baselineEvidence.commit, children: shortCommit(baselineEvidence.commit) })
@@ -121752,12 +121770,12 @@ output2.source !== void 0 && onViewSource(output2.source);
 }
 ),
 showingDetails ? /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "check-output-diagnostic", children: [
-/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { children: details.summary }),
-/* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "adoption-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "secondary", disabled, onClick: (event) => {
+/* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { children: details.summary.kind === "diagnostic" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { className: "check-diagnostic-excerpt", children: details.summary.text }) : details.summary.text }),
+!canOpenSavedLog && !details.diagnostic ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("div", { className: "adoption-actions", children: [
+canOpenSavedLog ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "secondary", disabled, onClick: (event) => {
 let position = evidencePosition(event.currentTarget);
 openFullLog() && (listPosition.current = position);
-}, children: "View saved log" }),
+}, children: "View saved log" }) : null,
 details.diagnostic ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 LinkButton,
 {
@@ -121769,6 +121787,7 @@ children: diagnosticOpen ? "Hide original diagnostic" : "Show original diagnosti
 }
 ) : null
 ] }),
+logStatus === "unreadable" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { role: "alert", children: "Highbay couldn\u2019t read the saved check log." }) : null,
 details.diagnostic ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("pre", { id: diagnosticID, className: "adoption-output-pre", tabIndex: 0, hidden: !diagnosticOpen, children: diagnosticOpen ? details.diagnostic : null }) : null
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
@@ -123830,7 +123849,7 @@ outputTitle,
 disabled,
 onOpenOutput
 }) {
-let summary = repairCheckSummary(check2, kind, commit), canViewOutput = check2.state !== "running" && check2.op_id !== "", details = kind !== "shared" && (check2.state === "setup_failed" || check2.state === "interrupted") ? { title: summary.badgeLabel, summary: summary.detail, diagnostic: check2.message } : void 0;
+let summary = repairCheckSummary(check2, kind, commit), canViewOutput = check2.state !== "running" && check2.op_id !== "", details = kind !== "shared" && (check2.state === "setup_failed" || check2.state === "interrupted") ? { title: summary.badgeLabel, summary: { kind: "guidance", text: summary.detail }, diagnostic: check2.message } : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "repair-check", "data-kind": kind, "data-state": check2.state, children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsxs)("div", { className: "repair-check-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime65.jsx)("h3", { children: heading }),

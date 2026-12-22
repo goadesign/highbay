@@ -56,19 +56,40 @@ func (c *ControlPlane) GetBaselineTestFailures(
 		OpID: p.OpID, Commit: baseline.Commit, Capture: "unavailable",
 		Failures: []*genhighbay.BaselineTestFailure{},
 	}
+	logDetails := p.LogDetails != nil && *p.LogDetails
+	if logDetails {
+		page.LogStatus = new("absent")
+	}
 	if !opIDPattern.MatchString(p.OpID) || c.checkWorkDir == "" {
 		return &page, nil
 	}
 	dir := filepath.Join(c.checkWorkDir, p.OpID)
 	record, err := readBaselineTestFailures(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		if p.Cursor != nil {
-			return nil, genhighbay.MakeUnprocessable(errors.New("the baseline's failure evidence is no longer available"))
-		}
-		return &page, nil
-	}
-	if err != nil {
+	noFailures := errors.Is(err, os.ErrNotExist)
+	if err != nil && !noFailures {
 		return nil, err
+	}
+	if noFailures && p.Cursor != nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the baseline's failure evidence is no longer available"))
+	}
+	var logEnd int64
+	if logDetails || !noFailures {
+		files, err := openSavedCheckOutput(dir)
+		if files != nil {
+			defer files.close()
+			logEnd = files.logEnd
+		}
+		if logDetails {
+			switch {
+			case err != nil:
+				page.LogStatus = new("unreadable")
+			case files != nil && (files.meta.Captured > 0 || files.meta.Dropped > 0):
+				page.LogStatus = new("available")
+			}
+		}
+	}
+	if noFailures {
+		return &page, nil
 	}
 	if offset > int64(len(record.Failures)) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("cursor is past the end of the baseline's failure list"))
@@ -78,10 +99,6 @@ func (c *ControlPlane) GetBaselineTestFailures(
 		page.Capture = "complete"
 	}
 	end := min(int(offset)+baselineTestFailurePageSize, len(record.Failures))
-	logEnd, err := retainedBaselineLogEnd(dir)
-	if err != nil {
-		return nil, err
-	}
 	for _, failure := range record.Failures[offset:end] {
 		row := &genhighbay.BaselineTestFailure{Package: failure.Package, Test: failure.Test}
 		if failure.Offset != nil && *failure.Offset >= 0 && *failure.Offset < logEnd {
@@ -166,31 +183,4 @@ func readBaselineTestFailures(dir string) (baselineTestFailures, error) {
 		return baselineTestFailures{}, fmt.Errorf("decode baseline test evidence: %w", err)
 	}
 	return record, nil
-}
-
-// retainedBaselineLogEnd excludes any report appended by read_check_output.
-// Missing or shortened output cannot supply a link even if names survived.
-func retainedBaselineLogEnd(dir string) (int64, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, outputMetaFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	meta, err := decodeOutputMeta(raw)
-	if err != nil {
-		return 0, err
-	}
-	info, err := os.Stat(filepath.Join(dir, outputFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	if !info.Mode().IsRegular() || info.Size() < meta.Captured {
-		return 0, nil
-	}
-	return meta.Captured, nil
 }

@@ -266,9 +266,11 @@ func (c *ControlPlane) requirePendingAdoption() error {
 	return nil
 }
 
-// readWorkspaceAdoption returns the first-use view. A completed starter or
-// a saved evaluated design means this is ordinary project work.
-func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.WorkspaceAdoption, error) {
+// readWorkspaceAdoption returns first-use readiness. Only a workspace read
+// that requests baseline details receives the newer failure reason field.
+func (c *ControlPlane) readWorkspaceAdoption(
+	ctx context.Context, baselineDetails bool,
+) (*genhighbay.WorkspaceAdoption, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
@@ -291,7 +293,17 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 	if err != nil {
 		return nil, err
 	}
-	return c.adoptionForDesign(insp, target, saved, active), nil
+	state := c.adoptionForDesign(insp, target, saved, active)
+	if !baselineDetails {
+		// These records belong to this read. Earlier closed response shapes
+		// omit the reason without changing the saved check.
+		for _, baseline := range []*genhighbay.BaselineCheck{state.Baseline, state.PreviousBaseline} {
+			if baseline != nil {
+				baseline.FailureReason = nil
+			}
+		}
+	}
+	return state, nil
 }
 
 // adoptionForDesign projects the current commit's saved dependency and import
@@ -487,7 +499,7 @@ func (c *ControlPlane) workspaceAdoption(
 // requireAdoptionReady holds design work until the currently bound repository
 // is ready. Saving or reading the user's words remains available during setup.
 func (c *ControlPlane) requireAdoptionReady(ctx context.Context) error {
-	state, err := c.readWorkspaceAdoption(ctx)
+	state, err := c.readWorkspaceAdoption(ctx, false)
 	if errors.Is(err, errCardsClosed) {
 		return genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
 	}

@@ -41,7 +41,8 @@ func (c *ControlPlane) GetWorkspace(
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
+			baselineDetails := p != nil && p.BaselineDetails != nil && *p.BaselineDetails
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx, baselineDetails)
 		}
 		c.initGate.RUnlock()
 	}
@@ -64,16 +65,6 @@ func (c *ControlPlane) GetWorkspace(
 			action = c.briefNextAction(row.Delivery, row.State == "reading", overview.Adoption, migration)
 		}
 		row.Action = &action
-	}
-	// A page already open across an update may validate the previous closed
-	// response. These records are from this request's read, so projecting the
-	// old shape leaves the stored results and the workspace version intact.
-	if overview.Adoption != nil && (p == nil || p.BaselineDetails == nil || !*p.BaselineDetails) {
-		for _, baseline := range []*genhighbay.BaselineCheck{overview.Adoption.Baseline, overview.Adoption.PreviousBaseline} {
-			if baseline != nil {
-				baseline.FailureReason = nil
-			}
-		}
 	}
 	return overview, err
 }

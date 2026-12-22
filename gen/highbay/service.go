@@ -1407,6 +1407,9 @@ type BaselineTestFailurePage struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailure
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string
 }
@@ -3555,6 +3558,9 @@ type GenerateCodeResult struct {
 type GetBaselineTestFailuresPayload struct {
 	// Operation ID from the selected baseline.
 	OpID string
+	// Include log_status by inspecting the saved output without reading the log
+	// itself.
+	LogDetails *bool
 	// Continuation returned by the previous page of this same baseline.
 	Cursor *string
 }
@@ -10869,6 +10875,9 @@ type jsonBaselineTestFailurePageTransport struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*jsonBaselineTestFailureTransport `json:"failures"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `json:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
@@ -10903,6 +10912,11 @@ func validatejsonBaselineTestFailurePageTransport(value *jsonBaselineTestFailure
 			if err2 := validatejsonBaselineTestFailureTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.LogStatus != nil {
+		if !(*value.LogStatus == "available" || *value.LogStatus == "absent" || *value.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.log_status", *value.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return err
@@ -34636,6 +34650,11 @@ func validateBaselineTestFailurePageOriginal(value *BaselineTestFailurePage) (er
 			if err2 := validateBaselineTestFailureOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.LogStatus != nil {
+		if !(*value.LogStatus == "available" || *value.LogStatus == "absent" || *value.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.log_status", *value.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return err
@@ -59887,6 +59906,7 @@ func EncodeBaselineTestFailurePage(in *BaselineTestFailurePage) ([]byte, error) 
 		body = &jsonBaselineTestFailurePageTransport{
 			OpID:       &in.OpID,
 			Capture:    &in.Capture,
+			LogStatus:  in.LogStatus,
 			NextCursor: in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
@@ -59930,6 +59950,7 @@ func ValidateBaselineTestFailurePageValue(in *BaselineTestFailurePage) error {
 		body = &jsonBaselineTestFailurePageTransport{
 			OpID:       &in.OpID,
 			Capture:    &in.Capture,
+			LogStatus:  in.LogStatus,
 			NextCursor: in.NextCursor,
 		}
 		commit := jsonRepositoryCommitTransport(in.Commit)
@@ -59978,6 +59999,7 @@ func DecodeBaselineTestFailurePage(data []byte) (out *BaselineTestFailurePage, e
 			OpID:       *body.OpID,
 			Commit:     RepositoryCommit(*body.Commit),
 			Capture:    *body.Capture,
+			LogStatus:  body.LogStatus,
 			NextCursor: body.NextCursor,
 		}
 		out.Failures = make([]*BaselineTestFailure, len(body.Failures))
@@ -136692,6 +136714,13 @@ func validateBaselineTestFailurePageJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "log_status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.",
+			); err != nil {
+				return err
+			}
 		case "next_cursor":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -136711,6 +136740,7 @@ func validateBaselineTestFailurePageJSONValue(path string, value any, descriptio
 				"capture",
 				"commit",
 				"failures",
+				"log_status",
 				"next_cursor",
 				"op_id",
 			})
@@ -173694,6 +173724,11 @@ func checkBaselineTestFailurePageBaselineTestFailurePageValue(in *BaselineTestFa
 			_ = item1
 			if suffix, err := checkBaselineTestFailureBaselineTestFailureValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "failures", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		if in.LogStatus != nil {
+			if !utf8.ValidString(string(*in.LogStatus)) {
+				return generatedJSONChildPath("", "log_status", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 		if in.NextCursor != nil {

@@ -329,9 +329,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     failures.loading = true;
     failures.error = null;
     host.render();
-    const result = await host.request("get_baseline_test_failures", cursor === undefined
-      ? { op_id: opID }
-      : { op_id: opID, cursor });
+    const result = await host.request("get_baseline_test_failures", {
+      op_id: opID,
+      cursor,
+      log_details: output.details === undefined ? undefined : true,
+    });
     if (shownOutput()?.failures !== failures) return;
     failures.loading = false;
     if (result.ok) {

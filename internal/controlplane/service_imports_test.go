@@ -295,7 +295,6 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	require.NotNil(t, failed.Message)
 	want := pass.baseline
 	want.State, want.Message = "setup_failed", failed.Message
-	want.FailureReason = new(genhighbay.BaselineFailureReason("service_imports_unreadable"))
 	assert.Equal(t, &want, failed)
 	assert.True(t, strings.HasPrefix(*failed.Message, "the tests passed, but Highbay could not check this commit's "+
 		"service imports: check committed service imports: read source imports of "+broken+": "), *failed.Message)
@@ -303,7 +302,8 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	view, err := cp.GetWorkspace(pass.user, withDetails)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
-	assert.Equal(t, failed, view.Adoption.Baseline)
+	want.FailureReason = new(genhighbay.BaselineFailureReason("service_imports_unreadable"))
+	assert.Equal(t, &want, view.Adoption.Baseline)
 	require.NoError(t, cp.Close())
 
 	// A restart keeps the record, and the earlier output continues unchanged.
@@ -311,7 +311,7 @@ func TestAdoptionRecordsUnparsableLegacyPass(t *testing.T) {
 	reopened.work.wait(checkWork)
 	view, err = reopened.GetWorkspace(pass.user, withDetails)
 	require.NoError(t, err)
-	assert.Equal(t, failed, view.Adoption.Baseline)
+	assert.Equal(t, &want, view.Adoption.Baseline)
 	next, err := reopened.ReadCheckOutput(pass.user, &genhighbay.ReadCheckOutputPayload{Cursor: pass.page.NextCursor})
 	require.NoError(t, err)
 	assert.Equal(t, "end of previous output\n", next.Text)

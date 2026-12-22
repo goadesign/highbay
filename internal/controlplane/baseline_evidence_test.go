@@ -104,6 +104,11 @@ func TestBaselineTestEvidenceReadsAnOldCheck(t *testing.T) {
 	baseline := &genhighbay.BaselineCheck{OpID: opID, Commit: commit, State: "tests_failed"}
 	require.NoError(t, cp.cards.saveAdoption(savedAdoption{Baseline: baseline}))
 	cp.checkWorkDir = t.TempDir()
+	request := &genhighbay.GetBaselineTestFailuresPayload{OpID: opID, LogDetails: new(true)}
+	missing, err := cp.GetBaselineTestFailures(owner, request)
+	require.NoError(t, err)
+	assert.Equal(t, new("absent"), missing.LogStatus)
+	assert.Empty(t, missing.Failures)
 	writeTree(t, filepath.Join(cp.checkWorkDir, opID), map[string]string{
 		outputFile:     "old output",
 		outputMetaFile: `{"captured":10,"dropped":0}`,
@@ -114,6 +119,11 @@ func TestBaselineTestEvidenceReadsAnOldCheck(t *testing.T) {
 	assert.Equal(t, "unavailable", page.Capture)
 	assert.Equal(t, commit, page.Commit)
 	assert.Empty(t, page.Failures)
+	assert.Nil(t, page.LogStatus, "the old reader receives its original shape")
+	retained, err := cp.GetBaselineTestFailures(owner, request)
+	require.NoError(t, err)
+	assert.Equal(t, new("available"), retained.LogStatus)
+	assert.Empty(t, retained.Failures)
 	output, err := cp.ReadCheckOutput(owner, &genhighbay.ReadCheckOutputPayload{OpID: &opID})
 	require.NoError(t, err)
 	assert.Equal(t, "old output", output.Text)
@@ -156,12 +166,13 @@ func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
 		outputMetaFile:           `{"captured":7,"dropped":0}`,
 	})
 
-	request := &genhighbay.GetBaselineTestFailuresPayload{OpID: opID}
+	request := &genhighbay.GetBaselineTestFailuresPayload{OpID: opID, LogDetails: new(true)}
 	first, err := cp.GetBaselineTestFailures(owner, request)
 	require.NoError(t, err)
 	require.Len(t, first.Failures, baselineTestFailurePageSize)
 	require.NotNil(t, first.NextCursor)
 	require.NotNil(t, first.Failures[0].OutputCursor)
+	assert.Equal(t, new("available"), first.LogStatus)
 
 	require.NoError(t, os.Remove(filepath.Join(dir, outputFile)))
 	request.Cursor = first.NextCursor
@@ -171,6 +182,21 @@ func TestBaselineTestEvidenceContinuesFromTheSavedCheck(t *testing.T) {
 	assert.Equal(t, record.Failures[baselineTestFailurePageSize].Test, second.Failures[0].Test)
 	assert.Nil(t, second.Failures[0].OutputCursor)
 	assert.Nil(t, second.NextCursor)
+	assert.Equal(t, new("unreadable"), second.LogStatus)
+	writeTree(t, dir, map[string]string{
+		outputFile:       "",
+		outputMetaFile:   `{"captured":0,"dropped":0}`,
+		importReportFile: "Appended import report\n",
+	})
+	request.Cursor = nil
+	withReport, err := cp.GetBaselineTestFailures(owner, request)
+	require.NoError(t, err)
+	require.NotEmpty(t, withReport.Failures)
+	assert.Nil(t, withReport.Failures[0].OutputCursor, "the appended report is not the test's output")
+	assert.Equal(t, new("available"), withReport.LogStatus)
+	log, err := cp.ReadCheckOutput(owner, &genhighbay.ReadCheckOutputPayload{OpID: &opID})
+	require.NoError(t, err)
+	assert.Equal(t, "Appended import report\n", log.Text)
 
 	request.Cursor = new(baselineTestCursorPrefix + encodeCursor(strings.Repeat("c", 32), 1))
 	_, err = cp.GetBaselineTestFailures(owner, request)

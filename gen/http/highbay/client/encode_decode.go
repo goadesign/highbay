@@ -7625,6 +7625,9 @@ func EncodeGetBaselineTestFailuresRequest(encoder func(*http.Request) goahttp.En
 		if p.Cursor != nil {
 			values.Add("cursor", *p.Cursor)
 		}
+		if p.LogDetails != nil {
+			values.Add("log_details", strconv.FormatBool(*p.LogDetails))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}

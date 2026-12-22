@@ -164,6 +164,8 @@ export function AdoptionPanel({
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
   const checkDetails = baselineRecovery(baseline);
   const incompleteCheck = checkDetails !== undefined && !summary?.stale;
+  const diagnosticExcerpt = incompleteCheck && checkDetails.summary.kind === "diagnostic"
+    ? checkDetails.summary.text : undefined;
   const canRunBaseline = showBaseline && currentCommit !== undefined && next === "run_baseline";
   const firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction;
   const continuesRequest = baselineContinuesRequest
@@ -332,7 +334,13 @@ export function AdoptionPanel({
               )}
               {baselineDetail === undefined ? null : (
                 <p id={baselineNoticeID} className="adoption-baseline-copy">
-                  {failedCheck && requestSaved ? "Your request is saved. " : null}{baselineDetail}
+                  {failedCheck && requestSaved ? "Your request is saved. " : null}
+                  {diagnosticExcerpt === undefined ? baselineDetail : (
+                    <>
+                      <code className="check-diagnostic-excerpt">{diagnosticExcerpt}</code>
+                      {canRunBaseline && continuesRequest !== undefined ? ` ${continuesRequest}` : null}
+                    </>
+                  )}
                 </p>
               )}
             </>
@@ -777,6 +785,8 @@ export function BaselineOutputPane({
   const hasList = index !== undefined &&
     (index.page === null || index.page.failures.length > 0 || index.error !== null);
   const details = output.details;
+  const logStatus = index?.page?.log_status;
+  const canOpenSavedLog = index === undefined || logStatus === "available";
   const showingDetails = details !== undefined && selection === undefined && !showingSource;
   const showingLog = (!hasList && details === undefined) || selection !== undefined;
   const selectedTest = selection?.kind === "test" ? selection : undefined;
@@ -877,19 +887,24 @@ export function BaselineOutputPane({
         )}
         {showingDetails ? (
           <div className="check-output-diagnostic">
-            <p>{details.summary}</p>
-            <div className="adoption-actions">
-              <Button variant="secondary" disabled={disabled} onClick={(event) => {
-                const position = evidencePosition(event.currentTarget);
-                if (openFullLog()) listPosition.current = position;
-              }}>View saved log</Button>
+            <p>{details.summary.kind === "diagnostic"
+              ? <code className="check-diagnostic-excerpt">{details.summary.text}</code>
+              : details.summary.text}</p>
+            {!canOpenSavedLog && !details.diagnostic ? null : <div className="adoption-actions">
+              {canOpenSavedLog ? (
+                <Button variant="secondary" disabled={disabled} onClick={(event) => {
+                  const position = evidencePosition(event.currentTarget);
+                  if (openFullLog()) listPosition.current = position;
+                }}>View saved log</Button>
+              ) : null}
               {details.diagnostic ? (
                 <LinkButton variant="text" aria-expanded={diagnosticOpen} aria-controls={diagnosticID}
                   onClick={() => setDiagnosticOpen(!diagnosticOpen)}>
                   {diagnosticOpen ? "Hide original diagnostic" : "Show original diagnostic"}
                 </LinkButton>
               ) : null}
-            </div>
+            </div>}
+            {logStatus === "unreadable" ? <p role="alert">Highbay couldn’t read the saved check log.</p> : null}
             {details.diagnostic ? (
               <pre id={diagnosticID} className="adoption-output-pre" tabIndex={0} hidden={!diagnosticOpen}>
                 {diagnosticOpen ? details.diagnostic : null}

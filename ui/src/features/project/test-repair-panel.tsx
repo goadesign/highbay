@@ -3,7 +3,7 @@
 import React, { useId, useLayoutEffect, useMemo, useRef } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog } from "../../ui";
 import type { GetTestRepairFileRequest, RepairCheck, TestRepair } from "../../types";
-import { shortCommit, type OpenCheckOutput } from "../../domain/adoption";
+import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
 import { ReviewFileGroup } from "./review-file-group";
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
@@ -61,8 +61,8 @@ export function RepairCheckCard({
 }) {
   const summary = repairCheckSummary(check, kind, commit);
   const canViewOutput = check.state !== "running" && check.op_id !== "";
-  const details = kind !== "shared" && (check.state === "setup_failed" || check.state === "interrupted")
-    ? { title: summary.badgeLabel, summary: summary.detail, diagnostic: check.message }
+  const details: CheckDetails | undefined = kind !== "shared" && (check.state === "setup_failed" || check.state === "interrupted")
+    ? { title: summary.badgeLabel, summary: { kind: "guidance", text: summary.detail }, diagnostic: check.message }
     : undefined;
   return (
     <div className="repair-check" data-kind={kind} data-state={check.state}>

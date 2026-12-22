@@ -53,7 +53,7 @@ export interface BaselineOutputState {
 // CheckDetails describes an incomplete check before the owner opens its log.
 export interface CheckDetails {
   title: string;
-  summary: string;
+  summary: { kind: "guidance" | "diagnostic"; text: string };
   diagnostic?: string;
 }
 
@@ -352,11 +352,11 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
   if (baseline.state === "interrupted") {
     return baseline.failure_reason === "time_limit" ? {
       title: "Check timed out",
-      summary: "The check reached its time limit before the tests reported a verdict.",
+      summary: { kind: "guidance", text: "The check reached its time limit before the tests reported a verdict." },
       diagnostic,
     } : {
       title: "Check interrupted",
-      summary: "The check stopped before it could report a result.",
+      summary: { kind: "guidance", text: "The check stopped before it could report a result." },
       diagnostic,
     };
   }
@@ -364,32 +364,35 @@ export function baselineRecovery(baseline: BaselineCheck | undefined): CheckDeta
   switch (baseline.failure_reason) {
     case "dependency_preparation": return {
       title: "Couldn’t prepare dependencies",
-      summary: "Check that Go can download this commit’s dependencies, then retry the check.",
+      summary: { kind: "guidance", text: "Check that Go can download this commit’s dependencies, then retry the check." },
       diagnostic,
     };
     case "service_imports_unreadable": return {
       title: "Couldn’t check service imports",
-      summary: "The tests passed. Fix the file named in the original diagnostic, then commit your fix.",
+      summary: { kind: "guidance", text: "The tests passed. Fix the file named in the original diagnostic, then commit your fix." },
       diagnostic,
     };
     default: {
       const excerpt = diagnosticExcerpt(diagnostic ?? "");
       return {
         title: "Check couldn’t finish",
-        summary: excerpt || "Retry the check to look for a result.",
+        summary: excerpt === ""
+          ? { kind: "guidance", text: "Run the check again." }
+          : { kind: "diagnostic", text: excerpt },
         diagnostic: excerpt === diagnostic?.trim() ? undefined : diagnostic,
       };
     }
   }
 }
 
-// diagnosticExcerpt keeps the first two lines readable and leaves the original
+// diagnosticExcerpt keeps the first diagnostic line readable and leaves the original
 // intact for the detail view when more text was saved.
 function diagnosticExcerpt(message: string): string {
   const text = message.trim();
-  const lines = text.split("\n", 3);
-  const excerpt = Array.from(lines.slice(0, 2).join("\n")).slice(0, 240).join("").trimEnd();
-  return excerpt === text ? excerpt : `${excerpt}…`;
+  const newline = text.indexOf("\n");
+  const line = (newline < 0 ? text : text.slice(0, newline)).trimEnd();
+  const excerpt = Array.from(line).slice(0, 240).join("").trimEnd();
+  return excerpt === line ? excerpt : `${excerpt}…`;
 }
 
 // findingBadge maps each finding severity to a closed Badge variant and label.
@@ -470,7 +473,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
       badgeVariant: "warning",
       badgeLabel: recovery.title,
       heading: "Baseline tests",
-      detail: recovery.summary,
+      detail: recovery.summary.text,
       stale: false,
     };
   }

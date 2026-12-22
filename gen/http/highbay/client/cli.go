@@ -1619,7 +1619,7 @@ func BuildRerunBaselineCheckPayload(highbayRerunBaselineCheckBody *string) (*hig
 
 // BuildGetBaselineTestFailuresPayload builds the payload for the highbay
 // get_baseline_test_failures endpoint from CLI flags.
-func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *string, highbayGetBaselineTestFailuresCursor *string) (*highbay.GetBaselineTestFailuresPayload, error) {
+func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *string, highbayGetBaselineTestFailuresCursor *string, highbayGetBaselineTestFailuresLogDetails *string) (*highbay.GetBaselineTestFailuresPayload, error) {
 	var err error
 	var opID string
 	{
@@ -1647,9 +1647,21 @@ func BuildGetBaselineTestFailuresPayload(highbayGetBaselineTestFailuresOpID *str
 			}
 		}
 	}
+	var logDetails *bool
+	{
+		if highbayGetBaselineTestFailuresLogDetails != nil {
+			var val bool
+			val, err = strconv.ParseBool(*highbayGetBaselineTestFailuresLogDetails)
+			logDetails = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for logDetails, must be BOOL")
+			}
+		}
+	}
 	v := &highbay.GetBaselineTestFailuresPayload{}
 	v.OpID = opID
 	v.Cursor = cursor
+	v.LogDetails = logDetails
 
 	return v, nil
 }

@@ -40,7 +40,11 @@
 
 .check-output-diagnostic > p {
   margin: 0;
-  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.check-diagnostic-excerpt {
+  font: 400 12.5px/1.5 var(--mono);
   overflow-wrap: anywhere;
 }
 

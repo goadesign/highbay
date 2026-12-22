@@ -2127,6 +2127,9 @@ type GetBaselineTestFailuresResponseBody struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailureResponseBody `form:"failures,omitempty" json:"failures,omitempty" xml:"failures,omitempty"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `form:"log_status,omitempty" json:"log_status,omitempty" xml:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
@@ -42199,6 +42202,7 @@ func NewGetBaselineTestFailuresBaselineTestFailurePageOK(body *GetBaselineTestFa
 		OpID:       *body.OpID,
 		Commit:     highbay.RepositoryCommit(*body.Commit),
 		Capture:    *body.Capture,
+		LogStatus:  body.LogStatus,
 		NextCursor: body.NextCursor,
 	}
 	v.Failures = make([]*highbay.BaselineTestFailure, len(body.Failures))
@@ -53457,6 +53461,11 @@ func ValidateGetBaselineTestFailuresResponseBody(body *GetBaselineTestFailuresRe
 			if err2 := validateBaselineTestFailureResponseBody(e, "body.failures[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if body.LogStatus != nil {
+		if !(*body.LogStatus == "available" || *body.LogStatus == "absent" || *body.LogStatus == "unreadable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.log_status", *body.LogStatus, []any{"available", "absent", "unreadable"}))
 		}
 	}
 	return

@@ -27940,6 +27940,15 @@ paths:
                     minLength: 1
                     maxLength: 128
                   example: zjt
+                - name: log_details
+                  in: query
+                  description: Include log_status by inspecting the saved output without reading the log itself.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Include log_status by inspecting the saved output without reading the log itself.
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -27963,6 +27972,7 @@ paths:
                                     - output_cursor: Harum autem consectetur non unde aut ullam.
                                       package: o
                                       test: w
+                                log_status: absent
                                 next_cursor: Facilis ab assumenda.
                                 op_id: In suscipit sed sunt.
                 "403":
@@ -34852,6 +34862,14 @@ components:
                         - output_cursor: Harum autem consectetur non unde aut ullam.
                           package: o
                           test: w
+                log_status:
+                    type: string
+                    description: Whether the operation has readable saved output, saved no output, or has output Highbay could not open. Returned only when log_details is true.
+                    example: absent
+                    enum:
+                        - available
+                        - absent
+                        - unreadable
                 next_cursor:
                     type: string
                     description: Continuation of this check's failure list, absent on its last page.
@@ -34877,6 +34895,7 @@ components:
                     - output_cursor: Harum autem consectetur non unde aut ullam.
                       package: o
                       test: w
+                log_status: absent
                 next_cursor: Facilis ab assumenda.
                 op_id: In suscipit sed sunt.
             required:

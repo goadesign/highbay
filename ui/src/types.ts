@@ -132,6 +132,7 @@ export interface BaselineTestFailurePage {
   capture: "complete" | "partial" | "unavailable";
   commit: string;
   failures: BaselineTestFailure[];
+  log_status?: "available" | "absent" | "unreadable";
   next_cursor?: string;
   op_id: string;
 }
@@ -2303,6 +2304,7 @@ export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
 export interface GetBaselineTestFailuresRequest {
   "op_id": string;
   "cursor"?: string;
+  "log_details"?: boolean;
 }
 
 export interface GetBaselineTestSourceRequest {
@@ -2770,6 +2772,9 @@ function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest):
   const query = new URLSearchParams();
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
+  }
+  if (request.log_details !== undefined) {
+    query.set("log_details", String(request.log_details));
   }
   const search = query.toString();
   return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
@@ -4300,6 +4305,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BaselineTestFailure"
         }
+      },
+      "log_status": {
+        "type": "string",
+        "enum": [
+          "available",
+          "absent",
+          "unreadable"
+        ]
       },
       "next_cursor": {
         "type": "string"

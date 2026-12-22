@@ -2127,6 +2127,9 @@ type GetBaselineTestFailuresResponseBody struct {
 	// Named failures recorded on this page. A package or setup failure may have no
 	// named failed tests.
 	Failures []*BaselineTestFailureResponseBody `form:"failures" json:"failures" xml:"failures"`
+	// Whether the operation has readable saved output, saved no output, or has
+	// output Highbay could not open. Returned only when log_details is true.
+	LogStatus *string `form:"log_status,omitempty" json:"log_status,omitempty" xml:"log_status,omitempty"`
 	// Continuation of this check's failure list, absent on its last page.
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
@@ -38222,6 +38225,7 @@ func NewGetBaselineTestFailuresResponseBody(res *highbay.BaselineTestFailurePage
 		OpID:       res.OpID,
 		Commit:     string(res.Commit),
 		Capture:    res.Capture,
+		LogStatus:  res.LogStatus,
 		NextCursor: res.NextCursor,
 	}
 	if res.Failures != nil {
@@ -51249,10 +51253,11 @@ func NewRerunBaselineCheckPayload(body *RerunBaselineCheckRequestBody) *highbay.
 
 // NewGetBaselineTestFailuresPayload builds a highbay service
 // get_baseline_test_failures endpoint payload.
-func NewGetBaselineTestFailuresPayload(opID string, cursor *string) *highbay.GetBaselineTestFailuresPayload {
+func NewGetBaselineTestFailuresPayload(opID string, cursor *string, logDetails *bool) *highbay.GetBaselineTestFailuresPayload {
 	v := &highbay.GetBaselineTestFailuresPayload{}
 	v.OpID = opID
 	v.Cursor = cursor
+	v.LogDetails = logDetails
 
 	return v
 }
