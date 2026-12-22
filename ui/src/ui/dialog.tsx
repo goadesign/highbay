@@ -50,6 +50,31 @@ export function resolveDialogReturnFocus(input: {
   return isAvailableFocusTarget(target) ? target : null;
 }
 
+// restoreDialogReturnFocus checks whether a connected opener accepted focus.
+// If a resize hid it, recover only while the page still has no newer focus.
+export function restoreDialogReturnFocus(
+  doc: Document,
+  dialog: Node | null,
+  opener: HTMLElement | null,
+  fallback?: () => HTMLElement | null,
+) {
+  const input = {
+    active: doc.activeElement,
+    body: doc.body,
+    documentElement: doc.documentElement,
+    dialog,
+    opener,
+    fallback,
+  };
+  const target = resolveDialogReturnFocus(input);
+  if (target === null) return;
+  target.focus();
+  if (target === opener && doc.activeElement !== opener) {
+    const alternate = resolveDialogReturnFocus({ ...input, active: doc.activeElement, opener: null });
+    if (alternate !== opener) alternate?.focus();
+  }
+}
+
 // ModalDialog synchronizes React open state with HTMLDialogElement.showModal()
 // and falls back to the open attribute only in DOM test shims lacking showModal.
 export function ModalDialog({
@@ -82,15 +107,7 @@ export function ModalDialog({
     const opener = openerRef.current;
     openerRef.current = null;
     if (typeof document === "undefined") return;
-    const target = resolveDialogReturnFocus({
-      active: document.activeElement,
-      body: document.body,
-      documentElement: document.documentElement,
-      dialog,
-      opener,
-      fallback: returnFocusToRef.current,
-    });
-    target?.focus();
+    restoreDialogReturnFocus(document, dialog, opener, returnFocusToRef.current);
   };
 
   useEffect(() => {

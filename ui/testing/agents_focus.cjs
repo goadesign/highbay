@@ -165,6 +165,26 @@ async function testAgentsFocus(t) {
         assert.ok(win.document.activeElement === find(expected), "Models should use its visible fallback");
       }));
   }
+  for (const [description, redirect, expected] of [
+    ["its mounted opener cannot receive focus", null, tab],
+    ["the opener moves focus to a different control", "#quick-opener", "#quick-opener"],
+  ]) {
+    await t.test("close Models when " + description, () =>
+      withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+        await fixture.act(async () => activate(find(agents)));
+        const opener = find("#models-opener");
+        await fixture.act(async () => activate(opener));
+        // jsdom does not lay out the responsive dock. Reproduce the browser's
+        // failed focus attempt, with and without a newer focus destination.
+        opener.focus = () => {
+          if (redirect !== null) find(redirect).focus();
+        };
+        const runFocus = await interleaveAgentsAction(win, fixture, find, { action: "#fixture-models-close" });
+        await fixture.act(runFocus);
+        assert.ok(win.document.activeElement === find(expected),
+          "Models should restore Activity only when focus is still lost");
+      }));
+  }
   await t.test("close Models after a pointer click that left focus elsewhere", () =>
     withView(outputFiles[0].text, async ({ win, fixture, find }) => {
       await fixture.act(async () => activate(find(agents)));
