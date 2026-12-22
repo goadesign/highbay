@@ -483,7 +483,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     views,
     `({
       href: location.href,
-      local_storage: localStorage.length,
+      // Key names only: values can hold the session credential.
+      local_storage_keys: Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).sort(),
       session_storage: sessionStorage.length,
       cookie: document.cookie,
       load_violations: window.__highbayViolations.slice()
@@ -522,7 +523,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     requests_settled: requestsSettled,
     requests: views.requests.slice(0, reqBeforeFetch),
     storage: {
-      local_storage: pageFacts.local_storage,
+      local_storage_keys: pageFacts.local_storage_keys,
       session_storage: pageFacts.session_storage,
       cookie: pageFacts.cookie,
       indexed_db: indexedDbs,
