@@ -24,7 +24,7 @@ import type { DesignNoteDraft } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
-import { BriefCorrectionReceipt } from "./brief-feedback";
+import { BriefCorrectionReceipt, isLongBriefWording } from "./brief-feedback";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -302,7 +302,9 @@ export function BriefView({
   }
 
   function renderCorrection(correction: BriefCorrection, row?: CorrectionRow<DiscoverCorrectionTarget>) {
-    return <BriefCorrectionReceipt key={correction.correction_id} correction={correction} canEdit={canCorrect && replacing === undefined}
+    return <BriefCorrectionReceipt key={correction.correction_id} correction={correction}
+      originalBesideReceipt={row !== undefined && row.subject === correction.original && !isLongBriefWording(row.subject)}
+      canEdit={canCorrect && replacing === undefined}
       onReplace={() => {
         if (row !== undefined) openCorrection(row, correction);
         else {
@@ -322,10 +324,12 @@ export function BriefView({
       disabled: !canCorrect,
       onClick: () => openCorrection(row, replacing),
     };
+    const wording = index === undefined ? <strong>{row.subject}</strong> : row.subject;
+    const receipts = pending?.map((saved) => renderCorrection(saved, row));
+    const receiptLeads = pending !== undefined && isLongBriefWording(row.subject);
     return (
       <LedgerRow key={index ?? "scope"} index={index} correction={correction} request={renderCorrectionBox(row.target)}>
-        {index === undefined ? <strong>{row.subject}</strong> : row.subject}
-        {pending?.map((saved) => renderCorrection(saved, row))}
+        {receiptLeads ? <>{receipts}{wording}</> : <>{wording}{receipts}</>}
       </LedgerRow>
     );
   }

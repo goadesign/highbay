@@ -1712,15 +1712,26 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(savedFeedback, /Read full wording/);
 
   const longCorrection = "Explain how to treat refunds initiated by a store.\n".repeat(30);
-  const longFeedback = renderToStaticMarkup(React.createElement(BriefView, {
+  const longOriginal = "Show each refund and the store that initiated it. ".repeat(8).trimEnd();
+  const originalSubject = { target: { type: "outcome", value: { number: 2 } } };
+  const renderLongFeedback = (disposition) => renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
-    brief: { ...earlyRead, feedback: { corrections: [
-      { correction_id: "clarify", subject: outcome, original: "See the refund status.", text: longCorrection,
-        outcomes_revision: 2, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
-    ] } },
+    brief: {
+      ...earlyRead,
+      outcomes: { ...earlyDirection, direction: { ...earlyDirection.direction, outcomes: [longOriginal] } },
+      feedback: {
+        corrections: [{ correction_id: "long", subject: originalSubject, original: longOriginal, text: longCorrection,
+          outcomes_revision: 2, disposition }],
+      },
+    },
   }));
-  assert.match(longFeedback, /Outcome 1 correction[\s\S]*Needs clarification\. Should gift cards be included\?[\s\S]*Replace correction[\s\S]*Withdraw correction[\s\S]*Read full wording/);
-  assert.doesNotMatch(longFeedback, /Explain how to treat refunds initiated by a store/);
+  const clarificationFeedback = renderLongFeedback({
+    type: "clarification_requested", value: { reason: "Should gift cards be included?" },
+  });
+  assert.match(clarificationFeedback, /Outcome 2 correction[\s\S]*Show each refund and the store that initiated it[\s\S]*Needs clarification\. Should gift cards be included\?[\s\S]*Replace correction[\s\S]*Withdraw correction[\s\S]*Read full wording/);
+  const pendingFeedback = renderLongFeedback({ type: "pending", value: { subject: outcome } });
+  assert.match(pendingFeedback, /Outcome 1 correction[\s\S]*Read full wording[\s\S]*Show each refund and the store that initiated it/);
+  assert.doesNotMatch(pendingFeedback, /Explain how to treat refunds initiated by a store/);
 
   const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
     renderToStaticMarkup(React.createElement(BriefView, {

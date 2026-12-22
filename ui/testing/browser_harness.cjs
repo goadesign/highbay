@@ -2828,16 +2828,19 @@ async function runFirstBriefScenario(dt, input, facts) {
       throw new Error("Discover did not save the complete words against the exact viewed outcome revision");
     }
     const outcomeRow = `Array.from(document.querySelectorAll('main .ui-ledger-row')).find(row =>
-      row.querySelector('.ui-ledger-body')?.textContent.startsWith('Find parcels with a missing scan.'))`;
+      row.querySelector('.ui-ledger-index')?.textContent === '2' &&
+      row.querySelector('.ui-ledger-body')?.textContent.includes('Find parcels with a missing scan.'))`;
     const receipt = `(${outcomeRow})?.querySelector('.brief-correction-receipt')`;
     const wordingButton = `(${receipt})?.querySelector('button[aria-haspopup="dialog"]')`;
     const compactReceipt = `(${receipt})?.textContent.includes("Outcome 2 correction") &&
+      (${receipt})?.textContent.includes("Find parcels with a missing scan.") &&
       (${receipt})?.textContent.includes("Waiting for the Architect") &&
       !(${receipt})?.querySelector('[data-brief-correction-words]') && Boolean(${wordingButton})`;
     const visibleReceipt = `(() => {
       const receipt = ${receipt};
       if (!receipt) return false;
-      const elements = [receipt.querySelector('strong'), receipt.querySelector('p'), ...receipt.querySelectorAll('button')];
+      const status = document.getElementById(receipt.getAttribute('aria-describedby'));
+      const elements = [receipt.querySelector('strong'), receipt.querySelector('p'), status, ...receipt.querySelectorAll('button')];
       return elements.every(element => {
         const bounds = element?.getBoundingClientRect();
         if (!bounds || bounds.top < 0 || bounds.bottom > innerHeight) return false;
@@ -2870,7 +2873,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await evaluate(tab, `(${wordingButton}).focus(), (${wordingButton}).click(), true`);
     const wordingDialog = `document.querySelector('dialog[open]')`;
-    if ((await until(tab, `(${wordingDialog})?.querySelector('[data-brief-correction-words]')?.textContent === ${JSON.stringify(correctionWords)} &&
+    if ((await until(tab, `(${wordingDialog})?.querySelector('.brief-correction-words strong')?.textContent === "Requested correction" &&
+      (${wordingDialog})?.querySelector('[data-brief-correction-words]')?.textContent === ${JSON.stringify(correctionWords)} &&
       (${wordingDialog})?.textContent.includes(${JSON.stringify(correctedOutcome)})`)).timed_out) {
       throw new Error("Reading the full correction did not show the exact original and requested wording");
     }
@@ -2881,14 +2885,23 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await setViewport(tab, 320, 844, true);
     await reload(tab);
-    if ((await until(tab, `${compactReceipt} && !(${correctOutcome})`)).timed_out) {
-      throw new Error("Discover did not reopen the saved correction beneath its original outcome");
+    const requestOptionsBelowWordings = `(() => {
+      const requests = [...document.querySelectorAll('main .ui-ledger-row > button[aria-label^="Request a change to "]')];
+      return requests.length === 2 && requests.every(button => button.getBoundingClientRect().top >=
+        button.parentElement.querySelector('.ui-ledger-body').getBoundingClientRect().bottom);
+    })()`;
+    if ((await until(tab, `${compactReceipt} && !(${correctOutcome}) &&
+      ${visibleReceipt} && ${requestOptionsBelowWordings}`)).timed_out) {
+      if (input.capture_directory) {
+        await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reload-failure.png"));
+      }
+      throw new Error("Discover did not reopen the correction and its actions above the long original on the phone");
     }
     if (input.capture_directory) {
       await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reloaded-small-phone.png"));
     }
     await captureBriefScreens(tab, input.capture_directory, "brief-correction-saved", async () => {
-      await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'start', behavior: 'instant' }), true`);
+      await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true`);
     });
     await setViewport(tab, 1440, 900);
     const correctScope = `document.querySelector('main button[aria-label="Request a change to system scope"]')`;

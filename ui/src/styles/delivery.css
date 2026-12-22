@@ -136,6 +136,11 @@
   font-size: 13px;
 }
 
+.brief-correction-details {
+  display: grid;
+  gap: var(--s4);
+}
+
 .brief-original .brief-files {
   padding: 10px 0 0;
 }

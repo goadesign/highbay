@@ -77,6 +77,22 @@
   grid-column: 1 / -1;
 }
 
+@media (max-width: 480px) {
+  [data-view="brief"] .ui-ledger-row:not([data-indexed="true"]):has(> .ui-button) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-view="brief"] .ui-ledger-row[data-indexed="true"]:has(> .ui-button) {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  [data-view="brief"] .ui-ledger-row > .ui-button {
+    grid-column: -2 / -1;
+    justify-self: start;
+  }
+}
+
 /* Unified Elevated Question Card (DDD .hb-q / .hb-opt / .hb-q-foot) */
 .ui-question-card {
   display: flex;
