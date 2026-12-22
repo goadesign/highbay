@@ -2971,6 +2971,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       throw new Error("Closing the full wording did not return focus to its action");
     }
     await setViewport(tab, 320, 844, true);
+    const requestsBeforeCorrectionReload = tab.requests.length;
     await reload(tab);
     const requestOptionsBelowWordings = `(() => {
       const requests = [...document.querySelectorAll('main .ui-ledger-row > button[aria-label^="Request a change to "]')];
@@ -2994,9 +2995,63 @@ async function runFirstBriefScenario(dt, input, facts) {
     const correctScope = `document.querySelector('main button[aria-label="Request a change to system scope"]')`;
     const scopeEditor = `(${correctScope})?.closest('li')?.querySelector('.row-request')`;
     const scopeDraft = "Include scans that come from international carriers.";
-    await evaluate(tab, `(${correctScope}).click(), true`);
-    if ((await until(tab, `Boolean((${scopeEditor})?.querySelector('textarea:focus'))`)).timed_out) {
-      throw new Error("Request a change opened a scope editor without moving focus to it");
+    // Keep the immediate click and focus check. On failure, show whether the
+    // editor mounted and whether a later render or overlay moved focus.
+    await evaluate(tab, `(() => {
+      const observations = [];
+      const state = () => {
+        const button = ${correctScope};
+        const editor = ${scopeEditor};
+        const active = document.activeElement;
+        return {
+          scopeDisabled: button?.disabled ?? null,
+          scopeExpanded: button?.getAttribute('aria-expanded') ?? null,
+          editorMounted: Boolean(editor),
+          scopeEditorFocused: Boolean(editor && active === editor.querySelector('textarea')),
+          focus: active?.tagName, focusRole: active?.getAttribute('role'),
+          focusInReceipt: Boolean(active?.closest('.brief-correction-receipt')),
+          focusInDialog: Boolean(active?.closest('dialog')),
+          stage: document.querySelector('main')?.dataset.view,
+          noticeVisible: Boolean(document.querySelector('.arrival-toast')),
+          dialogOpen: Boolean(document.querySelector('dialog[open]')),
+          hidden: document.hidden, width: innerWidth, height: innerHeight,
+        };
+      };
+      const record = () => {
+        if (observations.length >= 12) return;
+        const current = state();
+        if (JSON.stringify(current) !== JSON.stringify(observations.at(-1))) {
+          observations.push(current);
+        }
+      };
+      const changes = new MutationObserver(record);
+      changes.observe(document.body, { childList: true, subtree: true, attributes: true,
+        attributeFilter: ['disabled', 'aria-expanded', 'open'] });
+      document.addEventListener('focusin', record, true);
+      window.__stopScopeCorrectionObservation = () => {
+        changes.disconnect();
+        document.removeEventListener('focusin', record, true);
+        delete window.__stopScopeCorrectionObservation;
+        return { observations, final: state() };
+      };
+      record();
+      (${correctScope}).click();
+      return true;
+    })()`);
+    const scopeFocus = await until(tab, `Boolean((${scopeEditor})?.querySelector('textarea:focus'))`);
+    const scopeTrace = await evaluate(tab, 'window.__stopScopeCorrectionObservation?.()');
+    if (scopeFocus.timed_out) {
+      const routes = new Map([
+        ["/workspace/overview", "workspace"], ["/change-updates", "updates"],
+        ["/project/browser-session", "session"],
+        ["/changes/briefs/" + encodeURIComponent(id), "brief"],
+      ]);
+      const reads = tab.requests.slice(requestsBeforeCorrectionReload).flatMap(({ method, url, status, failure }) => {
+        if (method !== "GET" || !url) return [];
+        const read = routes.get(new URL(url).pathname);
+        return read ? [{ read, status: status ?? (failure ? "failed" : "pending") }] : [];
+      }).slice(-12);
+      throw new Error("Request a change did not focus the system scope editor: " + JSON.stringify({ scopeTrace, reads }));
     }
     await dt.send("Input.insertText", { text: scopeDraft }, tab.sessionId);
     const replace = `Array.from((${receipt})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === 'Replace correction')`;
