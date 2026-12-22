@@ -2681,24 +2681,23 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
   const words = "Please check why this service returned that result.";
   const fileName = "_".repeat(20) + "verification-followup-" + "é".repeat(40) + ".txt";
   const fileBytes = "Notes about the failed check.\nOne line for the Builder.\n";
-  // Change the generation only in this tab's workspace response. The real
-  // server still owns the accepted post and the original Builder's replies.
+  // Replace only this check's generation once the live workspace advances.
+  // The real server still owns the accepted post and the original assignment.
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
     const read = window.fetch;
     window.fetch = async (...args) => {
       const response = await read(...args);
       const configured = sessionStorage.getItem("test-reply-assignment");
       if (!configured || !response.ok || new URL(response.url).pathname !== "/workspace/overview") return response;
-      const { run, generation, keepOriginal } = JSON.parse(configured);
+      const { run, scenario, check, generation, previousVersion } = JSON.parse(configured);
       const workspace = await response.json();
       const verification = workspace.open_build?.target_progress?.verification;
       const attempts = [verification?.repair_attempt, verification?.latest_attempt].filter(attempt => attempt?.run_id === run);
-      for (const attempt of attempts) {
-        for (const failure of attempt.failure_reasons) {
-          if (!failure.builder || (keepOriginal &&
-              failure.check?.scenario_id === keepOriginal.scenario_id &&
-              failure.check?.check_index === keepOriginal.check_index)) continue;
-          failure.builder.generation = generation;
+      if (workspace.version !== previousVersion) {
+        for (const attempt of attempts) {
+          const failure = attempt.failure_reasons.find(item =>
+            item.check?.scenario_id === scenario && item.check.check_index === check);
+          if (failure?.builder) failure.builder.generation = generation;
         }
       }
       return new Response(JSON.stringify(workspace), { status: response.status, headers: response.headers });
@@ -2755,89 +2754,39 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
     }
     await closeAgentsDock(tab);
 
-    // Close the third check's blank composer while it still addresses the old
-    // Builder. Both a never-edited and an erased reply must reopen in place.
-    const empty = `${rows}[2]`;
-    const emptyEditor = `(${empty})?.querySelector('textarea')`;
-    const openEmpty = action(empty, "Reply");
-    const closeEmpty = action(empty, "Close");
+    // Switch directly between two reply actions with the keyboard. Neither
+    // check's composer should pull focus away from the newly opened one.
+    const sibling = `${rows}[2]`;
+    const siblingEditor = `(${sibling})?.querySelector('textarea')`;
     const openSaved = action(row, "Open saved reply");
     const openDraft = action(row, "Open reply draft");
-    await evaluate(tab, `void (window.__originalEmptyReplyRow = ${empty})`);
-    const setAssignment = async (generation, keepOriginal) => {
-      const config = JSON.stringify({ run, generation, keepOriginal });
-      await evaluate(tab, `sessionStorage.setItem("test-reply-assignment", ${JSON.stringify(config)})`);
-    };
-    const replaceAssignment = async (generation, keepOriginal) => {
-      await setAssignment(generation, keepOriginal);
-      await openProjectChannel(tab);
-      // A successful fetch is not yet a committed render. The sibling draft
-      // changes its action when React receives this particular assignment.
-      const siblingAction = keepOriginal ? openDraft : openSaved;
-      const applied = await until(tab, `Boolean(${siblingAction}) && (${empty}) === window.__originalEmptyReplyRow`);
-      if (applied.timed_out) throw new Error("the visible Verify tab did not read the replacement assignment on the same run");
-      await closeAgentsDock(tab);
-    };
-    const checkEmpty = async (message) => {
-      await pressEnterOn(tab, openEmpty);
-      const blank = await until(tab, `(${emptyEditor})?.value === "" && !(${emptyEditor}).readOnly &&
-        document.activeElement === (${emptyEditor}) && (${empty}).querySelector('button[type="submit"]')?.disabled`);
-      if (blank.timed_out) throw new Error(message);
-    };
-    const eraseEmpty = async () => {
-      await evaluate(tab, `(${emptyEditor}).select()`);
-      const backspace = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 };
-      await send("Input.dispatchKeyEvent", { ...backspace, type: "keyDown" });
-      await send("Input.dispatchKeyEvent", { ...backspace, type: "keyUp" });
-      if ((await until(tab, `(${emptyEditor})?.value === ""`)).timed_out) throw new Error("the empty reply test did not erase its words");
-      await pressEnterOn(tab, closeEmpty);
-    };
-    await checkEmpty("the empty composer did not open and focus");
-    await pressEnterOn(tab, closeEmpty);
-    const firstGeneration = "1".repeat(64);
-    await replaceAssignment(firstGeneration);
-    await checkEmpty("opening and closing an untouched draft blocked a reply to the replacement Builder");
-    const erasedWords = "Words I will erase.";
-    await send("Input.insertText", { text: erasedWords });
-    await requireSavedVerificationReply(tab, erasedWords, firstGeneration);
-    await eraseEmpty();
-    const lastGeneration = "2".repeat(64);
-    // The sibling returns to its original assignment while the empty check
-    // moves to the next generation. Its action confirms this second render.
-    await replaceAssignment(lastGeneration, { scenario_id: scenario, check_index: Number(check) });
-    await checkEmpty("typing and erasing a draft blocked a reply to the replacement Builder");
-    const replacementWords = "Fresh words after erasing the earlier reply.";
-    await send("Input.insertText", { text: replacementWords });
-    await requireSavedVerificationReply(tab, replacementWords, lastGeneration);
-    await eraseEmpty();
-
-    // Hold the refresh while the person types into the still-focused editor.
-    // The new assignment must recover those latest words and carry focus.
+    await pressEnterOn(tab, action(sibling, "Reply"));
+    if ((await until(tab, `(${siblingEditor})?.value === "" && !(${editor}) &&
+        document.activeElement === (${siblingEditor})`)).timed_out) {
+      throw new Error("switching to a sibling reply did not focus its empty composer");
+    }
     await pressEnterOn(tab, openDraft);
-    const overviewPath = "/workspace/overview";
-    await send("Fetch.enable", { patterns: [{ urlPattern: origin + overviewPath + "*", requestStage: "Response" }] });
-    const pending = pauseResponse(overviewPath, "the live assignment update");
-    await openProjectChannel(tab);
-    const { params: { requestId, responseStatusCode } } = await pending;
-    if (responseStatusCode !== 200) throw new Error("the live assignment update could not be loaded");
-    const snapshot = await send("Fetch.getResponseBody", { requestId });
-    const snapshotBody = JSON.parse(Buffer.from(snapshot.body, snapshot.base64Encoded ? "base64" : "utf8").toString("utf8"));
-    await closeAgentsDock(tab);
+    if ((await until(tab, `(${editor})?.value === ${JSON.stringify(words)} && !(${editor}).readOnly &&
+        !(${siblingEditor}) && document.activeElement === (${editor})`)).timed_out) {
+      throw new Error("switching back did not focus the original Builder's saved reply");
+    }
+
+    const before = await waitForRenderedVersion(tab, origin, "the original Builder's reply");
+    const lastGeneration = "2".repeat(64);
+    const config = JSON.stringify({ run, scenario, check: Number(check), generation: lastGeneration, previousVersion: before.workspace_version });
+    await evaluate(tab, `sessionStorage.setItem("test-reply-assignment", ${JSON.stringify(config)});
+      void (window.__replyBeforeAssignment = (${row}));`);
     const addedDuringRefresh = " I am still typing.";
     const recoveredWords = words + addedDuringRefresh;
-    await evaluate(tab, `(${editor}).focus(), (${editor}).setSelectionRange((${editor}).value.length, (${editor}).value.length)`);
+    await evaluate(tab, `(${editor}).setSelectionRange((${editor}).value.length, (${editor}).value.length)`);
     await send("Input.insertText", { text: addedDuringRefresh });
-    if ((await until(tab, `document.activeElement === (${editor}) && (${editor}).value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
-      throw new Error("the open composer did not receive the words typed while its assignment update was pending");
-    }
-    await setAssignment(lastGeneration);
-    await respond(requestId, 200, snapshotBody);
+    const next = await advanceStep(origin, "verify-repair-recovery/repair-in-progress");
     const closeSaved = action(row, "Close saved reply");
-    if ((await until(tab, `document.activeElement === (${closeSaved}) && (${editor})?.readOnly &&
+    if ((await until(tab, `(${row}) === window.__replyBeforeAssignment &&
+        document.activeElement === (${closeSaved}) && (${editor})?.readOnly &&
         (${editor}).value === ${JSON.stringify(recoveredWords)} && !(${submit})`)).timed_out) {
       throw new Error("live reassignment did not keep the focused reply and its latest words in recovery");
     }
-    await send("Fetch.disable", {});
     await requireSavedVerificationReply(tab, recoveredWords);
     await reloadWorkspace(tab);
     await openVerify();
@@ -2911,6 +2860,7 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
     await send("Input.insertText", { text: freshWords });
     await requireSavedVerificationReply(tab, freshWords, lastGeneration);
     if (tab.sentMessageRequests !== 1) throw new Error("recovery, discard or reopening posted a message");
+    return next;
   } finally {
     await closeTab(tab);
     await buildTab.dt.send("Page.bringToFront", {}, buildTab.sessionId);
@@ -7987,7 +7937,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   while (!state.done) {
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
       failedCheckReply = await replyToFailedCheck(tab, verificationBeforeAssignment, captureDir, viewports, themes);
-      await checkFailedReplyInterruption(tab, captureDir, viewports, themes, input.testDirectory);
     }
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
@@ -8490,6 +8439,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await checkHeldActivityRecovery(tab, origin, captureDir);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
       state = await checkFilesFocusAcrossUpdate(tab, origin, primaryVP, primaryTheme);
+    } else if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
+      const stepped = await checkFailedReplyInterruption(tab, captureDir, viewports, themes, input.testDirectory);
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     } else if (scenarioName === "answer-receipt" && state.step_name === "answers-applied") {
       state = await checkDesignCheckOffStage(tab, origin, captureDir);
     } else {

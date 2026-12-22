@@ -7956,6 +7956,8 @@ test("a Builder assignment update keeps focus with the failed check or the perso
                   });
                   return read;
                 },
+                delete() { saved = undefined; },
+                put(draft) { saved = draft; },
               }),
             };
             return transaction;
@@ -7967,6 +7969,19 @@ test("a Builder assignment update keeps focus with the failed check or the perso
     },
   };
   try {
+    await t.test("erasing the last words leaves no saved assignment", async () => {
+      const { readVerificationReplyDraft, writeVerificationReplyDraft } = bundleChannelModule(
+        "src/domain/verification-reply-drafts.ts", new Map(), { indexedDB, crypto: globalThis.crypto },
+      );
+      saved = { revision: "draft-1", builder: original, recipientLabel: "Builder · Loans",
+        words: "Words I will erase.", files: [], delivery: "draft" };
+      const key = "demo:run-1:check-loans";
+      const opened = await readVerificationReplyDraft(key);
+      assert.equal(opened.builder.generation, original.generation);
+      const erased = await writeVerificationReplyDraft(key, opened.revision, { ...opened, words: "" });
+      assert.equal(erased.written, true);
+      assert.equal(await readVerificationReplyDraft(key), undefined);
+    });
     const { VerificationFailureReply } = bundleChannelModule(
       "src/features/build/verification-failure-reply.tsx", new Map(), { ...globals, indexedDB },
     );
