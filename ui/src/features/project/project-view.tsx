@@ -1,6 +1,6 @@
 // This view presents the project changes and workspace reference.
-import React from "react";
-import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage } from "../../ui";
+import React, { useLayoutEffect } from "react";
+import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, restoreWorkReadingPlace } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
@@ -138,6 +138,9 @@ export function ProjectHome({
   workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
   composer, build, setAside, mergeChecks, onNavigate, onRetry,
 }: ProjectHomeProps) {
+  useLayoutEffect(() => {
+    if (workspace.initializing_phase === undefined) restoreWorkReadingPlace();
+  });
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
   const discardedNotice = discardedRepairNotice(workspace.test_repair);
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;

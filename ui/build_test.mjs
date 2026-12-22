@@ -8330,12 +8330,12 @@ test("Discover resumes the same saved correction submission without posting a ch
   const first = controller();
   first.openDesignNote("orders", "Anyone can read the report.", context);
   first.draftDesignNote("Only its owner can read it.");
-  await first.sendDesignNote();
+  assert.equal(await first.sendDesignNote(), undefined);
   assert.equal(first.state.designNote.error, "Response interrupted.");
   const reopened = controller();
   reopened.openDesignNote("orders", "Anyone can read the report.", context);
   assert.equal(reopened.state.designNote.words, "Only its owner can read it.");
-  await reopened.sendDesignNote();
+  assert.equal(await reopened.sendDesignNote(), "saved");
   assert.deepEqual(sent, Array(2).fill({
     change_id: "orders", outcomes_revision: 2, subject: { target: { type: "outcome", value: { number: 3 } } },
     text: "Only its owner can read it.", idempotency_key: "correction-1", replaces: "earlier",

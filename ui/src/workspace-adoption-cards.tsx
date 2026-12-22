@@ -314,7 +314,7 @@ export interface WorkspaceBriefStageProps {
   onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
-  onSendNote: () => void;
+  onSendNote: () => Promise<string | undefined>;
   onOpenModels: (opener: HTMLButtonElement) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;

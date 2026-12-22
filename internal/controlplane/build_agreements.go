@@ -26,8 +26,8 @@ type mergedBuildTarget struct {
 	agreements    []buildAgreement
 }
 
-// projectAgreements uses design order for waiting work. It keeps the ready
-// prefix intact when an earlier agreement is still being reconciled.
+// projectAgreements lists waiting work in design order. Ready is the leading
+// segment of Waiting, in the same order, and stops at the first order blocker.
 func (c *ControlPlane) projectAgreements(
 	ctx context.Context,
 	records []storedChangeCard,

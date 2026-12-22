@@ -11,7 +11,7 @@ export { renderMessageMarkdown } from "./message-markdown";
 export { headingIDs, resolveDocumentSection } from "./document-sections";
 export {
   documentReadingPlace, isReturningToDesignReading, restoreDocumentReadingPlace,
-  returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
+  restoreWorkReadingPlace, returningOverviewRevision, returningProposalLink, setDocumentReadingReturn,
 } from "./document-reading-place";
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
