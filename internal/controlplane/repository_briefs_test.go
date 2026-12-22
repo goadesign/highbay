@@ -47,6 +47,23 @@ func (f *repositoryBriefTeam) WakeArchitect(
 	}
 }
 
+// failingFirstNotice fails the first Architect notification it is asked to
+// send, as an interrupted team call would, and passes later ones through.
+type failingFirstNotice struct {
+	*teamServiceFixture
+	failed atomic.Pointer[string]
+}
+
+// WakeArchitect records which change's notification failed.
+func (f *failingFirstNotice) WakeArchitect(
+	ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption,
+) error {
+	if f.failed.CompareAndSwap(nil, &changeID) {
+		return errors.New("the team call was interrupted")
+	}
+	return f.teamServiceFixture.WakeArchitect(ctx, changeID, adoption)
+}
+
 // TestRepositoryBriefSavesWithoutCheckRunner keeps the owner's words and files
 // readable until a baseline passes, even when the owner replaces the checkout.
 func TestRepositoryBriefSavesWithoutCheckRunner(t *testing.T) {
@@ -244,6 +261,38 @@ var _ = Service("shop", func() {})
 		assert.EqualValues(t, "sent", delivery(t, cp, saved.ChangeID).State)
 		assert.EqualValues(t, 3, served,
 			"the submit, the read above and the step after the pass each read the checkout once")
+	})
+
+	t.Run("a failed notice for one queued request still sends the other", func(t *testing.T) {
+		release := holdGoTests(t)
+		repo, commit := newRepo(t)
+		notices := &failingFirstNotice{teamServiceFixture: testTeamBinding().Service.(*teamServiceFixture)}
+		cp := newControlPlane(t, Options{
+			CardsDir: t.TempDir(), WorkspaceDir: repo, Team: &TeamBinding{Owner: team.Owner, Service: notices},
+			ObserveWorkspace: ObserveLocalWorkspace, CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+		})
+		t.Cleanup(release)
+		first, err := cp.StartRepositoryBrief(user, request(commit))
+		require.NoError(t, err)
+		other := request(commit)
+		other.SubmissionKey = "c4a1f2d9-8b6e-4f37-a05c-2e9d7b13f640"
+		other.Brief = "Add a maintenance page."
+		other.Service = genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{})
+		second, err := cp.StartRepositoryBrief(user, other)
+		require.NoError(t, err)
+		release()
+		cp.work.wait(checkWork)
+		failed := notices.failed.Load()
+		require.NotNil(t, failed, "the step after the pass notifies the Architect")
+		require.Contains(t, []string{first.ChangeID, second.ChangeID}, *failed)
+		for _, id := range []string{first.ChangeID, second.ChangeID} {
+			want := "sent"
+			if id == *failed {
+				want = "retry"
+			}
+			assert.EqualValues(t, want, delivery(t, cp, id).State,
+				"a failed notice waits for Retry and the other request is still sent")
+		}
 	})
 
 	t.Run("a request saved before a restart starts its baseline after one inspection", func(t *testing.T) {
