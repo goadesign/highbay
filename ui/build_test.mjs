@@ -5934,7 +5934,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     original: React.createElement("p", null, "Request"),
     disabled: false,
     error: null,
-    draft: { choice: "option:Yes", words: "" },
+    draft: { choice: "custom", words: "Yes" },
     activeNote: null,
     sendingNote: false,
     onDraft: () => {},
@@ -6384,7 +6384,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    questionDraft: { choice: "option:Yes", words: "" },
+    questionDraft: { choice: "custom", words: "Yes" },
     unsentAnswer: "",
     onDraftAnswer: noop,
     historyButton: null,
@@ -8594,6 +8594,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";
     export { DesignStudioHeader } from "./src/ui/design-studio-header.tsx";
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
+    export { RowRequest } from "./src/ui/design-review.tsx";
     export { DecisionImpactRail, DecisionStepper } from "./src/features/proposal/decision-stepper.tsx";
     export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
     export { proposalDecisionStorageKey } from "./src/workspace-route.ts";
@@ -8648,7 +8649,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   });
   const {
     buildDecisionDiagramPreview, findContainingViewKey, DesignStudioHeader, DesignDiagram,
-    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup,
+    DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup, RowRequest,
   } = module.exports;
   const deltasMod = { buildDecisionDiagramPreview, findContainingViewKey };
   const uiMod = { DesignStudioHeader, DesignDiagram };
@@ -8848,6 +8849,44 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(stepperHtml.includes('class="ui-question-pick"') && !stepperHtml.includes('role="radio"'));
   assert.ok(stepperHtml.includes("See what changes") && stepperHtml.includes("Route tasks to their owner."));
   assert.ok(!stepperHtml.includes("Send answers") && stepperHtml.includes(">Send<"));
+  assert.ok(!stepperHtml.includes("ui-channel-audience"), "a Story Decision answer is saved on the proposal, not posted");
+  const cardQuestion = {
+    key: "q-hold", text: "Should we notify @all members when a hold expires?", fromFlow: false,
+    ambiguity: { id: "q-hold", question: "Should we notify @all members when a hold expires?", options: ["Email @all waitlisted patrons", "Send nothing"] },
+  };
+  const channelHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
+    snapshot: snap, questions: [cardQuestion], activeKey: cardQuestion.key, draft: { choice: "", words: "" }, disabled: false,
+    onPreview: () => {}, onDraft: () => {}, onAnswer: () => {},
+  }));
+  const questionAudience = "Everyone in Project channel can read your answer. Choosing an option posts it immediately. " +
+    "It notifies the Architect and anyone you @mention in your own words.";
+  assert.ok(channelHtml.includes(questionAudience),
+    "a Change Card question says its answer is posted to Project channel before the person answers");
+  // Choosing an option posts at once, so the notice comes before the first
+  // option, and every control that posts is described by it.
+  assert.ok(channelHtml.indexOf("ui-channel-audience") >= 0 &&
+    channelHtml.indexOf("ui-channel-audience") < channelHtml.indexOf('class="ui-question-pick"'),
+  "the Project channel notice comes after the options, so a person can post before reading it");
+  const describesWithAudience = (html, tag) => {
+    const ids = /aria-describedby="([^"]+)"/.exec(tag)?.[1].split(" ") ?? [];
+    return ids.some((id) => html.includes(`<p id="${id}" class="ui-channel-audience">`));
+  };
+  const postingControls = [
+    ...(channelHtml.match(/<button class="ui-question-pick"[^>]*>/g) ?? []),
+    ...(channelHtml.match(/<textarea[^>]*>/g) ?? []),
+    ...(channelHtml.match(/<button[^>]*type="submit"[^>]*>/g) ?? []),
+  ];
+  assert.equal(postingControls.length, 4, "expected two options, the answer field and Send");
+  for (const tag of postingControls) {
+    assert.ok(describesWithAudience(channelHtml, tag), `a control that posts is not described by its audience: ${tag}`);
+  }
+  assert.ok(!stepperHtml.includes("-audience"), "a saved Story Decision answer describes no Project channel audience");
+  const askHtml = renderToStaticMarkup(React.createElement(RowRequest, {
+    words: "", intent: "ask", saving: false, disabled: false, error: null, onWords() {}, onCancel() {}, onSend() {},
+  }));
+  assert.ok(askHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message.") &&
+    describesWithAudience(askHtml, askHtml.match(/<textarea[^>]*>/)?.[0] ?? ""),
+  "the question field is not described by who reads and is notified by the question");
   const [firstQuestion] = items;
   const changedQuestion = {
     ...firstQuestion,
@@ -18504,6 +18543,37 @@ test("person-facing copy removes internal plumbing words", () => {
   assert.equal(Array.from(replyHtml.matchAll(/Open saved reply/g)).length, 1);
   assert.ok(replyHtml.indexOf("Second failed check") < replyHtml.indexOf("Open saved reply"),
     "recovery belongs to the exact run and saved check index, including earlier passed checks");
+});
+
+// Answers posted to Project channel keep the Architect's question and option
+// labels out of the person's words, where the server would treat their
+// mentions as the person's, and keep the exact answer the server records.
+test("answers posted for the Architect quote its words and keep only typed words live", () => {
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const { reviseAnswersMessage } = bundleForTest("src/workspace-route.ts");
+  const { unsentAnswerMessage } = bundleForTest("src/features/proposal/proposal-answer-drafts.ts");
+  const option = "Email @all waitlisted patrons";
+  assert.deepEqual(plain(reviseAnswersMessage("holds", "rev-4", "q1", { type: "selected_option", value: option })), {
+    to: "guide", text: "I chose this option.",
+    context: { type: "revise_answers", value: { change_id: "holds", request_revision: "rev-4", answers: { q1: option } } },
+  });
+  assert.equal(reviseAnswersMessage("holds", "rev-4", "q1", { type: "custom_answer", value: "Ask @Skeptic first." }).text,
+    "Ask @Skeptic first.", "the person's own answer keeps its mentions");
+
+  const question = "Should we notify @all members when a hold expires?";
+  const draft = {
+    key: "draft", revision: "rev-3", decisionKey: "hold_notice", question,
+    choice: "custom", words: "Yes, 48 hours, then release to the waitlist.",
+  };
+  const reference = "Earlier proposal question: /views?change=holds&revision=rev-3&version=saved&decision=hold_notice";
+  assert.deepEqual(plain(unsentAnswerMessage("holds", draft)), {
+    to: "guide", text: draft.words,
+    context: { type: "design_note", value: { reference, quotation: question } },
+    attachments: [],
+  });
+  const unquoted = plain(unsentAnswerMessage("holds", { ...draft, question: undefined }));
+  assert.deepEqual([unquoted.text, unquoted.context.value], [draft.words, { reference, quotation: "" }],
+    "a draft saved without its question still names its saved proposal and question");
 });
 
 // B93: the Current design landing carries no tab, resolves to the first tab

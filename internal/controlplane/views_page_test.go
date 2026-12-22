@@ -550,13 +550,13 @@ if (input.fromWork && !input.hasNewDraft) {
   reopened.$('.ui-question-card button[type=submit]').click();
   await control(origin, "wait-held", { key: "POST " + path });
   const key = draftKey(input.revision);
-  const other = { ...JSON.parse(reopened.win.localStorage.getItem(key)), choice: "option:After 15 minutes" };
+  const other = { ...JSON.parse(reopened.win.localStorage.getItem(key)), words: words + " Text me too." };
   reopened.win.localStorage.setItem(key, JSON.stringify(other));
   await control(origin, "release", { key: "POST " + path });
   await until(() => reopened.sent("POST", path).some(request => request.status === 200),
     "submitting the reused answer did not succeed");
   expect(reopened.win.localStorage.getItem(key) === JSON.stringify(other),
-    "submitting cleared a different choice another tab saved with the same words");
+    "submitting cleared a different answer another tab saved");
   const answered = await openPage(origin, { search: current.win.location.search, storage: reopened.win.localStorage });
   await until(() => answered.text("main h1") === "Notify after the package leaves the depot",
     "reopening did not show the answered proposal");
@@ -569,11 +569,21 @@ if (!input.keep) {
     "the proposal did not keep its agreement action in the leading decision");
   const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
     .find((button) => button.textContent === label);
-  answerButton(reopened, "Send as a message").click();
+  expect(reopened.text('main section[aria-label="Unsent answer"] .ui-channel-audience') ===
+    "Notify Architect and anyone you @mention. Everyone in Project channel can read your message.",
+    "the unsent answer did not say who reads and is notified by the post");
+  expect(reopened.doc.getElementById(answerButton(reopened, "Send to Architect").getAttribute("aria-describedby"))
+    ?.classList.contains("ui-channel-audience"), "the unsent answer's send button was not described by its audience");
+  answerButton(reopened, "Send to Architect").click();
   await until(() => !hasDraft(reopened), "posting the message did not clear the submitted draft");
   const [sent] = reopened.sent("POST", "/team/messages");
-  expect(sent?.body.to === "guide" && sent.body.text.includes("> " + input.question) &&
-    sent.body.text.includes(words), "the message lost the original question or words");
+  // The Architect's question travels as the quoted design reference, never in the person's words.
+  const reference = sent?.body.context?.type === "design_note" ? sent.body.context.value : undefined;
+  const linked = reference === undefined ? undefined
+    : new URL(reference.reference.replace("Earlier proposal question: ", ""), origin).searchParams;
+  expect(sent?.body.to === "guide" && sent.body.text === words && reference?.quotation === input.question &&
+    linked?.get("revision") === input.revision && linked?.get("decision") === "notify_delay",
+    "the message lost the original question, its saved proposal, or the person's words");
   answerButton(current, "Discard").click();
   await until(() => !hasDraft(current), "Discard did not remove the draft");
   expect(current.sent("POST", "/team/messages").length === 0, "Discard sent a message");

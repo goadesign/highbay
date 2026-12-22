@@ -412,7 +412,7 @@ func (c *ControlPlane) GetVerification(ctx context.Context, p *genhighbay.GetVer
 func (c *ControlPlane) readVerificationRun(
 	principal Principal, runID string, span trace.Span,
 ) (verifyrun.Request, verifyrun.State, bool, error) {
-	req, state, err := c.readAuthorizedVerificationRun(principal, runID, span)
+	req, state, err := c.readOwnedVerificationRun(principal, runID, span)
 	if err != nil {
 		return verifyrun.Request{}, verifyrun.State{}, false, err
 	}
@@ -448,9 +448,9 @@ func (c *ControlPlane) readVerificationRun(
 	return req, state, inputsCurrent, nil
 }
 
-// readAuthorizedVerificationRun accesses the exact persisted run and authorizes
-// its caller before exposing its report to any internal read.
-func (c *ControlPlane) readAuthorizedVerificationRun(
+// readOwnedVerificationRun verifies the saved run's project owner.
+// Callers still enforce any additional restrictions for their role.
+func (c *ControlPlane) readOwnedVerificationRun(
 	principal Principal, runID string, span trace.Span,
 ) (verifyrun.Request, verifyrun.State, error) {
 	runsDir := c.runsDir

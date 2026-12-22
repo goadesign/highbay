@@ -1,6 +1,6 @@
 // Place each unsent answer without changing the revision under which it was written.
-import type { WorkspaceAddress } from "../../domain/journey";
-import type { QuestionDraft } from "../../ui";
+import { workspaceURL, type WorkspaceAddress } from "../../domain/journey";
+import type { Operations } from "../../types";
 import {
   proposalDecisionStorageKey, readProposalAnswer, readProposalDrafts, readProposalRevisionDrafts,
   type ProposalAnswerDraft, type StoredProposalAnswer,
@@ -38,24 +38,36 @@ export function proposalAnswerDrafts(
   return { carried, unplaced };
 }
 
-// stillAnswers excludes a changed question or a choice the Architect withdrew.
+// stillAnswers excludes a changed question.
 function stillAnswers(question: ProposalQuestionItem, draft: ProposalAnswerDraft): boolean {
-  if (question.text !== draft.question || question.earlier !== undefined || question.agreedObligations !== undefined ||
-    question.answer !== undefined || question.earlierAnswerReview !== undefined) return false;
-  if (!draft.choice.startsWith("option:")) return true;
-  const choice = draft.choice.slice("option:".length);
-  return question.decision?.options.some((option) => option.label === choice)
-    ?? question.ambiguity?.options.includes(choice) ?? false;
+  return question.text === draft.question && question.earlier === undefined && question.agreedObligations === undefined &&
+    question.answer === undefined && question.earlierAnswerReview === undefined;
 }
 
 // UnsentProposalAnswer keeps the question and displayed answer from one
 // draft so the recovery view never pairs text from different editors.
 export type UnsentProposalAnswer = Pick<ProposalAnswerDraft, "key" | "decisionKey" | "question" | "words">;
 
-// proposalAnswerWords returns the words the reader entered or the label of
-// their selected option.
-export function proposalAnswerWords(draft: QuestionDraft): string {
-  return draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words;
+// unsentAnswerMessage asks the Architect about an answer drafted on an
+// earlier proposal. The question is the Architect's wording, so it travels as
+// the quoted design reference, which names the saved proposal and question;
+// only the words the reader typed become the message text, with their
+// mentions.
+export function unsentAnswerMessage(changeID: string, draft: ProposalAnswerDraft): Operations["send_team_message"]["request"] {
+  return {
+    to: "guide",
+    text: draft.words,
+    context: {
+      type: "design_note",
+      value: {
+        reference: "Earlier proposal question: " + workspaceURL({
+          kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true, decision: draft.decisionKey },
+        }),
+        quotation: draft.question ?? "",
+      },
+    },
+    attachments: [],
+  };
 }
 
 // unsentProposalAnswers reads the focused draft or the drafts saved under
@@ -71,14 +83,11 @@ export function unsentProposalAnswers(
     const decisionKey = proposal.decision;
     const key = proposalDecisionStorageKey(draftScope, address.id, proposal.revision, decisionKey);
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    if (draft.choice.startsWith("option:") || draft.words !== "") {
-      const words = proposalAnswerWords(draft);
-      return words === "" ? [] : [{ key, decisionKey, question: draft.question, words }];
-    }
+    if (draft.words !== "") return [{ key, decisionKey, question: draft.question, words: draft.words }];
   }
   const receipt = proposal?.receipt;
   return readProposalRevisionDrafts(draftScope, address.id, proposal?.revision,
     receipt?.kind === "update" ? receipt.updateID : undefined)
-    .map((draft) => ({ key: draft.key, decisionKey: draft.decisionKey, question: draft.question, words: proposalAnswerWords(draft) }))
+    .map((draft) => ({ key: draft.key, decisionKey: draft.decisionKey, question: draft.question, words: draft.words }))
     .filter((draft) => draft.words !== "");
 }

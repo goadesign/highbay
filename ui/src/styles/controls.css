@@ -353,6 +353,13 @@
   color: var(--muted);
 }
 
+.ui-channel-audience {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .row-request-actions {
   display: flex;
   flex-wrap: wrap;

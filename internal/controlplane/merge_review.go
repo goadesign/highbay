@@ -164,7 +164,7 @@ func (c *ControlPlane) mergeReviewRun(
 	if !ok || owner.Kind != CallerUser {
 		return Principal{}, verifyrun.Run{}, genhighbay.MakeForbidden(errors.New("Only the project owner can review a merge."))
 	}
-	req, state, err := c.readAuthorizedVerificationRun(owner, runID, trace.SpanFromContext(ctx))
+	req, state, err := c.readOwnedVerificationRun(owner, runID, trace.SpanFromContext(ctx))
 	if err != nil {
 		return Principal{}, verifyrun.Run{}, mergeReviewReadError(ctx, err)
 	}
