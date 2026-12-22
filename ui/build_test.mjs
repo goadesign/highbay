@@ -2351,7 +2351,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(groupedReview.querySelector(".repair-file-directory").textContent, "internal/orders/");
   assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/price.go"]').textContent, "price.go");
   assert.equal(groupedReview.querySelector('button[aria-label="Open internal/orders/discount.go"]').textContent, "discount.go");
-  assert.equal(groupedReview.querySelector('[aria-expanded="false"][aria-controls]'), null,
+  assert.ok(groupedReview.querySelector('[aria-expanded="false"][aria-controls]') === null,
     "a short category keeps every file directly openable");
 
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
@@ -2916,7 +2916,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(sheetMarkup().includes("Repair commit"), false, "the open file's version line names the commit once");
   sheet.closeDiffFile();
   assert.equal(sheet.state.diff.source, null);
-  assert.equal(JSDOM.fragment(sheetMarkup()).querySelector(".saved-patch")?.closest("[hidden]"), null);
+  assert.ok(JSDOM.fragment(sheetMarkup()).querySelector(".saved-patch")?.closest("[hidden]") === null,
+    "the saved patch is present and visible after closing its source");
   assert.ok(sheetMarkup().includes("Load more diff"));
 
   // A deleted file opens at the starting commit, the version Git removed.
@@ -3364,7 +3365,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.match(largeWorkflowGroup.querySelector("h3").textContent, /Workflows and docs to delete.*2,?000/);
   assert.match(largeWorkflowGroup.textContent, /should cover only retired legacy code/);
   assert.equal(largeWorkflowGroup.querySelectorAll('.repair-file-row').length, 5);
-  assert.equal(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge'), null);
+  assert.ok(largeWorkflowGroup.querySelector('.repair-file-row .ui-badge') === null,
+    "the retired workflow rows have no modification badge");
   assert.equal(largeWorkflowGroup.querySelector('button[aria-expanded="false"]').textContent, "Browse files");
   assert.match(largeCleanup.textContent, /Approve and apply cleanup/);
   const significantNames = ["docs/notes one.md", "docs/notes\tone.md", String.raw`docs/notes\tone.md`];
@@ -4662,7 +4664,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const retiredFiles = readyCleanup.candidate.retired_files;
   assert.deepEqual(cleanupGroups(earlierCleanup), [[`Files to delete (${retiredFiles.length})`,
     retiredFiles.map((file) => `Open ${file}`), []]]);
-  assert.equal(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]"), null);
+  assert.ok(JSDOM.fragment(earlierCleanup).querySelector("button[data-patch-file]") === null,
+    "the earlier cleanup uses the authoritative file list");
   const cleanupOpen = cleanupSheet.openDiffFile("cmd/legacy/main.go");
   assert.equal(cleanupReads[0].op, "get_legacy_cleanup_file_source");
   assert.deepEqual({ ...cleanupReads[0].payload },
@@ -7715,7 +7718,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     const drafts = Array.from({ length: 15 }, (_, index) => `Draft ${index + 1}\n${"Keep these words. ".repeat(40)}`);
     drafts.forEach((words, index) => localStorage.setItem(`highbay.sample.design-note:orders:row ${index + 1}`, words));
     render("refunds");
-    assert.equal(host.querySelector("button"), null, "an empty request has no recovery action");
+    assert.ok(host.querySelector("button") === null, "an empty request has no recovery action");
     render("orders");
     assert.equal(read, 0, "showing the recovery action reads no draft words");
     const beforeRender = listed;
@@ -7758,7 +7761,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     assert.equal(copyStatus(), "Clipboard unavailable. Select and copy the draft text.");
     assert.equal(dialog.querySelector("blockquote").textContent, drafts[14], "the entire draft stays available after refusal");
     React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
-    assert.equal(host.querySelector("dialog[open]"), null);
+    assert.ok(host.querySelector("dialog[open]") === null, "closing draft recovery dismisses its open dialog");
     assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");
   } finally {
     React.act(() => root.unmount());
@@ -10225,7 +10228,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     const root = createRoot(container);
     // 1. Direct unmount while open restores focus to the connected opener.
     openerBtn.focus();
-    assert.equal(dom.window.document.activeElement, openerBtn);
+    assert.ok(dom.window.document.activeElement === openerBtn, "the connected opener receives focus");
     ReactDOM.flushSync(() => {
       root.render(React.createElement(DomModalDialog, {
         id: "unmount-opener-dialog",
@@ -10237,11 +10240,11 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     const insideAction = dom.window.document.getElementById("inside-action");
     assert.ok(insideAction !== null, "mounted ModalDialog renders its children");
     insideAction.focus();
-    assert.equal(dom.window.document.activeElement, insideAction);
+    assert.ok(dom.window.document.activeElement === insideAction, "focus moves to the action in the open dialog");
     ReactDOM.flushSync(() => {
       root.render(null);
     });
-    assert.equal(dom.window.document.activeElement, openerBtn,
+    assert.ok(dom.window.document.activeElement === openerBtn,
       "unmounting an open ModalDialog returns focus to its opener");
 
     // 2. Direct unmount while open uses returnFocusTo fallback when opener was removed.
@@ -10260,7 +10263,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     ReactDOM.flushSync(() => {
       root.render(null);
     });
-    assert.equal(dom.window.document.activeElement, fallbackBtn,
+    assert.ok(dom.window.document.activeElement === fallbackBtn,
       "unmounting an open ModalDialog restores returnFocusTo fallback when opener detached");
 
     root.unmount();
@@ -10317,7 +10320,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
     assert.equal(trigger()?.getAttribute("aria-expanded"), "false");
     assert.match(host.textContent, /Sent · Waiting to be read/);
     assert.doesNotMatch(host.textContent, /stays idle|hasn't read/);
-    assert.equal(detail(), null, "a normal handoff keeps recovery collapsed");
+    assert.ok(detail() === null, "a normal handoff keeps recovery collapsed");
 
     openHelp();
     assert.match(detail().textContent, /If the Architect stays idle, ask it to read Project channel in its terminal/);
@@ -10326,29 +10329,30 @@ test("unread delivery offers recovery on demand for the current idle recipient",
 
     const skeptic = { ...agent, handle: "skeptic-1", role: "skeptic", terminal_managed: false };
     render({ ...unread, agent: skeptic, sent: { ...sent, seq: 15 } });
-    assert.equal(detail(), null, "a later message to a different agent has its own closed help");
+    assert.ok(detail() === null, "a later message to a different agent has its own closed help");
     openHelp();
     assert.match(detail().textContent, /ask it to read Project channel in the terminal where you started it/);
     assert.match(detail().textContent, /Skeptic/);
-    assert.equal(detail().querySelector("button"), null, "an attached session offers guidance without a terminal action");
+    assert.ok(detail().querySelector("button") === null,
+      "an attached session offers guidance without a terminal action");
 
     const stillUnread = { ...unread, agent: { ...skeptic, state_since: "2026-12-20T09:00:00Z" } };
     render(stillUnread);
-    assert.equal(detail(), null, "a new observed wait closes help for the previous session state");
+    assert.ok(detail() === null, "a new observed wait closes help for the previous session state");
     openHelp();
     render({ ...stillUnread, phase: "read", agent: { ...stillUnread.agent, channel_read_seq: 15 }, readByAgent: true });
-    assert.equal(detail(), null);
-    assert.equal(trigger(), null);
+    assert.ok(detail() === null, "the read receipt closes recovery help");
+    assert.ok(trigger() === null, "the read receipt removes the recovery action");
     assert.match(host.textContent, /Read by Skeptic/);
     await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    assert.equal(document.activeElement, composer.current, "closing for a read returns focus to the channel composer");
+    assert.ok(document.activeElement === composer.current, "closing for a read returns focus to the channel composer");
 
     render({ ...unread, agent: { ...agent, state: "working" } });
-    assert.equal(trigger(), null, "a working agent needs no recovery help");
+    assert.ok(trigger() === null, "a working agent needs no recovery help");
     render({ ...unread, phase: "read_unknown" });
-    assert.equal(trigger(), null, "an unknown read position cannot justify recovery help");
+    assert.ok(trigger() === null, "an unknown read position cannot justify recovery help");
     render(unread, false);
-    assert.equal(trigger(), null, "only the connected Project channel supplies recovery help");
+    assert.ok(trigger() === null, "only the connected Project channel supplies recovery help");
   } finally {
     React.act(() => root.unmount());
     await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -10393,7 +10397,7 @@ test("early agreement closes when the review finishes or the proposal changes", 
     React.act(() => dialog().querySelector("[aria-expanded]").click());
   };
   const assertClosed = () => {
-    assert.equal(dialog(), null);
+    assert.ok(dialog() === null, "closing early agreement dismisses its dialog");
     const coverage = host.querySelectorAll(".proposal-agreement-coverage");
     assert.equal(coverage.length, 1, "a closed dialog leaves only the inline coverage note and its IDs");
     assert.equal(coverage[0].querySelector("[aria-expanded]").getAttribute("aria-expanded"), "false");
@@ -13367,7 +13371,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     React.act(() => renderRoster(roster, "builder-15"));
     assert.deepEqual(Array.from(host.querySelectorAll("[data-activity-role]"), (card) => card.dataset.activityRole),
       roster.map(({ handle }) => handle), "a warning from an arriving agent appends without moving the visible cards");
-    assert.equal(dom.window.document.activeElement, message, "adding a card keeps the reader's focused action");
+    assert.ok(dom.window.document.activeElement === message, "adding a card keeps the reader's focused action");
     assert.equal(host.querySelector('[data-activity-role="builder-15"] [data-activity-recovery]').textContent, "Open terminal");
 
     await t.test("a new phone question takes precedence over the saved open Activity panel", () => {
@@ -13480,7 +13484,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
       hasTerminal = false;
       React.act(render);
-      assert.equal(roleAction("Open terminal"), undefined, "losing the repair terminal removes its action");
+      assert.ok(roleAction("Open terminal") === undefined, "losing the repair terminal removes its action");
       assert.ok(roleAction("Message"), "the repair card still offers a message");
       hasTerminal = true;
       React.act(render);
@@ -13663,7 +13667,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       })));
     });
-    assert.equal(host.querySelector(".channel-jump:not([inert])"), null,
+    assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
@@ -13730,21 +13734,21 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(() => read.click());
       const reading = before.querySelector("pre");
       reading.focus();
-      assert.equal(dom.window.document.activeElement, reading);
+      assert.ok(dom.window.document.activeElement === reading, "focus moves into the saved text");
 
       renderUpdates({ ...update, status: { state: "applied", request_revision: "r2", changes: [] } });
       assert.equal(currentRow()?.querySelector("pre")?.textContent, "The same saved text.",
         "the saved words must stay expanded when the update moves to Earlier");
-      assert.equal(dom.window.document.activeElement, currentRow()?.querySelector("pre"),
+      assert.ok(dom.window.document.activeElement === currentRow()?.querySelector("pre"),
         "keyboard focus must stay with the same saved text when its update completes");
 
       renderUpdates({ ...update, status: { state: "pending" } }, "cancel-update");
       const cancel = [...currentRow().querySelectorAll("button")].find((button) => button.textContent === "Cancel update");
       cancel.focus();
-      assert.equal(dom.window.document.activeElement, cancel);
+      assert.ok(dom.window.document.activeElement === cancel, "the Cancel update action receives focus");
       renderUpdates({ ...update, status: { state: "cancelled" } }, "cancel-update");
       assert.equal(cancel.isConnected, false);
-      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".he-top"),
+      assert.ok(dom.window.document.activeElement === currentRow().querySelector(".he-top"),
         "when Cancel update disappears, focus stays in that update");
     });
 
@@ -13787,7 +13791,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
       render({ ...request, status: { state: "applied", request_revision: "r2", changes: [] } });
       assert.equal(withdraw.isConnected, false);
-      assert.equal(dom.window.document.activeElement, row().querySelector(".he-top"));
+      assert.ok(dom.window.document.activeElement === row().querySelector(".he-top"),
+        "focus returns to the request heading when Withdraw disappears");
       const source = new URL(original().href);
       assert.equal(source.searchParams.get("revision"), "r1");
       assert.equal(source.searchParams.get("flow"), "ship");
@@ -13832,15 +13837,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
         assert.ok(pane !== null, `${place} pane renders beside the work`);
         assert.equal(pane.style.left, place === "rail" ? "320px" : "",
           "only the rail pane takes its horizontal position from the host column");
-        assert.equal(host.querySelector("dialog"), null, `${place} pane is not a modal dialog`);
+        assert.ok(host.querySelector("dialog") === null, `${place} pane is not a modal dialog`);
         const heading = pane.querySelector("h2");
-        assert.equal(dom.window.document.activeElement, heading,
+        assert.ok(dom.window.document.activeElement === heading,
           `${place} pane opening moves focus to its heading`);
         assert.equal(pane.querySelector(".dp-back")?.getAttribute("aria-label"), "Back to your request",
           `${place} pane back button is named from returnTo, which the phone sheet uses`);
         assert.equal(pane.querySelector(".dp-close")?.getAttribute("aria-label"), "Close Your answers",
           `${place} pane close button is named Close + title`);
-        assert.equal(pane.querySelector(".dp-expand"), null,
+        assert.ok(pane.querySelector(".dp-expand") === null,
           `${place} pane shows no Expand control without onExpand`);
         const modal = dom.window.document.createElement("dialog");
         modal.setAttribute("open", "");
@@ -13854,8 +13859,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
         React.act(() => {
           dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
-        assert.equal(host.querySelector(".dp"), null, `${place} pane Escape closes it`);
-        assert.equal(dom.window.document.activeElement, opener,
+        assert.ok(host.querySelector(".dp") === null, `${place} pane Escape closes it`);
+        assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
       }
     });
@@ -14871,7 +14876,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "initial auto-follow selects blocked service row");
     assert.equal(detail().textContent.includes("Add loan validation"), false,
       "the activity panel owns the Builder's live checklist");
-    assert.equal(detail().querySelector('[data-animated="true"]'), null,
+    assert.ok(detail().querySelector('[data-animated="true"]') === null,
       "needs_you Builder checklist stays motionless");
 
     // 2. Clicking Catalog switches detail pane and sticks even when phase changes to verifying on same targetID.
@@ -14879,7 +14884,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { catalogTab.click(); });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
     assert.equal(catalogTab.getAttribute("aria-selected"), "true");
-    assert.equal(detail().querySelector('[data-animated="true"]'), null,
+    assert.ok(detail().querySelector('[data-animated="true"]') === null,
       "the Build task list stays motionless");
 
     React.act(() => { root.render(React.createElement(BuildView, { ...baseProps, phase: "verifying" })); });
@@ -14975,7 +14980,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     const unattributed = [...detail().querySelectorAll(".build-failure-list li")];
     assert.equal(unattributed.length, 2, "identical wording without a target does not borrow the other failure’s service");
-    assert.equal(unattributed[1].querySelector(".build-failure-meta"), null);
+    assert.ok(unattributed[1].querySelector(".build-failure-meta") === null,
+      "the unattributed failure has no service label");
 
     // 5. ARIA tablist semantics: vertical orientation on ul and presentation on li items.
     const tablist = host.querySelector("ul.build-list");
@@ -15098,7 +15104,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         }],
       }));
     });
-    assert.equal(terminalRow(), undefined);
+    assert.ok(terminalRow() === undefined, "a stopped Builder with an error has no Open terminal row");
     assert.equal(detail().lastElementChild.textContent, "Agent error.",
       "without a terminal action, the reason is the last line of the detail");
 
@@ -15113,7 +15119,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         onVerifyNow: () => {},
       }));
     });
-    assert.equal(host.querySelector(".build-alerts"), null,
+    assert.ok(host.querySelector(".build-alerts") === null,
       "recovery lives inside #build-stage-detail so .build-list never shifts");
     assert.equal((detail().textContent.match(/Run verification now/g) ?? []).length, 1,
       "Run verification now is rendered once, not duplicated");
@@ -15140,7 +15146,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       ...repairBuild, targetID: "tgt-repair-notices",
       services: [{ id: "notices", title: "Notices", detail: "Repairing", checked: false, active: true, conflicts: [] }],
     })); });
-    assert.equal(detail().querySelector(".build-failure-list"), null, "a service without a matching target receives no borrowed failures");
+    assert.ok(detail().querySelector(".build-failure-list") === null,
+      "a service without a matching target receives no borrowed failures");
     const fullRepairResult = detail().querySelector('a[href*="verdict=run-rep"]');
     assert.equal(fullRepairResult?.textContent, "Review result", "the full report opens the actual repair run");
     React.act(() => { root.render(React.createElement(BuildView, {
@@ -15160,7 +15167,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const builderFocusBtn = detail().querySelector(".build-detail-worker button");
     assert.ok(builderFocusBtn !== null, "Builder focus button renders in detail pane");
     React.act(() => { builderFocusBtn.focus(); });
-    assert.equal(dom.window.document.activeElement, builderFocusBtn);
+    assert.ok(dom.window.document.activeElement === builderFocusBtn,
+      "focus starts on the Builder action in the detail pane");
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
@@ -15181,7 +15189,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
       "focus inside #build-stage-detail survives service transitioning to checked during verifying");
-    assert.equal(dom.window.document.activeElement, builderFocusBtn,
+    assert.ok(dom.window.document.activeElement === builderFocusBtn,
       "Builder button stays mounted and focused when the service becomes checked");
     assert.ok(host.querySelector('[id="build-tab-service:catalog"] [data-check-settling]'),
       "the same service row settles its check when it becomes checked");
@@ -15205,7 +15213,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
       "focus inside #build-stage-detail prevents auto-switching away to Verify on review_ready");
-    assert.equal(dom.window.document.activeElement, builderFocusBtn,
+    assert.ok(dom.window.document.activeElement === builderFocusBtn,
       "keyboard focus stays on the focused Builder button across checked -> review_ready");
     assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review result"),
       "the header opens the verification result while the user remains in service detail");
@@ -15368,7 +15376,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
     React.act(() => { button("Open Acceptance tests").click(); });
     assert.equal(detail().getAttribute("data-build-row"), "tests");
-    assert.equal(detail().querySelector('[aria-label="Tester checklist"]'), null,
+    assert.ok(detail().querySelector('[aria-label="Tester checklist"]') === null,
       "the submitted tests replace the Tester's checklist");
     assert.ok(terminalRow()?.textContent.includes("Needs permission."),
       "the Tester's terminal and reason stay in its row after it submits");
@@ -15422,7 +15430,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(detail().getAttribute("data-build-row"), "service:loans");
     assert.ok(terminalRow()?.textContent.includes("Waiting for your input."),
       "the Builder's terminal and reason are in its row before it reads the repair");
-    assert.equal(detail().querySelector('[aria-label="Builder checklist"]'), null, "no checklist from outside the Build");
+    assert.ok(detail().querySelector('[aria-label="Builder checklist"]') === null, "no checklist from outside the Build");
     React.act(() => { button("Open terminal").click(); });
     React.act(() => { button("Message").click(); });
     React.act(() => { host.querySelector('[id="build-tab-verify"]').click(); });
@@ -16853,7 +16861,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ctrl.state.quickMessageOpen, false);
     dom.window.document.body.focus();
     flushRAF();
-    assert.equal(dom.window.document.activeElement, openerBtn, "closing Cmd+J restores focus to opener");
+    assert.ok(dom.window.document.activeElement === openerBtn, "closing Cmd+J restores focus to opener");
 
     // Switching dock tab to "channel" closes QuickMessagePopover and cancels opener restore.
     const otherBtn = dom.window.document.createElement("button");
@@ -16867,7 +16875,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     ctrl.selectTab("channel");
     assert.equal(ctrl.state.quickMessageOpen, false, "selectTab('channel') closes QuickMessagePopover");
     flushRAF();
-    assert.equal(dom.window.document.activeElement, otherBtn,
+    assert.ok(dom.window.document.activeElement === otherBtn,
       "switching to Project channel must not restore focus back to Cmd+J opener");
 
     // 3. Mounted ArrivalToast: 7s auto-tuck timer pauses on pointerenter / focus and resumes on leave / blur.
@@ -17013,7 +17021,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(trayEl.textContent.includes("**"), false, "NeedsYouTray never leaks raw Markdown asterisks");
     assert.equal(trayEl.textContent.includes("Show full message"), false,
       "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
-    assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge'), null,
+    assert.ok(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge') === null,
       "NeedsYouTray question rows omit redundant badges");
     assert.deepEqual(Array.from(trayEl.querySelectorAll('[data-kind="person_question"]'), row =>
       row.querySelector(".needs-you-tray-meta")?.textContent?.match(/Orders|Returns/)?.[0]), ["Orders", "Returns"],
@@ -17126,12 +17134,12 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const composerEl = host.querySelector('textarea[aria-label="Message the agents"]');
     assert.ok(composerEl !== null, "ProjectChannel composer rendered");
     const originalQuestion = dom.window.document.getElementById("channel-message-#shop:1");
-    assert.equal(dom.window.document.activeElement, originalQuestion,
+    assert.ok(dom.window.document.activeElement === originalQuestion,
       "opening the exact original focuses its channel row");
     assert.deepEqual(replyParents, [], "opening a post does not start a reply");
     await React.act(async () => originalQuestion.querySelector("button[aria-label^='Reply to']").click());
     assert.deepEqual(replyParents, [1]);
-    assert.equal(dom.window.document.activeElement, composerEl,
+    assert.ok(dom.window.document.activeElement === composerEl,
       "the channel row's explicit Reply moves focus to the composer");
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
@@ -17742,8 +17750,8 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
   );
   try {
     assert.match(text, /Flows describe how a request moves through your services\. The Architect adds them when a change needs one\./);
-    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero flows");
-    assert.equal(rootElement.querySelector(".fl-rail-count"), null, "no count over zero flows");
+    assert.ok(rootElement.querySelector('input[type="search"]') === null, "no filter box over zero flows");
+    assert.ok(rootElement.querySelector(".fl-rail-count") === null, "no count over zero flows");
     assert.doesNotMatch(text, /The evaluation contains no flows/);
     // A design nobody has checked yet must not claim flows are absent.
     await rerender({ snapshot: { ...snapshot, refresh_state: "none" }, address: inspectAddress, onNavigate: noopNavigate });
@@ -17780,7 +17788,7 @@ test("empty contracts tab shows one line and no search chrome", async () => {
   );
   try {
     assert.match(text, /This design has no service contracts\./);
-    assert.equal(rootElement.querySelector('input[type="search"]'), null, "no filter box over zero contracts");
+    assert.ok(rootElement.querySelector('input[type="search"]') === null, "no filter box over zero contracts");
   } finally { await cleanup(); }
 });
 
@@ -17921,7 +17929,7 @@ test("contracts empty line follows whether the design was checked", async () => 
     );
     try {
       assert.ok(text.includes(line), JSON.stringify(over) + " shows: " + line);
-      assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
+      assert.ok(rootElement.querySelector('input[placeholder="Filter contracts…"]') === null, "no filter box"); // eslint-disable-line
     } finally { await cleanup(); }
   }
 });
@@ -18197,7 +18205,7 @@ test("authored design links focus and highlight compatible headings", async () =
     }
     await rerender(props("old-retries"));
     assert.match(doc.activeElement.textContent, /linked section is missing/);
-    assert.equal(rootElement.querySelector("[data-jump-highlight]"), null);
+    assert.ok(rootElement.querySelector("[data-jump-highlight]") === null, "a missing section leaves no previous jump highlight");
   } finally { await cleanup(); }
 });
 
@@ -18223,7 +18231,7 @@ test("Back restores a repository link when its proposal becomes an earlier versi
     link.href = "/views?change=library&revision=one&version=saved&view=document&file=README.md&repository-document=first";
     setDocumentReadingReturn(state);
     assert.equal(restoreDocumentReadingPlace(region), true);
-    assert.equal(document.activeElement, link);
+    assert.ok(document.activeElement === link, "Back restores focus to the repository link");
     assert.equal(region.scrollTop, 140);
   } finally { window.close(); }
 });
