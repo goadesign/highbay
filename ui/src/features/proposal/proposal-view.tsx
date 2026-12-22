@@ -25,7 +25,7 @@ import {
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { ProposalFlow, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
+import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
 import { proposalAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
@@ -228,7 +228,6 @@ export function ProposalView({
     }
     onToggleReview();
   };
-  const [flowKey, setFlowKey] = useState<string>();
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, StoredProposalAnswer>>({});
   const [answerEdit, setAnswerEdit] = useState<{
     scope: string; key: string; later?: DecisionSubmission; error?: string;
@@ -288,10 +287,6 @@ export function ProposalView({
   const questionFlowKey = activeQuestion?.decision?.flow_key;
   const questionFlow = questionFlowKey === undefined ? undefined
     : snapshot.flows.find((item) => item.key === questionFlowKey);
-  // The flow list opens only the flow the person picked. The question's flow
-  // stays beside the question, so the list never repeats it and All flows
-  // always returns to the list.
-  const flow = snapshot.flows.find((item) => item.key === flowKey);
   const questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey);
   const followingQuestion = questionIndex < 0 ? undefined : unanswered[questionIndex + 1];
   const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);
@@ -841,48 +836,14 @@ export function ProposalView({
           ) : null}
           {agreementLeads || receipt !== undefined ? null : feedback}
           {snapshot.flows.length > 0 ? (
-            <section className="proposal-section">
-              <div className="section-heading">
-                <h2>{flow === undefined ? "Flows" : flowName(flow)}</h2>
-                {flow === undefined ? null : (
-                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
-                )}
-              </div>
-              <RowRequestLegend />
-              {flow === undefined ? (
-                <Ledger label="Flows">
-                  {snapshot.flows.map((item) => {
-                    const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item) };
-                    const qualifier = qualifiers.get(item);
-                    return (
-                      <LedgerRow
-                        key={item.key}
-                        correction={{
-                          label: "Request a change to " + row.subject,
-                          expanded: rowCorrection(activeNote, changeID, version, row.target) !== null,
-                          disabled,
-                          onClick: () => toggleCorrection(row),
-                        }}
-                        request={renderCorrectionBox(row.target)}
-                      >
-                        <LinkButton variant="text" aria-label={row.subject} onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
-                        {qualifier === undefined ? null : <p className="highbay-muted">{qualifier}</p>}
-                        {item.description === undefined ? null : <p>{item.description}</p>}
-                      </LedgerRow>
-                    );
-                  })}
-                </Ledger>
-              ) : (
-                <ProposalFlow
-                  flow={flow}
-                  flowName={flowName(flow)}
-                  disabled={disabled}
-                  isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
-                  onToggleCorrection={toggleCorrection}
-                  renderCorrectionBox={renderCorrectionBox}
-                />
-              )}
-            </section>
+            <ProposalFlows
+              flows={snapshot.flows}
+              qualifiers={qualifiers}
+              disabled={disabled}
+              isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
+              onToggleCorrection={toggleCorrection}
+              renderCorrectionBox={renderCorrectionBox}
+            />
           ) : null}
           {boundary === undefined ? null : (
             <section className="proposal-section">

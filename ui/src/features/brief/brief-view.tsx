@@ -1,5 +1,5 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
@@ -24,7 +24,7 @@ import type { DesignNoteDraft } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
-import { BriefCorrectionReceipt, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
+import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -305,6 +305,23 @@ export function BriefView({
     setReplacing(undefined);
   }
 
+  // cancelReplacement ends the choice that Replace correction in Corrections
+  // started and returns focus to that Replace correction, or to its receipt
+  // when the receipt no longer offers it.
+  function cancelReplacement() {
+    const correctionID = replacing?.correction_id;
+    setReplacing(undefined);
+    if (correctionID === undefined) return;
+    window.requestAnimationFrame(() => {
+      const receipt = document.getElementById(briefCorrectionReceiptID(correctionID));
+      const opener = Array.from(receipt?.querySelectorAll("button") ?? [])
+        .find((button) => !button.disabled && button.textContent?.trim() === "Replace correction");
+      const target = opener ?? receipt;
+      target?.scrollIntoView({ block: "center", inline: "nearest" });
+      target?.focus({ preventScroll: true });
+    });
+  }
+
   function renderCorrection(correction: BriefCorrection, row?: CorrectionRow<DiscoverCorrectionTarget>) {
     const originalSubject = correction.subject.target;
     const currentWording = row?.subject ?? (originalSubject.type === "scope"
@@ -452,12 +469,7 @@ export function BriefView({
               <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
             ) : null}
             {[direction.system_scope, ...direction.outcomes].some((_, row) => offersRequest(row)) ? <RowRequestLegend /> : null}
-            {replacing === undefined || hasDesign ? null : (
-              <div className="workspace-actions">
-                <span role="status">Choose a scope or outcome for the replacement correction.</span>
-                <LinkButton variant="text" onClick={() => setReplacing(undefined)}>Cancel replacement</LinkButton>
-              </div>
-            )}
+            {replacing === undefined || hasDesign ? null : <ReplacementPrompt onCancel={cancelReplacement} />}
             {withdrawalError === null ? null : <p className="workspace-error" role="alert">{withdrawalError}</p>}
             <Ledger label="System scope and outcomes">
               {renderDirectionRow({ target: ["scope"], subject: direction.system_scope })}
@@ -588,5 +600,25 @@ export function BriefSources({ sources }: { sources: readonly BriefSourceRead[] 
         </Ledger>
       </ModalDialog>
     </>
+  );
+}
+
+// ReplacementPrompt asks which row a replacement correction belongs to, the
+// choice that Replace correction in Corrections starts. Only that press mounts
+// it, so its question takes focus and comes into view once, above the scope
+// and outcomes it asks about; later updates never move the page.
+function ReplacementPrompt({ onCancel }: { onCancel: () => void }) {
+  const question = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    question.current?.scrollIntoView({ block: "start", inline: "nearest" });
+    question.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className="workspace-actions brief-replacement-prompt">
+      <p ref={question} tabIndex={-1}>Which part should change?</p>
+      <LinkButton variant="text" onClick={onCancel}>Cancel replacement</LinkButton>
+    </div>
   );
 }

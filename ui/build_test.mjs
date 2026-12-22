@@ -7971,6 +7971,69 @@ test("Activity focuses a reply receipt when it renders without taking focus from
   }
 });
 
+test("a flow title starts the reader at that flow's heading and All flows returns to its title", async () => {
+  const require = createRequire(path.join(dirname, "package.json"));
+  const React = require("react");
+  const { createRoot } = require("react-dom/client");
+  const { JSDOM } = require("jsdom");
+  const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const frames = [];
+  window.requestAnimationFrame = (callback) => frames.push(callback);
+  window.cancelAnimationFrame = () => {};
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function (options) { scrolled.push([this, options?.block]); };
+  const runtime = {
+    window, document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+    MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle,
+    requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  try {
+    const { ProposalFlows } = bundleChannelModule("src/features/proposal/proposal-preview.tsx", new Map(), runtime);
+    const step = (key, summary) => ({ key, kind: "happens", summary, is_outcome: false, requires_confirmation: false,
+      after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] });
+    // Fifteen flows, the last of them fifteen steps long, reach well past one screen.
+    const flows = Array.from({ length: 15 }, (_, index) => ({
+      key: `flow-${index + 1}`, title: `Parcel flow ${index + 1}`, story: "Parcel arrivals", complete: true,
+      decisions: [], branches: [], examples: [],
+      steps: Array.from({ length: index === 14 ? 15 : 1 }, (_, n) => step(`step-${n + 1}`, `Check arrival group ${n + 1}.`)),
+    }));
+    const root = createRoot(document.getElementById("root"));
+    const runFrames = () => React.act(() => { for (const frame of frames.splice(0)) frame(0); });
+    const flowTitles = () => [...document.querySelectorAll('ul[aria-label="Flows"] .ui-ledger-body button')];
+    await React.act(() => root.render(React.createElement(ProposalFlows, {
+      flows, qualifiers: new Map(), disabled: false, isCorrectionOpen: () => false,
+      onToggleCorrection: () => {}, renderCorrectionBox: () => undefined,
+    })));
+    try {
+      assert.equal(flowTitles().length, 15);
+      await React.act(() => flowTitles()[14].click());
+      await runFrames();
+      const heading = document.querySelector(".section-heading > h2");
+      assert.equal(heading.textContent, "Parcel flow 15");
+      assert.equal(document.querySelectorAll('ul[aria-label="Parcel flow 15"] > li').length, 15);
+      assert.ok(document.activeElement === heading, "the last flow's title starts the reader at its heading");
+      assert.deepEqual(scrolled.splice(0).map(([element, block]) => [element === heading, block]), [[true, "start"]]);
+      const allFlows = [...document.querySelectorAll(".section-heading button")].find((button) => button.textContent === "All flows");
+      await React.act(() => allFlows.click());
+      await runFrames();
+      const opened = flowTitles()[14];
+      assert.ok(document.activeElement === opened, "All flows returns to the title the reader opened");
+      assert.deepEqual(scrolled.splice(0).map(([element, block]) => [element === opened, block]), [[true, "center"]]);
+    } finally {
+      await React.act(() => root.unmount());
+    }
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  }
+});
+
 test("inspection questions preserve existing drafts and send the selected source separately", async () => {
   const passage = "Budget `@all` requests & record the outcome.\n\n".repeat(14);
   const question = "How does this work after a retry?\n".repeat(100).slice(0, 3000);

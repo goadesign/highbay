@@ -1,6 +1,6 @@
 // The walk-ready proposal shows the decision and cases beside Architecture
 // or the reading detail the person opened.
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignMarkdown, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton,
   PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, WorkspaceLink, WorkspaceStage,
@@ -276,6 +276,89 @@ export function SavedProposalOverview({
 }
 
 // ProposalFlow preserves the actual causal predecessors and authored branch labels.
+// ProposalFlows lists a proposal's flows, each with its request icon, and
+// opens the one flow the person picks in the list's place. A question's flow
+// stays beside its question, so the list never repeats it. A title press
+// starts the reader at that flow's heading, and All flows returns to the title
+// it came from or, when that flow is gone, to the list's heading.
+export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
+  flows: StudioFlow[];
+  qualifiers: ReadonlyMap<StudioFlow, string>;
+  disabled: boolean;
+  isCorrectionOpen: (target: CorrectionTarget) => boolean;
+  onToggleCorrection: (row: CorrectionRow) => void;
+  renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
+}) {
+  const [flowKey, setFlowKey] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const flowName = (item: StudioFlow) => [item.title, qualifiers.get(item)].filter(Boolean).join(" · ");
+  const flow = flows.find((item) => item.key === flowKey);
+
+  function openFlow(key: string) {
+    setFlowKey(key);
+    window.requestAnimationFrame(() => {
+      heading.current?.scrollIntoView({ block: "start", inline: "nearest" });
+      heading.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function showAllFlows(subject: string) {
+    setFlowKey(undefined);
+    window.requestAnimationFrame(() => {
+      const title = Array.from(heading.current?.closest("section")?.querySelectorAll<HTMLButtonElement>(".ui-ledger-body button") ?? [])
+        .find((button) => button.getAttribute("aria-label") === subject);
+      const target = title ?? heading.current;
+      target?.scrollIntoView({ block: title === undefined ? "start" : "center", inline: "nearest" });
+      target?.focus({ preventScroll: true });
+    });
+  }
+
+  return (
+    <section className="proposal-section">
+      <div className="section-heading">
+        <h2 ref={heading} tabIndex={-1}>{flow === undefined ? "Flows" : flowName(flow)}</h2>
+        {flow === undefined ? null : (
+          <LinkButton variant="text" onClick={() => showAllFlows(flowName(flow))}>All flows</LinkButton>
+        )}
+      </div>
+      <RowRequestLegend />
+      {flow === undefined ? (
+        <Ledger label="Flows">
+          {flows.map((item) => {
+            const row: CorrectionRow = { target: ["flow", item.key], subject: flowName(item) };
+            const qualifier = qualifiers.get(item);
+            return (
+              <LedgerRow
+                key={item.key}
+                correction={{
+                  label: "Request a change to " + row.subject,
+                  expanded: isCorrectionOpen(row.target),
+                  disabled,
+                  onClick: () => onToggleCorrection(row),
+                }}
+                request={renderCorrectionBox(row.target)}
+              >
+                <LinkButton variant="text" aria-label={row.subject} onClick={() => openFlow(item.key)}>{item.title}</LinkButton>
+                {qualifier === undefined ? null : <p className="highbay-muted">{qualifier}</p>}
+                {item.description === undefined ? null : <p>{item.description}</p>}
+              </LedgerRow>
+            );
+          })}
+        </Ledger>
+      ) : (
+        <ProposalFlow
+          flow={flow}
+          flowName={flowName(flow)}
+          disabled={disabled}
+          isCorrectionOpen={isCorrectionOpen}
+          onToggleCorrection={onToggleCorrection}
+          renderCorrectionBox={renderCorrectionBox}
+        />
+      )}
+    </section>
+  );
+}
+
 export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
   flow: StudioFlow;
   flowName: string;

@@ -5294,6 +5294,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: grid;
     gap: 10px;
   }
+  .proposal-section .section-heading > h2 {
+    scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+  }
+  .proposal-section .section-heading > h2:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
   .overview-status {
     margin: 0;
     color: var(--muted);
@@ -9188,6 +9196,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .brief-original p {
     margin: 0;
     white-space: pre-wrap;
+  }
+  .brief-replacement-prompt > p {
+    margin: 0;
+    scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
+  }
+  .brief-replacement-prompt > p:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 4px;
   }
   .brief-correction-receipt {
     display: grid;
@@ -129374,6 +129391,13 @@ onSend: onSendNote
 function openCorrection(row, replace) {
 revision !== void 0 && (replace === void 0 && rowNoteFor(row.target) !== null ? onCancelNote() : onCorrect(row, revision, replace), setReplacing(void 0));
 }
+function cancelReplacement() {
+let correctionID = replacing?.correction_id;
+setReplacing(void 0), correctionID !== void 0 && window.requestAnimationFrame(() => {
+let receipt = document.getElementById(briefCorrectionReceiptID(correctionID)), target = Array.from(receipt?.querySelectorAll("button") ?? []).find((button) => !button.disabled && button.textContent?.trim() === "Replace correction") ?? receipt;
+target?.scrollIntoView({ block: "center", inline: "nearest" }), target?.focus({ preventScroll: !0 });
+});
+}
 function renderCorrection(correction, row) {
 let originalSubject = correction.subject.target, currentWording = row?.subject ?? (originalSubject.type === "scope" ? direction?.system_scope : direction?.outcomes[originalSubject.value.number - 1]);
 return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
@@ -129505,10 +129529,7 @@ direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx
 setupHeading === void 0 && !canStartSaved ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { children: "What the proposal will cover" }),
 !hasDesign && checkingRequest ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "The Architect waits for the project checks before drafting." }) : null,
 [direction.system_scope, ...direction.outcomes].some((_3, row) => offersRequest(row)) ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(RowRequestLegend, {}) : null,
-replacing === void 0 || hasDesign ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { role: "status", children: "Choose a scope or outcome for the replacement correction." }),
-/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", onClick: () => setReplacing(void 0), children: "Cancel replacement" })
-] }),
+replacing === void 0 || hasDesign ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(ReplacementPrompt, { onCancel: cancelReplacement }),
 withdrawalError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "workspace-error", role: "alert", children: withdrawalError }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(Ledger, { label: "System scope and outcomes", children: [
 renderDirectionRow({ target: ["scope"], subject: direction.system_scope }),
@@ -129614,6 +129635,15 @@ source.read_at === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)
 ] }, index2)) })
 }
 )
+] });
+}
+function ReplacementPrompt({ onCancel }) {
+let question = (0, import_react58.useRef)(null);
+return (0, import_react58.useEffect)(() => {
+question.current?.scrollIntoView({ block: "start", inline: "nearest" }), question.current?.focus({ preventScroll: !0 });
+}, []), /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "workspace-actions brief-replacement-prompt", children: [
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { ref: question, tabIndex: -1, children: "Which part should change?" }),
+/* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", onClick: onCancel, children: "Cancel replacement" })
 ] });
 }
 
@@ -133598,6 +133628,58 @@ surface: "card"
 )
 ] });
 }
+function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }) {
+let [flowKey, setFlowKey] = (0, import_react69.useState)(), heading = (0, import_react69.useRef)(null), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), flow = flows.find((item) => item.key === flowKey);
+function openFlow(key) {
+setFlowKey(key), window.requestAnimationFrame(() => {
+heading.current?.scrollIntoView({ block: "start", inline: "nearest" }), heading.current?.focus({ preventScroll: !0 });
+});
+}
+function showAllFlows(subject) {
+setFlowKey(void 0), window.requestAnimationFrame(() => {
+let title = Array.from(heading.current?.closest("section")?.querySelectorAll(".ui-ledger-body button") ?? []).find((button) => button.getAttribute("aria-label") === subject), target = title ?? heading.current;
+target?.scrollIntoView({ block: title === void 0 ? "start" : "center", inline: "nearest" }), target?.focus({ preventScroll: !0 });
+});
+}
+return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("section", { className: "proposal-section", children: [
+/* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("div", { className: "section-heading", children: [
+/* @__PURE__ */ (0, import_jsx_runtime97.jsx)("h2", { ref: heading, tabIndex: -1, children: flow === void 0 ? "Flows" : flowName(flow) }),
+flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(LinkButton, { variant: "text", onClick: () => showAllFlows(flowName(flow)), children: "All flows" })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime97.jsx)(RowRequestLegend, {}),
+flow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(Ledger, { label: "Flows", children: flows.map((item) => {
+let row = { target: ["flow", item.key], subject: flowName(item) }, qualifier = qualifiers.get(item);
+return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
+LedgerRow,
+{
+correction: {
+label: "Request a change to " + row.subject,
+expanded: isCorrectionOpen(row.target),
+disabled,
+onClick: () => onToggleCorrection(row)
+},
+request: renderCorrectionBox(row.target),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime97.jsx)(LinkButton, { variant: "text", "aria-label": row.subject, onClick: () => openFlow(item.key), children: item.title }),
+qualifier === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("p", { className: "highbay-muted", children: qualifier }),
+item.description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("p", { children: item.description })
+]
+},
+item.key
+);
+}) }) : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
+ProposalFlow,
+{
+flow,
+flowName: flowName(flow),
+disabled,
+isCorrectionOpen,
+onToggleCorrection,
+renderCorrectionBox
+}
+)
+] });
+}
 function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }) {
 let stepNames = new Map(flow.steps.map((step) => [step.key, step.summary]));
 return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(import_jsx_runtime97.Fragment, { children: [
@@ -133975,14 +134057,14 @@ let [declining, setDeclining] = (0, import_react71.useState)(!1), [detail, setDe
 reviewOpen && onToggleReview(), setDetail((current) => current === kind ? void 0 : kind);
 }, toggleReview = (event) => {
 reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), onToggleReview();
-}, [flowKey, setFlowKey] = (0, import_react71.useState)(), [inlineDrafts, setInlineDrafts] = (0, import_react71.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react71.useState)(), [preview, setPreview] = (0, import_react71.useState)(), previewTriggerRef = (0, import_react71.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
+}, [inlineDrafts, setInlineDrafts] = (0, import_react71.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react71.useState)(), [preview, setPreview] = (0, import_react71.useState)(), previewTriggerRef = (0, import_react71.useRef)(null), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", "aria-pressed": detail === "request", onClick: () => toggleDetail("request"), children: "Read your request" }), canAgree = snapshot.agreement?.state === "ready", canDecline = onDecline !== void 0, declineLabel = replacingBuild ? "Discard update" : "Decline proposal", changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision" ? snapshot.changes.filter((change) => change.kind === "doc") : [], findings = snapshot.skeptic_findings, repairIDs = new Set(snapshot.agreement?.blockers.filter((item) => item.kind === "defect").map((item) => item.target_key)), repairs = findings.filter((item) => repairIDs.has(item.id)), reviewAction = findings.length === 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(LinkButton, { variant: "text", "aria-pressed": reviewOpen, onClick: toggleReview, children: [
 findings.length,
 " review ",
 findings.length === 1 ? "finding" : "findings"
 ] }, revision.request_revision), focusedReview = decisionKey === void 0 ? void 0 : reviewAction, editScope = JSON.stringify([revision.request_revision, receipt]), openEdit = answerEdit?.scope === editScope ? answerEdit : void 0, editingAnswer = openEdit?.key, laterAnswer = openEdit?.later, questions = proposalQuestions(snapshot, revision), answered = questions.filter((item) => item.answer !== void 0), earlier = questions.filter((item) => item.earlier !== void 0), unanswered = questions.filter((item) => questionsToAnswer.has(item.key)), receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot), { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions), stagedQuestion = questions.find((item) => {
 let key = proposalDecisionStorageKey(draftScope, changeID, revision.request_revision, item.key), saved = inlineDrafts[key] ?? carried.get(item.key) ?? readProposalAnswer(key);
 return saved.choice !== "" || saved.words !== "";
-}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), flow = snapshot.flows.find((item) => item.key === flowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
+}), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0 && laterAnswer === void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates", readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyPendingUpdates || agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
@@ -134132,7 +134214,7 @@ onSkip: decisionKey === void 0 || editingAnswer !== void 0 ? void 0 : skipQuesti
 onBack: editingAnswer !== void 0 ? finishEdit : decisionKey !== void 0 && skipQuestion === void 0 ? () => onDecision(void 0) : void 0,
 onLeaveRemoval: decisionKey === void 0 ? void 0 : () => onNavigate(designAddress({ kind: "overview" }))
 }
-) : null, receiptNotice = savedReceipt === null ? void 0 : updateNotice, metadataItems = [], wholeFlowLink = (flowKey2) => /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress({ kind: "overview", flowKey: flowKey2 }), onNavigate, children: [
+) : null, receiptNotice = savedReceipt === null ? void 0 : updateNotice, metadataItems = [], wholeFlowLink = (flowKey) => /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(WorkspaceLink, { variant: "accent", address: designAddress({ kind: "overview", flowKey }), onNavigate, children: [
 "Read the whole flow ",
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Icon, { name: "arrow" })
 ] });
@@ -134458,44 +134540,17 @@ repairs.length === 1 ? "one area" : "".concat(repairs.length, " areas"),
 agreementLeads ? decision : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
 agreementLeads || receipt !== void 0 ? null : feedback,
-snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("section", { className: "proposal-section", children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("div", { className: "section-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("h2", { children: flow === void 0 ? "Flows" : flowName(flow) }),
-flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", onClick: () => setFlowKey(void 0), children: "All flows" })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(RowRequestLegend, {}),
-flow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Ledger, { label: "Flows", children: snapshot.flows.map((item) => {
-let row = { target: ["flow", item.key], subject: flowName(item) }, qualifier = qualifiers.get(item);
-return /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(
-LedgerRow,
+snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+ProposalFlows,
 {
-correction: {
-label: "Request a change to " + row.subject,
-expanded: rowCorrection(activeNote, changeID, version2, row.target) !== null,
-disabled,
-onClick: () => toggleCorrection(row)
-},
-request: renderCorrectionBox(row.target),
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", "aria-label": row.subject, onClick: () => setFlowKey(item.key), children: item.title }),
-qualifier === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { className: "highbay-muted", children: qualifier }),
-item.description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: item.description })
-]
-},
-item.key
-);
-}) }) : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
-ProposalFlow,
-{
-flow,
-flowName: flowName(flow),
+flows: snapshot.flows,
+qualifiers,
 disabled,
 isCorrectionOpen: (target) => rowCorrection(activeNote, changeID, version2, target) !== null,
 onToggleCorrection: toggleCorrection,
 renderCorrectionBox
 }
-)
-] }) : null,
+) : null,
 boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("section", { className: "proposal-section", children: [
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("h2", { children: "System boundary" }),
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("div", { className: "surface-card", children: boundary })

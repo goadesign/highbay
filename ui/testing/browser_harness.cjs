@@ -3105,9 +3105,43 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `document.querySelector('#workspace-private-source-reads-close').click(), true`);
     const clarificationReceiptID = await evaluate(tab, `(${clarificationReceipt}).id`);
     const correctionID = clarificationReceiptID.replace("highbay-brief-correction-", "");
-    await evaluate(tab, `(${retarget}).click(), true`);
     const useScope = `document.querySelector('main button[aria-label="Use scope for the replacement correction"]')`;
     const useOutcome = `document.querySelector('main button[aria-label^="Use outcome 1: See which parcels should arrive today."]')`;
+    // On a short phone the clarification sits far below the rows it can move
+    // to. The keyboard reaches the question above them and comes back.
+    const replacementQuestion = `document.querySelector('main .brief-replacement-prompt > p')`;
+    const cancelReplacement = `Array.from(document.querySelectorAll('main .brief-replacement-prompt button'))
+      .find(button => button.textContent.trim() === 'Cancel replacement')`;
+    const onScreen = (element) => `(() => {
+      const box = (${element})?.getBoundingClientRect();
+      return box !== undefined && box.top >= document.querySelector('.workspace-bar').getBoundingClientRect().bottom &&
+        box.bottom <= innerHeight;
+    })()`;
+    const press = async (key, code, keyCode, text) => {
+      const keyEvent = { key, code, windowsVirtualKeyCode: keyCode };
+      await dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...keyEvent, ...(text ? { text, unmodifiedText: text } : {}) }, tab.sessionId);
+      await dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...keyEvent }, tab.sessionId);
+    };
+    await setViewport(tab, 390, 667, true);
+    await evaluate(tab, `(${retarget}).scrollIntoView({ block: "center" }), (${retarget}).focus(), true`);
+    await press("Enter", "Enter", 13, "\r");
+    if ((await until(tab, `document.activeElement === ${replacementQuestion} && ${onScreen(replacementQuestion)} &&
+      ${onScreen(useOutcome)}`)).timed_out) {
+      throw new Error("Replace correction did not bring the keyboard to the replacement question on a short phone");
+    }
+    await press("Tab", "Tab", 9);
+    if (!(await evaluate(tab, `document.activeElement === (${cancelReplacement})`))) {
+      throw new Error("Tab from the replacement question did not reach Cancel replacement");
+    }
+    await press("Enter", "Enter", 13, "\r");
+    if ((await until(tab, `!(${retarget}).disabled && document.activeElement === (${retarget}) && ${onScreen(retarget)}`)).timed_out) {
+      throw new Error("Cancel replacement did not return the keyboard to Replace correction");
+    }
+    await press("Enter", "Enter", 13, "\r");
+    if ((await until(tab, `document.activeElement === ${replacementQuestion}`)).timed_out) {
+      throw new Error("Replace correction did not reopen the replacement question");
+    }
+    await setViewport(tab, 1440, 900);
     if ((await until(tab, `(${useScope})?.textContent.trim() === 'Use scope' &&
       (${useOutcome})?.textContent.trim() === 'Use outcome'`)).timed_out) {
       throw new Error("The replacement choices did not include their visible words in their accessible names");
