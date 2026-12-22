@@ -118,8 +118,10 @@ export function VerdictView({
   const lateReview = currentNotice?.early_agreement_review;
   const lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
   const blocking = currentNotice?.blocking_defect_proposal;
-  const waiting = blocking ?? currentNotice?.waiting_enhancement;
-  const update: WorkspaceAddress | undefined = waiting === undefined || deferredProposals.has(changeRevisionKey(waiting)) ? undefined : {
+  const enhancement = currentNotice?.waiting_enhancement;
+  const waiting = blocking ?? (enhancement !== undefined && !deferredProposals.has(changeRevisionKey(enhancement))
+    ? enhancement : undefined);
+  const update: WorkspaceAddress | undefined = waiting === undefined ? undefined : {
     kind: "change", id: waiting.change_id, proposal: { revision: waiting.request_revision },
   };
   const agreements = merged?.merged_agreements ?? result.agreements;

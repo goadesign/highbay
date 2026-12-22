@@ -10291,6 +10291,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
     passedHtml.includes("Review result") && !passedHtml.includes("Try it live"),
     "the completed build names the exact run and offers Review result");
+  assert.match(passedHtml, /Open the result to see which checks passed and whether this build is ready to merge\./);
 
   // defaultSelectedBuildRow follows active phase and prioritizes blocked workers.
   assert.equal(defaultSelectedBuildRow([

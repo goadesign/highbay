@@ -462,18 +462,16 @@ export function BuildDetailPane({
               : "Verification passed"}
           </strong>
         </div>
-        <p className="build-detail-note">
-          {latest !== undefined && latest.number > 1
-            ? "All assembled services and acceptance tests passed after repair. Review the result or try the running services before merging."
-            : "All assembled services and acceptance tests passed. Review the result or try the running services before merging."}
-        </p>
-        <div className="workspace-actions">
-          {verdict === undefined ? null : (
-            <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
-              Review result <Icon name="arrow" />
-            </WorkspaceLink>
-          )}
-        </div>
+        {verdict === undefined ? null : (
+          <>
+            <p className="build-detail-note">Open the result to see which checks passed and whether this build is ready to merge.</p>
+            <div className="workspace-actions">
+              <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
+                Review result <Icon name="arrow" />
+              </WorkspaceLink>
+            </div>
+          </>
+        )}
       </section>
     ) : null}
     {latest?.state === "running" ? (

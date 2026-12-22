@@ -123967,11 +123967,13 @@ phase === "review_ready" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("secti
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(BuildStatusMark, { status: "done", animated: !1 }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: latest !== void 0 && latest.number > 1 ? "Verification passed on Run #".concat(latest.number) : "Verification passed" })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "build-detail-note", children: latest !== void 0 && latest.number > 1 ? "All assembled services and acceptance tests passed after repair. Review the result or try the running services before merging." : "All assembled services and acceptance tests passed. Review the result or try the running services before merging." }),
-/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "workspace-actions", children: verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
+verdict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { className: "build-detail-note", children: "Open the result to see which checks passed and whether this build is ready to merge." }),
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceLink, { variant: "primary", address: verdict, onNavigate, children: [
 "Review result ",
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Icon, { name: "arrow" })
 ] }) })
+] })
 ] }) : null,
 latest?.state === "running" ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
 VerificationAttemptSummary,
@@ -135380,7 +135382,7 @@ let [confirmPrevious, setConfirmPrevious] = (0, import_react72.useState)(), acti
 { id: "overview", label: "Overview", target: verdictBase }
 ];
 showTryTab && tabs.push({ id: "try", label: "Try it live", target: tryAddress }), tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
-let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, waiting = blocking ?? currentNotice?.waiting_enhancement, update = waiting === void 0 || deferredProposals.has(changeRevisionKey(waiting)) ? void 0 : {
+let agreedFlows = verificationAgreedFlows(result), hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped", additionalScenarios = hasMappedFlows ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [], flowQualifiers = flowTitleQualifiers(agreedFlows, (flow) => flow.flowKey), checkedServices = story.state === "recorded" ? story.checked_services : [], earlierFailures = verificationEarlierFailures(result, history), lateReview = currentNotice?.early_agreement_review, lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [], blocking = currentNotice?.blocking_defect_proposal, enhancement = currentNotice?.waiting_enhancement, waiting = blocking ?? (enhancement !== void 0 && !deferredProposals.has(changeRevisionKey(enhancement)) ? enhancement : void 0), update = waiting === void 0 ? void 0 : {
 kind: "change",
 id: waiting.change_id,
 proposal: { revision: waiting.request_revision }
