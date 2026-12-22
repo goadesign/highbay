@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
-  <meta name="highbay-model-viewer" content="v1.17.1 5b176f4656a589d97fc057c2b577022f76dd119f0bc0cf3337dc9b421a044ecc" />
+  <meta name="highbay-model-viewer" content="v1.17.2 90999ff4fbc541d3d49089db1558e5135af561ef675d4722bd549558ce192e89" />
   <!-- ELK license from the pinned Model viewer
 # Eclipse Public License - v 2.0
 
@@ -88760,7 +88760,7 @@ if (i2) return i2;
 let r2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
 r2.setAttribute("x", "0"), r2.setAttribute("y", "0");
 for (let [n3, e3] of Object.entries(t2)) r2.setAttribute(n3, e3);
-r2.textContent = n2, (j?.isConnected || (j = document.createElementNS("http://www.w3.org/2000/svg", "svg"), j.setAttribute("aria-hidden", "true"), j.style.position = "absolute", j.style.visibility = "hidden", j.style.pointerEvents = "none", document.body.appendChild(j)), j).appendChild(r2);
+r2.textContent = n2, (j?.isConnected || (j = document.createElementNS("http://www.w3.org/2000/svg", "svg"), j.setAttribute("aria-hidden", "true"), j.setAttribute("width", "0"), j.setAttribute("height", "0"), j.style.position = "fixed", j.style.inset = "0 auto auto 0", j.style.visibility = "hidden", j.style.pointerEvents = "none", document.body.appendChild(j)), j).appendChild(r2);
 let c2 = r2.getBBox();
 r2.remove();
 let a2 = { width: c2.width, height: c2.height };

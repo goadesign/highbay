@@ -23,7 +23,7 @@ require (
 	go.temporal.io/sdk v1.53.0
 	goa.design/goa-ai v0.92.10
 	goa.design/goa/v3 v3.38.0
-	goa.design/model v1.17.1
+	goa.design/model v1.17.2
 	goa.design/pulse v1.11.3-0.20261220082249-d7de32bebed7
 	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.51.0
