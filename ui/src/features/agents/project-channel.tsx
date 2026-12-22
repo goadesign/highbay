@@ -204,7 +204,11 @@ export function ProjectChannel({
       }
     };
     scrollToTarget();
-    const frame = window.requestAnimationFrame(scrollToTarget);
+    // Let the dock settle without pulling the reader back after they move.
+    const focusAfterOpening = document.activeElement;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement === focusAfterOpening) scrollToTarget();
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
 
@@ -507,7 +511,8 @@ export function ProjectChannel({
               const content = channelMessageContent(entry.text);
               const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
               const canChannelReply = entry.target === conversation?.channel;
-              const inboxRecipient = !canChannelReply ? replyRecipientForMessage(entry, roles) : undefined;
+              const directToYou = entry.target.startsWith("@");
+              const directRecipient = directToYou ? replyRecipientForMessage(entry, roles) : undefined;
               const entryRef = teamMessageToRef(entry);
               const entryRefKey = teamMessageRefKey(entryRef);
               const entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID;
@@ -536,37 +541,40 @@ export function ProjectChannel({
                   <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
                   <div className="channel-message">
                     <div className="channel-message-head">
-                      <div className="channel-from">
-                        {agent !== undefined && (mention !== undefined || agent.has_terminal) ? (
-                          <DropdownMenu
-                            label={`${sender} actions`}
-                            trigger={<span className="channel-sender-trigger">{sender}</span>}
-                            onClosed={() => {
-                              const selected = pendingMenuAction.current;
-                              pendingMenuAction.current = undefined;
-                              selected?.();
-                            }}
-                          >
-                            {mention === undefined ? null : (
-                              <DropdownItem onSelect={() => {
-                                pendingMenuAction.current = () => insertMention(mention, words.trim() === "" ? 0 : words.length, words.length);
-                              }}>
-                                Mention {sender} in channel
-                              </DropdownItem>
-                            )}
-                            {agent.has_terminal ? (
-                              <DropdownItem onSelect={() => { pendingMenuAction.current = () => onTerminal(agent); }}>
-                                Open {sender} terminal
-                              </DropdownItem>
-                            ) : null}
-                          </DropdownMenu>
-                        ) : <strong>{sender}</strong>}
+                      <div className="channel-message-byline">
+                        <div className="channel-from">
+                          {agent !== undefined && (mention !== undefined || agent.has_terminal) ? (
+                            <DropdownMenu
+                              label={`${sender} actions`}
+                              trigger={<span className="channel-sender-trigger">{sender}</span>}
+                              onClosed={() => {
+                                const selected = pendingMenuAction.current;
+                                pendingMenuAction.current = undefined;
+                                selected?.();
+                              }}
+                            >
+                              {mention === undefined ? null : (
+                                <DropdownItem onSelect={() => {
+                                  pendingMenuAction.current = () => insertMention(mention, words.trim() === "" ? 0 : words.length, words.length);
+                                }}>
+                                  Mention {sender} in channel
+                                </DropdownItem>
+                              )}
+                              {agent.has_terminal ? (
+                                <DropdownItem onSelect={() => { pendingMenuAction.current = () => onTerminal(agent); }}>
+                                  Open {sender} terminal
+                                </DropdownItem>
+                              ) : null}
+                            </DropdownMenu>
+                          ) : <strong>{sender}</strong>}
+                        </div>
+                        {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
+                          {formatRelativeTime(entry.sent_at_ms)}
+                        </time> : null}
+                        {directToYou ? <span className="channel-direct-label">Direct to you</span> : null}
                       </div>
-                      {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
-                        {formatRelativeTime(entry.sent_at_ms)}
-                      </time> : null}
-                      {canChannelReply || inboxRecipient !== undefined || needsYouDismiss ? (
-                        <span className="channel-reply-action" data-inbox-reply={inboxRecipient !== undefined || undefined}>
+                      {canChannelReply || directRecipient !== undefined || needsYouDismiss ? (
+                        <span className="channel-reply-action" data-direct-reply={directRecipient !== undefined || undefined}>
                           {needsYouDismiss ? (
                             <Button
                               variant="ghost"
@@ -577,10 +585,10 @@ export function ProjectChannel({
                               {dismissingEntry ? "Removing…" : "Remove from Needs you"}
                             </Button>
                           ) : null}
-                          {canChannelReply || inboxRecipient !== undefined ? (
+                          {canChannelReply || directRecipient !== undefined ? (
                             <Button variant="ghost" onClick={() => onReplyMessage(entry,
-                              inboxRecipient?.to === "builder"
-                                ? formatSenderName("builder", inboxRecipient.serviceKey, serviceTitles, singleServiceKey)
+                              directRecipient?.to === "builder"
+                                ? formatSenderName("builder", directRecipient.serviceKey, serviceTitles, singleServiceKey)
                                 : personQuestionByRefKey?.get(entryRefKey)?.askerName ?? sender,
                             )} aria-label={canChannelReply ? `Reply to ${sender}` : `Reply in Project channel to ${sender}`}>
                               {canChannelReply ? "Reply" : "Reply in Project channel"}
@@ -663,7 +671,7 @@ export function ProjectChannel({
                 <p role="status">
                   {replyChoice.kind === "next" ? `Notify ${replyChoice.reply.name} when you send the next draft.`
                     : `Notify ${replyChoice.reply.name} instead?`}{" "}
-                  <LinkButton variant="text" onClick={() => showReplyTarget(nextMessage)}>Read inbox message</LinkButton>
+                  <LinkButton variant="text" onClick={() => showReplyTarget(nextMessage)}>Read original message</LinkButton>
                 </p>
               ) : (
                 <p role="status">

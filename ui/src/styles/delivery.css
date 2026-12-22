@@ -227,12 +227,14 @@
   color: var(--faint);
 }
 .build-waiting ul {
+  inline-size: 100%;
+}
+.build-waiting ul:not(.workspace-rows) {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   gap: 6px;
-  inline-size: 100%;
 }
 .build-waiting small {
   display: block;

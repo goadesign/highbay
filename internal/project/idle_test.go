@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -101,7 +100,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 }
 
 // TestVisibleWorkspaceWaitDefersIdleStop keeps a real authenticated workspace
-// wait open across the quiet window. The same wait can end during an upgrade.
+// wait open across the quiet window. An explicit stop can still end the wait.
 func TestVisibleWorkspaceWaitDefersIdleStop(t *testing.T) {
 	state := testState(t)
 	synctest.Test(t, func(t *testing.T) {
@@ -144,12 +143,10 @@ func TestVisibleWorkspaceWaitDefersIdleStop(t *testing.T) {
 		synctest.Wait()
 		require.NoError(t, ctx.Err(), "the visible workspace keeps Highbay open")
 
-		upgrade := httptest.NewRequest(http.MethodPost, state.Origin()+genprojectserver.StopForUpgradeProjectPath(),
-			strings.NewReader(`{"build":"`+server.build+`"}`))
-		upgrade.Header.Set("Authorization", "Bearer "+server.management)
-		upgrade.Header.Set("Content-Type", "application/json")
+		stopRequest := httptest.NewRequest(http.MethodPost, state.Origin()+genprojectserver.StopProjectPath(), nil)
+		stopRequest.Header.Set("Authorization", "Bearer "+server.management)
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, upgrade)
+		handler.ServeHTTP(response, stopRequest)
 		require.Equal(t, http.StatusAccepted, response.Code, "%s", response.Body.String())
 		<-finished
 		assert.Equal(t, http.StatusOK, waitResponse.Code)

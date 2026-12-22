@@ -41,7 +41,7 @@ type projectChanges struct {
 	currentDesign      *genhighbay.CurrentDesignSource
 	targetBranchCommit *string
 	waitingEnhancement *genhighbay.WorkspaceProposal
-	blockingDefect     *genhighbay.WorkspaceProposal
+	requiredFixes      []*genhighbay.WorkspaceProposal
 	workspaceTeam      WorkspaceTeam
 	terminalRequests   []*genhighbay.WorkspaceAgentRequest
 	activity           []*genhighbay.WorkspaceActivity
@@ -557,7 +557,8 @@ func (c *ControlPlane) readProjectChanges(
 	var checkable []*genhighbay.BuildTarget
 	var merged []*genhighbay.MergedChange
 	var migration *genhighbay.RepositoryMigration
-	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
+	var waitingEnhancement *genhighbay.WorkspaceProposal
+	var requiredFixes []*genhighbay.WorkspaceProposal
 	var observed map[string]mergedAgreement
 	if held != nil {
 		observed = projectBuild.observedAgreements(observedBuildMerge(held.Taking))
@@ -595,7 +596,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		if target != nil && projectBuild.Current != nil {
 			c.mu.RLock()
-			waitingEnhancement, blockingDefect, err = c.targetWaitingProposals(projectBuild, *projectBuild.Current.newestAcceptedTarget())
+			waitingEnhancement, requiredFixes, err = c.targetWaitingProposals(projectBuild, *projectBuild.Current.newestAcceptedTarget())
 			c.mu.RUnlock()
 			if err != nil {
 				return nil, err
@@ -610,7 +611,7 @@ func (c *ControlPlane) readProjectChanges(
 		records: records, pendingBriefs: briefs.pending, briefSubmissions: submissions,
 		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
-		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
+		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyEvaluation: story,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
@@ -664,12 +665,13 @@ func (c *ControlPlane) readProjectChanges(
 		OpenBuild          *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
 		BuildTarget        json.RawMessage                         `json:"build_target,omitempty"`
 		Agreements         agreementPlacements                     `json:"agreements"`
+		RequiredFixes      []*genhighbay.WorkspaceProposal         `json:"required_fixes,omitempty"`
 		CheckableMerges    []*genhighbay.BuildTarget               `json:"checkable_merges"`
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
 	}{ViewsPageScriptSHA256, adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
-		openBuild, targetWire, agreements, checkable, unreadableNames, unknown, state.activity})
+		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)

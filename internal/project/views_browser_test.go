@@ -880,7 +880,7 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		}, nil,
 	))
 	observeCore(t, server, &teamFakes{core: core})
-	work, err := vp.cp.Load().GetWorkspace(user, nil)
+	work, err := vp.cp.Load().GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, work.Activity, 1)
 	require.Len(t, work.Activity[0].Work, 2)

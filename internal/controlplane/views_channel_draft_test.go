@@ -69,20 +69,24 @@ const chooseChannelReply = async (page, seq) => {
 };
 const chooseSkepticReply = async (page) => {
   const directReply = await until(() => page.$('#channel-message-direct-2 button[aria-label="Reply in Project channel to Skeptic"]'),
-    "the Skeptic's inbox message did not name the destination on Reply");
-  expect(directReply.textContent.trim() === "Reply in Project channel", "the inbox reply destination was hidden in an accessible label");
+    "the Skeptic's direct message did not name the destination on Reply");
+  expect(directReply.textContent.trim() === "Reply in Project channel", "the reply destination was hidden in an accessible label");
   directReply.click();
 };
 
 let page = await openPage(origin, { link: input.link });
 await openChannel(page);
-expect(page.text(".workspace-channel-compose").includes("Everyone in Project channel can read this."),
+expect(page.text(".workspace-channel-compose").includes("Everyone in Project channel can read your message."),
   "the composer must show the audience before the first keystroke");
+const directHeader = await until(() => page.$("#channel-message-direct-2 .channel-message-head"), "the direct message did not load");
+const channelHeader = await until(() => page.$("#channel-message-channel-7 .channel-message-head"), "the shared message did not load");
+expect(directHeader.textContent.includes("Direct to you") && !channelHeader.textContent.includes("Direct to you"),
+  "only the direct message should name the route in the visible message header");
 await chooseSkepticReply(page);
 await until(() => page.text(recipient).trim() === "Notify Skeptic" && page.doc.activeElement === composer(page),
-  "an empty inbox reply did not open the shared composer and name the notified agent");
+  "an empty reply to a direct message did not open the shared composer and name the notified agent");
 expect(composer(page).value === "" && page.$(".channel-reply-draft") === null,
-  "opening an inbox reply copied private words or attached an inbox parent");
+  "opening the reply copied the direct message or attached it as the parent");
 await chooseChannelReply(page, 7);
 await until(() => page.text(".channel-reply-draft").includes("Review the payment flow."), "the first reply did not open");
 await chooseChannelReply(page, 8);
@@ -110,19 +114,41 @@ const quickParent = await until(() => {
   const parent = page.$(".quick-message-popover .channel-reply-message button");
   return parent?.textContent.trim() === "“Review the payment flow.”" && parent;
 }, "Quick Message did not show the same parent");
-expect(page.text(".quick-message-popover .channel-composer-audience") === "Everyone in Project channel can read this." &&
+expect(page.text(".quick-message-popover .channel-composer-audience") === "Everyone in Project channel can read your message." &&
   page.text('.quick-message-popover [role="combobox"]') === "Notify automatically", "Quick Message hid audience or default notification");
-quickParent.click();
-await until(() => page.win.document.activeElement?.id === "channel-message-channel-7", "Quick Message did not open the full parent in the channel");
+const parentFrames = [];
+const requestFrame = page.win.requestAnimationFrame;
+page.win.requestAnimationFrame = callback => parentFrames.push(callback);
+let parentMessage;
+try {
+  quickParent.click();
+  parentMessage = await until(() => page.doc.activeElement?.id === "channel-message-channel-7" && page.doc.activeElement,
+    "Quick Message did not open the full parent in the channel");
+} finally {
+  page.win.requestAnimationFrame = requestFrame;
+}
+expect(parentFrames.length > 0, "opening the parent did not schedule a layout check");
 draft = composer(page);
 expect(draft.value === "Retry the receipt after an hour.", "reading the full parent replaced the draft");
+const transcript = page.$(".workspace-transcript");
+const readingPosition = transcript.scrollTop;
+const parentBounds = parentMessage.getBoundingClientRect;
+parentMessage.getBoundingClientRect = () => ({ ...parentBounds.call(parentMessage), top: 250 });
+draft.focus();
+try {
+  for (const callback of parentFrames) callback(page.win.performance.now());
+} finally {
+  parentMessage.getBoundingClientRect = parentBounds;
+}
+expect(page.doc.activeElement === draft && transcript.scrollTop === readingPosition,
+  "the earlier parent took focus or scrolled after the person moved to the composer");
 
 await chooseSkepticReply(page);
 const switchButton = () => page.$$('.channel-draft-feedback button').find(button => button.textContent.trim() === "Switch");
 await until(switchButton, "the reply did not ask before moving the draft");
 expect(page.text(".channel-draft-feedback").includes("Notify Skeptic instead?") &&
   !page.text(".channel-draft-feedback").includes("How should failed receipts be retried?"),
-  "switching must name the notification and leave the inbox text on its original post");
+  "switching must name the notification and leave the text on its original post");
 expect(page.text(".channel-reply-draft").includes("Replying to “Review the payment flow.”") && draft.value === "Retry the receipt after an hour.",
   "selecting another reply changed the original draft before confirmation");
 const keep = page.$$('.channel-draft-feedback button').find(button => button.textContent.trim() === "Keep draft");
@@ -136,11 +162,11 @@ expect(draft.value === "Retry the receipt after an hour." && page.text(".channel
 await chooseSkepticReply(page);
 const move = await until(switchButton, "the switch choice did not reopen");
 await until(() => page.win.document.activeElement === move, "the draft move choice did not get keyboard focus");
-const readInbox = page.$$('.channel-draft-feedback button').find(button => button.textContent.trim() === "Read inbox message");
-expect(readInbox !== undefined, "the choice lost its original inbox message");
-readInbox.click();
-await until(() => page.doc.activeElement?.id === "channel-message-direct-2", "the source link did not open the selected inbox message");
-expect(draft.value === "Retry the receipt after an hour.", "reading the inbox source changed the current draft");
+const readOriginal = page.$$('.channel-draft-feedback button').find(button => button.textContent.trim() === "Read original message");
+expect(readOriginal !== undefined, "the choice lost its original direct message");
+readOriginal.click();
+await until(() => page.doc.activeElement?.id === "channel-message-direct-2", "the source link did not open the original direct message");
+expect(draft.value === "Retry the receipt after an hour.", "reading the original message changed the current draft");
 move.click();
 await until(() => page.text(recipient).trim() === "Notify Skeptic", "moving the draft did not select the Skeptic");
 await until(() => page.win.document.activeElement === composer(page), "moving the draft did not return focus to the composer");
@@ -219,7 +245,7 @@ Object.defineProperty(file, "files", { value: [new page.win.File(["one hour"], "
 file.dispatchEvent(new page.win.Event("change", { bubbles: true }));
 await until(() => page.text(".workspace-channel .brief-files").includes("interval.txt"), "the next draft did not attach the file");
 composer(page).dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const shared = await until(() => page.sent("POST", "/team/messages")[0]?.body, "keyboard submit did not send the reopened inbox reply");
+const shared = await until(() => page.sent("POST", "/team/messages")[0]?.body, "keyboard submit did not send the reopened reply");
 expect(shared.to === "skeptic" && shared.text === "@Tester Verify the retry interval." && shared.reply_to === undefined && shared.context === undefined,
   "the shared reply must carry the selected notification, typed mention and no private parent or context");
 expect(shared.attachments?.length === 1 && shared.attachments[0].name === "interval.txt" && shared.attachments[0].data === "b25lIGhvdXI=",

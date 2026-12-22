@@ -24,7 +24,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
+		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
 		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
@@ -79,9 +79,6 @@ func ParseEndpoint(
 		projectStatusFlags = flag.NewFlagSet("status", flag.ExitOnError)
 
 		projectStopFlags = flag.NewFlagSet("stop", flag.ExitOnError)
-
-		projectStopForUpgradeFlags    = flag.NewFlagSet("stop-for-upgrade", flag.ExitOnError)
-		projectStopForUpgradeBodyFlag = new(cliStringFlag)
 
 		projectReplaceBuildFlags    = flag.NewFlagSet("replace-build", flag.ExitOnError)
 		projectReplaceBuildBodyFlag = new(cliStringFlag)
@@ -290,8 +287,7 @@ func ParseEndpoint(
 		highbayGetServiceImportFileCommitFlag = new(cliStringFlag)
 		highbayGetServiceImportFilePathFlag   = new(cliStringFlag)
 
-		highbayGetWorkspaceFlags               = flag.NewFlagSet("get-workspace", flag.ExitOnError)
-		highbayGetWorkspaceBaselineDetailsFlag = new(cliStringFlag)
+		highbayGetWorkspaceFlags = flag.NewFlagSet("get-workspace", flag.ExitOnError)
 
 		highbayListChangesFlags = flag.NewFlagSet("list-changes", flag.ExitOnError)
 
@@ -494,10 +490,9 @@ func ParseEndpoint(
 		highbayGetRevisionRepositoryDocumentExpectedCommitFlag  = new(cliStringFlag)
 		highbayGetRevisionRepositoryDocumentPathFlag            = new(cliStringFlag)
 
-		highbayGetStudioSnapshotFlags                    = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
-		highbayGetStudioSnapshotChangeIDFlag             = new(cliStringFlag)
-		highbayGetStudioSnapshotRequestRevisionFlag      = new(cliStringFlag)
-		highbayGetStudioSnapshotEarlierRequestStatesFlag = new(cliStringFlag)
+		highbayGetStudioSnapshotFlags               = flag.NewFlagSet("get-studio-snapshot", flag.ExitOnError)
+		highbayGetStudioSnapshotChangeIDFlag        = new(cliStringFlag)
+		highbayGetStudioSnapshotRequestRevisionFlag = new(cliStringFlag)
 
 		highbayGetStudioSourceIndexFlags    = flag.NewFlagSet("get-studio-source-index", flag.ExitOnError)
 		highbayGetStudioSourceIndexBodyFlag = new(cliStringFlag)
@@ -569,7 +564,6 @@ func ParseEndpoint(
 		highbayReportDesignUpdateAttentionUpdateIDFlag = new(cliStringFlag)
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
-	projectStopForUpgradeFlags.Var(projectStopForUpgradeBodyFlag, "body", "")
 	projectReplaceBuildFlags.Var(projectReplaceBuildBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
 	projectApplyUpdateFlags.Var(projectApplyUpdateBodyFlag, "body", "")
@@ -642,7 +636,6 @@ func ParseEndpoint(
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileOpIDFlag, "op-id", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFileCommitFlag, "commit", "")
 	highbayGetServiceImportFileFlags.Var(highbayGetServiceImportFilePathFlag, "path", "")
-	highbayGetWorkspaceFlags.Var(highbayGetWorkspaceBaselineDetailsFlag, "baseline-details", "")
 	highbayWaitForChangesFlags.Var(highbayWaitForChangesSinceFlag, "since", "")
 	highbaySubmitBriefFlags.Var(highbaySubmitBriefBodyFlag, "body", "")
 	highbayStartRepositoryBriefFlags.Var(highbayStartRepositoryBriefBodyFlag, "body", "")
@@ -730,7 +723,6 @@ func ParseEndpoint(
 	highbayGetRevisionRepositoryDocumentFlags.Var(highbayGetRevisionRepositoryDocumentPathFlag, "path", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotChangeIDFlag, "change-id", "")
 	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotRequestRevisionFlag, "request-revision", "")
-	highbayGetStudioSnapshotFlags.Var(highbayGetStudioSnapshotEarlierRequestStatesFlag, "earlier-request-states", "")
 	highbayGetStudioSourceIndexFlags.Var(highbayGetStudioSourceIndexBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsChangeIDFlag, "change-id", "Change Card identifier.")
@@ -771,7 +763,6 @@ func ParseEndpoint(
 	projectAttachGuideFlags.Usage = projectAttachGuideUsage
 	projectStatusFlags.Usage = projectStatusUsage
 	projectStopFlags.Usage = projectStopUsage
-	projectStopForUpgradeFlags.Usage = projectStopForUpgradeUsage
 	projectReplaceBuildFlags.Usage = projectReplaceBuildUsage
 	projectBrowserLinkFlags.Usage = projectBrowserLinkUsage
 	projectExchangeBrowserLinkFlags.Usage = projectExchangeBrowserLinkUsage
@@ -967,9 +958,6 @@ func ParseEndpoint(
 
 			case "stop":
 				epf = projectStopFlags
-
-			case "stop-for-upgrade":
-				epf = projectStopForUpgradeFlags
 
 			case "replace-build":
 				epf = projectReplaceBuildFlags
@@ -1437,9 +1425,6 @@ func ParseEndpoint(
 				endpoint = c.Status()
 			case "stop":
 				endpoint = c.Stop()
-			case "stop-for-upgrade":
-				endpoint = c.StopForUpgrade()
-				data, err = projectc.BuildStopForUpgradePayload(projectStopForUpgradeBodyFlag.value)
 			case "replace-build":
 				endpoint = c.ReplaceBuild()
 				data, err = projectc.BuildReplaceBuildPayload(projectReplaceBuildBodyFlag.value)
@@ -1621,7 +1606,6 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpIDFlag.value, highbayGetServiceImportFileCommitFlag.value, highbayGetServiceImportFilePathFlag.value)
 			case "get-workspace":
 				endpoint = c.GetWorkspace()
-				data, err = highbayc.BuildGetWorkspacePayload(highbayGetWorkspaceBaselineDetailsFlag.value)
 			case "list-changes":
 				endpoint = c.ListChanges()
 			case "wait-for-changes":
@@ -1791,7 +1775,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildGetRevisionRepositoryDocumentPayload(highbayGetRevisionRepositoryDocumentChangeIDFlag.value, highbayGetRevisionRepositoryDocumentRequestRevisionFlag.value, highbayGetRevisionRepositoryDocumentExpectedCommitFlag.value, highbayGetRevisionRepositoryDocumentPathFlag.value)
 			case "get-studio-snapshot":
 				endpoint = c.GetStudioSnapshot()
-				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value, highbayGetStudioSnapshotEarlierRequestStatesFlag.value)
+				data, err = highbayc.BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeIDFlag.value, highbayGetStudioSnapshotRequestRevisionFlag.value)
 			case "get-studio-source-index":
 				endpoint = c.GetStudioSourceIndex()
 				data, err = highbayc.BuildGetStudioSourceIndexPayload(highbayGetStudioSourceIndexBodyFlag.value)
@@ -1864,7 +1848,6 @@ func projectUsage() {
 	fmt.Fprintln(os.Stderr, `    attach-guide: Attach the invoking coding agent session as this project's Architect. Highbay labels a verified terminal in the project folder for supervision. A session outside such a terminal can attach only when no project terminal runs the Architect.`)
 	fmt.Fprintln(os.Stderr, `    status: Read existing project, saved change stage, and observed role state. Creates nothing and starts no agent. Merge status uses the build owner's read-only Git checks, including a manual merge into the project branch.`)
 	fmt.Fprintln(os.Stderr, `    stop: The CLI requests ordered server shutdown. Before its listener closes, the server revokes management access and withdraws its running record; an authorized stop response can finish.`)
-	fmt.Fprintln(os.Stderr, `    stop-for-upgrade: An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.`)
 	fmt.Fprintln(os.Stderr, `    replace-build: A launcher whose own build is the one installed at the answering project server's installed path asks the server to become that build in place, as an accepted update does, without installing anything or running setup. The server reads the file at its installed path and accepts only when that file is the caller's build, the running build is the one the caller observed, and no work the replacement would interrupt runs. It then refuses new work, shuts down in order and re-executes as that build on the same address, passing open pages' sign-ins and model settings on; managed agents keep running. A highbay command that opens the project meanwhile waits until the new build answers. A refusal changes nothing.`)
 	fmt.Fprintln(os.Stderr, `    browser-link: The CLI mints a short-lived single-use browser link. The URL is the only credential allowed in a browser-launch command line.`)
 	fmt.Fprintln(os.Stderr, `    exchange-browser-link: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential, project draft scope, and project folder name.`)
@@ -1955,24 +1938,6 @@ func projectStopUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project stop")
-}
-
-func projectStopForUpgradeUsage() {
-	// Header with flags
-	fmt.Fprintf(os.Stderr, "%s [flags] project stop-for-upgrade", os.Args[0])
-	fmt.Fprint(os.Stderr, " -body JSON")
-	fmt.Fprintln(os.Stderr)
-
-	// Description
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.`)
-
-	// Flags list
-	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project stop-for-upgrade --body '{\n      \"build\": \"f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18\"\n   }'")
 }
 
 func projectReplaceBuildUsage() {
@@ -3301,7 +3266,6 @@ func highbayGetServiceImportFileUsage() {
 func highbayGetWorkspaceUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-workspace", os.Args[0])
-	fmt.Fprint(os.Stderr, " -baseline-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3309,11 +3273,10 @@ func highbayGetWorkspaceUsage() {
 	fmt.Fprintln(os.Stderr, `Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -baseline-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace --baseline-details false")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-workspace")
 }
 
 func highbayListChangesUsage() {
@@ -4419,7 +4382,6 @@ func highbayGetStudioSnapshotUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-studio-snapshot", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
 	fmt.Fprint(os.Stderr, " -request-revision STRING")
-	fmt.Fprint(os.Stderr, " -earlier-request-states BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -4429,11 +4391,10 @@ func highbayGetStudioSnapshotUsage() {
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: `)
 	fmt.Fprintln(os.Stderr, `    -request-revision STRING: `)
-	fmt.Fprintln(os.Stderr, `    -earlier-request-states BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\" --earlier-request-states true")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-studio-snapshot --change-id \"Delectus et cupiditate.\" --request-revision \"Labore nesciunt dolor incidunt autem provident.\"")
 }
 
 func highbayGetStudioSourceIndexUsage() {

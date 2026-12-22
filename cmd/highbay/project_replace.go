@@ -64,9 +64,8 @@ var (
 // until the replacement has published its record or the process has ended,
 // so this command waits for that lock instead of starting a server, and then
 // compares the process, credential and build that answer. The switch never
-// starts or stops a server; a server whose build has no replace_build goes to
-// restartEarlierServer, which asks before stopping it.
-func (runtime projectRuntime) replaceRunningBuild(
+// starts or stops a server.
+func replaceRunningBuild(
 	ctx context.Context, state *project.State, out io.Writer,
 ) (*genproject.Client, error) {
 	own, err := project.BuildIdentity()
@@ -90,15 +89,14 @@ func (runtime projectRuntime) replaceRunningBuild(
 	switch {
 	case errors.As(err, &refused):
 		return nil, buildReplacementRefused(refused.Cause)
-	case errors.Is(err, errRouteMissing):
-		return runtime.restartEarlierServer(ctx, state, before, out)
 	case err != nil:
 		return nil, fmt.Errorf("Highbay could not confirm that the running project server took this build. Run this same command again to check: %w", err)
 	}
 	if err := awaitReplacement(ctx, state, client, before, own); err != nil {
 		return nil, err
 	}
-	return client, writeUpgradeRestartNotice(out, nil)
+	_, err = fmt.Fprintln(out, "Restarted Highbay with the current build.")
+	return client, err
 }
 
 // observeServer reads the published record, the identity and the record
@@ -188,12 +186,14 @@ func buildReplacementRefused(cause string) error {
 	case "handoff_failed":
 		return errors.New("This build wasn't started: the project server could not pass its open pages' sign-ins and model settings to it. " +
 			"The project is still running. To switch, run highbay stop, then run this same command again")
+	case "work_state_unknown":
+		return errors.New("Highbay could not confirm what work the project server owns. Check the project, then run this same command again")
+	case "build_changed":
+		return errors.New("The running Highbay build changed while it was being checked. Run this same command again")
 	}
-	return upgradeBlockedError(cause)
-}
-
-// same reports whether two observations name one server lifetime running one
-// build.
-func (s serverInstance) same(other serverInstance) bool {
-	return s.running == other.running && s.identity.Build == other.identity.Build
+	work := project.BlockedWorkPhrase(cause)
+	if work == "" {
+		return errors.New("Highbay could not confirm an idle project. Check its current work and run this same command again")
+	}
+	return fmt.Errorf("Highbay cannot restart while %s. Run this same command again when it finishes", work)
 }

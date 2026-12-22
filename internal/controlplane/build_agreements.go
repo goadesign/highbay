@@ -16,6 +16,7 @@ type agreementPlacements struct {
 	Ready     []*genhighbay.BuildAgreement      `json:"ready"`
 	Waiting   []*genhighbay.BuildAgreement      `json:"waiting"`
 	Preparing []*genhighbay.BuildAgreement      `json:"preparing"`
+	Blocker   *genhighbay.BuildAgreement        `json:"blocker,omitempty"`
 	SetAside  []*genhighbay.BuildAgreement      `json:"set_aside"`
 	Summaries []*genhighbay.AgreedChangeSummary `json:"summaries"`
 }
@@ -25,8 +26,8 @@ type mergedBuildTarget struct {
 	agreements    []buildAgreement
 }
 
-// projectAgreements uses design order for waiting work. It keeps the ready
-// prefix intact when an earlier agreement is still being reconciled.
+// projectAgreements lists waiting work in design order. Ready is the leading
+// segment of Waiting, in the same order, and stops at the first order blocker.
 func (c *ControlPlane) projectAgreements(
 	ctx context.Context,
 	records []storedChangeCard,
@@ -95,7 +96,6 @@ func (c *ControlPlane) projectAgreements(
 		}
 		return cmp.Compare(a.card.ChangeID, b.card.ChangeID)
 	})
-	prefixReady := true
 	prefix := slices.Clone(members)
 	for _, record := range ordered {
 		revision := record.agreedRevision()
@@ -110,8 +110,9 @@ func (c *ControlPlane) projectAgreements(
 			continue
 		}
 		visible = append(visible, agreement)
+		reference := agreement.reference()
 		if draftedBeforeDrop(record, provenance) {
-			groups.Preparing = append(groups.Preparing, agreement.reference())
+			groups.Preparing = append(groups.Preparing, reference)
 			continue
 		}
 		basis := changeRevisions(record.card.BasedOn)
@@ -121,8 +122,8 @@ func (c *ControlPlane) projectAgreements(
 			return agreementPlacements{}, err
 		}
 		if reconciled == nil {
-			groups.Preparing = append(groups.Preparing, agreement.reference())
-			prefixReady = false
+			groups.Preparing = append(groups.Preparing, reference)
+			groups.Blocker = cmp.Or(groups.Blocker, reference)
 			continue
 		}
 		basis = *reconciled
@@ -133,16 +134,16 @@ func (c *ControlPlane) projectAgreements(
 		}
 		if !matches {
 			if len(basis) == 0 {
-				groups.Waiting = append(groups.Waiting, agreement.reference())
+				groups.Waiting = append(groups.Waiting, reference)
 			} else {
-				groups.Preparing = append(groups.Preparing, agreement.reference())
+				groups.Preparing = append(groups.Preparing, reference)
 			}
-			prefixReady = false
+			groups.Blocker = cmp.Or(groups.Blocker, reference)
 			continue
 		}
-		groups.Waiting = append(groups.Waiting, agreement.reference())
-		if prefixReady {
-			groups.Ready = append(groups.Ready, agreement.reference())
+		groups.Waiting = append(groups.Waiting, reference)
+		if groups.Blocker == nil {
+			groups.Ready = append(groups.Ready, reference)
 			prefix = append(before, agreement)
 		}
 	}

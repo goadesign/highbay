@@ -38,7 +38,7 @@ func showRosterBuilder(ctx context.Context, ws *workspace) error {
 // showAttachedWorker publishes the external terminal for the exact saved role
 // through the same Herdr observation as the managed fixture terminals.
 func (ws *workspace) showAttachedWorker(ctx context.Context, role, folder string) (retErr error) {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
 		return err
 	}

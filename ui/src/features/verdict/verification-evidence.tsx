@@ -327,13 +327,13 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
 }
 
 // CopyTechnicalDetails copies the selected run's identifiers and digests.
-// A failed write opens the exact text for manual copy. At rest only the
-// action is shown.
+// A failed write offers manual copy when focus is still at the action and
+// gives inline feedback when the reader has moved.
 function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) {
   const { binary_digests: digests } = result.review;
   const completed = result.state.type === "completed" ? result.state.value : undefined;
   const [copyState, setCopyState] = useState<
-    { kind: "copied" } | { kind: "manual"; text: string; opener: HTMLButtonElement }
+    { kind: "copied" } | { kind: "failed" } | { kind: "manual"; text: string; opener: HTMLButtonElement }
   >();
   const latestCopy = useRef(0);
   useEffect(() => {
@@ -345,6 +345,7 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
     const attempt = ++latestCopy.current;
     const source = window.location.href;
     const previousFocus = document.activeElement;
+    setCopyState(undefined);
     const lines = [
       `Check: ${result.run_id}`,
       `Build commit: ${result.candidate_commit}`,
@@ -363,14 +364,18 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
     const text = lines.join("\n");
     const copied = await writeClipboardText(text);
     if (latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source) return;
-    if (!copied && !canFocusCopyRecovery(opener, previousFocus)) return;
-    setCopyState(copied ? { kind: "copied" } : { kind: "manual", text, opener });
+    if (copied) setCopyState({ kind: "copied" });
+    else if (canFocusCopyRecovery(opener, previousFocus)) setCopyState({ kind: "manual", text, opener });
+    else setCopyState({ kind: "failed" });
   };
   const recovery = copyState?.kind === "manual" ? copyState : undefined;
   return <>
     <LinkButton variant="text" onClick={(event) => void copyTechnicalDetails(event.currentTarget)}>
       {copyState?.kind === "copied" ? "Copied technical details" : "Copy technical details"}
     </LinkButton>
+    {copyState?.kind === "failed" ? (
+      <span role="status">Couldn't copy technical details. Choose Copy technical details to try again.</span>
+    ) : null}
     <CopyRecoveryDialog id="highbay-verification-copy-recovery" title="Copy technical details"
       label="Verification technical details" text={recovery?.text} opener={recovery?.opener}
       onClose={() => setCopyState(undefined)} />

@@ -8641,23 +8641,6 @@ func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Req
 	return req, nil
 }
 
-// EncodeGetWorkspaceRequest returns an encoder for requests sent to the
-// highbay get_workspace server.
-func EncodeGetWorkspaceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.GetWorkspacePayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "get_workspace", "*highbay.GetWorkspacePayload", v)
-		}
-		values := req.URL.Query()
-		if p.BaselineDetails != nil {
-			values.Add("baseline_details", strconv.FormatBool(*p.BaselineDetails))
-		}
-		req.URL.RawQuery = values.Encode()
-		return nil
-	}
-}
-
 // DecodeGetWorkspaceResponse returns a decoder for responses returned by the
 // highbay get_workspace endpoint. restoreBody controls whether the response
 // body should be restored after having been read.
@@ -15642,6 +15625,7 @@ func EncodeGetBuildWorkingCopyFileRequest(encoder func(*http.Request) goahttp.En
 // controls whether the response body should be restored after having been read.
 // DecodeGetBuildWorkingCopyFileResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "working_copy_file_missing" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -15685,19 +15669,43 @@ func DecodeGetBuildWorkingCopyFileResponse(decoder func(*http.Response) goahttp.
 			res := NewGetBuildWorkingCopyFileWorkingCopyFileDetailOK(&body)
 			return res, nil
 		case http.StatusNotFound:
-			var (
-				body GetBuildWorkingCopyFileNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "not_found":
+				var (
+					body GetBuildWorkingCopyFileNotFoundResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileNotFoundResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileNotFound(&body)
+			case "working_copy_file_missing":
+				var (
+					body GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				err = ValidateGetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, NewGetBuildWorkingCopyFileWorkingCopyFileMissing(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "get_build_working_copy_file", resp.StatusCode, string(body))
 			}
-			err = ValidateGetBuildWorkingCopyFileNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
-			}
-			return nil, NewGetBuildWorkingCopyFileNotFound(&body)
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {
@@ -17464,9 +17472,6 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 		}
 		if p.RequestRevision != nil {
 			values.Add("request_revision", *p.RequestRevision)
-		}
-		if p.EarlierRequestStates != nil {
-			values.Add("earlier_request_states", strconv.FormatBool(*p.EarlierRequestStates))
 		}
 		req.URL.RawQuery = values.Encode()
 		return nil
@@ -24378,6 +24383,26 @@ func unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(v *BuildAgreemen
 	return res
 }
 
+// unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails
+// builds a value of type *highbay.WaitingAgreementDetails from a value of type
+// *WaitingAgreementDetailsResponseBody.
+func unmarshalWaitingAgreementDetailsResponseBodyToHighbayWaitingAgreementDetails(v *WaitingAgreementDetailsResponseBody) *highbay.WaitingAgreementDetails {
+	res := &highbay.WaitingAgreementDetails{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(v.OrderBlocker)
+	}
+	res.ApprovalBlockers = make([]*highbay.BuildAgreement, len(v.ApprovalBlockers))
+	for i, val := range v.ApprovalBlockers {
+		if val == nil {
+			res.ApprovalBlockers[i] = nil
+			continue
+		}
+		res.ApprovalBlockers[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
+	}
+
+	return res
+}
+
 // unmarshalBuildTargetResponseBodyToHighbayBuildTarget builds a value of type
 // *highbay.BuildTarget from a value of type *BuildTargetResponseBody.
 func unmarshalBuildTargetResponseBodyToHighbayBuildTarget(v *BuildTargetResponseBody) *highbay.BuildTarget {
@@ -28930,45 +28955,43 @@ func unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(v *EarlierReques
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 	}
-	if v.State != nil {
-		switch string(v.State.Kind()) {
-		case "agreed":
-			actual, _ := v.State.AsAgreed()
-			var obj *highbay.EarlierRequestAgreement
-			if actual != nil {
-				obj = unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(actual)
-			}
-			u := res.State
-			u.SetAgreed((*highbay.EarlierRequestAgreement)(obj))
-			res.State = u
-		case "proposal":
-			actual, _ := v.State.AsProposal()
-			var obj *highbay.EarlierProposal
-			if actual != nil {
-				obj = unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(actual)
-			}
-			u := res.State
-			u.SetProposal((*highbay.EarlierProposal)(obj))
-			res.State = u
-		case "revised":
-			actual, _ := v.State.AsRevised()
-			var obj *highbay.RevisedEarlierRequest
-			if actual != nil {
-				obj = unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetRevised((*highbay.RevisedEarlierRequest)(obj))
-			res.State = u
-		case "unavailable":
-			actual, _ := v.State.AsUnavailable()
-			var obj *highbay.UnavailableEarlierRequest
-			if actual != nil {
-				obj = unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetUnavailable((*highbay.UnavailableEarlierRequest)(obj))
-			res.State = u
+	switch string(v.State.Kind()) {
+	case "agreed":
+		actual, _ := v.State.AsAgreed()
+		var obj *highbay.EarlierRequestAgreement
+		if actual != nil {
+			obj = unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(actual)
 		}
+		u := res.State
+		u.SetAgreed((*highbay.EarlierRequestAgreement)(obj))
+		res.State = u
+	case "proposal":
+		actual, _ := v.State.AsProposal()
+		var obj *highbay.EarlierProposal
+		if actual != nil {
+			obj = unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(actual)
+		}
+		u := res.State
+		u.SetProposal((*highbay.EarlierProposal)(obj))
+		res.State = u
+	case "revised":
+		actual, _ := v.State.AsRevised()
+		var obj *highbay.RevisedEarlierRequest
+		if actual != nil {
+			obj = unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetRevised((*highbay.RevisedEarlierRequest)(obj))
+		res.State = u
+	case "unavailable":
+		actual, _ := v.State.AsUnavailable()
+		var obj *highbay.UnavailableEarlierRequest
+		if actual != nil {
+			obj = unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetUnavailable((*highbay.UnavailableEarlierRequest)(obj))
+		res.State = u
 	}
 
 	return res

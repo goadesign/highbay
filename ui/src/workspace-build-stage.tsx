@@ -2,7 +2,7 @@
 // Tester progress, server worker blockers, and persistent verification attempts
 // into the List-Detail BuildView.
 import React from "react";
-import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, type BuildAddress, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import { copyReviewTitle } from "./domain/roles";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
@@ -10,7 +10,7 @@ import {
   buildWorkerName, isStartableBlocker, type buildStageWork,
 } from "./features/build/build-model";
 import {
-  AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
+  AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type BuildWaitingAction,
 } from "./features/build/build-view";
 import { WorkingCopyFilesPane } from "./features/build/working-copy-files";
 import type {
@@ -24,7 +24,8 @@ import { WorkspaceLink, WorkspaceStage } from "./ui";
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
   draftScope: string;
-  focusStartupReview?: boolean;
+  buildFocus?: BuildAddress;
+  addWaiting?: BuildWaitingAction;
   proposalArrival?: ProposalArrival;
   heading?: string;
   buildTitle: string;
@@ -54,7 +55,8 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, draftScope, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
+  workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildTitle, buildVerdict,
+  missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
@@ -62,7 +64,6 @@ export function WorkspaceBuildStage({
   const team = workspace.team;
   const openBuild = workspace.open_build;
   const targetProgress = openBuild?.target_progress;
-  const readyAgreements = workspace.ready_agreements;
 
   if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
@@ -76,6 +77,7 @@ export function WorkspaceBuildStage({
           proposals={[]}
           included={pendingAgreements.map(agreementRow)}
           waiting={waitingAgreements}
+          buildFocus={buildFocus}
           onNavigate={onNavigate}
           busy={buildBusy}
           offline={disconnected}
@@ -262,7 +264,7 @@ export function WorkspaceBuildStage({
         viewChannel: (id, opener) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id, opener),
       }}
       serviceStartup={targetProgress.service_startup}
-      focusStartupReview={focusStartupReview}
+      buildFocus={buildFocus}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}
       discarded={discarded}
@@ -342,10 +344,7 @@ export function WorkspaceBuildStage({
         } : undefined,
       }}
       recovery={recovery}
-      onAddWaiting={readyAgreements.length === 0 || missingAgreementTitle || verificationUnreadable ? undefined : () => onUpdateBuild({
-        operation: "add_to_build",
-        payload: { agreements: readyAgreements, base: { kind: "current_target", target_id: activeTarget.id } },
-      })}
+      addWaiting={addWaiting}
     />
   );
 }

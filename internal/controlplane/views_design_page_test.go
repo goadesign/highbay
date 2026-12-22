@@ -601,8 +601,8 @@ edit.click();
 const editor = await until(() => page.$('textarea[aria-label="Edit paragraph"]'), "the paragraph editor did not open");
 editor.focus();
 rejectPath(new page.win.DOMException("Clipboard unavailable", "NotAllowedError"));
-await until(() => pathCopy(), "the refused copy did not finish");
-await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+await until(() => page.text(".document-update-feedback [role=alert]").includes("Couldn't copy the file path."),
+  "the refused copy did not explain the failure on the same page");
 expect(!page.$("#highbay-workspace-editable-file[open]") && page.doc.activeElement === editor,
   "a late refusal interrupted editing the same document");
 page.type(editor, "Notify the customer after 10 minutes.");
@@ -795,8 +795,8 @@ type runningDesignPageFixture struct {
 	change *genhighbay.ChangeCard
 }
 
-func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
+func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -4,7 +4,6 @@ import type {
   LiveTargetStatus, ModelConnection, Operations, StudioSnapshot, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
-import { briefCorrectionReceiptID } from "./features/brief/brief-feedback";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, correctionDraftKey } from "./domain/corrections";
 import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
@@ -215,8 +214,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
     const context = note.context;
     if (context.kind === "correction") {
-      await saveBriefCorrection(note, context);
-      return;
+      return saveBriefCorrection(note, context);
     }
     if (context.kind === "proposal_feedback" && context.mode === "request") {
       await sendProposalRequest(note, { changeID: note.changeID, revision: context.revision, target: context.target });
@@ -255,7 +253,6 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   // saveBriefCorrection keeps the exact text until Highbay confirms the saved correction.
   async function saveBriefCorrection(note: DesignNoteDraft, context: Extract<DesignNoteContext, { kind: "correction" }>) {
-    const editor = document.activeElement?.closest<HTMLFormElement>("form.row-request");
     const retry = briefCorrectionRetryKey(note.key);
     const idempotencyKey = storedValue(retry) ?? crypto.randomUUID();
     saveStoredValue(retry, idempotencyKey);
@@ -267,27 +264,21 @@ export function createCompanionController(host: CompanionControllerHost) {
       text: note.words, idempotency_key: idempotencyKey, replaces: context.replaces,
     });
     state.sendingDesignNote = false;
+    let savedID: string | undefined;
     if (result.ok) {
-      const focusReceipt = state.designNote === note && editor?.contains(document.activeElement);
       if (storedValue(note.key) === note.words && storedValue(retry) === idempotencyKey) {
         saveStoredValue(note.key, null);
         saveStoredValue(retry, null);
       }
       if (state.designNote === note) state.designNote = null;
       host.announceStatus("Correction saved.");
-      if (await host.refresh() && focusReceipt) {
-        window.requestAnimationFrame(() => {
-          if (document.activeElement !== document.body && !editor?.contains(document.activeElement)) return;
-          const receipt = document.getElementById(briefCorrectionReceiptID(result.result.correction_id));
-          receipt?.focus({ preventScroll: true });
-          receipt?.scrollIntoView({ block: "center", inline: "nearest" });
-        });
-      }
+      if (await host.refresh()) savedID = result.result.correction_id;
     } else {
       note.error = result.message;
       if (result.status === 409) await host.refresh();
     }
     host.render();
+    return savedID;
   }
 
   // briefCorrectionRetryKey is separate from the draft words shown in Earlier correction drafts.
@@ -400,7 +391,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     } else if (canFocusCopyRecovery(opener, previousFocus)) {
       state.editablePath = { ...opening, path: outcome.result.editable_path };
     } else {
-      state.editablePath = null;
+      state.editablePath = { ...opening, error: "Couldn't copy the file path. Choose Copy path to try again." };
     }
     host.render();
   }

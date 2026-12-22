@@ -136,35 +136,20 @@ func evaluatedProposal(
 	return attachBuildSnapshot(t, cp, changeID)
 }
 
-// TestStudioSnapshotStatesEarlierRequestsOnRequest reads a dependent proposal
-// as the current page does, with earlier request states, and as a page built
-// before them does, without. Both keep the recorded revision; only the first
-// carries a state.
-func TestStudioSnapshotStatesEarlierRequestsOnRequest(t *testing.T) {
+// TestStudioSnapshotIncludesEarlierRequestStates reads a dependent proposal
+// and checks each predecessor's current state alongside its recorded revision.
+func TestStudioSnapshotIncludesEarlierRequestStates(t *testing.T) {
 	t.Parallel()
 	cp, earlier, dependent := dependentProposalFixture(t)
 	user := asCaller(pageOwner, CallerUser)
-	for _, tc := range []struct {
-		name   string
-		states *bool
-		want   genhighbay.EarlierRequestState
-	}{
-		{name: "current page", states: new(true), want: proposalState},
-		{name: "page built before states"},
-		{name: "states declined", states: new(false)},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
-				ChangeID: &dependent.ChangeID, RequestRevision: &dependent.RequestRevision,
-				EarlierRequestStates: tc.states,
-			})
-			require.NoError(t, err)
-			assert.Equal(t, []*genhighbay.EarlierRequest{{
-				ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision, State: tc.want,
-			}}, snapshot.BasedOn)
-			assert.Empty(t, snapshot.AgreedPredecessors, "a waiting proposal is not included by Agree")
-		})
-	}
+	snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &dependent.ChangeID, RequestRevision: &dependent.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.EarlierRequest{{
+		ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision, State: proposalState,
+	}}, snapshot.BasedOn)
+	assert.Empty(t, snapshot.AgreedPredecessors, "a waiting proposal is not included by Agree")
 }
 
 // The states an earlier request can show without naming an agreement.

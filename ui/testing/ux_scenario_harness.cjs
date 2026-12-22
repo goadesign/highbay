@@ -1881,13 +1881,13 @@ async function checkChannelRecipientCloses(tab) {
   const trigger = 'document.querySelector(".workspace-channel-compose button[aria-label=\'Notify agent\']")';
   await evaluate(tab, `${trigger}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
   const skeptic = 'Array.from(document.querySelectorAll(".ui-select-content [role=option]"))' +
-    '.find(option => option.textContent.trim().startsWith("To: Skeptic"))';
+    '.find(option => option.textContent.trim().startsWith("Notify Skeptic"))';
   const ready = await until(tab, `Boolean(${skeptic})`);
-  if (ready.timed_out) throw new Error("the Project channel recipient picker did not open");
+  if (ready.timed_out) throw new Error("the Project channel picker did not offer Notify Skeptic");
   await openWithoutOverlay(tab, `${skeptic}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`,
     ".ui-select-content", "the recipient picker stayed over the Project channel composer after selection");
-  const selected = await evaluate(tab, `${trigger}.innerText.includes("To: Skeptic")`);
-  if (!selected) throw new Error("Project channel did not select the Skeptic as the recipient");
+  const selected = await evaluate(tab, `${trigger}.innerText.trim() === "Notify Skeptic"`);
+  if (!selected) throw new Error("Project channel did not show that the Skeptic will be notified");
 }
 
 // openWorkspacePicker opens the real combobox and waits for its entry animation.
@@ -1985,8 +1985,8 @@ function rosterPosition(tab, selector) {
 async function checkLiveRosterMembership(tab, origin, viewports, theme, captureDir) {
   const option = ".ui-select-content [role=option]";
   const cases = [
-    { mode: "notify", picker: "Notify agent", focus: "To: Everyone", selector: option, vp: viewports[0] },
-    { mode: "quick-message", picker: "Message recipient", focus: "Everyone", selector: option, vp: viewports[0] },
+    { mode: "notify", picker: "Notify agent", focus: "Notify everyone", selector: option, vp: viewports[0] },
+    { mode: "quick-message", picker: "Notify agent", focus: "Notify everyone", selector: option, vp: viewports[0] },
     { mode: "terminals", picker: "Switch terminal", focus: "Tester", selector: option, vp: viewports[0] },
     { mode: "switcher", picker: "Switch terminal", focus: "Tester", selector: option, vp: viewports.find(vp => vp.mobile) },
   ];
@@ -5295,8 +5295,8 @@ async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, capt
   }
 }
 
-// exerciseBuildUpdate opens an exact replacement and verifies the outcome
-// card without changing the build's accepted design.
+// exerciseBuildUpdate opens an exact replacement and verifies its focused
+// outcome without changing the build's accepted design.
 async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, origin) {
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
@@ -5307,23 +5307,37 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   })()`);
   const membership = 'section[aria-label="In this build"]';
   const accepted = await evaluate(tab, `document.querySelector(${JSON.stringify(membership)})?.innerText`);
-  const click = async (selector, label) => {
+  const click = async (selector, label, keyboard = false) => {
     const clicked = await until(tab, `(() => {
       const action = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
         .find(element => element.innerText.trim() === ${JSON.stringify(label)} && !element.disabled);
-      action?.click();
+      action?.${keyboard ? "focus" : "click"}();
       return action !== undefined;
     })()`);
     if (clicked.timed_out) throw new Error(`build update: could not activate ${label}`);
+    if (keyboard) {
+      const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+      await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r", unmodifiedText: "\r" }, tab.sessionId);
+      await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+    }
   };
-  const checkArrival = async (kind, heading) => {
+  const checkArrival = async (kind, label) => {
     const arrived = await until(tab, `(() => {
       const card = document.activeElement;
+      const expected = ${kind === "agreed"
+        ? `card.matches("li") && card.closest('section[aria-label="Waiting requests"]') !== null &&
+           getComputedStyle(card).outlineStyle === "solid" && parseFloat(getComputedStyle(card).outlineWidth) >= 2`
+        : `card.querySelector("h3")?.innerText === ${JSON.stringify(label)}`};
       return card?.dataset.proposalArrival?.startsWith(${JSON.stringify(kind + ":")}) &&
-        card.querySelector("h3")?.innerText === ${JSON.stringify(heading)} &&
+        expected &&
         document.querySelector(${JSON.stringify(membership)})?.innerText === ${JSON.stringify(accepted)};
     })()`);
-    if (arrived.timed_out) throw new Error(`build update: ${heading} did not focus its card alongside the accepted build`);
+    if (arrived.timed_out) {
+      if (captureDir !== "") {
+        await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-unfocused.png`));
+      }
+      throw new Error(`build update: ${label} did not receive focus alongside the accepted build`);
+    }
     const visible = await until(tab, `(() => {
       const card = document.activeElement;
       const bounds = card.getBoundingClientRect();
@@ -5340,12 +5354,17 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
       if (captureDir !== "") {
         await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-covered.png`));
       }
-      throw new Error(`build update: the focused ${heading} card is covered by the phone shelf: ${JSON.stringify(geometry)}`);
+      throw new Error(`build update: the focused ${label} is covered by the phone shelf: ${JSON.stringify(geometry)}`);
     }
+    const link = kind === "agreed" ? await evaluate(tab, `(() => {
+      const anchor = document.activeElement.querySelector("a");
+      return anchor === null ? null : { href: anchor.href, title: anchor.textContent.trim() };
+    })()`) : null;
     if (captureDir !== "") {
       await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-arrival.png`));
       await measureAndCaptureViewports(tab, captureDir, "build-turn-pause", `proposal-${kind}`, viewports, themes);
     }
+    return link;
   };
   await click(".build-proposal-card a", "Read the update");
   if (!agree) {
@@ -5362,8 +5381,18 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   }
   let observed;
   if (agree) {
-    await click("main button", "Agree for after this build");
-    await checkArrival("agreed", "Agreed for the next build");
+    const confirmation = tab.dt.waitForEvent(event => event.sessionId === tab.sessionId &&
+      event.method === "Network.responseReceived" && event.params.response.status === 200 &&
+      new URL(event.params.response.url).pathname === "/changes/confirm", "saving the waiting agreement");
+    const [saved] = await Promise.all([confirmation, click("main button", "Agree for after this build", true)]);
+    const link = await checkArrival("agreed", "waiting request");
+    const { body } = await tab.dt.send("Network.getResponseBody", { requestId: saved.params.requestId }, tab.sessionId);
+    const agreement = JSON.parse(body);
+    const address = link === null ? null : new URL(link.href).searchParams;
+    if (address === null || address.get("change") !== agreement.change_id || address.get("revision") !== agreement.request_revision ||
+        address.get("version") !== "saved" || link.title !== agreement.summary) {
+      throw new Error("build update: the focused waiting request did not open the exact saved agreement");
+    }
   } else {
     await click("main button", "Not now");
     await checkArrival("deferred", "Kept for later");

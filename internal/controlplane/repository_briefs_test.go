@@ -271,7 +271,7 @@ var _ = Service("shop", func() {})
 		assert.EqualValues(t, 1, inspections.Load()-before,
 			"the submit admits its baseline and answers from the same reading")
 		assert.EqualValues(t, "none", saved.Action, "the response offers no step while its baseline runs")
-		adoption, err := cp.readWorkspaceAdoption(user, false)
+		adoption, err := cp.readWorkspaceAdoption(user)
 		require.NoError(t, err)
 		assert.EqualValues(t, "wait_for_baseline", adoption.NextAction)
 		release()
@@ -409,7 +409,7 @@ var _ = Service("shop", func() {})
 		}
 		cp.mu.Unlock()
 		require.NoError(t, err)
-		ready, err := cp.readWorkspaceAdoption(user, false)
+		ready, err := cp.readWorkspaceAdoption(user)
 		require.NoError(t, err)
 		require.EqualValues(t, "check_design_dependencies", ready.NextAction)
 
@@ -568,7 +568,7 @@ var _ = Service("shop", func() {})
 		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
 		require.NoError(t, err)
 		within(t, following, "the step after the dependency check")
-		adoption, err := cp.readWorkspaceAdoption(user, false)
+		adoption, err := cp.readWorkspaceAdoption(user)
 		require.NoError(t, err)
 		assert.EqualValues(t, "checking_design_dependencies", adoption.NextAction,
 			"Discover offers no baseline while the passed check's follow-up reads the checkout")
@@ -602,7 +602,7 @@ var _ = Service("shop", func() {})
 		saved, err := cp.StartRepositoryBrief(user, goaRequest(commit))
 		require.NoError(t, err)
 		cp.work.wait(checkWork)
-		adoption, err := cp.readWorkspaceAdoption(user, false)
+		adoption, err := cp.readWorkspaceAdoption(user)
 		require.NoError(t, err)
 		require.NotNil(t, adoption.Repository.Commit)
 		assert.EqualValues(t, "run_baseline", adoption.NextAction, "Test this commit is the stopped step")
@@ -717,7 +717,7 @@ var _ = Service("orders", func() {})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 
-	overview, err := cp.GetWorkspace(user, nil)
+	overview, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NoError(t, genhighbay.ValidateWorkspaceOverviewValue(overview))
 	require.NotNil(t, overview.Adoption)
@@ -905,7 +905,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		SendBriefToArchitectEndpoint:      transport.SendBriefToArchitect(),
 		GetWorkspaceEndpoint:              transport.GetWorkspace(),
 	}
-	start, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
+	start, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, start.Adoption)
 	require.NotNil(t, start.Adoption.Repository.Commit)
@@ -1012,7 +1012,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, &genhighbay.RepositoryScope{Commit: commit, Service: accepted.Delivery.Service, Strategy: firstRequest.Strategy}, scope.RepositoryScope)
 	}
-	workspace, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
+	workspace, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
 	assert.Len(t, goCommands.recorded(), 3, "one baseline checks the shared commit")
@@ -1050,7 +1050,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	// after the branch advances, against either the tested commit or the
 	// newly observed one.
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Select a new baseline")
-	advanced, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
+	advanced, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	newCommit := *advanced.Adoption.Repository.Commit
 	laterCheck, releaseLaterCheck := make(chan struct{}), make(chan struct{})
@@ -1098,7 +1098,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work, "an earlier request bound to an old commit cannot take the next launch")
 
-	advanced, err = client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
+	advanced, err = client.GetWorkspace(user)
 	require.NoError(t, err)
 	current := *advanced.Adoption.Repository.Commit
 	next, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{

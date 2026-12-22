@@ -77,6 +77,9 @@ happening, whether they need to do anything, and what they can do if they want t
      focus. Keep each draft associated with its saved version until the person
      acts on it. If a save fails, tell the person to copy their answer before
      leaving. Clear the warning when the answer is saved, sent, or cleared.
+   - Apply deferred focus and scroll once, when the intended item renders.
+     Clear the pending action when the person moves on or the destination is
+     gone. Verify where focus and scroll settle after the update.
 4. **The system resolves what it can.** Handle stale reads, conflicts, retries,
    and reconnects without the person, truthfully. Only a decision requiring
    human judgment reaches the screen.
@@ -255,7 +258,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Check installed agents. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `headingIDs`, `resolveDocumentSection` | Give a design document's headings their section IDs in document order and resolve exact links from repository Markdown to those IDs. |
-| `documentReadingPlace`, `addressFromReadingEntry`, `setDocumentReadingReturn`, `isReturningToDesignReading`, `returningOverviewRevision`, `restoreDocumentReadingPlace` | Save the activated design link and its reading position in the browser entry. Back and Forward restore the source link and scroll position. Reload restores a proposal Overview before routing to a newer design or Build. Opening a document directly focuses the section in its URL. |
+| `documentReadingPlace`, `addressFromReadingEntry`, `setDocumentReadingReturn`, `isReturningToDesignReading`, `returningOverviewRevision`, `restoreDocumentReadingPlace`, `restoreWorkReadingPlace` | Save the activated link and its reading position in the browser entry. Back and Forward restore the source link and scroll position. If Work finishes rendering without a waiting group, consume the waiting return so later requests leave the reader in place. Reload restores a proposal Overview before routing to a newer design or Build. Opening a document directly focuses the section in its URL. |
 | `proposalAnswerDrafts`, `saveProposalAnswer`, `clearProposalAnswer` | Keep unsent answers under the revision the reader edited. The latest proposal can show an earlier draft for an unchanged question or offer it separately for recovery. Moving an earlier draft requires a successful save in the current revision before it clears the earlier value. An answer or discard clears only the stored value the reader acted on. |
 | `DesignCheckLocation` | Show where a design check found its problem, opening the design's document at the section around the line when the design in view holds it and no edit of that document is shown in its place. |
 | `DocumentEdits` | Read the person's unsent or sent edit of a design document, which the document view shows in place of the checked text. |
@@ -288,7 +291,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `RoleAvatar`, `renderProseWithMentions` | Render role identity and display Project channel prose. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
-| `TerminalPane` | Attach to a role's terminal. Keep native Copy, focused OSC 52 writes, manual recovery for a refused Ctrl+Shift+C on selected text, and a keyboard exit. |
+| `TerminalPane` | Attach to a role's terminal. Keep browser Copy, focused OSC 52 writes, manual recovery for a refused Cmd+C or Ctrl+Shift+C on selected text, and a keyboard exit. |
 | `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
 | `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |

@@ -77,23 +77,24 @@ module.exports = async function testTerminalCopy() {
   try {
     await fixture.act(() => fixture.mount());
     input.focus();
-    assert.equal(keyboard(key({ key: "c", metaKey: true })), true, "native Copy must reach xterm");
     await fixture.act(() => osc("c;YXV0b21hdGVkIG91dHB1dA=="));
     assert.deepEqual(writes, ["automated output"]);
     assert.equal(recovery(), null, "automatic output must never enter a copy recovery field");
 
-    await fixture.act(() => keyboard(key({ key: "C", ctrlKey: true, shiftKey: true })));
-    const field = recovery();
-    assert.equal(writes.at(-1), selected);
-    assert.equal(field?.value, selected, "manual copy must keep the requested selection exactly");
-    assert.equal(field.readOnly, true);
-    assert.equal(field.selectionStart, 0);
-    assert.equal(field.selectionEnd, selected.length);
-    assert.equal(doc.activeElement, field);
-    assert.equal(field.closest("dialog"), null);
-    await fixture.act(() => field.dispatchEvent(key({ key: "Escape" })));
-    assert.equal(recovery(), null);
-    assert.equal(doc.activeElement, input);
+    for (const shortcut of [{ key: "c", metaKey: true }, { key: "C", ctrlKey: true, shiftKey: true }]) {
+      await fixture.act(() => assert.equal(keyboard(key(shortcut)), false, "the copy shortcut must read the terminal selection"));
+      const field = recovery();
+      assert.equal(writes.at(-1), selected);
+      assert.equal(field?.value, selected, "manual copy must keep the requested selection exactly");
+      assert.equal(field.readOnly, true);
+      assert.equal(field.selectionStart, 0);
+      assert.equal(field.selectionEnd, selected.length);
+      assert.equal(doc.activeElement, field);
+      assert.equal(field.closest("dialog"), null);
+      await fixture.act(() => field.dispatchEvent(key({ key: "Escape" })));
+      assert.equal(recovery(), null);
+      assert.equal(doc.activeElement, input);
+    }
 
     selection = "Pending selection";
     await fixture.act(() => keyboard(key({ key: "C", ctrlKey: true, shiftKey: true })));
