@@ -957,6 +957,13 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: inFlight}, work,
 		"a cold launch must see the request during its initial delivery")
+	other := first.ChangeID
+	if inFlight == first.ChangeID {
+		other = second.ChangeID
+	}
+	behindInFlight, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: other})
+	require.NoError(t, err)
+	assert.Equal(t, "queued", behindInFlight.Delivery.State, "the follow-up delivers one request at a time")
 	claimed, err := cp.claimRepositoryBrief(inFlight, commit, false)
 	require.NoError(t, err)
 	require.False(t, claimed, "an observer of a queued request cannot post after another sender claims it")
