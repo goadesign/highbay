@@ -81,7 +81,7 @@ func TestChorusRejectsAnOldRunningServer(t *testing.T) {
 	commands := teamCommands{
 		resolveChorus: fakeChorusExecutable,
 		chorusStatus: func(context.Context, []string, string) (runningChorus, error) {
-			return runningChorus{host: "localhost:9550", version: "v1.11.2"}, nil
+			return runningChorus{host: "localhost:9550", version: "v1.16.0"}, nil
 		},
 		run: func(context.Context, []string, string, string, ...string) ([]byte, error) {
 			t.Fatal("connecting attempted to replace a running Chorus")
@@ -94,9 +94,9 @@ func TestChorusRejectsAnOldRunningServer(t *testing.T) {
 	assert.Nil(t, client)
 }
 
-// TestChorusConnectUsesLegacyClientForHealthyDaemon keeps the startup minimum
-// out of routine connections to a supported, already running daemon.
-func TestChorusConnectUsesLegacyClientForHealthyDaemon(t *testing.T) {
+// TestChorusConnectAcceptsMinimumDaemon connects to a supported daemon even
+// when the installed command is newer.
+func TestChorusConnectAcceptsMinimumDaemon(t *testing.T) {
 	commands := teamCommands{
 		resolveChorus: fakeChorusExecutable,
 		chorusStatus: func(_ context.Context, _ []string, path string) (runningChorus, error) {
@@ -118,10 +118,6 @@ func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 	commands := teamCommands{
 		resolveChorus: fakeChorusExecutable,
 		chorusEnv:     []string{"PATH=/usr/bin", "CHORUS_NO_SETUP=0"},
-		resolveChorusForStartup: func(_ context.Context, checked depinstall.Executable) (depinstall.Executable, error) {
-			assert.Equal(t, depinstall.ChorusMinimum, checked.Version)
-			return depinstall.Executable{Path: "/verified/chorus", Version: depinstall.ChorusStartupMinimum}, nil
-		},
 		chorusStatus: func(_ context.Context, env []string, program string) (runningChorus, error) {
 			envs = append(envs, env)
 			seen = append(seen, []string{program, "status", "-json"})
@@ -141,8 +137,8 @@ func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, [][]string{
 		{"/bin/chorus", "status", "-json"},
-		{"/verified/chorus", "up"},
-		{"/verified/chorus", "status", "-json"},
+		{"/bin/chorus", "up"},
+		{"/bin/chorus", "status", "-json"},
 	}, seen)
 	assert.Equal(t, [][]string{
 		{"PATH=/usr/bin", "CHORUS_NO_SETUP=0"},
@@ -152,24 +148,23 @@ func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 	assert.NotNil(t, connection)
 }
 
-// TestChorusAutoStartReportsMissingGuardedClient leaves a stopped daemon alone
-// when no installed executable can safely run chorus up.
-func TestChorusAutoStartReportsMissingGuardedClient(t *testing.T) {
+// TestChorusRequiresACompatibleInstalledClient refuses to use a launcher that
+// cannot meet Highbay's Chorus prerequisite.
+func TestChorusRequiresACompatibleInstalledClient(t *testing.T) {
 	installDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(installDir, "chorus"),
+		[]byte("#!/bin/sh\nprintf 'chorus v1.16.0\\n'\n"), 0o755))
 	commands := teamCommands{
-		resolveChorus: fakeChorusExecutable,
-		resolveChorusForStartup: func(ctx context.Context, checked depinstall.Executable) (depinstall.Executable, error) {
-			return depinstall.ResolveChorusForStartup(ctx, nil, installDir, checked)
+		resolveChorus: func(ctx context.Context) (depinstall.Executable, error) {
+			return depinstall.ResolveChorus(ctx, []string{"PATH=" + installDir}, installDir)
 		},
 		chorusStatus: func(context.Context, []string, string) (runningChorus, error) {
-			return runningChorus{}, errChorusStopped
-		},
-		run: func(context.Context, []string, string, string, ...string) ([]byte, error) {
-			return nil, errors.New("unexpected lifecycle command")
+			t.Fatal("an incompatible executable was selected for status")
+			return runningChorus{}, nil
 		},
 	}
 	connection, err := commands.connectChorus(t.Context())
-	require.ErrorContains(t, err, "requires an installed Chorus v1.14.1 or later")
+	require.ErrorContains(t, err, "needs an installed Chorus v1.17.0 or later. Run highbay up")
 	assert.Nil(t, connection)
 }
 
@@ -184,7 +179,7 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 	chorusPath := filepath.Join(localBin, "chorus")
 	hcPath := filepath.Join(localBin, "hc")
 	require.NoError(t, os.WriteFile(chorusPath,
-		[]byte("#!/bin/sh\nprintf 'chorus "+depinstall.ChorusStartupMinimum+"\\n'\n"), 0o755))
+		[]byte("#!/bin/sh\nprintf 'chorus "+depinstall.ChorusMinimum+"\\n'\n"), 0o755))
 	require.NoError(t, os.WriteFile(hcPath, []byte("#!/bin/sh\nexit 0\n"), 0o755))
 
 	t.Setenv("HOME", home)
@@ -200,9 +195,6 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 		resolveChorus: func(context.Context) (depinstall.Executable, error) { return executable, nil },
 		resolveHC:     projectHerdrProgram,
 		chorusEnv:     []string{"PATH=/usr/bin"},
-		resolveChorusForStartup: func(ctx context.Context, checked depinstall.Executable) (depinstall.Executable, error) {
-			return depinstall.ResolveChorusForStartup(ctx, []string{"PATH=/usr/bin"}, localBin, checked)
-		},
 		chorusStatus: func(context.Context, []string, string) (runningChorus, error) {
 			if !running {
 				return runningChorus{}, errChorusStopped
@@ -235,8 +227,8 @@ func TestManagedAgentUsesCompatibleChorusWithoutShadowingOtherCommands(t *testin
 	oldBin, localBin, updatedBin := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, fixture := range []struct{ dir, version, output string }{
 		{oldBin, "v1.3.3", "old"},
-		{localBin, "v1.14.0", "compatible"},
-		{updatedBin, "v1.15.0", "updated"},
+		{localBin, "v1.17.0", "compatible"},
+		{updatedBin, "v1.18.0", "updated"},
 	} {
 		script := "#!/bin/sh\nif [ \"$1\" = version ]; then printf 'chorus " + fixture.version +
 			"\\n'; else printf '" + fixture.output + "\\n'; fi\n"
@@ -278,7 +270,7 @@ func runManagedChorusProbe(t *testing.T, searchPath string) string {
 
 // fakeChorusExecutable supplies an already verified path without launching Chorus.
 func fakeChorusExecutable(context.Context) (depinstall.Executable, error) {
-	return depinstall.Executable{Path: "/bin/chorus", Version: depinstall.ChorusMinimum}, nil
+	return depinstall.Executable{Path: "/bin/chorus", Version: "v1.18.0"}, nil
 }
 
 // writeChorusStatusProgram returns a process whose status is controlled by the test.
@@ -317,8 +309,17 @@ func (c *chorusService) View(_ context.Context, p *genchorus.ViewPayload) (*genc
 	return &genchorus.SwarmView{
 		Swarm: p.Swarm, Etag: "e1",
 		Agents:   []*genchorus.Agent{{Handle: "guide-1", Model: &watching, LastSeenUnix: 7, Channels: []string{"#refunds"}, WatchingOnThisServer: true}},
-		Channels: []*genchorus.Channel{{Name: "#refunds", HeadSeq: 1, Positions: []*genchorus.Position{}, Messages: []*genchorus.Message{{Seq: 1, Sender: "guide-1", Text: "Hello", SentAtMs: 9}}}},
-		Inboxes:  []*genchorus.Inbox{},
+		Departed: []*genchorus.Departed{},
+		Channels: []*genchorus.Channel{{
+			Name: "#refunds", Generation: new("1"), HeadSeq: 1, Positions: []*genchorus.Position{},
+			Departures: []*genchorus.DepartureRequest{},
+			Lifecycle:  genchorus.NewChannelPhaseOpen(&genchorus.OpenChannel{Revision: "1"}),
+			Messages: []*genchorus.Message{{
+				Seq: 1, Sender: "guide-1", Text: "Hello", SentAtMs: 9,
+				Position: &genchorus.MessagePosition{Generation: "1", Anchor: "9-0"},
+			}},
+		}},
+		Inboxes: []*genchorus.Inbox{},
 	}, nil
 }
 
@@ -328,7 +329,10 @@ func (c *chorusService) PostMessage(_ context.Context, p *genchorus.PostMessageP
 		return nil, genchorus.MakeHandleInUse(errors.New("handle is bound to another swarm"))
 	}
 	human := true
-	return &genchorus.PostMessageResult{Target: p.To, Message: &genchorus.Message{Seq: 2, Sender: p.Sender, Text: p.Text, ReplyTo: p.ReplyTo, SentAtMs: 10, Human: &human, Model: &p.Kind}}, nil
+	return &genchorus.PostMessageResult{Target: p.To, Message: &genchorus.Message{
+		Seq: 2, Sender: p.Sender, Text: p.Text, ReplyTo: p.ReplyTo, SentAtMs: 10, Human: &human, Model: &p.Kind,
+		Position: &genchorus.MessagePosition{Generation: "1", Anchor: "10-0"},
+	}}, nil
 }
 
 // TestChorusClientSpeaksChorusContract runs Highbay's Chorus client against

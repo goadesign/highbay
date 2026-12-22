@@ -29,8 +29,6 @@ type (
 	teamCommands struct {
 		// resolveChorus selects a compatible Chorus executable when the team needs it.
 		resolveChorus func(context.Context) (depinstall.Executable, error)
-		// resolveChorusForStartup selects the executable allowed to start the daemon.
-		resolveChorusForStartup func(context.Context, depinstall.Executable) (depinstall.Executable, error)
 		// chorusStatus checks the daemon with the selected executable.
 		chorusStatus func(context.Context, []string, string) (runningChorus, error)
 		// run executes one bounded command. Only Claude's catalog supplies input.
@@ -127,13 +125,6 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 				return depinstall.Executable{}, err
 			}
 			return depinstall.ResolveChorus(ctx, chorusEnv, installDir)
-		},
-		resolveChorusForStartup: func(ctx context.Context, checked depinstall.Executable) (depinstall.Executable, error) {
-			installDir, err := upInstallDir()
-			if err != nil {
-				return depinstall.Executable{}, err
-			}
-			return depinstall.ResolveChorusForStartup(ctx, chorusEnv, installDir, checked)
 		},
 		chorusStatus: readRunningChorus, run: runServerTeamCommand, resolveHC: projectHerdrProgram,
 		agentEnv: loginEnv, chorusEnv: chorusEnv,
