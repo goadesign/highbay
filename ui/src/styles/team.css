@@ -47,9 +47,13 @@
   font-size: 13px;
 }
 
+/* The stage never gets shorter than Jump to latest's row, so in a short
+   window at large text, while the person writes, the row keeps its own
+   space above the composer and the panel scrolls, rather than the row
+   covering the composer's first lines. The messages add nothing to that
+   minimum: they scroll in whatever height is left. */
 .workspace-transcript-stage {
   flex: 1;
-  min-block-size: 0;
   display: flex;
   flex-direction: column;
 }
@@ -66,7 +70,9 @@
 }
 
 .workspace-transcript {
-  flex: 1;
+  /* A zero length basis, unlike 0%, keeps the messages out of the stage's
+     minimum height. */
+  flex: 1 1 0px;
   min-block-size: 0;
   overflow: auto;
   overflow-anchor: none;
