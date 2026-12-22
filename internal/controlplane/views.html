@@ -10873,7 +10873,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--text);
   }
   @media (hover: hover) and (pointer: fine) {
-    .channel-line:not(:hover):not(:focus-within):not([data-needs-you=true]) .channel-reply-action {
+    .channel-line:not(:hover):not(:focus-within):not([data-needs-you=true]) .channel-reply-action:not([data-inbox-reply]) {
       opacity: 0;
     }
   }
@@ -12599,7 +12599,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     :where(.ui-button) {
       min-block-size: 44px;
     }
-    :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button) {
+    :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button, .channel-reply-action .ui-button) {
       min-inline-size: 44px;
     }
   }
@@ -127540,7 +127540,7 @@ sender,
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("strong", { children: sender }) }),
 entry.sent_at_ms > 0 ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("time", { dateTime: new Date(entry.sent_at_ms).toISOString(), children: formatRelativeTime(entry.sent_at_ms) }) : null,
-canChannelReply || inboxRecipient !== void 0 || needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { className: "channel-reply-action", children: [
+canChannelReply || inboxRecipient !== void 0 || needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("span", { className: "channel-reply-action", "data-inbox-reply": inboxRecipient !== void 0 || void 0, children: [
 needsYouDismiss ? /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
 Button,
 {
