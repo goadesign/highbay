@@ -5099,10 +5099,28 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
           delete window.__restoreActivityText;
         };
         for (const { node, size } of fonts) node.style.fontSize = size * 2 + "px";
-        document.querySelector(${actionSelector}).scrollIntoView({ block: "nearest", inline: "nearest" });
       })()`);
+      const label = `answer-receipt/activity-shell-${viewport.width}-200`;
+      // reach reads where the action rests in its pane, with the pane's scroll
+      // extent and what is under the action's centre, for every failure below.
+      const reach = `(() => {
+        const action = document.querySelector(${actionSelector});
+        const pane = action.closest(".activity-panel-details");
+        const frame = pane.getBoundingClientRect();
+        const button = action.getBoundingClientRect();
+        const hit = document.elementFromPoint((button.left + button.right) / 2, (button.top + button.bottom) / 2);
+        return { buttonTop: button.top, buttonBottom: button.bottom, frameTop: frame.top, frameBottom: frame.bottom,
+          scrollTop: pane.scrollTop, clientHeight: pane.clientHeight, scrollHeight: pane.scrollHeight,
+          panelHeight: document.getElementById("highbay-agents").offsetHeight,
+          inside: button.top >= frame.top - 1 && button.bottom <= frame.bottom + 1,
+          hit: hit !== null && action.contains(hit), focused: document.activeElement === action };
+      })()`;
       try {
+        // Measure the settled panel: the doubled text first, then the scroll.
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+        await evaluate(tab, `document.querySelector(${actionSelector}).scrollIntoView({ block: "nearest", inline: "nearest" })`);
         await waitForPaint(tab);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
         const layout = await evaluate(tab, `(() => {
           const action = document.querySelector(${actionSelector});
           const row = action.closest(".activity-panel-actions");
@@ -5128,9 +5146,34 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
           await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-shell-${viewport.width}-${theme}-200.png`));
         }
         if (layout.clipped.length > 0 || !layout.actionVisible || layout.horizontalOverflow > 1 || layout.scrollLeft > 1) {
-          throw new Error(`answer-receipt: Activity actions need to fit at ${viewport.width}px and 200% text: ${JSON.stringify(layout)}`);
+          const geometry = await evaluate(tab, reach);
+          throw new Error(`answer-receipt: Activity actions need to fit at ${viewport.width}px and 200% text: ${JSON.stringify({ ...layout, ...geometry })}`);
         }
+        // The pointer reaches the action: the click hits its centre.
         await visitPost();
+        // The keyboard reaches it from the pane's top: Tab from the control
+        // before it focuses it and scrolls it fully into view. Focus then
+        // leaves, so the next width's pointer visit starts without a ring.
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+        const previous = await evaluate(tab, `(() => {
+          const action = document.querySelector(${actionSelector});
+          action.closest(".activity-panel-details").scrollTop = 0;
+          const tabbable = [...document.querySelectorAll('a[href], button:not([disabled]), textarea, input, [tabindex]:not([tabindex="-1"])')]
+            .filter(node => node.getClientRects().length > 0);
+          const before = tabbable[tabbable.indexOf(action) - 1];
+          before?.focus({ preventScroll: true });
+          return before?.textContent.trim() ?? null;
+        })()`);
+        for (const type of ["keyDown", "keyUp"]) {
+          await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, tab.sessionId);
+        }
+        await waitForPaint(tab);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+        const keyboard = await evaluate(tab, reach);
+        await evaluate(tab, "document.activeElement?.blur()");
+        if (!keyboard.focused || !keyboard.inside || !keyboard.hit) {
+          throw new Error(`answer-receipt: Tab from ${JSON.stringify(previous)} did not bring the Activity action fully into view at ${viewport.width}px and 200% text: ${JSON.stringify(keyboard)}`);
+        }
       } finally {
         await evaluate(tab, "window.__restoreActivityText()");
       }
