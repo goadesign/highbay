@@ -2342,13 +2342,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       --dock-place: sheet;
     }
     .ui-dock[data-state=open] {
-      max-block-size: 72dvh;
+      max-block-size: calc(100dvh - var(--topbar-h));
     }
     .ui-dock[data-tab=channel] {
       --dock-default-height: round(down, 72dvh, 1px);
-    }
-    .ui-dock[data-state=open][data-tab=channel]:not([data-terminal], [data-expanded=true]) {
-      max-block-size: calc(100dvh - var(--topbar-h));
     }
     .ui-dock[data-state=open][data-tab=activity]:not([data-terminal], [data-dragging]) {
       block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
@@ -45972,7 +45969,11 @@ initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 dock.style.setProperty(openingHeight, initialHeight), fittedIn.set(dock, place), dockHeight = dock.offsetHeight;
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
-let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize);
+let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize), stage = host.querySelector(":scope > main");
+if (stage !== null) {
+let stageStyle = window.getComputedStyle(stage), stageContent = stage.clientHeight - Number.parseFloat(stageStyle.paddingTop) - Number.parseFloat(stageStyle.paddingBottom);
+maximum = Math.min(maximum, Math.floor(dockHeight + Math.max(0, stageContent)));
+}
 Number.isFinite(minimum) && Number.isFinite(maximum) && reportSize({ height: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) });
 }
 function syncWorkspaceDockMetrics(dock, reportSize) {

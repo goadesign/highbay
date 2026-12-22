@@ -365,19 +365,18 @@
      is fitted again when the panel moves below the stage. */
   .ui-dock { --dock-place: sheet; }
 
+  /* The sheet opens at most 72% of the screen: Activity fits its cards up
+     to that height, and Project channel opens that tall so a phone shows the
+     conversation above its composer, not two lines of it. Resizing Project
+     channel can raise the sheet until only the stage's padding shows under
+     the top bar, and Activity keeps a height chosen that way. Whole pixels
+     match the opening height the panel records, so switching tabs never
+     moves it. */
   .ui-dock[data-state="open"] {
-    max-block-size: 72dvh;
-  }
-
-  /* Project channel opens as tall as Activity's sheet, so a phone shows the
-     conversation above its composer, not two lines of it. A height the
-     person chose by dragging still wins, and dragging can raise it to the
-     top bar to read more. Whole pixels match the opening height the panel
-     records, so switching tabs never moves it. */
-  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
-  .ui-dock[data-state="open"][data-tab="channel"]:not([data-terminal], [data-expanded="true"]) {
     max-block-size: calc(100dvh - var(--topbar-h));
   }
+
+  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
     block-size: var(--dock-opening-height, var(--dock-preferred-height, 72dvh));
@@ -409,8 +408,8 @@
 }
 
 /* The tabs keep their labels' width and wrap only when larger text makes
-   them wider than the row; a count after them takes the rest and ends in an
-   ellipsis rather than running under a tab. */
+   them wider than the row; a count after them takes the rest of the row
+   rather than running under a tab. */
 @media (max-width: 360px) {
   .ui-dock-tab-list { gap: 0; }
   .ui-dock-tab { padding-inline: 2px; font-size: 12px; }

@@ -83,7 +83,16 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
   if (!normalPanel) return;
   const minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum")));
-  const maximum = Number.parseFloat(style.maxBlockSize);
+  // The stage above gives the panel its content height but keeps its
+  // padding, so a short window displays less than the stylesheet's maximum.
+  // The control reports only a height the panel can show.
+  let maximum = Number.parseFloat(style.maxBlockSize);
+  const stage = host.querySelector<HTMLElement>(":scope > main");
+  if (stage !== null) {
+    const stageStyle = window.getComputedStyle(stage);
+    const stageContent = stage.clientHeight - Number.parseFloat(stageStyle.paddingTop) - Number.parseFloat(stageStyle.paddingBottom);
+    maximum = Math.min(maximum, Math.floor(dockHeight + Math.max(0, stageContent)));
+  }
   if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
     reportSize({ height: dockHeight, minimum, maximum: Math.max(minimum, Math.round(maximum)) });
   }
