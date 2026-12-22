@@ -18864,3 +18864,23 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     dom.window.close();
   }
 });
+
+test("the Agents panel docks at the right at one window width", () => {
+  // right-slot.ts decides which pane holds the right side from rightDockQuery,
+  // and the panel's stylesheets place the panel there. If the widths drifted,
+  // a window between them would hide both panes or show both overlapping.
+  const slot = fs.readFileSync(path.join(dirname, "src/ui/right-slot.ts"), "utf8");
+  const width = Number(slot.match(/rightDockQuery = "\(min-width: (\d+)px\)"/)?.[1]);
+  assert.ok(width > 0, "right-slot.ts names the width at which the panel docks at the right");
+  for (const sheet of ["dock.css", "activity-panel.css"]) {
+    const source = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8"));
+    const widths = [];
+    source.walkAtRules("media", (rule) => {
+      for (const [, value] of rule.params.matchAll(/(\d+)px/g)) {
+        if (Number(value) >= 1000) widths.push(Number(value));
+      }
+    });
+    assert.ok(widths.length > 0 && widths.every((value) => value === width),
+      `${sheet} places the panel at ${widths.join(", ")} px; right-slot.ts at ${width} px`);
+  }
+});

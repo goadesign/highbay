@@ -2015,7 +2015,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock[data-expanded=true] .ui-dock-grip {
     visibility: hidden;
   }
-  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) > :not(.workspace-bar, .ui-dock, dialog, .highbay-visually-hidden) {
+  #highbay-workspace-view:has(> .ui-dock[data-expanded=true][data-state=open]) > :is(.change-header, .project-header-band, main, .dp) {
     visibility: hidden;
   }
   .ui-dock[data-state=closing] {
@@ -2166,6 +2166,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     align-items: stretch;
     gap: 4px;
     min-width: 0;
+    margin-inline-end: auto;
   }
   .ui-dock-tab,
   .ui-dock-window {
@@ -2217,6 +2218,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 1 1 0;
     min-inline-size: 0;
     margin: 0 var(--s2) 4px;
+    padding-inline-start: var(--s2);
+    border-inline-start: 1px solid var(--border);
     overflow: hidden;
     font-size: 13px;
     text-overflow: ellipsis;
@@ -2228,7 +2231,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 4px;
     flex: none;
     margin-block-end: 4px;
-    margin-inline-start: auto;
   }
   .ui-dock-extra > .ui-link-button {
     text-decoration: none;
@@ -2281,6 +2283,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   @media (max-width: 600px) {
     #highbay-workspace-view:has(> .ui-dock[data-state=open][data-terminal]:not([hidden])) > :not(.ui-dock, dialog) {
       visibility: hidden;
+    }
+    .ui-dock {
+      --dock-place: sheet;
     }
     .ui-dock[data-state=open] {
       max-block-size: 72dvh;
@@ -6404,6 +6409,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   .dp[data-place=rail] {
+    right: var(--workspace-dock-w);
     width: min(520px, 100vw);
     top: var(--dp-rest-top, var(--topbar-h));
   }
@@ -45170,16 +45176,16 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 }, [open2, mounted, ref]), { mounted: open2 || mounted, state: open2 ? "open" : "closing" };
 }
 
-var import_react6 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", holder = "agents", agentsOpen = !1, details = [], nextDetailID = 1, rightDock, shown, setAside, listeners = /* @__PURE__ */ new Set();
+var import_react6 = __toESM(require_react()), rightDockQuery = "(min-width: 1360px)", holder = "agents", agentsOpen = !1, details = [], nextDetailID = 1, rightDock, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
 function claimAgentsSlot() {
 holder = "agents", publish();
 }
 function reportAgentsOpen(open2) {
 agentsOpen = open2, publish();
 }
-function openDetailSlot(title, focus2) {
-let id = nextDetailID++;
-return details = [...details, { id, title, focus: focus2 }], holder = "detail", publish(), id;
+function openDetailSlot(title, opener, focus2) {
+let id = nextDetailID++, control = opener?.matches("button, a[href], [role='button']") ? opener : null;
+return details = [...details, { id, title, opener: control, focus: focus2 }], holder = "detail", !openerClicks && typeof document < "u" && (openerClicks = !0, document.addEventListener("click", restoreFromOpener, !0)), publish(), id;
 }
 function retitleDetailSlot(id, title) {
 details.some((detail) => detail.id === id && detail.title !== title) && (details = details.map((detail) => detail.id === id ? { ...detail, title } : detail), publish());
@@ -45197,19 +45203,23 @@ function useSetAsideDetail() {
 return (0, import_react6.useSyncExternalStore)(subscribe2, () => setAside, () => {
 });
 }
+function restoreFromOpener(event) {
+let opener = waitingDetail?.opener;
+setAside === void 0 || opener === null || opener === void 0 || !opener.isConnected || !(event.target instanceof Node) || !opener.contains(event.target) || (event.preventDefault(), event.stopPropagation(), setAside.restore());
+}
 function subscribe2(listener) {
 return listeners.add(listener), () => listeners.delete(listener);
 }
 function publish() {
 if (typeof window > "u") return;
-let latest = details.at(-1), next = agentsOpen && latest !== void 0 && dockedAtRight() ? holder : void 0, waiting = next === "agents" ? latest : void 0, sameAside = waiting?.title === setAside?.title && waiting === void 0 == (setAside === void 0);
+let latest = details.at(-1), next = agentsOpen && latest !== void 0 && dockedAtRight() ? holder : void 0, waiting = next === "agents" ? latest : void 0, sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
 if (!(next === shown && sameAside)) {
 if (next !== shown) {
 shown = next;
 let root = document.documentElement;
 shown === void 0 ? delete root.dataset.rightSlot : root.dataset.rightSlot = shown;
 }
-sameAside || (setAside = waiting === void 0 ? void 0 : {
+sameAside || (waitingDetail = waiting, setAside = waiting === void 0 ? void 0 : {
 title: waiting.title,
 // The control that restores the pane hides with Agents, so focus
 // moves into the pane it brought back.
@@ -45535,13 +45545,13 @@ children
 ] });
 }
 
-var import_jsx_runtime24 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react8.useEffect : import_react8.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", workspaceStage = "#highbay-workspace-view > main", openedAtRight = /* @__PURE__ */ new WeakSet();
+var import_jsx_runtime24 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react8.useEffect : import_react8.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
 function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
-let style = window.getComputedStyle(dock);
-if (style.getPropertyValue("--dock-place").trim() === "right") {
-dock.style.getPropertyValue(openingHeight) === "" && openedAtRight.add(dock), host.style.setProperty("--workspace-dock-h", "0px");
+let style = window.getComputedStyle(dock), place = style.getPropertyValue("--dock-place").trim();
+if (place === "right") {
+dock.style.getPropertyValue(openingHeight) === "" && awaitingFit.add(dock), host.style.setProperty("--workspace-dock-h", "0px");
 return;
 }
 let dockHeight = dock.offsetHeight;
@@ -45549,9 +45559,11 @@ if (dockHeight === 0) {
 dock.hidden && host.style.removeProperty("--workspace-dock-h");
 return;
 }
-let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed", fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
-if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !openedAtRight.has(dock))) {
-openedAtRight.delete(dock);
+let normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed", fitted = fittedIn.get(dock);
+normalPanel && fitted !== void 0 && fitted !== place && (dock.style.removeProperty(openingHeight), fittedIn.delete(dock), awaitingFit.add(dock), dockHeight = dock.offsetHeight);
+let fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
+if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !awaitingFit.has(dock))) {
+awaitingFit.delete(dock);
 let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || "".concat(dockHeight, "px");
 if (fitsActivity) {
 let cards = dock.querySelector(".ui-dock-content:not([hidden])")?.querySelector(".activity-panel-content:not([hidden]) > .activity-panel-details");
@@ -45561,7 +45573,7 @@ let naturalHeight = dock.offsetHeight - cards.clientHeight + cards.scrollHeight;
 initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 }
 }
-dock.style.setProperty(openingHeight, initialHeight), dockHeight = dock.offsetHeight;
+dock.style.setProperty(openingHeight, initialHeight), fittedIn.set(dock, place), dockHeight = dock.offsetHeight;
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
 let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize);
@@ -45645,10 +45657,10 @@ onHeightChange
 }) {
 let [drag, setDrag] = (0, import_react8.useState)(), [dragHeight, setDragHeight] = (0, import_react8.useState)(), [size4, setSize2] = (0, import_react8.useState)(), setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react8.default.useId().replace(/[^a-zA-Z0-9]/g, "");
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, setSize2), [pane]), useIsomorphicLayoutEffect2(() => {
-state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), openedAtRight.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
+state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
 }, [pane, state, value, terminal]);
 let commitHeight = (0, import_react8.useCallback)((height2) => {
-height2 === void 0 ? pane.current?.style.removeProperty(openingHeight) : pane.current?.style.setProperty(openingHeight, "".concat(height2, "px")), onHeightChange(height2), height2 === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize2));
+pane.current !== null && fittedIn.delete(pane.current), height2 === void 0 ? pane.current?.style.removeProperty(openingHeight) : pane.current?.style.setProperty(openingHeight, "".concat(height2, "px")), onHeightChange(height2), height2 === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize2));
 }, [pane, onHeightChange]);
 !open2 && drag !== void 0 && (setDrag(void 0), setDragHeight(void 0)), useIsomorphicLayoutEffect2(() => {
 if (drag === void 0) return;
@@ -93444,7 +93456,7 @@ let aside = asideRef.current, active = document.activeElement;
 openerRef.current = returnFocusTo ?? (active instanceof HTMLElement && aside !== null && !aside.contains(active) ? active : null);
 }, []), (0, import_react23.useLayoutEffect)(() => {
 if (!sharesRightSlot) return;
-let id = openDetailSlot(title, () => headingRef.current?.focus({ preventScroll: !0 }));
+let id = openDetailSlot(title, openerRef.current, () => headingRef.current?.focus({ preventScroll: !0 }));
 return slotRef.current = id, () => {
 slotRef.current = null, closeDetailSlot(id);
 };
@@ -93475,10 +93487,10 @@ let slot = aside.parentElement;
 if (slot === null) return;
 let rect = slot.getBoundingClientRect();
 if (rect.width <= 0) return;
-let viewportWidth = window.innerWidth, studioHead = document.querySelector(".design-studio-head");
-if (watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= viewportWidth * 0.98) {
+let stageEnd = window.innerWidth - Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w")), studioHead = document.querySelector(".design-studio-head");
+if (watch(slot), watch(studioHead), watch(studioHead?.nextElementSibling), rect.width >= stageEnd * 0.98) {
 let anchor2 = studioHead?.nextElementSibling ?? slot, railRect = anchor2.querySelector(".stage-rail")?.getBoundingClientRect();
-railRect !== void 0 && railRect.width > 0 && railRect.width < viewportWidth * 0.98 ? (aside.dataset.measured = "true", aside.style.left = "".concat(railRect.left, "px")) : (delete aside.dataset.measured, aside.style.left = "".concat(Math.max(0, viewportWidth - Math.min(520, viewportWidth)), "px")), aside.style.setProperty("--dp-rest-top", "".concat(restTop(anchor2), "px"));
+railRect !== void 0 && railRect.width > 0 && railRect.width < stageEnd * 0.98 ? (aside.dataset.measured = "true", aside.style.left = "".concat(railRect.left, "px")) : (delete aside.dataset.measured, aside.style.left = "".concat(Math.max(0, stageEnd - Math.min(520, stageEnd)), "px")), aside.style.setProperty("--dp-rest-top", "".concat(restTop(anchor2), "px"));
 } else
 aside.dataset.measured = "true", aside.style.left = "".concat(rect.left, "px"), aside.style.setProperty("--dp-rest-top", "".concat(restTop(slot), "px"));
 };
@@ -117487,8 +117499,7 @@ onFocusHandled,
 terminalEntry
 }) {
 let details2 = (0, import_react28.useId)(), list2 = (0, import_react28.useRef)(null), overflowFooter = (0, import_react28.useRef)(null), moreWorkingButton = (0, import_react28.useRef)(null), arrivalAboveButton = (0, import_react28.useRef)(null), arrivalAbove = (0, import_react28.useRef)(void 0), [aboveLabel, setAboveLabel] = (0, import_react28.useState)(), [moreWorking, setMoreWorking] = (0, import_react28.useState)(null), rowPositions = (0, import_react28.useRef)(/* @__PURE__ */ new Map()), scroll = (0, import_react28.useRef)({ top: 0, left: 0 }), measureWorkingRows = (0, import_react28.useCallback)((viewport) => {
-if (!window.matchMedia("(max-width: 600px)").matches) return;
-let rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0), name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
+let rows = window.getComputedStyle(viewport).gridAutoFlow !== "column" ? workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0) : [], name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent, label = rows.length === 0 ? null : rows.length === 1 && name ? "".concat(name, " below") : "".concat(rows.length, " agents below");
 label === null && document.activeElement === moreWorkingButton.current && viewport.focus({ preventScroll: !0 }), setMoreWorking(label);
 let arrival = arrivalAbove.current, title = arrival?.querySelector(".activity-panel-role-title"), nameAbove = title?.querySelector("strong")?.textContent;
 arrival !== void 0 && viewport.contains(arrival) && title != null && activityTitleTop(viewport, title) < viewport.scrollTop - 1 ? setAboveLabel(nameAbove ? "".concat(nameAbove, " above") : "New activity above") : (arrivalAbove.current = void 0, setAboveLabel(void 0), document.activeElement === arrivalAboveButton.current && viewport.focus({ preventScroll: !0 }));
@@ -122619,7 +122630,8 @@ returnTo: "Review service startup",
 sub: "Service startup, prepared by the Tester",
 onClose: () => setDetail(void 0),
 children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(StartupResourceDetails, { resource: visibleDetail.resource, title: label(visibleDetail.resource) })
-}
+},
+visibleDetail.resource.id
 )
 ] });
 }

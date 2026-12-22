@@ -58,11 +58,14 @@
 
 .ui-dock[data-expanded="true"] .ui-dock-grip { visibility: hidden; }
 
-/* What the expanded terminal covers waits behind it unchanged, with its
-   layout and reading position, but out of the focus order and the
-   accessibility tree: the project header, the stage and any detail open
-   beside it. The top bar, dialogs and live announcements stay. */
-#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :not(.workspace-bar, .ui-dock, dialog, .highbay-visually-hidden) {
+/* What the expanded terminal covers waits behind it, out of the focus order
+   and the accessibility tree: the change or project header, the stage and
+   any detail pane. Its scroll position stays; on a window of 1360 px and
+   wider the stage takes the full width while it waits and narrows again
+   when the terminal restores. The rule names what it covers, so the top
+   bar, dialogs, live announcements and surfaces that float above the
+   terminal (an agent's arrival notice, the quick message) stay. */
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main, .dp) {
   visibility: hidden;
 }
 
@@ -205,12 +208,15 @@
   .ui-dock-header { padding-inline: max(var(--s6), calc((100% - var(--channel-column-w)) / 2)); }
 }
 
+/* The tabs keep the free space after them, so the controls that follow
+   (Models, Collapse) end the row whichever of them a width shows. */
 .ui-dock-tab-list {
   flex: 0 1 auto;
   display: flex;
   align-items: stretch;
   gap: 4px;
   min-width: 0;
+  margin-inline-end: auto;
 }
 
 .ui-dock-tab,
@@ -265,11 +271,15 @@
   background: var(--hover);
 }
 
-/* Live counts follow the tabs; their length changes move nothing else. */
+/* Live counts follow the tabs as the panel's status, set apart by a quiet
+   rule so they never read as the last tab's; their length changes move
+   nothing else. */
 .ui-dock-status {
   flex: 1 1 0;
   min-inline-size: 0;
   margin: 0 var(--s2) 4px;
+  padding-inline-start: var(--s2);
+  border-inline-start: 1px solid var(--border);
   overflow: hidden;
   font-size: 13px;
   text-overflow: ellipsis;
@@ -282,7 +292,6 @@
   gap: 4px;
   flex: none;
   margin-block-end: 4px;
-  margin-inline-start: auto;
 }
 
 .ui-dock-extra > .ui-link-button { text-decoration: none; }
@@ -343,6 +352,10 @@
   #highbay-workspace-view:has(> .ui-dock[data-state="open"][data-terminal]:not([hidden])) > :not(.ui-dock, dialog) {
     visibility: hidden;
   }
+
+  /* Read by dock.tsx: an opening height fitted to the sheet's stacked cards
+     is fitted again when the panel moves below the stage. */
+  .ui-dock { --dock-place: sheet; }
 
   .ui-dock[data-state="open"] {
     max-block-size: 72dvh;

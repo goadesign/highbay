@@ -2568,8 +2568,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     // covers the stage and came up from below: closing it leaves the same
     // way, down at its full width, and without motion when motion is reduced.
     const darkScheme = await evaluate(tab, 'matchMedia("(prefers-color-scheme: dark)").matches');
-    // An expanded terminal leaves the way it came, down at its full width,
-    // beside the stage (1440) and below it (1280); reduced motion skips it.
+    // Expand the terminal beside the stage (1440) and below it (1280), check
+    // what the keyboard reaches, then close it; reduced motion has no exit.
     const exits = [];
     for (const { width, height, reduce } of [
       { width: 1440, height: 900, reduce: false },
@@ -3221,7 +3221,6 @@ async function activateLogControl(tab, control) {
   }
 }
 
-// Ask the browser to activate whichever control actually has keyboard focus.
 // checkExpandedTerminalKeyboard proves an expanded terminal shows its last
 // rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
 // Tab and Shift+Tab reach only what is in view: the panel and the top bar.
@@ -3264,8 +3263,34 @@ async function checkExpandedTerminalKeyboard(tab, escape) {
   if (behind.length > 0) {
     throw new Error(`Keyboard focus moved behind the expanded terminal: ${JSON.stringify(behind)}`);
   }
+  // A surface that floats above the terminal stays shown: Ctrl+J from All
+  // agents opens the quick message in view with its editor focused, and the
+  // same shortcut closes it.
+  await evaluate(tab, `document.getElementById("highbay-terminal-back").focus(), true`);
+  const quickMessage = async () => {
+    const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+  };
+  await quickMessage();
+  const shown = `(() => {
+    const popover = document.querySelector(".quick-message-popover");
+    const input = popover?.querySelector("textarea");
+    if (input === null || input === undefined || document.activeElement !== input) return false;
+    const bounds = input.getBoundingClientRect();
+    return getComputedStyle(popover).visibility === "visible" &&
+      input.contains(document.elementFromPoint((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2));
+  })()`;
+  if ((await until(tab, shown)).timed_out) {
+    throw new Error("The quick message opened hidden behind the expanded terminal");
+  }
+  await quickMessage();
+  if ((await until(tab, `document.querySelector(".quick-message-popover") === null`)).timed_out) {
+    throw new Error("Ctrl+J did not close the quick message it opened over the expanded terminal");
+  }
 }
 
+// Ask the browser to activate whichever control actually has keyboard focus.
 async function pressEnter(tab) {
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r",

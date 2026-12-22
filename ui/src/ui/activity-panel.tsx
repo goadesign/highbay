@@ -206,9 +206,13 @@ export function ActivityDetails({
   const rowPositions = useRef(new Map<HTMLElement, number>());
   const scroll = useRef({ top: 0, left: 0 });
 
+  // measureWorkingRows names the working agents below the visible ones and
+  // the arrival above them. Only a panel that lists agents top to bottom can
+  // hold either (activity-panel.css); side by side every card starts in view,
+  // so the cues clear whatever the window's width.
   const measureWorkingRows = useCallback((viewport: HTMLDivElement) => {
-    if (!window.matchMedia("(max-width: 600px)").matches) return;
-    const rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0);
+    const vertical = window.getComputedStyle(viewport).gridAutoFlow !== "column";
+    const rows = vertical ? workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0) : [];
     const name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent;
     const label = rows.length === 0 ? null
       : rows.length === 1 && name ? `${name} below` : `${rows.length} agents below`;

@@ -23,10 +23,16 @@ interface DockSize {
   maximum: number;
 }
 
-// openedAtRight holds open panels that have not yet had an opening height
-// below the stage because they opened at its right. Moving below the stage
-// on another tab is not an opening: Activity fits its cards when it next shows.
-const openedAtRight = new WeakSet<HTMLElement>();
+// fittedIn records where each panel's automatic opening height was fitted:
+// below the stage or as the phone's sheet (--dock-place, dock.css). A height
+// the person dragged is never recorded, so it stays in every place.
+// awaitingFit holds panels that opened at the right or that the window moved
+// from the place of their fit. Moving is not an opening: another tab keeps
+// the chosen or default height, and Activity fits its cards again when it
+// next shows, since cards side by side below the stage need less height than
+// the same cards stacked on a phone.
+const fittedIn = new WeakMap<HTMLElement, string>();
+const awaitingFit = new WeakSet<HTMLElement>();
 
 // measureWorkspaceDock shares the height with the stage and the resize control.
 // A panel docked at the right, shown or waiting behind a detail pane, takes no
@@ -35,8 +41,9 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
   const host = dock?.parentElement;
   if (dock === null || host === null || host === undefined) return;
   const style = window.getComputedStyle(dock);
-  if (style.getPropertyValue("--dock-place").trim() === "right") {
-    if (dock.style.getPropertyValue(openingHeight) === "") openedAtRight.add(dock);
+  const place = style.getPropertyValue("--dock-place").trim();
+  if (place === "right") {
+    if (dock.style.getPropertyValue(openingHeight) === "") awaitingFit.add(dock);
     host.style.setProperty("--workspace-dock-h", "0px");
     return;
   }
@@ -46,11 +53,18 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     return;
   }
   const normalPanel = dock.dataset.state === "open" && dock.dataset.expanded !== "true" && style.position !== "fixed";
+  const fitted = fittedIn.get(dock);
+  if (normalPanel && fitted !== undefined && fitted !== place) {
+    dock.style.removeProperty(openingHeight);
+    fittedIn.delete(dock);
+    awaitingFit.add(dock);
+    dockHeight = dock.offsetHeight;
+  }
   // Fit Activity to its cards when it opens. Other tabs may display a
   // taller minimum, so keep the chosen height before applying that floor.
   const fitsActivity = dock.dataset.tab === "activity" && !dock.hasAttribute("data-terminal");
-  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !openedAtRight.has(dock))) {
-    openedAtRight.delete(dock);
+  if (normalPanel && dock.style.getPropertyValue(openingHeight) === "" && (fitsActivity || !awaitingFit.has(dock))) {
+    awaitingFit.delete(dock);
     let initialHeight = dock.style.getPropertyValue("--dock-preferred-height") || `${dockHeight}px`;
     if (fitsActivity) {
       const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
@@ -63,6 +77,7 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
       }
     }
     dock.style.setProperty(openingHeight, initialHeight);
+    fittedIn.set(dock, place);
     dockHeight = dock.offsetHeight;
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
@@ -227,12 +242,16 @@ function DockPanel<T extends string>({
   useIsomorphicLayoutEffect(() => {
     if (state === "closing" && pane.current !== null) {
       pane.current.style.removeProperty(openingHeight);
-      openedAtRight.delete(pane.current);
+      fittedIn.delete(pane.current);
+      awaitingFit.delete(pane.current);
     }
     measureWorkspaceDock(pane.current, setSize);
   }, [pane, state, value, terminal]);
 
+  // A height the person chose is theirs in every place: only an automatic fit
+  // is fitted again when the window moves the panel.
   const commitHeight = useCallback((height: number | undefined) => {
+    if (pane.current !== null) fittedIn.delete(pane.current);
     if (height === undefined) pane.current?.style.removeProperty(openingHeight);
     else pane.current?.style.setProperty(openingHeight, `${height}px`);
     onHeightChange(height);

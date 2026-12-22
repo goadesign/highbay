@@ -100,7 +100,7 @@ export function DetailPane({
   }, []);
   useLayoutEffect(() => {
     if (!sharesRightSlot) return;
-    const id = openDetailSlot(title, () => headingRef.current?.focus({ preventScroll: true }));
+    const id = openDetailSlot(title, openerRef.current, () => headingRef.current?.focus({ preventScroll: true }));
     slotRef.current = id;
     return () => {
       slotRef.current = null;
@@ -142,19 +142,20 @@ export function DetailPane({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // A rail pane runs from its host column's left edge to the window's right
-  // edge, and from the stage body's top edge down: it replaces the rail
-  // column inside the stage, below the change head, step bar and tabs, so
-  // those stay visible while the pane is open. The host column is the
-  // pane's parent. The pane records the column's resting top (its current
-  // top plus every scroll amount above it) in --dp-rest-top; CSS moves
+  // A rail pane runs from its host column's left edge to the stage's right
+  // edge (the window's, or the left edge of the Agents panel docked at the
+  // right, --workspace-dock-w), and from the stage body's top edge down: it
+  // replaces the rail column inside the stage, below the change head, step
+  // bar and tabs, so those stay visible while the pane is open. The host
+  // column is the pane's parent. The pane records the column's resting top
+  // (its current top plus every scroll amount above it) in --dp-rest-top; CSS moves
   // the fixed pane's top from that resting position up to the app bar as
   // the window scrolls and the header stack scrolls away (a
   // scroll-timeline animation in detail-pane.css, so JavaScript does no
   // work per scroll). A ResizeObserver on the host column, the stage
   // body, and the design studio header re-records the resting top only
   // when layout moves it: window resized, header grew, dock toggled.
-  // When the parent already spans the window (a pane hosted over the
+  // When the parent already spans the stage (a pane hosted over the
   // whole stage, such as History), the pane takes both edges from the
   // stage body below the design studio header: its top from that body's
   // top edge and its left edge from the rail column resting there,
@@ -177,20 +178,21 @@ export function DetailPane({
       if (slot === null) return;
       const rect = slot.getBoundingClientRect();
       if (rect.width <= 0) return;
-      const viewportWidth = window.innerWidth;
+      const stageEnd = window.innerWidth -
+        Number.parseFloat(getComputedStyle(aside).getPropertyValue("--workspace-dock-w"));
       const studioHead = document.querySelector(".design-studio-head");
       watch(slot);
       watch(studioHead);
       watch(studioHead?.nextElementSibling);
-      if (rect.width >= viewportWidth * 0.98) {
+      if (rect.width >= stageEnd * 0.98) {
         const anchor = studioHead?.nextElementSibling ?? slot;
         const railRect = anchor.querySelector(".stage-rail")?.getBoundingClientRect();
-        if (railRect !== undefined && railRect.width > 0 && railRect.width < viewportWidth * 0.98) {
+        if (railRect !== undefined && railRect.width > 0 && railRect.width < stageEnd * 0.98) {
           aside.dataset.measured = "true";
           aside.style.left = `${railRect.left}px`;
         } else {
           delete aside.dataset.measured;
-          aside.style.left = `${Math.max(0, viewportWidth - Math.min(520, viewportWidth))}px`;
+          aside.style.left = `${Math.max(0, stageEnd - Math.min(520, stageEnd))}px`;
         }
         aside.style.setProperty("--dp-rest-top", `${restTop(anchor)}px`);
       } else {

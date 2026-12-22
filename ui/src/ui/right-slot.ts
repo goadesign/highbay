@@ -2,7 +2,12 @@
 // the right edge, that panel and a side or overlay detail pane share one
 // place beside the stage. Whichever the person opened last holds it; the
 // other stays mounted but hidden, keeping its tab, draft, reading place and
-// terminal, and comes back when the holder closes.
+// terminal, and comes back when the holder closes. Pressing the control that
+// opened a waiting detail (a stage toggle such as a resource name or "3 review
+// findings") brings that detail back instead of closing it: one capture-phase
+// click listener here owns that, so no opener needs its own check. A pane per
+// subject (keyed by its subject where it mounts) claims the slot when the
+// person opens another subject.
 //
 // The slot is resolved here and written as one attribute,
 // data-right-slot="agents" | "detail", on the document element. The
@@ -13,17 +18,20 @@
 import { useSyncExternalStore } from "react";
 
 // rightDockQuery is the window width at which the open Agents panel docks at
-// the right edge. dock.css applies the same width; keep the two equal.
+// the right edge. dock.css and activity-panel.css apply the same width, and
+// build_test.mjs checks that they match.
 export const rightDockQuery = "(min-width: 1360px)";
 
 // RightSlotHolder names the pane shown when both want the slot.
 type RightSlotHolder = "agents" | "detail";
 
-// RightSlotDetail is one open side or overlay detail pane, with the action
-// that moves focus into it when it comes back.
+// RightSlotDetail is one open side or overlay detail pane, the control that
+// opened it (null when focus sat on no control, as when code opened it), and
+// the action that moves focus into it when it comes back.
 interface RightSlotDetail {
   id: number;
   title: string;
+  opener: HTMLElement | null;
   focus: () => void;
 }
 
@@ -44,7 +52,11 @@ let nextDetailID = 1;
 let rightDock: MediaQueryList | undefined;
 // shown is the holder written on the document element, if any.
 let shown: RightSlotHolder | undefined;
+// waitingDetail is the detail waiting behind Agents; setAside is what the
+// Agents panel's way-back row renders for it.
+let waitingDetail: RightSlotDetail | undefined;
 let setAside: SetAsideDetail | undefined;
+let openerClicks = false;
 const listeners = new Set<() => void>();
 
 // claimAgentsSlot gives the slot to the Agents panel because the person
@@ -61,12 +73,20 @@ export function reportAgentsOpen(open: boolean) {
   publish();
 }
 
-// openDetailSlot registers a side or overlay detail pane and gives it the
-// slot. It returns the pane's handle for retitling and closing.
-export function openDetailSlot(title: string, focus: () => void): number {
+// openDetailSlot registers a side or overlay detail pane, opened by opener,
+// and gives it the slot. It returns the pane's handle for retitling and
+// closing.
+export function openDetailSlot(title: string, opener: HTMLElement | null, focus: () => void): number {
   const id = nextDetailID++;
-  details = [...details, { id, title, focus }];
+  // Only a control can be pressed again; focus on the page or a container
+  // when the pane opened names none.
+  const control = opener?.matches("button, a[href], [role='button']") ? opener : null;
+  details = [...details, { id, title, opener: control, focus }];
   holder = "detail";
+  if (!openerClicks && typeof document !== "undefined") {
+    openerClicks = true;
+    document.addEventListener("click", restoreFromOpener, true);
+  }
   publish();
   return id;
 }
@@ -102,6 +122,17 @@ export function useSetAsideDetail(): SetAsideDetail | undefined {
   return useSyncExternalStore(subscribe, () => setAside, () => undefined);
 }
 
+// restoreFromOpener brings a waiting detail back when the person presses the
+// control that opened it, before that control's own handler can close it.
+function restoreFromOpener(event: MouseEvent) {
+  const opener = waitingDetail?.opener;
+  if (setAside === undefined || opener === null || opener === undefined || !opener.isConnected) return;
+  if (!(event.target instanceof Node) || !opener.contains(event.target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setAside.restore();
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -114,7 +145,7 @@ function publish() {
   const latest = details.at(-1);
   const next = agentsOpen && latest !== undefined && dockedAtRight() ? holder : undefined;
   const waiting = next === "agents" ? latest : undefined;
-  const sameAside = waiting?.title === setAside?.title && (waiting === undefined) === (setAside === undefined);
+  const sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
   if (next === shown && sameAside) return;
   if (next !== shown) {
     shown = next;
@@ -123,6 +154,7 @@ function publish() {
     else root.dataset.rightSlot = shown;
   }
   if (!sameAside) {
+    waitingDetail = waiting;
     setAside = waiting === undefined ? undefined : {
       title: waiting.title,
       // The control that restores the pane hides with Agents, so focus

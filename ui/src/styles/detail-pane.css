@@ -68,6 +68,9 @@
    overlay share the .dp top edge (the app bar's bottom) and the dock
    bottom rule below, so the two places cannot drift apart. */
 .dp[data-place="rail"] {
+  /* The rail belongs to the stage, so it ends where the stage ends: at the
+     window's edge, or beside the Agents panel docked at the right. */
+  right: var(--workspace-dock-w);
   width: min(520px, 100vw);
   /* The pane's top rests below the stage header stack, then travels up
      flush under the app bar as the window scrolls and the stack scrolls
