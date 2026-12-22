@@ -118725,7 +118725,7 @@ function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
-return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
+return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
@@ -119141,13 +119141,13 @@ mergeChecks,
 onNavigate,
 onRetry
 }) {
-let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("section", { className: "project-composer-card", children: composer }), showTestBesideRequest = !adoptionFirst && (canRunFirstBaseline(workspace.adoption) || workspace.adoption?.next_action === "wait_for_baseline");
+let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("section", { className: "project-composer-card", children: composer });
 return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(WorkspaceStage, { layout: "project", view: "project", children: [
 repair === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(import_jsx_runtime51.Fragment, { children: [
 adoptionFirst ? adoptionPanel : null,
 discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
 request,
-showTestBesideRequest ? adoptionPanel : null
+adoptionFirst ? null : adoptionPanel
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsx)("h1", { children: "Highbay is fixing the failing tests" }),
 request,
@@ -119222,8 +119222,7 @@ mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(
 title
 ] }, id)) })
 ] }),
-setAside,
-repair === void 0 && !adoptionFirst && !showTestBesideRequest ? adoptionPanel : null
+setAside
 ] });
 }
 function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }) {

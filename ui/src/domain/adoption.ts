@@ -129,7 +129,7 @@ export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): bo
   return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 
-// adoptionLeadsProjectHome puts active repository setup above the request form.
+// adoptionLeadsProjectHome puts repository blockers and active repair above the request form.
 export function adoptionLeadsProjectHome(
   adoption: WorkspaceAdoption | undefined,
   repair: TestRepair | undefined,
@@ -138,7 +138,6 @@ export function adoptionLeadsProjectHome(
   if (isActiveTestRepair(repair) || hasMigration) return true;
   return adoption !== undefined && (
     adoptionBlocksStart(adoption) ||
-    adoption.next_action === "fix_tests" ||
     adoption.next_action === "retry_design_dependencies" ||
     adoption.next_action === "retry_service_imports"
   );

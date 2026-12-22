@@ -3612,6 +3612,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   try {
     await setViewport(arrival, 1440, 900);
     await navigate(arrival, input.origin + "/views");
+    const verdictBesideDraft = await until(arrival, `(() => {
+      const composer = document.querySelector('.project-composer-card');
+      const result = document.querySelector('.adoption-baseline-head');
+      const designing = document.querySelector('section[aria-label=Designing]');
+      return result?.textContent.includes('Tests failed') && composer !== null && designing !== null &&
+        Boolean(composer.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        Boolean(result.compareDocumentPosition(designing) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })()`);
+    if (verdictBesideDraft.timed_out) throw new Error("Reopened Work did not keep the failed result beside the draft");
+    await evaluate(arrival, `document.querySelector('.adoption-baseline-head')
+      .scrollIntoView({ block: 'center', behavior: 'instant' }), true`);
     const verdictVisible = await until(arrival, `(() => {
       const verdict = document.querySelector('.adoption-baseline-head');
       const action = Array.from(document.querySelectorAll('.adoption-actions button'))
@@ -3620,7 +3631,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
       const header = document.querySelector('.workspace-topbar')?.getBoundingClientRect().bottom ?? 56;
       return verdict.getBoundingClientRect().top >= header && action.getBoundingClientRect().bottom <= innerHeight;
     })()`);
-    if (verdictVisible.timed_out) throw new Error("The reopened Discover page did not show the verdict and next action on arrival");
+    if (verdictVisible.timed_out) throw new Error("Reopened Work did not show the failed result and its next action together");
     await captureBriefScreens(arrival, input.capture_directory, "adoption-baseline-verdict");
   } finally {
     await closeTab(dt, tab, arrival);
@@ -3970,6 +3981,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   }
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
   await checkBaselineWithoutNamedTests(tab, input);
+  await checkStandaloneBaselineRecovery(tab, input);
   facts.adoption = {
     class_shown: !classShown.timed_out,
     service_selected: serviceSelected,
@@ -3983,6 +3995,91 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// A standalone test can fail and pass on a fixed commit without moving the
+// next action below the saved requests or submitting the current draft.
+async function checkStandaloneBaselineRecovery(tab, input) {
+  const advance = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+  if (!advance.ok) throw new Error("Could not prepare a failing commit for the Work recovery");
+  await setViewport(tab, 390, 844, true);
+  await navigate(tab, input.origin + "/views");
+  const testCommit = `Array.from(document.querySelectorAll('.adoption-card button'))
+    .find(button => button.textContent.trim().startsWith('Check commit '))`;
+  const stateShown = (state) => `document.querySelector('.adoption-baseline-head')?.textContent.includes(${JSON.stringify(state)})`;
+  const nextToRequest = `(() => {
+    const composer = document.querySelector('.project-composer-card');
+    const check = document.querySelector('.adoption-card');
+    const rows = document.querySelector('section[aria-label=Designing]');
+    return composer !== null && check !== null && rows !== null &&
+      rows.querySelectorAll('.workspace-rows > li').length >= 16 &&
+      Boolean(composer.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      Boolean(check.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })()`;
+  const start = `(${testCommit}) ?? Array.from(document.querySelectorAll('.adoption-card button'))
+    .find(button => button.textContent.trim() === 'Test this commit')`;
+  if ((await until(tab, `Boolean(${start}) && ${nextToRequest}`)).timed_out) {
+    throw new Error("Work did not offer a check on the failing commit");
+  }
+  const field = "document.querySelector('textarea[name=brief]')";
+  const draft = "Keep tracking details in the next request.";
+  await evaluate(tab, `(${field}).focus(), (${field}).select(), true`);
+  await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+  const editorTop = `(() => {
+    let top = 0;
+    for (let element = ${field}; element !== null; element = element.offsetParent) top += element.offsetTop;
+    return top;
+  })()`;
+  const startTop = await evaluate(tab, editorTop);
+  const sameDraft = `(${field}).value === ${JSON.stringify(draft)} && ${editorTop} === ${startTop}`;
+  const context = async () => ({
+    ...await evaluate(tab, `({
+      editorTop: ${editorTop},
+      sameDraft: (${field}).value === ${JSON.stringify(draft)},
+      nextToRequest: ${nextToRequest},
+      action: (${testCommit})?.textContent.trim(),
+      result: document.querySelector('.adoption-baseline-head')?.textContent,
+    })`),
+    initialEditorTop: startTop,
+  });
+  const requestOffset = tab.requests.length;
+  await activateLogControl(tab, start);
+  if ((await until(tab, `${stateShown("Tests failed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
+    throw new Error("The standalone failure did not stay between the unchanged Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+
+  await evaluate(tab, `(() => {
+    const editor = ${field};
+    editor.scrollIntoView({ block: 'center', behavior: 'instant' });
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+    return true;
+  })()`);
+  const editorOnScreen = `Math.round((${field}).getBoundingClientRect().top)`;
+  const beforeFix = await evaluate(tab, editorOnScreen);
+  const fix = await fetch(input.origin + "/__test/commit-fix?standalone=true", { method: "POST" });
+  if (!fix.ok) throw new Error("Could not commit the standalone test fix");
+  if ((await until(tab, `Boolean(${testCommit}) && ${nextToRequest} && ${sameDraft} &&
+    ${editorOnScreen} === ${beforeFix} && document.activeElement === (${field}) &&
+    (${field}).selectionStart === (${field}).value.length`)).timed_out) {
+    throw new Error("The check for the fixed commit did not stay between the Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+  await activateLogControl(tab, testCommit);
+  if ((await until(tab, `${stateShown("Passed")} && ${nextToRequest} && ${sameDraft}`)).timed_out) {
+    throw new Error("The standalone passing result did not stay between the Work draft and Designing: " +
+      JSON.stringify(await context()));
+  }
+  const { repository, baseline } = (await readBrowserWorkspace(tab, input)).adoption;
+  const posted = tab.requests.slice(requestOffset).some(({ method, url }) =>
+    method === "POST" && (url.endsWith("/workspace/adoption/briefs") ||
+      url.endsWith("/workspace/briefs") || url.endsWith("/changes/briefs")));
+  if (baseline.commit !== repository.commit || baseline.state !== "passed" ||
+      posted || await evaluate(tab, `(${field}).value`) !== draft) {
+    throw new Error("The standalone pass did not preserve the unsent Work draft and exact checked commit");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "adoption-work-standalone-passed");
 }
 
 // Reopen checks that could not name an individual failed test. The owner can

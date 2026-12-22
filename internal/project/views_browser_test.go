@@ -672,7 +672,11 @@ rl.once("line", async (line) => {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte("package main\n// fixed\nfunc main() {}\n"), 0o600); err != nil {
+			fix := "package main\n// fixed\nfunc main() {}\n"
+			if r.URL.Query().Get("standalone") == "true" {
+				fix = "package main\n// follow-up fix\nfunc main() {}\n"
+			}
+			if err := os.WriteFile(filepath.Join(repo, "cmd/worker/main.go"), []byte(fix), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
