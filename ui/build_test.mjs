@@ -1570,13 +1570,24 @@ test("Discover views derive manual actions strictly from server brief.action and
     role: "guide", handle: "guide-1", state: "waiting", availability: "running",
     attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
   }] };
-  const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
+  for (const architectReadAt of [earlyRead.architect_read_at, undefined]) {
+    const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      brief: { ...earlyRead, action: "retry", architect_read_at: architectReadAt },
+    }));
+    assert.match(resumeHtml, /could not confirm that the Architect was told your tests passed\.[\s\S]*>Retry test result notice</);
+    assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
+    if (architectReadAt === undefined) assert.doesNotMatch(resumeHtml, /The Architect read this request/);
+  }
+  const firstRetryDuringChecks = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     team: runningArchitect,
-    brief: { ...earlyRead, action: "retry" },
+    adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+    brief: { ...sentBrief, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
   }));
-  assert.match(resumeHtml, /could not confirm that the Architect was told your tests passed\.[\s\S]*>Retry test result notice</);
-  assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
+  assert.match(firstRetryDuringChecks, /Retry request delivery/);
+  assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
   const runningChecksHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     team: runningArchitect,

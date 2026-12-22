@@ -169,16 +169,20 @@ export function BriefView({
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
   const retryMigrationNotice = heldByMigration && migration.state === "retry_architect";
-  // After the Architect opens the request, its only delivery retry is the tests-passed notice.
-  const retryCheckNotice = !retryMigrationNotice && brief.action === "retry" && brief.architect_read_at !== undefined;
+  // A read receipt or an outcomes report satisfies the first notice.
+  const retryCheckNotice = !retryMigrationNotice && brief.action === "retry" && hasArchitectProgress;
+  const retryingDelivery = !hasArchitectProgress && delivery?.state === "retry";
+  const checkingRequest = !heldByMigration && adoption !== undefined && delivery !== undefined && delivery.commit === adoption.repository.commit &&
+    (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" ||
+      adoption.next_action === "checking_service_imports");
   const architectStopped = !hasArchitectProgress && !hasDesign && !waitingOnAdoption && !staleDelivery &&
     architect?.availability === "stopped" &&
     (architect.state === "ended" || architect.state === "error" || sent);
   const architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== undefined && !hasDesign && !waitingOnAdoption && sent &&
     architect !== undefined && canStartRoleSession(architect);
-  const showManualRetry = brief.action === "retry" && (retryCheckNotice || (!architectStopped && (waitingOnAdoption || !running)));
+  const showManualRetry = brief.action === "retry" &&
+    (retryMigrationNotice || retryCheckNotice || retryingDelivery || (!architectStopped && (waitingOnAdoption || !running)));
   const showSend = showManualRetry || (sending && !running && !architectStopped);
-  const retryingDelivery = delivery?.state === "retry";
   const sendLabel = retryMigrationNotice ? "Retry migration notice"
     : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect";
   const underway = !hasDesign && waitingOnAdoption
@@ -426,7 +430,7 @@ export function BriefView({
         {direction !== undefined ? (
           <>
             {setupHeading === undefined && !canStartSaved ? null : <h2>What the proposal will cover</h2>}
-            {!hasDesign && !heldByMigration && adoption?.next_action === "wait_for_baseline" ? (
+            {!hasDesign && checkingRequest ? (
               <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
             ) : null}
             {hasDesign ? null : <p className="stage-subtitle">Correct anything that misses what you meant.</p>}
