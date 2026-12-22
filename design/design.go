@@ -36,6 +36,7 @@ var AmbiguityQuestion = Type("AmbiguityQuestion", func() {
 var ProposeChangePayload = Type("ProposeChangePayload", func() {
 	Description("The analysis for the first Change Card on a submitted brief.")
 	Attribute("change_id", String, "Server-issued identifier of the submitted brief this proposal addresses.")
+	Attribute("outcomes_revision", Int64, "Revision of the brief direction the author used for the analysis. Required when the brief has accepted a correction. Zero names a brief with no outcomes report.", func() { Minimum(0) })
 	Attribute("story_refresh_op_id", String, "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.")
 	Attribute("analysis", CP1Analysis, "Your analysis of the saved brief against the target's current design.")
 	Required("change_id", "analysis")
@@ -793,7 +794,7 @@ var _ = Service("highbay", func() {
 		Payload(ProposeChangePayload)
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.")
-		Error("conflict", ErrorResult, "A Change Card with this change_id already exists; use revise_change.")
+		Error("conflict", ErrorResult, "A Change Card already exists, or a brief correction is open or the analysis does not use the current outcomes revision.")
 		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.")
 		Error("drafted_before_drop", ErrorResult, "A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.")
 		Tool("propose_change", "Save the first proposal on the server-issued change_id of a saved brief for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and raise open capability or scope questions as a Decision in design/stories/ on a system design (sending analysis.ambiguities: []) or in analysis.ambiguities in a project without a system design. Highbay keeps the saved brief as the request text. Write the analysis in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
