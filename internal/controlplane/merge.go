@@ -337,22 +337,14 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		return nil, err
 	}
 	origHEAD := strings.TrimSpace(string(tipOut))
-	plan := evidence.run.Request.Plan
 	if origHEAD != expectedHead {
 		return nil, genhighbay.MakeBranchChanged(fmt.Errorf(
 			"Branch %q moved from %s to %s. Review the new branch tip before merging.", branch, expectedHead, origHEAD,
 		))
 	}
-	taken, err := runTaken(ctx, repo, origHEAD, evidence.run)
+	commits, err := pendingMergeCommits(ctx, repo, origHEAD, evidence.run)
 	if err != nil {
 		return nil, err
-	}
-	var commits []string
-	if !taken {
-		commits = append(commits, plan.CandidateCommit)
-		if plan.Tests == verify.TestsWritten {
-			commits = append(commits, plan.SuiteCommit)
-		}
 	}
 	if err := checkMergeGitSettings(ctx, repo, append([]string{origHEAD}, commits...)); err != nil {
 		return nil, err
@@ -430,10 +422,7 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 	}
 	requiredCommits := commits
 	if len(requiredCommits) == 0 {
-		requiredCommits = []string{plan.CandidateCommit}
-		if plan.Tests == verify.TestsWritten {
-			requiredCommits = append(requiredCommits, plan.SuiteCommit)
-		}
+		requiredCommits = mergeRunCommits(evidence.run)
 	}
 	// The target branch's own tip, never HEAD, proves completion: a hook may
 	// have switched branches after the last write. Success requires that tip
@@ -453,6 +442,27 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		result.DesignDocPath = &designPath
 	}
 	return result, nil
+}
+
+// pendingMergeCommits gives the preview and the live merge the same decision
+// about which commits still need integration.
+func pendingMergeCommits(ctx context.Context, repo, tip string, run verifyrun.Run) ([]string, error) {
+	taken, err := runTaken(ctx, repo, tip, run)
+	if err != nil || taken {
+		return nil, err
+	}
+	return mergeRunCommits(run), nil
+}
+
+// mergeRunCommits orders the candidate before written tests. An evaluator
+// from another repository supplies verification evidence but no merge commit.
+func mergeRunCommits(run verifyrun.Run) []string {
+	plan := run.Request.Plan
+	commits := []string{plan.CandidateCommit}
+	if plan.Tests == verify.TestsWritten {
+		commits = append(commits, plan.SuiteCommit)
+	}
+	return commits
 }
 
 // mergedTarget returns branch's tip once it holds every one of commits, and

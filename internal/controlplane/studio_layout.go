@@ -857,12 +857,42 @@ func cloneRawMessageMap(in map[string]json.RawMessage) map[string]json.RawMessag
 	return out
 }
 
-// buildMergedProjectFiles applies layout and review evidence to a prepared
-// integration commit using one temporary index. The project worktree is unchanged.
+// buildMergedProjectFiles creates the generated layout and review commit after
+// the live integration. It keeps the project's commit signing policy.
 func buildMergedProjectFiles(
 	ctx context.Context, repo, parentCommit, prefix, integrationBase, hooks, branch string,
 	overrides map[string]json.RawMessage, evidence mergedDesignEvidence,
-) (commitOID, designPath string, retErr error) {
+) (commitOID, designPath string, err error) {
+	tree, designPath, err := buildMergedProjectTree(ctx, repo, repo, "", parentCommit,
+		prefix, integrationBase, overrides, evidence)
+	if err != nil {
+		return "", "", err
+	}
+	if tree == "" {
+		return parentCommit, designPath, nil
+	}
+	sign, err := runGitRead(ctx, repo, "config", "--type=bool", "--default=false", "--get", "commit.gpgsign")
+	if err != nil {
+		return "", "", err
+	}
+	args := []string{"commit-tree", tree, "-p", parentCommit, "-m", "Record build review and verification"}
+	if strings.TrimSpace(string(sign)) == "true" {
+		args = append(args, "-S")
+	}
+	commit, err := runMergeGit(ctx, repo, hooks, branch, args...)
+	if err != nil {
+		return "", "", err
+	}
+	return strings.TrimSpace(commit), designPath, nil
+}
+
+// buildMergedProjectTree renders the same files for preview and integration.
+// The preview's object store owns new objects, while identityRepo supplies the
+// project committer named in the document. An empty tree means no file changed.
+func buildMergedProjectTree(
+	ctx context.Context, repo, identityRepo, indexParent, parentCommit, prefix, integrationBase string,
+	overrides map[string]json.RawMessage, evidence mergedDesignEvidence,
+) (tree, designPath string, retErr error) {
 	files := map[string][]byte{}
 	if len(overrides) != 0 {
 		raw, found, err := readGitBlob(ctx, repo, parentCommit, prefix+diagramLayoutPath)
@@ -889,7 +919,7 @@ func buildMergedProjectFiles(
 		return "", "", err
 	}
 	if designPath != "" {
-		who, err := runGitRead(ctx, repo, "var", "GIT_COMMITTER_IDENT")
+		who, err := runGitRead(ctx, identityRepo, "var", "GIT_COMMITTER_IDENT")
 		if err != nil {
 			return "", "", err
 		}
@@ -903,10 +933,10 @@ func buildMergedProjectFiles(
 		}
 	}
 	if len(files) == 0 {
-		return parentCommit, designPath, nil
+		return "", designPath, nil
 	}
 
-	tmpDir, err := os.MkdirTemp("", "highbay-merged-index-*")
+	tmpDir, err := os.MkdirTemp(indexParent, "highbay-merged-index-*")
 	if err != nil {
 		return "", "", fmt.Errorf("create temporary Git index directory: %w", err)
 	}
@@ -922,23 +952,11 @@ func buildMergedProjectFiles(
 	}); err != nil {
 		return "", "", err
 	}
-	tree, err := runGitPlumbingWithStdin(ctx, repo, index, nil, "write-tree")
+	tree, err = runGitPlumbingWithStdin(ctx, repo, index, nil, "write-tree")
 	if err != nil {
 		return "", "", err
 	}
-	sign, err := runGitRead(ctx, repo, "config", "--type=bool", "--default=false", "--get", "commit.gpgsign")
-	if err != nil {
-		return "", "", err
-	}
-	args := []string{"commit-tree", tree, "-p", parentCommit, "-m", "Record build review and verification"}
-	if strings.TrimSpace(string(sign)) == "true" {
-		args = append(args, "-S")
-	}
-	commit, err := runMergeGit(ctx, repo, hooks, branch, args...)
-	if err != nil {
-		return "", "", err
-	}
-	return strings.TrimSpace(commit), designPath, nil
+	return tree, designPath, nil
 }
 
 // runGitPlumbingWithStdin executes a non-interactive Git plumbing command
