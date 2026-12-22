@@ -928,8 +928,11 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 
 	// Also verify same_model_family status on exact revision review AND did_not_run when EnsureSkeptic fails.
 	team.mu.Lock()
-	savedGuide := &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
-	team.snapshot.SavedChoices["guide"] = &genhighbay.SavedAgentChoice{Client: savedGuide.Client, Program: savedGuide.Program}
+	savedGuide := &genhighbay.SavedAgentChoice{
+		Client: "codex", Program: "/bin/codex",
+		Permission: genhighbay.NewRolePermissionProjectDefault(&genhighbay.ProjectDefaultPermission{}),
+	}
+	team.snapshot.SavedChoices["guide"] = savedGuide
 	team.snapshot.Roles = []*genhighbay.TeamRoleState{
 		{Role: "guide", AttachedClient: new("claude"), Choice: savedGuide},
 	}

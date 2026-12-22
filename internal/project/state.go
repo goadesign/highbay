@@ -58,10 +58,6 @@ type (
 		Team string `json:"team,omitempty"`
 		// SavedChoices remembers the last valid worker settings for each role.
 		SavedChoices map[string]roleChoice `json:"saved_choices,omitempty"`
-		// UnattendedAgentDefaults enables the advertised permission mode for a
-		// new managed role with no saved preference. Previous projects keep
-		// their original default when this field is absent.
-		UnattendedAgentDefaults bool `json:"unattended_agent_defaults,omitempty"`
 		// MaxParallelBuilders is the maximum for future builds. Zero means the owner
 		// has not chosen a cap and the project uses its supported maximum.
 		MaxParallelBuilders int `json:"max_parallel_builders,omitempty"`
@@ -519,7 +515,7 @@ func (s *State) initialize(owner string, freePort func() (int, error)) (bool, er
 	}
 	s.Record = Record{
 		ID: id, Directory: s.Record.Directory, Owner: owner, Port: port,
-		Agents: map[string]agentRecord{}, UnattendedAgentDefaults: true,
+		Agents: map[string]agentRecord{},
 	}
 	if err := s.save(); err != nil {
 		return false, err

@@ -4,6 +4,7 @@ package project
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -163,30 +164,54 @@ func writeStateCopy(t *testing.T, dir string, record []byte) {
 
 // TestNewProjectAvoidsPortsOtherProjectsSaved keeps a new project off every port another
 // project of this account saved, whether or not that project's server is running, so two
-// projects never share an address. A free port the kernel offers is only a snapshot.
+// projects never share an address. A free port the kernel offers is only a snapshot. A
+// project that cannot open until its saved choice is repaired still keeps its port.
 func TestNewProjectAvoidsPortsOtherProjectsSaved(t *testing.T) {
-	root := physicalTempDir(t)
-	first := initializedState(t, root, t.TempDir())
-	other := first.Record.Port + 1
-	if other > 65535 {
-		other = first.Record.Port - 1
+	for _, refused := range []bool{false, true} {
+		t.Run(fmt.Sprintf("other project refused %t", refused), func(t *testing.T) {
+			root := physicalTempDir(t)
+			first := initializedState(t, root, t.TempDir())
+			if refused {
+				saveChoiceWithoutPermission(t, first)
+			}
+			other := first.Record.Port + 1
+			if other > 65535 {
+				other = first.Record.Port - 1
+			}
+			second, err := Discover(root, t.TempDir())
+			require.NoError(t, err)
+			lock, err := second.StartLock(context.Background())
+			require.NoError(t, err)
+			offered := []int{first.Record.Port, other}
+			calls := 0
+			created, err := second.initialize("uid:test", func() (int, error) {
+				port := offered[min(calls, len(offered)-1)]
+				calls++
+				return port, nil
+			})
+			require.NoError(t, err)
+			require.NoError(t, lock.Close())
+			assert.True(t, created)
+			assert.Equal(t, other, second.Record.Port, "the port the first project saved is not taken again")
+			assert.Equal(t, 2, calls)
+		})
 	}
-	second, err := Discover(root, t.TempDir())
+}
+
+// saveChoiceWithoutPermission gives state's project.json a saved Architect
+// choice in the shape builds before saved permissions wrote, which a
+// project must refuse instead of reading as the project default.
+func saveChoiceWithoutPermission(t *testing.T, state *State) {
+	t.Helper()
+	path := filepath.Join(state.Dir, "project.json")
+	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
-	lock, err := second.StartLock(context.Background())
+	var record map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &record))
+	record["saved_choices"] = json.RawMessage(`{"guide":{"client":"codex","program":"/bin/codex","yolo":false}}`)
+	raw, err = json.Marshal(record)
 	require.NoError(t, err)
-	offered := []int{first.Record.Port, other}
-	calls := 0
-	created, err := second.initialize("uid:test", func() (int, error) {
-		port := offered[min(calls, len(offered)-1)]
-		calls++
-		return port, nil
-	})
-	require.NoError(t, err)
-	require.NoError(t, lock.Close())
-	assert.True(t, created)
-	assert.Equal(t, other, second.Record.Port, "the port the first project saved is not taken again")
-	assert.Equal(t, 2, calls)
+	require.NoError(t, os.WriteFile(path, raw, 0o600))
 }
 
 // TestBrokenStateNamesPathAndStep reports a state folder or record that discovery or the
@@ -258,6 +283,16 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 			},
 			want: func(state *State) []string {
 				return []string{"Highbay project in " + state.Record.Directory, record(state), "restore it from a backup"}
+			},
+		},
+		{
+			name:   "record with a saved choice that has no permission",
+			damage: func(t *testing.T, state *State) { saveChoiceWithoutPermission(t, state) },
+			want: func(state *State) []string {
+				return []string{
+					"Highbay project in " + state.Record.Directory, record(state),
+					`saved choice "guide" has no valid model and permission; delete "guide" from saved_choices`,
+				}
 			},
 		},
 		{

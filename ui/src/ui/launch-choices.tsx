@@ -9,11 +9,12 @@ import {
   describeClientAndModel,
   effortLabel,
   installedClient,
+  keepsPromptsAnyway,
   uninstalledClientTitles,
-  type AgentChoices,
+  type AgentModels,
 } from "../domain/launch-choices";
 import { ROLE_TITLES, type ConfigurableAgentRole } from "../domain/roles";
-import type { InstalledAgentOption, RoleAgentChoice } from "../types";
+import type { InstalledAgentOption, RoleAgentModel } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
@@ -33,9 +34,16 @@ interface PickerEntry {
   disabled: boolean;
 }
 
+// RolePermissionControl is the Models permission toggle: whether the shown
+// executable's next managed start skips permission prompts, and the edit.
+interface RolePermissionControl {
+  unattended: boolean;
+  onChange: (unattended: boolean) => void;
+}
+
 interface AgentChoiceFieldsProps {
   role: ConfigurableAgentRole;
-  choice: RoleAgentChoice | undefined;
+  choice: RoleAgentModel | undefined;
   agents: readonly InstalledAgentOption[];
   launch?: boolean;
   statusLabel?: string;
@@ -48,8 +56,8 @@ interface AgentChoiceFieldsProps {
     onChange: (limit: number) => void;
   };
   pendingContent?: React.ReactNode;
-  onChange: (choice: RoleAgentChoice) => void;
-  onPermissions?: (unattended: boolean) => void;
+  onChange: (choice: RoleAgentModel) => void;
+  permission?: RolePermissionControl;
 }
 
 // AgentChoiceFields renders one DDD role row in either ModelsView or the launch Change popover.
@@ -65,7 +73,7 @@ export function AgentChoiceFields({
   parallelBuilders,
   pendingContent,
   onChange,
-  onPermissions,
+  permission,
 }: AgentChoiceFieldsProps) {
   const portalContainer = useDialogPortalContainer();
   const staleNoteID = useId();
@@ -81,7 +89,11 @@ export function AgentChoiceFields({
 
   const title = role === "builder" ? "Builders" : ROLE_TITLES[role];
   const agent = installedClient(agents, choice);
-  const showPermissionDescription = choice?.yolo === false || agent?.yolo_effect !== undefined;
+  // A saved opt-in stays on for its executable even when that executable now
+  // reports no unattended mode; its next start then keeps the prompts.
+  const promptsAnyway = permission?.unattended === true && keepsPromptsAnyway(agent);
+  const showPermissionDescription = permission?.unattended === false || promptsAnyway ||
+    agent?.yolo_effect !== undefined;
   const model = agent?.models.find((entry) => entry.id === choice?.model);
   const efforts = model?.efforts ?? agent?.default_efforts ?? [];
   const selectedModel = choice?.model;
@@ -173,7 +185,6 @@ export function AgentChoiceFields({
       program: targetClient.program,
       model: nextModel,
       thinking: keepThinking,
-      yolo: sameClient && choice.yolo,
     });
   }
 
@@ -368,23 +379,26 @@ export function AgentChoiceFields({
         ) : null}
 
         {modelError === undefined ? null : <p role="alert" className="model-error">Couldn't save the model. {modelError}</p>}
-        {onPermissions !== undefined && choice !== undefined && agent !== undefined && (agent.yolo_supported || choice.yolo) ? (
+        {permission !== undefined && choice !== undefined && agent !== undefined &&
+          (agent.yolo_supported || permission.unattended) ? (
           <div className="model-permissions">
             <label className="model-permission-label">
               <Checkbox
                 aria-label={`${title}: Skip permission prompts`}
                 aria-describedby={showPermissionDescription ? permissionEffectID : undefined}
-                checked={choice.yolo}
+                checked={permission.unattended}
                 disabled={disabled}
-                onChange={(event) => onPermissions(event.currentTarget.checked)}
+                onChange={(event) => permission.onChange(event.currentTarget.checked)}
               />
               <span>Skip permission prompts</span>
             </label>
             {!showPermissionDescription ? null : (
               <div id={permissionEffectID} className="model-permission-description">
-                {choice.yolo ? null : <p>Uses {agent.title}’s permission settings.</p>}
-                {agent.yolo_effect === undefined ? null : (
-                  <p>{choice.yolo ? null : <><strong>When enabled</strong><br /></>}{agent.yolo_effect}</p>
+                {promptsAnyway
+                  ? <p>{agent.title} can’t skip permission prompts now, so Highbay starts it with them.</p>
+                  : permission.unattended ? null : <p>Uses {agent.title}’s permission settings.</p>}
+                {agent.yolo_effect === undefined || promptsAnyway ? null : (
+                  <p>{permission.unattended ? null : <><strong>When enabled</strong><br /></>}{agent.yolo_effect}</p>
                 )}
               </div>
             )}
@@ -527,9 +541,9 @@ export function LaunchOptionsNotice({ agents }: { agents: readonly InstalledAgen
 interface LaunchChoicesBoxProps {
   roles: readonly ConfigurableAgentRole[];
   runningArchitect?: boolean;
-  choices: AgentChoices;
+  choices: AgentModels;
   agents: readonly InstalledAgentOption[] | null;
-  onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
+  onChoice: (role: ConfigurableAgentRole, choice: RoleAgentModel) => void;
   onOpen: () => void;
   onRefresh: () => void;
   onModels: (opener: HTMLButtonElement) => void;

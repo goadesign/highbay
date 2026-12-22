@@ -19,15 +19,41 @@ var RoleAgentModel = Type("RoleAgentModel", func() {
 var RoleAgentChoice = Type("RoleAgentChoice", func() {
 	Description("Selected coding-agent CLI executable, optional model and effort, and resolved unattended permission mode for one project role.")
 	Extend(RoleAgentModel)
-	Attribute("yolo", Boolean, "Whether to enable this client's advertised unattended permission mode.")
+	Attribute("yolo", Boolean, "Whether this client's advertised unattended permission mode is on. In a suggested choice it is what the next managed start applies; a launch request saves it as the role's permission, unattended for this executable or checks_on.")
 	Required("yolo")
 })
 
-// SavedAgentChoice reports the saved model and any applicable permission preference.
+// SavedAgentChoice is the project's saved model and permission preference for one role.
 var SavedAgentChoice = Type("SavedAgentChoice", func() {
-	Description("Saved executable, optional model and effort, and any explicit permission choice for the saved executable.")
+	Description("Saved executable, optional model and effort, and the permission preference Highbay applies when it starts this role's agents. project.json stores the same shape.")
 	Extend(RoleAgentModel)
-	Attribute("yolo", Boolean, "Explicit permission choice for this executable. When absent, Highbay resolves the project's managed launch default.")
+	OneOf("permission", "The role's permission preference. A model edit keeps it; a permission edit in Models replaces it.", func() {
+		TypeName("RolePermission")
+		Attribute("project_default", ProjectDefaultPermission)
+		Attribute("checks_on", PermissionPrompts)
+		Attribute("unattended", AgentExecutable)
+	})
+	Required("permission")
+})
+
+// ProjectDefaultPermission is the permission of a role the person has not set.
+var ProjectDefaultPermission = Type("ProjectDefaultPermission", func() {
+	Description("The person has not set this role's permission. Highbay starts its agents unattended when the executable supports it, except after a session of this role that kept permission prompts or that the person attached.")
+})
+
+// PermissionPrompts is the person's choice to keep a client's own permission prompts.
+var PermissionPrompts = Type("PermissionPrompts", func() {
+	Description("The person kept permission prompts on: Highbay starts this role's agents with the client's own permission settings, whatever executable the role uses.")
+})
+
+// AgentExecutable names one installed coding-agent executable.
+var AgentExecutable = Type("AgentExecutable", func() {
+	Description("One coding-agent executable, named by its client family and exact program path. As a permission, only this executable starts unattended; another executable the role switches to starts with permission prompts.")
+	Attribute("client", String, "Coding-agent client family.", func() {
+		Enum("claude", "codex", "antigravity", "cursor", "opencode")
+	})
+	Attribute("program", String, "Exact installed executable.", func() { MinLength(1) })
+	Required("client", "program")
 })
 
 // InstalledAgentModel names one model a client's catalog offers to the picker.

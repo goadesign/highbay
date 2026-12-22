@@ -156,13 +156,16 @@ test("the Work brief shows saved Models choices and submits only draft overrides
     module, exports: module.exports, window, crypto: webcrypto,
     require: (name) => name.startsWith("@xterm/") || name.includes("model-viewer") ? {} : uiRequire(name),
   });
-  const codex = { client: "codex", program: "/agents/codex", yolo: true };
-  const cursor = { client: "cursor", program: "/agents/cursor", model: "default", yolo: false };
-  const claude = { client: "claude", program: "/agents/claude", yolo: true };
+  const codex = { client: "codex", program: "/agents/codex" };
+  const cursor = { client: "cursor", program: "/agents/cursor", model: "default" };
+  const claude = { client: "claude", program: "/agents/claude" };
+  // A saved choice always carries its permission; a model pick never does.
+  const saved = (choice, permission = { type: "project_default", value: {} }) => ({ ...choice, permission });
+  const plain = (value) => JSON.parse(JSON.stringify(value));
   const installed = [codex, cursor, claude].map(({ client, program }) => ({
     client, program, yolo_supported: true, launch_options_status: client === "cursor" ? "unavailable" : "reported",
   }));
-  const options = { agents: installed, suggested_choices: { guide: codex, skeptic: claude } };
+  const options = { agents: installed, suggested_choices: { guide: { ...codex, yolo: true }, skeptic: { ...claude, yolo: true } } };
   const team = { roles: [], saved_choices: {} };
   const calls = [];
   const host = {
@@ -180,7 +183,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   };
   let controller = module.exports.createBriefController(host);
   const composer = () => controller.renderComposer(false).props;
-  const picker = () => composer().launchOptions.props.children[1].props;
+  const picker = () => composer().launchOptions.props;
   const submit = async () => {
     composer().onSubmit();
     await new Promise(setImmediate);
@@ -189,10 +192,10 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   composer().onWords("Let staff look up an order by its number.");
   const other = module.exports.createBriefController({ ...host, draftScope: "other" });
   assert.equal(other.state.draft.words, "");
-  assert.equal(picker().choices.guide, codex);
-  team.saved_choices = { guide: cursor, skeptic: codex };
-  assert.deepEqual({ ...picker().choices.guide }, cursor, "saving Models changes the existing draft's Architect");
-  assert.deepEqual({ ...picker().choices.skeptic }, codex, "the existing draft follows the saved Skeptic too");
+  assert.deepEqual(plain(picker().choices.guide), codex);
+  team.saved_choices = { guide: saved(cursor), skeptic: saved(codex) };
+  assert.deepEqual(plain(picker().choices.guide), cursor, "saving Models changes the existing draft's Architect");
+  assert.deepEqual(plain(picker().choices.skeptic), codex, "the existing draft follows the saved Skeptic too");
   await submit();
   assert.equal(calls[0].operation, "submit_brief");
   assert.equal(calls[0].payload.architect_choice, undefined, "submitting words must leave the server's Architect preference alone");
@@ -202,7 +205,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   picker().onChoice("guide", claude);
   picker().onChoice("skeptic", cursor);
   assert.notEqual(sibling.state.draft.key, controller.state.draft.key, "a choice edited in one tab needs its own submission");
-  team.saved_choices = { ...team.saved_choices, guide: { ...claude, yolo: false } };
+  team.saved_choices = { ...team.saved_choices, guide: saved(claude, { type: "checks_on", value: {} }) };
   controller = module.exports.createBriefController(host);
   assert.equal(picker().choices.guide.client, "claude", "reopening retains an explicit Architect");
   assert.equal(picker().choices.skeptic.client, "cursor", "reopening retains an explicit Skeptic");
@@ -223,9 +226,9 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   await submit();
   assert.equal(calls.length, 3, "a missing explicit choice cannot silently disappear from the request");
   stored.clear();
-  team.saved_choices = { guide: cursor, skeptic: codex };
+  team.saved_choices = { guide: saved(cursor), skeptic: saved(codex) };
   controller = module.exports.createBriefController(host);
-  assert.equal(picker().choices.guide, codex, "a missing inherited choice uses the server suggestion");
+  assert.deepEqual(plain(picker().choices.guide), codex, "a missing inherited choice uses the server suggestion");
 
   // A checked commit needs its own decision. Neither a normal submit nor a
   // choice from a previously displayed commit can authorize a fresh review.
@@ -322,21 +325,7 @@ test("the Work brief shows saved Models choices and submits only draft overrides
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.strategy, "migrate_first", "the saved request carries the choice the owner saw");
 
-  const [draftKey] = stored.keys();
-  stored.set(draftKey, JSON.stringify({ ...controller.state.draft, skipPermissions: false }));
   host.getAdoption = () => undefined;
-  controller = module.exports.createBriefController(host);
-  const count = calls.length;
-  assert.equal(composer().disabled, true, "an older draft pauses for an explicit review of permissions");
-  await submit();
-  assert.equal(calls.length, count);
-  const permissionReview = composer().launchOptions.props.children[0];
-  assert.equal(permissionReview.props.children[1].props.children, "Open Models");
-  permissionReview.props.children[2].props.onClick();
-  await submit();
-  assert.equal(calls.length, count + 1, "the owner can continue with current permissions after the review");
-  assert.equal(calls.at(-1).payload.architect_choice?.yolo, undefined);
-  assert.equal(calls.at(-1).payload.skeptic_choice?.yolo, undefined);
 
   // While a blocker takes the place of the request form, the words typed
   // before it survive a reload and fill the form that returns after the fix.
@@ -13208,7 +13197,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.startModelRole("builder", "billing");
   assert.equal(ctrl.state.modelActionFailure, null);
 
-  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex", yolo: false });
+  const saving = ctrl.saveModelChoice("builder", { client: "codex", program: "/bin/codex" });
   assert.deepEqual(JSON.parse(JSON.stringify(ctrl.state.pendingModelAction)), { kind: "model", role: "builder" });
   await saving;
   assert.equal(ctrl.state.pendingModelAction, null);
@@ -13216,10 +13205,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // A healthy managed terminal can refuse a restart from Models while its
   // current process is still running or after it has already been removed.
   const models = bundleModule("src/features/agents/models-view.tsx");
-  const preferredBuilder = { client: "codex", program: "/bin/codex", yolo: false };
+  const preferredBuilder = { client: "codex", program: "/bin/codex", permission: { type: "checks_on", value: {} } };
   const healthyBuilder = {
     ...liveOscErrorBuilder, state: "working",
-    launched: { ...preferredBuilder, skip_permissions: true },
+    launched: { client: "codex", program: "/bin/codex", skip_permissions: true },
   };
   const stoppedBuilder = {
     ...healthyBuilder, state: "idle", has_terminal: false,
@@ -13300,6 +13289,67 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
+
+  // The Architect's toggle shows its saved permission for the executable on
+  // screen. Unattended saved for A stays off after a switch to B, even when a
+  // suggestion read earlier says B would skip prompts, and shows on again
+  // after switching back to A. While a save is pending or after it fails, the
+  // toggle keeps the saved value from the team the page last read.
+  const executableA = { client: "codex", program: "/bin/codex" };
+  const executableB = { client: "claude", program: "/bin/claude" };
+  const unattendedA = { type: "unattended", value: executableA };
+  const checksOn = { type: "checks_on", value: {} };
+  const projectDefault = { type: "project_default", value: {} };
+  const runningArchitect = {
+    role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "no_work",
+    has_terminal: true, terminal_managed: true, availability: "running",
+    launched: { ...executableA, skip_permissions: false },
+  };
+  const renderArchitect = ({ saved, suggested, supportsA = true, roles = [], working = false, failure = null }) =>
+    renderToStaticMarkup(React.createElement(models.ModelsView, {
+      team: { roles, saved_choices: saved === undefined ? {} : { guide: saved }, max_parallel_builders: 1 },
+      options: {
+        agents: [
+          { ...executableA, title: "Codex", models: [], launch_options_status: "reported", yolo_supported: supportsA },
+          { ...executableB, title: "Claude Code", models: [], launch_options_status: "reported", yolo_supported: true },
+        ],
+        build_roles: ["builder", "test_writer"],
+        suggested_choices: suggested === undefined ? {} : { guide: suggested },
+      },
+      draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
+      actionFailure: failure, pendingAction: null, restartFailure: null, refreshing: false, working,
+    }));
+  const architectBox = (html) => html.match(/<input[^>]*aria-label="Architect: Skip permission prompts"[^>]*>/)?.[0];
+  const checked = (html) => /\bchecked=""/.test(architectBox(html) ?? "");
+  for (const { name, saved, suggested, want } of [
+    { name: "switched away from A", saved: { ...executableB, permission: unattendedA }, suggested: { ...executableB, yolo: true }, want: false },
+    { name: "switched back to A", saved: { ...executableA, permission: unattendedA }, suggested: { ...executableB, yolo: true }, want: true },
+    { name: "prompts saved for A", saved: { ...executableA, permission: checksOn }, suggested: { ...executableA, yolo: true }, want: false },
+    { name: "default for A", saved: { ...executableA, permission: projectDefault }, suggested: { ...executableA, yolo: true }, want: true },
+    { name: "default with a suggestion for B", saved: { ...executableA, permission: projectDefault }, suggested: { ...executableB, yolo: true }, want: false },
+    { name: "nothing saved", saved: undefined, suggested: { ...executableA, yolo: true }, want: true },
+  ]) {
+    const html = renderArchitect({ saved, suggested });
+    assert.ok(architectBox(html), name);
+    assert.equal(checked(html), want, name);
+  }
+  const savedForA = { ...executableA, permission: unattendedA };
+  const unsupported = renderArchitect({ saved: savedForA, supportsA: false });
+  assert.equal(checked(unsupported), true, "the saved opt-in for A stays visible when A reports no unattended mode");
+  assert.match(unsupported, /Codex can’t skip permission prompts now, so Highbay starts it with them\./);
+  assert.doesNotMatch(renderArchitect({ saved: savedForA, supportsA: false, roles: [runningArchitect] }), /Running /,
+    "a session running with prompts matches a start that keeps them");
+  assert.match(renderArchitect({ saved: savedForA, roles: [runningArchitect] }), /Running Codex/,
+    "a session running with prompts differs from an unattended start");
+  const pending = renderArchitect({ saved: savedForA, working: true });
+  assert.equal(checked(pending), true, "a pending edit shows the saved value");
+  assert.match(architectBox(pending), /disabled=""/);
+  const failed = renderArchitect({
+    saved: { ...executableA, permission: checksOn },
+    failure: { target: { kind: "permissions", role: "guide" }, message: "Another tab saved a different choice." },
+  });
+  assert.equal(checked(failed), false, "a refused edit is never shown as saved");
+  assert.match(failed, /Couldn&#x27;t save the permission setting\. Another tab saved a different choice\./);
 
   // 4. NeedsYouTray renders valid non-nested inline Restart for crashed managed errors and routes attached/helper errors to channel.
   const attentionMod = bundleModule("src/ui/attention.tsx");

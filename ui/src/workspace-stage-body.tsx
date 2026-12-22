@@ -39,7 +39,7 @@ import {
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
-import { displayedAgentChoice, installedClient, modelForSave, type AgentChoices, type AgentModels } from "./domain/launch-choices";
+import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition, proposalWalkFlows } from "./domain/design-path";
@@ -47,7 +47,7 @@ import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequ
 import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
 import type {
   BuildAgreement, ChangeRevision,
-  Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
+  Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -118,11 +118,11 @@ export interface WorkspaceStageBodyProps {
   exportAgreed: AgreedDiagramExport;
   request: Transport;
   documentDrafts: ReturnType<typeof keepDocumentDrafts>;
-  buildLaunchDraft: { revision: string; choices: AgentChoices } | null;
+  buildLaunchDraft: { revision: string; choices: AgentModels } | null;
   onChangeBuildLaunchChoice: (
-    draft: { revision: string; choices: AgentChoices },
+    draft: { revision: string; choices: AgentModels },
     role: ConfigurableAgentRole,
-    choice: RoleAgentChoice,
+    choice: RoleAgentModel,
   ) => void;
   onAgreeProposal: (
     payload: Operations["confirm_intent"]["request"],
@@ -602,15 +602,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const installedChoices = agentsState.installedChoices;
     const buildRoles = installedChoices?.build_roles ?? [];
     const availableAgents = installedChoices?.agents ?? [];
-    const buildChoices: AgentChoices = {};
+    const buildChoices: AgentModels = {};
     const buildOverrides: AgentModels = {};
     for (const role of buildRoles) {
       const saved = team.saved_choices[role];
       const installedSaved = installedClient(availableAgents, saved) === undefined ? undefined : saved;
-      const current = displayedAgentChoice(installedSaved, installedChoices?.suggested_choices[role]);
       const override = launchDraft.choices[role];
-      if (override !== undefined) buildOverrides[role] = modelForSave(override);
-      buildChoices[role] = override ?? current;
+      if (override !== undefined) buildOverrides[role] = override;
+      buildChoices[role] = override ?? shownAgentModel(installedSaved, installedChoices?.suggested_choices[role]);
     }
     const launchUnavailable = installedChoices === null || buildRoles.some((role) =>
       installedClient(availableAgents, buildChoices[role]) === undefined);

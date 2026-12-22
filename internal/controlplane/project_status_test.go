@@ -23,7 +23,10 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	const owner = "alice@example.com"
 	guide := &genhighbay.TeamRoleState{
 		Role: "guide", Handle: "guide-test", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "question",
-		Assignment: "no_work", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"},
+		Assignment: "no_work", Choice: &genhighbay.SavedAgentChoice{
+			Client: "codex", Program: "/bin/codex",
+			Permission: genhighbay.NewRolePermissionUnattended(&genhighbay.AgentExecutable{Client: "codex", Program: "/bin/codex"}),
+		},
 		ActiveChangeID: new("chg-next"), Activity: new("Updating the design draft"),
 	}
 	builder := &genhighbay.TeamRoleState{
@@ -56,7 +59,10 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 			{
 				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, TerminalManaged: true, State: guide.State,
 				Attention: guide.Attention, Assignment: guide.Assignment,
-				Choice:         (*genproject.RoleAgentChoice)(guide.Choice),
+				Choice: &genproject.SavedAgentChoice{
+					Client: "codex", Program: "/bin/codex",
+					Permission: genproject.NewRolePermissionUnattended(&genproject.AgentExecutable{Client: "codex", Program: "/bin/codex"}),
+				},
 				ActiveChangeID: guide.ActiveChangeID, Activity: guide.Activity,
 			},
 			{

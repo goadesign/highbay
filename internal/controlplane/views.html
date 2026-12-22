@@ -46298,11 +46298,21 @@ test_writer: "Writes verification tests from flows"
 function installedClient(agents, choice) {
 return agents.find((agent) => agent.client === choice?.client && agent.program === choice.program);
 }
-function modelForSave({ client, program, model, thinking }) {
+function shownAgentModel(saved, suggested) {
+let choice = saved ?? suggested;
+if (choice === void 0) return;
+let { client, program, model, thinking } = choice;
 return { client, program, model, thinking };
 }
-function displayedAgentChoice(saved, suggested) {
-return saved === void 0 ? suggested : { ...saved, yolo: saved.yolo ?? (saved.client === suggested?.client && saved.program === suggested.program && suggested.yolo) };
+function skipsPermissionPrompts(saved, suggested, shown2) {
+let permission = saved?.permission;
+return permission?.type === "checks_on" ? !1 : permission?.type === "unattended" ? sameExecutable(permission.value, shown2) : suggested !== void 0 && sameExecutable(suggested, shown2) && suggested.yolo;
+}
+function keepsPromptsAnyway(agent) {
+return agent?.launch_options_status === "reported" && !agent.yolo_supported;
+}
+function sameExecutable(left, right) {
+return left.client === right.client && left.program === right.program;
 }
 function describeClientAndModel(choice, agents) {
 let client = agents.find((agent) => agent.client === choice.client), model = client?.models.find((entry) => entry.id === choice.model);
@@ -46538,9 +46548,9 @@ permissionError,
 parallelBuilders,
 pendingContent,
 onChange,
-onPermissions
+permission
 }) {
-let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react12.useId)(), listID = (0, import_react12.useId)(), permissionEffectID = (0, import_react12.useId)(), triggerRef = (0, import_react12.useRef)(null), customInputRef = (0, import_react12.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react12.useState)(!1), active = import_react12.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react12.useState)(null), [customDraft, setCustomDraft] = (0, import_react12.useState)(""), [activeIndex, setActiveIndex] = (0, import_react12.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), showPermissionDescription = choice?.yolo === !1 || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
+let portalContainer = useDialogPortalContainer(), staleNoteID = (0, import_react12.useId)(), listID = (0, import_react12.useId)(), permissionEffectID = (0, import_react12.useId)(), triggerRef = (0, import_react12.useRef)(null), customInputRef = (0, import_react12.useRef)(null), [menuOpen, setMenuOpen] = (0, import_react12.useState)(!1), active = import_react12.default.useContext(DockTabActive), [editingCustomClient, setEditingCustomClient] = (0, import_react12.useState)(null), [customDraft, setCustomDraft] = (0, import_react12.useState)(""), [activeIndex, setActiveIndex] = (0, import_react12.useState)(0), title = role === "builder" ? "Builders" : ROLE_TITLES[role], agent = installedClient(agents, choice), promptsAnyway = permission?.unattended === !0 && keepsPromptsAnyway(agent), showPermissionDescription = permission?.unattended === !1 || promptsAnyway || agent?.yolo_effect !== void 0, model = agent?.models.find((entry) => entry.id === choice?.model), efforts = model?.efforts ?? agent?.default_efforts ?? [], selectedModel = choice?.model, isCustomOrUnlisted = selectedModel !== void 0 && model === void 0, isStaleCatalogChoice = editingCustomClient === null && agent?.catalog_status === "reported" && selectedModel !== void 0 && model === void 0;
 (0, import_react12.useEffect)(() => {
 editingCustomClient !== null && customInputRef.current?.focus();
 }, [editingCustomClient]), (0, import_react12.useEffect)(() => {
@@ -46580,13 +46590,12 @@ disabled: !1
 }), { client, entries };
 }), flatEntries = groups.flatMap((group) => group.entries), selectedKey = choice === void 0 ? void 0 : isCustomOrUnlisted && agent?.model_supported ? "".concat(choice.program, "::custom") : model !== void 0 ? "".concat(choice.program, "::model:").concat(model.id) : "".concat(choice.program, "::default"), triggerText = choice === void 0 ? agents.length === 0 ? "No coding agent found" : "Choose a coding agent" : agent === void 0 ? "".concat(describeClientAndModel(choice, agents), " (unavailable)") : describeClientAndModel(choice, agents);
 function selectModelChoice(targetClient, nextModel) {
-let allowedEfforts = targetClient.models.find((item) => item.id === nextModel)?.efforts ?? targetClient.default_efforts, sameClient = choice?.client === targetClient.client && choice?.program === targetClient.program, keepThinking = sameClient && choice?.thinking !== void 0 && targetClient.thinking_supported && allowedEfforts.includes(choice.thinking) ? choice.thinking : void 0;
+let allowedEfforts = targetClient.models.find((item) => item.id === nextModel)?.efforts ?? targetClient.default_efforts, keepThinking = choice?.client === targetClient.client && choice?.program === targetClient.program && choice?.thinking !== void 0 && targetClient.thinking_supported && allowedEfforts.includes(choice.thinking) ? choice.thinking : void 0;
 onChange({
 client: targetClient.client,
 program: targetClient.program,
 model: nextModel,
-thinking: keepThinking,
-yolo: sameClient && choice.yolo
+thinking: keepThinking
 });
 }
 function handlePickEntry(entry) {
@@ -46767,28 +46776,31 @@ modelError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p
 "Couldn't save the model. ",
 modelError
 ] }),
-onPermissions !== void 0 && choice !== void 0 && agent !== void 0 && (agent.yolo_supported || choice.yolo) ? /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-permissions", children: [
+permission !== void 0 && choice !== void 0 && agent !== void 0 && (agent.yolo_supported || permission.unattended) ? /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-permissions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("label", { className: "model-permission-label", children: [
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
 Checkbox,
 {
 "aria-label": "".concat(title, ": Skip permission prompts"),
 "aria-describedby": showPermissionDescription ? permissionEffectID : void 0,
-checked: choice.yolo,
+checked: permission.unattended,
 disabled,
-onChange: (event) => onPermissions(event.currentTarget.checked)
+onChange: (event) => permission.onChange(event.currentTarget.checked)
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { children: "Skip permission prompts" })
 ] }),
 showPermissionDescription ? /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { id: permissionEffectID, className: "model-permission-description", children: [
-choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
+promptsAnyway ? /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
+agent.title,
+" can\u2019t skip permission prompts now, so Highbay starts it with them."
+] }) : permission.unattended ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
 "Uses ",
 agent.title,
 "\u2019s permission settings."
 ] }),
-agent.yolo_effect === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
-choice.yolo ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(import_jsx_runtime29.Fragment, { children: [
+agent.yolo_effect === void 0 || promptsAnyway ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("p", { children: [
+permission.unattended ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(import_jsx_runtime29.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("strong", { children: "When enabled" }),
 /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("br", {})
 ] }),
@@ -103756,6 +103768,29 @@ type: "string"
 },
 additionalProperties: !1
 },
+AgentExecutable: {
+type: "object",
+required: [
+"client",
+"program"
+],
+properties: {
+client: {
+type: "string",
+enum: [
+"claude",
+"codex",
+"antigravity",
+"cursor",
+"opencode"
+]
+},
+program: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 AgentPolicy: {
 type: "object",
 required: [
@@ -108864,6 +108899,10 @@ $ref: "#/$defs/BriefCorrectionSubject"
 },
 additionalProperties: !1
 },
+PermissionPrompts: {
+type: "object",
+additionalProperties: !1
+},
 PersonQuestionRequest: {
 type: "object",
 required: [
@@ -109028,6 +109067,10 @@ type: "string"
 additionalProperties: !1
 },
 ProjectActivitySubject: {
+type: "object",
+additionalProperties: !1
+},
+ProjectDefaultPermission: {
 type: "object",
 additionalProperties: !1
 },
@@ -110456,6 +110499,7 @@ additionalProperties: !1
 SavedAgentChoice: {
 type: "object",
 required: [
+"permission",
 "client",
 "program"
 ],
@@ -110473,14 +110517,73 @@ enum: [
 model: {
 type: "string"
 },
+permission: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"project_default"
+]
+},
+value: {
+$ref: "#/$defs/ProjectDefaultPermission"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"checks_on"
+]
+},
+value: {
+$ref: "#/$defs/PermissionPrompts"
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"type",
+"value"
+],
+properties: {
+type: {
+type: "string",
+enum: [
+"unattended"
+]
+},
+value: {
+$ref: "#/$defs/AgentExecutable"
+}
+},
+additionalProperties: !1
+}
+]
+},
 program: {
 type: "string"
 },
 thinking: {
 type: "string"
-},
-yolo: {
-type: "boolean"
 }
 },
 additionalProperties: !1
@@ -114349,7 +114452,7 @@ type: "integer",
 minimum: 0
 },
 choice: {
-$ref: "#/$defs/RoleAgentChoice"
+$ref: "#/$defs/SavedAgentChoice"
 },
 first_turn_without_tools: {
 type: "boolean"
@@ -117896,8 +117999,8 @@ return matchesSchema(value, { $ref: "#/$defs/RepositoryFindingFilePage" });
 function isRepositoryMigration(value) {
 return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
 }
-function isRoleAgentChoice(value) {
-return matchesSchema(value, { $ref: "#/$defs/RoleAgentChoice" });
+function isRoleAgentModel(value) {
+return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
 }
 function isSaveDiagramLayoutResult(value) {
 return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
@@ -121505,7 +121608,7 @@ function setModelDraftChoice(role, choice) {
 state.modelDraft = { ...state.modelDraft, [role]: choice }, state.restartFailure?.source === "models" && state.restartFailure.role === role && (state.restartFailure = null), host.render();
 }
 async function saveModelChoice(role, choice) {
-let saved = await applyAgentChange("set_team_agent_choice", { role, choice: modelForSave(choice) }, { kind: "model", role });
+let saved = await applyAgentChange("set_team_agent_choice", { role, choice }, { kind: "model", role });
 return saved && state.options?.suggested_choices[role]?.program !== choice.program && (refreshInstalledChoices(), await refreshOptions()), saved && state.modelDraft[role] === choice && (delete state.modelDraft[role], host.render()), saved;
 }
 function saveModelPermissions(role, choice, unattended) {
@@ -122033,9 +122136,8 @@ key: value.key,
 words: value.words,
 fileNames: value.fileNames,
 attempted: value.attempted,
-architectChoice: isRoleAgentChoice(value.architectChoice) ? value.architectChoice : void 0,
-skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : void 0,
-skipPermissions: value.skipPermissions === !1 ? !1 : void 0,
+architectChoice: isRoleAgentModel(value.architectChoice) ? value.architectChoice : void 0,
+skepticChoice: isRoleAgentModel(value.skepticChoice) ? value.skepticChoice : void 0,
 service: parseServiceSelection(value.service),
 strategy: parseStrategySelection(value.strategy)
 };
@@ -123374,8 +123476,8 @@ heading?.dataset.changeId === brief.change_id && heading.focus();
 function launchPlan() {
 let team = host.getTeam(), guide = team?.roles.find((role) => role.role === "guide"), roles = agentIsRunning(guide) ? ["skeptic"] : ["guide", "skeptic"], options = host.agents.state.installedChoices, agents = options?.agents ?? [], draft = { guide: state.draft.architectChoice, skeptic: state.draft.skepticChoice }, overrides = {}, choices = {};
 for (let role of roles) {
-let saved = team?.saved_choices[role], installedSaved = installedClient(agents, saved) === void 0 ? void 0 : saved, current = displayedAgentChoice(installedSaved, options?.suggested_choices[role]), override = draft[role];
-override !== void 0 && (overrides[role] = modelForSave(override)), choices[role] = override ?? current;
+let saved = team?.saved_choices[role], installedSaved = installedClient(agents, saved) === void 0 ? void 0 : saved, override = draft[role];
+override !== void 0 && (overrides[role] = override), choices[role] = override ?? shownAgentModel(installedSaved, options?.suggested_choices[role]);
 }
 let unavailableRole = roles.find((role) => (role === "guide" || choices[role] !== void 0) && installedClient(agents, choices[role]) === void 0);
 return { guide, roles, choices, overrides, agents, unavailableRole };
@@ -123388,7 +123490,7 @@ let read = ++recovery, result = await host.request("recover_brief_submission", {
 read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
 }
 async function submitDraft(shown2, decision) {
-if (action !== null || !host.canAct() || !state.draft.attempted && state.draft.skipPermissions === !1) return;
+if (action !== null || !host.canAct()) return;
 let adoption = host.getAdoption();
 if (!(!state.draft.attempted && (adoptionBlocksStart(adoption) || shown2?.repository.commit !== adoption?.repository.commit || shown2?.next_action !== adoption?.next_action || adoption?.next_action === "review_service_imports" != (decision !== void 0)))) {
 action = state.draft.attempted ? "check" : "submit", state.draftMessage = null, host.render();
@@ -123450,14 +123552,14 @@ let result = await host.request("send_brief_to_architect", { change_id: changeID
 state.waking = !1, result.ok ? host.announceStatus("The Architect was notified.") : state.wakeMessage = result.message, host.render(), host.refresh();
 }
 function renderComposer(disabled, savingForRepair = !1) {
-let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), reviewPermissions = !state.draft.attempted && state.draft.skipPermissions === !1, review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), saveOnly = adoption?.next_action === "fix_tests", selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
+let saving = action !== null, launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, adoption = host.getAdoption(), blocked = adoptionBlocksStart(adoption), review = !state.draft.attempted && adoption?.next_action === "review_service_imports" ? currentServiceImports(adoption) : void 0, strategyRepository = firstRequestStrategyRepository(adoption), showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), saveOnly = adoption?.next_action === "fix_tests", selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), startNotice = state.draft.attempted ? void 0 : designStartNotice(adoption, { migration: selectedStrategy === "migrate_first" }), unavailableChoice = !state.draft.attempted && launch.unavailableRole !== void 0 && launch.agents.length > 0 ? "Choose an installed client for the ".concat(ROLE_TITLES[launch.unavailableRole], " in Design agents.") : void 0, submitHint = blocked ? void 0 : unavailableChoice ?? (saveOnly ? savingForRepair ? "After you merge the fix, start your request here." : "After you commit a fix for the failing tests, start your saved request." : void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 BriefComposer,
 {
 draft: state.draft,
 files: state.files,
 saving,
-disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void 0 || blocked || reviewPermissions),
+disabled: disabled || !state.draft.attempted && (launch.unavailableRole !== void 0 || blocked),
 architect,
 savingForRepair,
 submitLabel: saveOnly ? "Save request" : selectedStrategy === "migrate_first" ? "Start migration" : "Start designing",
@@ -123497,13 +123599,7 @@ disabled: disabled || saving || state.draft.attempted,
 onChange: (service) => editDraft({ ...state.draft, service })
 }
 ) : void 0,
-launchOptions: /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
-reviewPermissions ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "model-install", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { children: "This draft was saved with permission prompts on. Review the role settings in Models before starting." }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "ghost", onClick: (event) => host.agents.openModels(event.currentTarget), children: "Open Models" }),
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Button, { variant: "secondary", onClick: () => editDraft({ ...state.draft, skipPermissions: void 0 }), children: "Use saved permissions" })
-] }) : null,
-launch.agents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+launchOptions: launch.agents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 LaunchChoicesBox,
 {
 roles: launch.roles,
@@ -123524,8 +123620,7 @@ checking: agentsState.waitingForInstalledChoices,
 error: agentsState.installedChoicesError,
 onRefresh: () => void host.agents.refreshInstalledChoices()
 }
-) : null
-] }),
+) : null,
 message: state.draftMessage,
 onWords: (words) => editDraft({ ...state.draft, words }),
 onFiles: (next, missingNames) => {
@@ -127727,7 +127822,7 @@ let agents = options?.agents ?? [], groups = [
 { title: "Build and independent verification", roles: options?.build_roles ?? ["builder", "test_writer"] }
 ];
 function resolveChoice(role) {
-return draft[role] ?? displayedAgentChoice(team.saved_choices[role], options?.suggested_choices[role]);
+return draft[role] ?? shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("section", { className: "models-controls", "aria-label": "Coding agents and models", children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "models-discovery", children: [
@@ -127742,10 +127837,10 @@ let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = first
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), available = installedClient(agents, selected) !== void 0, instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
+let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
 let guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
 return canStartRoleSession(item) && !guideNeedsRestart;
-}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== selected.yolo)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
+}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), hasPending = startTargets.length > 0 || mismatchedRunning.length > 0;
 return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)(
 AgentChoiceFields,
 {
@@ -127756,7 +127851,10 @@ statusLabel: roleStatusLabel(role, instances, roleAttention),
 disabled: working,
 modelError: actionFailure?.target.kind === "model" && actionFailure.target.role === role ? actionFailure.message : void 0,
 permissionError: actionFailure?.target.kind === "permissions" && actionFailure.target.role === role ? actionFailure.message : void 0,
-onPermissions: selected === void 0 || draft[role] !== void 0 ? void 0 : (unattended) => onPermissions(role, selected, unattended),
+permission: selected === void 0 || draft[role] !== void 0 ? void 0 : {
+unattended,
+onChange: (next) => onPermissions(role, selected, next)
+},
 parallelBuilders: role === "builder" ? {
 value: team.max_parallel_builders,
 error: actionFailure?.target.kind === "builder-limit" ? actionFailure.message : void 0,
@@ -137770,8 +137868,8 @@ documentHistory: historyButton
 if (address.kind === "change" && !address.discover && selected?.design !== void 0) {
 let { brief, design } = selected, savedCard = selected.card, changeID = brief.change_id, requestRevision = design.revision.request_revision, shownVersion = { revision: requestRevision, saved: address.proposal?.saved }, next = { kind: "change", id: changeID, proposal: shownVersion }, launchDraft = buildLaunchDraft?.revision === requestRevision ? buildLaunchDraft : { revision: requestRevision, choices: {} }, installedChoices = agentsState.installedChoices, buildRoles = installedChoices?.build_roles ?? [], availableAgents = installedChoices?.agents ?? [], buildChoices = {}, buildOverrides = {};
 for (let role of buildRoles) {
-let saved = team.saved_choices[role], installedSaved = installedClient(availableAgents, saved) === void 0 ? void 0 : saved, current = displayedAgentChoice(installedSaved, installedChoices?.suggested_choices[role]), override = launchDraft.choices[role];
-override !== void 0 && (buildOverrides[role] = modelForSave(override)), buildChoices[role] = override ?? current;
+let saved = team.saved_choices[role], installedSaved = installedClient(availableAgents, saved) === void 0 ? void 0 : saved, override = launchDraft.choices[role];
+override !== void 0 && (buildOverrides[role] = override), buildChoices[role] = override ?? shownAgentModel(installedSaved, installedChoices?.suggested_choices[role]);
 }
 let launchUnavailable = installedChoices === null || buildRoles.some((role) => installedClient(availableAgents, buildChoices[role]) === void 0), boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"], { questionsToAnswer } = design, walk = address.proposal?.walk, walkFlowKeys = new Set(design.snapshot.proposal_flow_keys), walkFlows = design.snapshot.flows.filter((flow) => walkFlowKeys.has(flow.key)), proposalDisabled = disabled || proposalPending || buildBusy || subjectError !== null || selected.newerProposal !== void 0 || address.proposal?.saved === !0, currentDesign = requestRevision === (savedCard?.proposed_revision?.request_revision ?? savedCard?.request_revision), editableFeedback = currentDesign && !shownVersion.saved && design.snapshot.subject_kind === "proposal", readyProposal = workspace.ready_proposals.some((proposal) => proposal.change_id === changeID && proposal.request_revision === requestRevision), replacingBuild = target?.agreements.some((member) => member.change_id === changeID) === !0, updateBlocker = design.snapshot.agreement?.blockers.find(({ kind }) => kind === "pending_design_updates"), blockingUpdate = changeUpdates?.items.find(({ update_id }) => update_id === updateBlocker?.target_key), blockingRequest = blockingUpdate?.input.kind === "change_request" ? blockingUpdate : void 0, documentEditing = !currentDesign || address.proposal?.saved || changeUpdates === void 0 || workspace.merged.some((item) => item.change_id === changeID) ? void 0 : {
 disabled: proposalDisabled,

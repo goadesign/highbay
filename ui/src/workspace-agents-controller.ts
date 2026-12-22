@@ -8,7 +8,7 @@ import {
   teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
-import type { AgentChoices, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
+import type { AgentModels, AgentRestartFailure, ModelAction, ModelActionFailure } from "./domain/launch-choices";
 import type { WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions } from "./domain/proposal-feedback";
 import { createChannelDraft } from "./features/agents/channel-draft";
@@ -19,7 +19,7 @@ import {
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
+  ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, PersonQuestionRequest, RoleAgentModel,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
   WorkspaceActivity, WorkspaceAttention,
 } from "./types";
@@ -102,7 +102,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     options: null as ListTeamAgentOptionsResponseBody | null,
     refreshingOptions: false,
     optionsError: null as string | null,
-    modelDraft: {} as AgentChoices,
+    modelDraft: {} as AgentModels,
     conversation: null as TeamConversation | null,
     acceptedMessages: [] as TeamMessage[],
     channelReading,
@@ -784,7 +784,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     return out.ok ? { ok: true as const, ticket: out.result.ticket } : { ok: false as const, message: out.message };
   }
 
-  async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
+  async function restartTerminal(role: TeamRoleState, choice?: RoleAgentModel) {
     if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
     const roleKind = role.role;
     const source = state.modelsOpen ? "models" : "workspace";

@@ -103,15 +103,7 @@ func (s *Server) readTeam(
 		result.MaxParallelBuilders = testwriter.MaxParallelBuilders
 	}
 	for role, saved := range record.SavedChoices {
-		choice := &genhighbay.SavedAgentChoice{
-			Client: saved.Client, Program: saved.Program,
-			Model: cloneChoiceOption(saved.Model), Thinking: cloneChoiceOption(saved.Thinking),
-		}
-		if permissions := saved.permissions(); permissions != nil {
-			unattended := permissions.allows(saved.Client, saved.Program)
-			choice.Yolo = &unattended
-		}
-		result.SavedChoices[role] = choice
+		result.SavedChoices[role] = saved.snapshot()
 	}
 	now := s.now()
 	guideClient := s.state.guideClient()
@@ -142,12 +134,7 @@ func (s *Server) readTeam(
 			}
 			observed.RestartingWorkers[role.Handle] = recovery.targetID
 		}
-		if saved := result.SavedChoices[role.Role]; saved != nil {
-			state.Choice = &genhighbay.RoleAgentChoice{
-				Client: saved.Client, Program: saved.Program, Model: saved.Model, Thinking: saved.Thinking,
-				Yolo: saved.Yolo != nil && *saved.Yolo,
-			}
-		}
+		state.Choice = result.SavedChoices[role.Role]
 		if role.Role == "guide" && guideClient != "" {
 			state.AttachedClient = &guideClient
 		}
