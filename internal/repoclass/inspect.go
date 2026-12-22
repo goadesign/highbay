@@ -22,15 +22,8 @@ import (
 )
 
 type (
-	// serviceDirFacts tracks Go source evidence inside one services/<key>/
-	// directory during repository inspection.
-	serviceDirFacts struct {
-		// hasGoFiles is true when any .go file exists beneath services/<key>/.
-		hasGoFiles bool
-	}
-
-	// workspaceIndex groups file entries discovered during traversal by manifest,
-	// module ownership, and service directory before reading file contents.
+	// workspaceIndex groups file entries discovered during traversal by manifest
+	// and module ownership before reading file contents.
 	workspaceIndex struct {
 		// byPath maps each clean relative path to its discovered fileEntry.
 		byPath map[string]fileEntry
@@ -62,8 +55,6 @@ type (
 		genGoFiles []fileEntry
 		// nestedGoFiles maps each nested module directory to its non-test .go files.
 		nestedGoFiles map[string][]fileEntry
-		// serviceDirs summarizes each services/<key>/ directory.
-		serviceDirs map[string]*serviceDirFacts
 		// rootGoModEntry is the root go.mod entry when hasRootGoMod is true.
 		rootGoModEntry fileEntry
 		// hasRootGoMod is true when go.mod exists directly at the inspected root.
@@ -243,7 +234,6 @@ func indexWorkspaceEntries(
 		nonGoSiblingSet:    make(map[string]bool),
 		rootNonTestGo:      make([]fileEntry, 0, 64),
 		genGoFiles:         make([]fileEntry, 0, 32),
-		serviceDirs:        make(map[string]*serviceDirFacts),
 	}
 	for _, anc := range ancestorGoWorks {
 		idx.goWorkSet[anc.RelPath] = anc.regular()
@@ -301,20 +291,6 @@ func indexWorkspaceEntries(
 
 	idx.nestedGoFiles = make(map[string][]fileEntry, len(idx.nestedModDirs))
 	for _, e := range entries {
-		if strings.HasPrefix(e.RelPath, "services/") {
-			parts := strings.Split(e.RelPath, "/")
-			if len(parts) >= 3 && parts[1] != "" {
-				svcKey := parts[1]
-				sf := idx.serviceDirs[svcKey]
-				if sf == nil {
-					sf = &serviceDirFacts{}
-					idx.serviceDirs[svcKey] = sf
-				}
-				if strings.HasSuffix(e.RelPath, ".go") {
-					sf.hasGoFiles = true
-				}
-			}
-		}
 		if !strings.HasSuffix(e.RelPath, ".go") {
 			continue
 		}
@@ -773,18 +749,6 @@ func analyzeRootGoSources(
 	insp.Goa.LegacyV1V2Packages = sortedKeys(legacyGoaPkgs)
 	insp.Backend.MainPackages = sortedKeys(mainPkgs)
 	insp.Backend.ServingPackages = sortedKeys(servingPkgs)
-
-	for svcKey, sf := range idx.serviceDirs {
-		switch {
-		case !sf.hasGoFiles:
-			insp.Backend.NonGoServices = append(insp.Backend.NonGoServices, svcKey)
-		case serviceDesignKeys[svcKey]:
-		default:
-			insp.Backend.UnadoptedGoServices = append(insp.Backend.UnadoptedGoServices, svcKey)
-		}
-	}
-	slices.Sort(insp.Backend.NonGoServices)
-	slices.Sort(insp.Backend.UnadoptedGoServices)
 	return res
 }
 
@@ -871,11 +835,6 @@ func populateFindings(insp *Inspection, idx workspaceIndex, analysis goAnalysisR
 			"Existing eval/ directory is not a Highbay test module",
 			"Found files under eval/ without an eval/go.mod matching <module>/eval. Configure highbay verification set or move the existing eval/ package before adopting Highbay's evaluator layout.",
 			findingEntryPath(insp, idx.nestedModDirs["eval"]))
-	}
-	if len(insp.Backend.UnadoptedGoServices) > 0 {
-		addFinding(insp, FindingUnadoptedGoServices, SeverityWarning,
-			"Go services under services/ without Goa designs",
-			fmt.Sprintf("Found Go code without services/<svc>/design/ in %s; Studio builds require every Go service under services/ to be declared in the system design or moved outside services/ before Build.", strings.Join(insp.Backend.UnadoptedGoServices, ", ")))
 	}
 
 	if insp.Class == ClassGoaGoldenPath {
