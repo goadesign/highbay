@@ -157,6 +157,22 @@ func designUpdateGeneration(rec storedChangeCard) (AssignmentGeneration, error) 
 	}
 	generation, err := assignmentGeneration(task)
 	return AssignmentGeneration{
-		Role: "guide", Generation: generation, Delivery: delivery, DesignUpdate: &task,
+		Role: "guide", Generation: generation, Delivery: delivery, ArchitectTask: &task,
+	}, err
+}
+
+// briefCorrectionGeneration announces the person's saved correction that the
+// Architect can address on a brief, until the Architect resolves it. A newer
+// correction on the same brief is a new generation. A brief held by its
+// migration has no correction work yet.
+func briefCorrectionGeneration(brief briefRecord) (AssignmentGeneration, error) {
+	pending := brief.actionableCorrection()
+	if pending == nil || briefNeedsMigration(brief) {
+		return AssignmentGeneration{}, nil
+	}
+	task := ArchitectTask{Kind: ArchitectBriefCorrection, ChangeID: brief.ChangeID, CorrectionID: pending.ID}
+	generation, err := assignmentGeneration(task)
+	return AssignmentGeneration{
+		Role: "guide", Generation: generation, Delivery: AssignmentUnreadWork, ArchitectTask: &task,
 	}, err
 }

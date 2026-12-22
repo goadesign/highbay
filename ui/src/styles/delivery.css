@@ -115,6 +115,32 @@
   white-space: pre-wrap;
 }
 
+.brief-correction-receipt {
+  display: grid;
+  gap: var(--s2);
+  margin-block-start: var(--s3);
+  padding: var(--s3);
+  border-inline-start: 2px solid var(--border);
+  background: var(--surface-2);
+}
+
+.brief-correction-words p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.brief-correction-words > strong {
+  display: block;
+  margin-block-end: var(--s1);
+  font-size: 13px;
+}
+
+.brief-correction-details {
+  display: grid;
+  gap: var(--s4);
+}
+
 .brief-original .brief-files {
   padding: 10px 0 0;
 }

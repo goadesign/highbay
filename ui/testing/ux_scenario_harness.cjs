@@ -190,6 +190,11 @@ async function openTab(dt, browserContextId) {
     lastWaitSince: "",
     sentMessageRequests: 0,
     lastTeamReplyTo: undefined,
+    // The last team message POST's request ID, and how the server answered it:
+    // its HTTP status, or Chrome's network error when no response arrived.
+    lastTeamRequestId: undefined,
+    lastTeamStatus: undefined,
+    lastTeamFailure: undefined,
     decisionAnswerRequests: 0,
     terminalLineRequests: 0,
     allCSPViolations: [],
@@ -213,6 +218,9 @@ async function openTab(dt, browserContextId) {
         ) {
           tab.sentMessageRequests++;
           tab.lastTeamReplyTo = JSON.parse(message.params.request.postData || "{}").reply_to;
+          tab.lastTeamRequestId = message.params.requestId;
+          tab.lastTeamStatus = undefined;
+          tab.lastTeamFailure = undefined;
         } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
           tab.decisionAnswerRequests++;
         } else if (u.pathname.startsWith("/team/agents/") && u.pathname.endsWith("/terminal-output")) {
@@ -221,6 +229,14 @@ async function openTab(dt, browserContextId) {
       } catch {
         // Non-HTTP URL.
       }
+      return;
+    }
+    if (message.method === "Network.responseReceived" && message.params.requestId === tab.lastTeamRequestId) {
+      tab.lastTeamStatus = message.params.response.status;
+      return;
+    }
+    if (message.method === "Network.loadingFailed" && message.params.requestId === tab.lastTeamRequestId) {
+      tab.lastTeamFailure = message.params.errorText;
       return;
     }
     if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
@@ -504,7 +520,12 @@ async function collectMetrics(tab) {
           " panelLeft=" + Math.round(pr.left) + " panelTop=" + Math.round(pr.top);
         if (visible(mainEl)) {
           const mr = mainEl.getBoundingClientRect();
-          if (mr.bottom > pr.top + 1 && mr.top < pr.bottom) {
+          // The panel sits below the stage, or at its right from 1360 px.
+          const atRight = getComputedStyle(panelEl).getPropertyValue("--dock-place").trim() === "right";
+          if (atRight && mr.right > pr.left + 1) {
+            activityViolations.push("stage right edge " + Math.round(mr.right) +
+              " crosses open Agents panel left edge " + Math.round(pr.left) + geom);
+          } else if (!atRight && mr.bottom > pr.top + 1 && mr.top < pr.bottom) {
             activityViolations.push("stage bottom edge " + Math.round(mr.bottom) +
               " crosses open Agents panel top edge " + Math.round(pr.top) + geom);
           }
@@ -1031,6 +1052,7 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
       await hoverArrivalToast(tab);
       if (tIdx === 0) {
         await checkStageLinkRows(tab, `${scenarioName}/${prefix} (${vp.name})`);
+        await checkCollapseEndsAgentsHeader(tab, `${scenarioName}/${prefix} (${vp.name})`);
         viewportMetrics[vp.name] = await collectMetrics(tab);
       }
       if (captureDir) {
@@ -2237,6 +2259,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     throw new Error("Send did not enable after typing the reply");
   }
   const submitKey = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 2 };
+  const focusBeforeSubmit = await evaluate(tab, "document.activeElement?.tagName ?? null");
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...submitKey }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...submitKey }, tab.sessionId);
   const posted = await until(tab, `(() => {
@@ -2245,7 +2268,24 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
       document.querySelector(${field}) === null;
   })()`);
   if (posted.timed_out || tab.lastTeamReplyTo !== source.value.seq) {
-    throw new Error(`Activity did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo})`);
+    // Separate a refused or unanswered request, a missing receipt, and focus
+    // that went elsewhere, from public fixture facts only.
+    const page = await evaluate(tab, `(() => {
+      const receipt = document.querySelector("[data-activity-reply-sent]");
+      const active = document.activeElement;
+      const dock = document.getElementById("highbay-agents");
+      return {
+        receipt: receipt !== null, receiptSent: receipt?.textContent.startsWith("Reply sent") === true,
+        field: document.querySelector(${field}) !== null,
+        receiptFocused: receipt !== null && active === receipt, bodyFocused: active === document.body,
+        activeTag: active?.tagName ?? null, activeClass: String(active?.className ?? "").split(" ")[0],
+        dockTab: dock?.dataset.tab ?? null, dockState: dock?.dataset.state ?? null,
+      };
+    })()`);
+    const diagnostic = {
+      status: tab.lastTeamStatus ?? null, network: tab.lastTeamFailure ?? null, focusBeforeSubmit, ...page,
+    };
+    throw new Error(`Activity did not post a reply to question ${source.value.seq} and focus its receipt (sent ${tab.lastTeamReplyTo}): ${JSON.stringify(diagnostic)}`);
   }
   return { opened, sender: source.value.sender, sent: true, reply_prebound: true, composer_focused: true };
 }
@@ -2897,18 +2937,22 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
         results.push({
           label, top: dock.getBoundingClientRect().top, height: dock.offsetHeight,
           value: Number(grip.getAttribute("aria-valuenow")),
+          right: getComputedStyle(dock).getPropertyValue("--dock-place").trim() === "right",
         });
       }
       return results;
     })()`);
     const [initial] = results;
-    const normalHeight = Math.min(300, Math.round(vp.height * 0.6));
+    // From 1360 px the panel sits at the stage's right and runs the window's
+    // height below the top bar; below the stage it opens at its normal height.
+    if (initial.right !== vp.width >= 1360) throw new Error(`${vp.name}: the Agents panel is at the ${initial.right ? "right" : "bottom"}`);
+    const normalHeight = initial.right ? vp.height - initial.top : Math.min(300, Math.round(vp.height * 0.6));
     if (initial.height !== normalHeight) throw new Error(`${vp.name}: Project channel opened at ${initial.height}px instead of ${normalHeight}px`);
     for (const result of results) {
       if (result.top !== initial.top || result.height !== initial.height) {
         throw new Error(`${vp.name}: selecting ${result.label} moved the panel from ${initial.height}px to ${result.height}px`);
       }
-      if (result.value !== result.height) {
+      if (!result.right && result.value !== result.height) {
         throw new Error(`${vp.name}: ${result.label} reports ${result.value}px for a ${result.height}px dock`);
       }
     }
@@ -3324,11 +3368,25 @@ async function dragAgentsDock(tab, label) {
 async function verifyAgentsDockMotion(tab, viewports, theme) {
   const dock = "#highbay-agents";
   const toggle = "#highbay-agents-toggle";
+  const atRight = `getComputedStyle(document.querySelector("${dock}")).getPropertyValue("--dock-place").trim() === "right"`;
   for (const vp of viewports) {
     await setViewportAndTheme(tab, vp, theme);
     await evaluate(tab, `document.querySelector("${toggle}").focus()`);
     await openProjectChannel(tab);
-    const resizedHeight = await dragAgentsDock(tab, vp.name + " Project channel");
+    const right = await evaluate(tab, atRight);
+    if (right !== vp.width >= 1360) throw new Error(`${vp.name}: the Agents panel is at the ${right ? "right" : "bottom"}`);
+    let resizedHeight;
+    if (right) {
+      const fills = await evaluate(tab, `(() => {
+        const pane = document.querySelector("${dock}");
+        const rect = pane.getBoundingClientRect();
+        return rect.right >= innerWidth - 1 && rect.bottom >= innerHeight - 1 && rect.height > innerHeight / 2 &&
+          pane.querySelector("[role='separator']").getClientRects().length === 0;
+      })()`);
+      if (!fills) throw new Error(`${vp.name}: the Agents panel at the right did not run the window's height without a grip`);
+    } else {
+      resizedHeight = await dragAgentsDock(tab, vp.name + " Project channel");
+    }
 
     const exit = await evaluate(tab, `(async () => {
       document.querySelector("#highbay-dock-close").click();
@@ -3344,6 +3402,7 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
     })()`);
     if (!exit) throw new Error(`${vp.name}: dock exit, focus return, or rapid reopen lost its state`);
     await closeAgentsDock(tab);
+    if (right) continue;
     await openProjectChannel(tab);
     const persistedHeight = await evaluate(tab, `document.querySelector("${dock}").offsetHeight`);
     if (persistedHeight !== resizedHeight) throw new Error(`${vp.name}: reopening lost the pointer resize`);
@@ -3370,8 +3429,9 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
   const noMotion = await evaluate(tab, `(() => {
     const pane = document.querySelector("${dock}");
     const grip = pane.querySelector("[role='separator']");
-    grip.focus();
-    return pane.getAnimations().length === 0 && document.activeElement === grip;
+    const control = grip.getClientRects().length > 0 ? grip : pane.querySelector("[role='tab'][aria-selected='true']");
+    control.focus();
+    return pane.getAnimations().length === 0 && document.activeElement === control;
   })()`);
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
@@ -5019,6 +5079,8 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
           !card.textContent.includes(${JSON.stringify(excerpt)});
       })()`);
       if (!heading) throw new Error("answer-receipt: the outcome and channel post are not distinct in Activity");
+      // On a phone this state shows no count after the tabs, where Collapse once followed them.
+      await checkCollapseEndsAgentsHeader(tab, `answer-receipt/activity-channel-post (${viewport.name})`);
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-channel-post-${viewport.name}-${theme}.png`));
       }
@@ -5037,10 +5099,28 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
           delete window.__restoreActivityText;
         };
         for (const { node, size } of fonts) node.style.fontSize = size * 2 + "px";
-        document.querySelector(${actionSelector}).scrollIntoView({ block: "nearest", inline: "nearest" });
       })()`);
+      const label = `answer-receipt/activity-shell-${viewport.width}-200`;
+      // reach reads where the action rests in its pane, with the pane's scroll
+      // extent and what is under the action's centre, for every failure below.
+      const reach = `(() => {
+        const action = document.querySelector(${actionSelector});
+        const pane = action.closest(".activity-panel-details");
+        const frame = pane.getBoundingClientRect();
+        const button = action.getBoundingClientRect();
+        const hit = document.elementFromPoint((button.left + button.right) / 2, (button.top + button.bottom) / 2);
+        return { buttonTop: button.top, buttonBottom: button.bottom, frameTop: frame.top, frameBottom: frame.bottom,
+          scrollTop: pane.scrollTop, clientHeight: pane.clientHeight, scrollHeight: pane.scrollHeight,
+          panelHeight: document.getElementById("highbay-agents").offsetHeight,
+          inside: button.top >= frame.top - 1 && button.bottom <= frame.bottom + 1,
+          hit: hit !== null && action.contains(hit), focused: document.activeElement === action };
+      })()`;
       try {
+        // Measure the settled panel: the doubled text first, then the scroll.
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+        await evaluate(tab, `document.querySelector(${actionSelector}).scrollIntoView({ block: "nearest", inline: "nearest" })`);
         await waitForPaint(tab);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
         const layout = await evaluate(tab, `(() => {
           const action = document.querySelector(${actionSelector});
           const row = action.closest(".activity-panel-actions");
@@ -5066,9 +5146,34 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
           await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-shell-${viewport.width}-${theme}-200.png`));
         }
         if (layout.clipped.length > 0 || !layout.actionVisible || layout.horizontalOverflow > 1 || layout.scrollLeft > 1) {
-          throw new Error(`answer-receipt: Activity actions need to fit at ${viewport.width}px and 200% text: ${JSON.stringify(layout)}`);
+          const geometry = await evaluate(tab, reach);
+          throw new Error(`answer-receipt: Activity actions need to fit at ${viewport.width}px and 200% text: ${JSON.stringify({ ...layout, ...geometry })}`);
         }
+        // The pointer reaches the action: the click hits its centre.
         await visitPost();
+        // The keyboard reaches it from the pane's top: Tab from the control
+        // before it focuses it and scrolls it fully into view. Focus then
+        // leaves, so the next width's pointer visit starts without a ring.
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+        const previous = await evaluate(tab, `(() => {
+          const action = document.querySelector(${actionSelector});
+          action.closest(".activity-panel-details").scrollTop = 0;
+          const tabbable = [...document.querySelectorAll('a[href], button:not([disabled]), textarea, input, [tabindex]:not([tabindex="-1"])')]
+            .filter(node => node.getClientRects().length > 0);
+          const before = tabbable[tabbable.indexOf(action) - 1];
+          before?.focus({ preventScroll: true });
+          return before?.textContent.trim() ?? null;
+        })()`);
+        for (const type of ["keyDown", "keyUp"]) {
+          await tab.dt.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, tab.sessionId);
+        }
+        await waitForPaint(tab);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+        const keyboard = await evaluate(tab, reach);
+        await evaluate(tab, "document.activeElement?.blur()");
+        if (!keyboard.focused || !keyboard.inside || !keyboard.hit) {
+          throw new Error(`answer-receipt: Tab from ${JSON.stringify(previous)} did not bring the Activity action fully into view at ${viewport.width}px and 200% text: ${JSON.stringify(keyboard)}`);
+        }
       } finally {
         await evaluate(tab, "window.__restoreActivityText()");
       }
@@ -5080,7 +5185,12 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
 }
 
 // checkActivityOverflow keeps Activity open in two real readers while the
-// Tester joins below the visible Builder, then exercises the scroll cue.
+// Tester joins below the visible Builder, then exercises the scroll cue. It
+// returns the published state and the desktop reader's metrics taken just
+// before the Tester's next report, after the panel it opened has settled, so
+// the transition's stage checks compare the server's update, not the reader's
+// own opening of Activity beside the stage. joins carries the same before and
+// after readings across the Tester joining, for the loop to record.
 async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports, themes, captureDir) {
   const phone = viewports.find(viewport => viewport.mobile);
   if (phone === undefined) throw new Error("Activity overflow requires a phone viewport");
@@ -5120,6 +5230,9 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       builderOffset: builder.top - bounds.top + list.scrollTop,
       contentHeight: list.scrollHeight,
       scroll: list.scrollTop,
+      listTop: bounds.top,
+      listBottom: bounds.bottom,
+      testerOffset: tester === undefined ? null : tester.top - bounds.top + list.scrollTop,
       testerBelow: tester !== undefined && tester.top >= bounds.bottom - 1,
       testerVisible: tester !== undefined && tester.top >= bounds.top && tester.bottom <= bounds.bottom,
       testerFocused: title?.closest("[data-activity-role]") === document.activeElement,
@@ -5155,10 +5268,19 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       }
       before.push(opened);
     }
+    // The desktop reader's stage, read once its Activity has settled, is
+    // compared across the Tester joining like any other server update.
+    await activate(tab);
+    const joinsBefore = await collectMetrics(tab);
+    let joins;
     await advanceStep(origin, scenario + "/tester-joins");
     for (const [index, [target, viewport]] of readers.entries()) {
       await activate(target);
-      await waitForRenderedVersion(target, origin, scenario + "/tester-joins");
+      const joined = await waitForRenderedVersion(target, origin, scenario + "/tester-joins");
+      if (target === tab) {
+        await waitForFiniteAnimations(tab, "document.getAnimations()", "the Tester joining");
+        joins = { state: joined, beforeSnapshot: joinsBefore, liveMetrics: await collectMetrics(tab) };
+      }
       const size = viewport.name;
       for (const theme of themes) {
         await setViewportAndTheme(target, viewport, theme);
@@ -5244,6 +5366,140 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         throw new Error(`Activity overflow (${size}) lost the Tester on reopening: ${JSON.stringify(await evaluate(target, measure))}`);
       }
       await capture(target, size + "-reopened");
+      if (viewport.mobile) {
+        // A height fitted to the phone's stacked cards is fitted again below
+        // the stage, where the same cards sit side by side with no empty
+        // band under them, and again on the phone. Below the stage the moved
+        // panel matches Activity opened there afresh, the product's own fit
+        // for the same cards and window.
+        for (const next of [viewports.find(entry => entry.name === "laptop"), phone]) {
+          await setViewportAndTheme(target, next, themes[0]);
+          const refitted = await until(target, `(() => {
+            const state = ${measure};
+            return state.panelHeight <= state.naturalHeight + 1 &&
+              (${next.mobile} ? Math.abs(state.panelHeight - Math.min(state.naturalHeight, state.heightLimit)) <= 1 : true);
+          })()`);
+          if (refitted.timed_out) {
+            throw new Error(`Activity kept another place's height at ${next.name}: ${JSON.stringify(await evaluate(target, measure))}`);
+          }
+          if (next.mobile) continue;
+          await waitForFiniteAnimations(target, "document.getAnimations()", `Activity moved to ${next.name}`);
+          const moved = await evaluate(target, measure);
+          await setQuestionActivity(target, false);
+          await setQuestionActivity(target, true);
+          await waitForFiniteAnimations(target, "document.getAnimations()", `Activity reopened at ${next.name}`);
+          const opened = await evaluate(target, measure);
+          if (Math.abs(moved.panelHeight - opened.panelHeight) > 1) {
+            throw new Error(`Activity kept another place's height at ${next.name}: ` + JSON.stringify({ moved, opened }));
+          }
+        }
+        // Widened past 1360 px the panel docks at the stage's right and still
+        // lists agents top to bottom, so its cue follows the panel, not the
+        // window: it names the Tester exactly while the Tester is below the
+        // list's visible part. Both states are set on purpose, from the top
+        // of the list: the docked panel spans the window's height, so the
+        // window is shortened by what the measured Tester row needs to start
+        // below the list; then the cue itself brings the Tester into view.
+        const docked = viewports.find(entry => entry.width >= 1360);
+        const dockAt = async height => {
+          await setViewportAndTheme(target, { ...docked, height }, themes[0]);
+          await waitForFiniteAnimations(target, "document.getAnimations()", `Activity at ${docked.width}×${height}`);
+          await evaluate(target, 'document.querySelector("#highbay-agents[data-tab=activity] .activity-panel-details").scrollTop = 0');
+          const follows = await until(target, `(() => { const state = ${measure}; return state.scroll === 0 && state.cue === state.testerBelow; })()`);
+          if (follows.timed_out) {
+            throw new Error(`Activity's cue disagreed with the Tester's place at ${docked.width}×${height}: ` +
+              JSON.stringify(await evaluate(target, measure)));
+          }
+          return evaluate(target, measure);
+        };
+        const full = await dockAt(docked.height);
+        if (full.testerOffset === null) throw new Error(`Activity at ${docked.width} px listed no Tester: ${JSON.stringify(full)}`);
+        const short = docked.height - Math.max(0, Math.ceil(full.listBottom - full.listTop - full.testerOffset) + 24);
+        const hidden = await dockAt(short);
+        if (!hidden.testerBelow || !hidden.cue) {
+          throw new Error(`The Tester was not below Activity's list, named by its cue, at ${docked.width}×${short}: ` +
+            JSON.stringify({ full, hidden }));
+        }
+        await evaluate(target, `Array.from(document.querySelectorAll("#highbay-agents[data-tab=activity] button"))
+          .find(button => button.textContent.trim() === "Tester below").click()`);
+        const shown = await until(target, `(() => { const state = ${measure}; return state.testerVisible && !state.cue; })()`);
+        if (shown.timed_out) {
+          throw new Error(`Activity kept its cue once the Tester was in view at ${docked.width}×${short}: ` +
+            JSON.stringify(await evaluate(target, measure)));
+        }
+        await setViewportAndTheme(target, phone, themes[0]);
+        // The person writes to the Builder on the phone and widens to 1280
+        // and back: the editor itself keeps focus, its words and the caret,
+        // and stays whole and uncovered in the panel each time.
+        const words = "Check the catalog before loans";
+        await evaluate(target, `Array.from(document.querySelectorAll("#highbay-agents[data-tab=activity] [data-activity-role]"))
+          .find(row => row.querySelector(".activity-panel-role-title strong")?.textContent.startsWith("Builder"))
+          .querySelectorAll("button").forEach(button => { if (button.textContent.trim() === "Message") button.click(); })`);
+        const field = `document.querySelector("#highbay-agents .activity-panel-composer textarea")`;
+        if ((await until(target, `document.activeElement === ${field}`)).timed_out) {
+          throw new Error("Message did not focus the Builder's editor on the phone");
+        }
+        await target.dt.send("Input.insertText", { text: words }, target.sessionId);
+        const editor = `(() => {
+          const field = ${field};
+          const list = field?.closest(".activity-panel-details");
+          if (field === null || list === null || document.activeElement !== field) return { focused: false };
+          const box = field.getBoundingClientRect();
+          const area = list.getBoundingClientRect();
+          return { focused: true, words: field.value, caret: field.selectionStart,
+            whole: box.top >= area.top - 1 && box.bottom <= Math.min(area.bottom, innerHeight) + 1,
+            uncovered: field.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)) };
+        })()`;
+        for (const next of [viewports.find(entry => entry.name === "laptop"), phone]) {
+          await setViewportAndTheme(target, next, themes[0]);
+          await waitForFiniteAnimations(target, "document.getAnimations()", `the editor at ${next.name}`);
+          const kept = await until(target, `(() => { const state = ${editor};
+            return state.focused && state.words === ${JSON.stringify(words)} && state.caret === ${words.length} &&
+              state.whole && state.uncovered; })()`);
+          if (kept.timed_out) {
+            throw new Error(`The Builder's editor lost focus, words or view at ${next.name}: ${JSON.stringify(await evaluate(target, editor))}`);
+          }
+        }
+        // A height the person chose below the stage stays theirs through a
+        // visit to the phone: only an automatic fit is fitted again.
+        const laptop = viewports.find(entry => entry.name === "laptop");
+        await setViewportAndTheme(target, laptop, themes[0]);
+        const height = 'document.getElementById("highbay-agents").offsetHeight';
+        // The grip steps from the height it reports, so each press waits
+        // until the grip reports the panel's height, and the next press waits
+        // for that one to show. It grows the panel, or shrinks it when there
+        // is no room to grow.
+        const grip = `(() => {
+          const grip = document.querySelector("#highbay-agents .ui-dock-grip");
+          return { height: ${height}, now: Number(grip.getAttribute("aria-valuenow")),
+            minimum: Number(grip.getAttribute("aria-valuemin")), maximum: Number(grip.getAttribute("aria-valuemax")) };
+        })()`;
+        if ((await until(target, `(() => { const state = ${grip}; return state.now === state.height; })()`)).timed_out) {
+          throw new Error(`Activity's resize control at ${laptop.name} did not report its height: ${JSON.stringify(await evaluate(target, grip))}`);
+        }
+        const automatic = await evaluate(target, grip);
+        const step = automatic.now + 48 <= automatic.maximum ? 24 : automatic.now - 48 >= automatic.minimum ? -24 : 0;
+        if (step === 0) throw new Error(`Activity at ${laptop.name} had no room to resize: ${JSON.stringify(automatic)}`);
+        const [key, code] = step > 0 ? ["ArrowUp", 38] : ["ArrowDown", 40];
+        await evaluate(target, 'document.querySelector("#highbay-agents .ui-dock-grip").focus()');
+        for (const presses of [1, 2]) {
+          for (const type of ["keyDown", "keyUp"]) {
+            await target.dt.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code }, target.sessionId);
+          }
+          const expected = automatic.now + presses * step;
+          if ((await until(target, `(() => { const state = ${grip}; return state.now === ${expected} && state.height === ${expected}; })()`)).timed_out) {
+            throw new Error(`${key} ${presses}× at ${laptop.name} did not resize Activity from ${automatic.now} to ${expected} px: ` +
+              JSON.stringify(await evaluate(target, grip)));
+          }
+        }
+        await waitForFiniteAnimations(target, "document.getAnimations()", "the chosen height");
+        const chosen = await evaluate(target, height);
+        await setViewportAndTheme(target, phone, themes[0]);
+        await setViewportAndTheme(target, laptop, themes[0]);
+        if ((await until(target, `Math.abs(${height} - ${chosen}) <= 1`)).timed_out) {
+          throw new Error(`Activity lost the chosen ${chosen} px height after a visit to the phone: ${await evaluate(target, height)} px`);
+        }
+      }
     }
     // A later Tester report must not move the checklist the reader focused.
     await activate(tab);
@@ -5269,6 +5525,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       };
     })()`;
     const reading = await evaluate(tab, readingPosition);
+    const beforeMetrics = await collectMetrics(tab);
     await advanceStep(origin, scenario + "/tester-reports-next-step");
     const published = await waitForRenderedVersion(tab, origin, scenario + "/tester-reports-next-step");
     const updated = await evaluate(tab, readingPosition);
@@ -5280,7 +5537,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         before ${JSON.stringify(reading)}; after ${JSON.stringify(updated)}`);
     }
     await capture(tab, "desktop-tester-reported-next-step");
-    return published;
+    return { nextState: published, beforeMetrics, joins };
   } finally {
     await closeTab(reader);
     await dt.send("Target.disposeBrowserContext", { browserContextId });
@@ -5309,10 +5566,62 @@ const builderRecoveryPosition = `(() => {
     };
   })()`;
 
+// dockHeaderRow reads the Agents header row: the tabs' positions, the shown
+// buttons' labels, the status count as seen (text the styles clip out is not
+// seen) and as spoken, and whether every item fits the row unclipped with
+// room between the count and what follows.
+const dockHeaderRow = `(() => {
+  const header = document.querySelector("#highbay-agents .ui-dock-header");
+  const bounds = header.getBoundingClientRect();
+  const buttons = Array.from(header.querySelectorAll("button")).filter(button => button.getClientRects().length > 0);
+  const tabs = buttons.filter(button => button.getAttribute("role") === "tab");
+  const status = header.querySelector(".ui-dock-status");
+  const shown = status === null ? buttons : [...buttons, status];
+  const row = tabs[0]?.getBoundingClientRect();
+  let seen = "";
+  const walker = document.createTreeWalker(status ?? header, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); status !== null && node !== null; node = walker.nextNode()) {
+    let hidden = false;
+    for (let element = node.parentElement; element !== null && element !== header; element = element.parentElement) {
+      const style = getComputedStyle(element);
+      hidden ||= style.display === "none" || style.clipPath !== "none";
+    }
+    if (!hidden) seen += node.textContent;
+  }
+  const after = status === null ? undefined : buttons.find(button => button.getBoundingClientRect().left >= status.getBoundingClientRect().right);
+  const oneRow = tabs.length === 2 && row.top === tabs[1].getBoundingClientRect().top && status !== null &&
+    status.getBoundingClientRect().top < row.bottom && status.getBoundingClientRect().bottom > row.top;
+  return {
+    panel: [Math.round(bounds.left), Math.round(bounds.width)],
+    labels: buttons.map(button => button.innerText.replace(/\\s+/g, "")),
+    tabs: tabs.map(tab => [Math.round(tab.getBoundingClientRect().left), Math.round(tab.getBoundingClientRect().top)]),
+    visible: seen.replace(/\\s+/g, " ").trim(),
+    spoken: status?.textContent.replace(/\\s+/g, " ").trim(),
+    fits: oneRow && header.scrollWidth <= header.clientWidth &&
+      (after === undefined || after.getBoundingClientRect().left - status.getBoundingClientRect().right >= 8) &&
+      shown.every(item => {
+        const rect = item.getBoundingClientRect();
+        return rect.left >= bounds.left && rect.right <= bounds.right && item.scrollWidth <= item.clientWidth;
+      }),
+  };
+})()`;
+
 // checkActivityRecovery follows Needs you to the Builder below the visible
-// cards in the phone panel, then opens the same recovery action in Build.
+// cards in the phone panel, then opens the same recovery action in Build. It
+// returns the published state and the reader's metrics once the Activity it
+// opened has settled, so the transition's stage checks start from there.
 async function checkActivityRecovery(tab, origin, captureDir, theme) {
   await setQuestionActivity(tab, true);
+  const entry = await evaluate(tab, "({ name: 'entry', width: innerWidth, height: innerHeight })");
+  // Beside the stage the panel slides in when it takes the right; measure
+  // the header where it settles.
+  const dockAnimations = '(document.getElementById("highbay-agents")?.getAnimations({ subtree: true }) ?? [])';
+  await setViewportAndTheme(tab, { name: "header-1440", width: 1440, height: 900 }, theme);
+  await waitForFiniteAnimations(tab, dockAnimations, "Agents header before the recovery");
+  const tabsBefore = (await evaluate(tab, dockHeaderRow)).tabs;
+  await setViewportAndTheme(tab, entry, theme);
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Activity open before the recovery");
+  const beforeMetrics = await collectMetrics(tab);
   const scenario = "build-activity-recovery";
   const phone = await openTab(tab.dt);
   const recoveryStep = scenario + "/builder-recovery-needed";
@@ -5332,19 +5641,11 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
     if (!before.expanded || !before.below) {
       throw new Error(`the Builder’s recovery action must arrive below the visible rows: ${JSON.stringify(before)}`);
     }
-    const tabRow = await evaluate(phone, `(() => {
-      const header = document.querySelector("#highbay-agents .ui-dock-header");
-      const bounds = header.getBoundingClientRect();
-      const buttons = Array.from(header.querySelectorAll("button")).filter(button => button.getClientRects().length > 0);
-      const tabs = buttons.filter(button => button.getAttribute("role") === "tab");
-      const oneRow = tabs.length === 2 && tabs[0].getBoundingClientRect().top === tabs[1].getBoundingClientRect().top;
-      return { labels: buttons.map(button => button.innerText.replace(/\\s+/g, "")),
-        fits: oneRow && header.scrollWidth <= header.clientWidth && buttons.every(button => {
-          const rect = button.getBoundingClientRect();
-          return rect.left >= bounds.left && rect.right <= bounds.right && button.scrollWidth <= button.clientWidth;
-        }) };
-    })()`);
-    if (!tabRow.fits || tabRow.labels.join("|") !== "Activity1agentblocked|Projectchannel|") {
+    // The priority count is a status after the tabs, so a changing count
+    // never moves them; it shares their row and is never cut off.
+    const tabRow = await evaluate(phone, dockHeaderRow);
+    if (!tabRow.fits || tabRow.labels.join("|") !== "Activity|Projectchannel|" ||
+        !tabRow.visible.startsWith("1 blocked") || !tabRow.spoken?.startsWith("1 agent blocked")) {
       throw new Error(`Phone Activity did not fit its two tabs and priority count: ${JSON.stringify(tabRow)}`);
     }
     await focusBuilderRecovery(phone);
@@ -5354,6 +5655,24 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
     await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
   }
   const state = await waitForRenderedVersion(tab, origin, recoveryStep);
+  // Below the stage the header row shows both counts after the tabs. Beside
+  // it, where Models shares the row, it shows the most urgent one, "1
+  // blocked", and still speaks both. No count is cut off, and none moved a tab.
+  await setViewportAndTheme(tab, { name: "header-1280", width: 1280, height: 820 }, theme);
+  const both = await until(tab, `(${dockHeaderRow}).spoken === "1 agent blocked · 1 working"`);
+  await waitForFiniteAnimations(tab, dockAnimations, "Agents header below the stage");
+  const below = await evaluate(tab, dockHeaderRow);
+  if (both.timed_out || !below.fits || below.visible !== "1 blocked · 1 working") {
+    throw new Error(`Below the stage the Agents header did not show both counts after the tabs: ${JSON.stringify(below)}`);
+  }
+  await setViewportAndTheme(tab, { name: "header-1440", width: 1440, height: 900 }, theme);
+  await waitForFiniteAnimations(tab, dockAnimations, "Agents header beside the stage");
+  const beside = await evaluate(tab, dockHeaderRow);
+  if (!beside.fits || beside.visible !== "1 blocked" || beside.spoken !== below.spoken ||
+      JSON.stringify(beside.tabs) !== JSON.stringify(tabsBefore)) {
+    throw new Error(`Beside the stage the Agents header did not show "1 blocked" alone beside still tabs: ${JSON.stringify({ beside, tabsBefore })}`);
+  }
+  await setViewportAndTheme(tab, entry, theme);
   const buildReader = await openTab(tab.dt);
   try {
     await tab.dt.send("Target.activateTarget", { targetId: buildReader.targetId });
@@ -5389,7 +5708,7 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
     await closeTab(buildReader);
     await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
   }
-  return state;
+  return { nextState: state, beforeMetrics };
 }
 
 // openBuilderCopyReview follows the saved request from Needs you to Build
@@ -5404,6 +5723,8 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
       link.textContent.includes("Unexpected changes") && link.textContent.includes("1 unexpected file"));
   })()`);
   if (needsYou.timed_out) throw new Error("Needs you did not show the saved path count");
+  // The tray fades in over the page: capture it once it is opaque.
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Needs you opening");
   const trayView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-needs-you", viewports, themes);
   await evaluate(tab, `[...document.querySelectorAll("#highbay-needs-you-tray a")]
     .find(link => link.textContent.includes("Unexpected changes")).click()`);
@@ -5421,6 +5742,140 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
       throw new Error("The working copy review overflowed the viewport");
     }
   }
+}
+
+// pressEnterOn focuses a control, as Tab would, and presses Enter on it.
+async function pressEnterOn(tab, control) {
+  const focused = await evaluate(tab, `(() => { const element = ${control}; element?.focus(); return document.activeElement === element; })()`);
+  if (!focused) throw new Error(`could not focus ${control}`);
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+  await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r" }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+}
+
+// checkFilesFocusAcrossUpdate opens the working copy files from the keyboard
+// at 1440 px and lets the next scenario step arrive while they are open. The
+// files keep focus through the update, and Escape still returns it to the
+// action that opened them. It returns the new step's state.
+async function checkFilesFocusAcrossUpdate(tab, origin, viewport, theme) {
+  const opener = 'document.querySelector(\'[data-copy-review] [data-primary-action="true"]\')';
+  const describe = `({ slot: document.documentElement.dataset.rightSlot ?? null,
+    files: document.querySelector(".dp") !== null,
+    focus: document.activeElement?.tagName + " " + (document.activeElement?.textContent ?? "").trim().slice(0, 40) })`;
+  await setViewportAndTheme(tab, { name: "desktop", width: 1440, height: 900 }, theme);
+  await pressEnterOn(tab, opener);
+  const opened = await until(tab, 'document.activeElement?.matches(".dp h2") === true');
+  if (opened.timed_out) throw new Error(`the files did not take focus: ${JSON.stringify(await evaluate(tab, describe))}`);
+  const stepped = await advanceStep(origin, "build-activity-recovery/files open across an update");
+  const state = await waitForRenderedVersion(tab, origin, `build-activity-recovery/${stepped.step_name}`);
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "the update under the open files");
+  const kept = await evaluate(tab, 'document.activeElement?.matches(".dp h2") === true');
+  if (!kept) throw new Error(`the update moved focus out of the open files: ${JSON.stringify(await evaluate(tab, describe))}`);
+  const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+  await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyDown" }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyUp" }, tab.sessionId);
+  const returned = await until(tab, `document.querySelector(".dp") === null && document.activeElement === (${opener})`);
+  if (returned.timed_out) {
+    throw new Error(`closing the files after the update did not return focus to their action: ${JSON.stringify(await evaluate(tab, describe))}`);
+  }
+  await setViewportAndTheme(tab, viewport, theme);
+  return state;
+}
+
+// checkDetailSharesAgentsPlace opens the working copy files while a Project
+// channel draft is open at 1440 px, where a detail and the Agents panel share
+// the right-hand place. It crosses 1360 px both ways, brings the files back
+// with their own action and with the way back, and closes them, checking the
+// draft, focus and overlap each time.
+async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
+  const desktop = { name: "desktop", width: 1440, height: 900 };
+  const draft = "Keep this draft beside the files";
+  const shown = (selector) => `(document.querySelector(${JSON.stringify(selector)})?.getClientRects().length ?? 0) > 0`;
+  const composer = 'document.querySelector("#highbay-agents .workspace-channel textarea")';
+  const opener = 'document.querySelector(\'[data-copy-review] [data-primary-action="true"]\')';
+  const slot = (value) => value === undefined
+    ? "document.documentElement.dataset.rightSlot === undefined"
+    : `document.documentElement.dataset.rightSlot === "${value}"`;
+  const expanded = (value) => `document.getElementById("highbay-agents-toggle").getAttribute("aria-expanded") === "${value}"`;
+  const kept = `(${composer})?.value === ${JSON.stringify(draft)}`;
+  const filesFocused = 'document.activeElement?.matches(".dp h2") === true';
+  const expect = async (label, condition) => {
+    if (!(await until(tab, condition)).timed_out) return;
+    const observed = await evaluate(tab, `({ slot: document.documentElement.dataset.rightSlot ?? null,
+      width: innerWidth, dock: ${shown("#highbay-agents")}, files: ${shown(".dp")},
+      back: document.querySelector("#highbay-agents .ui-dock-return")?.innerText ?? null,
+      draft: (${composer})?.value ?? null, expanded: document.getElementById("highbay-agents-toggle").getAttribute("aria-expanded"),
+      focus: document.activeElement?.tagName + " " + (document.activeElement?.textContent ?? "").trim().slice(0, 40) })`);
+    throw new Error(`${label}: ${JSON.stringify(observed)}`);
+  };
+  // press clicks the control's centre with the pointer, so it must be the
+  // element there, uncovered by the panel or the files.
+  const press = async (label, control) => {
+    const point = await evaluate(tab, `(() => {
+      const element = ${control};
+      const rect = element?.getBoundingClientRect();
+      if (!rect || rect.width === 0) return null;
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      return element.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    })()`);
+    if (point === null) throw new Error(`${label} was hidden or covered at ${await evaluate(tab, "innerWidth")} px`);
+    const click = { ...point, button: "left", clickCount: 1 };
+    await tab.dt.send("Input.dispatchMouseEvent", { ...click, type: "mousePressed" }, tab.sessionId);
+    await tab.dt.send("Input.dispatchMouseEvent", { ...click, type: "mouseReleased" }, tab.sessionId);
+  };
+  // settled waits for the panes' motion to end and checks the condition again.
+  const settled = async (label, condition) => {
+    await waitForFiniteAnimations(tab, "document.getAnimations()", label);
+    await expect(`${label}, once the panes settled`, condition);
+  };
+  const before = await evaluate(tab, 'document.querySelector("#highbay-agents[data-state=open]")?.dataset.tab ?? null');
+  await setViewportAndTheme(tab, desktop, theme);
+  await openProjectChannel(tab);
+  await evaluate(tab, `(${composer}).focus()`);
+  await tab.dt.send("Input.insertText", { text: draft }, tab.sessionId);
+  await expect("the channel draft was not written", kept);
+
+  await pressEnterOn(tab, opener);
+  await settled("opening the files with the keyboard did not take the panel's place and focus the files",
+    `${slot("detail")} && !${shown("#highbay-agents")} && ${expanded("false")} && ${filesFocused}`);
+  await press("Agents", 'document.getElementById("highbay-agents-toggle")');
+  await expect("Agents did not bring back the waiting panel with its draft and a way back to the files",
+    `${slot("agents")} && ${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && ${expanded("true")} &&
+      document.querySelector("#highbay-agents .ui-dock-return")?.innerText.includes("Working copy files")`);
+  await setViewportAndTheme(tab, { name: "laptop", width: 1280, height: 820 }, theme);
+  await expect("below 1360 px the files and the panel did not both show without overlapping",
+    `${slot()} && ${shown("#highbay-agents")} && ${shown(".dp")} && ${kept} &&
+      document.querySelector(".dp").getBoundingClientRect().bottom <= document.getElementById("highbay-agents").getBoundingClientRect().top + 1`);
+  await setViewportAndTheme(tab, desktop, theme);
+  await expect("back at 1440 px the panel did not keep the place it had",
+    `${slot("agents")} && ${shown("#highbay-agents .ui-dock-return")} && ${kept}`);
+  // The files' own action, pressed while they wait behind the panel, brings
+  // them back rather than leaving them hidden or closing them.
+  await press("The files' action", opener);
+  await settled("the files' action did not bring back the waiting files",
+    `${slot("detail")} && ${shown(".dp")} && !${shown("#highbay-agents")} && ${filesFocused}`);
+  await press("Agents", 'document.getElementById("highbay-agents-toggle")');
+  await settled("Agents did not come back in front of the files",
+    `${slot("agents")} && ${shown("#highbay-agents .ui-dock-return")} && ${kept}`);
+  await press("The way back to the files", 'document.querySelector("#highbay-agents .ui-dock-return")');
+  await settled("the way back did not show and focus the files", `${slot("detail")} && ${shown(".dp")} && ${filesFocused}`);
+  const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+  await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyDown" }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { ...escape, type: "keyUp" }, tab.sessionId);
+  await settled("closing the files did not return focus to their action and show the panel with its draft",
+    `document.querySelector(".dp") === null && document.activeElement === (${opener}) && ${slot()} &&
+      ${shown("#highbay-agents")} && ${kept}`);
+
+  // Leave the step as it was: no draft, and the panel on its earlier tab or closed.
+  await evaluate(tab, `(${composer}).focus(), (${composer}).select()`);
+  const backspace = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 };
+  await tab.dt.send("Input.dispatchKeyEvent", { ...backspace, type: "keyDown" }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { ...backspace, type: "keyUp" }, tab.sessionId);
+  await expect("the test draft was not cleared", `(${composer})?.value === ""`);
+  if (before === null) await closeAgentsDock(tab);
+  else if (before === "activity") await selectDockTab(tab, "Activity");
+  await setViewportAndTheme(tab, viewport, theme);
 }
 
 // recheckBuilderCopy drives the owner's check of real Git changes. When
@@ -5589,12 +6044,29 @@ function stageActivityGeometry(cards) {
     const height = activity?.offsetHeight ?? 0;
     const roles = Array.from(activity?.querySelectorAll('.activity-panel-role-title strong, .activity-panel-line strong') ?? [],
       title => title.textContent);
+    const place = dock !== null && getComputedStyle(dock).getPropertyValue("--dock-place").trim() === "right" ? "right" : "bottom";
     const clear = height > 0 && shown.length > 0 && (dock !== null
-      ? stageBounds.bottom <= bounds.top + 1
+      ? (place === "right" ? stageBounds.right <= bounds.left + 1 : stageBounds.bottom <= bounds.top + 1)
       : margin >= height && shown.every(card => card.bottom <= bounds.top || card.right <= bounds.left || card.left >= bounds.right));
-    return { clear, margin, padding, height, roles, viewport: [innerWidth, innerHeight],
+    return { clear, place, margin, padding, height, roles, viewport: [innerWidth, innerHeight],
       panel: bounds?.toJSON(), stage: stageBounds?.toJSON(), cards: shown.map(card => card.toJSON()) };
   })()`;
+}
+
+// checkCollapseEndsAgentsHeader fails when the open Agents panel's Collapse
+// control does not end its header row, so it stays under the pointer whether
+// or not a count or Models shows after the tabs.
+async function checkCollapseEndsAgentsHeader(tab, stage) {
+  const at = await evaluate(tab, `(() => {
+    const header = document.querySelector('#highbay-agents[data-state="open"] .ui-dock-header');
+    const close = header?.querySelector("#highbay-dock-close");
+    if (!header || !close || header.getClientRects().length === 0) return null;
+    return { end: header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingInlineEnd),
+      collapse: close.getBoundingClientRect().right, status: header.querySelector(".ui-dock-status")?.textContent ?? null };
+  })()`);
+  if (at !== null && Math.abs(at.end - at.collapse) > 1) {
+    throw new Error(`${stage}: Collapse does not end the Agents header row: ${JSON.stringify(at)}`);
+  }
 }
 
 // Section actions should share the row with the content they open. Check the
@@ -5689,15 +6161,19 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     }
     const opened = await until(reader, 'document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button") !== null');
     if (opened.timed_out) throw new Error("the Architect's background activity did not expand");
-    const room = await until(reader, `(() => {
+    const room = (place) => `(() => {
       const result = ${geometry};
       const panel = document.getElementById("highbay-agents");
       const action = panel?.querySelector(".activity-panel-actions button");
-      return result.clear && result.roles.includes("Architect") && panel.offsetHeight < 300 &&
+      return result.clear && result.place === "${place}" && result.roles.includes("Architect") &&
+        (result.place === "right" || panel.offsetHeight < 300) &&
         action?.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom;
-    })()`);
-    if (room.timed_out) {
-      throw new Error(`Build did not leave a separate stage scrollport above the short Activity card: ${JSON.stringify(await evaluate(reader, geometry))}`);
+    })()`;
+    for (const [viewport, place] of [[viewports[0], "right"], [{ name: "laptop", width: 1280, height: 820 }, "bottom"], [viewports[0], "right"]]) {
+      await setViewportAndTheme(reader, viewport, theme);
+      if ((await until(reader, room(place))).timed_out) {
+        throw new Error(`Build did not keep a separate stage scrollport ${place === "right" ? "beside" : "above"} the Activity card at ${viewport.width}px: ${JSON.stringify(await evaluate(reader, geometry))}`);
+      }
     }
     await evaluate(reader, `(() => {
       const action = document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button");
@@ -5916,18 +6392,47 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
   await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
-// The open Agents panel leaves Work and Design the same width, and moving
-// the Architect into Design takes its row out of Activity without resizing it.
-async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDir) {
+// The open Agents panel leaves Work and Design in place below the stage. From
+// 1360 px it takes its width from the right: the stage's side margins go
+// first, then the stage narrows, centered in the space left of the panel. At
+// 1440 the full-width stage narrows in place; at 1920 the 1520 px stage loses
+// its 200 px margins and 40 px of width. The stage's first heading in view stays
+// on screen and uncovered when the panel opens and again when it closes.
+// Moving the Architect into Design takes its row out of Activity without
+// resizing the panel.
+async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
   const stageGeometry = `(() => {
     const stage = document.querySelector("#highbay-workspace-view > main");
     const panel = document.querySelector("#highbay-agents[data-state=open], .workspace-activity-panel[data-expanded=true]");
     const main = stage.getBoundingClientRect();
     const agents = panel?.getBoundingClientRect();
     return {
-      x: main.x, width: main.width, bottom: main.bottom,
-      panelTop: agents?.top, panelWidth: agents?.width, panelHeight: agents?.height,
+      x: main.x, width: main.width, right: main.right, bottom: main.bottom,
+      panelTop: agents?.top, panelLeft: agents?.left, panelBottom: agents?.bottom,
+      panelWidth: agents?.width, panelHeight: agents?.height,
+      atRight: panel !== null && getComputedStyle(panel).getPropertyValue("--dock-place").trim() === "right",
+      workspaceLeft: document.getElementById("highbay-workspace-view").getBoundingClientRect().left,
       workspaceWidth: document.getElementById("highbay-workspace-view").getBoundingClientRect().width,
+    };
+  })()`;
+  // readingAnchor reports the stage heading named text, or else the first one
+  // in view, and whether a person can see it: inside the window and not under
+  // the bar or the panel.
+  const readingAnchor = (text = null) => `(() => {
+    const headings = Array.from(document.querySelectorAll("#highbay-workspace-view > main :is(h1, h2)"))
+      .filter(heading => heading.getClientRects().length > 0);
+    const inView = heading => {
+      const bounds = heading.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight;
+    };
+    const wanted = ${JSON.stringify(text)};
+    const heading = wanted === null ? headings.find(inView) : headings.find(h => h.textContent.trim() === wanted);
+    if (!heading) return null;
+    const bounds = heading.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.left + Math.min(bounds.width, 40) / 2, bounds.top + bounds.height / 2);
+    return {
+      text: heading.textContent.trim(), left: Math.round(bounds.left), top: Math.round(bounds.top),
+      visible: inView(heading) && heading.contains(hit),
     };
   })()`;
   const desktopSizes = viewports.filter(({ width }) => width === 1280 || width === 1440 || width === 1920);
@@ -5939,17 +6444,46 @@ async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDi
         await setQuestionActivity(tab, false);
         await waitForFiniteAnimations(tab, "document.getAnimations()", `Collapsed Agents on ${label}`);
         const closed = await evaluate(tab, stageGeometry);
+        const anchor = await evaluate(tab, readingAnchor());
+        if (anchor === null) throw new Error(`No stage heading was in view before Agents opened on ${label}`);
         await openActivityWithPointer(tab);
         await waitForFiniteAnimations(tab, "document.getAnimations()", `Open Agents on ${label}`);
         const opened = await evaluate(tab, stageGeometry);
-        if (Math.abs(opened.x - closed.x) > 1 || Math.abs(opened.width - closed.width) > 1) {
-          throw new Error(`Opening Agents moved or narrowed ${label}: ${JSON.stringify({ closed, opened })}`);
+        const anchorOpened = await evaluate(tab, readingAnchor(anchor.text));
+        if (!anchorOpened?.visible) {
+          throw new Error(`Opening Agents hid the stage heading on ${label}: ${JSON.stringify({ anchor, anchorOpened, opened })}`);
         }
-        if (opened.bottom > opened.panelTop + 1 || Math.abs(opened.panelWidth - opened.workspaceWidth) > 1 ||
+        if (opened.atRight !== viewport.width >= 1360) {
+          throw new Error(`Agents opened at the ${opened.atRight ? "right" : "bottom"} on ${label}: ${JSON.stringify(opened)}`);
+        }
+        // The closed stage is at its maximum width whenever the window is wider
+        // than that, and at least as wide as the room beside the panel otherwise.
+        const room = opened.workspaceWidth - (opened.atRight ? opened.panelWidth : 0);
+        const width = Math.min(closed.width, room);
+        const x = opened.atRight ? opened.workspaceLeft + (room - width) / 2 : closed.x;
+        if (Math.abs(opened.x - x) > 1 || Math.abs(opened.width - width) > 1) {
+          throw new Error(`Opening Agents did not leave the stage centered in the space beside it on ${label}: ${JSON.stringify({ closed, opened })}`);
+        }
+        if (opened.atRight) {
+          if (opened.right > opened.panelLeft + 1 || Math.abs(opened.panelBottom - viewport.height) > 1 ||
+              Math.abs(opened.panelWidth - 440) > 1) {
+            throw new Error(`Agents did not sit beside the stage for the window's height on ${label}: ${JSON.stringify(opened)}`);
+          }
+        } else if (opened.bottom > opened.panelTop + 1 || Math.abs(opened.panelWidth - opened.workspaceWidth) > 1 ||
             opened.panelHeight <= 0 || opened.panelHeight > 301) {
           throw new Error(`Agents did not leave a full-width stage above the content-sized panel on ${label}: ${JSON.stringify(opened)}`);
         }
         if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-${label}.png`));
+        await setQuestionActivity(tab, false);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", `Closed Agents on ${label}`);
+        const reclosed = await evaluate(tab, stageGeometry);
+        const anchorClosed = await evaluate(tab, readingAnchor(anchor.text));
+        if (Math.abs(reclosed.x - closed.x) > 1 || Math.abs(reclosed.width - closed.width) > 1 || !anchorClosed?.visible) {
+          throw new Error(`Closing Agents did not restore the stage with its heading in view on ${label}: ${JSON.stringify({ closed, reclosed, anchor, anchorClosed })}`);
+        }
+        // Leave Agents open, as the person last had it.
+        await openActivityWithPointer(tab);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", `Reopened Agents on ${label}`);
       }
     }
   }
@@ -6059,7 +6593,7 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await checkQuestionArrival(tab, "live publication on desktop", true);
     let desktopFailure;
     try {
-      await checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDir);
+      await checkStageBesideAgentsPanel(tab, viewports, themes, captureDir);
     } catch (error) {
       desktopFailure = error;
       console.error(error.message);
@@ -6068,102 +6602,131 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
     await waitForRenderedVersion(tab, origin, "the reviewed proposal");
     const reviewAction = 'Array.from(document.querySelectorAll("main button")).find(button => button.textContent.trim() === "2 review findings")';
-    if (captureDir !== "") {
-      // The scripted Skeptic recorded a checked finding and a kept
-      // dissent on this proposal; open its review record beside the
-      // focused question and capture the pane at every size and theme.
-      const reviewOffered = await until(tab, `Boolean(${reviewAction})`);
-      if (reviewOffered.timed_out) throw new Error("answer-receipt: the proposal header did not offer both saved findings");
-      await evaluate(tab, `${reviewAction}.click(), true`);
-      if ((await until(tab, "document.querySelector('.dp') !== null")).timed_out) {
-        throw new Error("answer-receipt: the review pane did not open beside the proposal");
+    // The scripted Skeptic recorded a checked finding and a kept
+    // dissent on this proposal; open its review record beside the
+    // focused question, check where it sits, and capture the pane at
+    // every size and theme when captures are on.
+    const reviewOffered = await until(tab, `Boolean(${reviewAction})`);
+    if (reviewOffered.timed_out) throw new Error("answer-receipt: the proposal header did not offer both saved findings");
+    await evaluate(tab, `${reviewAction}.click(), true`);
+    if ((await until(tab, "document.querySelector('.dp') !== null")).timed_out) {
+      throw new Error("answer-receipt: the review pane did not open beside the proposal");
+    }
+    if ((await evaluate(tab, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+      throw new Error("answer-receipt: a modal dialog opened instead of the rail pane");
+    }
+    if ((await until(tab, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
+      throw new Error("answer-receipt: opening the review pane did not move focus to its heading");
+    }
+    // At 1360 px and wider the open Agents panel docks at the stage's
+    // right. The rail pane belongs to the stage, so it ends beside the
+    // panel and both stay readable.
+    const railBeside = `(() => {
+      const pane = document.querySelector('.dp[data-place="rail"]')?.getBoundingClientRect();
+      const dock = document.getElementById("highbay-agents");
+      const panel = dock?.getBoundingClientRect();
+      return { open: dock?.dataset.state === "open" && (panel?.width ?? 0) > 0,
+        paneLeft: pane?.left, paneRight: pane?.right, panelLeft: panel?.left };
+    })()`;
+    for (const viewport of viewports.filter((entry) => entry.width >= 1360)) {
+      await setViewportAndTheme(tab, viewport, themes[0]);
+      const beside = await until(tab, `(() => {
+        const at = ${railBeside};
+        return at.open && at.paneRight <= at.panelLeft + 1 && at.paneRight - at.paneLeft >= 320;
+      })()`);
+      if (beside.timed_out) {
+        throw new Error(`answer-receipt: the review pane and the open Agents panel overlap at ${viewport.width}px: ` +
+          JSON.stringify(await evaluate(tab, railBeside)));
       }
-      if ((await evaluate(tab, "document.querySelectorAll('dialog[open]').length")) !== 0) {
-        throw new Error("answer-receipt: a modal dialog opened instead of the rail pane");
+    }
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+    if (captureDir) await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
+    // The same record stays open over the Architecture diagram: switch
+    // tabs without closing it and capture the overlay place. The
+    // Escape below then closes the overlay.
+    await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
+    if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"] h2')?.textContent.includes('Independent review')")).timed_out) {
+      throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
+        await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
+    }
+    // The overlay belongs to the stage: at desktop widths it starts at
+    // the app bar's bottom (the same top edge the side pane uses) and
+    // ends above the docks, whose heights they publish, so nothing
+    // readable is covered at either end. At 1360 px and wider it takes
+    // the right side and the open Agents panel waits behind it. The
+    // resized-dock check grows the Agents dock below the stage and
+    // re-reads the same edges.
+    const overlayGeometry = `(() => {
+      const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
+      const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
+      const docks = [document.querySelector('.workspace-activity-panel:not([hidden])'), document.querySelector('.ui-dock:not([hidden])')]
+        .filter((el) => el !== null).map((el) => el.getBoundingClientRect()).filter((rect) => rect.height > 0);
+      return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom,
+        dockTop: docks.length ? Math.min(...docks.map((rect) => rect.top)) : undefined };
+    })()`;
+    const checkOverlayGeometry = async (label) => {
+      const geometry = await evaluate(tab, overlayGeometry);
+      if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom) {
+        throw new Error(`answer-receipt: the review overlay covers the app bar ${label}: ${JSON.stringify(geometry)}`);
       }
-      if ((await until(tab, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
-        throw new Error("answer-receipt: opening the review pane did not move focus to its heading");
+      if (geometry.dockTop !== undefined && geometry.paneBottom > geometry.dockTop) {
+        throw new Error(`answer-receipt: the review overlay covers a dock ${label}: ${JSON.stringify(geometry)}`);
       }
-      await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review", viewports, themes);
-      // The same record stays open over the Architecture diagram: switch
-      // tabs without closing it and capture the overlay place. The
-      // Escape below then closes the overlay.
-      await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
-      if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"] h2')?.textContent.includes('Independent review')")).timed_out) {
-        throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
-          await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
+      return geometry;
+    };
+    for (const viewport of viewports.filter((entry) => entry.width >= 1280)) {
+      await setViewportAndTheme(tab, viewport, themes[0]);
+      if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
+        throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
       }
-      // The overlay belongs to the stage: at desktop widths it starts at
-      // the app bar's bottom (the same top edge the side pane uses) and
-      // ends above the docks, whose heights they publish, so nothing
-      // readable is covered at either end. The resized-dock check grows
-      // the Agents dock and re-reads the same edges.
-      const overlayGeometry = `(() => {
-        const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
-        const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
-        const docks = [document.querySelector('.workspace-activity-panel:not([hidden])'), document.querySelector('.ui-dock:not([hidden])')]
-          .filter((el) => el !== null).map((el) => el.getBoundingClientRect()).filter((rect) => rect.height > 0);
-        return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom,
-          dockTop: docks.length ? Math.min(...docks.map((rect) => rect.top)) : undefined };
-      })()`;
-      const checkOverlayGeometry = async (label) => {
-        const geometry = await evaluate(tab, overlayGeometry);
-        if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom) {
-          throw new Error(`answer-receipt: the review overlay covers the app bar ${label}: ${JSON.stringify(geometry)}`);
-        }
-        if (geometry.dockTop !== undefined && geometry.paneBottom > geometry.dockTop) {
-          throw new Error(`answer-receipt: the review overlay covers a dock ${label}: ${JSON.stringify(geometry)}`);
-        }
-        return geometry;
-      };
-      for (const viewport of viewports.filter((entry) => entry.width === 1280 || entry.width === 1440)) {
-        await setViewportAndTheme(tab, viewport, themes[0]);
-        if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
-          throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
-        }
-        const before = await checkOverlayGeometry(`at ${viewport.width}px`);
-        if (viewport.width === 1440 && before.dockTop !== undefined) {
-          const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
-          if (!gripReady.timed_out) {
-            // Resize the dock either way it can move (it may already sit
-            // at its maximum height), prove the pane still ends above
-            // it, then put the height back.
-            const sendArrow = async (key, code, virtualKeyCode) => {
-              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
-              await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
-            };
-            const dockHeight = "document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height ?? 0";
-            const dockHeightBefore = await evaluate(tab, dockHeight);
-            await evaluate(tab, `document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')?.focus(), true`);
-            let restoreArrow = null;
-            for (let i = 0; i < 3; i++) await sendArrow("ArrowUp", "ArrowUp", 38);
-            if ((await until(tab, `${dockHeight} > ${dockHeightBefore} + 40`)).timed_out) {
-              for (let i = 0; i < 3; i++) await sendArrow("ArrowDown", "ArrowDown", 40);
-              if ((await until(tab, `${dockHeight} < ${dockHeightBefore} - 40`)).timed_out) {
-                throw new Error("answer-receipt: resizing the Agents dock by keyboard did not change its height");
-              }
-              restoreArrow = ["ArrowUp", "ArrowUp", 38];
-            } else {
-              restoreArrow = ["ArrowDown", "ArrowDown", 40];
+      if (viewport.width >= 1360 && (await until(tab, `document.documentElement.dataset.rightSlot === "detail" &&
+          (document.getElementById("highbay-agents")?.getClientRects().length ?? 0) === 0`)).timed_out) {
+        throw new Error(`answer-receipt: the review overlay did not take the right side from Agents at ${viewport.width}px`);
+      }
+      const before = await checkOverlayGeometry(`at ${viewport.width}px`);
+      if (viewport.width === 1280 && before.dockTop !== undefined) {
+        const gripReady = await until(tab, "document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip') !== null");
+        if (!gripReady.timed_out) {
+          // Resize the dock either way it can move (it may already sit
+          // at its maximum height), prove the pane still ends above
+          // it, then put the height back.
+          const sendArrow = async (key, code, virtualKeyCode) => {
+            await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
+            await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: virtualKeyCode }, tab.sessionId);
+          };
+          const dockHeight = "document.querySelector('.ui-dock:not([hidden])')?.getBoundingClientRect().height ?? 0";
+          const dockHeightBefore = await evaluate(tab, dockHeight);
+          await evaluate(tab, `document.querySelector('.ui-dock:not([hidden]) .ui-dock-grip')?.focus(), true`);
+          let restoreArrow = null;
+          for (let i = 0; i < 3; i++) await sendArrow("ArrowUp", "ArrowUp", 38);
+          if ((await until(tab, `${dockHeight} > ${dockHeightBefore} + 40`)).timed_out) {
+            for (let i = 0; i < 3; i++) await sendArrow("ArrowDown", "ArrowDown", 40);
+            if ((await until(tab, `${dockHeight} < ${dockHeightBefore} - 40`)).timed_out) {
+              throw new Error("answer-receipt: resizing the Agents dock by keyboard did not change its height");
             }
-            await checkOverlayGeometry("with the Agents dock resized at 1440px");
-            for (let i = 0; i < 3; i++) await sendArrow(...restoreArrow);
-            await until(tab, `${dockHeight} >= ${dockHeightBefore} - 40 && ${dockHeight} <= ${dockHeightBefore} + 40`);
+            restoreArrow = ["ArrowUp", "ArrowUp", 38];
+          } else {
+            restoreArrow = ["ArrowDown", "ArrowDown", 40];
           }
+          await checkOverlayGeometry("with the Agents dock resized at 1280px");
+          for (let i = 0; i < 3; i++) await sendArrow(...restoreArrow);
+          await until(tab, `${dockHeight} >= ${dockHeightBefore} - 40 && ${dockHeight} <= ${dockHeightBefore} + 40`);
         }
       }
+    }
+    if (captureDir) {
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);
-      const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
-      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
-      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
-      if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
-        throw new Error("answer-receipt: Escape did not close the review pane");
-      }
-      // Leave the tab where the rest of the scenario expects it: Overview.
-      await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")?.click(), true`);
-      if ((await until(tab, "document.querySelector('.ui-question-pick') !== null")).timed_out) {
-        throw new Error("answer-receipt: returning to Overview did not reopen the saved proposal");
-      }
+    }
+    const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+    if ((await until(tab, "document.querySelector('.dp') === null")).timed_out) {
+      throw new Error("answer-receipt: Escape did not close the review pane");
+    }
+    // Leave the tab where the rest of the scenario expects it: Overview.
+    await evaluate(tab, `Array.from(document.querySelectorAll(".overview-tabs a")).find((el) => el.textContent.trim() === "Overview")?.click(), true`);
+    if ((await until(tab, "document.querySelector('.ui-question-pick') !== null")).timed_out) {
+      throw new Error("answer-receipt: returning to Overview did not reopen the saved proposal");
     }
     for (const { reader, viewport } of phones) {
       await activate(reader);
@@ -6679,9 +7242,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let reducedBuildReader = null;
   let validateAction = null;
 
-  const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics) => {
+  // recordStep reports one server update. A step that a composite check
+  // advanced and measured itself passes measured: false, since the page has
+  // already moved on and per-viewport captures would show a later state.
+  const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics, measured = true) => {
     const metrics = liveMetrics ?? await collectMetrics(tab);
-    const { viewportMetrics, captures } = await measureAndCaptureViewports(
+    const { viewportMetrics, captures } = !measured ? { viewportMetrics: {}, captures: [] } : await measureAndCaptureViewports(
       tab,
       captureDir,
       scenarioName,
@@ -7123,7 +7689,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           JSON.stringify({ testerBefore, testerAfter, architectBefore, architectAfter, reduced }, null, 2));
       }
     } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") {
-      minimumTerminal = await openMinimumBuilderTerminal(tab, origin, primaryVP, primaryTheme);
+      // The dock minimum exists below the stage; from 1360 px the panel sits
+      // at the stage's right and runs the window's height.
+      const belowStage = { name: "laptop", width: 1280, height: 820 };
+      minimumTerminal = await openMinimumBuilderTerminal(tab, origin, belowStage, primaryTheme);
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       const before = await focusActivityAction(activityReader, "Tester", "Message", true);
       const blocked = await advanceStep(origin, "build-turn-pause/builder-needs-input");
@@ -7131,7 +7700,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${blocked.step_name}`);
       await checkTerminalRoomChange(tab, minimumTerminal, true, "the Builder starts waiting",
         captureDir && path.join(captureDir, scenarioName, `builder-terminal-starts-waiting-${primaryTheme}.png`));
-      await checkTerminalOpenedWaiting(tab, minimumTerminal, primaryVP, primaryTheme, captureDir);
+      await checkTerminalOpenedWaiting(tab, minimumTerminal, belowStage, primaryTheme, captureDir);
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       await waitForRenderedVersion(activityReader, origin, "the Builder needs input");
       const after = await evaluate(activityReader, focusedActivityPosition);
@@ -7298,11 +7867,18 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       phoneDraftCheck = res.check;
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
     } else if (scenarioName === "build-activity-overflow" && state.step_name === "builder-reports-first") {
-      state = await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir);
+      // These steps open Activity themselves, so they report where the stage
+      // settled beside it before the server's update.
+      let joins;
+      ({ nextState: state, beforeMetrics: beforeSnapshot, joins } =
+        await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir));
+      await recordStep(joins.state, "transition", joins.beforeSnapshot, "", "", joins.liveMetrics, false);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
-      state = await checkActivityRecovery(tab, origin, captureDir, primaryTheme);
+      ({ nextState: state, beforeMetrics: beforeSnapshot } = await checkActivityRecovery(tab, origin, captureDir, primaryTheme));
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
       state = await checkHeldActivityRecovery(tab, origin, captureDir);
+    } else if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
+      state = await checkFilesFocusAcrossUpdate(tab, origin, primaryVP, primaryTheme);
     } else if (scenarioName === "answer-receipt" && state.step_name === "answers-applied") {
       state = await checkDesignCheckOffStage(tab, origin, captureDir);
     } else {
@@ -7318,6 +7894,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
       await openBuilderCopyReview(tab, captureDir, scenarioName, viewports, themes);
+      await checkDetailSharesAgentsPlace(tab, primaryVP, primaryTheme);
       const phone = viewports.find(viewport => viewport.name === "phone");
       const phoneReader = await openTab(dt);
       try {

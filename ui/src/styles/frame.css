@@ -1,5 +1,8 @@
-/* Workspace shell: top bar, responsive stage frames, supporting rails, recovery banners, and reference modals. */
+/* Workspace shell: top bar, responsive stage frames, supporting rails, recovery banners, and reference modals.
+   The view is the "workspace" container: stage layouts follow the width left
+   for the stage, which the Agents panel narrows while docked at its right. */
 #highbay-workspace-view {
+  container: workspace / inline-size;
   min-height: 100dvh;
   outline: none;
 }
@@ -523,7 +526,7 @@ button.workspace-link:disabled {
 }
 
 @media (min-width: 901px) {
-  .workspace-main[data-layout="wide"][data-view="build"]:has(.startup-review [data-detail-pane]) {
+  .workspace-main[data-layout="wide"][data-view="build"]:has(.startup-review [data-detail-pane]:not(:root[data-right-slot="agents"] *)) {
     width: min(var(--workspace-wide-width), calc(100% - var(--dp-side-width)));
     margin-inline: auto calc(var(--dp-side-width) + max(0px, (100% - var(--dp-side-width) - var(--workspace-wide-width)) / 2));
   }
@@ -581,7 +584,7 @@ button.workspace-link:disabled {
 .workspace-main h1 {
   margin: 0;
   color: var(--text);
-  font: 650 clamp(24px, 3vw, 31px)/1.16 var(--font);
+  font: 650 clamp(24px, 3cqi, 31px)/1.16 var(--font);
   letter-spacing: -0.024em;
   text-wrap: balance;
   overflow-wrap: break-word;
@@ -657,10 +660,13 @@ body {
 /* Responsive Stage & Bar Breakpoints */
 @media (max-width: 1080px) {
   .workspace-bar { padding-inline: 16px; gap: 8px; }
-  .workspace-main:not([data-layout="overview"]) { padding-inline: clamp(14px, 4vw, 34px); }
 }
 
-@media (max-width: 1040px) {
+@container workspace (max-width: 1080px) {
+  .workspace-main:not([data-layout="overview"]) { padding-inline: clamp(14px, 4cqi, 34px); }
+}
+
+@container workspace (max-width: 1040px) {
   .workspace-main:not([data-layout="overview"]) { padding-block: var(--s7) 56px; }
 }
 
@@ -668,7 +674,7 @@ body {
   .workspace-main[data-view="build"] { padding-block-start: var(--s2); }
 }
 
-@media (min-width: 861px) and (max-width: 1040px) {
+@container workspace (861px <= width <= 1040px) {
   .workspace-main[data-layout="split"] { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; }
 }
 
@@ -678,7 +684,7 @@ body {
   .change-header { padding: 6px 12px; }
 }
 
-@media (max-width: 860px) {
+@container workspace (max-width: 860px) {
   .workspace-main[data-layout="split"] { grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
   .workspace-main[data-layout="split"]:has([data-primary-decision="true"]) > .stage-rail { order: -1; }
   .workspace-main[data-question]:has(> .stage-rail[aria-label="Submitted request"]) { row-gap: var(--s4); }

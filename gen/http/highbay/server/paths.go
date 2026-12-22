@@ -359,6 +359,26 @@ func RecordBriefOutcomesHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/briefs/%v/outcomes", changeID)
 }
 
+// RecordBriefSourceReadsHighbayPath returns the URL path to the highbay service record_brief_source_reads HTTP endpoint.
+func RecordBriefSourceReadsHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/briefs/%v/source-reads", changeID)
+}
+
+// AddressBriefCorrectionHighbayPath returns the URL path to the highbay service address_brief_correction HTTP endpoint.
+func AddressBriefCorrectionHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/briefs/%v/correction-response", changeID)
+}
+
+// SubmitBriefCorrectionHighbayPath returns the URL path to the highbay service submit_brief_correction HTTP endpoint.
+func SubmitBriefCorrectionHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/briefs/%v/corrections", changeID)
+}
+
+// WithdrawBriefCorrectionHighbayPath returns the URL path to the highbay service withdraw_brief_correction HTTP endpoint.
+func WithdrawBriefCorrectionHighbayPath(changeID string, correctionID string) string {
+	return fmt.Sprintf("/changes/briefs/%v/corrections/%v", changeID, correctionID)
+}
+
 // BeginMigrationChangeHighbayPath returns the URL path to the highbay service begin_migration_change HTTP endpoint.
 func BeginMigrationChangeHighbayPath() string {
 	return "/changes/migration"

@@ -373,7 +373,7 @@
 .ui-split-pane[data-layout="content"] {
   min-block-size: 0;
   align-items: start;
-  column-gap: clamp(16px, 2.2vw, 32px);
+  column-gap: clamp(16px, 2.2cqi, 32px);
 }
 
 .ui-split-pane[data-layout="content"] > .ui-split-handle {

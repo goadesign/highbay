@@ -85,6 +85,10 @@ type Client struct {
 	BeginChangeEndpoint                   goa.Endpoint
 	GetBriefEndpoint                      goa.Endpoint
 	RecordBriefOutcomesEndpoint           goa.Endpoint
+	RecordBriefSourceReadsEndpoint        goa.Endpoint
+	AddressBriefCorrectionEndpoint        goa.Endpoint
+	SubmitBriefCorrectionEndpoint         goa.Endpoint
+	WithdrawBriefCorrectionEndpoint       goa.Endpoint
 	BeginMigrationChangeEndpoint          goa.Endpoint
 	SkipLegacyCleanupEndpoint             goa.Endpoint
 	StartLegacyCleanupEndpoint            goa.Endpoint
@@ -153,7 +157,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, rerunBaselineCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                    goldenPath,
 		ModelDiagramWritingEndpoint:           modelDiagramWriting,
@@ -225,6 +229,10 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		BeginChangeEndpoint:                   beginChange,
 		GetBriefEndpoint:                      getBrief,
 		RecordBriefOutcomesEndpoint:           recordBriefOutcomes,
+		RecordBriefSourceReadsEndpoint:        recordBriefSourceReads,
+		AddressBriefCorrectionEndpoint:        addressBriefCorrection,
+		SubmitBriefCorrectionEndpoint:         submitBriefCorrection,
+		WithdrawBriefCorrectionEndpoint:       withdrawBriefCorrection,
 		BeginMigrationChangeEndpoint:          beginMigrationChange,
 		SkipLegacyCleanupEndpoint:             skipLegacyCleanup,
 		StartLegacyCleanupEndpoint:            startLegacyCleanup,
@@ -323,7 +331,7 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 // ProposeChange calls the "propose_change" endpoint of the "highbay" service.
 // ProposeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.
-//   - "conflict" (type *goa.ServiceError): A Change Card with this change_id already exists; use revise_change.
+//   - "conflict" (type *goa.ServiceError): A Change Card already exists, or a brief correction is open or the analysis does not use the current outcomes revision.
 //   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1410,17 +1418,83 @@ func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *Archite
 // "highbay" service.
 // RecordBriefOutcomes may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The Architect has no saved brief with this change ID.
-//   - "conflict" (type *goa.ServiceError): Another outcome report replaced the one named by the request, or the brief already has a proposal.
-//   - "unprocessable" (type *goa.ServiceError): The owner must finish migration and start the saved feature before the Architect can report its outcomes.
+//   - "conflict" (type *goa.ServiceError): The direction changed, a correction still needs a response or protects the saved direction, or the brief already has a proposal.
+//   - "unprocessable" (type *goa.ServiceError): The feature is waiting for a separate migration.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomesPayload) (res *BriefOutcomes, err error) {
+func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomesPayload) (res *BriefDirectionStatus, err error) {
 	var ires any
 	ires, err = c.RecordBriefOutcomesEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*BriefOutcomes), nil
+	return ires.(*BriefDirectionStatus), nil
+}
+
+// RecordBriefSourceReads calls the "record_brief_source_reads" endpoint of the
+// "highbay" service.
+// RecordBriefSourceReads may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Architect has no saved brief with this change ID.
+//   - "conflict" (type *goa.ServiceError): The brief has no saved direction yet or its first proposal is already saved.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RecordBriefSourceReads(ctx context.Context, p *RecordBriefSourceReadsPayload) (res *RecordBriefSourceReadsResult, err error) {
+	var ires any
+	ires, err = c.RecordBriefSourceReadsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RecordBriefSourceReadsResult), nil
+}
+
+// AddressBriefCorrection calls the "address_brief_correction" endpoint of the
+// "highbay" service.
+// AddressBriefCorrection may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Architect has no saved brief with this change ID.
+//   - "conflict" (type *goa.ServiceError): The brief changed, the first proposal is saved, or the correction no longer needs an Architect response.
+//   - "unprocessable" (type *goa.ServiceError): The response does not fit the selected scope or outcome, or migration still holds the brief.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) AddressBriefCorrection(ctx context.Context, p *AddressBriefCorrectionPayload) (res *BriefDirectionStatus, err error) {
+	var ires any
+	ires, err = c.AddressBriefCorrectionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BriefDirectionStatus), nil
+}
+
+// SubmitBriefCorrection calls the "submit_brief_correction" endpoint of the
+// "highbay" service.
+// SubmitBriefCorrection may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner's submitted brief does not exist.
+//   - "conflict" (type *goa.ServiceError): The brief changed, a proposal was saved, the correction to replace closed, or the key already saved different input.
+//   - "unprocessable" (type *goa.ServiceError): The saved direction lacks the selected outcome or the correction input is invalid.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SubmitBriefCorrection(ctx context.Context, p *SubmitBriefCorrectionPayload) (res *BriefCorrection, err error) {
+	var ires any
+	ires, err = c.SubmitBriefCorrectionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BriefCorrection), nil
+}
+
+// WithdrawBriefCorrection calls the "withdraw_brief_correction" endpoint of
+// the "highbay" service.
+// WithdrawBriefCorrection may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The submitted brief or its correction does not exist.
+//   - "conflict" (type *goa.ServiceError): The brief changed, a proposal was saved, or the correction already has another result.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) WithdrawBriefCorrection(ctx context.Context, p *WithdrawBriefCorrectionPayload) (res *BriefCorrection, err error) {
+	var ires any
+	ires, err = c.WithdrawBriefCorrectionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BriefCorrection), nil
 }
 
 // BeginMigrationChange calls the "begin_migration_change" endpoint of the

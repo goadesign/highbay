@@ -17,6 +17,7 @@ import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from ".
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
 import testAgentsFocus from "./testing/agents_focus.cjs";
+import testWaitingChannel from "./testing/waiting_channel.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -1554,6 +1555,13 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(waitingHtml, /<h1>Your request<\/h1>/);
   assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
   assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
+  const unsentHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, action: "retry", delivery: undefined },
+  }));
+  assert.match(unsentHtml, />Send to Architect</);
+  assert.doesNotMatch(unsentHtml, /Retry test result notice/);
 
 
   // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
@@ -1571,7 +1579,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(queuedHtml.includes("Send to Architect"), false, "queued state must never show manual Send");
   assert.equal(queuedHtml.includes("Start designing"), false);
 
-  // Explicit retry: action is "retry" -> shows Send to Architect.
+  // An interrupted first delivery still has an explicit action for the saved request.
   const retryHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     brief: {
@@ -1583,7 +1591,53 @@ test("Discover views derive manual actions strictly from server brief.action and
       delivery: { commit: commitA, state: "retry" },
     },
   }));
-  assert.ok(retryHtml.includes("Send to Architect"), "retry action must show Send to Architect");
+  assert.match(retryHtml, /could not confirm that the Architect received your saved request\.[\s\S]*>Retry request delivery</);
+
+  const earlyDirection = {
+    revision: 1,
+    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
+  };
+  const directReportHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, delivery: undefined, outcomes: earlyDirection },
+  }));
+  assert.match(directReportHtml, /The Architect reported the scope and outcomes/);
+  assert.doesNotMatch(directReportHtml, /The Architect read this request|Send to Architect|Retry request delivery/);
+
+  const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
+  const runningArchitect = { ...idleTeam, roles: [{
+    role: "guide", handle: "guide-1", state: "waiting", availability: "running",
+    attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+  }] };
+  for (const architectReadAt of [earlyRead.architect_read_at, undefined]) {
+    const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      brief: { ...earlyRead, action: "retry", architect_read_at: architectReadAt },
+    }));
+    assert.match(resumeHtml, /could not confirm that the Architect was told your tests passed\.[\s\S]*>Retry test result notice</);
+    assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
+    if (architectReadAt === undefined) assert.doesNotMatch(resumeHtml, /The Architect read this request/);
+  }
+  for (const acceptedProgress of [sentBrief, { ...sentBrief, outcomes: earlyDirection }]) {
+    const firstRetryDuringChecks = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+      brief: { ...acceptedProgress, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
+    }));
+    assert.match(firstRetryDuringChecks, /Retry request delivery/);
+    assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
+  }
+  const runningChecksHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    team: runningArchitect,
+    adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+    brief: earlyRead,
+  }));
+  assert.match(runningChecksHtml, /The Architect waits for the project checks before drafting/);
+  assert.doesNotMatch(runningChecksHtml, /Retry test result notice|Send to Architect/);
 
   // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
   const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -1622,14 +1676,10 @@ test("Discover views derive manual actions strictly from server brief.action and
       onOpenBaselineOutput() {},
     }),
   };
-  const direction = {
-    revision: 1,
-    direction: { system_scope: "Refunds publish status.", outcomes: ["See the refund status."] },
-  };
   for (const progress of [
     {},
     { architect_read_at: olderRequest.brief.architect_read_at },
-    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: direction },
+    { architect_read_at: olderRequest.brief.architect_read_at, outcomes: earlyDirection },
   ]) {
     const failedHtml = renderToStaticMarkup(React.createElement(BriefView, {
       ...olderRequest,
@@ -1644,7 +1694,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
     if (progress.outcomes !== undefined) {
-      assert.match(failedHtml, /aria-label="Correct system scope"/);
+      assert.match(failedHtml, /aria-label="Request a change to system scope"/);
       assert.match(failedHtml, /See the refund status/);
     }
   }
@@ -1658,10 +1708,10 @@ test("Discover views derive manual actions strictly from server brief.action and
   };
   const afterMergedRepair = renderToStaticMarkup(React.createElement(BriefView, {
     ...olderRequest,
-    brief: { ...olderRequest.brief, outcomes: direction },
+    brief: { ...olderRequest.brief, outcomes: earlyDirection },
     activeNote: {
-      key: "refund-correction", changeID: sentBrief.change_id, subject: direction.direction.system_scope,
-      context: { kind: "correction", version: { kind: "discover", revision: direction.revision }, target: ["scope"] },
+      key: "refund-correction", changeID: sentBrief.change_id, subject: earlyDirection.direction.system_scope,
+      context: { kind: "correction", version: { kind: "discover", revision: earlyDirection.revision }, target: ["scope"] },
       words: "Show who requested it.", error: null,
     },
     testRepair: mergedRepair,
@@ -1670,8 +1720,55 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(afterMergedRepair, /View test results[\s\S]*aria-label="Earlier repair"[\s\S]*Fix merged on branch/);
   assert.equal((afterMergedRepair.match(/View starting test results/g) ?? []).length, 1);
   assert.match(afterMergedRepair, /aria-label="Earlier repair"[\s\S]*Original tests against the fix/);
-  assert.match(afterMergedRepair, /Posts to Project channel\.[\s\S]*Show who requested it\./);
+  assert.match(afterMergedRepair, /The Architect addresses saved corrections before the first proposal\.[\s\S]*Show who requested it\.[\s\S]*Save correction/);
   assert.doesNotMatch(afterMergedRepair, /A revised proposal comes back for review/);
+
+  const scope = { target: { type: "scope", value: {} } };
+  const outcome = { target: { type: "outcome", value: { number: 1 } } };
+  const savedFeedback = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...earlyRead, outcomes: { ...earlyDirection, revision: 5 }, feedback: { corrections: [
+      { correction_id: "waiting", subject: outcome, original: "See the refund status.",
+        text: "Show who requested it.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: outcome } } },
+      { correction_id: "edited", subject: scope, original: "Check all payments.", text: "Limit it to refunds.",
+        outcomes_revision: 3, disposition: { type: "reworded", value: { wording: earlyDirection.direction.system_scope } } },
+      { correction_id: "question", subject: scope, original: "Check all payments.", text: "Refund card payments only.",
+        outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
+    ] } },
+  }));
+  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*>Request a change<\/button>/);
+  assert.doesNotMatch(savedFeedback, /aria-label="Request a change to outcome 1/);
+  assert.match(savedFeedback, /<strong>Requested correction<\/strong><p data-brief-correction-words="true">Show who requested it\.<\/p>/);
+  assert.match(savedFeedback, /See the refund status[\s\S]*Outcome 1 correction[\s\S]*Waiting for the Architect[\s\S]*Show who requested it\.[\s\S]*Withdraw correction/);
+  assert.match(savedFeedback, /Check all payments\.[\s\S]*Limit it to refunds\.[\s\S]*Updated to/);
+  assert.match(savedFeedback, /Needs clarification[\s\S]*Refund card payments only\.[\s\S]*Should gift cards be included\?/);
+  assert.doesNotMatch(savedFeedback, /Read full wording/);
+
+  const longCorrection = "Explain how to treat refunds initiated by a store.\n".repeat(30);
+  const longOriginal = "Show each refund and the store that initiated it. ".repeat(8).trimEnd();
+  const originalSubject = { target: { type: "outcome", value: { number: 2 } } };
+  const renderLongFeedback = (disposition, currentWording = longOriginal) => renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: {
+      ...earlyRead,
+      outcomes: { ...earlyDirection, direction: { ...earlyDirection.direction, outcomes: [currentWording] } },
+      feedback: {
+        corrections: [{ correction_id: "long", subject: originalSubject, original: longOriginal, text: longCorrection,
+          outcomes_revision: 2, disposition }],
+      },
+    },
+  }));
+  const clarificationFeedback = renderLongFeedback({
+    type: "clarification_requested", value: { reason: "Should gift cards be included?" },
+  });
+  assert.match(clarificationFeedback, /Outcome 2 correction[\s\S]*Needs clarification\. Should gift cards be included\?[\s\S]*Original wording[\s\S]*Requested correction[\s\S]*Replace correction[\s\S]*Withdraw correction[\s\S]*Read full wording/);
+  const pending = { type: "pending", value: { subject: outcome } };
+  const pendingFeedback = renderLongFeedback(pending);
+  assert.equal((pendingFeedback.match(/Show each refund and the store that initiated it/g) ?? []).length, 1);
+  assert.match(pendingFeedback, /Outcome 1 correction[\s\S]*Requested correction<\/strong><p data-brief-correction-preview="true">Explain how to treat refunds initiated by a store\. …<\/p>[\s\S]*Read full wording/);
+  assert.ok(!pendingFeedback.includes(longOriginal) && !pendingFeedback.includes(longCorrection));
+  const changedWording = "Show pending amounts until the card issuer confirms each refund. ".repeat(8).trimEnd();
+  assert.ok(renderLongFeedback(pending, changedWording).includes(changedWording));
 
   const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
     renderToStaticMarkup(React.createElement(BriefView, {
@@ -2023,7 +2120,6 @@ test("Discover views derive manual actions strictly from server brief.action and
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-scoped",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -4446,7 +4542,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: null,
     questionDraft: {},
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -4595,7 +4690,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: null,
     questionDraft: {},
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -5048,7 +5142,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   ];
 
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
-    active: true,
+    replyChoice: null,
     conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: channelMessages },
     team: {
       team: "proj",
@@ -5072,7 +5166,8 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
     message: null,
     readError: null,
     replyTo: 2,
-    onReply: () => {},
+    onCancelReply: () => {},
+    onReplyMessage: () => {},
     onRecipient: () => {},
     onRefresh: () => {},
     onTerminal: () => {},
@@ -5091,7 +5186,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   assert.ok(channelHtml.includes('aria-label="Reply to @helper-ops"'));
   assert.ok(channelHtml.includes('data-initial="H"'));
   assert.ok(channelHtml.replace(/<[^>]+>/g, "").includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
-  assert.ok(channelHtml.includes("Replying to @helper-ops"), "Reply banner shows @handle for peer");
+  assert.match(channelHtml, /channel-reply-draft.*“Checking the queue status\.”/, "Reply context identifies the peer’s exact message");
   assert.ok(channelHtml.includes("Legacy cleanup"), "Retired legacy_cleanup worker keeps its server-attributed role");
 
   // Inbox DMs from peers or retired workers cannot be replied to directly and must never preselect Architect.
@@ -6200,7 +6295,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-1",
     questionDraft: { choice: "option:Yes", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -6388,7 +6482,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const bundleModule = (entry) => {
+  const bundleModule = (entry, globals = {}) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
       bundle: true,
@@ -6406,6 +6500,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       Intl,
       document: { activeElement: null },
       HTMLElement: class {},
+      ...globals,
       require: (id) => {
         if (id === "react") return React;
         if (id === "react/jsx-runtime") return jsxRuntime;
@@ -6418,7 +6513,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const conv = bundleModule("src/domain/conversation.ts");
   const ui = bundleModule("src/ui/index.ts");
   const qm = bundleModule("src/features/agents/quick-message.tsx");
-  const ov = bundleModule("src/workspace-overlays.tsx");
+  const ov = bundleModule("src/workspace-overlays.tsx", { document: undefined });
 
   const baseRole = {
     role: "guide",
@@ -6543,7 +6638,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
-  const emptyActivityDrafts = new Map();
+  const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
@@ -6563,7 +6658,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+    agents: { state: idleActivity },
     disabled: false,
     disconnected: false,
   }));
@@ -6592,7 +6687,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: { agentMessageDrafts: emptyActivityDrafts } }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: { state: idleActivity }, disabled: false, disconnected: false,
     }));
     assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
   }
@@ -6615,10 +6710,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+      ...activityProps, agents: { state: idleActivity },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
@@ -6650,7 +6745,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       address: { kind: "project" }, delivery,
       changes: [], serviceTitles: new Map(),
-      agents: { state: { open, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null } },
       disabled: false, disconnected: false,
     }));
   };
@@ -6672,8 +6767,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const activeSkeptic = { ...finishedSkeptic, state: "working", assignment: "no_work" };
   const unassignedBuilder = { ...builderRole, assignment: "no_work", channel_read_seq: 9 };
   const terminalOnlyActivity = renderProjectActivity(finishedReview, [activeSkeptic, unassignedBuilder], true);
-  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Terminal active</);
-  assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Terminal active</);
+  assert.match(terminalOnlyActivity, /Review submitted[\s\S]*>Open terminal · Active</);
+  assert.match(terminalOnlyActivity, />Open Builder · Orders terminal · Active</);
   assert.doesNotMatch(terminalOnlyActivity, /data-activity-working|1 working/);
   for (const [role, name] of [[activeSkeptic, "Skeptic"], [unassignedBuilder, "Builder · Orders"]]) {
     const question = { ...userMsg2, recipient: { type: "one", value: role.handle } };
@@ -6998,6 +7093,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 8. B4(3) regression: Terminals roster includes eligible not_started Builder
   // and Agents dock header carries active crew faces off the invariant top bar.
+  const adoption = bundleModule("src/workspace-adoption-controller.ts").createAdoptionController({});
+  const companion = bundleModule("src/workspace-companion-controller.ts").createCompanionController({});
+  const agents = ctrlMod.createAgentsController({ draftScope: "terminal-switch", render: () => {} });
   const overlayProps = {
     address: { kind: "project" },
     backgroundWork: [],
@@ -7023,66 +7121,31 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true, availability: "stopped" },
         ],
       },
-      changes: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     },
     changes: [],
     buildStatus: undefined,
     serviceTitles: new Map([["alpha", "Alpha"], ["beta", "Beta"]]),
     singleServiceKey: undefined,
-    adoption: { state: { evidence: null, diff: { open: false }, storyReport: { open: false } }, closeEvidence: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
-    agents: {
-      state: { agentMessageDrafts: emptyActivityDrafts, open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, pendingModelAction: null, modelActionFailure: null, restartFailure: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
-      deliveryTracker: () => undefined,
-      mergedMessages: () => [],
-      openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
-      closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
-      sendChannelMessage: async () => {}, startModelRole: async () => {},
-      rememberChannelReading: () => {}, forceChannelRefresh: () => {}, setChannelReply: () => {},
-      setChannelFiles: () => {}, consumeTerminalAutoFocus: () => {}, createTerminalTicket: async () => ({ ok: false, message: "" }),
-      restartTerminal: async () => {}, refreshOptions: async () => {}, setModelDraftChoice: () => {},
-      saveModelChoice: async () => {}, setParallelBuilderLimit: () => {},
-    },
-    companion: {
-      state: {
-        trialCommit: undefined,
-        trialLive: undefined,
-        trialModel: undefined, trialError: undefined, trialNotice: undefined, trialPending: false,
-        designNote: null, sendingDesignNote: false, editablePath: null, openDesignUpdates: null,
-        referenceOpen: false, supportOpen: false, supportInfo: null, supportError: null, supportLoading: false,
-      },
-      updateLiveTrial: async () => true,
-      closeSupport: () => {}, refreshSupport: () => {}, copySupport: () => {},
-    },
+    adoption, agents, companion,
     onNavigate: () => {},
     onRender: () => {},
   };
-  const overlayEl = ov.WorkspaceOverlays(overlayProps);
-  const children = React.Children.toArray(overlayEl.props.children);
-  const activity = children.find((el) => React.isValidElement(el) && el.props.terminals);
-  const agentsMarkup = renderToStaticMarkup(activity);
+  agents.state.open = true;
+  agents.state.terminal = overlayProps.workspace.team.roles[0];
+  const agentsMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, overlayProps));
   assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
-  const terminalsHtml = renderToStaticMarkup(activity.props.terminals);
-  assert.ok(terminalsHtml.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
+  assert.ok(agentsMarkup.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
 
   // The reference opens as a side detail pane beside the work, never a modal:
   // nothing covers the stage, and the term list renders inside the pane.
-  const referenceEl = ov.WorkspaceOverlays({
-    ...overlayProps,
-    companion: { ...overlayProps.companion, state: { ...overlayProps.companion.state, referenceOpen: true } },
-  });
-  const referenceChildren = React.Children.toArray(referenceEl.props.children);
-  const referencePane = referenceChildren.find((el) =>
-    React.isValidElement(el) && el.props.place === "side" && el.props.title === "How Highbay designs your system");
-  assert.ok(referencePane, "reference opens as a side detail pane");
-  assert.equal(typeof referencePane.props.returnTo, "string");
-  assert.ok(referencePane.props.returnTo.length > 0, "side pane names what it returns to");
-  const referencePaneHtml = renderToStaticMarkup(referencePane);
-  assert.ok(referencePaneHtml.includes('aria-label="Close How Highbay designs your system"'), referencePaneHtml);
-  assert.ok(referencePaneHtml.includes("Backward check"), referencePaneHtml);
-  assert.equal(referencePaneHtml.includes('role="dialog"'), false);
-  assert.equal(
-    referenceChildren.some((el) => React.isValidElement(el) && el.props.id === "workspace-reference"),
-    false, "the reference modal is gone");
+  companion.state.referenceOpen = true;
+  const referenceMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, overlayProps));
+  assert.ok(referenceMarkup.includes('data-place="side"'), "reference opens as a side detail pane");
+  assert.ok(referenceMarkup.includes('aria-label="Back to the page you were reading"'), "the pane names its return destination");
+  assert.ok(referenceMarkup.includes('aria-label="Close How Highbay designs your system"'), "the pane names its Close action");
+  assert.ok(referenceMarkup.includes("Backward check"), "the side pane contains the reference");
+  assert.equal(referenceMarkup.includes('role="dialog"'), false, "the reference opens without a modal dialog");
 
   // Baseline check output docks as a side detail pane beside the Work
   // column with an Expand action, never a modal dialog.
@@ -7253,7 +7316,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-1",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: () => {},
@@ -7390,6 +7452,143 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   });
 });
 
+test("Project channel shortcuts preserve the draft until the person chooses where it goes", async (t) => {
+  const parent = {
+    id: "#demo:1", target: "#demo", seq: 1, sender: "architect", sender_role: "guide",
+    text: "What should change?", mentions: [], sent_at_ms: 1000,
+  };
+  const direct = {
+    id: "@you:2", target: "@you", seq: 2, sender: "skeptic", sender_role: "skeptic",
+    text: "Can you confirm the limit?", mentions: [], sent_at_ms: 2000,
+  };
+  const posted = { ...parent, id: "#demo:3", seq: 3, sender: "you", sender_role: "you", reply_to: 1 };
+  function fixture(request = () => assert.fail("A composer shortcut must never send a message")) {
+    const storage = new Map();
+    const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
+    const host = {
+      draftScope: "demo", request, refresh: async () => true, render: () => {},
+      canAct: () => true, isSessionActive: () => true,
+    };
+    return { open: () => createAgentsController(host), storage };
+  }
+
+  await t.test("help prepares a fresh Architect draft and requests composer focus", () => {
+    const { open } = fixture();
+    const controller = open();
+    const focusBefore = controller.state.focusComposerSeq;
+    controller.askArchitect("Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.channelDraft.recipient.to, "guide");
+    assert.equal(controller.state.channelDraft.words, "Highbay couldn’t read this saved request. Can you check it?");
+    assert.equal(controller.state.focusComposerSeq, focusBefore + 1);
+  });
+
+  await t.test("help and quick message preserve the words, routing, and attachment", () => {
+    const { open, storage } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.setChannelWords("Keep this answer with its question.");
+    const file = new File(["amount"], "limits.txt");
+    controller.setChannelFiles([file]);
+    const saved = [...storage];
+
+    controller.askArchitect("Explain a different request.");
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraft.words, "Keep this answer with its question.");
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    assert.equal(controller.state.channelFiles[0], file);
+    assert.deepEqual([...storage], saved);
+  });
+
+  await t.test("a file-only quick message opens where the attachment is visible", () => {
+    const { open } = fixture();
+    const controller = open();
+    controller.setChannelRecipient({ to: "guide" });
+    controller.setChannelFiles([new File(["amount"], "limits.txt")]);
+    controller.openQuickMessage({ to: "guide" });
+    assert.equal(controller.state.quickMessageOpen, false);
+    assert.equal(controller.state.open, true);
+    assert.equal(controller.state.tab, "channel");
+  });
+
+  await t.test("a different reply only takes over the draft after confirmation", () => {
+    const { open } = fixture();
+    const controller = open();
+    controller.replyToMessage(parent, []);
+    controller.setChannelWords("Keep this answer.");
+    const file = new File(["amount"], "limits.txt");
+    controller.setChannelFiles([file]);
+
+    controller.replyToMessage(direct, []);
+    assert.equal(controller.state.channelDraft.replyTo, 1);
+    assert.equal(controller.state.channelDraft.recipient.to, "team");
+    controller.moveChannelDraftToReply();
+    assert.equal(controller.state.channelDraft.words, "Keep this answer.");
+    assert.equal(controller.state.channelDraft.replyTo, undefined);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+    assert.equal(controller.state.channelFiles[0], file);
+
+    controller.replyToMessage(parent, []);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+    controller.dismissChannelReplyChoice();
+    assert.equal(controller.state.channelReplyChoice, null);
+    assert.equal(controller.state.channelDraft.recipient.to, "skeptic");
+  });
+
+  for (const accepted of [true, false]) {
+    await t.test(accepted ? "a confirmed send opens the next reply empty" : "a failed send keeps the original reply", async () => {
+      const response = Promise.withResolvers();
+      const requestStarted = Promise.withResolvers();
+      const sent = [];
+      const { open, storage } = fixture((op, payload) => {
+        assert.equal(op, "send_team_message");
+        sent.push(payload);
+        requestStarted.resolve();
+        return response.promise;
+      });
+      const controller = open();
+      controller.replyToMessage(parent, []);
+      controller.setChannelWords("Keep this answer.");
+      const sending = controller.sendChannelMessage();
+      await requestStarted.promise;
+      controller.replyToMessage(direct, []);
+      const whileSending = controller.state.channelDraft;
+      const sibling = open();
+      sibling.setChannelWords("Keep the other tab's edit.");
+      const saved = [...storage];
+      response.resolve(accepted ? { ok: true, result: posted } : { ok: false, message: "Could not post the reply." });
+      await sending;
+
+      assert.equal(whileSending.replyTo, 1);
+      assert.equal(whileSending.recipient.to, "team");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].reply_to, 1);
+      assert.equal(sent[0].to, "team");
+      assert.equal(sent[0].text, "Keep this answer.");
+      assert.equal(controller.state.channelDraft.words, accepted ? "" : "Keep this answer.");
+      assert.equal(controller.state.channelDraft.replyTo, accepted ? undefined : 1);
+      assert.equal(controller.state.channelDraft.recipient.to, accepted ? "skeptic" : "team");
+      assert.equal(controller.state.channelError, accepted ? null : "Could not post the reply.");
+      assert.deepEqual([...storage], saved, "send settlement preserves the other tab's saved draft");
+    });
+  }
+
+  await t.test("a shortcut in one tab cannot write over another tab's saved draft", () => {
+    const { open, storage } = fixture();
+    const otherTab = open();
+    const controller = open();
+    otherTab.replyToMessage(parent, []);
+    otherTab.setChannelWords("The other tab owns these words.");
+    const saved = [...storage];
+    controller.openQuickMessage({ to: "skeptic" });
+    assert.deepEqual([...storage], saved);
+    assert.equal(controller.state.channelDraft.words, "");
+    assert.equal(open().state.channelDraft.replyTo, 1);
+    assert.equal(open().state.channelDraft.words, "The other tab owns these words.");
+  });
+});
+
 test("a posted person reply clears the send draft when saving the answer fails", async () => {
   const storage = new Map();
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
@@ -7424,7 +7623,7 @@ test("a posted person reply clears the send draft when saving the answer fails",
     refresh: async () => true, render: () => {}, canAct: () => true, isSessionActive: () => true,
   };
   const controller = createAgentsController(host);
-  controller.setChannelReply(parent.seq);
+  controller.replyToMessage(parent, [role]);
   controller.setChannelWords(posted.text);
   await controller.sendChannelMessage();
   assert.equal(controller.state.channelDraft.words, "");
@@ -7533,6 +7732,15 @@ test("Build Activity reads and replies to the exact Architect question across tw
   const mixedAttention = render(agents).replace(/<\/?span[^>]*>/g, "");
   assert.match(mixedAttention, /1 agent blocked · 3 questions · 1 in terminal/,
     "the same Architect can be blocked and have multiple open questions without reclassifying terminal input");
+  workspace.waiting.push({ request: { type: "agent", value: {
+    role: builder.role, handle: builder.handle, kind: "error", summary: "The Builder stopped",
+  } } });
+  const twoBlocked = render(agents).match(/<p class="ui-dock-status"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+  assert.match(twoBlocked.replace(/<\/?span[^>]*>/g, ""), /^2 agents blocked · 3 questions/,
+    "screen readers hear which kind of member is blocked");
+  assert.match(twoBlocked.replace(/<span class="highbay-visually-hidden">[^<]*<\/span>/g, "").replace(/<\/?span[^>]*>/g, ""),
+    /^2 blocked · 3 questions/, "the status beside the tabs shows the short count");
+  workspace.waiting.pop();
   workspace.waiting.pop();
   assert.match(orderCard, /data-variant="ghost"[^>]*>Open terminal<\/button>/);
   assert.match(terminalCard, /data-primary-action="true"[^>]*>Open terminal<\/button>/);
@@ -7799,6 +8007,46 @@ test("inspection questions preserve existing drafts and send the selected source
   assert.deepEqual(Object.fromEntries(contractURL.searchParams), {
     change: "refunds", revision: "design-1", version: "saved", view: "contracts", service: "checkout", exposure: "submit-http", type: "receipt.v2",
   });
+});
+
+test("Discover resumes the same saved correction submission without posting a chat note", async () => {
+  const storage = new Map();
+  let sequence = 0;
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
+    crypto: { randomUUID: () => "correction-" + ++sequence },
+  });
+  const sent = [];
+  let reloads = 0;
+  function controller() {
+    return createCompanionController({
+      draftScope: "original", canAct: () => true, render() {}, announceStatus() {},
+      agents: { openChannel() { assert.fail("a saved correction stays in Discover"); } },
+      async refresh() { reloads++; return true; },
+      async request(op, payload) {
+        assert.equal(op, "submit_brief_correction");
+        sent.push(JSON.parse(JSON.stringify(payload)));
+        return sent.length === 1 ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
+          : { ok: true, result: { correction_id: "saved" } };
+      },
+    });
+  }
+  const context = { kind: "correction", version: { kind: "discover", revision: 2 }, target: ["outcome", 3], replaces: "earlier" };
+  const first = controller();
+  first.openDesignNote("orders", "Anyone can read the report.", context);
+  first.draftDesignNote("Only its owner can read it.");
+  await first.sendDesignNote();
+  assert.equal(first.state.designNote.error, "Response interrupted.");
+  const reopened = controller();
+  reopened.openDesignNote("orders", "Anyone can read the report.", context);
+  assert.equal(reopened.state.designNote.words, "Only its owner can read it.");
+  await reopened.sendDesignNote();
+  assert.deepEqual(sent, Array(2).fill({
+    change_id: "orders", outcomes_revision: 2, subject: { target: { type: "outcome", value: { number: 3 } } },
+    text: "Only its owner can read it.", idempotency_key: "correction-1", replaces: "earlier",
+  }));
+  assert.equal(reopened.state.designNote, null);
+  assert.equal(storage.size, 0);
+  assert.equal(reloads, 1);
 });
 
 test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
@@ -8426,7 +8674,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     snapshot: { ...snap, flows: duplicate },
     questionsToAnswer: new Set(),
     activeNote: { key: "one-draft", changeID: "chg-1", subject: "Checkout · Order checkout · flow-retry",
-      context: { kind: "correction", version: { kind: "proposal", revision: "rev-1" }, target: ["flow", "flow-retry"] },
+      context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-retry"] },
       words: "Show who was charged.", error: null },
   }));
   assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);
@@ -9008,7 +9256,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     subjectError: null,
     proposalError: null,
     proposalPending: false,
-    currentChangeID: "chg-orders",
     questionDraft: { choice: "", words: "" },
     unsentAnswer: "",
     onDraftAnswer: noop,
@@ -10247,6 +10494,7 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
 });
 
 test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
+test("a hidden Agents panel keeps its channel unread", testWaitingChannel);
 
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
@@ -10376,12 +10624,13 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   assert.ok(html.includes('<h2 id="orders-dialog-title"'), "ModalDialog uses h2 so pages keep one primary h1");
   assert.equal(html.includes('<h1 id="orders-dialog-title"'), false, "ModalDialog must not emit a competing h1");
 
-  const body = { isConnected: true };
-  const docEl = { isConnected: true };
-  const closeBtn = { isConnected: true };
-  const opener = { isConnected: true };
-  const fallback = { isConnected: true };
-  const externalInput = { isConnected: true };
+  const available = { isConnected: true, closest: () => null };
+  const body = { ...available };
+  const docEl = { ...available };
+  const closeBtn = { ...available };
+  const opener = { ...available };
+  const fallback = { ...available };
+  const externalInput = { ...available };
   const dialog = { contains: (node) => node === closeBtn };
 
   assert.equal(
@@ -10409,6 +10658,26 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     null,
     "never steals focus when an action deliberately moved focus outside the dialog",
   );
+  for (const attribute of ["[hidden]", "[inert]"]) {
+    const unavailable = { ...available, closest: (selector) => selector.includes(attribute) ? {} : null };
+    assert.equal(
+      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: unavailable,
+        fallback: () => fallback }),
+      fallback,
+      "uses a visible fallback when the connected opener became " + attribute,
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: null,
+        fallback: () => unavailable }),
+      null,
+      "skips a fallback that became " + attribute,
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: unavailable, body, documentElement: docEl, dialog, opener }),
+      opener,
+      "can restore focus when the active element became " + attribute,
+    );
+  }
 
   // Mounted ModalDialog unmount-while-open restores focus to its opener (or fallback
   // when the opener was removed from the DOM before unmount).
@@ -12682,7 +12951,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.ok(modelStatuses(renderModelSettings([liveOscErrorBuilder, attachedBuilder]))
     .includes("1 running · 1 reported an error · Includes your Codex session"),
     "a good attached session retains its identity without obscuring the other Builder's error");
-  ctrl.openModels({});
+  ctrl.openModels({ focus() {} });
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
@@ -13448,8 +13717,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const bundleModule = (entry, globals = {}) => {
+    const source = typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
+      : { stdin: { contents: entry.contents, resolveDir: dirname } };
     const built = buildSync({
-      entryPoints: [path.join(dirname, entry)],
+      ...source,
       bundle: true,
       format: "cjs",
       platform: "node",
@@ -13624,14 +13895,21 @@ test("Project channel and live workspace rows preserve reading and focus", async
   Object.assign(globalThis, domGlobals);
   let root = null;
   try {
-    const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx", domGlobals);
+    const { ProjectChannel, DockTabActive } = bundleModule({ contents: `
+      export { ProjectChannel } from "./src/features/agents/project-channel";
+      export { DockTabActive } from "./src/ui/dock";
+    ` }, domGlobals);
     const host = dom.window.document.getElementById("root");
     root = createRoot(host);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    const renderChannel = (props, visible = true) => root.render(
+      React.createElement(DockTabActive.Provider, { value: visible }, React.createElement(ProjectChannel, props)),
+    );
 
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
     const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
-    const emptyActivityDrafts = new Map();
+    const openActivity = { open: true, tab: "activity", terminal: null, agentMessageDrafts: new Map(),
+      modelsOpen: false, modelActionFailure: null };
     dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     Object.defineProperty(dom.window.document, "scrollingElement", { value: dom.window.document.documentElement });
     let opened;
@@ -13653,7 +13931,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       address: { kind: "change", id: "receipts" },
       changes: [{ change_id: "receipts", summary: "Update receipts" }],
       serviceTitles: new Map(), agents: {
-        state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts },
+        state: openActivity,
         collapse: () => { collapsed = true; },
       }, disabled: false, disconnected: false,
       onNavigate: (address) => { opened = address; },
@@ -13679,7 +13957,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-      agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      agents: { state: openActivity },
       disabled: false, disconnected: false,
     }));
     React.act(() => renderRoster(roster.slice(0, 15)));
@@ -13870,7 +14148,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     let sends = 0;
     let currentMessages = longMessages.slice(0, 2);
     const makeProps = (overrides = {}) => ({
-      active: true,
+      replyChoice: null,
       conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: currentMessages },
       team: {
         team: "proj", channel: "#proj", chorus_status: "connected",
@@ -13889,7 +14167,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       readError: null,
       replyTo: undefined,
       personQuestionMessageKeys: new Set([`#proj:5:${now + 5000}`]),
-      onReply: () => {},
+      onCancelReply: () => {},
+      onReplyMessage: () => {},
       onRecipient: () => {},
       onRefresh: () => {},
       onTerminal: () => {},
@@ -13900,13 +14179,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
 
     // Short feed (fits completely in 360px): focusing msg #1 does NOT show Jump to latest.
-    React.act(() => { root.render(React.createElement(ProjectChannel, makeProps())); });
+    React.act(() => renderChannel(makeProps()));
     const pane = host.querySelector(".workspace-transcript");
     let scrollHeightVal = 120;
     Object.defineProperty(pane, "scrollHeight", { configurable: true, get: () => scrollHeightVal });
     Object.defineProperty(pane, "clientHeight", { configurable: true, get: () => 360 });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 })));
+      renderChannel(makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 }));
       flushRAF();
     });
     assert.equal(host.querySelector(".channel-jump") === null, true,
@@ -13920,7 +14199,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     currentMessages = longMessages;
     scrollHeightVal = 960;
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps()));
+      renderChannel(makeProps());
     });
     // Quote of #proj:5 renders the person question's service post.
     const quoteText = host.querySelector(".channel-quote")?.textContent ?? "";
@@ -13953,12 +14232,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
     ];
     scrollHeightVal = 1040;
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
+      renderChannel(makeProps({
         words: "",
         deliveryTracker: {
           phase: "delivering", sent: currentMessages.at(-1), agent: guideRole, queuedCount: 1, readByAgent: false,
         },
-      })));
+      }));
     });
     assert.equal(pane.scrollTop, 1040,
       "sending a reply scrolls the user's new message into view even after delivery status mounts");
@@ -13971,19 +14250,17 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
     assert.ok(host.querySelector(".channel-jump button"), "scrolling up again shows Jump to latest");
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({ active: false })));
+      renderChannel(makeProps(), false);
     });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
-        active: false,
+      renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
-      })));
+      }), false);
     });
     React.act(() => {
-      root.render(React.createElement(ProjectChannel, makeProps({
-        active: true,
+      renderChannel(makeProps({
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
-      })));
+      }));
     });
     assert.ok(host.querySelector(".channel-jump:not([inert])") === null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
@@ -13996,9 +14273,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
       let inserted;
       const renderMentions = (roles) => {
         const props = makeProps({ words: "@", onWords: (words, recipient) => { inserted = { words, recipient }; } });
-        React.act(() => root.render(React.createElement(ProjectChannel, {
+        React.act(() => renderChannel({
           ...props, key: "mention-roster", team: { ...props.team, roles },
-        })));
+        }));
       };
       renderMentions([guideRole, builder]);
       const composer = host.querySelector('textarea[aria-label="Message the agents"]');
@@ -16361,7 +16638,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // no addressed-to-you cue: the post itself is the question thread.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
-    active: true,
+    replyChoice: null,
     personQuestionMessageKeys: new Set(["#shop:1:1733800000000"]),
     conversation: {
       channel: "#shop",
@@ -16388,7 +16665,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     message: null,
     readError: null,
     replyTo: undefined,
-    onReply: () => {},
+    onCancelReply: () => {},
+    onReplyMessage: () => {},
     onRecipient: () => {},
     onRefresh: () => {},
     onTerminal: () => {},
@@ -17186,12 +17464,14 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     otherBtn.textContent = "Other control";
     dom.window.document.body.appendChild(otherBtn);
     ctrl.openTerminal(guideRole);
+    assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle, "Activity exposes the open terminal");
     openerBtn.focus();
     ctrl.openQuickMessage();
     assert.equal(ctrl.state.quickMessageOpen, true);
     otherBtn.focus();
     ctrl.selectTab("channel");
     assert.equal(ctrl.state.quickMessageOpen, false, "selectTab('channel') closes QuickMessagePopover");
+    assert.equal(ctrl.state.visibleTerminalHandle, undefined, "Project channel hides the terminal");
     flushRAF();
     assert.ok(dom.window.document.activeElement === otherBtn,
       "switching to Project channel must not restore focus back to Cmd+J opener");
@@ -17410,7 +17690,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
-        active: true,
+        replyChoice: null,
         personQuestionMessageKeys: new Set(["#shop:1:1700000001000"]),
         personQuestionByRefKey: new Map([["#shop:1:1700000001000", { questionID: "q-1", askerName: "Architect" }]]),
         conversation: {
@@ -17439,7 +17719,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         message: null,
         readError: null,
         replyTo: undefined,
-        onReply: (seq) => replyParents.push(seq),
+        onCancelReply: () => {},
+        onReplyMessage: (entry) => replyParents.push(entry.seq),
         onRecipient: () => {},
         onRefresh: () => {},
         onTerminal: () => {},
@@ -17457,8 +17738,6 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.deepEqual(replyParents, [], "opening a post does not start a reply");
     await React.act(async () => originalQuestion.querySelector("button[aria-label^='Reply to']").click());
     assert.deepEqual(replyParents, [1]);
-    assert.ok(dom.window.document.activeElement === composerEl,
-      "the channel row's explicit Reply moves focus to the composer");
     assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
       "Project channel shows no addressed-to-you cue on a person question post");
     const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
@@ -19150,5 +19429,25 @@ test("file path labels keep look-alike names apart in every Build and Discover l
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
     dom.window.close();
+  }
+});
+
+test("the Agents panel docks at the right at one window width", () => {
+  // right-slot.ts decides which pane holds the right side from rightDockQuery,
+  // and the panel's stylesheets place the panel there. If the widths drifted,
+  // a window between them would hide both panes or show both overlapping.
+  const slot = fs.readFileSync(path.join(dirname, "src/ui/right-slot.ts"), "utf8");
+  const width = Number(slot.match(/rightDockQuery = "\(min-width: (\d+)px\)"/)?.[1]);
+  assert.ok(width > 0, "right-slot.ts names the width at which the panel docks at the right");
+  for (const sheet of ["dock.css", "activity-panel.css"]) {
+    const source = postcss.parse(fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8"));
+    const widths = [];
+    source.walkAtRules("media", (rule) => {
+      for (const [, value] of rule.params.matchAll(/(\d+)px/g)) {
+        if (Number(value) >= 1000) widths.push(Number(value));
+      }
+    });
+    assert.ok(widths.length > 0 && widths.every((value) => value === width),
+      `${sheet} places the panel at ${widths.join(", ")} px; right-slot.ts at ${width} px`);
   }
 });

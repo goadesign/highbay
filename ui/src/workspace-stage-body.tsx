@@ -111,7 +111,6 @@ export interface WorkspaceStageBodyProps {
   subjectError: SubjectReadError | null;
   proposalError: string | null;
   proposalPending: boolean;
-  currentChangeID: string | null;
   questionDraft: StoredProposalAnswer;
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, earlier?: SubmittedAnswerDraft) => void;
@@ -168,7 +167,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
-    currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
+    questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
@@ -752,7 +751,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ...buildRecovery,
         onRetry: retry === undefined ? undefined : () => onUpdateBuild({ operation: "add_to_build", payload: retry }),
         busy: buildBusy,
-        onAskArchitect: buildRecovery.message === undefined ? undefined : agents.askArchitect,
+        onAskArchitect: buildRecovery.message === undefined ? undefined : () => agents.askArchitect(),
       },
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: blockingRequest !== undefined
@@ -967,9 +966,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
-        onCorrect={({ subject, target }, revision) => companion.openDesignNote(changeID, subject, {
-          kind: "correction", version: { kind: "discover", revision }, target,
-        })}
+        onCorrect={({ subject, target }, revision, replaces) => companion.openDesignNote(changeID, subject, {
+          kind: "correction", version: { kind: "discover", revision }, target, replaces: replaces?.correction_id,
+        }, replaces?.text)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
@@ -994,6 +993,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ? earlierRequestStates(subjectError.failure.basedOn, workspace) : undefined}
       onNavigate={onNavigate} onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectNotice === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectNotice.message })} />
+      onAsk={subjectNotice === null ? undefined : () => agents.askArchitect(subjectNotice.architectRequest)} />
   );
 }

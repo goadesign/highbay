@@ -22,18 +22,23 @@ export interface SubjectReadError {
 }
 
 // SubjectReadNotice is what a view shows for a failed subject read: message is
-// written for the person, and details is the server's own output for a fault,
-// shown only when the person opens Technical details.
+// written for the person, details is the server's own output for a fault,
+// shown only when the person opens Technical details, and architectRequest is
+// what Ask the Architect drafts, which never repeats the server's words.
 export interface SubjectReadNotice {
   message: string;
   details?: string;
+  architectRequest: string;
 }
 
 // subjectReadNotice returns the words for a failed subject read. A refusal the
 // service named and an unreadable request already speak to the person; a
 // fault gets fixed words and keeps its output as details.
 export function subjectReadNotice(error: SubjectReadError): SubjectReadNotice {
+  const architectRequest = error.failure?.kind === "unreadable"
+    ? "Highbay couldn’t read this saved request. Can you check it?"
+    : "Highbay couldn’t read the design for this request. Can you check it?";
   return error.failure?.kind === "fault"
-    ? { message: "Highbay couldn’t read the latest version of this design.", details: error.message }
-    : { message: error.message };
+    ? { message: "Highbay couldn’t read the latest version of this design.", details: error.message, architectRequest }
+    : { message: error.message, architectRequest };
 }

@@ -96,11 +96,11 @@ func TestOperationActivity(t *testing.T) {
 func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 	t.Parallel()
 	const owner, id = "owner", "refund-outcomes"
-	cards, err := openCardStore(t.TempDir())
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cards.close()) })
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "guide"}}}}
-	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: team}}
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t),
+		Team: &TeamBinding{Owner: owner, Service: team},
+	})
 	saveBriefFixture(t, cp, owner, id, "Track refund requests.")
 	recorder := sdktrace.NewTracerProvider().Tracer("test")
 	readActivity := func(ctx context.Context, want string) {
@@ -114,7 +114,7 @@ func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 		return cp.RecordBriefOutcomes(ctx, req.(*genhighbay.RecordBriefOutcomesPayload))
 	}, recorder, cp.beginOperationActivity, ignoreOperation)
 	guide := asCaller(owner, CallerGuide)
-	_, err = record(guide, &genhighbay.RecordBriefOutcomesPayload{
+	_, err := record(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: id, Direction: &genhighbay.BriefDesignDirection{
 			SystemScope: "Track refund requests.",
 			Outcomes:    []string{"See the status of a refund request."},
@@ -215,10 +215,13 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"review_verification":        {CallerUser},
 		"submit_brief":               {CallerUser}, "recover_brief_submission": {CallerUser},
 		"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
+		"submit_brief_correction": {CallerUser}, "withdraw_brief_correction": {CallerUser},
 		"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
-		"get_brief":             {CallerGuide, CallerSkeptic},
-		"record_brief_outcomes": {CallerGuide},
-		"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
+		"get_brief":                 {CallerGuide, CallerSkeptic},
+		"record_brief_outcomes":     {CallerGuide},
+		"record_brief_source_reads": {CallerGuide},
+		"address_brief_correction":  {CallerGuide},
+		"propose_change":            {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide}, "init_project": {CallerGuide},
 		"refresh_design_update": {CallerGuide},
 		"generate_code":         {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder}, "start_live_target": {CallerBuilder}, "draft_override": {CallerBuilder}, "verify_change": {CallerBuilder}, "verify_build_target": {CallerUser}, "list_target_verifications": {CallerUser},
 		"check_build_working_copy":      {CallerUser},

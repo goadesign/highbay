@@ -294,7 +294,7 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		head := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-1", UpdateID: "first"}
 		work := func(task controlplane.ArchitectTask, delivery controlplane.AssignmentDelivery) controlplane.TeamAssignments {
 			generation := controlplane.AssignmentGeneration{
-				Role: "guide", Generation: task.UpdateID, DesignUpdate: &task, Delivery: delivery,
+				Role: "guide", Generation: task.UpdateID, ArchitectTask: &task, Delivery: delivery,
 			}
 			if generation.Unread() {
 				return controlplane.TeamAssignments{Unread: []controlplane.AssignmentGeneration{generation}}
@@ -379,7 +379,7 @@ func TestSuperviseRemindsLaunchedArchitectOfUntakenDesignUpdate(t *testing.T) {
 		})
 		task := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-1", UpdateID: "first"}
 		work := controlplane.AssignmentGeneration{
-			Role: "guide", Generation: task.UpdateID, DesignUpdate: &task,
+			Role: "guide", Generation: task.UpdateID, ArchitectTask: &task,
 			Delivery: controlplane.AssignmentUnreadWork,
 		}
 		source := &assignmentSource{assignments: controlplane.TeamAssignments{

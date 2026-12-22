@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|rerun-baseline-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-working-copy-files|get-build-working-copy-file|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -311,8 +311,9 @@ func ParseEndpoint(
 		highbayRecoverBriefSubmissionFlags             = flag.NewFlagSet("recover-brief-submission", flag.ExitOnError)
 		highbayRecoverBriefSubmissionSubmissionKeyFlag = new(cliStringFlag)
 
-		highbayReadSubmittedBriefFlags        = flag.NewFlagSet("read-submitted-brief", flag.ExitOnError)
-		highbayReadSubmittedBriefChangeIDFlag = new(cliStringFlag)
+		highbayReadSubmittedBriefFlags                 = flag.NewFlagSet("read-submitted-brief", flag.ExitOnError)
+		highbayReadSubmittedBriefChangeIDFlag          = new(cliStringFlag)
+		highbayReadSubmittedBriefCorrectionDetailsFlag = new(cliStringFlag)
 
 		highbaySendBriefToArchitectFlags        = flag.NewFlagSet("send-brief-to-architect", flag.ExitOnError)
 		highbaySendBriefToArchitectChangeIDFlag = new(cliStringFlag)
@@ -326,6 +327,23 @@ func ParseEndpoint(
 		highbayRecordBriefOutcomesFlags        = flag.NewFlagSet("record-brief-outcomes", flag.ExitOnError)
 		highbayRecordBriefOutcomesBodyFlag     = new(cliStringFlag)
 		highbayRecordBriefOutcomesChangeIDFlag = new(cliStringFlag)
+
+		highbayRecordBriefSourceReadsFlags        = flag.NewFlagSet("record-brief-source-reads", flag.ExitOnError)
+		highbayRecordBriefSourceReadsBodyFlag     = new(cliStringFlag)
+		highbayRecordBriefSourceReadsChangeIDFlag = new(cliStringFlag)
+
+		highbayAddressBriefCorrectionFlags        = flag.NewFlagSet("address-brief-correction", flag.ExitOnError)
+		highbayAddressBriefCorrectionBodyFlag     = new(cliStringFlag)
+		highbayAddressBriefCorrectionChangeIDFlag = new(cliStringFlag)
+
+		highbaySubmitBriefCorrectionFlags        = flag.NewFlagSet("submit-brief-correction", flag.ExitOnError)
+		highbaySubmitBriefCorrectionBodyFlag     = new(cliStringFlag)
+		highbaySubmitBriefCorrectionChangeIDFlag = new(cliStringFlag)
+
+		highbayWithdrawBriefCorrectionFlags                = flag.NewFlagSet("withdraw-brief-correction", flag.ExitOnError)
+		highbayWithdrawBriefCorrectionChangeIDFlag         = new(cliStringFlag)
+		highbayWithdrawBriefCorrectionCorrectionIDFlag     = new(cliStringFlag)
+		highbayWithdrawBriefCorrectionOutcomesRevisionFlag = new(cliStringFlag)
 
 		highbayBeginMigrationChangeFlags    = flag.NewFlagSet("begin-migration-change", flag.ExitOnError)
 		highbayBeginMigrationChangeBodyFlag = new(cliStringFlag)
@@ -631,11 +649,21 @@ func ParseEndpoint(
 	highbayStartSavedRepositoryBriefFlags.Var(highbayStartSavedRepositoryBriefChangeIDFlag, "change-id", "The saved brief to start.")
 	highbayRecoverBriefSubmissionFlags.Var(highbayRecoverBriefSubmissionSubmissionKeyFlag, "submission-key", "The UUID kept with the submitted browser draft.")
 	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefChangeIDFlag, "change-id", "Server-issued change identifier.")
+	highbayReadSubmittedBriefFlags.Var(highbayReadSubmittedBriefCorrectionDetailsFlag, "correction-details", "")
 	highbaySendBriefToArchitectFlags.Var(highbaySendBriefToArchitectChangeIDFlag, "change-id", "Server-issued change identifier.")
 	highbayBeginChangeFlags.Var(highbayBeginChangeBodyFlag, "body", "")
 	highbayGetBriefFlags.Var(highbayGetBriefChangeIDFlag, "change-id", "Server-issued change identifier from begin_change, list_changes, or a notice in the project channel.")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesBodyFlag, "body", "")
 	highbayRecordBriefOutcomesFlags.Var(highbayRecordBriefOutcomesChangeIDFlag, "change-id", "The brief from get_brief.")
+	highbayRecordBriefSourceReadsFlags.Var(highbayRecordBriefSourceReadsBodyFlag, "body", "")
+	highbayRecordBriefSourceReadsFlags.Var(highbayRecordBriefSourceReadsChangeIDFlag, "change-id", "The saved brief whose direction the Architect is working from.")
+	highbayAddressBriefCorrectionFlags.Var(highbayAddressBriefCorrectionBodyFlag, "body", "")
+	highbayAddressBriefCorrectionFlags.Var(highbayAddressBriefCorrectionChangeIDFlag, "change-id", "The saved brief for which Highbay assigned the correction.")
+	highbaySubmitBriefCorrectionFlags.Var(highbaySubmitBriefCorrectionBodyFlag, "body", "")
+	highbaySubmitBriefCorrectionFlags.Var(highbaySubmitBriefCorrectionChangeIDFlag, "change-id", "The submitted brief the person is reading.")
+	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionChangeIDFlag, "change-id", "The submitted brief holding the correction.")
+	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionCorrectionIDFlag, "correction-id", "The saved correction the person wants to withdraw.")
+	highbayWithdrawBriefCorrectionFlags.Var(highbayWithdrawBriefCorrectionOutcomesRevisionFlag, "outcomes-revision", "")
 	highbayBeginMigrationChangeFlags.Var(highbayBeginMigrationChangeBodyFlag, "body", "")
 	highbaySkipLegacyCleanupFlags.Var(highbaySkipLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The saved feature waiting for the migration.")
 	highbayStartLegacyCleanupFlags.Var(highbayStartLegacyCleanupFeatureChangeIDFlag, "feature-change-id", "The feature waiting for this migration's cleanup.")
@@ -820,6 +848,10 @@ func ParseEndpoint(
 	highbayBeginChangeFlags.Usage = highbayBeginChangeUsage
 	highbayGetBriefFlags.Usage = highbayGetBriefUsage
 	highbayRecordBriefOutcomesFlags.Usage = highbayRecordBriefOutcomesUsage
+	highbayRecordBriefSourceReadsFlags.Usage = highbayRecordBriefSourceReadsUsage
+	highbayAddressBriefCorrectionFlags.Usage = highbayAddressBriefCorrectionUsage
+	highbaySubmitBriefCorrectionFlags.Usage = highbaySubmitBriefCorrectionUsage
+	highbayWithdrawBriefCorrectionFlags.Usage = highbayWithdrawBriefCorrectionUsage
 	highbayBeginMigrationChangeFlags.Usage = highbayBeginMigrationChangeUsage
 	highbaySkipLegacyCleanupFlags.Usage = highbaySkipLegacyCleanupUsage
 	highbayStartLegacyCleanupFlags.Usage = highbayStartLegacyCleanupUsage
@@ -1168,6 +1200,18 @@ func ParseEndpoint(
 
 			case "record-brief-outcomes":
 				epf = highbayRecordBriefOutcomesFlags
+
+			case "record-brief-source-reads":
+				epf = highbayRecordBriefSourceReadsFlags
+
+			case "address-brief-correction":
+				epf = highbayAddressBriefCorrectionFlags
+
+			case "submit-brief-correction":
+				epf = highbaySubmitBriefCorrectionFlags
+
+			case "withdraw-brief-correction":
+				epf = highbayWithdrawBriefCorrectionFlags
 
 			case "begin-migration-change":
 				epf = highbayBeginMigrationChangeFlags
@@ -1595,7 +1639,7 @@ func ParseEndpoint(
 				data, err = highbayc.BuildRecoverBriefSubmissionPayload(highbayRecoverBriefSubmissionSubmissionKeyFlag.value)
 			case "read-submitted-brief":
 				endpoint = c.ReadSubmittedBrief()
-				data, err = highbayc.BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeIDFlag.value)
+				data, err = highbayc.BuildReadSubmittedBriefPayload(highbayReadSubmittedBriefChangeIDFlag.value, highbayReadSubmittedBriefCorrectionDetailsFlag.value)
 			case "send-brief-to-architect":
 				endpoint = c.SendBriefToArchitect()
 				data, err = highbayc.BuildSendBriefToArchitectPayload(highbaySendBriefToArchitectChangeIDFlag.value)
@@ -1608,6 +1652,18 @@ func ParseEndpoint(
 			case "record-brief-outcomes":
 				endpoint = c.RecordBriefOutcomes()
 				data, err = highbayc.BuildRecordBriefOutcomesPayload(highbayRecordBriefOutcomesBodyFlag.value, highbayRecordBriefOutcomesChangeIDFlag.value)
+			case "record-brief-source-reads":
+				endpoint = c.RecordBriefSourceReads()
+				data, err = highbayc.BuildRecordBriefSourceReadsPayload(highbayRecordBriefSourceReadsBodyFlag.value, highbayRecordBriefSourceReadsChangeIDFlag.value)
+			case "address-brief-correction":
+				endpoint = c.AddressBriefCorrection()
+				data, err = highbayc.BuildAddressBriefCorrectionPayload(highbayAddressBriefCorrectionBodyFlag.value, highbayAddressBriefCorrectionChangeIDFlag.value)
+			case "submit-brief-correction":
+				endpoint = c.SubmitBriefCorrection()
+				data, err = highbayc.BuildSubmitBriefCorrectionPayload(highbaySubmitBriefCorrectionBodyFlag.value, highbaySubmitBriefCorrectionChangeIDFlag.value)
+			case "withdraw-brief-correction":
+				endpoint = c.WithdrawBriefCorrection()
+				data, err = highbayc.BuildWithdrawBriefCorrectionPayload(highbayWithdrawBriefCorrectionChangeIDFlag.value, highbayWithdrawBriefCorrectionCorrectionIDFlag.value, highbayWithdrawBriefCorrectionOutcomesRevisionFlag.value)
 			case "begin-migration-change":
 				endpoint = c.BeginMigrationChange()
 				data, err = highbayc.BuildBeginMigrationChangePayload(highbayBeginMigrationChangeBodyFlag.value)
@@ -2093,7 +2149,11 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    send-brief-to-architect: Wake the Architect for a change the user already saved, or retry an unconfirmed wake. A request authorized during repository setup must match the current passing commit. The owner can start the saved request again in Discover if the commit changed. A confirmed or active notification for the same scope is reused.`)
 	fmt.Fprintln(os.Stderr, `    begin-change: Save the user's request directly from an Architect coding session and return the state of first-use repository setup. Reusing the same words in the same session while that brief still has no proposal returns its identity.`)
 	fmt.Fprintln(os.Stderr, `    get-brief: Open the original brief and its local attachment paths for the project's Architect and Skeptic. An Architect's first read records delivery so the workspace can report it. A Skeptic read leaves delivery unchanged.`)
-	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
+	fmt.Fprintln(os.Stderr, `    record-brief-outcomes: Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.`)
+	fmt.Fprintln(os.Stderr, `    record-brief-source-reads: Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.`)
+	fmt.Fprintln(os.Stderr, `    address-brief-correction: Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.`)
+	fmt.Fprintln(os.Stderr, `    submit-brief-correction: Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.`)
+	fmt.Fprintln(os.Stderr, `    withdraw-brief-correction: Withdraw an open correction from the person's saved brief. This leaves the reported direction intact. Repeating a successful withdrawal returns the saved correction.`)
 	fmt.Fprintln(os.Stderr, `    begin-migration-change: Open the separate change for the owner's saved migrate-first decision. Highbay binds it to the selected repository and existing behavior. Repeating the request returns the same migration change.`)
 	fmt.Fprintln(os.Stderr, `    skip-legacy-cleanup: Keep the remaining legacy files after the migration reaches its original branch. Highbay records the owner's decision so the same saved feature can start on that commit.`)
 	fmt.Fprintln(os.Stderr, `    start-legacy-cleanup: Prepare an isolated cleanup of superseded files from before the verified migration. Repeat to resume the same attempt when its worker stops.`)
@@ -2207,7 +2267,7 @@ func highbayProposeChangeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay propose-change --body '{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"outcomes_revision\": 2853325375914214508,\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
 }
 
 func highbayReviseChangeUsage() {
@@ -3366,6 +3426,7 @@ func highbayReadSubmittedBriefUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay read-submitted-brief", os.Args[0])
 	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -correction-details BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3374,10 +3435,11 @@ func highbayReadSubmittedBriefUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: Server-issued change identifier.`)
+	fmt.Fprintln(os.Stderr, `    -correction-details BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay read-submitted-brief --change-id \"ok\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay read-submitted-brief --change-id \"ok\" --correction-details true")
 }
 
 func highbaySendBriefToArchitectUsage() {
@@ -3443,7 +3505,7 @@ func highbayRecordBriefOutcomesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.`)
+	fmt.Fprintln(os.Stderr, `Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -3452,6 +3514,88 @@ func highbayRecordBriefOutcomesUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-brief-outcomes --body '{\n      \"direction\": {\n         \"outcomes\": [\n            \"2la\"\n         ],\n         \"source_reads\": [\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            },\n            {\n               \"label\": \"0cv\",\n               \"locator\": \"b1m\",\n               \"observed\": \"al5\",\n               \"read_at\": \"1978-02-20T04:06:01Z\"\n            }\n         ],\n         \"system_scope\": \"foo\"\n      },\n      \"previous_revision\": 4759307349403075018\n   }' --change-id \"p\"")
+}
+
+func highbayRecordBriefSourceReadsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay record-brief-source-reads", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The saved brief whose direction the Architect is working from.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay record-brief-source-reads --body '{\n      \"source_reads\": [\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         },\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         }\n      ]\n   }' --change-id \"r\"")
+}
+
+func highbayAddressBriefCorrectionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay address-brief-correction", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The saved brief for which Highbay assigned the correction.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay address-brief-correction --body '{\n      \"additional_source_reads\": [\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         },\n         {\n            \"label\": \"0cv\",\n            \"locator\": \"b1m\",\n            \"observed\": \"al5\",\n            \"read_at\": \"1978-02-20T04:06:01Z\"\n         }\n      ],\n      \"previous_revision\": 4780171527966715666,\n      \"response\": {\n         \"type\": \"already_covered\",\n         \"value\": {\n            \"reason\": \"agd\",\n            \"subject\": {\n               \"target\": {\n                  \"type\": \"outcome\",\n                  \"value\": {\n                     \"number\": 28548322967717569\n                  }\n               }\n            }\n         }\n      }\n   }' --change-id \"t\"")
+}
+
+func highbaySubmitBriefCorrectionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-brief-correction", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The submitted brief the person is reading.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-brief-correction --body '{\n      \"idempotency_key\": \"h1j\",\n      \"outcomes_revision\": 1077800389089049214,\n      \"replaces\": \"m6\",\n      \"subject\": {\n         \"target\": {\n            \"type\": \"outcome\",\n            \"value\": {\n               \"number\": 28548322967717569\n            }\n         }\n      },\n      \"text\": \"52a\"\n   }' --change-id \"3\"")
+}
+
+func highbayWithdrawBriefCorrectionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay withdraw-brief-correction", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -correction-id STRING")
+	fmt.Fprint(os.Stderr, " -outcomes-revision INT64")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Withdraw an open correction from the person's saved brief. This leaves the reported direction intact. Repeating a successful withdrawal returns the saved correction.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The submitted brief holding the correction.`)
+	fmt.Fprintln(os.Stderr, `    -correction-id STRING: The saved correction the person wants to withdraw.`)
+	fmt.Fprintln(os.Stderr, `    -outcomes-revision INT64: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay withdraw-brief-correction --change-id \"z5h\" --correction-id \"by\" --outcomes-revision 3631945007857168633")
 }
 
 func highbayBeginMigrationChangeUsage() {

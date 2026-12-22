@@ -2,7 +2,7 @@
 import type { QuestionDraft } from "./ui";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
-import type { CorrectionTarget, CorrectionVersion } from "./domain/corrections";
+import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
 import type { SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
@@ -22,7 +22,8 @@ export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
 
 export type DesignNoteContext =
-  | { kind: "correction"; version: CorrectionVersion; target: CorrectionTarget }
+  | { kind: "correction"; version: Extract<CorrectionVersion, { kind: "discover" }>;
+      target: DiscoverCorrectionTarget; replaces?: string }
   | ({ kind: "proposal_feedback"; revision: string; target: CorrectionTarget } &
       ({ mode: "ask"; location: string; team: Pick<TeamSnapshot, "team" | "channel"> } | { mode: "request" }))
   | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
@@ -772,7 +773,7 @@ export async function readSelectedChange(
     latest.merged.some((item) => item.change_id === current.id) ||
     latest.agreement_summaries.some((item) => item.change_id === current.id);
   const [briefRead, proposal] = await Promise.all([
-    request("read_submitted_brief", { change_id: current.id }, signal),
+    request("read_submitted_brief", { change_id: current.id, correction_details: true }, signal),
     hasProposal ? request("get_change", { change_id: current.id }, signal) : null,
   ]);
   if (signal.aborted) return { kind: "aborted" };

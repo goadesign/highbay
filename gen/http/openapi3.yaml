@@ -13372,7 +13372,7 @@ paths:
                                         type: choose_service
                                         value:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    actor: person
+                                    actor: highbay
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -13499,6 +13499,60 @@ paths:
                                             package_dir: lp
                                     state: retry
                                     strategy: leave_as_is
+                                feedback:
+                                    corrections:
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -13579,6 +13633,15 @@ paths:
             description: Reopen the original brief for a change in the user's workspace. Reading this way does not mark it as opened by the Architect.
             operationId: highbay#read_submitted_brief
             parameters:
+                - name: correction_details
+                  in: query
+                  description: Include saved corrections. Omit when using an earlier page that reads the original brief shape.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Include saved corrections. Omit when using an earlier page that reads the original brief shape.
+                    example: true
+                  example: true
                 - name: change_id
                   in: path
                   description: Server-issued change identifier.
@@ -13617,6 +13680,60 @@ paths:
                                             package_dir: lp
                                     state: retry
                                     strategy: leave_as_is
+                                feedback:
+                                    corrections:
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -13661,6 +13778,345 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: not_found
+                                temporary: false
+                                timeout: false
+    /changes/briefs/{change_id}/correction-response:
+        put:
+            tags:
+                - highbay
+            summary: address_brief_correction highbay
+            description: Answer the next pending correction in the brief revision the Architect read. Highbay applies the response to that correction and adds any newly consulted private sources while keeping the rest of the direction. The result returns the saved direction and who acts next.
+            operationId: highbay#address_brief_correction
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved brief for which Highbay assigned the correction.
+                  required: true
+                  schema:
+                    type: string
+                    description: The saved brief for which Highbay assigned the correction.
+                    example: t
+                    minLength: 1
+                  example: t
+            requestBody:
+                description: Request body for address_brief_correction.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AddressBriefCorrectionRequestBody'
+                        example:
+                            additional_source_reads:
+                                - label: 0cv
+                                  locator: b1m
+                                  observed: al5
+                                  read_at: "1978-02-20T04:06:01Z"
+                                - label: 0cv
+                                  locator: b1m
+                                  observed: al5
+                                  read_at: "1978-02-20T04:06:01Z"
+                            previous_revision: 4780171527966715666
+                            response:
+                                type: already_covered
+                                value:
+                                    reason: agd
+                                    subject:
+                                        target:
+                                            type: outcome
+                                            value:
+                                                number: 28548322967717569
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BriefDirectionStatus'
+                            example:
+                                direction:
+                                    outcomes:
+                                        - 2la
+                                    source_reads:
+                                        - label: 0cv
+                                          locator: b1m
+                                          observed: al5
+                                          read_at: "1978-02-20T04:06:01Z"
+                                        - label: 0cv
+                                          locator: b1m
+                                          observed: al5
+                                          read_at: "1978-02-20T04:06:01Z"
+                                        - label: 0cv
+                                          locator: b1m
+                                          observed: al5
+                                          read_at: "1978-02-20T04:06:01Z"
+                                    system_scope: foo
+                                next_action:
+                                    action:
+                                        type: choose_service
+                                        value:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    actor: highbay
+                                revision: 4760995308617910805
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The Architect has no saved brief with this change ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The brief changed, the first proposal is saved, or the correction no longer needs an Architect response.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The response does not fit the selected scope or outcome, or migration still holds the brief.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/briefs/{change_id}/corrections:
+        post:
+            tags:
+                - highbay
+            summary: submit_brief_correction highbay
+            description: Save the person's correction to a scope or an outcome before the first proposal. Highbay checks the exact revision the person reviewed and wakes the Architect from the saved correction. Replaying the same key and input returns that correction and its current disposition.
+            operationId: highbay#submit_brief_correction
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The submitted brief the person is reading.
+                  required: true
+                  schema:
+                    type: string
+                    description: The submitted brief the person is reading.
+                    example: "3"
+                    minLength: 1
+                  example: "3"
+            requestBody:
+                description: Request body for submit_brief_correction.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SubmitBriefCorrectionRequestBody'
+                        example:
+                            idempotency_key: h1j
+                            outcomes_revision: 1077800389089049214
+                            replaces: m6
+                            subject:
+                                target:
+                                    type: outcome
+                                    value:
+                                        number: 28548322967717569
+                            text: 52a
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BriefCorrection'
+                            example:
+                                correction_id: fm
+                                disposition:
+                                    type: already_covered
+                                    value:
+                                        reason: 1wt
+                                        wording: Sed in voluptates vel perferendis a mollitia.
+                                original: Rerum aliquid voluptatem consequatur.
+                                outcomes_revision: 163407205903399559
+                                subject:
+                                    target:
+                                        type: outcome
+                                        value:
+                                            number: 28548322967717569
+                                text: Dolores dolorem exercitationem atque.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner''s submitted brief does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The brief changed, a proposal was saved, the correction to replace closed, or the key already saved different input.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The saved direction lacks the selected outcome or the correction input is invalid.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+    /changes/briefs/{change_id}/corrections/{correction_id}:
+        delete:
+            tags:
+                - highbay
+            summary: withdraw_brief_correction highbay
+            description: Withdraw an open correction from the person's saved brief. This leaves the reported direction intact. Repeating a successful withdrawal returns the saved correction.
+            operationId: highbay#withdraw_brief_correction
+            parameters:
+                - name: outcomes_revision
+                  in: query
+                  description: Revision of the direction and corrections the person reviewed.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: integer
+                    description: Revision of the direction and corrections the person reviewed.
+                    example: 3631945007857168633
+                    format: int64
+                    minimum: 1
+                  example: 3631945007857168633
+                - name: change_id
+                  in: path
+                  description: The submitted brief holding the correction.
+                  required: true
+                  schema:
+                    type: string
+                    description: The submitted brief holding the correction.
+                    example: z5h
+                    minLength: 1
+                  example: z5h
+                - name: correction_id
+                  in: path
+                  description: The saved correction the person wants to withdraw.
+                  required: true
+                  schema:
+                    type: string
+                    description: The saved correction the person wants to withdraw.
+                    example: by
+                    minLength: 1
+                  example: by
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BriefCorrection'
+                            example:
+                                correction_id: "68"
+                                disposition:
+                                    type: already_covered
+                                    value:
+                                        reason: 1wt
+                                        wording: Sed in voluptates vel perferendis a mollitia.
+                                original: Est sapiente ipsam necessitatibus provident.
+                                outcomes_revision: 7094975564980439126
+                                subject:
+                                    target:
+                                        type: outcome
+                                        value:
+                                            number: 28548322967717569
+                                text: Vel numquam excepturi quas.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The submitted brief or its correction does not exist.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The brief changed, a proposal was saved, or the correction already has another result.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
     /changes/briefs/{change_id}/open:
@@ -13802,7 +14258,7 @@ paths:
                                         type: choose_service
                                         value:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    actor: person
+                                    actor: highbay
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -13886,7 +14342,7 @@ paths:
             tags:
                 - highbay
             summary: record_brief_outcomes highbay
-            description: Save the Architect's proposed system scope and outcomes for a brief before its first proposal. Updating the report leaves the original brief and attachments intact. An identical retry returns the saved revision.
+            description: Save the Architect's proposed system scope and outcomes before the first proposal. Highbay keeps earlier private source reads. An open correction, an applied correction, or an answer that cites existing wording protects the direction from a full replacement.
             operationId: highbay#record_brief_outcomes
             parameters:
                 - name: change_id
@@ -13931,7 +14387,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/BriefOutcomes'
+                                $ref: '#/components/schemas/BriefDirectionStatus'
                             example:
                                 direction:
                                     outcomes:
@@ -13950,6 +14406,12 @@ paths:
                                           observed: al5
                                           read_at: "1978-02-20T04:06:01Z"
                                     system_scope: foo
+                                next_action:
+                                    action:
+                                        type: choose_service
+                                        value:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    actor: highbay
                                 revision: 6964558644416825037
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -13978,7 +14440,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: Another outcome report replaced the one named by the request, or the brief already has a proposal.'
+                    description: 'conflict: The direction changed, a correction still needs a response or protects the saved direction, or the brief already has a proposal.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -13991,7 +14453,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The owner must finish migration and start the saved feature before the Architect can report its outcomes.'
+                    description: 'unprocessable: The feature is waiting for a separate migration.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -14074,6 +14536,89 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: team_unavailable
+                                temporary: false
+                                timeout: false
+    /changes/briefs/{change_id}/source-reads:
+        post:
+            tags:
+                - highbay
+            summary: record_brief_source_reads highbay
+            description: Add newly consulted private sources to a brief with saved direction, before its first proposal. A correction can be open or settled. Highbay keeps the wording and direction revision and records each exact observation once.
+            operationId: highbay#record_brief_source_reads
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The saved brief whose direction the Architect is working from.
+                  required: true
+                  schema:
+                    type: string
+                    description: The saved brief whose direction the Architect is working from.
+                    example: r
+                    minLength: 1
+                  example: r
+            requestBody:
+                description: Request body for record_brief_source_reads.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RecordBriefSourceReadsRequestBody'
+                        example:
+                            source_reads:
+                                - label: 0cv
+                                  locator: b1m
+                                  observed: al5
+                                  read_at: "1978-02-20T04:06:01Z"
+                                - label: 0cv
+                                  locator: b1m
+                                  observed: al5
+                                  read_at: "1978-02-20T04:06:01Z"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RecordBriefSourceReadsResponseBody'
+                            example:
+                                added: 4113271063376272033
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The Architect has no saved brief with this change ID.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The brief has no saved direction yet or its first proposal is already saved.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
                                 temporary: false
                                 timeout: false
     /changes/confirm:
@@ -16978,7 +17523,7 @@ paths:
                                         type: choose_service
                                         value:
                                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                                    actor: person
+                                    actor: highbay
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -17308,6 +17853,7 @@ paths:
                                     - "\U000A1062"
                                 summary: 9qn
                             change_id: Omnis nesciunt vero aut.
+                            outcomes_revision: 2853325375914214508
                             story_refresh_op_id: Est debitis enim reiciendis quisquam eos.
             responses:
                 "200":
@@ -18527,7 +19073,7 @@ paths:
                     description: |-
                         drafted_before_drop: A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 
-                        conflict: A Change Card with this change_id already exists; use revise_change.
+                        conflict: A Change Card already exists, or a brief correction is open or the analysis does not use the current outcomes revision.
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -28341,6 +28887,60 @@ paths:
                                             package_dir: lp
                                     state: retry
                                     strategy: leave_as_is
+                                feedback:
+                                    corrections:
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -28493,6 +29093,60 @@ paths:
                                             package_dir: lp
                                     state: retry
                                     strategy: leave_as_is
+                                feedback:
+                                    corrections:
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
+                                        - correction_id: qd2
+                                          disposition:
+                                            type: clarification_requested
+                                            value:
+                                                reason: gkn
+                                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                                          outcomes_revision: 8153413488313478982
+                                          subject:
+                                            target:
+                                                type: outcome
+                                                value:
+                                                    number: 28548322967717569
+                                          text: Mollitia perspiciatis non ullam optio.
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -33355,6 +34009,110 @@ components:
             required:
                 - agreements
                 - base
+        AddressBriefCorrectionRequestBody:
+            type: object
+            properties:
+                additional_source_reads:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BriefSourceRead'
+                    description: New private sources the Architect consulted to answer this correction. Earlier source reads remain saved.
+                    example:
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                previous_revision:
+                    type: integer
+                    description: The current direction revision, from outcomes.revision in get_brief or revision in the last direction write result.
+                    example: 4780171527966715666
+                    format: int64
+                    minimum: 1
+                response:
+                    type: object
+                    description: The Architect's answer to the selected correction.
+                    example:
+                        type: already_covered
+                        value:
+                            reason: agd
+                            subject:
+                                target:
+                                    type: outcome
+                                    value:
+                                        number: 28548322967717569
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - reword
+                            value:
+                                $ref: '#/components/schemas/BriefWordingEdit'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - remove_outcome
+                            value:
+                                $ref: '#/components/schemas/BriefOutcomeRemoval'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - already_covered
+                            value:
+                                $ref: '#/components/schemas/ExistingBriefWording'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - needs_clarification
+                            value:
+                                $ref: '#/components/schemas/BriefCorrectionClarification'
+                          required:
+                            - type
+                            - value
+            description: Request body for address_brief_correction.
+            example:
+                additional_source_reads:
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                previous_revision: 4780171527966715666
+                response:
+                    type: already_covered
+                    value:
+                        reason: agd
+                        subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+            required:
+                - previous_revision
+                - response
         AgentBuildReportSubject:
             type: object
             properties:
@@ -34202,7 +34960,7 @@ components:
                         type: choose_service
                         value:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    actor: person
+                    actor: highbay
                 outcomes:
                     direction:
                         outcomes:
@@ -35156,7 +35914,7 @@ components:
                         type: choose_service
                         value:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                    actor: person
+                    actor: highbay
             required:
                 - change_id
         BranchCommit:
@@ -35204,6 +35962,225 @@ components:
                 - name
                 - media_type
                 - size_bytes
+        BriefChecksInProgress:
+            type: object
+            properties:
+                commit:
+                    type: string
+                    description: The exact commit Highbay is checking for this brief.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            description: The submitted brief's repository checks are running against this commit.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - commit
+        BriefCorrection:
+            type: object
+            properties:
+                correction_id:
+                    type: string
+                    description: Identifier Highbay assigned when the person submitted the correction.
+                    example: qd2
+                    minLength: 1
+                disposition:
+                    type: object
+                    description: What has happened to this correction and who needs to act next.
+                    example:
+                        type: clarification_requested
+                        value:
+                            reason: gkn
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - pending
+                            value:
+                                $ref: '#/components/schemas/PendingBriefCorrection'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - clarification_requested
+                            value:
+                                $ref: '#/components/schemas/BriefCorrectionClarification'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - already_covered
+                            value:
+                                $ref: '#/components/schemas/BriefCorrectionCoverage'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - reworded
+                            value:
+                                $ref: '#/components/schemas/RevisedBriefWording'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - outcome_removed
+                            value:
+                                $ref: '#/components/schemas/RemovedBriefOutcome'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - withdrawn
+                            value:
+                                $ref: '#/components/schemas/ClosedBriefCorrection'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - replaced
+                            value:
+                                $ref: '#/components/schemas/ClosedBriefCorrection'
+                          required:
+                            - type
+                            - value
+                original:
+                    type: string
+                    description: Exact wording of the subject when the person submitted the correction.
+                    example: Itaque soluta et quia blanditiis dolores reprehenderit.
+                outcomes_revision:
+                    type: integer
+                    description: Revision that saved the correction or its latest disposition.
+                    example: 8153413488313478982
+                    format: int64
+                    minimum: 1
+                subject:
+                    $ref: '#/components/schemas/BriefCorrectionSubject'
+                text:
+                    type: string
+                    description: The person's requested change.
+                    example: Mollitia perspiciatis non ullam optio.
+            description: A correction the person saved against the Architect's reported scope or outcome before the first proposal.
+            example:
+                correction_id: qd2
+                disposition:
+                    type: clarification_requested
+                    value:
+                        reason: gkn
+                original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                outcomes_revision: 8153413488313478982
+                subject:
+                    target:
+                        type: outcome
+                        value:
+                            number: 28548322967717569
+                text: Mollitia perspiciatis non ullam optio.
+            required:
+                - correction_id
+                - subject
+                - original
+                - text
+                - outcomes_revision
+                - disposition
+        BriefCorrectionClarification:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: The contradiction or missing detail the person needs to resolve.
+                    example: gkn
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 3500
+            description: The reason the person needs to clarify the saved correction before it can proceed.
+            example:
+                reason: gkn
+            required:
+                - reason
+        BriefCorrectionCoverage:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: How the reported direction covers the person's correction.
+                    example: 1wt
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 3500
+                wording:
+                    type: string
+                    description: The exact saved scope or outcome that covers the request.
+                    example: Sed in voluptates vel perferendis a mollitia.
+            description: The Architect's explanation and the current brief wording that already covers the request.
+            example:
+                reason: 1wt
+                wording: Sed in voluptates vel perferendis a mollitia.
+            required:
+                - reason
+                - wording
+        BriefCorrectionSubject:
+            type: object
+            properties:
+                target:
+                    type: object
+                    description: The scope sentence or the exact outcome the person selected.
+                    example:
+                        type: outcome
+                        value:
+                            number: 28548322967717569
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - scope
+                            value:
+                                $ref: '#/components/schemas/BriefScope'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - outcome
+                            value:
+                                $ref: '#/components/schemas/BriefOutcomeNumber'
+                          required:
+                            - type
+                            - value
+            description: One scope or outcome in the saved brief direction the person reviewed.
+            example:
+                target:
+                    type: outcome
+                    value:
+                        number: 28548322967717569
+            required:
+                - target
         BriefDelivery:
             type: object
             properties:
@@ -35296,7 +36273,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/BriefSourceRead'
-                    description: Private evidence of the sources consulted so far. Leave it out until there is a source read to report.
+                    description: Private evidence of sources the Architect consulted. A report may add newly consulted sources. A saved direction includes the earlier reads too.
                     example:
                         - label: 0cv
                           locator: b1m
@@ -35337,12 +36314,173 @@ components:
             required:
                 - system_scope
                 - outcomes
+        BriefDirectionStatus:
+            type: object
+            properties:
+                direction:
+                    $ref: '#/components/schemas/BriefDesignDirection'
+                next_action:
+                    $ref: '#/components/schemas/BriefNextActionOutcome'
+                revision:
+                    type: integer
+                    description: Version to use when replacing this direction.
+                    example: 6964558644416825037
+                    format: int64
+                    minimum: 1
+            description: The saved direction and the exact next action after Highbay accepts the Architect's outcomes report or correction response.
+            example:
+                direction:
+                    outcomes:
+                        - 2la
+                    source_reads:
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                    system_scope: foo
+                next_action:
+                    action:
+                        type: choose_service
+                        value:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    actor: highbay
+                revision: 6964558644416825037
+            required:
+                - next_action
+                - revision
+                - direction
+        BriefFeedback:
+            type: object
+            properties:
+                corrections:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BriefCorrection'
+                    description: Accepted corrections in the order the person submitted them. Empty until the first correction is saved.
+                    example:
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+            description: The submitted brief's corrections and their current results, readable by the project owner.
+            example:
+                corrections:
+                    - correction_id: qd2
+                      disposition:
+                        type: clarification_requested
+                        value:
+                            reason: gkn
+                      original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                      outcomes_revision: 8153413488313478982
+                      subject:
+                        target:
+                            type: outcome
+                            value:
+                                number: 28548322967717569
+                      text: Mollitia perspiciatis non ullam optio.
+                    - correction_id: qd2
+                      disposition:
+                        type: clarification_requested
+                        value:
+                            reason: gkn
+                      original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                      outcomes_revision: 8153413488313478982
+                      subject:
+                        target:
+                            type: outcome
+                            value:
+                                number: 28548322967717569
+                      text: Mollitia perspiciatis non ullam optio.
+                    - correction_id: qd2
+                      disposition:
+                        type: clarification_requested
+                        value:
+                            reason: gkn
+                      original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                      outcomes_revision: 8153413488313478982
+                      subject:
+                        target:
+                            type: outcome
+                            value:
+                                number: 28548322967717569
+                      text: Mollitia perspiciatis non ullam optio.
+                    - correction_id: qd2
+                      disposition:
+                        type: clarification_requested
+                        value:
+                            reason: gkn
+                      original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                      outcomes_revision: 8153413488313478982
+                      subject:
+                        target:
+                            type: outcome
+                            value:
+                                number: 28548322967717569
+                      text: Mollitia perspiciatis non ullam optio.
+            required:
+                - corrections
         BriefNextActionOutcome:
             type: object
             properties:
                 action:
                     type: object
-                    description: The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.
+                    description: The one available step, derived from the brief's saved inputs, scope and current repository checks.
                     example:
                         type: choose_service
                         value:
@@ -35386,6 +36524,17 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - ready_to_draft
+                            value:
+                                $ref: '#/components/schemas/ReadyToDraft'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - initialize_project
                             value:
                                 $ref: '#/components/schemas/InitializeProject'
@@ -35403,23 +36552,86 @@ components:
                           required:
                             - type
                             - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - record_outcomes
+                            value:
+                                $ref: '#/components/schemas/BriefChecksInProgress'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - wait_for_checks
+                            value:
+                                $ref: '#/components/schemas/BriefChecksInProgress'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - address_correction
+                            value:
+                                $ref: '#/components/schemas/BriefCorrection'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - clarify_correction
+                            value:
+                                $ref: '#/components/schemas/BriefCorrection'
+                          required:
+                            - type
+                            - value
                 actor:
                     type: string
-                    description: 'Who must act next: the person, or the Architect.'
-                    example: person
+                    description: The person, the Architect, or Highbay when the server is still finishing a check.
+                    example: highbay
                     enum:
                         - person
                         - architect
-            description: Who must act next for a brief's repository setup and the one step they take. The server derives actor from the action variant in the same derivation; callers never supply either field. Returned by begin_change and get_brief so the Architect acts from the result it just read.
+                        - highbay
+            description: Who acts next on a saved brief and the exact step. The server derives both fields together. The Architect uses this result when starting a change, reading a brief or saving outcomes.
             example:
                 action:
                     type: choose_service
                     value:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
-                actor: person
+                actor: highbay
             required:
                 - actor
                 - action
+        BriefOutcomeNumber:
+            type: object
+            properties:
+                number:
+                    type: integer
+                    description: One-based number shown next to that outcome.
+                    example: 28548322967717569
+                    format: int64
+                    minimum: 1
+            description: One outcome selected by its number in the saved direction the person is reading.
+            example:
+                number: 28548322967717569
+            required:
+                - number
+        BriefOutcomeRemoval:
+            type: object
+            description: The Architect answers the correction by removing the selected outcome. The system scope and the only remaining outcome cannot be removed.
+            example: {}
         BriefOutcomes:
             type: object
             properties:
@@ -35454,6 +36666,10 @@ components:
             required:
                 - revision
                 - direction
+        BriefScope:
+            type: object
+            description: The system scope in the Architect's reported direction for the brief.
+            example: {}
         BriefSourceRead:
             type: object
             properties:
@@ -35529,6 +36745,20 @@ components:
                     value: {}
             required:
                 - submission
+        BriefWordingEdit:
+            type: object
+            properties:
+                wording:
+                    type: string
+                    description: The new sentence the person will see for the selected item.
+                    example: kuj
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 400
+            description: The Architect's replacement wording for the single scope or outcome named by the correction.
+            example:
+                wording: kuj
+            required:
+                - wording
         BriefWorkspaceAction:
             type: object
             properties:
@@ -42368,6 +43598,10 @@ components:
             required:
                 - system_names
                 - calling_services
+        ClosedBriefCorrection:
+            type: object
+            description: The person chose to stop waiting for this correction or supplied different words for it.
+            example: {}
         ConfigureModelPayload:
             type: object
             properties:
@@ -45061,6 +46295,28 @@ components:
                 link: l7
             required:
                 - link
+        ExistingBriefWording:
+            type: object
+            properties:
+                reason:
+                    type: string
+                    description: How the saved wording covers the person's request.
+                    example: agd
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 3500
+                subject:
+                    $ref: '#/components/schemas/BriefCorrectionSubject'
+            description: The Architect identifies wording that already covers the requested change and explains why.
+            example:
+                reason: agd
+                subject:
+                    target:
+                        type: outcome
+                        value:
+                            number: 28548322967717569
+            required:
+                - subject
+                - reason
         ExistingService:
             type: object
             properties:
@@ -47699,6 +48955,20 @@ components:
             required:
                 - count
                 - example_dir
+        PendingBriefCorrection:
+            type: object
+            properties:
+                subject:
+                    $ref: '#/components/schemas/BriefCorrectionSubject'
+            description: The Architect can address the correction on the current saved direction.
+            example:
+                subject:
+                    target:
+                        type: outcome
+                        value:
+                            number: 28548322967717569
+            required:
+                - subject
         PersonQuestionAnswer:
             type: object
             properties:
@@ -48908,6 +50178,12 @@ components:
                     type: string
                     description: Server-issued identifier of the submitted brief this proposal addresses.
                     example: Omnis nesciunt vero aut.
+                outcomes_revision:
+                    type: integer
+                    description: Revision of the scope, outcomes and corrections the Architect used in the analysis. Use zero for a brief without reported outcomes. Older callers may omit it for a brief with no accepted corrections.
+                    example: 2853325375914214508
+                    format: int64
+                    minimum: 0
                 story_refresh_op_id:
                     type: string
                     description: 'op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.'
@@ -48968,6 +50244,7 @@ components:
                         - "\U000A1062"
                     summary: 9qn
                 change_id: Omnis nesciunt vero aut.
+                outcomes_revision: 2853325375914214508
                 story_refresh_op_id: Est debitis enim reiciendis quisquam eos.
             required:
                 - change_id
@@ -50199,6 +51476,10 @@ components:
             example:
                 cursor: Quo laudantium omnis non quasi iste.
                 op_id: Neque rem quaerat asperiores sequi.
+        ReadyToDraft:
+            type: object
+            description: The project is already ready for design work. The Architect can draft the first proposal for this brief.
+            example: {}
         RecordBriefOutcomesRequestBody:
             type: object
             properties:
@@ -50206,7 +51487,7 @@ components:
                     $ref: '#/components/schemas/BriefDesignDirection'
                 previous_revision:
                     type: integer
-                    description: The outcomes revision returned by get_brief, or zero if the brief has no outcomes yet.
+                    description: The revision of the direction and corrections from get_brief, or zero before the first report.
                     example: 4759307349403075018
                     format: int64
                     minimum: 0
@@ -50233,6 +51514,50 @@ components:
             required:
                 - previous_revision
                 - direction
+        RecordBriefSourceReadsRequestBody:
+            type: object
+            properties:
+                source_reads:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BriefSourceRead'
+                    description: The newly consulted private sources, including the facts they establish.
+                    example:
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                        - label: 0cv
+                          locator: b1m
+                          observed: al5
+                          read_at: "1978-02-20T04:06:01Z"
+                    minItems: 1
+            description: Request body for record_brief_source_reads.
+            example:
+                source_reads:
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+                    - label: 0cv
+                      locator: b1m
+                      observed: al5
+                      read_at: "1978-02-20T04:06:01Z"
+            required:
+                - source_reads
+        RecordBriefSourceReadsResponseBody:
+            type: object
+            properties:
+                added:
+                    type: integer
+                    description: Number of new observations saved before the first proposal. Zero means these observations were already saved.
+                    example: 4113271063376272033
+                    format: int64
+                    minimum: 0
+            example:
+                added: 4113271063376272033
+            required:
+                - added
         RecordDissentResponsePayload:
             type: object
             properties:
@@ -50429,6 +51754,10 @@ components:
                 imported: Commodi amet aut recusandae unde illum error.
             required:
                 - imported
+        RemovedBriefOutcome:
+            type: object
+            description: The Architect removed the outcome the person asked to change.
+            example: {}
         RepairApprovalAvailable:
             type: object
             description: Highbay can apply this candidate to the original local branch if the owner approves it now.
@@ -52209,6 +53538,18 @@ components:
                 - prompt
                 - revision_note
                 - analysis
+        RevisedBriefWording:
+            type: object
+            properties:
+                wording:
+                    type: string
+                    description: The new wording in the saved direction.
+                    example: Repudiandae atque consectetur ut sunt dolore voluptatem.
+            description: The Architect replaced the selected scope or outcome with this wording.
+            example:
+                wording: Repudiandae atque consectetur ut sunt dolore voluptatem.
+            required:
+                - wording
         RevisionDecision:
             type: object
             properties:
@@ -69100,6 +70441,50 @@ components:
                 when_value: Exercitationem animi qui dolor minus explicabo fuga.
             required:
                 - fields
+        SubmitBriefCorrectionRequestBody:
+            type: object
+            properties:
+                idempotency_key:
+                    type: string
+                    description: Identifier the browser keeps when retrying the same correction.
+                    example: h1j
+                    minLength: 1
+                    maxLength: 128
+                outcomes_revision:
+                    type: integer
+                    description: Revision of the direction and corrections the person reviewed.
+                    example: 1077800389089049214
+                    format: int64
+                    minimum: 1
+                replaces:
+                    type: string
+                    description: Earlier open correction to close in the same save when the person supplies replacement words.
+                    example: m6
+                    minLength: 1
+                subject:
+                    $ref: '#/components/schemas/BriefCorrectionSubject'
+                text:
+                    type: string
+                    description: The person's requested change.
+                    example: 52a
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    maxLength: 3500
+            description: Request body for submit_brief_correction.
+            example:
+                idempotency_key: h1j
+                outcomes_revision: 1077800389089049214
+                replaces: m6
+                subject:
+                    target:
+                        type: outcome
+                        value:
+                            number: 28548322967717569
+                text: 52a
+            required:
+                - outcomes_revision
+                - subject
+                - text
+                - idempotency_key
         SubmitBriefRequestBody:
             type: object
             properties:
@@ -69341,6 +70726,8 @@ components:
                     example: Consequatur sed perspiciatis.
                 delivery:
                     $ref: '#/components/schemas/BriefDelivery'
+                feedback:
+                    $ref: '#/components/schemas/BriefFeedback'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
                 submitted_at:
@@ -69376,6 +70763,60 @@ components:
                             package_dir: lp
                     state: retry
                     strategy: leave_as_is
+                feedback:
+                    corrections:
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
+                        - correction_id: qd2
+                          disposition:
+                            type: clarification_requested
+                            value:
+                                reason: gkn
+                          original: Itaque soluta et quia blanditiis dolores reprehenderit.
+                          outcomes_revision: 8153413488313478982
+                          subject:
+                            target:
+                                type: outcome
+                                value:
+                                    number: 28548322967717569
+                          text: Mollitia perspiciatis non ullam optio.
                 outcomes:
                     direction:
                         outcomes:

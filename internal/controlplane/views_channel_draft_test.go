@@ -7,10 +7,9 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// TestViewsPageRestoresChannelDraft verifies that switching from a channel
-// reply to a direct reply drops the old parent, and that reopening the page
-// restores both the text and who will receive it. A reply chosen during a
-// send is still selected when the sent content clears.
+// TestViewsPageRestoresChannelDraft verifies that moving a draft to another
+// reply requires confirmation and that reopening restores its text and
+// routing. A reply chosen during a send opens empty once delivery is confirmed.
 func TestViewsPageRestoresChannelDraft(t *testing.T) {
 	t.Parallel()
 	messages := []*genhighbay.TeamMessage{
@@ -56,11 +55,10 @@ const reopen = async (page) => {
   page.close();
   return reopened;
 };
-const replyToSkeptic = async (page) => {
+const chooseSkepticReply = async (page) => {
   const directReply = await until(() => page.$('#channel-message-direct-2 button[aria-label="Reply to Skeptic"]'),
     "the Skeptic's direct message did not offer Reply");
   directReply.click();
-  await until(() => composer(page) && page.text(recipient).trim() === "To: Skeptic", "the direct reply did not select the Skeptic");
 };
 
 let page = await openPage(origin, { link: input.link });
@@ -70,12 +68,32 @@ const channelReply = await until(() => page.$('#channel-message-channel-7 button
 channelReply.click();
 page.type(initial, "Retry the receipt after an hour.");
 page = await reopen(page);
-const draft = await openChannel(page);
+let draft = await openChannel(page);
 expect(draft.value === "Retry the receipt after an hour.", "reopening lost the channel reply's words");
-await until(() => page.text(".channel-reply-draft").includes("Replying to Architect"),
+await until(() => page.text(".channel-reply-draft").includes("Replying to “Review the payment flow.”"),
   "reopening lost the channel reply's parent");
+page.$("#highbay-dock-close").click();
+page.win.document.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
+const quickParent = await until(() => {
+  const parent = page.$(".quick-message-popover .channel-reply-message button");
+  return parent?.textContent.trim() === "“Review the payment flow.”" && parent;
+}, "Quick Message did not show the same parent");
+quickParent.click();
+await until(() => page.win.document.activeElement?.id === "channel-message-channel-7", "Quick Message did not open the full parent in the channel");
+draft = composer(page);
+expect(draft.value === "Retry the receipt after an hour.", "reading the full parent replaced the draft");
 
-await replyToSkeptic(page);
+await chooseSkepticReply(page);
+const move = await until(() => page.$$('.channel-draft-feedback button').find(
+  button => button.textContent.trim() === "Switch reply"), "the reply did not ask before moving the draft");
+expect(page.text(".channel-draft-feedback").includes("“How should failed receipts be retried?” by direct message to Skeptic"),
+  "the proposal did not identify the full direct message and destination");
+expect(page.text(".channel-reply-draft").includes("Replying to “Review the payment flow.”") && draft.value === "Retry the receipt after an hour.",
+  "selecting another reply changed the original draft before confirmation");
+await until(() => page.win.document.activeElement === move, "the draft move choice did not get keyboard focus");
+move.click();
+await until(() => page.text(recipient).trim() === "To: Skeptic", "moving the draft did not select the Skeptic");
+await until(() => page.win.document.activeElement === composer(page), "moving the draft did not return focus to the composer");
 expect(!page.$(".channel-reply-draft"), "the direct reply retained the unrelated channel parent");
 
 const picker = page.$(recipient);
@@ -112,6 +130,8 @@ expect(composer(page).value === "Retry the receipt after an hour." && page.text(
   page.text(".workspace-channel .brief-files").includes(attachment) && page.sent("POST", "/team/messages").length === 0,
   "the new link sent or replaced the channel draft");
 const send = { key: "POST /team/messages" };
+await chooseSkepticReply(page);
+await until(() => sendButton()?.textContent.includes("Send current draft"), "the button did not name the draft the shortcut would send");
 await control(origin, "hold", send);
 composer(page).dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 await control(origin, "wait-held", send);
@@ -119,10 +139,20 @@ const request = page.sent("POST", "/team/messages")[0];
 expect(request.body.to === "test_writer" && request.body.reply_to === undefined
   && request.body.text === "Retry the receipt after an hour.", "the restored draft sent with the wrong recipient or parent");
 expect(request.body.attachments[0]?.name === attachment, "the sent draft lost its attachment");
-await replyToSkeptic(page);
-expect(composer(page).readOnly, "reopening the composer ended the pending send");
+await chooseSkepticReply(page);
+await until(() => page.text(".channel-draft-feedback").includes("Next reply to “How should failed receipts be retried?” by direct message to Skeptic"),
+  "the composer did not show the next reply");
+await new Promise(resolve => page.win.requestAnimationFrame(resolve));
+const focusedNext = page.doc.activeElement === composer(page);
+expect(composer(page).readOnly && sendButton().disabled && page.text(recipient).trim() === "To: Tester",
+  "selecting the next reply changed the draft while the send was pending");
+const agentsToggle = page.$("#highbay-agents-toggle");
+agentsToggle.focus();
 await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");
+await new Promise(resolve => page.win.requestAnimationFrame(resolve));
+expect(focusedNext, "choosing the next reply did not focus the composer");
+expect(page.doc.activeElement === agentsToggle, "opening the queued reply moved focus back after the send");
 expect(composer(page).value === "", "changing the reply during a send kept the sent text");
 expect(!page.$(".workspace-channel .brief-files"), "changing the reply during a send kept the sent attachment");
 expect(page.text(recipient).trim() === "To: Skeptic", "sending cleared the recipient of the next reply");
@@ -132,4 +162,64 @@ expect((await openChannel(page)).value === "" && page.text(recipient).trim() ===
   "reopening changed the next reply or brought back the sent text");
 page.close();
 `)
+}
+
+// TestViewsPageKeepsComposerFocusWhenSending exercises both Send buttons.
+// The sender can write again after success or move focus during the request.
+func TestViewsPageKeepsComposerFocusWhenSending(t *testing.T) {
+	t.Parallel()
+	for _, editor := range []string{"Project channel", "Quick Message"} {
+		t.Run(editor, func(t *testing.T) {
+			t.Parallel()
+			earlier := fixtureTeamMessage("Earlier project note.")
+			earlier.ID = "earlier-note"
+			team := &teamServiceFixture{
+				snapshot: genhighbay.TeamSnapshot{
+					ChorusStatus:   "connected",
+					RecentMessages: []*genhighbay.TeamMessage{earlier},
+					Roles: []*genhighbay.TeamRoleState{
+						{Role: "guide", Handle: "guide-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+					},
+				},
+				conversation: genhighbay.TeamConversation{Messages: []*genhighbay.TeamMessage{earlier}},
+			}
+			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
+			ps := startPageServer(t, cp)
+			runPageScript(t, ps, map[string]any{"quick": editor == "Quick Message"}, `
+const page = await openPage(origin, { link: input.link });
+const agents = await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear");
+if (input.quick) {
+  page.doc.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "j", metaKey: true, bubbles: true }));
+} else {
+  agents.click();
+  const channel = await until(() => page.$$("#highbay-agents [role=tab]").find(
+    tab => tab.textContent.trim() === "Project channel"), "Project channel did not appear");
+  channel.focus();
+}
+const form = input.quick ? ".quick-message-form" : ".workspace-channel-compose";
+const composer = await until(() => page.$(form + " textarea"), "the composer did not appear");
+const send = () => page.$(form + ' button[type="submit"]');
+const delivery = { key: "POST /team/messages" };
+for (const [text, moveFocus] of [["First message", false], ["Next message", true]]) {
+  page.type(composer, text);
+  const button = await until(() => !send()?.disabled && send(), "Send did not become available");
+  await control(origin, "hold", delivery);
+  button.focus();
+  button.click();
+  await control(origin, "wait-held", delivery);
+  expect(composer.readOnly && send().disabled, "a second send was available while the request was held");
+  if (moveFocus) agents.focus();
+  await control(origin, "release", delivery);
+  await until(() => !composer.readOnly && composer.value === "", "the accepted draft did not clear");
+  await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+  expect(page.doc.activeElement === (moveFocus ? agents : composer), moveFocus
+    ? "the send result took focus from the person who moved away"
+    : "the send button left focus outside the editor");
+}
+expect(page.sent("POST", "/team/messages").map(({ body }) => body.text).join("|") === "First message|Next message",
+  "Send did not submit each draft once");
+page.close();
+`)
+		})
+	}
 }

@@ -31,7 +31,9 @@ type (
 		SubmittedAt     time.Time                 `json:"submitted_at"`
 		ArchitectReadAt *time.Time                `json:"architect_read_at,omitempty"`
 		Outcomes        *genhighbay.BriefOutcomes `json:"outcomes,omitempty"`
-		Delivery        *briefDelivery            `json:"delivery,omitempty"`
+		// Corrections retains accepted feedback and its disposition in submission order.
+		Corrections []briefCorrection `json:"corrections,omitempty"`
+		Delivery    *briefDelivery    `json:"delivery,omitempty"`
 		// OriginalSubmission keeps browser replay stable after the owner explicitly
 		// starts a saved request or replaces an earlier scope.
 		OriginalSubmission *briefSubmissionScope `json:"original_submission,omitempty"`
@@ -62,6 +64,14 @@ type (
 		ImportCheck string `json:"import_check,omitempty"`
 		// KeptServiceImports preserves the count shown when the owner accepted that check.
 		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
+		// Resume is Highbay's remaining duty to a request the Architect can read
+		// before the checks on its commit finish. "checking": the request was
+		// delivered while those checks ran, and they still owe a result.
+		// "owed": the Architect was told to wait; one notice is due once the
+		// checks pass. "sending": that notice is claimed. "retry": it could not
+		// be confirmed, and only the owner's retry sends it again. Empty when
+		// nothing is owed. It never leaves the owner.
+		Resume string `json:"resume,omitempty"`
 	}
 
 	// briefAttachment binds a submitted file's metadata and content without storing its path.
@@ -151,9 +161,15 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 			return briefRecord{}, false, fmt.Errorf("decode brief outcomes: %w", err)
 		}
 	}
+	if err := brief.validateBriefCorrections(); err != nil {
+		return briefRecord{}, false, fmt.Errorf("decode brief corrections: %w", err)
+	}
 	if delivery := brief.Delivery; delivery != nil {
 		if err := genhighbay.ValidateBriefDeliveryValue(delivery.result()); err != nil {
 			return briefRecord{}, false, fmt.Errorf("decode brief notification: %w", err)
+		}
+		if !slices.Contains([]string{"", "checking", "owed", "sending", "retry"}, delivery.Resume) {
+			return briefRecord{}, false, fmt.Errorf("decode brief notification: unknown resume state %q", delivery.Resume)
 		}
 		kept := delivery.Strategy != nil && *delivery.Strategy == "leave_as_is"
 		migrate := delivery.Strategy != nil && *delivery.Strategy == "migrate_first"
