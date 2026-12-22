@@ -492,6 +492,25 @@ export function CheckInstalledAgentsButton({ refreshing, onRefresh }: {
   );
 }
 
+// AgentDiscoveryNotice shows lookup progress or a settled reason to check again.
+export function AgentDiscoveryNotice({ checking, error, onRefresh }: {
+  checking: boolean;
+  error: string | null;
+  onRefresh: () => void;
+}) {
+  if (checking) {
+    return <p className="model-discovery-progress" role="status">Looking for installed coding agents…</p>;
+  }
+  return (
+    <div className="model-install">
+      <p role={error === null ? "status" : "alert"}>
+        {error ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again."}
+      </p>
+      <CheckInstalledAgentsButton refreshing={false} onRefresh={onRefresh} />
+    </div>
+  );
+}
+
 // LaunchOptionsNotice gives a visible retry when an installed client did not
 // report its options. The picker keeps the executable and any saved choice.
 export function LaunchOptionsNotice({ agents }: { agents: readonly InstalledAgentOption[] }) {

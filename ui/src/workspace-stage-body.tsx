@@ -30,7 +30,7 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, CheckInstalledAgentsButton, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  AgentDiscoveryNotice, Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
@@ -722,13 +722,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         refreshError={agentsState.optionsError}
       />
     ) : (
-      <div className="model-install" role="status">
-        <p>{agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents…" : agentsState.optionsError ??
-          "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again."}</p>
-        {!agentsState.refreshingOptions && agentsState.optionsChecked ? (
-          <CheckInstalledAgentsButton refreshing={false} onRefresh={() => void agents.refreshOptions()} />
-        ) : null}
-      </div>
+      <AgentDiscoveryNotice
+        checking={agentsState.refreshingOptions || !agentsState.optionsChecked}
+        error={agentsState.optionsError}
+        onRefresh={() => void agents.refreshOptions()}
+      />
     );
     const confirmation = confirmationFor(changeID, design.revision);
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);

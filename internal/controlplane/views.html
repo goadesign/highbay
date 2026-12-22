@@ -8951,6 +8951,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .brief-field textarea:focus-visible {
     display: block;
     width: 100%;
+    field-sizing: content;
     min-height: 128px;
     max-height: 45dvh;
     padding: var(--s4);
@@ -10497,6 +10498,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .model-install {
     margin-block-start: var(--s3);
+  }
+  .model-discovery-progress {
+    margin-block: var(--s3) 0;
+    color: var(--muted);
+    font-size: 13px;
   }
   .workspace-transcript-stage {
     position: relative;
@@ -46415,6 +46421,12 @@ pendingContent
 }
 function CheckInstalledAgentsButton({ refreshing, onRefresh }) {
 return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "secondary", disabled: refreshing, onClick: onRefresh, children: refreshing ? "Checking for agents\u2026" : "Check installed agents" });
+}
+function AgentDiscoveryNotice({ checking, error: error62, onRefresh }) {
+return checking ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { className: "model-discovery-progress", role: "status", children: "Looking for installed coding agents\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "model-install", children: [
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { role: error62 === null ? "status" : "alert", children: error62 ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
+/* @__PURE__ */ (0, import_jsx_runtime29.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh })
+] });
 }
 function LaunchOptionsNotice({ agents }) {
 let unchecked = agents.filter((agent) => agent.launch_options_status === "unavailable");
@@ -118803,10 +118815,13 @@ function adoptionBlocksStart(adoption) {
 return adoption?.next_action === "resolve_findings" || adoption?.next_action === "prepare_dependency_update";
 }
 function adoptionLeadsProjectHome(adoption, repair, hasMigration) {
-return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "fix_tests" || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
+return isActiveTestRepair(repair) || hasMigration ? !0 : adoption !== void 0 && (adoptionBlocksStart(adoption) || adoption.next_action === "retry_design_dependencies" || adoption.next_action === "retry_service_imports");
 }
 function isGoRepositoryClass(cls) {
 return cls === "go" || cls === "goa_off_path" || cls === "goa_golden_path";
+}
+function canRunFirstBaseline(adoption) {
+return adoption !== void 0 && adoption.next_action === "run_baseline" && adoption.baseline === void 0 && adoption.repository.commit !== void 0 && isGoRepositoryClass(adoption.repository.class);
 }
 function needsAdoptionStrategy(adoption) {
 return adoption === void 0 || currentServiceImports(adoption) !== void 0 ? !1 : adoption.repository.class === "go" || adoption.repository.class === "goa_off_path";
@@ -118975,7 +118990,7 @@ return {
 badgeVariant: "destructive",
 badgeLabel: "Tests failed",
 heading: "Baseline tests",
-detail: adoption.next_action === "fix_tests" ? "Checked commit ".concat(checkedShort, ". Rerun the tests locally, or commit a fix and check again.") : "Checked commit ".concat(checkedShort, "."),
+detail: adoption.next_action === "fix_tests" ? "Checked commit ".concat(checkedShort, ". Rerun the tests locally. Commit your fix to test it here.") : "Checked commit ".concat(checkedShort, "."),
 stale: !1
 };
 case "setup_failed":
@@ -119221,7 +119236,8 @@ return /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(WorkspaceStage, { layout: 
 repair === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(import_jsx_runtime52.Fragment, { children: [
 adoptionFirst ? adoptionPanel : null,
 discardedNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("p", { className: "repair-copy repair-discard-notice", children: discardedNotice }),
-request
+request,
+adoptionFirst ? null : adoptionPanel
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime52.jsx)("h1", { children: "Highbay is fixing the failing tests" }),
 request,
@@ -119296,8 +119312,7 @@ mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(
 title
 ] }, id)) })
 ] }),
-setAside,
-repair === void 0 && !adoptionFirst ? adoptionPanel : null
+setAside
 ] });
 }
 function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }) {
@@ -121204,7 +121219,7 @@ onOpenBaselineOutput,
 onRefresh,
 renderFindingFiles
 }) {
-let serviceNoticeID = (0, import_react35.useId)(), baselineNoticeID = (0, import_react35.useId)(), { check: check2, recheck } = useRepositoryRecheck(onRefresh), { repository, baseline, next_action: next } = adoption;
+let serviceNoticeID = (0, import_react35.useId)(), baselineNoticeID = (0, import_react35.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
@@ -121232,11 +121247,16 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = canRunBaseline ? [
-summary?.detail,
-requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
-continuesRequest
-].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", failedCheck = next === "fix_tests", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", firstCommitTest = canRunFirstBaseline(adoption) && !requestSaved && !primaryBaselineAction, continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = firstCommitTest ? void 0 : canRunBaseline ? [summary?.detail, "Runs your tests locally.", continuesRequest].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", baselineAction = canRunBaseline ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
+Button,
+{
+variant: primaryBaselineAction ? "primary" : "secondary",
+disabled: disabled || startingBaseline,
+"aria-describedby": baselineNoticeID,
+onClick: () => onRunBaseline(currentCommit),
+children: baselineButtonLabel
+}
+) : null, openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -121276,13 +121296,14 @@ compactRecovery ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("header"
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("h2", { children: repositoryClassLabel(repository.class) }),
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "adoption-meta", children: [
 repository.module_path === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("code", { children: repository.module_path }),
-commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("span", { children: [
+commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("span", { id: firstCommitTest ? baselineNoticeID : void 0, children: [
 "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("code", { children: commitShort })
 ] }),
-repository.dirty ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { children: "Uncommitted changes" }) : null
+repository.dirty && !(committedGo && failedCheck) ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("span", { children: committedGo ? "Uncommitted changes \xB7 Checks use committed files" : "Uncommitted changes" }) : null
 ] })
 ] }),
+firstCommitTest ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("div", { className: "adoption-actions", children: baselineAction }) : null,
 showBaseline && !showReview && !servicePending || requestSaved && headBadge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
 ] }),
 compactRecovery ? null : repositoryFindings,
@@ -121318,7 +121339,7 @@ children: serviceCheckAction.onRetry === void 0 ? "Open saved request to retry" 
 retryDependencies ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "ghost", disabled: disabled || retryStarting, onClick: onRefresh, children: "Check again" })
 ] })
 ] }) : null,
-showBaseline ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
+showBaseline && (!firstCommitTest || baselineError !== null) ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "adoption-baseline", "data-recovery": compactRecovery || void 0, children: [
 compactRecovery ? /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("p", { id: baselineNoticeID, className: "adoption-baseline-copy", children: [
 baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
 "Checked commit ",
@@ -121327,7 +121348,7 @@ baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(impo
 " "
 ] }),
 requestSaved ? "Your request is saved. " : null,
-"Rerun the tests locally. ",
+"Rerun the tests locally. Commit your fix to test it here. ",
 continuesRequest ?? "Tests must pass before design can continue.",
 canStartRepair && onStartRepair !== void 0 ? " Highbay can prepare a fix on a separate branch for your review." : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
@@ -121353,16 +121374,7 @@ onClick: () => onStartRepair(currentCommit),
 children: startingRepair ? "Starting repair\u2026" : "Have Highbay fix tests"
 }
 ) : null,
-canRunBaseline && currentCommit !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
-Button,
-{
-variant: primaryBaselineAction ? "primary" : "secondary",
-disabled: disabled || startingBaseline,
-"aria-describedby": baselineNoticeID,
-onClick: () => onRunBaseline(currentCommit),
-children: baselineButtonLabel
-}
-) : null,
+firstCommitTest ? null : baselineAction,
 recovery ? null : openOutput,
 rerunnable === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
 Button,
@@ -121374,17 +121386,8 @@ onClick: () => onRerunBaseline(rerunnable.op_id),
 children: startingBaseline ? "Starting check\u2026" : "Rerun tests"
 }
 ),
-next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(
-Button,
-{
-variant: "secondary",
-disabled: disabled || failedCheck && check2?.read === !1,
-onClick: failedCheck ? () => recheck(adoption) : onRefresh,
-children: failedCheck ? check2?.read === !1 ? "Checking\u2026" : "Check for repository changes" : "Check again"
-}
-) : null
-] }),
-failedCheck ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { className: "adoption-blocker-status", role: "status", children: sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null }) : null
+next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) : null
+] })
 ] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null,
 compactRecovery ? repositoryFindings : null
 ]
@@ -122000,10 +122003,14 @@ onModels: host.agents.openModels,
 refreshing: agentsState.refreshingOptions,
 refreshError: agentsState.optionsError
 }
-) : launch.unavailableRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "model-install", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
-!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void host.agents.refreshOptions() }) : null
-] }) : null
+) : launch.unavailableRole !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
+AgentDiscoveryNotice,
+{
+checking: agentsState.refreshingOptions || !agentsState.optionsChecked,
+error: agentsState.optionsError,
+onRefresh: () => void host.agents.refreshOptions()
+}
+) : null
 ] }),
 message: state.draftMessage,
 onWords: (words) => editDraft({ ...state.draft, words }),
@@ -126665,7 +126672,7 @@ function questionActionLabel(count3) {
 return count3 === 1 ? "Open question" : "Open ".concat(questionCountLabel(count3));
 }
 function SelectedAgentActivity({ selection, props, questions, active, unsent }) {
-let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react54.useRef)(null), channelOpener = (0, import_react54.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, postedReplyID = openedQuestion?.postedReplyID, scopedQuestions = questions.filter((question) => {
+let { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props, { subject, role: identity } = selection, { id, title } = describeActivitySubject(subject, changes), panel = (0, import_react54.useRef)(null), channelOpener = (0, import_react54.useRef)(null), replyReceipt = (0, import_react54.useRef)(null), replyFocus = (0, import_react54.useRef)(null), role = workspace.team.roles.find(({ handle }) => handle === identity.handle), name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey), work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)?.work.find(({ actor }) => actor.type === "agent" && actor.value.handle === identity.handle)?.actor, target = workspace.open_build?.target_progress?.target, includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [], openedQuestion = selection.question, openedQuestionID = openedQuestion?.question_id, postedReplyID = openedQuestion?.postedReplyID, sendingReply = openedQuestion !== void 0 && agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === !0, scopedQuestions = questions.filter((question) => {
 if (question.handle !== identity.handle || postedReplyID !== void 0 && question.question_id === openedQuestion?.question_id) return !1;
 let saved = questionActivitySubject(question);
 return describeActivitySubject(saved, changes).id === id || saved.type === "change" && includes.some(({ change_id }) => change_id === saved.value);
@@ -126689,7 +126696,7 @@ channelOpener.current = event.currentTarget, role === void 0 ? agents.openChanne
 }],
 questions: /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)(import_jsx_runtime80.Fragment, { children: [
 unsent,
-postedReplyID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { className: "activity-panel-question-actions", tabIndex: -1, "data-activity-reply-sent": "", children: [
+postedReplyID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("div", { ref: replyReceipt, className: "activity-panel-question-actions", tabIndex: -1, "data-activity-reply-sent": "", children: [
 /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("strong", { children: "Reply sent" }),
 /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(LinkButton, { variant: "text", onClick: (event) => openQuestionPost(event, postedReplyID), children: "View reply in Project channel" })
 ] }),
@@ -126700,6 +126707,7 @@ name,
 question,
 props,
 primary: !composing && primaryAction === void 0 && scopedQuestions.length === 1,
+onReplySubmit: (form) => followReplyFocus(question.question_id, form),
 onRead: openQuestionPost,
 subjectTitle: subject.type === "build" ? describeActivitySubject(questionActivitySubject(question), changes).title : void 0
 },
@@ -126711,7 +126719,22 @@ question.question_id
 function openQuestionPost(event, id2) {
 channelOpener.current = event.currentTarget, agents.focusChannelMessage(id2);
 }
-return (0, import_react54.useEffect)(() => {
+function followReplyFocus(questionID, form) {
+if (replyFocus.current?.watching.abort(), replyFocus.current = null, !active || !form.contains(document.activeElement)) return;
+let watching = new window.AbortController();
+replyFocus.current = { questionID, watching }, document.addEventListener("focusin", (event) => {
+event.target instanceof Node && event.target !== document.body && !form.contains(event.target) && watching.abort();
+}, { signal: watching.signal });
+}
+return (0, import_react54.useLayoutEffect)(() => {
+let intent = replyFocus.current;
+if (intent === null) return;
+let sameQuestion = active && openedQuestionID === intent.questionID;
+if (sameQuestion && sendingReply) return;
+replyFocus.current = null;
+let receiptOwnsFocus = sameQuestion && postedReplyID !== void 0 && !intent.watching.signal.aborted && document.activeElement === document.body;
+intent.watching.abort(), receiptOwnsFocus && replyReceipt.current?.focus({ preventScroll: !0 });
+}, [active, openedQuestionID, postedReplyID, sendingReply]), (0, import_react54.useLayoutEffect)(() => () => replyFocus.current?.watching.abort(), []), (0, import_react54.useEffect)(() => {
 if (!active || channelOpener.current === null) return;
 let opener = channelOpener.current;
 channelOpener.current = null;
@@ -126729,7 +126752,7 @@ let top = exact.getBoundingClientRect().top, frame = viewport.getBoundingClientR
 (exact ?? card2)?.focus({ preventScroll: !0 });
 }, [selection]), /* @__PURE__ */ (0, import_jsx_runtime80.jsx)("section", { className: "activity-panel-selected", "aria-label": "".concat(name, " activity"), ref: panel, children: /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(ActivityDetails, { active, hidden: !1, cards: [card], focusHandle: null, onFocusHandled: agents.consumeActivityFocus }) });
 }
-function AgentQuestion({ name, question, subjectTitle, primary, props, onRead }) {
+function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, onReplySubmit }) {
 let { agents, workspace, disabled } = props, key = personReplyKey(question), titleID = (0, import_react54.useId)(), replyOpenedHere = (0, import_react54.useRef)(!1), draft = agents.state.agentComposerKey === key ? agents.state.agentMessageDrafts.get(key) : void 0, unavailable = disabled || workspace.team.chorus_status === "unavailable";
 return /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)(
 "section",
@@ -126753,6 +126776,7 @@ agents,
 maxLength: 3500,
 focusOnOpen: replyOpenedHere.current,
 disabled: unavailable,
+onReplySubmit,
 send: () => agents.sendPersonReply(question)
 }
 ),
@@ -126878,7 +126902,7 @@ disabled: props.disabled,
 onClick: (event) => props.agents.openTerminal(role, event.currentTarget)
 };
 }
-function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, send: send2 }) {
+function ActivityMessageComposer({ name, draftKey: draftKey3, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = !0, onReplySubmit, send: send2 }) {
 let field = (0, import_react54.useRef)(null), form = (0, import_react54.useRef)(null), canSend = !disabled && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react54.useEffect)(() => {
 focusOnOpen && field.current?.focus();
@@ -126886,14 +126910,14 @@ focusOnOpen && field.current?.focus();
 function afterClose() {
 let scope = form.current?.closest(".activity-panel-question, [data-activity-role]"), selection = scope?.closest(".activity-panel-selected");
 return () => window.requestAnimationFrame(() => {
-let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-reply-sent]") ?? selection?.querySelector("[data-activity-role]");
+let action = scope?.isConnected ? scope.querySelector("[data-activity-compose]") : selection?.querySelector("[data-activity-role]");
 document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]") && action.focus({ preventScroll: !0 });
 });
 }
 async function submit() {
 if (!canSend) return;
-let restoreFocus = afterClose();
-await send2(), agents.state.agentMessageDrafts.has(draftKey3) || restoreFocus();
+let restoreFocus = onReplySubmit === void 0 ? afterClose() : void 0;
+form.current !== null && onReplySubmit?.(form.current), await send2(), agents.state.agentMessageDrafts.has(draftKey3) || restoreFocus?.();
 }
 return /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("form", { className: "activity-panel-composer", ref: form, onSubmit: (event) => {
 event.preventDefault(), submit();
@@ -135497,10 +135521,14 @@ onModels: agents.openModels,
 refreshing: agentsState.refreshingOptions,
 refreshError: agentsState.optionsError
 }
-) : /* @__PURE__ */ (0, import_jsx_runtime107.jsxs)("div", { className: "model-install", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime107.jsx)("p", { children: agentsState.refreshingOptions || !agentsState.optionsChecked ? "Looking for installed coding agents\u2026" : agentsState.optionsError ?? "Highbay found no supported coding agents. Install Claude Code, Codex, Antigravity, Cursor, or OpenCode, then check again." }),
-!agentsState.refreshingOptions && agentsState.optionsChecked ? /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(CheckInstalledAgentsButton, { refreshing: !1, onRefresh: () => void agents.refreshOptions() }) : null
-] }), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
+) : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
+AgentDiscoveryNotice,
+{
+checking: agentsState.refreshingOptions || !agentsState.optionsChecked,
+error: agentsState.optionsError,
+onRefresh: () => void agents.refreshOptions()
+}
+), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], addTo = target === void 0 ? { kind: "no_open_build", choices: buildOverrides } : { kind: "current_target", target_id: target.id }, retry = buildRecovery?.retry, agreement = {
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key

@@ -20,6 +20,7 @@
 .brief-field textarea:focus-visible {
   display: block;
   width: 100%;
+  field-sizing: content;
   min-height: 128px;
   max-height: 45dvh;
   padding: var(--s4);

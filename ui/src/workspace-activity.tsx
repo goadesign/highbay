@@ -525,6 +525,9 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
   const { id, title } = describeActivitySubject(subject, changes);
   const panel = useRef<HTMLElement>(null);
   const channelOpener = useRef<HTMLButtonElement>(null);
+  const replyReceipt = useRef<HTMLDivElement>(null);
+  // A workspace refresh may unmount the editor before its post returns.
+  const replyFocus = useRef<{ questionID: string; watching: AbortController } | null>(null);
   const role = workspace.team.roles.find(({ handle }) => handle === identity.handle);
   const name = formatSenderName(identity.role, identity.service_key, serviceTitles, singleServiceKey);
   const work = workspace.activity.find((entry) => describeActivitySubject(entry.subject, changes).id === id)
@@ -532,7 +535,10 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
   const target = workspace.open_build?.target_progress?.target;
   const includes = subject.type === "build" && subject.value === target?.id ? target.agreements : [];
   const openedQuestion = selection.question;
+  const openedQuestionID = openedQuestion?.question_id;
   const postedReplyID = openedQuestion?.postedReplyID;
+  const sendingReply = openedQuestion !== undefined &&
+    agents.state.agentMessageDrafts.get(personReplyKey(openedQuestion))?.sending === true;
   const scopedQuestions = questions.filter((question) => {
     if (question.handle !== identity.handle || postedReplyID !== undefined && question.question_id === openedQuestion?.question_id) return false;
     const saved = questionActivitySubject(question);
@@ -562,7 +568,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
       }],
       questions: <>
         {unsent}
-        {postedReplyID === undefined ? null : <div className="activity-panel-question-actions" tabIndex={-1} data-activity-reply-sent="">
+        {postedReplyID === undefined ? null : <div ref={replyReceipt} className="activity-panel-question-actions" tabIndex={-1} data-activity-reply-sent="">
           <strong>Reply sent</strong>
           <LinkButton variant="text" onClick={(event) => openQuestionPost(event, postedReplyID)}>
             View reply in Project channel
@@ -571,6 +577,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
         {scopedQuestions.map((question) => (
           <AgentQuestion key={question.question_id} name={name} question={question} props={props}
             primary={!composing && primaryAction === undefined && scopedQuestions.length === 1}
+            onReplySubmit={(form) => followReplyFocus(question.question_id, form)}
             onRead={openQuestionPost} subjectTitle={subject.type === "build" ? describeActivitySubject(questionActivitySubject(question), changes).title : undefined} />
         ))}
       </>,
@@ -580,6 +587,30 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
     channelOpener.current = event.currentTarget;
     agents.focusChannelMessage(id);
   }
+  // Follow only a reply submitted from its editor or one of the editor's controls.
+  function followReplyFocus(questionID: string, form: HTMLFormElement) {
+    replyFocus.current?.watching.abort();
+    replyFocus.current = null;
+    if (!active || !form.contains(document.activeElement)) return;
+    const watching = new window.AbortController();
+    replyFocus.current = { questionID, watching };
+    document.addEventListener("focusin", (event) => {
+      if (event.target instanceof Node && event.target !== document.body && !form.contains(event.target)) watching.abort();
+    }, { signal: watching.signal });
+  }
+  useLayoutEffect(() => {
+    const intent = replyFocus.current;
+    if (intent === null) return;
+    const sameQuestion = active && openedQuestionID === intent.questionID;
+    if (sameQuestion && sendingReply) return;
+    // Move focus once the accepted reply’s receipt is in the document.
+    replyFocus.current = null;
+    const receiptOwnsFocus = sameQuestion && postedReplyID !== undefined &&
+      !intent.watching.signal.aborted && document.activeElement === document.body;
+    intent.watching.abort();
+    if (receiptOwnsFocus) replyReceipt.current?.focus({ preventScroll: true });
+  }, [active, openedQuestionID, postedReplyID, sendingReply]);
+  useLayoutEffect(() => () => replyFocus.current?.watching.abort(), []);
   useEffect(() => {
     if (!active || channelOpener.current === null) return;
     const opener = channelOpener.current;
@@ -612,13 +643,14 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
 }
 
 // AgentQuestion renders the complete saved context with the reply to its exact post.
-function AgentQuestion({ name, question, subjectTitle, primary, props, onRead }: {
+function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, onReplySubmit }: {
   name: string;
   question: PersonQuestionRequest;
   subjectTitle?: string;
   primary: boolean;
   props: WorkspaceActivityProps;
   onRead: (event: React.MouseEvent<HTMLButtonElement>, id: string) => void;
+  onReplySubmit: (form: HTMLFormElement) => void;
 }) {
   const { agents, workspace, disabled } = props;
   const key = personReplyKey(question);
@@ -634,7 +666,8 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead }:
         {renderMessageMarkdown(question.question)}
       </div>
       {draft === undefined ? null : <ActivityMessageComposer name={name} draft={draft} draftKey={key} agents={agents}
-        maxLength={3500} focusOnOpen={replyOpenedHere.current} disabled={unavailable} send={() => agents.sendPersonReply(question)} />}
+        maxLength={3500} focusOnOpen={replyOpenedHere.current} disabled={unavailable}
+        onReplySubmit={onReplySubmit} send={() => agents.sendPersonReply(question)} />}
       <div className="activity-panel-question-actions">
         {draft !== undefined ? null : <Button variant={primary ? "primary" : "secondary"} data-activity-compose="" disabled={unavailable}
           onClick={() => {
@@ -788,7 +821,7 @@ function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, labe
 }
 
 // ActivityMessageComposer keeps a reply connected to the message it opened on.
-function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = true, send }: {
+function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = true, onReplySubmit, send }: {
   name: string;
   draftKey: string;
   agents: AgentsController;
@@ -797,6 +830,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
   disabled: boolean;
   maxLength: number;
   focusOnOpen?: boolean;
+  onReplySubmit?: (form: HTMLFormElement) => void;
   send: () => Promise<void>;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
@@ -810,8 +844,7 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
     const selection = scope?.closest(".activity-panel-selected");
     return () => window.requestAnimationFrame(() => {
       const action = scope?.isConnected ? scope.querySelector<HTMLElement>("[data-activity-compose]")
-        : selection?.querySelector<HTMLElement>("[data-activity-reply-sent]") ??
-          selection?.querySelector<HTMLElement>("[data-activity-role]");
+        : selection?.querySelector<HTMLElement>("[data-activity-role]");
       if (document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]")) {
         action.focus({ preventScroll: true });
       }
@@ -820,9 +853,10 @@ function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft
 
   async function submit() {
     if (!canSend) return;
-    const restoreFocus = afterClose();
+    const restoreFocus = onReplySubmit === undefined ? afterClose() : undefined;
+    if (form.current !== null) onReplySubmit?.(form.current);
     await send();
-    if (!agents.state.agentMessageDrafts.has(draftKey)) restoreFocus();
+    if (!agents.state.agentMessageDrafts.has(draftKey)) restoreFocus?.();
   }
 
   return (
