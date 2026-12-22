@@ -2760,6 +2760,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       }),
     });
     if (!reported.ok) throw new Error("The Architect could not record outcomes: " + reported.status);
+    const initialDirection = await reported.json();
     const outcomes = await until(tab, "document.querySelector('.ui-ledger')?.textContent.includes('Find parcels with a missing scan.')");
     if (outcomes.timed_out) throw new Error("The saved outcomes did not appear on the open Brief");
     const sourceAction = `Array.from(document.querySelectorAll('main button')).find((button) =>
@@ -2803,54 +2804,46 @@ async function runFirstBriefScenario(dt, input, facts) {
       return true;
     })()`);
     const sendCorrection = `(${correction})?.querySelector('button[type="submit"]:enabled')`;
-    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be sent");
+    if ((await until(tab, `Boolean(${sendCorrection})`)).timed_out) throw new Error("The second outcome's correction could not be saved");
+    const beforeCorrection = tab.requests.length;
     const outgoing = dt.waitForEvent((event) => event.sessionId === tab.sessionId &&
       event.method === "Network.requestWillBeSent" && event.params.request.method === "POST" &&
-      event.params.request.url === input.origin + "/team/messages", "sending the long Discover correction");
+      event.params.request.url === input.origin + "/changes/briefs/" + encodeURIComponent(id) + "/corrections",
+      "saving the long Discover correction");
     await evaluate(tab, `(${sendCorrection}).click(), true`);
     const requestId = (await outgoing).params.requestId;
     const { postData } = await dt.send("Network.getRequestPostData", { requestId }, tab.sessionId);
-    const { text, context } = JSON.parse(postData);
-    const reference = `Discover v1, outcome 2 (${id})`;
-    if (text !== correctionWords || context.type !== "design_note" ||
-      context.value.reference !== reference || context.value.quotation !== correctedOutcome) {
-      throw new Error("The Discover request did not keep the complete note and exact outcome separate");
+    const correctionInput = JSON.parse(postData);
+    if (correctionInput.text !== correctionWords || correctionInput.outcomes_revision !== initialDirection.revision ||
+      correctionInput.subject?.target?.type !== "outcome" || correctionInput.subject.target.value.number !== 2 ||
+      !correctionInput.idempotency_key) {
+      throw new Error("Discover did not save the complete words against the exact viewed outcome revision");
     }
-    const sent = await until(tab, `document.querySelector('#highbay-workspace-status')?.textContent === "Correction sent to the Architect."`);
-    if (sent.timed_out) throw new Error("The browser did not confirm sending the correction");
+    const receipt = `(${correctOutcome})?.closest('li')?.querySelector('.brief-correction-receipt')`;
+    const saved = await until(tab, `(${receipt})?.textContent.includes("Waiting for the Architect") &&
+      (${receipt})?.querySelector('p')?.textContent === ${JSON.stringify("Requested correction " + correctionWords)}`);
+    if (saved.timed_out) throw new Error("Discover did not show the exact saved correction beneath the second outcome");
     const { body } = await dt.send("Network.getResponseBody", { requestId }, tab.sessionId);
     const received = JSON.parse(body);
-    const exactContext = reference + "\n" + correctedOutcome;
-    if (!received.text.includes(correctionWords + "\n\nDesign reference:\n\n> Discover v1") ||
-      !received.text.includes("\\`&#64;all\\` &amp; &#64;Skeptic") || [...received.text].length > 16000) {
-      throw new Error("The Architect's message lost the note or its exact Discover outcome during channel formatting");
+    if (received.text !== correctionWords || received.original !== correctedOutcome ||
+      received.outcomes_revision !== initialDirection.revision + 1 || received.disposition?.type !== "pending") {
+      throw new Error("The saved correction did not preserve the exact person input and original outcome");
     }
-    if (received.mentions.length !== 1 || received.mentions[0].role !== "guide" || received.text.includes("@all")) {
-      throw new Error("The saved Discover words routed the correction to another role");
+    if (tab.requests.slice(beforeCorrection).some((request) => request.method === "POST" && request.url === input.origin + "/team/messages")) {
+      throw new Error("Saving in Discover also posted a Project channel message");
     }
-    const posted = await until(tab, `Array.from(document.querySelectorAll('.workspace-messages .channel-body')).some(body =>
-      body.textContent.includes('Include only missed arrival scans.') &&
-      body.querySelector('.message-markdown-quote')?.innerText === ${JSON.stringify(exactContext)})`);
-    if (posted.timed_out) throw new Error("The Project channel did not show the correction and its subject");
-    const copiedContext = await evaluate(tab, `(() => {
-      const quote = Array.from(document.querySelectorAll('.workspace-messages .message-markdown-quote'))
-        .find(node => node.innerText === ${JSON.stringify(exactContext)});
-      const range = document.createRange();
-      range.selectNodeContents(quote);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const words = selection.toString();
-      selection.removeAllRanges();
-      quote.scrollIntoView({ block: 'start' });
-      return words;
-    })()`);
-    if (copiedContext !== exactContext) throw new Error("Selecting the saved context changed its wording");
-    await captureBriefScreens(tab, input.capture_directory, "brief-correction-sent");
+    await reload(tab);
+    if ((await until(tab, `(${receipt})?.querySelector('p')?.textContent === ${JSON.stringify("Requested correction " + correctionWords)}`)).timed_out) {
+      throw new Error("Discover did not reopen the saved correction and its original outcome");
+    }
+    await captureBriefScreens(tab, input.capture_directory, "brief-correction-saved", async () => {
+      await evaluate(tab, `(${receipt})?.scrollIntoView({ block: 'start', behavior: 'instant' }), true`);
+    });
 
     // Long quoted parents must ellipsize inside .channel-body without pushing
     // the reply prose into horizontal overflow at mid-width viewports (756px).
     await setViewport(tab, 756, 820, false);
+    await openChannelFromAgents();
     const longParentText = "Long parent context describing parcel arrival scan rules and warehouse transfer checkpoints in detail. ".repeat(3).trim();
     await evaluate(tab, `(() => {
       const field = document.querySelector('.workspace-channel textarea');

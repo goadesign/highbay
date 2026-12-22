@@ -96,11 +96,11 @@ func TestOperationActivity(t *testing.T) {
 func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 	t.Parallel()
 	const owner, id = "owner", "refund-outcomes"
-	cards, err := openCardStore(t.TempDir())
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cards.close()) })
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "guide"}}}}
-	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: team}}
+	cp := newControlPlane(t, Options{
+		CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t),
+		Team: &TeamBinding{Owner: owner, Service: team},
+	})
 	saveBriefFixture(t, cp, owner, id, "Track refund requests.")
 	recorder := sdktrace.NewTracerProvider().Tracer("test")
 	readActivity := func(ctx context.Context, want string) {
@@ -114,7 +114,7 @@ func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 		return cp.RecordBriefOutcomes(ctx, req.(*genhighbay.RecordBriefOutcomesPayload))
 	}, recorder, cp.beginOperationActivity, ignoreOperation)
 	guide := asCaller(owner, CallerGuide)
-	_, err = record(guide, &genhighbay.RecordBriefOutcomesPayload{
+	_, err := record(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: id, Direction: &genhighbay.BriefDesignDirection{
 			SystemScope: "Track refund requests.",
 			Outcomes:    []string{"See the status of a refund request."},
