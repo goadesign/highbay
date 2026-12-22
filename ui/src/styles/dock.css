@@ -271,19 +271,27 @@
   background: var(--hover);
 }
 
-/* Live counts follow the tabs as the panel's status, set apart by a quiet
-   rule so they never read as the last tab's; their length changes move
-   nothing else. */
+/* Live counts follow the tabs as the panel's status; their length changes
+   move nothing else. Each count shows whole or not at all: one that does not
+   fit wraps to a second line the row hides, behind a first line an empty
+   marker holds open. */
 .ui-dock-status {
   flex: 1 1 0;
   min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+  max-block-size: 1lh;
   margin: 0 var(--s2) 4px;
-  padding-inline-start: var(--s2);
-  border-inline-start: 1px solid var(--border);
   overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ui-dock-status::before {
+  content: "";
+  block-size: 1lh;
+  margin-inline-end: -0.25em;
 }
 
 .ui-dock-extra {

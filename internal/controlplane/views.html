@@ -2265,13 +2265,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-dock-status {
     flex: 1 1 0;
     min-inline-size: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: .25em;
+    max-block-size: 1lh;
     margin: 0 var(--s2) 4px;
-    padding-inline-start: var(--s2);
-    border-inline-start: 1px solid var(--border);
     overflow: hidden;
     font-size: 13px;
-    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .ui-dock-status:before {
+    content: "";
+    block-size: 1lh;
+    margin-inline-end: -.25em;
   }
   .ui-dock-extra {
     display: inline-flex;
@@ -3940,8 +3946,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
   }
   .activity-panel-working {
+    display: contents;
     color: var(--muted);
     font-weight: 500;
+  }
+  .activity-panel-working > :first-child {
+    padding-inline-start: var(--s2);
+    border-inline-start: 1px solid var(--border);
   }
   @media (max-width: 600px) {
     .activity-panel-working :is([data-background-count], [data-activity-count="2"]) {
