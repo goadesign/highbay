@@ -24,10 +24,18 @@ export function isLongBriefWording(...texts: string[]): boolean {
     texts.some((words) => words.split(/\r?\n/).length > 4);
 }
 
+// briefWordingExcerpt keeps whole words and leaves full wording to the reading dialog.
+export function briefWordingExcerpt(words: string): string | undefined {
+  const text = words.trim();
+  const firstLine = text.split(/\r?\n/, 1)[0];
+  const excerpt = firstLine?.match(/^.{1,80}(?=\s|$)/u)?.[0]?.trimEnd();
+  return excerpt === undefined || excerpt === text || /[.!?…]$/u.test(excerpt) ? excerpt : excerpt + "…";
+}
+
 // BriefCorrectionReceipt shows the person's words and the actual disposition of the saved correction.
-export function BriefCorrectionReceipt({ correction, originalBesideReceipt, canEdit, onReplace, onWithdraw }: {
+export function BriefCorrectionReceipt({ correction, currentWording, canEdit, onReplace, onWithdraw }: {
   correction: BriefCorrection;
-  originalBesideReceipt: boolean;
+  currentWording?: string;
   canEdit: boolean;
   onReplace: () => void;
   onWithdraw: () => void;
@@ -49,18 +57,21 @@ export function BriefCorrectionReceipt({ correction, originalBesideReceipt, canE
   ];
   const allWording = [requested, original, ...resolution];
   const long = isLongBriefWording(...allWording.map(({ words }) => words));
-  const originalText = correction.original.trim();
-  const firstLine = originalText.split(/\r?\n/, 1)[0];
-  const excerpt = !originalBesideReceipt && (long || disposition.type === "pending")
-    ? firstLine?.match(/^.{1,80}(?=\s|$)/u)?.[0] : undefined;
   const clarification = long && disposition.type === "clarification_requested" &&
     disposition.value.reason.length <= 160 && !disposition.value.reason.includes("\n") ? disposition.value.reason : undefined;
-  const showWording = (fields: typeof resolution) => fields.map(({ label, words, requested: isRequested }) => (
-    <div className="brief-correction-words" key={label}>
-      <strong>{label}</strong>
-      <p data-brief-correction-words={isRequested}>{words}</p>
-    </div>
-  ));
+  const showWording = (fields: typeof resolution, preview = false) => fields.map(({ label, words, requested: isRequested }) => {
+    const shown = preview && isLongBriefWording(words) ? briefWordingExcerpt(words) : words;
+    return shown === undefined ? null : (
+      <div className="brief-correction-words" key={label}>
+        <strong>{label}</strong>
+        <p data-brief-correction-words={isRequested && !preview || undefined}
+          data-brief-correction-preview={isRequested && preview || undefined}>{shown}</p>
+      </div>
+    );
+  });
+  const inlineWording = long
+    ? showWording(currentWording === undefined ? [original, requested] : [requested], true)
+    : showWording(currentWording === correction.original ? [requested, ...resolution] : [original, requested, ...resolution]);
 
   return (
     <div
@@ -72,9 +83,8 @@ export function BriefCorrectionReceipt({ correction, originalBesideReceipt, canE
       aria-describedby={labelID + "-status"}
     >
       <strong id={labelID}>{title}</strong>
-      {excerpt === undefined ? null : <p>{excerpt}{excerpt === originalText ? null : "…"}</p>}
       <p id={labelID + "-status"}>{correctionStatus[disposition.type]}{clarification === undefined ? null : `. ${clarification}`}</p>
-      {long ? null : showWording(disposition.type === "pending" ? [requested] : [original, requested, ...resolution])}
+      {inlineWording}
       {open || long ? (
         <div className="workspace-actions">
           {open ? <>

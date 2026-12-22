@@ -24,7 +24,7 @@ import type { DesignNoteDraft } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { ArchitectWork } from "./architect-work";
-import { BriefCorrectionReceipt, isLongBriefWording } from "./brief-feedback";
+import { BriefCorrectionReceipt, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
@@ -302,8 +302,11 @@ export function BriefView({
   }
 
   function renderCorrection(correction: BriefCorrection, row?: CorrectionRow<DiscoverCorrectionTarget>) {
+    const originalSubject = correction.subject.target;
+    const currentWording = row?.subject ?? (originalSubject.type === "scope"
+      ? direction?.system_scope : direction?.outcomes[originalSubject.value.number - 1]);
     return <BriefCorrectionReceipt key={correction.correction_id} correction={correction}
-      originalBesideReceipt={row !== undefined && row.subject === correction.original && !isLongBriefWording(row.subject)}
+      currentWording={currentWording}
       canEdit={canCorrect && replacing === undefined}
       onReplace={() => {
         if (row !== undefined) openCorrection(row, correction);
@@ -324,9 +327,13 @@ export function BriefView({
       disabled: !canCorrect,
       onClick: () => openCorrection(row, replacing),
     };
-    const wording = index === undefined ? <strong>{row.subject}</strong> : row.subject;
+    const long = isLongBriefWording(row.subject);
+    // Only abbreviate wording the receipt can also show exactly in its dialog.
+    const excerpt = long && pending?.some((saved) => saved.original === row.subject) ? briefWordingExcerpt(row.subject) : undefined;
+    const shown = excerpt ?? row.subject;
+    const wording = index === undefined ? <strong>{shown}</strong> : shown;
     const receipts = pending?.map((saved) => renderCorrection(saved, row));
-    const receiptLeads = pending !== undefined && isLongBriefWording(row.subject);
+    const receiptLeads = pending !== undefined && long && excerpt === undefined;
     return (
       <LedgerRow key={index ?? "scope"} index={index} correction={correction} request={renderCorrectionBox(row.target)}>
         {receiptLeads ? <>{receipts}{wording}</> : <>{wording}{receipts}</>}

@@ -2832,15 +2832,17 @@ async function runFirstBriefScenario(dt, input, facts) {
       row.querySelector('.ui-ledger-body')?.textContent.includes('Find parcels with a missing scan.'))`;
     const receipt = `(${outcomeRow})?.querySelector('.brief-correction-receipt')`;
     const wordingButton = `(${receipt})?.querySelector('button[aria-haspopup="dialog"]')`;
+    const requestedPreview = `(${receipt})?.querySelector('[data-brief-correction-preview]')`;
     const compactReceipt = `(${receipt})?.textContent.includes("Outcome 2 correction") &&
-      (${receipt})?.textContent.includes("Find parcels with a missing scan.") &&
       (${receipt})?.textContent.includes("Waiting for the Architect") &&
+      (${requestedPreview})?.textContent === "Include only missed arrival scans." &&
+      (${outcomeRow})?.querySelector('.ui-ledger-body')?.textContent.split("Find parcels with a missing scan.").length === 2 &&
       !(${receipt})?.querySelector('[data-brief-correction-words]') && Boolean(${wordingButton})`;
     const visibleReceipt = `(() => {
       const receipt = ${receipt};
       if (!receipt) return false;
       const status = document.getElementById(receipt.getAttribute('aria-describedby'));
-      const elements = [receipt.querySelector('strong'), receipt.querySelector('p'), status, ...receipt.querySelectorAll('button')];
+      const elements = [receipt.querySelector('strong'), status, ${requestedPreview}, ...receipt.querySelectorAll('button')];
       return elements.every(element => {
         const bounds = element?.getBoundingClientRect();
         if (!bounds || bounds.top < 0 || bounds.bottom > innerHeight) return false;
