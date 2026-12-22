@@ -68,10 +68,11 @@ func TestGetBaselineTestSourceOpensOriginalFiles(t *testing.T) {
 	raw, err := json.Marshal(record)
 	require.NoError(t, err)
 	dir := filepath.Join(cp.checkWorkDir, check.OpID)
+	const accounting = `{"captured":17,"dropped":0}`
 	writeTree(t, dir, map[string]string{
 		baselineTestFailuresFile: string(raw),
 		outputFile:               "original failure\n",
-		outputMetaFile:           `{"captured":17,"dropped":0}`,
+		outputMetaFile:           accounting,
 	})
 	require.NoError(t, saveBaselineSource(dir, repo, "backend"))
 	request := &genhighbay.GetBaselineTestSourcePayload{OpID: check.OpID, Package: pkg, Test: "TestTotal/reported"}
@@ -108,6 +109,7 @@ func TestGetBaselineTestSourceOpensOriginalFiles(t *testing.T) {
 	result, err = cp.GetBaselineTestSource(owner, request)
 	require.NoError(t, err)
 	assert.Equal(t, expected, result.Files)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, outputMetaFile), []byte(accounting), 0o600))
 
 	for _, tc := range []struct {
 		name string
