@@ -54,13 +54,14 @@
   flex-direction: column;
 }
 
-/* While the person reads, the conversation keeps half the panel, so large
-   text cannot squeeze it to a line; the panel then scrolls to its composer.
-   At normal text sizes the composer fits in the other half. While the
-   person writes, the composer comes first, as when a phone's keyboard takes
-   the lower half of the window. */
+/* While the person reads, the conversation keeps half the panel, and at
+   least room for a three-line message beside Jump to latest, so large text
+   cannot squeeze it to a line; the panel then scrolls to its composer. At
+   normal text sizes the composer fits in the other half. While the person
+   writes, the composer comes first, as when a phone's keyboard takes the
+   lower half of the window. */
 .workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage {
-  min-block-size: 50%;
+  min-block-size: min(100%, max(50%, 5.5lh));
 }
 
 .workspace-transcript {
