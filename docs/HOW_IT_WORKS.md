@@ -598,11 +598,15 @@ Open an earlier run to compare its evidence. A run can finish after you close
 the browser or add another request to the build. It still belongs to the
 target it checked.
 
-If a failed check leaves Build while you have a saved reply, open **Evidence &
-runs** and choose the earlier run marked **Saved reply**. Select **Open saved
-reply** beside the check to read your words and download the files you attached.
-The draft shows the Builder you addressed. Use **Discard draft** to remove the
-saved words and files after confirming.
+If the check’s Builder changes, choose **Open saved reply** in **Build** to read
+your words and download the files you attached. The draft still shows the
+Builder you originally addressed. Use **Discard draft** to remove the saved
+words and files after confirming. You can then start a new reply to the current
+Builder from the same check.
+
+If the failed check leaves **Build**, open **Evidence & runs**, choose the
+earlier run marked **Saved reply**, and select **Open saved reply** beside the
+check. The same controls recover or discard your draft.
 
 ## Approving and merging
 

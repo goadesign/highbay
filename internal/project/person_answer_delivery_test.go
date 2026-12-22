@@ -41,6 +41,7 @@ func TestPersonAnswerWaitsForPost(t *testing.T) {
 		{name: "confirmed"},
 		{name: "refused", err: genchorus.MakeChannelClosed(errors.New("channel closed before posting")),
 			errorName: "team_unavailable", posts: 1},
+		// The fake records the intercepted call and the call that appends the one message.
 		{name: "receipt lost", err: errors.New("Chorus reply receipt was lost"),
 			errorName: "delivery_unknown", appendedFirst: true, posts: 2},
 	} {

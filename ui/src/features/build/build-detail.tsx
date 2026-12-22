@@ -230,12 +230,13 @@ function VerificationAttemptSummary({
                     const title = needsDetail
                       ? [label, `${scenario}, check ${check.check_index + 1}`].filter(Boolean).join(" · ")
                       : label;
+                    let checkLine: HTMLLIElement | null = null;
                     return (
                       <li key={rowKey} className="build-failed-check"
                         data-verification-run={attempt.run_id}
                         data-verification-scenario={check.scenario_id}
                         data-verification-check={check.check_index}
-                        aria-describedby={reasonID} tabIndex={-1}>
+                        aria-describedby={reasonID} ref={(line) => { checkLine = line; }} tabIndex={-1}>
                         <strong>{title}</strong>
                         {verificationReplies === undefined ? null : (
                           <VerificationFailureReply
@@ -243,6 +244,7 @@ function VerificationAttemptSummary({
                             actions={verificationReplies}
                             runID={attempt.run_id}
                             check={check}
+                            checkLine={() => checkLine}
                             checkLabel={sharedTitle === undefined ? title : `${title} · ${sharedTitle}`}
                             builder={builder}
                             nameBuilder={(builder) => formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey)}

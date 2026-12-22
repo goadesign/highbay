@@ -670,13 +670,13 @@ export async function readBookmarkedVerdict(
   current: VerdictAddress,
   signal: AbortSignal,
   request: WorkspaceRequest,
-  workspace?: Pick<WorkspaceOverview, "team" | "open_build">,
+  workspace: Pick<WorkspaceOverview, "team" | "open_build">,
 ): Promise<{ ok: true; read: VerdictRead } | { ok: false; aborted: boolean; error?: string }> {
   const link = current.checkLink;
   if (link?.kind === "invalid") {
     return { ok: false, aborted: false, error: "This link does not identify a saved verification check." };
   }
-  if (link !== undefined && link.project !== workspace?.team.team) {
+  if (link !== undefined && link.project !== workspace.team.team) {
     return { ok: false, aborted: false, error: "This verification check belongs to a different project." };
   }
   const origin = await request("review_verification", { run_id: current.runID }, signal);
@@ -708,7 +708,7 @@ export async function readBookmarkedVerdict(
     }
     return { ok: false, aborted: false, error };
   }
-  const attempt = workspace?.open_build?.target_progress?.verification?.latest_attempt;
+  const attempt = workspace.open_build?.target_progress?.verification?.latest_attempt;
   // A link to a saved approval must still open its exact record after a rerun.
   if ((current.tab === undefined || current.tab === "overview") && attempt !== undefined &&
       history.result.current_target_id === run.target_id && attempt.target_id === run.target_id &&

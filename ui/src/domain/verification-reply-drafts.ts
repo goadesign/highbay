@@ -16,6 +16,15 @@ export interface VerificationReplyDraft {
   delivery: "draft" | "unknown";
 }
 
+// VerificationReplyContent is the retained edit before the store assigns a revision.
+export type VerificationReplyContent = Omit<VerificationReplyDraft, "revision">;
+
+// hasVerificationReplyContent keeps words, files or uncertain delivery available
+// for recovery. Opening an empty composer does not reserve the old recipient.
+export function hasVerificationReplyContent(edit: VerificationReplyContent): boolean {
+  return edit.words !== "" || edit.files.length > 0 || edit.delivery === "unknown";
+}
+
 // verificationReplyDraftKey distinguishes one saved check from other checks,
 // retries and projects that use the same local browser origin.
 export function verificationReplyDraftKey(scope: string, runID: string, check: VerificationCheckLocation): string {
@@ -63,11 +72,11 @@ export function readVerificationReplyDraft(key: string): Promise<VerificationRep
 export function writeVerificationReplyDraft(
   key: string,
   expected: string | undefined,
-  next: Omit<VerificationReplyDraft, "revision"> | undefined,
+  next: VerificationReplyContent | undefined,
 ): Promise<{ written: boolean; current: VerificationReplyDraft | undefined }> {
   return withReplyDraft(key, "readwrite", (current, drafts) => {
     if (current?.revision !== expected) return { written: false, current };
-    if (next === undefined || next.delivery === "draft" && next.words === "" && next.files.length === 0) {
+    if (next === undefined || !hasVerificationReplyContent(next)) {
       drafts.delete(key);
       return { written: true, current: undefined };
     }
@@ -75,6 +84,13 @@ export function writeVerificationReplyDraft(
     drafts.put(saved, key);
     return { written: true, current: saved };
   });
+}
+
+// discardVerificationReplyDraft lets the reader close when the displayed draft
+// is gone. A different saved revision stays available to the tab that owns it.
+export async function discardVerificationReplyDraft(key: string, revision: string | undefined): Promise<boolean> {
+  const result = await writeVerificationReplyDraft(key, revision, undefined);
+  return result.written || result.current === undefined;
 }
 
 // withReplyDraft resolves only after the browser commits the transaction. It

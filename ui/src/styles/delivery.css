@@ -72,7 +72,7 @@
   overflow-wrap: anywhere;
 }
 
-.brief-files li > .ui-button {
+.verification-reply .brief-files li > .ui-button {
   flex: none;
   white-space: nowrap;
 }

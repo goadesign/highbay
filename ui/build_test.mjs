@@ -943,7 +943,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     )).subjectError,
     build: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).subjectError,
     findings: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).testFindingsError,
-    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request)).error,
+    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request, { team: { team: "library" } })).error,
   };
   for (const [view, operation, status, name, expected] of [
     ["design", "get_change", 404, "not_found", "Highbay could not find a saved design for this request."],

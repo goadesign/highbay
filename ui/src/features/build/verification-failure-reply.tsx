@@ -2,10 +2,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { attachmentError, encodeAttachments } from "../../domain/attachments";
 import type { TeamMessage, VerificationCheckLocation, VerificationRepairBuilder } from "../../types";
-import { Button, FileInput, Icon, LinkButton, Textarea } from "../../ui";
+import { Button, FileInput, Icon, LinkButton, SavedVerificationReply, Textarea } from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 import {
-  readVerificationReplyDraft, verificationReplyDraftKey, writeVerificationReplyDraft, type VerificationReplyDraft,
+  discardVerificationReplyDraft, hasVerificationReplyContent, readVerificationReplyDraft, verificationReplyDraftKey,
+  writeVerificationReplyDraft, type VerificationReplyContent, type VerificationReplyDraft,
 } from "../../domain/verification-reply-drafts";
 
 // VerificationReplyActions uses the current workspace connection for replies
@@ -18,15 +19,14 @@ export interface VerificationReplyActions {
   viewChannel: (messageID?: string, opener?: HTMLButtonElement) => void;
 }
 
-type ReplyContent = Omit<VerificationReplyDraft, "revision">;
-
 // VerificationFailureReply gives one failed check an in-place composer. The
 // saved draft belongs to that check even when the visible repair assignment changes.
-export function VerificationFailureReply({ actions, runID, check, checkLabel, builder, nameBuilder, open, onOpen, onClose }: {
+export function VerificationFailureReply({ actions, runID, check, checkLabel, checkLine, builder, nameBuilder, open, onOpen, onClose }: {
   actions: VerificationReplyActions;
   runID: string;
   check: VerificationCheckLocation;
   checkLabel: string;
+  checkLine: () => HTMLLIElement | null;
   builder?: VerificationRepairBuilder;
   nameBuilder: (builder: VerificationRepairBuilder) => string;
   open: boolean;
@@ -35,17 +35,19 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
 }) {
   const key = verificationReplyDraftKey(actions.draftScope, runID, check);
   const [loaded, setLoaded] = useState(false);
-  const [draft, setDraft] = useState<ReplyContent>();
+  const [draft, setDraft] = useState<VerificationReplyContent>();
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [posted, setPosted] = useState<{ message: TeamMessage; recipientLabel: string }>();
   const saved = useRef<VerificationReplyDraft | undefined>(undefined);
-  const nextEdit = useRef<ReplyContent | undefined>(undefined);
+  const nextEdit = useRef<VerificationReplyContent | undefined>(undefined);
   const saving = useRef<Promise<boolean> | undefined>(undefined);
   const sendingNow = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const replyTrigger = useRef<HTMLButtonElement>(null);
+  const focusRecoveryOnOpen = useRef(false);
   const receipt = useRef<HTMLDivElement>(null);
   const focusAfterSend = useRef(false);
 
@@ -76,7 +78,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
 
   // Coalesce edits while the browser saves. Each write compares the exact
   // saved revision so another tab's text or File selection stays intact.
-  function save(content: ReplyContent) {
+  function save(content: VerificationReplyContent) {
     nextEdit.current = content;
     if (saving.current !== undefined) return saving.current;
     saving.current = (async () => {
@@ -102,21 +104,39 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
     return saving.current;
   }
 
-  function edit(content: ReplyContent) {
-    setDraft(content);
+  function edit(content: VerificationReplyContent) {
+    setDraft(hasVerificationReplyContent(content) ? content : undefined);
     setError(undefined);
     void save(content);
   }
 
-  function startReply() {
-    if (draft === undefined && builder !== undefined) {
-      setDraft({ builder, recipientLabel: nameBuilder(builder), words: "", files: [], delivery: "draft" });
-    }
-    onOpen();
+  function closeReply(returnFocus: boolean) {
+    focusRecoveryOnOpen.current = false;
+    const line = checkLine();
+    onClose();
+    if (returnFocus) window.requestAnimationFrame(() => (replyTrigger.current ?? line)?.focus({ preventScroll: true }));
   }
 
-  const assigned = builder !== undefined && draft !== undefined && draft.builder.handle === builder.handle &&
-    draft.builder.service_key === builder.service_key && draft.builder.generation === builder.generation;
+  // Check the saved revision after any in-flight local write. Never delete
+  // another tab's reply or clear this tab's words on a refusal.
+  async function discardDraft() {
+    setDiscarding(true);
+    try {
+      await saving.current;
+      return await discardVerificationReplyDraft(key, saved.current?.revision);
+    } finally {
+      setDiscarding(false);
+    }
+  }
+
+  // An empty composer follows the current Builder. The first edit carrying
+  // content binds that reply to the displayed assignment.
+  const reply: VerificationReplyContent | undefined = draft ?? (builder === undefined ? undefined : {
+    builder, recipientLabel: nameBuilder(builder), words: "", files: [], delivery: "draft",
+  });
+  const assigned = builder !== undefined && reply !== undefined && reply.builder.handle === builder.handle &&
+    reply.builder.service_key === builder.service_key && reply.builder.generation === builder.generation;
+  const recover = draft !== undefined && !sending && (!assigned || discarding);
   const canSend = !actions.disabled && !sending && assigned &&
     draft !== undefined && (draft.words.trim() !== "" || draft.files.length > 0);
 
@@ -131,7 +151,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
     setError(undefined);
     try {
       const attachments = await encodeAttachments([...draft.files]);
-      const pending: ReplyContent = { ...draft, delivery: "unknown" };
+      const pending: VerificationReplyContent = { ...draft, delivery: "unknown" };
       if (!await save(pending)) return;
       setDraft(pending);
       const result = await actions.request("send_team_message", {
@@ -152,7 +172,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
         else if (cleared === undefined) setError("This browser couldn’t clear the saved draft after posting.");
         else setError("A newer draft for this check is still saved.");
       } else if (result.body !== undefined && result.body.name !== "delivery_unknown") {
-        const refused: ReplyContent = { ...draft, delivery: "draft" };
+        const refused: VerificationReplyContent = { ...draft, delivery: "draft" };
         setDraft(refused);
         if (await save(refused)) setError(result.message);
       }
@@ -164,7 +184,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
     }
   }
 
-  if (!loaded || builder === undefined && draft === undefined && posted === undefined) return null;
+  if (!loaded || reply === undefined && posted === undefined) return null;
   if (posted !== undefined) return (
     <div className="verification-reply" ref={receipt} tabIndex={-1}>
       <p role="status">Sent to {posted.recipientLabel}.</p>
@@ -174,19 +194,35 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
     </div>
   );
-  if (!open || draft === undefined) {
-    const label = draft === undefined || draft.words === "" && draft.files.length === 0 ? "Reply" : "Open reply draft";
+  if (!open || reply === undefined) {
+    const label = recover ? "Open saved reply" : draft === undefined ? "Reply" : "Open reply draft";
     return (
-      <Button ref={replyTrigger} type="button" variant="ghost" onClick={startReply} aria-label={`${label} about ${checkLabel}`}>
+      <Button ref={replyTrigger} type="button" variant="ghost" aria-expanded={false}
+        onClick={() => {
+          focusRecoveryOnOpen.current = recover;
+          onOpen();
+        }} aria-label={`${label} about ${checkLabel}`}>
         {label}
       </Button>
     );
   }
-  const replyLabel = `Reply to ${draft.recipientLabel} in Project channel`;
+  if (recover) {
+    return <SavedVerificationReply draft={draft} assignmentUnavailable={!assigned} focusOnOpen={focusRecoveryOnOpen.current}
+      saveError={error} onClose={() => closeReply(true)} onDiscard={discardDraft}
+      onDiscarded={(returnFocus) => {
+        saved.current = undefined;
+        nextEdit.current = undefined;
+        setDraft(undefined);
+        setError(undefined);
+        closeReply(returnFocus);
+      }}
+      onOpenProjectChannel={(opener) => actions.viewChannel(undefined, opener)} />;
+  }
+  const replyLabel = `Reply to ${reply.recipientLabel} in Project channel`;
   return (
     <form className="verification-reply" onSubmit={(event) => { event.preventDefault(); void send(); }}>
       <p>{replyLabel}</p>
-      {draft.delivery === "unknown" && !sending ? (
+      {reply.delivery === "unknown" && !sending ? (
         <div>
           <p role="status">Highbay couldn’t confirm delivery. Check Project channel before sending again.</p>
           <LinkButton variant="text" onClick={(event) => actions.viewChannel(undefined, event.currentTarget)}>
@@ -194,22 +230,21 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
           </LinkButton>
         </div>
       ) : null}
-      {assigned ? null : <p role="status">The Builder assignment changed. This draft is still available for you to copy.</p>}
-      <Textarea ref={field} aria-label={replyLabel} value={draft.words} rows={3} maxLength={3500}
-        readOnly={sending || !assigned}
-        onChange={(event) => edit({ ...draft, words: event.currentTarget.value })}
+      <Textarea ref={field} aria-label={replyLabel} value={reply.words} rows={3} maxLength={3500}
+        readOnly={sending}
+        onChange={(event) => edit({ ...reply, words: event.currentTarget.value })}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
           event.preventDefault();
           void send();
         }} />
-      {draft.files.length === 0 ? null : (
+      {reply.files.length === 0 ? null : (
         <ul className="brief-files" aria-label="Attached files">
-          {draft.files.map((file, index) => (
+          {reply.files.map((file, index) => (
             <li key={`${index}:${file.name}`}>
               <span>{file.name}</span>
-              <Button type="button" variant="ghost" disabled={sending || !assigned} aria-label={`Remove ${file.name}`}
-                onClick={() => edit({ ...draft, files: draft.files.filter((_, i) => i !== index) })}>Remove</Button>
+              <Button type="button" variant="ghost" disabled={sending} aria-label={`Remove ${file.name}`}
+                onClick={() => edit({ ...reply, files: reply.files.filter((_, i) => i !== index) })}>Remove</Button>
             </li>
           ))}
         </ul>
@@ -217,20 +252,17 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, bu
       <div className="workspace-actions">
         <FileInput ref={picker} hidden multiple onChange={(event) => {
           const files = Array.from(event.currentTarget.files ?? []);
-          const problem = attachmentError([...draft.files], files);
-          if (problem === null) edit({ ...draft, files: [...draft.files, ...files] });
+          const problem = attachmentError([...reply.files], files);
+          if (problem === null) edit({ ...reply, files: [...reply.files, ...files] });
           else setError(problem);
           event.currentTarget.value = "";
         }} />
-        <Button type="button" variant="secondary" disabled={sending || !assigned} onClick={() => picker.current?.click()}>
+        <Button type="button" variant="secondary" disabled={sending} onClick={() => picker.current?.click()}>
           <Icon name="paperclip" /> Attach files
         </Button>
-        <Button type="button" variant="ghost" disabled={sending} onClick={() => {
-          onClose();
-          window.requestAnimationFrame(() => replyTrigger.current?.focus({ preventScroll: true }));
-        }}>Close</Button>
+        <Button type="button" variant="ghost" disabled={sending} onClick={() => closeReply(true)}>Close</Button>
         <Button type="submit" variant="primary" disabled={!canSend}>
-          {sending ? "Sending…" : draft.delivery === "unknown" ? "Send again" : "Send"}
+          {sending ? "Sending…" : reply.delivery === "unknown" ? "Send again" : "Send"}
         </Button>
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}

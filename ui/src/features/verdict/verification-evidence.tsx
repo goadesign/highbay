@@ -7,7 +7,7 @@ import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import { readVerificationReplyDraftKeys, verificationReplyDraftKey } from "../../domain/verification-reply-drafts";
 import type { BuildVerificationList, VerificationCheckLocation, VerificationReviewResult, VerificationScenario } from "../../types";
 import { Badge, Button, Icon, Ledger, LedgerRow, LinkButton, Select, WorkspaceLink } from "../../ui";
-import { SavedVerificationReply } from "./saved-verification-reply";
+import { EvidenceReply } from "./evidence-reply";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
@@ -216,7 +216,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
           {check.text}
         </p>
         {hasDraft && key !== undefined && savedReplies !== undefined ? (
-          <SavedVerificationReply key={key} storageKey={key}
+          <EvidenceReply key={key} storageKey={key}
             onRemove={() => savedReplies.forget(key)} checkLine={() => diagnostic} />
         ) : null}
       </React.Fragment>
