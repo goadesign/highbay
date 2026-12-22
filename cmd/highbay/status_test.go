@@ -70,10 +70,16 @@ func TestStatusVerifiesServerOwnership(t *testing.T) {
 						ProjectName: filepath.Base(state.Record.Directory),
 						Directory:   state.Record.Directory,
 						Stage:       "describe",
-						Roles: []*genproject.RoleStatus{{
-							Role: "builder", Handle: "builder-1", HasTerminal: true, TerminalManaged: true,
-							State: "needs_you", Attention: "silent", Assignment: "nothing_owed",
-						}},
+						Roles: []*genproject.RoleStatus{
+							{
+								Role: "builder", Handle: "builder-1", HasTerminal: true, TerminalManaged: true,
+								State: "needs_you", Attention: "silent", Assignment: "nothing_owed",
+							},
+							{
+								Role: "skeptic", Handle: "skeptic-1", HasTerminal: true, TerminalManaged: true,
+								State: "working", Attention: "none", Assignment: "no_work",
+							},
+						},
 					})))
 					return
 				}
@@ -110,10 +116,13 @@ func TestStatusVerifiesServerOwnership(t *testing.T) {
 				assert.Contains(t, output.String(), `"running":true`)
 				assert.Contains(t, output.String(), `"state":"unknown"`)
 				assert.Contains(t, output.String(), `"attention":"none"`)
+				assert.Contains(t, output.String(), `"state":"working"`)
+				assert.Contains(t, output.String(), `"assignment":"no_work"`)
 				assert.EqualValues(t, 2, calls.Load(), "status follows the authenticated identity")
 				output.Reset()
 				require.NoError(t, runWithRuntime([]string{"status"}, &output, testProjectRuntime()))
 				assert.Contains(t, output.String(), "builder (builder-1) unknown")
+				assert.Contains(t, output.String(), "skeptic (skeptic-1) terminal working · no review due")
 				assert.EqualValues(t, 4, calls.Load(), "text status also follows the authenticated identity")
 				return
 			}

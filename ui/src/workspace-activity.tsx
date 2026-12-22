@@ -9,7 +9,7 @@ import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { matchesStart } from "./domain/launch-choices";
 import {
   canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
-  isConfigurableAgentRole, needsYouLabel,
+  isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
 } from "./domain/roles";
 import type {
   DesignCheckProgress, PersonQuestionRequest, TeamRoleState,
@@ -43,6 +43,7 @@ interface WorkspaceActivityProps {
   workspace: WorkspaceOverview;
   observed: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
+  working: ReadonlySet<string>;
   address: WorkspaceAddress;
   stage?: WorkspaceStageName;
   displayedChangeID: string | null;
@@ -347,9 +348,16 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       active={activityActive} focusOnArrival={showingSelection && agents.state.agentComposerKey === key}
       onRead={agents.focusChannelMessage} onDiscard={() => agents.discardAgentMessage(key)} />,
   }));
-  // Stage-owned and idle agents can be missing from Activity and still have a terminal.
-  const terminalEntry = details.some(({ role }) => role.actions?.some(({ id }) => id === "terminal"))
-    ? undefined : props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal);
+  // Open an active terminal here when its agent has no Activity row, such
+  // as a Builder answering a question outside its build assignment.
+  const rowTerminals = new Set(details.flatMap(({ role }) =>
+    role.actions?.some(({ id }) => id === "terminal") ? [role.handle] : []));
+  const terminalEntries = props.disconnected ? [] : workspace.team.roles.filter((role) =>
+    !rowTerminals.has(role.handle) && !props.working.has(role.handle) && terminalActivityNotice(role) !== undefined);
+  if (terminalEntries.length === 0 && rowTerminals.size === 0) {
+    const entry = props.stageAgents.find((role) => role.has_terminal) ?? workspace.team.roles.find((role) => role.has_terminal);
+    if (entry !== undefined) terminalEntries.push(entry);
+  }
   const stageNames = props.stageAgents.map((role) =>
     formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey));
   const stageWorkMessage = stageNames.length === 0 ? undefined : stageNames.length === 1
@@ -447,10 +455,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
               cards={details} stageWorkMessage={stageWorkMessage} focusHandle={focusHandle}
               focusSubjectID={focusSubject === undefined ? undefined : describeActivitySubject(focusSubject, props.changes).id}
               onFocusHandled={agents.consumeActivityFocus}
-              terminalEntry={terminalEntry === undefined ? undefined : <Button variant="secondary" disabled={props.disabled}
-                onClick={(event) => agents.openTerminal(terminalEntry, event.currentTarget)}>
-                Open {formatSenderName(terminalEntry.role, terminalEntry.service_key, props.serviceTitles, props.singleServiceKey)} terminal
-              </Button>} />
+              terminalEntry={terminalEntries.length === 0 ? undefined : terminalEntries.map((role) => {
+                const name = formatSenderName(role.role, role.service_key, props.serviceTitles, props.singleServiceKey);
+                const action = terminalAction(props, role, `Open ${name} terminal`);
+                return <Button key={role.handle} variant="secondary" disabled={action.disabled} onClick={action.onClick}>
+                  {action.label}
+                </Button>;
+              })} />
             {showingSelection ? <SelectedAgentActivity selection={selection} props={props}
               questions={questions} active={activityActive}
               unsent={selectedReply !== agents.state.agentComposerKey ? undefined :
@@ -535,10 +546,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
   const composing = observed?.composer !== undefined ||
     scopedQuestions.some((question) => personReplyKey(question) === agents.state.agentComposerKey);
   const primaryAction = composing ? undefined : observed?.primaryAction;
-  const actions = observed?.actions ?? (role?.has_terminal ? [{
-    id: "terminal", label: "Open terminal", disabled,
-    onClick: (event: React.MouseEvent<HTMLButtonElement>) => agents.openTerminal(role, event.currentTarget),
-  }] : []);
+  const actions = observed?.actions ?? (role?.has_terminal ? [terminalAction(props, role, "Open terminal")] : []);
   const card: ActivityPanelCard = {
     subjectID: id, title,
     role: {
@@ -653,10 +661,7 @@ function describeAgent(
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
   const roleKind = role.role;
-  const terminal: ActivityPanelAction & { id: string } | undefined = role.has_terminal ? {
-    id: "terminal", label: "Open terminal", disabled,
-    onClick: (event) => agents.openTerminal(role, event.currentTarget),
-  } : undefined;
+  const terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
     id: "recovery", label: "Start", disabled: disabled || agents.state.pendingModelAction !== null,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
@@ -768,6 +773,17 @@ function describeAgent(
     // only on derived completed rows); marking it keeps its later
     // completion path from being mistaken for lost live work.
     role: { ...roleView, settled: state.type === "idle" && roleView.error == null },
+  };
+}
+
+// terminalAction opens the observed terminal from its owner's Activity entry.
+function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, label: string): ActivityPanelAction & { id: string } {
+  const notice = props.disconnected || props.working.has(role.handle) ? undefined : terminalActivityNotice(role);
+  return {
+    id: "terminal",
+    label: notice === undefined ? label : `${label} · ${notice}`,
+    disabled: props.disabled,
+    onClick: (event) => props.agents.openTerminal(role, event.currentTarget),
   };
 }
 

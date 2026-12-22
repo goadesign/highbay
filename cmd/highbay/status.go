@@ -102,7 +102,22 @@ func writeProjectStatus(stdout io.Writer, status *genproject.ProjectStatus) erro
 		fmt.Fprintf(&out, "Attention %s\n", status.Attention)
 	}
 	for _, role := range status.Roles {
-		fmt.Fprintf(&out, "  %s (%s) %s\n", role.Role, role.Handle, role.State)
+		fmt.Fprintf(&out, "  %s (%s) ", role.Role, role.Handle)
+		if role.Role == "skeptic" && role.HasTerminal {
+			out.WriteString("terminal ")
+		}
+		out.WriteString(role.State)
+		if role.Role == "skeptic" {
+			switch role.Assignment {
+			case "no_work":
+				out.WriteString(" · no review due")
+			case "unread", "nothing_owed":
+				out.WriteString(" · review due")
+			default:
+				out.WriteString(" · review assignment unknown")
+			}
+		}
+		out.WriteByte('\n')
 	}
 	_, err := io.WriteString(stdout, hc.PrintableText(out.String()))
 	return err
