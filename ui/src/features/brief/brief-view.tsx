@@ -168,10 +168,10 @@ export function BriefView({
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
   const sent = delivery?.state === "sent" && !staleDelivery;
-  const retryMigrationNotice = heldByMigration && migration.state === "retry_architect";
-  // A read receipt or an outcomes report satisfies the first notice.
-  const retryCheckNotice = !retryMigrationNotice && brief.action === "retry" && hasArchitectProgress;
-  const retryingDelivery = !hasArchitectProgress && delivery?.state === "retry";
+  const retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first";
+  // The saved delivery distinguishes an interrupted first notice from the tests-passed notice.
+  const retryingDelivery = delivery?.state === "retry";
+  const retryCheckNotice = brief.action === "retry" && delivery !== undefined && !retryMigrationNotice && !retryingDelivery;
   const checkingRequest = !heldByMigration && adoption !== undefined && delivery !== undefined && delivery.commit === adoption.repository.commit &&
     (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" ||
       adoption.next_action === "checking_service_imports");

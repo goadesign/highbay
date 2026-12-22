@@ -1522,6 +1522,13 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.match(waitingHtml, /<h1>Your request<\/h1>/);
   assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
   assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
+  const unsentHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, action: "retry", delivery: undefined },
+  }));
+  assert.match(unsentHtml, />Send to Architect</);
+  assert.doesNotMatch(unsentHtml, /Retry test result notice/);
 
 
   // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
@@ -1580,14 +1587,16 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.doesNotMatch(resumeHtml, /Retry request delivery|Send to Architect/);
     if (architectReadAt === undefined) assert.doesNotMatch(resumeHtml, /The Architect read this request/);
   }
-  const firstRetryDuringChecks = renderToStaticMarkup(React.createElement(BriefView, {
-    ...baseBriefProps,
-    team: runningArchitect,
-    adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
-    brief: { ...sentBrief, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
-  }));
-  assert.match(firstRetryDuringChecks, /Retry request delivery/);
-  assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
+  for (const acceptedProgress of [sentBrief, { ...sentBrief, outcomes: earlyDirection }]) {
+    const firstRetryDuringChecks = renderToStaticMarkup(React.createElement(BriefView, {
+      ...baseBriefProps,
+      team: runningArchitect,
+      adoption: { ...passingAdoption, next_action: "wait_for_baseline" },
+      brief: { ...acceptedProgress, action: "retry", delivery: { ...sentBrief.delivery, state: "retry" } },
+    }));
+    assert.match(firstRetryDuringChecks, /Retry request delivery/);
+    assert.doesNotMatch(firstRetryDuringChecks, /Retry test result notice/);
+  }
   const runningChecksHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
     team: runningArchitect,
