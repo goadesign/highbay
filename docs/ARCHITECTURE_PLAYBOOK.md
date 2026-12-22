@@ -101,11 +101,11 @@ publisher keeps other tools' files alongside the generated code and uses
 `gen/highbay_outputs.json` to remove obsolete outputs whose bytes still
 match the record. With no output record, the publisher preserves files the
 current design does not generate. The separate `gen/highbay_manifest.json`
-lets Highbay finish updating files outside `gen/` after an interruption. Files under `gen/` and the
-files listed in that manifest are read-only for Builders. The
-[Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop) gives the
-rules agents follow around generation, and [`highbay gen`](REFERENCE.md#highbay-gen)
-gives the command's contract.
+lets Highbay finish updating files outside `gen/` after an interruption.
+Files under `gen/` and the files listed in that manifest are read-only for
+Builders. The [Golden Path's Loop](../internal/goldenpath/GOLDEN_PATH.md#0-loop)
+gives the rules agents follow around generation. The
+[`highbay gen` reference](REFERENCE.md#highbay-gen) gives the command's contract.
 
 A system's test module in `eval/` is generated from the system it belongs
 to: Highbay's Tester preparation and report check do it during a build, and

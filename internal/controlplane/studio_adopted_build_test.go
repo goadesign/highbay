@@ -710,16 +710,22 @@ func (Service) Ping(_ context.Context, text string) (string, error) { return tex
 		sum, found, err := readGitBlob(t.Context(), repo, base, "go.sum")
 		require.NoError(t, err)
 		require.True(t, found)
-		changed, err := cp.verifyBaseManifestInvariants(t.Context(), repo, "", base, saved,
-			map[string]string{
-				"go.mod": string(mod) + "\nrequire golang.org/x/time v0.16.0\n",
-				"go.sum": string(sum) +
-					"golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
-					"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n",
-			},
-		)
+		updatedManifests := map[string]string{
+			"go.mod": string(mod) + "\nrequire golang.org/x/time v0.16.0\n",
+			"go.sum": string(sum) +
+				"golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
+				"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n",
+		}
+		changed, err := cp.verifyBaseManifestInvariants(t.Context(), repo, "", base, saved, updatedManifests)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"go.mod", "go.sum"}, changed)
+
+		incomplete := commitStudioDeletion(t, repo, base, "base-missing-output-record", genpublish.OutputsPath)
+		_, err = cp.verifyBaseManifestInvariants(t.Context(), repo, "", incomplete, saved, updatedManifests)
+		var refusal interface{ GoaErrorName() string }
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, "unprocessable", refusal.GoaErrorName())
+		assert.ErrorContains(t, err, "updated dependencies altered generated ContractFilesClosure bytes")
 	})
 }
 
