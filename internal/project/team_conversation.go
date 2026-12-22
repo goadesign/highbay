@@ -648,9 +648,9 @@ func removeSavedAttachments(saved []savedAttachment) {
 	}
 }
 
-// cleanDisplayAttachmentName strips directory components, control characters,
-// and Markdown backticks from an uploaded filename and bounds its length.
-func cleanDisplayAttachmentName(raw string) string {
+// cleanAttachmentName strips directory components, control characters, and
+// Markdown backticks from an uploaded filename before either name is shortened.
+func cleanAttachmentName(raw string) string {
 	slashNormalized := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
 	base := filepath.Base(slashNormalized)
 	var b strings.Builder
@@ -664,18 +664,29 @@ func cleanDisplayAttachmentName(raw string) string {
 	if cleaned == "" || cleaned == "." || cleaned == ".." {
 		return "attachment"
 	}
-	runes := []rune(cleaned)
-	if len(runes) > 80 {
-		return string(runes[:80])
-	}
 	return cleaned
+}
+
+// displayAttachmentName bounds the transcript label in characters. Shorten
+// the stem first when the extension leaves room for part of the stem.
+func displayAttachmentName(name string) string {
+	const maxRunes = 80
+	runes := []rune(name)
+	if len(runes) <= maxRunes {
+		return name
+	}
+	extension := filepath.Ext(name)
+	if extensionRunes := utf8.RuneCountInString(extension); extensionRunes > 1 && extensionRunes < maxRunes {
+		return string(runes[:maxRunes-extensionRunes]) + extension
+	}
+	return string(runes[:maxRunes])
 }
 
 // cleanSavedFileName restricts a filename leaf to portable ASCII identifier
 // characters and strips leading dots so saved files never collide with temp files.
-func cleanSavedFileName(displayName string) string {
+func cleanSavedFileName(name string) string {
 	var b strings.Builder
-	for _, r := range displayName {
+	for _, r := range name {
 		switch {
 		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
 			r == '.', r == '_', r == '-':
@@ -749,11 +760,11 @@ func (s *Server) planAttachments(
 		if _, err := rand.Read(suffix[:]); err != nil {
 			return nil, userTeamError(teamUnavailable(ctx, "attachment_id", "state"))
 		}
-		displayName := cleanDisplayAttachmentName(att.Name)
-		safeLeaf := cleanSavedFileName(displayName)
+		name := cleanAttachmentName(att.Name)
+		safeLeaf := cleanSavedFileName(name)
 		fileName := fmt.Sprintf("att-%d-%d-%s-%s", nowMs, idx+1, hex.EncodeToString(suffix[:]), safeLeaf)
 		planned = append(planned, savedAttachment{
-			displayName: displayName,
+			displayName: displayAttachmentName(name),
 			mediaType:   cleanAttachmentMediaType(att.MediaType),
 			path:        filepath.Join(dir, fileName),
 			byteLen:     len(att.Data),

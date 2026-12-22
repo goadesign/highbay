@@ -901,8 +901,9 @@ func TestSendVerificationReply(t *testing.T) {
 // TestSendMessageAttachments verifies that uploaded files are written as 0600
 // files inside the project's isolated sibling attachments directory (never inside
 // State.Dir or the workspace), sanitized, never inlined into Chorus channel
-// history (protecting secrets in .env or config files), accepted with empty text,
-// and rolled back if Chorus refuses before appending the message.
+// history (protecting secrets in .env or config files), and rolled back if
+// Chorus refuses before appending the message. An attachment-only message
+// preserves the file's extension in the transcript and the saved filename.
 func TestSendMessageAttachments(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
@@ -969,16 +970,39 @@ func TestSendMessageAttachments(t *testing.T) {
 			"State.Dir stays isolated from chat attachments: %s", entry.Name())
 	}
 
-	// Attachment-only message (empty Text) succeeds cleanly.
+	// Read an attachment-only message from Chorus after sending. The 86-rune
+	// name must fit both limits without dropping .txt. The saved name drops
+	// the leading punctuation, so it can keep more of the original stem.
+	const prefix = "refund-summary-"
+	padding := strings.Repeat("_", 20)
+	longName := padding + prefix + strings.Repeat("é", 47) + ".txt"
+	txtContent := []byte("The refund receipt includes the original payment method.\n")
 	onlyAtt, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 		To:   "guide",
 		Text: "",
 		Attachments: []*genhighbay.TeamMessageAttachment{
-			{Name: "wireframe.png", MediaType: "image/png", Data: pngBytes},
+			{Name: longName, MediaType: "text/plain", Data: txtContent},
 		},
 	}, nil)
 	require.NoError(t, err)
-	assert.Contains(t, onlyAtt.Text, "**Attached files** (read from disk if needed):\n- `wireframe.png`")
+	observeChorus(t, server, fakes)
+	conversation, err := server.ReadConversation(t.Context())
+	require.NoError(t, err)
+	require.NotEmpty(t, conversation.Messages)
+	last := conversation.Messages[len(conversation.Messages)-1]
+	require.Equal(t, onlyAtt.ID, last.ID)
+	displayName := padding + prefix + strings.Repeat("é", 41) + ".txt"
+	assert.Contains(t, last.Text, "**Attached files** (read from disk if needed):\n- `"+displayName+"`")
+	_, savedPath, found := strings.Cut(last.Text, " — saved at `")
+	require.True(t, found)
+	savedPath, found = strings.CutSuffix(savedPath, "`")
+	require.True(t, found)
+	assert.Equal(t, attDir, filepath.Dir(savedPath))
+	savedLeaf := prefix + strings.Repeat("_", 45) + ".txt"
+	assert.True(t, strings.HasSuffix(filepath.Base(savedPath), "-"+savedLeaf), "saved file name: %s", filepath.Base(savedPath))
+	savedBytes, err := os.ReadFile(savedPath)
+	require.NoError(t, err)
+	assert.Equal(t, txtContent, savedBytes)
 
 	entriesBeforeFail, err := os.ReadDir(attDir)
 	require.NoError(t, err)

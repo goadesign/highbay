@@ -5192,8 +5192,11 @@ addresses the channel's agents. Supply `reply_to` to reply to a message in
 the channel. A team message with no mention or reply to a present agent
 addresses the Architect. Highbay writes uploaded attachments as `0600` files
 in `attachments-<project_id>/` and appends a list of their locations so coding
-agents can read the files from disk. Highbay removes files for a definite
-refusal and keeps files a possibly delivered post might reference.
+agents can read the files from disk. Highbay sanitizes the name shown in the
+conversation and the name saved on disk. When a name needs shortening, Highbay
+shortens its stem first if the extension fits the applicable limit. Highbay
+removes files for a definite refusal and keeps files a possibly delivered
+post might reference.
 
 An addressed Architect starts when there is no active one. The Skeptic starts
 when directly mentioned or when an `@all` message addresses a registered
