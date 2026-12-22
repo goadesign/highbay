@@ -135,9 +135,7 @@ export function DetailPane({
       if (opener?.closest("#highbay-agents[hidden]") != null) {
         const previousFocus = document.activeElement;
         window.requestAnimationFrame(() => {
-          if (document.activeElement === previousFocus && opener.closest("[hidden], [inert]") === null) {
-            restore();
-          }
+          if (document.activeElement === previousFocus) restore();
         });
       } else {
         restore();

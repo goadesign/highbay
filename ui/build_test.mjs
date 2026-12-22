@@ -6498,7 +6498,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
-  const emptyActivityDrafts = new Map();
+  const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
@@ -6518,7 +6518,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+    agents: { state: idleActivity },
     disabled: false,
     disconnected: false,
   }));
@@ -6547,7 +6547,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: { agentMessageDrafts: emptyActivityDrafts } }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: { state: idleActivity }, disabled: false, disconnected: false,
     }));
     assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
   }
@@ -6570,10 +6570,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { agentMessageDrafts: emptyActivityDrafts } },
+      ...activityProps, agents: { state: idleActivity },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
@@ -6605,7 +6605,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       address: { kind: "project" }, delivery,
       changes: [], serviceTitles: new Map(),
-      agents: { state: { open, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null } },
       disabled: false, disconnected: false,
     }));
   };
@@ -10309,12 +10309,13 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   assert.ok(html.includes('<h2 id="orders-dialog-title"'), "ModalDialog uses h2 so pages keep one primary h1");
   assert.equal(html.includes('<h1 id="orders-dialog-title"'), false, "ModalDialog must not emit a competing h1");
 
-  const body = { isConnected: true };
-  const docEl = { isConnected: true };
-  const closeBtn = { isConnected: true };
-  const opener = { isConnected: true };
-  const fallback = { isConnected: true };
-  const externalInput = { isConnected: true };
+  const available = { isConnected: true, closest: () => null };
+  const body = { ...available };
+  const docEl = { ...available };
+  const closeBtn = { ...available };
+  const opener = { ...available };
+  const fallback = { ...available };
+  const externalInput = { ...available };
   const dialog = { contains: (node) => node === closeBtn };
 
   assert.equal(
@@ -10342,6 +10343,26 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     null,
     "never steals focus when an action deliberately moved focus outside the dialog",
   );
+  for (const attribute of ["[hidden]", "[inert]"]) {
+    const unavailable = { ...available, closest: (selector) => selector.includes(attribute) ? {} : null };
+    assert.equal(
+      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: unavailable,
+        fallback: () => fallback }),
+      fallback,
+      "uses a visible fallback when the connected opener became " + attribute,
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: null,
+        fallback: () => unavailable }),
+      null,
+      "skips a fallback that became " + attribute,
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: unavailable, body, documentElement: docEl, dialog, opener }),
+      opener,
+      "can restore focus when the active element became " + attribute,
+    );
+  }
 
   // Mounted ModalDialog unmount-while-open restores focus to its opener (or fallback
   // when the opener was removed from the DOM before unmount).
@@ -13372,7 +13393,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
     const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
-    const emptyActivityDrafts = new Map();
+    const openActivity = { open: true, tab: "activity", terminal: null, agentMessageDrafts: new Map(),
+      modelsOpen: false, modelActionFailure: null };
     dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     Object.defineProperty(dom.window.document, "scrollingElement", { value: dom.window.document.documentElement });
     let opened;
@@ -13394,7 +13416,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       address: { kind: "change", id: "receipts" },
       changes: [{ change_id: "receipts", summary: "Update receipts" }],
       serviceTitles: new Map(), agents: {
-        state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts },
+        state: openActivity,
         collapse: () => { collapsed = true; },
       }, disabled: false, disconnected: false,
       onNavigate: (address) => { opened = address; },
@@ -13420,7 +13442,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-      agents: { state: { open: true, tab: "activity", terminal: null, agentMessageDrafts: emptyActivityDrafts } },
+      agents: { state: openActivity },
       disabled: false, disconnected: false,
     }));
     React.act(() => renderRoster(roster.slice(0, 15)));

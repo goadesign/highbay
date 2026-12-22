@@ -33,7 +33,7 @@ export interface ModalDialogProps {
 
 // resolveDialogReturnFocus decides which element should receive focus after
 // ModalDialog closes or unmounts. It returns null whenever focus already moved
-// intentionally to a connected element outside the closing dialog.
+// to an available element outside the closing dialog.
 export function resolveDialogReturnFocus(input: {
   active: Element | null;
   body: Element | null;
@@ -43,11 +43,11 @@ export function resolveDialogReturnFocus(input: {
   fallback?: () => HTMLElement | null;
 }): HTMLElement | null {
   const { active, body, documentElement, dialog, opener, fallback } = input;
-  const focusLost = active === null || active === body || active === documentElement ||
-    !active.isConnected || (dialog !== null && dialog.contains(active));
+  const focusLost = active === body || active === documentElement ||
+    !isAvailableFocusTarget(active) || (dialog !== null && dialog.contains(active));
   if (!focusLost) return null;
-  const target = opener !== null && opener.isConnected ? opener : fallback?.() ?? null;
-  return target !== null && target.isConnected ? target : null;
+  const target = isAvailableFocusTarget(opener) ? opener : fallback?.();
+  return isAvailableFocusTarget(target) ? target : null;
 }
 
 // ModalDialog synchronizes React open state with HTMLDialogElement.showModal()
@@ -242,4 +242,9 @@ export function ModalDialog({
       </DialogPortalContext.Provider>
     </dialog>
   );
+}
+
+// isAvailableFocusTarget excludes controls left mounted by hidden or inert panels.
+function isAvailableFocusTarget(element: Element | null | undefined): element is Element {
+  return element?.isConnected === true && element.closest("[hidden], [inert]") === null;
 }
