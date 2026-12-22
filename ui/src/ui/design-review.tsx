@@ -243,9 +243,12 @@ interface QuestionCardProps {
   options: readonly QuestionChoice[];
   answer?: string;
   answerNotice?: React.ReactNode;
-  // channelNotify names the agents an answer the card posts to Project
-  // channel notifies. Cards whose answers are saved on the proposal without
-  // posting leave it out.
+  // channelNotify names, as a sentence names them, the agents every answer
+  // the card posts to Project channel notifies: "the Architect". Choosing an
+  // option posts at once, so the card's own notice says who reads the answer
+  // before the options and describes each of them, the answer field and
+  // Send. Cards whose answers are saved on the proposal without posting
+  // leave it out.
   channelNotify?: string;
   draft: QuestionDraft;
   draftSaveFailed: boolean;
@@ -264,11 +267,13 @@ export interface QuestionDraft {
 }
 
 // QuestionCard sends an option on activation and keeps impact preview beside it.
+// A card that posts its answers says so before its options.
 export function QuestionCard({
   question, explanation, progress, headerAction, options, answer, answerNotice, channelNotify, draft, draftSaveFailed, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
+  const audienceID = channelNotify === undefined ? undefined : `${id}-audience`;
   const words = draft.words.trim();
   function sendWords() {
     if (!disabled && words !== "") onAnswer({ type: "custom_answer", value: words });
@@ -291,6 +296,12 @@ export function QuestionCard({
       ) : answer === undefined ? null : (
         <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>
       )}
+      {channelNotify === undefined ? null : (
+        <p id={audienceID} className="ui-channel-audience">
+          {"Everyone in Project channel can read your answer. Choosing an option posts it immediately. " +
+            `It notifies ${channelNotify} and anyone you @mention in your own words.`}
+        </p>
+      )}
       <div className="ui-question-box">
         <div role="group" aria-labelledby={id} onKeyDown={(event) => {
           if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -308,7 +319,8 @@ export function QuestionCard({
             return (
               <div className="ui-question-option" key={item.answer.type + ":" + item.label} data-preview={item.previewOpen || undefined}>
                 <button className="ui-question-pick" type="button" disabled={disabled} aria-labelledby={labelID}
-                  aria-describedby={item.detail === undefined ? undefined : labelID + "-detail"}
+                  aria-describedby={[item.detail === undefined ? undefined : labelID + "-detail", audienceID]
+                    .filter((value) => value !== undefined).join(" ") || undefined}
                   onClick={() => onAnswer(item.answer)}>
                   <span>
                     <strong id={labelID}>{item.label}</strong>
@@ -331,7 +343,7 @@ export function QuestionCard({
         {impactSummary}
         <div className="ui-question-foot">
           <Textarea aria-label="Your answer" placeholder="Answer in your own words" rows={1}
-            aria-describedby={[channelNotify === undefined ? undefined : `${id}-audience`, draftSaveFailed ? `${id}-save-warning` : undefined]
+            aria-describedby={[audienceID, draftSaveFailed ? `${id}-save-warning` : undefined]
               .filter((value) => value !== undefined).join(" ") || undefined}
             value={draft.words} readOnly={disabled}
             onChange={(event) => onDraft({ choice: "custom", words: event.currentTarget.value })}
@@ -341,9 +353,8 @@ export function QuestionCard({
                 sendWords();
               }
             }} />
-          <Button type="submit" variant="primary" disabled={disabled || words === ""}>Send</Button>
+          <Button type="submit" variant="primary" disabled={disabled || words === ""} aria-describedby={audienceID}>Send</Button>
         </div>
-        {channelNotify === undefined ? null : <ProjectChannelAudience id={`${id}-audience`} notify={channelNotify} />}
         {draftSaveFailed ? <p id={`${id}-save-warning`} className="workspace-error" role="alert">
           Your changes couldn’t be saved. Copy your answer before leaving this page.
         </p> : null}

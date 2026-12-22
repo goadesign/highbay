@@ -411,8 +411,9 @@ shows the alternatives and records your choice as a **design decision**.
 When a proposal has open questions, the **Design** overview shows the first
 question. Select an option to send it. Use **See what changes** to preview an
 option's effect before choosing it, or enter your own words and select **Send**.
-A question that is not linked to a flow says before you answer that your
-answer goes to the Architect in Project channel. The post quotes the question
+A question that is not linked to a flow says above its options that everyone
+in Project channel can read your answer and that choosing an option posts it
+immediately. Your answer notifies the Architect. The post quotes the question
 and a chosen option as text, so a mention in them notifies nobody; a mention in
 your own words notifies that agent.
 The answer appears where the question was, and the next open question appears
@@ -501,8 +502,8 @@ proposal it came from. If the proposal changes while you are answering,
 open the latest proposal to continue the question with your unsent answer.
 If the Architect removed the question, Highbay shows it with your draft.
 Use **Send to Architect** to post both to Project channel, or **Discard** to
-remove the draft. The post quotes the question and links to the proposal you
-answered, so only mentions in words you typed notify agents.
+remove the draft. The post quotes the question and includes the address of
+the proposal you answered, so only mentions in words you typed notify agents.
 **Skip for now** leaves the question open. **Not now** keeps the whole
 proposal for later and removes its questions from **Needs you**. Open the
 **Kept for later** row in Work to answer the remaining questions. Answering

@@ -8858,19 +8858,35 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     snapshot: snap, questions: [cardQuestion], activeKey: cardQuestion.key, draft: { choice: "", words: "" }, disabled: false,
     onPreview: () => {}, onDraft: () => {}, onAnswer: () => {},
   }));
-  assert.ok(channelHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message."),
+  const questionAudience = "Everyone in Project channel can read your answer. Choosing an option posts it immediately. " +
+    "It notifies the Architect and anyone you @mention in your own words.";
+  assert.ok(channelHtml.includes(questionAudience),
     "a Change Card question says its answer is posted to Project channel before the person answers");
-  // A screen reader hears the notice when the person tabs into the field they write in.
-  const describesWithAudience = (html) => {
-    const ids = /aria-describedby="([^"]+)"/.exec(html.match(/<textarea[^>]*>/)?.[0] ?? "")?.[1].split(" ") ?? [];
+  // Choosing an option posts at once, so the notice comes before the first
+  // option, and every control that posts is described by it.
+  assert.ok(channelHtml.indexOf("ui-channel-audience") >= 0 &&
+    channelHtml.indexOf("ui-channel-audience") < channelHtml.indexOf('class="ui-question-pick"'),
+  "the Project channel notice comes after the options, so a person can post before reading it");
+  const describesWithAudience = (html, tag) => {
+    const ids = /aria-describedby="([^"]+)"/.exec(tag)?.[1].split(" ") ?? [];
     return ids.some((id) => html.includes(`<p id="${id}" class="ui-channel-audience">`));
   };
-  assert.ok(describesWithAudience(channelHtml), "the answer field is not described by who reads and is notified by the answer");
+  const postingControls = [
+    ...(channelHtml.match(/<button class="ui-question-pick"[^>]*>/g) ?? []),
+    ...(channelHtml.match(/<textarea[^>]*>/g) ?? []),
+    ...(channelHtml.match(/<button[^>]*type="submit"[^>]*>/g) ?? []),
+  ];
+  assert.equal(postingControls.length, 4, "expected two options, the answer field and Send");
+  for (const tag of postingControls) {
+    assert.ok(describesWithAudience(channelHtml, tag), `a control that posts is not described by its audience: ${tag}`);
+  }
+  assert.ok(!stepperHtml.includes("-audience"), "a saved Story Decision answer describes no Project channel audience");
   const askHtml = renderToStaticMarkup(React.createElement(RowRequest, {
     words: "", intent: "ask", saving: false, disabled: false, error: null, onWords() {}, onCancel() {}, onSend() {},
   }));
   assert.ok(askHtml.includes("Notify Architect and anyone you @mention. Everyone in Project channel can read your message.") &&
-    describesWithAudience(askHtml), "the question field is not described by who reads and is notified by the question");
+    describesWithAudience(askHtml, askHtml.match(/<textarea[^>]*>/)?.[0] ?? ""),
+  "the question field is not described by who reads and is notified by the question");
   const [firstQuestion] = items;
   const changedQuestion = {
     ...firstQuestion,

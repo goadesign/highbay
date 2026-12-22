@@ -352,7 +352,7 @@ export function DecisionStepper({
         options={options}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
         headerAction={changedChoice ? undefined : reviewLater}
-        channelNotify={answerPostsToChannel(active) ? "Architect and anyone you @mention" : undefined}
+        channelNotify={answerPostsToChannel(active) ? "the Architect" : undefined}
         answer={active.answer} answerNotice={draftSource === undefined ? answerNotice : (
           <WorkspaceLink variant="quiet" onNavigate={onNavigate}
             address={{ kind: "change", id: draftSource.changeId, proposal: { revision: draftSource.revision, saved: true } }}>
