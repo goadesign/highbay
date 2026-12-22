@@ -4321,6 +4321,10 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     throw new Error("Back focused a deep result without keeping it visible after narrower wrapping");
   }
   await setViewport(tab, 1440, 900);
+  // The focused row sits near the bottom of the list, below where the pane
+  // will end once only the window's height shrinks, so Back must bring it
+  // into view. The pane keeps the same distance from the window's bottom.
+  const shorterHeight = 630;
   const desktopList = await evaluate(tab, `(() => {
     const body = document.querySelector('[data-baseline-output] .dp-body');
     const row = ${deepFailure};
@@ -4330,16 +4334,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     const width = body.clientWidth;
     const height = body.clientHeight;
     row.focus({ preventScroll: true });
-    return { width, height, bottom: bounds.bottom, visible: row === document.activeElement && bounds.bottom <= visible.bottom };
+    return { width, height, visible: row === document.activeElement && bounds.bottom <= visible.bottom,
+      hiddenWhenShorter: bounds.top > ${shorterHeight} - (innerHeight - visible.bottom) };
   })()`);
-  if (!desktopList.visible || desktopList.bottom < 740) {
+  if (!desktopList.visible || !desktopList.hiddenWhenShorter) {
     throw new Error("The height-only fixture did not focus a visible result near the bottom of the desktop list");
   }
   await pressEnter(tab);
   if ((await until(tab, `document.querySelector('[data-baseline-output] h2')?.textContent.startsWith('TestReport')`)).timed_out) {
     throw new Error("The height-only fixture did not open a result near the bottom of the desktop list");
   }
-  await setViewport(tab, 1440, 630);
+  await setViewport(tab, 1440, shorterHeight);
   if ((await until(tab, `(() => {
     const body = document.querySelector('[data-baseline-output] .dp-body');
     return body.clientWidth === ${desktopList.width} && body.clientHeight < ${desktopList.height};
