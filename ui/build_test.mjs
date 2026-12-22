@@ -6780,6 +6780,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
     stageAgents: [],
     working: new Set(),
     observed: [{
@@ -6803,22 +6804,34 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, /class="activity-panel-line"><strong>Architect<\/strong> <span class="activity-panel-separator">·<\/span> Stopped/);
   assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
 
-  // "New messages" ends the row, or is the row's only control when nobody is
-  // working, and the row never says that nobody is working.
+  // "New messages" ends the Agents box. With nobody working the box is a
+  // quiet "Agents" toggle that never says that nobody is working.
   const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {} };
   const idleProject = {
     stageAgents: [], working: new Set(), observed: [],
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [], recent_messages: [], channel: "#team" } },
     address: { kind: "build" }, changes: [], serviceTitles: new Map(), disabled: false, disconnected: false,
   };
-  const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...idleProject, agents: { state: idleActivity } }));
-  assert.doesNotMatch(quiet, /workspace-activity-panel|New messages/, "an idle project with nothing unread shows no row");
-  const unreadIdle = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...idleProject, agents: unreadAgents }));
-  assert.match(unreadIdle, /data-tone="idle"[\s\S]*data-news-only="true"><button[^>]*data-news="true">New messages<\/button><\/div><\/section>$/,
-    "an idle project with unread posts shows only New messages");
+  const empty = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: false, agents: { state: idleActivity },
+  }));
+  assert.doesNotMatch(empty, /workspace-activity-panel|New messages/,
+    "a project with no change, design, agent or message shows no Agents box");
+  const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: true, agents: { state: idleActivity },
+  }));
+  assert.match(quiet, /data-tone="idle" data-quiet="true"[\s\S]*id="highbay-agents-toggle"[^>]*>[\s\S]*?<span class="activity-panel-name">Agents<\/span>/,
+    "an idle project shows a quiet Agents toggle");
+  assert.doesNotMatch(quiet, /Nobody is working|<strong>|New messages/, "the quiet box names no agent and no idle state");
+  const unreadIdle = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    ...idleProject, showAgents: true, agents: unreadAgents,
+  }));
+  assert.match(unreadIdle, /data-quiet="true"[\s\S]*>Agents<\/span>[\s\S]*data-news="true">New messages<\/button><\/div><\/section>$/,
+    "an idle project with unread posts shows Agents and New messages");
   assert.doesNotMatch(unreadIdle, /Nobody is working|<strong>/, "the idle cue names no agent and no idle state");
   assert.match(unreadIdle, /role="status">New messages in Project channel\.</, "the cue is announced");
   const stoppedUnread = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
     stageAgents: [], working: new Set(),
     observed: [{ subject: { type: "change", value: "chg-updating" }, work: [agentActivityFixture(stoppedArchitect.handle, "stopped")] }],
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" } },
@@ -6840,6 +6853,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       stageAgents: [],
       working: new Set(),
       observed: [{
@@ -6871,9 +6885,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       ...activityProps, agents: { state: idleActivity },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
@@ -6898,6 +6914,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const renderProjectActivity = (work, roles = roster, open = false, delivery) => {
     const observed = [{ subject: { type: "project", value: {} }, work }];
     return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    showAgents: true,
       stageAgents: [],
       observed, working: workingAgentHandles(observed),
       workspace: {
@@ -7867,6 +7884,7 @@ test("Build Activity reads and replies to the exact Architect question across tw
   };
   const render = (agents) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     workspace, agents, observed, stageAgents: [builder], working: new Set(), address: { kind: "build" }, disabled: false, disconnected: false,
+    showAgents: true,
     changes: [{ change_id: "orders", summary: "Orders" }, { change_id: "returns", summary: "Returns" }],
     serviceTitles: new Map(),
   }));
@@ -7972,8 +7990,8 @@ test("Build Activity reads and replies to the exact Architect question across tw
   assert.ok(reload.hasUnsavedDraft());
   assert.deepEqual([...reload.agentDraftWords()], [draft], "only this workspace and team's legacy draft is restored");
   const collapsed = render(reload).match(/<section[^>]*data-tone="idle"[\s\S]*?<\/section>/)?.[0] ?? "";
-  assert.match(collapsed, /id="highbay-activity-toggle"[^>]*>.*Unsent reply/s);
-  assert.doesNotMatch(collapsed, /activity-panel-dot/, "an unsent reply alone does not signal agent work");
+  assert.match(collapsed, /id="highbay-agents-toggle"[^>]*>.*Unsent reply/s);
+  assert.doesNotMatch(collapsed, /data-beacon/, "an unsent reply alone does not signal agent work");
   reload.openActivity();
   assert.match(render(reload), /Confirm packing before pickup\.\n\nKeep both copies\./);
   assert.match(render(reload), /Copy draft.*Discard draft.*Orders context.*Open original in Project channel/s);
@@ -9997,9 +10015,6 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
     statusUnknown: false,
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    showAgents: false,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -10713,9 +10728,6 @@ test("workspace bar hides Needs you at zero, unifies project home link, and Need
     needsYouTray: React.createElement(NeedsYouTray, trayBaseProps),
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    showAgents: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -10737,9 +10749,6 @@ test("workspace bar hides Needs you at zero, unifies project home link, and Need
     }),
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    showAgents: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -11919,9 +11928,6 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     buildStatus: "Build needs attention",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildStatusAttention: true,
-    showAgents: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
@@ -13328,43 +13334,45 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(rolesMod.hasLiveManagedWork([attachedRole], attachedWork), false, "attached session never pulses the managed Agents beacon");
   assert.equal(rolesMod.hasLiveManagedWork([progressRole, assignedBuilder], waitingWork), false, "queued or waiting work stays quiet");
 
-  // 2. WorkspaceBar: constant-width Agents dot, cross-scope Build run pip, attention priority, and offline silence.
+  // 2. The Agents box's dot pulses during live managed work, shows attention
+  //    first, and stays quiet while the page is offline or nobody works.
+  const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
+  const live = [{ subject: { type: "project", value: {} }, work: [agentActivityFixture(progressRole.handle, "reading")] }];
+  const box = (props) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    stageAgents: [], working: rolesMod.workingAgentHandles(live), observed: live,
+    workspace: { designing: [], merged: [], waiting: [], team: { roles: [progressRole], recent_messages: [], channel: "#team" } },
+    address: { kind: "project" }, changes: [], serviceTitles: new Map(),
+    agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null } },
+    disabled: false, disconnected: false, showAgents: true, agentsAttention: false, agentsWorking: true,
+    ...props,
+  }));
+  const liveBox = box({});
+  assert.ok(liveBox.includes('class="activity-panel-dot" aria-hidden="true" data-beacon="working"'),
+    "the Agents box's dot pulses while managed work is live");
+  assert.ok(liveBox.includes('aria-describedby="highbay-agents-status"') && liveBox.includes("Agents are working"),
+    "the Agents box announces live managed work");
+  const attentionBox = box({ agentsAttention: true });
+  assert.ok(attentionBox.includes('data-beacon="attention"') && attentionBox.includes("Needs attention"),
+    "attention takes the Agents box's dot when an agent needs the person");
+  assert.equal(attentionBox.includes('data-beacon="working"'), false, "the pulse yields to attention");
+  const offlineBox = box({ disconnected: true });
+  assert.equal(offlineBox.includes("data-beacon") || offlineBox.includes("highbay-agents-status"), false,
+    "a disconnected page pauses the Agents pulse and its announcement");
+  assert.equal(box({ agentsWorking: false }).includes("data-beacon"), false,
+    "the Agents box's dot stays quiet when no managed work is live");
+
+  // 2a. WorkspaceBar: cross-scope Build run pip and offline silence.
   const barProps = {
     project: "Shop",
     reviewCount: 0,
     statusUnknown: false,
     disconnected: false,
     address: { kind: "project" },
-    showAgents: true,
-    agentsAttention: false,
-    agentsWorking: true,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
     onNewChange: () => {},
     onSupport: () => {},
     onReference: () => {},
   };
-  const liveBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, barProps));
-  assert.ok(liveBarHtml.includes('class="workspace-crew-dot" data-tone="working" data-pulse="true"'),
-    "WorkspaceBar renders constant-width pulsing Agents beacon when managed work is active");
-  assert.ok(liveBarHtml.includes('data-working="true"'),
-    "WorkspaceBar marks Agents button data-working=true during live managed work");
-  assert.ok(liveBarHtml.includes('aria-describedby="highbay-agents-status"') && liveBarHtml.includes("Agents are working"),
-    "WorkspaceBar announces live managed background work on the Agents button for assistive tech");
-
-  const attentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
-    ...barProps,
-    agentsAttention: true,
-    agentsWorking: true,
-  }));
-  assert.ok(attentionBarHtml.includes('class="workspace-crew-dot" data-tone="attention"'),
-    "Attention indicator takes precedence on the constant-width Agents dot when an agent needs input");
-  assert.ok(attentionBarHtml.includes('aria-describedby="highbay-agents-status"') && attentionBarHtml.includes("Needs attention"),
-    "WorkspaceBar announces attention state on the Agents button");
-  assert.equal(attentionBarHtml.includes('data-pulse="true"'), false,
-    "Agents live pulse yields cleanly when attention indicator is shown");
-
   const offlineBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
     disconnected: true,
@@ -13374,13 +13382,10 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     buildStatusPulse: true,
   }));
   assert.equal(offlineBarHtml.includes('data-pulse="true"'), false,
-    "Disconnected WorkspaceBar pauses both Agents and Build run pulses");
-  assert.equal(offlineBarHtml.includes('aria-label="Agents, working"'), false,
-    "Disconnected WorkspaceBar clears live working aria-label on Agents button");
+    "Disconnected WorkspaceBar pauses the Build run pulse");
 
   const idleBuildBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
-    agentsWorking: false,
     buildStatus: "Building",
     buildAddress: { kind: "build" },
     buildStatusAttention: false,
@@ -13393,7 +13398,6 @@ test("Pulsating background-activity beacons animate live managed work and stay q
 
   const verifyBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
-    agentsWorking: false,
     buildStatus: "Verifying",
     buildAddress: { kind: "build" },
     buildStatusAttention: false,
@@ -13401,12 +13405,9 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.ok(verifyBarHtml.includes('class="workspace-run-pip" data-pulse="true"'),
     "Active verification pulses the top-bar Build run pip even with no active workers");
-  assert.ok(verifyBarHtml.includes('class="workspace-crew-dot" data-tone="idle"'),
-    "Agents pill stays quiet during verification when no workers are active");
 
   const buildAttentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
-    agentsWorking: false,
     buildStatus: "Build needs attention",
     buildAddress: { kind: "build" },
     buildStatusAttention: true,
@@ -13660,8 +13661,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
       }
     });
   }
-  assert.ok(/\.workspace-crew-dot\[data-pulse=(?:"true"|true)\]/.test(css),
-    "embedded CSS styles top-bar Agents live pulse");
+  assert.ok(/\.activity-panel-dot\[data-beacon=(?:"working"|working)\]\s*\{[^}]*animation:\s*highbay-beacon-core/.test(css),
+    "embedded CSS pulses the Agents box's dot");
   assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Build run pip pulse");
   assert.equal(html.includes("dismissedYouMessageKey") || html.includes("highbay.dismissed-you-message"), false,
@@ -13713,7 +13714,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const convMod = bundleModule("src/domain/conversation.ts");
   const teamMod = bundleModule("src/ui/team-activity.tsx");
   const buildViewMod = bundleModule("src/features/build/build-view.tsx");
-  const barMod = bundleModule("src/ui/workspace-bar.tsx");
 
   // 1. formatRelativeTime never prints "0 min ago" between 45s and 59s.
   const now = 1_700_000_120_000;
@@ -13755,15 +13755,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting), true);
   assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting, new Set(["builder-1"])), false,
     "settled errored builder does not light up Agents attention dot");
-
-  // 4. Desktop WorkspaceBar marks open dock with data-open="true" for caret rotation.
-  const openBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
-    project: "Shop", disconnected: false,
-    address: { kind: "project" }, showAgents: true, agentsOpen: true, agentsAttention: false,
-    onAgents: () => {}, onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
-  }));
-  assert.ok(openBarHtml.includes('id="highbay-agents-toggle"') && openBarHtml.includes('data-open="true"'),
-    "open Agents toggle exposes data-open=true so the caret rotates upward");
 
   // 5. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
@@ -13949,6 +13940,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
           }) : null),
           React.createElement(WorkspaceActivity, {
             key: "new-phone-question",
+            showAgents: true,
             stageAgents: [],
             working: new Set(hasBackgroundWork ? [roster[0].handle] : []),
             observed: hasBackgroundWork ? [{ subject: { type: "project", value: {} },
@@ -13967,7 +13959,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(agents.state.open, false, "the newly visible question wins over the saved disclosure");
       assert.equal(dom.window.localStorage.getItem(preference), "closed");
 
-      React.act(() => agents.toggle());
+      React.act(() => host.querySelector("#highbay-agents-toggle").click());
       assert.equal(agents.state.open, true, "the person can reopen Activity on this question");
       hasQuestion = false;
       React.act(renderQuestionStage);
@@ -13998,6 +13990,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         const state = hasTerminal ? "working" : "error";
         root.render(React.createElement(WorkspaceActivity, {
           key: `repair-${view}`,
+          showAgents: true,
           stage,
           address: { kind: "change", id: "saved-request", discover: stage === "Discover" },
           stageAgents: [],
@@ -14046,12 +14039,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
       hasTerminal = true;
       React.act(render);
       assert.ok(roleAction("Open terminal"));
-      React.act(() => agents.toggle());
+      React.act(() => agents.close());
       React.act(render);
       assert.equal(agents.state.open, false, "activity refresh respects manual collapse");
       React.act(reopen);
       assert.equal(agents.state.open, false, "reopening Discover respects saved collapse");
-      React.act(() => agents.toggle());
+      React.act(() => host.querySelector("#highbay-agents-toggle").click());
       assert.ok(roleAction("Open terminal"), "the user can reopen the same worker's panel");
 
       dom.window.localStorage.removeItem(preference);
@@ -14060,7 +14053,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const setItem = dom.window.Storage.prototype.setItem;
       dom.window.Storage.prototype.setItem = () => { throw new Error("Storage is unavailable"); };
       try {
-        React.act(() => agents.toggle());
+        React.act(() => agents.close());
         React.act(render);
         assert.equal(agents.state.open, false, "a blocked browser still respects collapse during this visit");
       } finally {
@@ -14071,7 +14064,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       phone = true;
       React.act(reopen);
       assert.equal(agents.state.open, false, "the phone starts with the compact entry");
-      React.act(() => agents.toggle());
+      React.act(() => host.querySelector("#highbay-agents-toggle").click());
       assert.ok(roleAction("Open terminal"), "opening the phone entry exposes the terminal action");
 
       dom.window.localStorage.removeItem(preference);
@@ -14456,8 +14449,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
     "ArrivalToast uses clipped ::before accent stripe instead of pinched inset shadow");
   assert.ok(/\.channel-quote \.ui-link-button\{[^}]*text-decoration:none/.test(css),
     "Quoted reply link removes broken underline clipping before ellipsis");
-  assert.ok(/\.workspace-crew\[data-open=(?:"true"|true)\] \.icon\{transform:rotate\(180deg\)\}/.test(css),
-    "Open Agents button flips its caret upward");
   assert.ok(/\.channel-send-hint kbd\{[^}]*currentColor/.test(css),
     "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
   assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,

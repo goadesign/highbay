@@ -124,6 +124,12 @@ export interface WorkspaceOverlaysProps {
   displayedChangeID: string | null;
   backgroundWork: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
+  // showAgents says whether the closed panel shows the Agents box.
+  // agentsAttention says an agent waits on the person, and agentsWorking
+  // that a Highbay-managed agent does live work; the box's dot shows them.
+  showAgents: boolean;
+  agentsAttention: boolean;
+  agentsWorking: boolean;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
@@ -221,7 +227,7 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, displayedChangeID, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival,
+  address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   disabled, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
@@ -591,6 +597,9 @@ export function WorkspaceOverlays({
         displayedChangeID={displayedChangeID}
         observed={backgroundWork}
         stageAgents={stageAgents}
+        showAgents={showAgents}
+        agentsAttention={agentsAttention}
+        agentsWorking={agentsWorking}
         working={working}
         answerHandoff={answerHandoff}
         workspace={workspace}

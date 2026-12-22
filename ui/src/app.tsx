@@ -778,9 +778,6 @@ function openWorkspace(
               onRefresh={() => refresh()}
             />
           }
-          showAgents={showAgents}
-          agentsAttention={agentsAttention}
-          agentsWorking={hasLiveManagedWork(team.roles, working)}
           buildStatus={!showBuild ? barBuild?.label : undefined}
           buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
           buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
@@ -789,7 +786,6 @@ function openWorkspace(
           pauseBuildDisabled={buildBusy || missingAgreementTitle}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
-          agentsOpen={agents.state.open}
           onNavigate={navigate}
           onNewChange={() => {
             navigate({ kind: "project" });
@@ -800,7 +796,6 @@ function openWorkspace(
           }}
           onSupport={companion.openSupport}
           onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
-          onAgents={agents.toggle}
         />
         {!showChangeHeader || stage === undefined ? null : (
           <ChangeHeader
@@ -919,6 +914,8 @@ function openWorkspace(
           displayedChangeID={subject === undefined ? null : current}
           backgroundWork={backgroundWork}
           stageAgents={stageAgents}
+          showAgents={showAgents} agentsAttention={agentsAttention}
+          agentsWorking={hasLiveManagedWork(team.roles, working)}
           proposalArrival={proposalArrival}
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}

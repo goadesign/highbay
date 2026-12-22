@@ -23,6 +23,10 @@ export interface ActivityPanelRow {
   action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
 }
 
+// AgentsBeacon is the Agents box's dot: attention while an agent waits on
+// the person, working while a Highbay-managed agent does live work.
+export type AgentsBeacon = "attention" | "working" | "idle";
+
 export interface ActivityPanelRole {
   handle: string;
   updateID?: string;
@@ -114,19 +118,23 @@ function keepFocusedActionVisible(
   return addedAbove[0];
 }
 
-// ActivitySummary is the collapsed one-row entry to the same Agents panel.
-// The panel owns its height: it publishes the measured height as
+// AgentsBox is the one entry to the Agents panel while it is closed: a
+// permanent box at the bottom right, the bottom bar on a phone. Its main part
+// opens the panel; it reads "Agents" over the most urgent unfinished item, or
+// just "Agents" when nobody is working. The item's action and "New messages"
+// (posts the person hasn't read in Project channel) follow it.
+// Its dot is the beacon: it pulses while managed agents work and turns to
+// attention while one waits on the person.
+// The box owns its height: it publishes the measured height as
 // --workspace-activity-h on the workspace root (updated on resize, removed
 // on unmount), the same way the Agents dock publishes --workspace-dock-h
 // (dock.tsx). Panes and stage scrolling read the published value; the
 // stylesheet's :has rule is only the pre-measurement fallback.
-// onNewMessages, when given, adds "New messages": posts the person hasn't
-// read in Project channel. Without a row it is the panel's only control.
-export function ActivitySummary({
-  row, details, onOpen, onNewMessages,
+export function AgentsBox({
+  row, beacon, onOpen, onNewMessages,
 }: {
   row: ActivityPanelRow | undefined;
-  details: boolean;
+  beacon: AgentsBeacon;
   onOpen: (trigger: HTMLButtonElement) => void;
   onNewMessages?: (trigger: HTMLButtonElement) => void;
 }) {
@@ -148,39 +156,32 @@ export function ActivitySummary({
       host.style.removeProperty("--workspace-activity-h");
     };
   }, []);
-  const newMessages = onNewMessages === undefined ? null : (
-    <Button id="highbay-news-toggle" variant="secondary" data-news onClick={(event) => onNewMessages(event.currentTarget)}>
-      New messages
-    </Button>
-  );
-  if (row === undefined) {
-    return (
-      <section ref={panelRef} className="workspace-activity-panel" aria-label="Activity" data-tone="idle">
-        <div className="activity-panel-header" data-news-only>{newMessages}</div>
-      </section>
-    );
-  }
-  const compact = row.action?.compact;
-  const headline = <>
-    {row.tone === "idle" ? null : <span className="activity-panel-dot" aria-hidden="true" />}
-    <span className="activity-panel-line">
-      <strong>{row.title}</strong>
-      {row.detail === "" ? null : <>
-        {" "}<span className="activity-panel-separator">·</span>{" "}
-        {compact === undefined ? row.detail : <span>{row.detail}</span>}
-      </>}
-    </span>
-    {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
-  </>;
+  const compact = row?.action?.compact;
   return (
-    <section ref={panelRef} className="workspace-activity-panel" aria-label="Activity" data-tone={row.tone}>
-      <div className="activity-panel-header" data-activity-update={row.updateID} data-compact-action={compact !== undefined || undefined}>
-        {details ? (
-          <Button id="highbay-activity-toggle" variant="ghost" aria-expanded={false} onClick={(event) => onOpen(event.currentTarget)}>
-            {headline}<Icon name="caret" />
-          </Button>
-        ) : <p className="activity-panel-summary">{headline}</p>}
-        {row.action === undefined ? null : (
+    <section ref={panelRef} className="workspace-activity-panel" aria-label="Agents" data-tone={row?.tone ?? "idle"}
+      data-quiet={row === undefined || undefined}>
+      <div className="activity-panel-header" data-activity-update={row?.updateID}
+        data-compact-action={compact !== undefined || undefined}>
+        <Button id="highbay-agents-toggle" variant="ghost" aria-expanded={false}
+          aria-describedby={beacon === "idle" ? undefined : "highbay-agents-status"}
+          onClick={(event) => onOpen(event.currentTarget)}>
+          <span className="activity-panel-dot" aria-hidden="true" data-beacon={beacon === "idle" ? undefined : beacon} />
+          {row === undefined ? <span className="activity-panel-name">Agents</span> : (
+            <span className="activity-panel-text">
+              <span className="activity-panel-name">Agents</span>
+              <span className="activity-panel-line">
+                <strong>{row.title}</strong>
+                {row.detail === "" ? null : <>
+                  {" "}<span className="activity-panel-separator">·</span>{" "}
+                  {compact === undefined ? row.detail : <span>{row.detail}</span>}
+                </>}
+              </span>
+            </span>
+          )}
+          {row?.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
+          <Icon name="caret" />
+        </Button>
+        {row?.action === undefined ? null : (
           <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}
             aria-label={compact === undefined ? undefined : row.action.label}>
             {compact === undefined ? row.action.label : (
@@ -190,7 +191,17 @@ export function ActivitySummary({
             )}
           </Button>
         )}
-        {newMessages}
+        {beacon === "idle" ? null : (
+          <span id="highbay-agents-status" className="highbay-visually-hidden">
+            {beacon === "attention" ? "Needs attention" : "Agents are working"}
+          </span>
+        )}
+        {onNewMessages === undefined ? null : (
+          <Button id="highbay-news-toggle" variant="secondary" data-news
+            onClick={(event) => onNewMessages(event.currentTarget)}>
+            New messages
+          </Button>
+        )}
       </div>
     </section>
   );

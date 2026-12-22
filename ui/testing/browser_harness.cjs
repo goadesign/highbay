@@ -857,7 +857,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if ((await until(geometryTab, "document.querySelector('.dp') === null")).timed_out) {
         throw new Error(name + ": Escape did not close the checks pane");
       }
-      await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
+      await evaluate(geometryTab, "document.getElementById('highbay-dock-close')?.click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
     await evaluate(geometryTab, "window.scrollTo(0, 0), true");
     await closeTab(dt, views, geometryTab);
@@ -2540,9 +2540,9 @@ async function runFirstBriefScenario(dt, input, facts) {
       throw new Error("Switching tabs lost the draft, chosen height, or stage reading position");
     }
     await checkAttachmentButtonAtRest(tab, ".workspace-channel-compose-actions");
-    await evaluate(tab, `(${channelBtnExpr}).click(), true`);
+    await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
     if ((await until(tab, `!document.querySelector('#highbay-agents') && document.activeElement === (${channelBtnExpr})`)).timed_out) {
-      throw new Error("The Agents button did not collapse the panel and retain focus on its second click");
+      throw new Error("Closing Agents did not collapse the panel and return focus to the Agents box");
     }
     await openChannelFromAgents();
     if ((await until(tab, keptDraft)).timed_out) throw new Error("Reopening Project channel lost the draft or chosen height");
@@ -3253,8 +3253,10 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     if (label.contentWidth > label.width || label.width === 0 || !label.titleFits) {
       throw new Error(`The collapsed recovery label was truncated at ${width}px and ${textScale * 100}% text: ${JSON.stringify(label)}`);
     }
-    if (label.text !== "Architect · Needs you") {
-      throw new Error(`The collapsed recovery label should name Needs you: ${label.text}`);
+    // Needs you in the bar already says the person is needed; the box names
+    // the agent once, beside its Restart action.
+    if (label.text !== "Architect") {
+      throw new Error(`The collapsed recovery label should name only the agent: ${label.text}`);
     }
     if (label.accessibleAction !== "Restart Architect" || (textScale === 1 && !label.fullActionVisible)) {
       throw new Error(`The shelf lost the named Restart action at ${width}px: ${JSON.stringify(label)}`);
@@ -5268,7 +5270,7 @@ async function runTestRepairScenario(dt, input, facts) {
   }
   const targetBranch = await evaluate(tab, "document.querySelector('.repair-card .adoption-meta span:first-child code').textContent");
   const repairFinished = await until(tab,
-    `!document.querySelector('#highbay-activity-toggle')?.textContent.includes('Starting')`);
+    `!document.querySelector('#highbay-agents-toggle')?.textContent.includes('Starting')`);
   if (repairFinished.timed_out) throw new Error("The repair terminal still shows Starting after submitting its checked result.");
   await checkRepairFileFinder(tab);
 
@@ -5632,7 +5634,7 @@ async function checkRepairActivity(tab, captureDirectory) {
             if (!response.ok) return { status: response.status };
             const { team, activity, test_repair } = await response.json();
             return { roles: team.roles, activity, repairState: test_repair?.state,
-              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-activity-toggle')) };
+              dockOpen: Boolean(${openDock}), shelfVisible: Boolean(document.querySelector('#highbay-agents-toggle')) };
           })`);
       throw new Error(message + ": " + JSON.stringify(observed) + "\n" + await evaluate(tab, "document.body.innerText"));
     }
@@ -5662,7 +5664,7 @@ async function checkRepairActivity(tab, captureDirectory) {
     await setViewport(tab, 1440, 900, false);
   }
   await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");
-  const collapsed = `Boolean(document.querySelector('#highbay-activity-toggle')) &&
+  const collapsed = `Boolean(document.querySelector('#highbay-agents-toggle')) &&
     !document.querySelector('#highbay-agents[data-state=open]')`;
   await reload(tab);
   await expect(collapsed, "Discover did not honor the saved collapse after reload");
@@ -5673,7 +5675,7 @@ async function checkRepairActivity(tab, captureDirectory) {
   await reload(tab);
   await expect(collapsed, "Phone Discover did not start with its compact Agents shelf");
   await capture("phone-shelf");
-  await evaluate(tab, "document.querySelector('#highbay-activity-toggle').click()");
+  await evaluate(tab, "document.querySelector('#highbay-agents-toggle').click()");
   await expect(repairDock, "Opening the phone shelf did not show the repair terminal action");
   await capture("phone-open");
   await evaluate(tab, "document.querySelector('#highbay-dock-close').click()");

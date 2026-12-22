@@ -464,7 +464,6 @@ async function collectMetrics(tab) {
       const anchorSelectors = [
         { key: "project_name", selector: ".workspace-where > a" },
         { key: "needs_you", selector: "#highbay-needs-you-toggle" },
-        { key: "agents_toggle", selector: "#highbay-agents-toggle" },
         { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Request stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
         { key: "design_tabs", selector: "main nav.overview-tabs" },
@@ -3181,7 +3180,7 @@ async function reloadWorkspace(tab) {
   );
   await tab.dt.send("Page.reload", {}, tab.sessionId);
   await loaded;
-  const ready = await until(tab, `document.querySelector("#highbay-agents-toggle") !== null`);
+  const ready = await until(tab, `document.querySelector("#highbay-agents-toggle, #highbay-agents[data-state=open]") !== null`);
   if (ready.timed_out) throw new Error("the workspace did not reopen after reloading");
 }
 
@@ -3397,8 +3396,9 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
         trigger.getAttribute("aria-expanded") === "false" && trigger === document.activeElement;
       trigger.click();
       await new Promise(requestAnimationFrame);
+      // The Agents box leaves while the panel shows.
       return correctExit && document.querySelector("${dock}") === pane && !pane.inert &&
-        trigger.getAttribute("aria-expanded") === "true";
+        document.querySelector("${toggle}") === null;
     })()`);
     if (!exit) throw new Error(`${vp.name}: dock exit, focus return, or rapid reopen lost its state`);
     await closeAgentsDock(tab);
@@ -4949,12 +4949,11 @@ async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
   }
 }
 
-// Open or collapse Activity through the shared panel's visible controls.
-async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
+// Open or collapse Activity through the Agents box and the panel's controls.
+async function setQuestionActivity(tab, expanded) {
   const ready = await until(tab, `(() => {
     const panel = document.querySelector("#highbay-agents[data-state=open]");
-    const legacy = document.querySelector(".activity-panel-header > button[aria-expanded]");
-    const open = panel?.dataset.tab === "activity" || legacy?.getAttribute("aria-expanded") === "true";
+    const open = panel?.dataset.tab === "activity";
     if (open === ${expanded} && (open || panel === null)) return true;
     if (panel) {
       if (!${expanded}) panel.querySelector("#highbay-dock-close")?.click();
@@ -4963,10 +4962,7 @@ async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
         ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       return false;
     }
-    const trigger = document.getElementById("highbay-activity-toggle") ?? legacy;
-    if (trigger) trigger.click();
-    else if (${inlineAllowed} && document.querySelector(".architect-work, main[data-view=build]")) return true;
-    else document.getElementById("highbay-agents-toggle")?.click();
+    document.getElementById("highbay-agents-toggle")?.click();
     return false;
   })()`);
   if (ready.timed_out) throw new Error("answer-receipt: the Activity disclosure did not change");
@@ -4976,8 +4972,7 @@ async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
 // reflects the way a person clicked the panel.
 async function openActivityWithPointer(tab) {
   const point = await until(tab, `(() => {
-    const button = document.querySelector('.workspace-activity-panel button[aria-expanded="false"]') ??
-      document.querySelector('#highbay-agents-toggle[aria-expanded="false"]');
+    const button = document.getElementById("highbay-agents-toggle");
     if (!button) return null;
     const bounds = button.getBoundingClientRect();
     const x = bounds.left + bounds.width / 2;
@@ -5735,7 +5730,7 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
       document.activeElement === review.querySelector('[data-primary-action="true"]');
   })()`);
   if (build.timed_out) throw new Error("Build did not show the same working copy evidence");
-  await setQuestionActivity(tab, false, true);
+  await setQuestionActivity(tab, false);
   const buildView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-build", viewports, themes);
   for (const measured of [trayView, buildView]) {
     if (Object.values(measured.viewportMetrics).some(view => view.overflow_px > 0)) {
@@ -5796,7 +5791,9 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
   const slot = (value) => value === undefined
     ? "document.documentElement.dataset.rightSlot === undefined"
     : `document.documentElement.dataset.rightSlot === "${value}"`;
-  const expanded = (value) => `document.getElementById("highbay-agents-toggle").getAttribute("aria-expanded") === "${value}"`;
+  // The Agents box shows while the panel waits behind the files, and leaves
+  // while the panel shows.
+  const box = shown("#highbay-agents-toggle");
   const kept = `(${composer})?.value === ${JSON.stringify(draft)}`;
   const filesFocused = 'document.activeElement?.matches(".dp h2") === true';
   const expect = async (label, condition) => {
@@ -5804,7 +5801,7 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
     const observed = await evaluate(tab, `({ slot: document.documentElement.dataset.rightSlot ?? null,
       width: innerWidth, dock: ${shown("#highbay-agents")}, files: ${shown(".dp")},
       back: document.querySelector("#highbay-agents .ui-dock-return")?.innerText ?? null,
-      draft: (${composer})?.value ?? null, expanded: document.getElementById("highbay-agents-toggle").getAttribute("aria-expanded"),
+      draft: (${composer})?.value ?? null, box: ${box},
       focus: document.activeElement?.tagName + " " + (document.activeElement?.textContent ?? "").trim().slice(0, 40) })`);
     throw new Error(`${label}: ${JSON.stringify(observed)}`);
   };
@@ -5838,10 +5835,10 @@ async function checkDetailSharesAgentsPlace(tab, viewport, theme) {
 
   await pressEnterOn(tab, opener);
   await settled("opening the files with the keyboard did not take the panel's place and focus the files",
-    `${slot("detail")} && !${shown("#highbay-agents")} && ${expanded("false")} && ${filesFocused}`);
+    `${slot("detail")} && !${shown("#highbay-agents")} && ${box} && ${filesFocused}`);
   await press("Agents", 'document.getElementById("highbay-agents-toggle")');
   await expect("Agents did not bring back the waiting panel with its draft and a way back to the files",
-    `${slot("agents")} && ${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && ${expanded("true")} &&
+    `${slot("agents")} && ${shown("#highbay-agents")} && !${shown(".dp")} && ${kept} && !${box} &&
       document.querySelector("#highbay-agents .ui-dock-return")?.innerText.includes("Working copy files")`);
   await setViewportAndTheme(tab, { name: "laptop", width: 1280, height: 820 }, theme);
   await expect("below 1360 px the files and the panel did not both show without overlapping",
@@ -5950,7 +5947,7 @@ async function checkHeldActivityRecovery(tab, origin, captureDir) {
   })()`);
   if (twoSubjects.timed_out) throw new Error("Activity recovery did not show two separate subjects");
   await evaluate(tab, `(() => {
-    document.querySelector("#highbay-agents-toggle").focus();
+    document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]').focus({ preventScroll: true });
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       const animation = animate.call(this, frames, options);
@@ -7575,7 +7572,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         const activity = await evaluate(work, `(() => ({
           headline: document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.innerText ?? "",
           statuses: Array.from(document.querySelectorAll(".activity-panel-role [data-checklist-status]"), row => row.innerText),
-          working: document.querySelector("#highbay-agents-toggle")?.dataset.working === "true",
+          working: document.querySelector("#highbay-agents-toggle .activity-panel-dot")?.dataset.beacon === "working",
           checklists: Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) .activity-panel-checklist"),
             list => list.querySelectorAll("li").length),
         }))()`);
@@ -7741,7 +7738,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         until(tab, `(() => {
           const panel = document.querySelector("#highbay-agents[data-tab=activity], .workspace-activity-panel");
           if (!${runningDesignCheck("panel?.innerText")}) {
-            document.getElementById("highbay-activity-toggle")?.click();
+            document.getElementById("highbay-agents-toggle")?.click();
             return false;
           }
           const evaluating = document.querySelector(".proposal-agreement-reason")?.innerText.includes("Highbay is checking the design…") &&
@@ -8015,7 +8012,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await setQuestionActivity(tab, false);
         // Each condition fails on its own, so a report names the one that broke.
         const labeled = await until(tab, `(() => {
-          const summary = document.querySelector(".workspace-activity-panel .activity-panel-summary");
+          const summary = document.getElementById("highbay-agents-toggle");
           return ${runningDesignCheck("summary?.textContent")} &&
             document.querySelector('main .architect-work [aria-label="Architect checklist"]') !== null;
         })()`);

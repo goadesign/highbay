@@ -631,26 +631,22 @@ export function createAgentsController(host: AgentsControllerHost) {
     collapse();
     window.requestAnimationFrame(() => {
       if (state.open || !stillOwnsFocus(previousFocus)) return;
-      // The closed row's controls unmount while the panel is open; closing
-      // focuses the same control again when the row shows it.
+      // The Agents box unmounts while the panel is open; closing focuses the
+      // same control again when the box shows it, else the box's toggle.
       const renderedOpener = opener?.isConnected ? opener
-        : opener?.id === "highbay-activity-toggle" || opener?.id === "highbay-news-toggle"
-          ? document.getElementById(opener.id) : null;
+        : opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null;
       (renderedOpener ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
     });
   }
 
-  // toggle answers the Agents button: it brings back a panel waiting behind a
-  // detail pane on the tab it was left on, and otherwise opens or closes it.
-  function toggle() {
-    if (state.open && agentsWaiting()) {
+  // openPanel answers the Agents box: it brings back a panel waiting behind a
+  // detail pane, or opens Activity. The box shows only while the panel is
+  // out of view, so it never closes the panel.
+  function openPanel(trigger: HTMLElement) {
+    if (state.open) {
       claimAgentsSlot();
       host.render();
-    } else if (state.open) close();
-    else {
-      saveStoredValue(activityPreferenceKey, "open");
-      openActivity();
-    }
+    } else openActivity(trigger);
   }
 
   function selectTab(tab: AgentsTab) {
@@ -935,7 +931,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     dismissChannelReplyChoice,
     collapse,
     close,
-    toggle,
+    openPanel,
     selectTab,
     askArchitect,
     refreshConversationIfNeeded,

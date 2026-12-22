@@ -1,4 +1,6 @@
-/* The collapsed activity row floats; its open details are an Agents tab. */
+/* The Agents box floats at the bottom right while the panel is closed; its
+   open details are an Agents tab. With nobody working it is a quiet
+   "Agents" toggle no wider than its words. */
 .workspace-activity-panel {
   position: fixed;
   z-index: 28;
@@ -16,8 +18,10 @@
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
 }
 
+.workspace-activity-panel[data-quiet] { inline-size: max-content; }
+
 #highbay-workspace-view:has(> .workspace-activity-panel) {
-  --workspace-activity-h: 50px;
+  --workspace-activity-h: 58px;
 }
 
 #highbay-workspace-view > main {
@@ -30,31 +34,32 @@
   scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
 }
 
+/* The open control sits inside the box's edge so its focus ring shows. */
 .activity-panel-header {
   display: flex;
   align-items: center;
-  padding-inline-end: 10px;
+  gap: 6px;
+  min-block-size: 56px;
+  padding: 5px 8px 5px 6px;
   background: var(--surface);
 }
 
-.activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
+.activity-panel-header > .ui-button[aria-expanded] {
   display: flex;
   flex: 1 1 auto;
   min-inline-size: 0;
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  min-block-size: 48px;
-  padding: 8px 10px 8px 14px;
+  min-block-size: 46px;
+  padding: 0 8px 0 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
   color: var(--text);
   text-align: start;
   font: 500 14px/1.35 var(--font);
 }
-
-.activity-panel-summary { margin: 0; }
 
 .activity-panel-header > .ui-button:not([aria-expanded]),
 .activity-panel-actions > .ui-button {
@@ -84,6 +89,22 @@
 }
 
 .activity-panel-dot[data-needs-you] { background: var(--warning); }
+
+/* "Agents" names the box over its most urgent item, or alone. */
+.activity-panel-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.activity-panel-name { font-weight: 600; }
+
+.activity-panel-text > .activity-panel-name {
+  color: var(--muted);
+  font: 650 12px/1 var(--font);
+}
 
 .activity-panel-line {
   flex: 1 1 auto;
@@ -156,28 +177,66 @@
 }
 
 /* "New messages" opens Project channel on the first post the person hasn't
-   read. It ends the row, or is the row's only control when nobody works. */
+   read. It ends the box. */
 .activity-panel-header > .ui-button[data-news] {
-  margin-inline-start: var(--s1);
+  min-block-size: 34px;
+  padding-inline: 11px;
+  border-radius: 9px;
   border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 650;
 }
 
-.activity-panel-header[data-news-only] { padding: var(--s2); }
-
-.activity-panel-header[data-news-only] > .ui-button[data-news] { margin-inline-start: 0; }
-
 .activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
   grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
 }
 
+/* On a touch screen the box's smaller buttons take a touch 44 px tall,
+   centred on each button, without growing. */
+@media (pointer: coarse) {
+  .activity-panel-header > .ui-button:not([aria-expanded]) { position: relative; }
+
+  .activity-panel-header > .ui-button:not([aria-expanded])::before {
+    content: "";
+    position: absolute;
+    inset-block: calc(50% - 22px);
+    inset-inline: 0;
+  }
+}
+
 .workspace-activity-panel[data-tone="you"] .activity-panel-header { background: var(--warning-soft); }
+.workspace-activity-panel[data-tone="idle"] .activity-panel-dot { background: var(--faint); }
 .workspace-activity-panel[data-tone="you"] .activity-panel-dot { background: var(--warning); }
 .workspace-activity-panel[data-tone="stopped"] .activity-panel-dot { background: var(--faint); }
 .workspace-activity-panel[data-tone="done"] .activity-panel-dot { background: var(--success); }
 .workspace-activity-panel[data-tone="queued"] .activity-panel-dot { background: var(--muted); }
+
+/* The dot is the Agents beacon: attention while an agent waits on the
+   person, a pulse while a managed agent does live work. The beacon wins
+   over the item's tone, which colors the dot otherwise. */
+.workspace-activity-panel .activity-panel-dot[data-beacon] { position: relative; }
+
+.workspace-activity-panel .activity-panel-dot[data-beacon="attention"] {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.workspace-activity-panel .activity-panel-dot[data-beacon="working"] {
+  background: var(--pip-live);
+  box-shadow: 0 0 0 3px var(--success-soft);
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
+}
+
+.workspace-activity-panel .activity-panel-dot[data-beacon="working"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pip-live);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
 
 .answer-handoff-dot {
   position: fixed;
@@ -598,10 +657,11 @@
 
 @media (max-width: 600px) {
   #highbay-workspace-view:has(> .workspace-activity-panel) {
-    --workspace-activity-h: 54px;
+    --workspace-activity-h: 64px;
   }
 
-  .workspace-activity-panel {
+  .workspace-activity-panel,
+  .workspace-activity-panel[data-quiet] {
     position: sticky;
     inset-inline: 0;
     inset-block-end: 0;
@@ -611,9 +671,9 @@
     border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
 
-  .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
-    min-block-size: 52px;
-    padding-inline-start: var(--s4);
+  .activity-panel-header {
+    min-block-size: 63px;
+    padding-inline-end: 10px;
   }
 
   #highbay-workspace-view > main {
@@ -627,4 +687,7 @@
   .activity-panel-header .icon {
     transition: none;
   }
+
+  .workspace-activity-panel .activity-panel-dot[data-beacon="working"] { animation: none; }
+  .workspace-activity-panel .activity-panel-dot[data-beacon="working"]::after { animation: none; display: none; }
 }

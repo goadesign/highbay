@@ -2712,85 +2712,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     width: 12px;
     height: 12px;
   }
-  .workspace-crew {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 32px;
-    padding: 0 9px 0 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-pill);
-    background: var(--surface);
-    color: var(--text);
-    font: 550 13.5px/1 var(--font);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .workspace-crew:hover {
-    background: var(--surface-2);
-  }
-  .workspace-crew[data-open=true] {
-    background: var(--surface-2);
-    border-color: var(--border-strong);
-  }
-  .workspace-crew[data-attention=true] {
-    border-color: var(--accent-border);
-  }
-  .workspace-crew[data-working=true] {
-    border-color: color-mix(in srgb, var(--pip-live) 42%, var(--border));
-  }
-  .workspace-crew:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .workspace-crew-dot {
-    position: relative;
-    inline-size: 8px;
-    block-size: 8px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--border-strong);
-  }
-  .workspace-crew-dot[data-tone=attention] {
-    background: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-  }
-  .workspace-crew-dot[data-tone=working] {
-    background: var(--pip-live);
-    box-shadow: 0 0 0 3px var(--success-soft);
-  }
-  .workspace-crew-dot[data-pulse=true] {
-    animation: highbay-beacon-core 2.1s ease-in-out infinite;
-  }
-  .workspace-crew-dot[data-pulse=true]:after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--pip-live);
-    pointer-events: none;
-    animation: highbay-beacon-ring 2.1s cubic-bezier(.22, 1, .36, 1) infinite;
-  }
-  .workspace-crew .icon {
-    width: 13px;
-    height: 13px;
-    color: var(--muted);
-    transition: transform var(--dur-micro) var(--ease-standard);
-  }
-  .workspace-crew[data-open=true] .icon {
-    transform: rotate(180deg);
-  }
   @media (prefers-reduced-motion: reduce) {
-    .workspace-crew .icon {
-      transition: none;
-    }
-    .workspace-run-pip[data-pulse=true],
-    .workspace-crew-dot[data-pulse=true] {
+    .workspace-run-pip[data-pulse=true] {
       animation: none;
     }
-    .workspace-run-pip[data-pulse=true]:after,
-    .workspace-crew-dot[data-pulse=true]:after {
+    .workspace-run-pip[data-pulse=true]:after {
       animation: none;
       display: none;
     }
@@ -3185,14 +3111,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding: 0 6px;
       font-size: 12.5px;
     }
-    .workspace-crew {
-      padding: 0 7px;
-      font-size: 12.5px;
-      gap: 5px;
-    }
   }
   @media (pointer: coarse) {
-    .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant=navigation]), .workspace-crew) {
+    .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
       min-height: 44px;
     }
     .workspace-where > :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
@@ -3215,11 +3136,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
       padding: 0 5px;
-      gap: 4px;
-      font-size: 12px;
-    }
-    .workspace-crew {
-      padding: 0 6px;
       gap: 4px;
       font-size: 12px;
     }
@@ -3690,8 +3606,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     box-shadow: var(--shadow-lg);
     transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
   }
+  .workspace-activity-panel[data-quiet] {
+    inline-size: max-content;
+  }
   #highbay-workspace-view:has(> .workspace-activity-panel) {
-    --workspace-activity-h: 50px;
+    --workspace-activity-h: 58px;
   }
   #highbay-workspace-view > main {
     margin-block-end: var(--workspace-activity-h);
@@ -3703,27 +3622,26 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .activity-panel-header {
     display: flex;
     align-items: center;
-    padding-inline-end: 10px;
+    gap: 6px;
+    min-block-size: 56px;
+    padding: 5px 8px 5px 6px;
     background: var(--surface);
   }
-  .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
+  .activity-panel-header > .ui-button[aria-expanded] {
     display: flex;
     flex: 1 1 auto;
     min-inline-size: 0;
     align-items: center;
     justify-content: flex-start;
     gap: 10px;
-    min-block-size: 48px;
-    padding: 8px 10px 8px 14px;
+    min-block-size: 46px;
+    padding: 0 8px 0 10px;
     border: 0;
-    border-radius: 0;
+    border-radius: 10px;
     background: transparent;
     color: var(--text);
     text-align: start;
     font: 500 14px/1.35 var(--font);
-  }
-  .activity-panel-summary {
-    margin: 0;
   }
   .activity-panel-header > .ui-button:not([aria-expanded]),
   .activity-panel-actions > .ui-button {
@@ -3751,6 +3669,20 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .activity-panel-dot[data-needs-you] {
     background: var(--warning);
+  }
+  .activity-panel-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .activity-panel-name {
+    font-weight: 600;
+  }
+  .activity-panel-text > .activity-panel-name {
+    color: var(--muted);
+    font: 650 12px/1 var(--font);
   }
   .activity-panel-line {
     flex: 1 1 auto;
@@ -3812,23 +3744,33 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-variant-numeric: tabular-nums;
   }
   .activity-panel-header > .ui-button[data-news] {
-    margin-inline-start: var(--s1);
+    min-block-size: 34px;
+    padding-inline: 11px;
+    border-radius: 9px;
     border-color: transparent;
     background: var(--accent-soft);
     color: var(--accent);
     font-weight: 650;
   }
-  .activity-panel-header[data-news-only] {
-    padding: var(--s2);
-  }
-  .activity-panel-header[data-news-only] > .ui-button[data-news] {
-    margin-inline-start: 0;
-  }
   .activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
     grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
   }
+  @media (pointer: coarse) {
+    .activity-panel-header > .ui-button:not([aria-expanded]) {
+      position: relative;
+    }
+    .activity-panel-header > .ui-button:not([aria-expanded]):before {
+      content: "";
+      position: absolute;
+      inset-block: calc(50% - 22px);
+      inset-inline: 0;
+    }
+  }
   .workspace-activity-panel[data-tone=you] .activity-panel-header {
     background: var(--warning-soft);
+  }
+  .workspace-activity-panel[data-tone=idle] .activity-panel-dot {
+    background: var(--faint);
   }
   .workspace-activity-panel[data-tone=you] .activity-panel-dot {
     background: var(--warning);
@@ -3841,6 +3783,27 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .workspace-activity-panel[data-tone=queued] .activity-panel-dot {
     background: var(--muted);
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon] {
+    position: relative;
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon=attention] {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon=working] {
+    background: var(--pip-live);
+    box-shadow: 0 0 0 3px var(--success-soft);
+    animation: highbay-beacon-core 2.1s ease-in-out infinite;
+  }
+  .workspace-activity-panel .activity-panel-dot[data-beacon=working]:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--pip-live);
+    pointer-events: none;
+    animation: highbay-beacon-ring 2.1s cubic-bezier(.22, 1, .36, 1) infinite;
   }
   .answer-handoff-dot {
     position: fixed;
@@ -4214,9 +4177,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (max-width: 600px) {
     #highbay-workspace-view:has(> .workspace-activity-panel) {
-      --workspace-activity-h: 54px;
+      --workspace-activity-h: 64px;
     }
-    .workspace-activity-panel {
+    .workspace-activity-panel,
+    .workspace-activity-panel[data-quiet] {
       position: sticky;
       inset-inline: 0;
       inset-block-end: 0;
@@ -4225,9 +4189,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       border-block-end: 0;
       border-radius: var(--r-lg) var(--r-lg) 0 0;
     }
-    .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
-      min-block-size: 52px;
-      padding-inline-start: var(--s4);
+    .activity-panel-header {
+      min-block-size: 63px;
+      padding-inline-end: 10px;
     }
     #highbay-workspace-view > main {
       margin-block-end: 0;
@@ -4238,6 +4202,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .workspace-activity-panel,
     .activity-panel-header .icon {
       transition: none;
+    }
+    .workspace-activity-panel .activity-panel-dot[data-beacon=working] {
+      animation: none;
+    }
+    .workspace-activity-panel .activity-panel-dot[data-beacon=working]:after {
+      animation: none;
+      display: none;
     }
   }
 }
@@ -47495,17 +47466,12 @@ buildAddress,
 onPauseBuild,
 pauseBuildDisabled,
 pausedBuild,
-showAgents,
-agentsAttention,
-agentsWorking = !1,
-agentsOpen,
-onAgents,
 onNavigate,
 onNewChange,
 onSupport,
 onReference
 }) {
-let pendingOption = (0, import_react14.useRef)(void 0), agentsWaiting2 = useAgentsWaiting(), agentsShown = agentsOpen && !agentsWaiting2, crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle", showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
+let pendingOption = (0, import_react14.useRef)(void 0), showLocation = address.kind !== "project-design" && (subject !== void 0 || earlierProposalLatest !== void 0);
 return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("header", { className: "workspace-bar", children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("nav", { className: "workspace-where", "aria-label": "Current location", children: [
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(
@@ -47567,35 +47533,6 @@ children: [
 pausedBuild === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "workspace-run", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(WorkspaceLink, { address: pausedBuild, onNavigate, children: "Build paused" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("nav", { className: "workspace-nav", "aria-label": "Workspace", children: [
 needsYouTray,
-showAgents ? /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(
-"button",
-{
-className: "workspace-crew",
-id: "highbay-agents-toggle",
-type: "button",
-"data-open": agentsShown || void 0,
-"data-attention": agentsAttention || void 0,
-"data-working": crewTone === "working" || void 0,
-"aria-describedby": crewTone === "working" || agentsAttention ? "highbay-agents-status" : void 0,
-"aria-expanded": agentsShown,
-"aria-controls": agentsShown ? "highbay-agents" : void 0,
-onClick: onAgents,
-children: [
-/* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
-"span",
-{
-className: "workspace-crew-dot",
-"data-tone": crewTone,
-"data-pulse": crewTone === "working" || void 0,
-"aria-hidden": "true"
-}
-),
-"Agents",
-/* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Icon, { name: "caret" })
-]
-}
-) : null,
-!showAgents || !agentsAttention && crewTone !== "working" ? null : /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { id: "highbay-agents-status", className: "highbay-visually-hidden", children: agentsAttention ? "Needs attention" : "Agents are working" }),
 /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
 "button",
 {
@@ -118090,9 +118027,9 @@ let movement = current - previous, bounds = action.getBoundingClientRect(), view
 if (!(previousStart < 0 || previousStart + (vertical ? bounds.height : bounds.width) > (vertical ? viewport.clientHeight : viewport.clientWidth)))
 return vertical ? viewport.scrollTop = previousScroll + movement : viewport.scrollLeft = previousScroll + movement, addedAbove[0];
 }
-function ActivitySummary({
+function AgentsBox({
 row,
-details: details2,
+beacon,
 onOpen,
 onNewMessages
 }) {
@@ -118111,11 +118048,34 @@ return observer?.observe(panel), () => {
 observer?.disconnect(), host.style.removeProperty("--workspace-activity-h");
 };
 }, []);
-let newMessages = onNewMessages === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { id: "highbay-news-toggle", variant: "secondary", "data-news": !0, onClick: (event) => onNewMessages(event.currentTarget), children: "New messages" });
-if (row === void 0)
-return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("section", { ref: panelRef, className: "workspace-activity-panel", "aria-label": "Activity", "data-tone": "idle", children: /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "activity-panel-header", "data-news-only": !0, children: newMessages }) });
-let compact = row.action?.compact, headline = /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
-row.tone === "idle" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true" }),
+let compact = row?.action?.compact;
+return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
+"section",
+{
+ref: panelRef,
+className: "workspace-activity-panel",
+"aria-label": "Agents",
+"data-tone": row?.tone ?? "idle",
+"data-quiet": row === void 0 || void 0,
+children: /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(
+"div",
+{
+className: "activity-panel-header",
+"data-activity-update": row?.updateID,
+"data-compact-action": compact !== void 0 || void 0,
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(
+Button,
+{
+id: "highbay-agents-toggle",
+variant: "ghost",
+"aria-expanded": !1,
+"aria-describedby": beacon === "idle" ? void 0 : "highbay-agents-status",
+onClick: (event) => onOpen(event.currentTarget),
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-dot", "aria-hidden": "true", "data-beacon": beacon === "idle" ? void 0 : beacon }),
+row === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-name", children: "Agents" }) : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("span", { className: "activity-panel-text", children: [
+/* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-name", children: "Agents" }),
 /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("span", { className: "activity-panel-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("strong", { children: row.title }),
 row.detail === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
@@ -118124,15 +118084,14 @@ row.detail === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import
 " ",
 compact === void 0 ? row.detail : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { children: row.detail })
 ] })
+] })
 ] }),
-row.count === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-count", children: row.count })
-] });
-return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("section", { ref: panelRef, className: "workspace-activity-panel", "aria-label": "Activity", "data-tone": row.tone, children: /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "activity-panel-header", "data-activity-update": row.updateID, "data-compact-action": compact !== void 0 || void 0, children: [
-details2 ? /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(Button, { id: "highbay-activity-toggle", variant: "ghost", "aria-expanded": !1, onClick: (event) => onOpen(event.currentTarget), children: [
-headline,
+row?.count === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { className: "activity-panel-count", children: row.count }),
 /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Icon, { name: "caret" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { className: "activity-panel-summary", children: headline }),
-row.action === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
+]
+}
+),
+row?.action === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
 Button,
 {
 variant: "secondary",
@@ -118146,8 +118105,22 @@ compact.verb,
 ] })
 }
 ),
-newMessages
-] }) });
+beacon === "idle" ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("span", { id: "highbay-agents-status", className: "highbay-visually-hidden", children: beacon === "attention" ? "Needs attention" : "Agents are working" }),
+onNewMessages === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(
+Button,
+{
+id: "highbay-news-toggle",
+variant: "secondary",
+"data-news": !0,
+onClick: (event) => onNewMessages(event.currentTarget),
+children: "New messages"
+}
+)
+]
+}
+)
+}
+);
 }
 function ActivityDetails({
 active,
@@ -121545,11 +121518,11 @@ function close(opener = state.opener) {
 let previousFocus = document.activeElement;
 collapse(), window.requestAnimationFrame(() => {
 if (state.open || !stillOwnsFocus(previousFocus)) return;
-((opener?.isConnected ? opener : opener?.id === "highbay-activity-toggle" || opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
+((opener?.isConnected ? opener : opener?.id === "highbay-news-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }
-function toggle() {
-state.open && agentsWaiting() ? (claimAgentsSlot(), host.render()) : state.open ? close() : (saveStoredValue(activityPreferenceKey, "open"), openActivity());
+function openPanel(trigger) {
+state.open ? (claimAgentsSlot(), host.render()) : openActivity(trigger);
 }
 function selectTab(tab) {
 reveal(tab);
@@ -121718,7 +121691,7 @@ moveChannelDraftToReply,
 dismissChannelReplyChoice,
 collapse,
 close,
-toggle,
+openPanel,
 selectTab,
 askArchitect,
 refreshConversationIfNeeded,
@@ -127910,16 +127883,16 @@ return;
 function acknowledgeResult(runID) {
 setOpenedResult(runID), saveStoredValue(openedResultKey, runID);
 }
-let summaryRole = first?.role, titleShown = summaryRows[0]?.title === void 0 || summaryRows[0].id === "project" && address.kind !== "project", summaryOnly = first !== void 0 && summaryRows.length === 1 && titleShown && summaryRole !== void 0 && summaryRole.title === first.row.title && (summaryRole.summary ?? "") === first.row.detail && !summaryRole.error && !summaryRole.steps?.length && !summaryRole.actions?.length, newMessages = agents.state.newMessages, announcement = [row?.announcement, newMessages ? "New messages in Project channel." : void 0].filter(Boolean).join(" ");
+let newMessages = agents.state.newMessages, announcement = [row?.announcement, newMessages ? "New messages in Project channel." : void 0].filter(Boolean).join(" ");
 return /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)(import_jsx_runtime79.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { className: "highbay-visually-hidden", role: "status", children: announcement }),
 /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("span", { className: "answer-handoff-dot", ref: handoffDot, "aria-hidden": "true" }),
-expanded || keyboard || row === void 0 && !newMessages ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
-ActivitySummary,
+!props.showAgents || expanded && !waitingForSlot || keyboard ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(
+AgentsBox,
 {
 row,
-details: !summaryOnly,
-onOpen: agents.openActivity,
+onOpen: agents.openPanel,
+beacon: props.agentsAttention ? "attention" : !props.disconnected && props.agentsWorking ? "working" : "idle",
 onNewMessages: newMessages ? agents.openNewMessages : void 0
 }
 ),
@@ -128226,15 +128199,15 @@ maxLength: 3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length +
 send: () => agents.sendAgentMessage(role)
 }
 )
-};
+}, inNeedsYou = firstTurnRecovery || state.type === "current" && state.value.status === "input";
 return {
 row: {
 title: name,
-detail: firstTurnRecovery ? needsYouLabel : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
+detail: inNeedsYou ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
 tone,
 count: step?.count,
 action: shelfAction,
-announcement: tone === "working" ? "".concat(name, " has work in progress") : detail === "" ? "".concat(name, ".") : "".concat(name, ". ").concat(detail)
+announcement: tone === "working" ? "".concat(name, " has work in progress") : inNeedsYou || detail === "" ? "".concat(name, ".") : "".concat(name, ". ").concat(detail)
 },
 // A settled entry is the server's idle state (not working, surviving
 // only on derived completed rows); marking it keeps its later
@@ -128457,6 +128430,9 @@ address,
 displayedChangeID,
 backgroundWork,
 stageAgents,
+showAgents,
+agentsAttention,
+agentsWorking,
 stage,
 disconnected = !1,
 answerHandoff,
@@ -128851,6 +128827,9 @@ stage,
 displayedChangeID,
 observed: backgroundWork,
 stageAgents,
+showAgents,
+agentsAttention,
+agentsWorking,
 working,
 answerHandoff,
 workspace,
@@ -137627,9 +137606,6 @@ onNavigate: navigate,
 onRefresh: () => refresh()
 }
 ),
-showAgents,
-agentsAttention,
-agentsWorking: hasLiveManagedWork(team.roles, working),
 buildStatus: showBuild ? void 0 : barBuild?.label,
 buildStatusAttention: showBuild ? void 0 : barBuild?.attention,
 buildStatusPulse: showBuild ? void 0 : barBuild?.pulse,
@@ -137638,7 +137614,6 @@ onPauseBuild: showBuild ? void 0 : pauseBuildHandler,
 pauseBuildDisabled: buildBusy || missingAgreementTitle,
 pausedBuild: targetProgress?.paused && !showBuild ? buildAddress : void 0,
 disconnected,
-agentsOpen: agents.state.open,
 onNavigate: navigate,
 onNewChange: () => {
 navigate({ kind: "project" }), window.requestAnimationFrame(() => {
@@ -137649,8 +137624,7 @@ field instanceof HTMLTextAreaElement && field.focus();
 onSupport: companion.openSupport,
 onReference: () => {
 adoption.closeEvidence(), companion.state.referenceOpen = !0, render();
-},
-onAgents: agents.toggle
+}
 }
 ),
 !showChangeHeader || stage === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime107.jsx)(
@@ -137774,6 +137748,9 @@ address,
 displayedChangeID: subject === void 0 ? null : current,
 backgroundWork,
 stageAgents,
+showAgents,
+agentsAttention,
+agentsWorking: hasLiveManagedWork(team.roles, working),
 proposalArrival,
 answerHandoff: answerHandoff?.changeID === current ? answerHandoff : void 0,
 stage,

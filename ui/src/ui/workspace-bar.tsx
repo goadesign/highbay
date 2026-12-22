@@ -1,11 +1,11 @@
 // The workspace bar provides invariant global navigation (Project, location,
-// cross-scope build shortcut, Needs you, and constant-width Agents toggle),
-// while ChangeHeader anchors the four-stage Discover → Validate stepper inside
-// a change so global controls never drift horizontally across live updates.
+// cross-scope build shortcut and Needs you; the Agents box at the bottom
+// right opens the team), while ChangeHeader anchors the four-stage
+// Discover → Validate stepper inside a change so global controls never drift
+// horizontally across live updates.
 import React, { useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { Icon } from "./icon";
-import { useAgentsWaiting } from "./right-slot";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 
 const stages = ["Discover", "Design", "Build", "Validate"] as const;
@@ -28,32 +28,22 @@ export interface WorkspaceBarProps {
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
   pausedBuild?: WorkspaceAddress;
-  showAgents: boolean;
-  agentsAttention?: boolean;
-  agentsWorking?: boolean;
-  agentsOpen: boolean;
-  onAgents: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onNewChange: () => void;
   onSupport: () => void;
   onReference: () => void;
 }
 
-// WorkspaceBar keeps Project name, Needs you, and Agents at invariant horizontal
+// WorkspaceBar keeps Project name and Needs you at invariant horizontal
 // positions across live updates: cross-scope build status lives in the left
-// context rail, and the Agents toggle uses a fixed-width status beacon.
+// context rail.
 export function WorkspaceBar({
   project, subject, earlierProposalLatest, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
   onPauseBuild, pauseBuildDisabled, pausedBuild,
-  showAgents, agentsAttention, agentsWorking = false, agentsOpen, onAgents,
   onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
-  // An open panel waiting behind a detail pane is not shown; the button brings it back.
-  const agentsWaiting = useAgentsWaiting();
-  const agentsShown = agentsOpen && !agentsWaiting;
-  const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
   const showLocation = address.kind !== "project-design" && (subject !== undefined || earlierProposalLatest !== undefined);
   return (
     <header className="workspace-bar">
@@ -108,34 +98,6 @@ export function WorkspaceBar({
       )}
       <nav className="workspace-nav" aria-label="Workspace">
         {needsYouTray}
-        {showAgents ? (
-          <button
-            className="workspace-crew"
-            id="highbay-agents-toggle"
-            type="button"
-            data-open={agentsShown || undefined}
-            data-attention={agentsAttention || undefined}
-            data-working={crewTone === "working" || undefined}
-            aria-describedby={crewTone === "working" || agentsAttention ? "highbay-agents-status" : undefined}
-            aria-expanded={agentsShown}
-            aria-controls={agentsShown ? "highbay-agents" : undefined}
-            onClick={onAgents}
-          >
-            <span
-              className="workspace-crew-dot"
-              data-tone={crewTone}
-              data-pulse={crewTone === "working" || undefined}
-              aria-hidden="true"
-            />
-            Agents
-            <Icon name="caret" />
-          </button>
-        ) : null}
-        {!showAgents || (!agentsAttention && crewTone !== "working") ? null : (
-          <span id="highbay-agents-status" className="highbay-visually-hidden">
-            {agentsAttention ? "Needs attention" : "Agents are working"}
-          </span>
-        )}
         <button className="workspace-link workspace-help" type="button" aria-label="Reference"
           title="Reference" onClick={onReference}>?</button>
         <DropdownMenu

@@ -45,7 +45,9 @@ const composer = (page) => page.$(".workspace-channel textarea");
 const recipient = '.channel-recipient-select button[role="combobox"]';
 const openChannel = async (page) => {
   const channel = () => page.$$("#highbay-agents [role=tab]").find(tab => tab.textContent.trim() === "Project channel");
-  if (!channel()) (await until(() => page.$("#highbay-agents-toggle"), "Agents did not appear")).click();
+  // A reopened page can restore the open panel, which hides the Agents box.
+  const entry = await until(() => channel() || page.$("#highbay-agents-toggle"), "Agents did not appear");
+  if (entry.id === "highbay-agents-toggle") entry.click();
   const tab = await until(channel, "Project channel did not appear in Agents");
   tab.focus();
   return await until(() => tab.getAttribute("aria-selected") === "true" && composer(page), "Project channel did not open");
@@ -146,13 +148,13 @@ await new Promise(resolve => page.win.requestAnimationFrame(resolve));
 const focusedNext = page.doc.activeElement === composer(page);
 expect(composer(page).readOnly && sendButton().disabled && page.text(recipient).trim() === "To: Tester",
   "selecting the next reply changed the draft while the send was pending");
-const agentsToggle = page.$("#highbay-agents-toggle");
-agentsToggle.focus();
+const dockClose = page.$("#highbay-dock-close");
+dockClose.focus();
 await control(origin, "release", send);
 await until(() => composer(page)?.readOnly === false, "sending did not finish");
 await new Promise(resolve => page.win.requestAnimationFrame(resolve));
 expect(focusedNext, "choosing the next reply did not focus the composer");
-expect(page.doc.activeElement === agentsToggle, "opening the queued reply moved focus back after the send");
+expect(page.doc.activeElement === dockClose, "opening the queued reply moved focus back after the send");
 expect(composer(page).value === "", "changing the reply during a send kept the sent text");
 expect(!page.$(".workspace-channel .brief-files"), "changing the reply during a send kept the sent attachment");
 expect(page.text(recipient).trim() === "To: Skeptic", "sending cleared the recipient of the next reply");
@@ -199,6 +201,8 @@ if (input.quick) {
 const form = input.quick ? ".quick-message-form" : ".workspace-channel-compose";
 const composer = await until(() => page.$(form + " textarea"), "the composer did not appear");
 const send = () => page.$(form + ' button[type="submit"]');
+// The person moves away to the Agents box, or to Close while the panel hides the box.
+const away = input.quick ? agents : page.$("#highbay-dock-close");
 const delivery = { key: "POST /team/messages" };
 for (const [text, moveFocus] of [["First message", false], ["Next message", true]]) {
   page.type(composer, text);
@@ -208,11 +212,11 @@ for (const [text, moveFocus] of [["First message", false], ["Next message", true
   button.click();
   await control(origin, "wait-held", delivery);
   expect(composer.readOnly && send().disabled, "a second send was available while the request was held");
-  if (moveFocus) agents.focus();
+  if (moveFocus) away.focus();
   await control(origin, "release", delivery);
   await until(() => !composer.readOnly && composer.value === "", "the accepted draft did not clear");
   await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
-  expect(page.doc.activeElement === (moveFocus ? agents : composer), moveFocus
+  expect(page.doc.activeElement === (moveFocus ? away : composer), moveFocus
     ? "the send result took focus from the person who moved away"
     : "the send button left focus outside the editor");
 }
