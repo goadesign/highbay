@@ -172,7 +172,8 @@ expect(completed.textContent.includes("The canary rolls back.") && !completed.te
 const unfinished = page.$('section[aria-label="Excluded from generated tests"]');
 expect(unfinished?.textContent.includes("midnight") && !unfinished.textContent.includes("Archive the incident report"),
   "the excluded cases did not distinguish changed and unchanged flows");
-const correction = (section) => Array.from(section.querySelectorAll('button')).find((button) => button.textContent === "Request a change");
+const correction = (section) => Array.from(section.querySelectorAll('button'))
+  .find((button) => button.textContent.trim() === "Request a change");
 const draftBox = (section) => section.querySelector('.row-request-slot textarea');
 const finishedWords = "Record the standby region before rollback.";
 const unfinishedWords = "Page the secondary responder if the primary is unavailable.";
