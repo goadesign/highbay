@@ -4095,6 +4095,7 @@ async function checkBaselineEvidenceAvailability(tab, input) {
   for (const test of [
     { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
+    { mode: "single", state: "tests_failed", next: "Rerun tests", open: "View test results" },
     { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
       diagnostic: "Go test ended before reporting a verdict.", log: "available", detail: "starting failure" },
     { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details",
@@ -4124,6 +4125,10 @@ async function checkBaselineEvidenceAvailability(tab, input) {
         !(${ready})?.textContent.includes(${JSON.stringify(test.remainder ?? "read_check_output")})`)) {
         throw new Error("The " + test.mode + " result did not show just the first diagnostic line on Work");
       }
+    }
+    if (test.mode === "single") {
+      await checkRetryingFirstFailurePage(tab, button(test.open));
+      continue;
     }
     await evaluate(tab, `(${button(test.open)}).click(), true`);
     if (test.mode === "partial") {
@@ -4188,6 +4193,54 @@ async function checkBaselineEvidenceAvailability(tab, input) {
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-output");
     await setViewport(tab, 1440, 900);
+  }
+}
+
+// A failed first read has no list yet. A keyboard retry keeps its own focus
+// while reading, then offers the first result when no more pages are needed.
+async function checkRetryingFirstFailurePage(tab, opener) {
+  await evaluate(tab, `(() => {
+    const fetchPage = window.fetch;
+    let failed = false;
+    window.fetch = async (route, options) => {
+      if (new URL(route, location.origin).pathname.endsWith('/failures')) {
+        if (!failed) {
+          failed = true;
+          return new Response('{}', {status:502});
+        }
+        await new Promise(resolve => { window.releaseFirstFailurePage = resolve; });
+      }
+      return fetchPage(route, options);
+    };
+    window.restoreFirstFailureFetch = () => { window.fetch = fetchPage; };
+    (${opener}).click();
+    return true;
+  })()`);
+  const retry = `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === 'Try again')`;
+  try {
+    if ((await until(tab, `Boolean(${retry})`)).timed_out) {
+      throw new Error("A failed first read did not offer a retry");
+    }
+    await evaluate(tab, `(${retry}).focus(), true`);
+    await pressEnter(tab);
+    if ((await until(tab, "typeof window.releaseFirstFailurePage === 'function'")).timed_out ||
+        !await evaluate(tab, "document.activeElement?.textContent.trim() === 'Loading…'")) {
+      throw new Error("The focused retry did not show the pending first-page read");
+    }
+    await evaluate(tab, "window.releaseFirstFailurePage(), true");
+    const first = `document.querySelector('[data-baseline-output] button[aria-label="Read output for TestOrdersBaseline in example.com/orders/cmd/worker"]')`;
+    if ((await until(tab, `Boolean(${first}) && document.activeElement === (${first})`)).timed_out) {
+      throw new Error("The one-page retry did not transfer focus to its first saved result");
+    }
+  } finally {
+    await evaluate(tab, `(() => {
+      window.releaseFirstFailurePage?.();
+      window.restoreFirstFailureFetch();
+      delete window.releaseFirstFailurePage;
+      delete window.restoreFirstFailureFetch;
+      return true;
+    })()`);
   }
 }
 

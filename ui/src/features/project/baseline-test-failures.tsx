@@ -1,5 +1,5 @@
 // Named failures and their retained output in the original baseline check.
-import React, { Component, createRef, useId, useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { Button, Icon, LinkButton } from "../../ui";
 import type { BaselineFailureList } from "../../domain/adoption";
 import type { BaselineTestFailure } from "../../types";
@@ -50,26 +50,24 @@ export function BaselineTestFailures({ evidence, onLoad, viewport, ...actions }:
       {page?.capture === "complete" && page.failures.length === 0 ? (
         <p>Go did not identify an individual failed test.</p>
       ) : null}
-      {packages.size === 0 ? null : (
-        <BaselineFailureRows count={failures.length} viewport={viewport}
-          load={load} hasContinuation={hasContinuation}>
-          {Array.from(packages, ([pkg, roots], packageIndex) => (
-            <li key={pkg}>
-              <h4><CodeIdentifier value={pkg} /></h4>
-              <ul>
-                {Array.from(roots, ([root, rows], rootIndex) => (
-                  <BaselineFailureGroup key={root} root={root} rows={rows} {...actions}
-                    first={packageIndex === 0 && rootIndex === 0} />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </BaselineFailureRows>
-      )}
+      <BaselineFailureRows count={failures.length} viewport={viewport}
+        load={load} hasContinuation={hasContinuation}>
+        {Array.from(packages, ([pkg, roots], packageIndex) => (
+          <li key={pkg}>
+            <h4><CodeIdentifier value={pkg} /></h4>
+            <ul>
+              {Array.from(roots, ([root, rows], rootIndex) => (
+                <BaselineFailureGroup key={root} root={root} rows={rows} {...actions}
+                  first={packageIndex === 0 && rootIndex === 0} />
+              ))}
+            </ul>
+          </li>
+        ))}
+      </BaselineFailureRows>
       <Button ref={load} variant="secondary" disabled={actions.disabled}
         data-exhausted={!hasContinuation || undefined} aria-disabled={loading || !hasContinuation || undefined}
         onClick={loading || !hasContinuation ? undefined : onLoad}>
-        {!hasContinuation ? "All available failures loaded" : loading ? "Loading…"
+        {loading ? "Loading…" : !hasContinuation ? "All available failures loaded"
           : error === null ? "Load more failed tests" : "Try again"}
       </Button>
     </section>
@@ -91,8 +89,8 @@ type FailurePageFocus =
 
 // BaselineFailureRows preserves the focused result's place when a new page
 // inserts a group heading or adds rows above it.
-class BaselineFailureRows extends Component<BaselineFailureRowsProps, object, FailurePageFocus | null> {
-  private readonly list = createRef<HTMLUListElement>();
+class BaselineFailureRows extends React.Component<BaselineFailureRowsProps, object, FailurePageFocus | null> {
+  private readonly list = React.createRef<HTMLUListElement>();
 
   // Measure the current control immediately before React updates the list.
   getSnapshotBeforeUpdate(previous: BaselineFailureRowsProps): FailurePageFocus | null {
@@ -127,7 +125,9 @@ class BaselineFailureRows extends Component<BaselineFailureRowsProps, object, Fa
   }
 
   render() {
-    return <ul className="baseline-test-failure-list" ref={this.list}>{this.props.children}</ul>;
+    return this.props.count === 0 ? null : (
+      <ul className="baseline-test-failure-list" ref={this.list}>{this.props.children}</ul>
+    );
   }
 }
 

@@ -456,6 +456,7 @@ rl.once("line", async (line) => {
   }
   const beforeTest = "Running Go tests in the selected module\n";
   const unnamed = mode === "unnamed-fail";
+  const single = mode === "single-fail";
   const damagedLog = mode === "setup-damaged-log";
   const setupFailed = mode === "setup-fail" || damagedLog;
   const incomplete = mode === "incomplete";
@@ -469,7 +470,7 @@ rl.once("line", async (line) => {
     reported_site: { path: "cmd/worker/main_test.go", line: 4 },
   }];
   if (!passing) {
-    for (const [index, pkg] of (unnamed ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
+    for (const [index, pkg] of (unnamed || single ? [] : ["cmd/worker", "inventory", "shipping"]).entries()) {
       for (let item = 0; item < 11; item++) {
         const test = item === 0 && index === 0 ? "TestOrdersBaseline/missing_order" : "TestReport" + item +
           "/when_the_order_has_several_shipments_in_different_warehouses" +
@@ -682,6 +683,8 @@ rl.once("line", async (line) => {
 				mode = "unnamed-fail"
 			case "partial":
 				mode = "partial-fail"
+			case "single":
+				mode = "single-fail"
 			case "incomplete":
 				mode = "incomplete"
 			case "setup":
