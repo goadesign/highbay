@@ -294,7 +294,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (showBuild) {
     return (
       <WorkspaceBuildStage
-        workspace={workspace}
+        workspace={workspace} draftScope={draftScope}
         buildFocus={address.kind === "build" ? address : undefined} addWaiting={addWaiting}
         proposalArrival={proposalArrival}
         heading={heading}
@@ -461,6 +461,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: waitingProposal.change_id, proposal: { revision: waitingProposal.request_revision },
         }}
         liveTrial={liveTrial}
+        replyDraftScope={draftScope}
         offline={disconnected}
         pending={verdictPending || buildBusy || disabled}
         error={verdictActionError ?? buildError}

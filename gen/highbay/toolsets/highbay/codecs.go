@@ -20415,6 +20415,83 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "Check represented by this row, when the reason comes from one public assertion.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("check"), tools.FixedField("scenario_id")},
+		JSONType:    "string",
+		Description: "Identifier of the public scenario that ran the check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("check"), tools.FixedField("check_index")},
+		JSONType:    "integer",
+		Description: "Zero-based position in the saved scenario's complete, unfiltered check list.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder")},
+		JSONType:    "object",
+		Description: "Builder who can receive a reply about this check. Omitted when there is no single current repair assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("handle")},
+		JSONType:    "string",
+		Description: "Registered Builder handle that owns the repair.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service the Builder is repairing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("generation")},
+		JSONType:    "string",
+		Description: "Identity derived from the saved repair assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("startup_failure")},
 		JSONType:    "object",
 		Description: "The approved service or local dependency the person needs to address before retrying startup.",
@@ -20694,6 +20771,83 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("service_key")},
 		JSONType:    "string",
 		Description: "Agreed service checked by the failure, when the run records an exact match.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("check")},
+		JSONType:    "object",
+		Description: "Check represented by this row, when the reason comes from one public assertion.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("check"), tools.FixedField("scenario_id")},
+		JSONType:    "string",
+		Description: "Identifier of the public scenario that ran the check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("check"), tools.FixedField("check_index")},
+		JSONType:    "integer",
+		Description: "Zero-based position in the saved scenario's complete, unfiltered check list.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder")},
+		JSONType:    "object",
+		Description: "Builder who can receive a reply about this check. Omitted when there is no single current repair assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("handle")},
+		JSONType:    "string",
+		Description: "Registered Builder handle that owns the repair.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service the Builder is repairing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("builder"), tools.FixedField("generation")},
+		JSONType:    "string",
+		Description: "Identity derived from the saved repair assignment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -89739,6 +89893,20 @@ func validateGetBuildResultVerificationFailureTransportJSONValue(path string, va
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "builder":
+			if err := validateGetBuildResultVerificationRepairBuilderTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Builder who can receive a reply about this check. Omitted when there is no single current repair assignment.",
+			); err != nil {
+				return err
+			}
+		case "check":
+			if err := validateGetBuildResultVerificationCheckLocationTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Check represented by this row, when the reason comes from one public assertion.",
+			); err != nil {
+				return err
+			}
 		case "flow_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -89762,9 +89930,107 @@ func validateGetBuildResultVerificationFailureTransportJSONValue(path string, va
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"builder",
+				"check",
 				"flow_key",
 				"reason",
 				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultVerificationRepairBuilderTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultVerificationRepairBuilderTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "generation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identity derived from the saved repair assignment.",
+			); err != nil {
+				return err
+			}
+		case "handle":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Registered Builder handle that owns the repair.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service the Builder is repairing.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"generation",
+				"handle",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultVerificationCheckLocationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultVerificationCheckLocationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "check_index":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Zero-based position in the saved scenario's complete, unfiltered check list.",
+			); err != nil {
+				return err
+			}
+		case "scenario_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the public scenario that ran the check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"check_index",
+				"scenario_id",
 			})
 		}
 	}
@@ -98739,6 +99005,29 @@ func decodeVerificationFailureTransportToVerificationFailure(v *toolhttp.Verific
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
 	}
+	if v.Check != nil {
+		res.Check = decodeVerificationCheckLocationTransportToVerificationCheckLocation(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = decodeVerificationRepairBuilderTransportToVerificationRepairBuilder(v.Builder)
+	}
+
+	return res
+}
+func decodeVerificationCheckLocationTransportToVerificationCheckLocation(v *toolhttp.VerificationCheckLocationTransport) *VerificationCheckLocation {
+	res := &VerificationCheckLocation{
+		ScenarioID: *v.ScenarioID,
+		CheckIndex: *v.CheckIndex,
+	}
+
+	return res
+}
+func decodeVerificationRepairBuilderTransportToVerificationRepairBuilder(v *toolhttp.VerificationRepairBuilderTransport) *VerificationRepairBuilder {
+	res := &VerificationRepairBuilder{
+		Handle:     *v.Handle,
+		ServiceKey: *v.ServiceKey,
+		Generation: *v.Generation,
+	}
 
 	return res
 }
@@ -99771,6 +100060,29 @@ func encodeVerificationFailureToVerificationFailureTransport(v *VerificationFail
 		Reason:     &v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+	if v.Check != nil {
+		res.Check = encodeVerificationCheckLocationToVerificationCheckLocationTransport(v.Check)
+	}
+	if v.Builder != nil {
+		res.Builder = encodeVerificationRepairBuilderToVerificationRepairBuilderTransport(v.Builder)
+	}
+
+	return res
+}
+func encodeVerificationCheckLocationToVerificationCheckLocationTransport(v *VerificationCheckLocation) *toolhttp.VerificationCheckLocationTransport {
+	res := &toolhttp.VerificationCheckLocationTransport{
+		ScenarioID: &v.ScenarioID,
+		CheckIndex: &v.CheckIndex,
+	}
+
+	return res
+}
+func encodeVerificationRepairBuilderToVerificationRepairBuilderTransport(v *VerificationRepairBuilder) *toolhttp.VerificationRepairBuilderTransport {
+	res := &toolhttp.VerificationRepairBuilderTransport{
+		Handle:     &v.Handle,
+		ServiceKey: &v.ServiceKey,
+		Generation: &v.Generation,
 	}
 
 	return res

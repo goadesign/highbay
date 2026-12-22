@@ -5788,6 +5788,16 @@ type (
 		// is present exactly when state is running.
 		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
+	// VerificationCheckLocationTransport is the internal JSON transport type for VerificationCheckLocationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationCheckLocationTransport struct {
+		// Identifier of the public scenario that ran the check.
+		ScenarioID *string `json:"scenario_id"`
+		// Zero-based position in the saved scenario's complete, unfiltered check list.
+		CheckIndex *int `json:"check_index"`
+	}
 	// VerificationCheckTransport is the internal JSON transport type for VerificationCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5840,6 +5850,12 @@ type (
 		FlowKey *string `json:"flow_key,omitempty"`
 		// Agreed service checked by the failure, when the run records an exact match.
 		ServiceKey *string `json:"service_key,omitempty"`
+		// Check represented by this row, when the reason comes from one public
+		// assertion.
+		Check *VerificationCheckLocationTransport `json:"check,omitempty"`
+		// Builder who can receive a reply about this check. Omitted when there is no
+		// single current repair assignment.
+		Builder *VerificationRepairBuilderTransport `json:"builder,omitempty"`
 	}
 	// VerificationNotCompletedTransport is the internal JSON transport type for VerificationNotCompletedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5863,6 +5879,18 @@ type (
 	VerificationPreparationTransport struct {
 		// Current work before the scenario total is known.
 		Stage *VerificationStageTransport `json:"stage"`
+	}
+	// VerificationRepairBuilderTransport is the internal JSON transport type for VerificationRepairBuilderTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationRepairBuilderTransport struct {
+		// Registered Builder handle that owns the repair.
+		Handle *string `json:"handle"`
+		// Service the Builder is repairing.
+		ServiceKey *string `json:"service_key"`
+		// Identity derived from the saved repair assignment.
+		Generation *string `json:"generation"`
 	}
 	// VerificationReviewTransport is the internal JSON transport type for VerificationReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -2,12 +2,12 @@
 // List-Detail Build selection: setup preparation, service slices, acceptance
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
-import React from "react";
+import React, { useId, useState } from "react";
 import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
 import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  agentActivityIsWorking, formatRelativeTime, formatSenderName,
+  agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import type {
@@ -19,6 +19,7 @@ import {
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
 import { ServiceStartupReviewCard } from "./service-startup-review";
+import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
 import {
   Alert, Badge, Button, Icon, LinkButton, ProgressChecklist, RoleAvatar, WorkspaceLink,
   useCheckSettling,
@@ -52,6 +53,13 @@ export interface BuildWorkerActions {
   restart: (role: TeamRoleState) => void;
 }
 
+// BuildFlowLabel keeps the authored title separate from the service or area
+// that distinguishes flows with the same title.
+export interface BuildFlowLabel {
+  title: string;
+  qualifier?: string;
+}
+
 export interface BuildDetailPaneProps {
   selectedRow?: BuildStageListItem;
   targetID?: string;
@@ -73,12 +81,13 @@ export interface BuildDetailPaneProps {
   testerReport?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
+  verificationReplies?: VerificationReplyActions;
   serviceStartup?: BuildTargetProgress["service_startup"];
   startupChanges?: StartupChanges;
   autoVerifyFailure?: AutoVerifyFailure;
   hasRecovery: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   verdict?: WorkspaceAddress;
@@ -113,32 +122,32 @@ export function BuildStatusMark({ status, animated, settle = false }: {
 
 // formatFailureFlowLabel resolves a plain-English flow title from the agreed
 // design snapshot so raw snake_case flow keys never leak into Build chrome.
-function formatFailureFlowLabel(flowKey: string, flowLabels?: ReadonlyMap<string, string>): string {
+function formatFailureFlowLabel(flowKey: string, flowLabels?: ReadonlyMap<string, BuildFlowLabel>): BuildFlowLabel {
   const resolved = flowLabels?.get(flowKey);
-  if (resolved !== undefined && resolved !== "") return resolved;
+  if (resolved !== undefined && resolved.title !== "") return resolved;
   const words = flowKey.replace(/[_-]+/g, " ").trim();
-  return words === "" ? flowKey : words[0].toUpperCase() + words.slice(1);
+  return { title: words === "" ? flowKey : words[0].toUpperCase() + words.slice(1) };
 }
 
-// failureTargetLabel keeps each recorded service and flow together, even when
-// two services have the same display title.
-function failureTargetLabel(
-  failure: VerificationFailure, serviceTitles?: ReadonlyMap<string, string>, flowLabels?: ReadonlyMap<string, string>,
-): string | undefined {
+// failureTargetName keeps the service identity when titles collide and lets
+// checks share matching display text while retaining each flow's qualifier.
+function failureTargetName(
+  failure: VerificationFailure,
+  serviceTitles?: ReadonlyMap<string, string>,
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>,
+): { service?: string; flow?: string; qualifier?: string } {
   const flow = failure.flow_key === undefined ? undefined : formatFailureFlowLabel(failure.flow_key, flowLabels);
   const key = failure.service_key;
-  if (key === undefined) return flow;
+  if (key === undefined) return { flow: flow?.title, qualifier: flow?.qualifier };
   const title = serviceTitles?.get(key) ?? key;
   const sharedTitle = [...(serviceTitles ?? [])].some(([id, name]) => id !== key && name === title);
   const service = sharedTitle ? `${title} (${key})` : title;
-  if (flow === undefined) return service;
-  const prefix = `${title} · `;
-  return `${service} · ${flow.startsWith(prefix) ? flow.slice(prefix.length) : flow}`;
+  return { service, flow: flow?.title, qualifier: flow?.qualifier === title ? undefined : flow?.qualifier };
 }
 
 // VerificationAttemptSummary renders one verification attempt and its holdout-safe failure reasons.
 function VerificationAttemptSummary({
-  attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels,
+  attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels, verificationReplies, singleServiceKey,
 }: {
   attempt: VerificationAttempt;
   label: string;
@@ -146,45 +155,108 @@ function VerificationAttemptSummary({
   nowMs: number;
   showAge?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>;
+  verificationReplies?: VerificationReplyActions;
+  singleServiceKey?: string;
 }) {
+  const [openedReply, setOpenedReply] = useState<string>();
+  const reasonPrefix = useId();
   const acceptedMs = Date.parse(attempt.accepted_at);
   const age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "";
-  // A truncated or unattributed reason may describe different failures.
-  // Keep those separate, and only group neighbors to retain report order.
+  // Adjacent attributed checks can share the complete diagnostic while each
+  // row keeps the exact check that can receive a reply.
+  const attributed = (failure: VerificationFailure) =>
+    failure.check !== undefined || failure.service_key !== undefined || failure.flow_key !== undefined;
   const failures: [VerificationFailure, ...VerificationFailure[]][] = [];
   for (const failure of attempt.failure_reasons) {
     const group = failures.at(-1);
     const previous = group?.[0];
-    if (group !== undefined && previous !== undefined && failure.reason === previous.reason &&
-        !failure.reason.endsWith("…") && (failure.service_key !== undefined || failure.flow_key !== undefined) &&
-        (previous.service_key !== undefined || previous.flow_key !== undefined)) {
+    if (group !== undefined && previous !== undefined &&
+        (failure.check === undefined) === (previous.check === undefined) &&
+        failure.reason === previous.reason && !failure.reason.endsWith("…") &&
+        attributed(failure) && attributed(previous)) {
       group.push(failure);
     } else {
       failures.push([failure]);
     }
   }
   return (
-    <section className="build-attempt-card" data-tone={tone} role={tone === "failed" ? "alert" : undefined}>
+    <section className="build-attempt-card" data-tone={tone}>
       <div className="build-attempt-head">
         <h3 className="build-attempt-title">
           <BuildStatusMark status={tone === "failed" ? "failed" : tone === "active" ? "active" : "done"} animated={tone === "active"} />
-          <span>{label}</span>
+          <span role={tone === "failed" ? "alert" : undefined}>{label}</span>
         </h3>
         {age === "" ? null : <time className="build-attempt-age">{age}</time>}
       </div>
       {failures.length === 0 ? null : (
         <ul className="build-failure-list">
           {failures.map((group, index) => {
-            const labels = group.flatMap(item => failureTargetLabel(item, serviceTitles, flowLabels) ?? []);
+            const rows = group.map(failure => ({ failure, ...failureTargetName(failure, serviceTitles, flowLabels) }));
+            const checks = rows.flatMap(({ failure, service, qualifier, flow }) => failure.check === undefined ? []
+              : [{ check: failure.check, builder: failure.builder, service, qualifier, flow }]);
+            const reason = group[0].reason;
+            const first = checks[0];
+            if (first === undefined) {
+              return (
+                <li key={`${index}-${reason}`}>
+                  <span data-verification-reason>{reason}</span>
+                  {rows.some(({ service, flow }) => service !== undefined || flow !== undefined) ? (
+                    <span className="build-failure-meta">
+                      {rows.map(({ service, qualifier, flow }, position) => service === undefined && flow === undefined ? null
+                        : <Badge key={position} variant="outline">{[service, qualifier, flow].filter(Boolean).join(" · ")}</Badge>)}
+                    </span>
+                  ) : null}
+                </li>
+              );
+            }
+            const sharedTitle = checks.length > 1 && checks.every(({ flow }) => flow === first.flow) ? first.flow : undefined;
+            const labels = checks.map(({ service, qualifier, flow }) => [service, qualifier, sharedTitle === undefined ? flow : undefined]
+              .filter(Boolean).join(" · "));
+            const scenarios = checks.map(({ check }) => humanizeSlug(check.scenario_id));
+            const reasonID = `${reasonPrefix}-${index}`;
             return (
-              <li key={`${index}-${group[0].reason}`}>
-                <span>{group[0].reason}</span>
-                {labels.length > 0 ? (
-                  <span className="build-failure-meta">
-                    {labels.map((label, position) => <Badge key={`${position}-${label}`} variant="outline">{label}</Badge>)}
-                  </span>
-                ) : null}
+              <li key={JSON.stringify([attempt.run_id, first.check.scenario_id, first.check.check_index])} data-verification-summary>
+                {sharedTitle === undefined ? null : <strong className="build-failure-flow">{sharedTitle}</strong>}
+                <span id={reasonID} data-verification-reason>{reason}</span>
+                <ul className="build-failed-checks">
+                  {checks.map(({ check, builder }, position) => {
+                    const rowKey = JSON.stringify([attempt.run_id, check.scenario_id, check.check_index]);
+                    const label = labels[position];
+                    const needsDetail = label === "" || labels.some((other, index) => index !== position && other === label);
+                    const duplicateScenario = checks.some(({ check: other }, index) => index !== position &&
+                      labels[index] === label && scenarios[index] === scenarios[position] && other.check_index === check.check_index);
+                    const scenario = duplicateScenario ? check.scenario_id : scenarios[position];
+                    const title = needsDetail
+                      ? [label, `${scenario}, check ${check.check_index + 1}`].filter(Boolean).join(" · ")
+                      : label;
+                    let checkLine: HTMLLIElement | null = null;
+                    return (
+                      <li key={rowKey} className="build-failed-check"
+                        data-verification-run={attempt.run_id}
+                        data-verification-scenario={check.scenario_id}
+                        data-verification-check={check.check_index}
+                        aria-describedby={reasonID} ref={(line) => { checkLine = line; }} tabIndex={-1}>
+                        <strong>{title}</strong>
+                        {verificationReplies === undefined ? null : (
+                          <VerificationFailureReply
+                            key={verificationReplies.draftScope}
+                            actions={verificationReplies}
+                            runID={attempt.run_id}
+                            check={check}
+                            checkLine={() => checkLine}
+                            checkLabel={sharedTitle === undefined ? title : `${title} · ${sharedTitle}`}
+                            builder={builder}
+                            nameBuilder={(builder) => formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey)}
+                            open={openedReply === rowKey}
+                            onOpen={() => setOpenedReply(rowKey)}
+                            onClose={() => setOpenedReply((current) => current === rowKey ? undefined : current)}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               </li>
             );
           })}
@@ -212,7 +284,7 @@ function filterServiceFailureReasons(
 export function BuildDetailPane({
   selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, autoVerifyFailure, hasRecovery,
+  testerStatus, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
   onNavigate, onFocusAgent, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup, startupChanges,
 }: BuildDetailPaneProps) {
@@ -318,6 +390,8 @@ export function BuildDetailPane({
             showAge={false}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
+            verificationReplies={verificationReplies}
+            singleServiceKey={singleServiceKey}
           />
         ) : verdict?.kind === "verdict" ? (
           <p className="build-detail-note">
@@ -491,12 +565,14 @@ export function BuildDetailPane({
       <VerificationAttemptSummary
         attempt={repair}
         label={latest?.state === "running"
-          ? `Verifying fix for Run #${repair.number}`
+          ? `Run #${repair.number} failed · Verifying the fix`
           : `Run #${repair.number} failed`}
         tone="failed"
         nowMs={nowMs}
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
+        verificationReplies={verificationReplies}
+        singleServiceKey={singleServiceKey}
       />
     ) : blocked === undefined && latest !== undefined &&
         (latest.state === "failed" || latest.state === "not_completed") ? (
@@ -504,11 +580,13 @@ export function BuildDetailPane({
         attempt={latest}
         label={latest.state === "not_completed"
           ? `Verification did not finish · Run #${latest.number}`
-          : `Run #${latest.number}`}
+          : `Run #${latest.number} failed`}
         tone="failed"
         nowMs={nowMs}
         serviceTitles={serviceTitles}
         flowLabels={flowLabels}
+        verificationReplies={verificationReplies}
+        singleServiceKey={singleServiceKey}
       />
     ) : null}
     {!paused && phase === "verification_failed" ? (

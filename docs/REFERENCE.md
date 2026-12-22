@@ -5205,11 +5205,13 @@ Highbay resolves these names when you send and returns `422` when one does
 not identify a single worker. `@all`
 addresses the channel's agents. Supply `reply_to` to reply to a message in
 the channel. A team message with no mention or reply to a present agent
-addresses the Architect. Highbay writes uploaded attachments as `0600`
-files in `attachments-<project_id>/` (removing them if posting to Chorus fails)
-and appends a structured attachment list naming each saved file path so coding
-agents read attached files from disk without copying file contents into Chorus
-channel history.
+addresses the Architect. Highbay writes uploaded attachments as `0600` files
+in `attachments-<project_id>/` and appends a list of their locations so coding
+agents can read the files from disk. Highbay sanitizes the name shown in the
+conversation and the name saved on disk. When a name needs shortening, Highbay
+shortens its stem first if the extension fits the applicable limit. Highbay
+removes files for a definite refusal and keeps files a possibly delivered
+post might reference.
 
 An addressed Architect starts when there is no active one. The Skeptic starts
 when directly mentioned or when an `@all` message addresses a registered
@@ -5220,8 +5222,10 @@ include answers (`revise_answers`), identify the subject of a design note
 (`design_note`), or identify an architecture element
 (`architecture_element`) or Story flow (`story_flow`). The two revision
 contexts and the design note require `to: "guide"`. The architecture
-and flow contexts can go to any recipient. A successful request returns the
-posted message.
+and flow contexts can go to any recipient. Use `live_target` with `to: "builder"`
+to ask a Builder to start or exercise a specific build. A `verification_failure`
+context addresses the Builder assigned to a public failed check. A successful
+request returns the posted message.
 An invalid selection or context returns `422`, such as `service_key targets
 only a builder worker` or `multiple service-scoped builders are registered;
 specify service_key to message one`.
@@ -5233,7 +5237,29 @@ and resolves recipient mentions only from `text`. The complete message must fit
 in one 16,000-character Chorus message. If it does not fit, Highbay returns
 `422` before posting or starting an agent, and the browser keeps the draft.
 
-When Chorus or Herdr Core cannot accept the request, it returns `503`.
+For `verification_failure`, send `to: "builder"` and the `run_id`, `check`,
+and `builder` values returned for the open build's verification attempt. `check`
+has the public `scenario_id` and the zero-based `check_index` in that scenario's
+saved check list. `builder` identifies the repair assignment by `handle`,
+`service_key`, and `generation`. Highbay checks that assignment at send time,
+then posts to Project channel for that Builder. The post quotes the line from
+Build as literal text and includes a **Show line** link to the saved check.
+From Project channel in Highbay, **Show line** focuses the check where it is
+still visible in Build. Otherwise it opens and focuses the check in the
+original run's Evidence & runs tab, including after a later run completes.
+The complete post must fit within 16,000 characters, including the quotation
+and attachments list.
+
+The post mentions the assigned Builder. Highbay encodes at signs in the reply
+text as `&#64;` before posting so pasted words cannot notify other agents.
+Project channel shows at signs in normal prose. A literal code span or a
+Builder reading the raw message can show `&#64;`. When an attachment name or
+path contains an at sign, the message supplies its location as a file URI.
+
+Highbay returns `503` when Chorus explicitly refuses the post or the team
+cannot prepare it. If the request might have posted but Highbay cannot confirm
+delivery, `delivery_unknown` (`502`) keeps the draft. Check Project channel
+before sending again.
 When a reply to a person question posts to Chorus but Highbay cannot save
 the answer, `answer_not_recorded` (`500`) returns the saved reply as
 `posted_message`. The browser clears the submitted draft and shows the
@@ -5258,8 +5284,9 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | `revise_answers` names a `change_id` with no card. |
-| `conflict` (`409`) | A person question already has an answer awaiting delivery, or it was delivered or withdrawn during this send. The duplicate reply is refused before posting. For `revise_answers`, a `request_revision` is no longer latest. If the revision changed while posting, the message was sent and no answer was recorded. |
-| `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. |
+| `conflict` (`409`) | A person question already has an answer awaiting delivery, or it was delivered or withdrawn during this send. The duplicate reply is refused before posting. A verification check no longer has the repair assignment the person saw. For `revise_answers`, a `request_revision` is no longer latest. If the revision changed while posting, the message was sent and no answer was recorded. |
+| `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. A verification reply supplies another recipient or subject through the top-level `to`, `service_key`, `reply_to`, or `guide_choice`. |
+| `delivery_unknown` (`502`) | Highbay could not confirm whether Chorus posted the message. Check Project channel before sending again. |
 
 <a id="show_team_pane"></a>
 ### Terminal stream

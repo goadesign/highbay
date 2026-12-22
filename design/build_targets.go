@@ -199,6 +199,27 @@ var BuildWorkerBlocker = Type("BuildWorkerBlocker", func() {
 	Required("worker", "blocker")
 })
 
+// VerificationCheckLocation locates a public check within one saved report.
+var VerificationCheckLocation = Type("VerificationCheckLocation", func() {
+	Description("Identifies one check in a saved report by its public scenario and position in that scenario's original check order.")
+	Attribute("scenario_id", String, "Identifier of the public scenario that ran the check.", func() { MinLength(1) })
+	Attribute("check_index", Int, "Zero-based position in the saved scenario's complete, unfiltered check list.", func() { Minimum(0) })
+	Required("scenario_id", "check_index")
+})
+
+// VerificationRepairBuilder identifies the current assignment for a failed check.
+var VerificationRepairBuilder = Type("VerificationRepairBuilder", func() {
+	Description("A Builder's current repair assignment. The workspace repeats this identity when sending from the check so Highbay can refuse a send after reassignment.")
+	Attribute("handle", String, "Registered Builder handle that owns the repair.", func() {
+		Pattern(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$`)
+	})
+	Attribute("service_key", String, "Service the Builder is repairing.", func() { MinLength(1) })
+	Attribute("generation", String, "Identity derived from the saved repair assignment.", func() {
+		Pattern(`^[0-9a-f]{64}$`)
+	})
+	Required("handle", "service_key", "generation")
+})
+
 // VerificationFailure summarizes a check failure in the build's repair view.
 var VerificationFailure = Type("VerificationFailure", func() {
 	Description("A concise explanation safe to share with the team. Hidden test names and diagnostics never appear.")
@@ -208,6 +229,8 @@ var VerificationFailure = Type("VerificationFailure", func() {
 	})
 	Attribute("flow_key", String, "Agreed flow checked by the failed scenario, when the run records an exact match.")
 	Attribute("service_key", String, "Agreed service checked by the failure, when the run records an exact match.")
+	Attribute("check", VerificationCheckLocation, "Check represented by this row, when the reason comes from one public assertion.")
+	Attribute("builder", VerificationRepairBuilder, "Builder who can receive a reply about this check. Omitted when there is no single current repair assignment.")
 	Required("reason")
 })
 

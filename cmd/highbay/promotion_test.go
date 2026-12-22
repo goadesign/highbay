@@ -222,6 +222,13 @@ func (f *workflowTeamFixture) SendMessage(
 	return nil, errors.New("the test host has no conversation")
 }
 
+// SendVerificationReply refuses because the test host does not post messages.
+func (f *workflowTeamFixture) SendVerificationReply(
+	context.Context, *genhighbay.SendTeamMessagePayload, controlplane.VerificationReplySourceReader,
+) (*genhighbay.TeamMessage, error) {
+	return nil, errors.New("the test host has no conversation")
+}
+
 // WakeArchitect refuses because the test host has no channel or managed agent.
 func (f *workflowTeamFixture) WakeArchitect(
 	context.Context, controlplane.ArchitectTask, *genhighbay.WorkspaceAdoption,

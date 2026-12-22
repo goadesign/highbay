@@ -292,9 +292,15 @@
 }
 .evidence-case-icon[data-outcome="passed"] { color: var(--success); }
 .evidence-case-icon[data-outcome="failed"] { color: var(--danger); }
-.evidence-case-detail {
+.evidence-case-detail,
+.evidence-check[data-detail="true"] {
   color: var(--muted);
   font-size: 13px;
+}
+.verification-group [data-selected-check="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
 }
 .verification-group > p {
   color: var(--muted);
