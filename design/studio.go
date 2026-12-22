@@ -545,13 +545,43 @@ var StudioModelView = Type("StudioModelView", func() {
 	Required("view_key")
 })
 
+// EarlierRequestAgreement is the agreement an earlier request has now.
+var EarlierRequestAgreement = Type("EarlierRequestAgreement", func() {
+	Description("The earlier request's current agreement keeps the commitments of the recorded revision, so Agree on this design can rely on it.")
+	Attribute("agreed_revision", String, "The request_revision of that agreement. It can differ from the recorded revision when the agreement was saved as a later revision. Open it to read what Agree relies on.", func() {
+		MinLength(1)
+	})
+	Required("agreed_revision")
+})
+
+// EarlierProposal is an earlier request still waiting at the recorded revision.
+var EarlierProposal = Type("EarlierProposal", func() {
+	Description("The earlier request's latest revision is the recorded one, and it still waits for agreement.")
+})
+
+// RevisedEarlierRequest is an earlier request revised after this design.
+var RevisedEarlierRequest = Type("RevisedEarlierRequest", func() {
+	Description("The earlier request's latest design is a different revision, so this design needs an update before the person can agree.")
+})
+
+// UnavailableEarlierRequest is an earlier request the caller cannot read.
+var UnavailableEarlierRequest = Type("UnavailableEarlierRequest", func() {
+	Description("The caller cannot read the earlier request, and nothing more is said about it.")
+})
+
 // EarlierRequest is one earlier request a design was made on, at the revision
 // Highbay recorded with the design, and what its Change Card shows now.
 var EarlierRequest = Type("EarlierRequest", func() {
 	Description("An earlier request this design was made on, at the exact revision Highbay recorded with the design. Agreeing to the design needs each earlier request agreed with the commitments of that revision.")
 	Extend(ChangeRevision)
-	Attribute("state", String, `What the earlier request's Change Card shows now, read with this snapshot. agreed: its current agreement keeps the commitments of the recorded revision. proposal: its latest revision is the recorded one and still waits for Agree. revised: its latest design is a different revision. unavailable: the caller cannot read it, and nothing more is said. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.`, func() {
-		Enum("agreed", "proposal", "revised", "unavailable")
+	OneOf("state", "What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.", func() {
+		TypeName("EarlierRequestState")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("agreed", EarlierRequestAgreement)
+		Attribute("proposal", EarlierProposal)
+		Attribute("revised", RevisedEarlierRequest)
+		Attribute("unavailable", UnavailableEarlierRequest)
 	})
 })
 

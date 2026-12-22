@@ -997,6 +997,45 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(unreadable.subjectError.failure.kind, "unreadable");
     }
   });
+  await t.test("an earlier agreement opens at its own revision", async () => {
+    // A design recorded "pickup@1" before a waiting proposal. The person
+    // agreed "pickup@2", so the Agreement panel lists it under Already agreed.
+    const { earlierRequestStates } = bundleChannelModule("src/domain/earlier-requests.ts");
+    const agreement = { change_id: "pickup", request_revision: "pickup@2", summary: "Email a pickup code" };
+    const listed = { designing: [], agreement_summaries: [agreement], merged: [], unreadable: [] };
+    const [{ address }] = earlierRequestStates([
+      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal" } },
+      { change_id: "pickup", request_revision: "pickup@1", state: { kind: "agreed", agreed_revision: "pickup@2" } },
+    ], { ...listed, ready_proposals: [] }).alreadyAgreed;
+    const agreed = { change_id: "pickup", request_revision: "pickup@2", status: "confirmed", based_on: [] };
+    const newer = { change_id: "pickup", request_revision: "pickup@3", status: "needs_confirmation", based_on: [] };
+    for (const [name, card, latest, bare] of [
+      ["a newer proposal waits beside the agreement", { ...agreed, proposed_revision: newer }, {
+        ...listed, waiting: [], designing: [{ change_id: "pickup", summary: "Email a pickup code, revised", state: "proposal", request_revision: "pickup@3" }],
+      }, { kind: "ok", revision: "pickup@3" }],
+      ["a verification result waits for the agreement", agreed, {
+        ...listed, waiting: [{ request: { type: "verdict", value: { change_id: "pickup", request_revision: "pickup@2", run_id: "run-1" } } }],
+      }, { kind: "verdict" }],
+    ]) {
+      const requested = [];
+      const reading = async (op, payload) => {
+        if (op === "get_change") return { ok: true, result: card };
+        if (op !== "get_studio_snapshot") return { ok: true, result: {} };
+        requested.push(payload.request_revision);
+        return { ok: true, result: { request_revision: payload.request_revision, based_on: [], agreed_predecessors: [] } };
+      };
+      const open = (at) => readSelectedChange(at, latest, null, signal, reading,
+        { editingProposal: () => false, observeUpdates: () => {} });
+      const opened = await open(address);
+      assert.equal(opened.kind, "ok", name);
+      assert.equal(opened.selected.design.revision.request_revision, "pickup@2", name);
+      assert.deepEqual(requested, ["pickup@2"], `${name}: the link reads the agreement it names`);
+      requested.length = 0;
+      const plain = await open({ kind: "change", id: "pickup" });
+      assert.equal(plain.kind, bare.kind, `${name}: the change's own address opens what the change shows now`);
+      if (bare.revision !== undefined) assert.equal(plain.selected.design.revision.request_revision, bare.revision, name);
+    }
+  });
 });
 
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
@@ -11046,7 +11085,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
     .map((id) => ({ change_id: id, request_revision: id + "@1" }));
   const serverStates = ["proposal", "proposal", "revised", "revised", "revised", "unavailable", "unavailable", undefined];
   const pending = recorded.map((request, index) => serverStates[index] === undefined ? request
-    : { ...request, state: serverStates[index] });
+    : { ...request, state: { kind: serverStates[index] } });
   const workspace = {
     ready_proposals: [
       { change_id: refunds, request_revision: refunds + "@2", summary: refundTitle },
@@ -11079,31 +11118,43 @@ test("earlier requests say what Agree needs and what a failed design read builds
     missing: [{ id: key(gone, gone + "@1"), changeID: gone }],
   }, "only a request still at the recorded revision can become ready; an unreadable one is not assumed changed");
   assert.deepEqual(JSON.parse(JSON.stringify(earlierRequestStates([
-    { change_id: lookup, request_revision: lookup + "@1", state: "revised" },
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "revised" } },
   ], workspace).changed)), [
     { id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: { kind: "change", id: lookup } },
   ], "the server's state decides, even when the workspace lists a ready proposal at the recorded revision");
 
   // A request agreed after one the person has not agreed to: Agree here
-  // includes it only once the request before it is agreed on its own.
+  // includes it only once the request before it is agreed on its own. The
+  // design recorded @1, the person agreed @2, and a newer proposal @3 waits
+  // beside that agreement.
   const [later, after] = ["8e9f", "9a0b"].map(change);
-  const agreedLater = earlierRequestStates([
-    { change_id: lookup, request_revision: lookup + "@1", state: "proposal" },
-    { change_id: later, request_revision: later + "@1", state: "agreed" },
-    { change_id: after, request_revision: after + "@1", state: "proposal" },
-  ], {
+  const laterPending = [
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal" } },
+    { change_id: later, request_revision: later + "@1", state: { kind: "agreed", agreed_revision: later + "@2" } },
+    { change_id: after, request_revision: after + "@1", state: { kind: "proposal" } },
+  ];
+  const laterWorkspace = {
     ...workspace,
     ready_proposals: [...workspace.ready_proposals, { change_id: after, request_revision: after + "@1", summary: "Print a packing slip" }],
     designing: [{ change_id: later, summary: "Email a pickup code, revised", state: "proposal", request_revision: later + "@3" }],
-    agreement_summaries: [{ change_id: later, request_revision: later + "@2", summary: "Email a pickup code" }],
-  });
+    agreement_summaries: [
+      { change_id: later, request_revision: later + "@0", summary: "Email a code" },
+      { change_id: later, request_revision: later + "@2", summary: "Email a pickup code" },
+    ],
+  };
+  const agreedLater = earlierRequestStates(laterPending, laterWorkspace);
+  const savedAgreement = { kind: "change", id: later, proposal: { revision: later + "@2", saved: true, design: { kind: "overview" } } };
   assert.deepEqual(JSON.parse(JSON.stringify(agreedLater)), {
     included: [{ id: key(after, after + "@1"), changeID: after, title: "Print a packing slip", address: at(after) }],
     notReady: [],
     agreeFirst: [{ id: key(lookup, lookup + "@1"), changeID: lookup, title: "Look up an order", address: at(lookup) }],
-    alreadyAgreed: [{ id: key(later, later + "@1"), changeID: later, title: "Email a pickup code", address: { kind: "change", id: later } }],
+    alreadyAgreed: [{ id: key(later, later + "@1"), changeID: later, title: "Email a pickup code", address: savedAgreement }],
     changed: [], unreadable: [], missing: [],
-  }, "a ready proposal before an agreement is agreed on its own first; the agreement is named by its agreed title");
+  }, "a ready proposal before an agreement is agreed on its own first; the agreement opens and is named at its own revision");
+  assert.equal(earlierRequestStates(laterPending, {
+    ...laterWorkspace, agreement_summaries: laterWorkspace.agreement_summaries.slice(0, 1),
+  }).alreadyAgreed[0].title, undefined,
+  "without the agreement's own saved title, neither another revision's title nor the newer proposal's names it");
   assert.equal(earlierRequestUpdateWords(states.changed), [
     "Update this design to use the current version of these earlier requests:",
     `- “${refundTitle}” (${refunds})`,

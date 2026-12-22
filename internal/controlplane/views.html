@@ -107425,12 +107425,72 @@ request_revision: {
 type: "string"
 },
 state: {
+type: "object",
+anyOf: [
+{
+type: "object",
+required: [
+"agreed_revision",
+"kind"
+],
+properties: {
+agreed_revision: {
+type: "string"
+},
+kind: {
 type: "string",
 enum: [
-"agreed",
-"proposal",
-"revised",
+"agreed"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"proposal"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
+"revised"
+]
+}
+},
+additionalProperties: !1
+},
+{
+type: "object",
+required: [
+"kind"
+],
+properties: {
+kind: {
+type: "string",
+enum: [
 "unavailable"
+]
+}
+},
+additionalProperties: !1
+}
 ]
 }
 },
@@ -136494,7 +136554,7 @@ JSON.stringify([changeID, revision, row.target])
 }
 
 function earlierRequestStates(pending, workspace) {
-let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state).lastIndexOf("agreed"), states = {
+let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state?.kind).lastIndexOf("agreed"), states = {
 included: [],
 notReady: [],
 agreeFirst: [],
@@ -136504,16 +136564,22 @@ unreadable: [],
 missing: []
 };
 return pending.forEach((request, index2) => {
-let id = changeRevisionKey(request), changeID = request.change_id, title = listedRequest(workspace, changeID)?.summary, atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } };
-switch (request.state) {
-case "agreed":
+let id = changeRevisionKey(request), changeID = request.change_id, title = listedRequest(workspace, changeID)?.summary, atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } }, state = request.state;
+switch (state?.kind) {
+case "agreed": {
+let agreement = changeRevisionKey({ change_id: changeID, request_revision: state.agreed_revision });
 states.alreadyAgreed.push({
 id,
 changeID,
-address: { kind: "change", id: changeID },
-title: workspace.agreement_summaries.find((item) => item.change_id === changeID)?.summary ?? title
+title: workspace.agreement_summaries.find((item) => changeRevisionKey(item) === agreement)?.summary,
+address: {
+kind: "change",
+id: changeID,
+proposal: { revision: state.agreed_revision, saved: !0, design: { kind: "overview" } }
+}
 });
 break;
+}
 case "proposal":
 index2 < lastAgreed ? states.agreeFirst.push({ id, changeID, title, address: atRevision }) : ready.has(id) ? states.included.push({ id, changeID, title, address: atRevision }) : states.notReady.push({ id, changeID, title, address: atRevision });
 break;

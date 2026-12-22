@@ -44,40 +44,40 @@ func TestEarlierRequestStatesFollowEachChangeCard(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		basis    []changeRevision
-		states   []string
+		states   []genhighbay.EarlierRequestState
 		included []*genhighbay.BuildAgreement
 	}{
 		{
 			name:     "an agreement that keeps the recorded commitments",
 			basis:    []changeRevision{{ChangeID: "chg-agreed", RequestRevision: agreedProposal.RequestRevision}},
-			states:   []string{earlierRequestAgreed},
+			states:   []genhighbay.EarlierRequestState{agreedAt(agreed)},
 			included: []*genhighbay.BuildAgreement{{ChangeID: "chg-agreed", RequestRevision: agreed.RequestRevision}},
 		},
 		{
 			name:     "an agreement recorded with a newer proposal waiting beside it",
 			basis:    []changeRevision{{ChangeID: "chg-later", RequestRevision: laterProposal.RequestRevision}},
-			states:   []string{earlierRequestAgreed},
+			states:   []genhighbay.EarlierRequestState{agreedAt(laterAgreed)},
 			included: []*genhighbay.BuildAgreement{{ChangeID: "chg-later", RequestRevision: laterAgreed.RequestRevision}},
 		},
 		{
 			name:   "the newer proposal beside an agreement",
 			basis:  []changeRevision{{ChangeID: "chg-later", RequestRevision: laterNext.RequestRevision}},
-			states: []string{earlierRequestProposal},
+			states: []genhighbay.EarlierRequestState{proposalState},
 		},
 		{
 			name:   "a proposal that waits for Agree",
 			basis:  []changeRevision{{ChangeID: "chg-waiting", RequestRevision: waiting.RequestRevision}},
-			states: []string{earlierRequestProposal},
+			states: []genhighbay.EarlierRequestState{proposalState},
 		},
 		{
 			name:   "an agreement with different commitments than recorded",
 			basis:  []changeRevision{{ChangeID: "chg-answered", RequestRevision: answeredProposal.RequestRevision}},
-			states: []string{earlierRequestRevised},
+			states: []genhighbay.EarlierRequestState{revisedState},
 		},
 		{
 			name:   "the agreement itself",
 			basis:  []changeRevision{{ChangeID: "chg-answered", RequestRevision: answered.RequestRevision}},
-			states: []string{earlierRequestAgreed},
+			states: []genhighbay.EarlierRequestState{agreedAt(answered)},
 			included: []*genhighbay.BuildAgreement{
 				{ChangeID: "chg-answered", RequestRevision: answered.RequestRevision},
 			},
@@ -85,7 +85,7 @@ func TestEarlierRequestStatesFollowEachChangeCard(t *testing.T) {
 		{
 			name:   "a missing card and another person's card",
 			basis:  []changeRevision{missing, {ChangeID: "chg-elsewhere", RequestRevision: elsewhere.RequestRevision}},
-			states: []string{earlierRequestUnavailable, earlierRequestUnavailable},
+			states: []genhighbay.EarlierRequestState{unavailableState, unavailableState},
 		},
 		{
 			name: "an agreement after a proposal",
@@ -93,7 +93,7 @@ func TestEarlierRequestStatesFollowEachChangeCard(t *testing.T) {
 				{ChangeID: "chg-waiting", RequestRevision: waiting.RequestRevision},
 				{ChangeID: "chg-agreed", RequestRevision: agreedProposal.RequestRevision},
 			},
-			states: []string{earlierRequestProposal, earlierRequestAgreed},
+			states: []genhighbay.EarlierRequestState{proposalState, agreedAt(agreed)},
 		},
 		{
 			name: "an agreement, a proposal, then another agreement",
@@ -102,7 +102,7 @@ func TestEarlierRequestStatesFollowEachChangeCard(t *testing.T) {
 				{ChangeID: "chg-waiting", RequestRevision: waiting.RequestRevision},
 				{ChangeID: "chg-later", RequestRevision: laterProposal.RequestRevision},
 			},
-			states:   []string{earlierRequestAgreed, earlierRequestProposal, earlierRequestAgreed},
+			states:   []genhighbay.EarlierRequestState{agreedAt(agreed), proposalState, agreedAt(laterAgreed)},
 			included: []*genhighbay.BuildAgreement{{ChangeID: "chg-agreed", RequestRevision: agreed.RequestRevision}},
 		},
 	} {
@@ -112,7 +112,7 @@ func TestEarlierRequestStatesFollowEachChangeCard(t *testing.T) {
 			for i, reference := range tc.basis {
 				basis[i] = &genhighbay.ChangeRevision{ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision}
 				want[i] = &genhighbay.EarlierRequest{
-					ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision, State: new(tc.states[i]),
+					ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision, State: tc.states[i],
 				}
 			}
 			cp.mu.RLock()
@@ -147,11 +147,11 @@ func TestStudioSnapshotStatesEarlierRequestsOnRequest(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		states *bool
-		want   *string
+		want   genhighbay.EarlierRequestState
 	}{
-		{name: "current page", states: new(true), want: new(earlierRequestProposal)},
-		{name: "page built before states", want: nil},
-		{name: "states declined", states: new(false), want: nil},
+		{name: "current page", states: new(true), want: proposalState},
+		{name: "page built before states"},
+		{name: "states declined", states: new(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -165,6 +165,21 @@ func TestStudioSnapshotStatesEarlierRequestsOnRequest(t *testing.T) {
 			assert.Empty(t, snapshot.AgreedPredecessors, "a waiting proposal is not included by Agree")
 		})
 	}
+}
+
+// The states an earlier request can show without naming an agreement.
+var (
+	proposalState    = genhighbay.NewEarlierRequestStateProposal(&genhighbay.EarlierProposal{})
+	revisedState     = genhighbay.NewEarlierRequestStateRevised(&genhighbay.RevisedEarlierRequest{})
+	unavailableState = genhighbay.NewEarlierRequestStateUnavailable(&genhighbay.UnavailableEarlierRequest{})
+)
+
+// agreedAt is the state of an earlier request whose current agreement is
+// agreement, naming its exact revision.
+func agreedAt(agreement *genhighbay.ChangeCard) genhighbay.EarlierRequestState {
+	return genhighbay.NewEarlierRequestStateAgreed(&genhighbay.EarlierRequestAgreement{
+		AgreedRevision: agreement.RequestRevision,
+	})
 }
 
 // confirmUnchanged agrees to proposal exactly as proposed.

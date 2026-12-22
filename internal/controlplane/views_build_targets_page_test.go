@@ -855,7 +855,7 @@ func (fixture *buildProposalPageFixture) GetStudioSnapshot(
 		}
 		if payload.EarlierRequestStates == nil || !*payload.EarlierRequestStates {
 			for _, request := range earlier {
-				request.State = nil
+				request.State = genhighbay.EarlierRequestState{}
 			}
 		}
 		snapshot.BasedOn, snapshot.AgreedPredecessors = earlier, agreed

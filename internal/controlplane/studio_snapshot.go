@@ -596,7 +596,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if p.EarlierRequestStates == nil || !*p.EarlierRequestStates {
 		// A page built before these states keeps the shape it validates.
 		for _, earlier := range earlierRequests {
-			earlier.State = nil
+			earlier.State = genhighbay.EarlierRequestState{}
 		}
 	}
 	res.BasedOn = earlierRequests

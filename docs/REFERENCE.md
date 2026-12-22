@@ -2804,21 +2804,27 @@ source files, and step-through data.
 | `repository_document_commit` | For the owner reading a saved design, the repository commit that supplied its linked references, when available. Use it as `expected_commit` through [`get_revision_repository_document`](#get_revision_repository_document). |
 
 Pass `earlier_request_states=true` to receive, on every `based_on` request,
-the `state` its Change Card shows when the snapshot is read:
+the `state` its Change Card shows when the snapshot is read. `state.kind`
+selects one of:
 
-| `state` | Meaning |
+| `state.kind` | Meaning |
 | --- | --- |
-| `agreed` | The request's current agreement keeps the commitments of the recorded revision. |
+| `agreed` | The request's current agreement keeps the commitments of the recorded revision. `agreed_revision` names that agreement, which can be a later revision than the recorded one. |
 | `proposal` | The request's latest revision is the recorded one, and it still waits for agreement. |
 | `revised` | The request's latest design is a different revision, so this design needs an update. |
 | `unavailable` | The caller cannot read the request. Highbay says nothing more about it. |
+
+For example, a design that recorded `chg-pickup` at `r1`, after the person
+agreed to it unchanged as `r2`, lists
+`{"change_id":"chg-pickup","request_revision":"r1","state":{"kind":"agreed","agreed_revision":"r2"}}`.
 
 The browser offers Agree only when every request after `agreed_predecessors`
 is a `proposal` ready for agreement, and then agrees those proposals in design
 order before this one. A request with no state is never treated as ready. When
 an `agreed` request follows a `proposal`, as in `[proposal, agreed]`, the
 person first agrees to the `proposal` on its own; the next snapshot then lists
-both in `agreed_predecessors`.
+both in `agreed_predecessors`. Until then, the browser links the `agreed`
+request to its `agreed_revision`, even while a newer proposal waits beside it.
 Requests that omit the parameter or pass `false` receive `based_on` without
 states, the original response shape, so a page open across an update can keep
 reading the proposal. Highbay can remove this compatibility choice once it

@@ -54,7 +54,8 @@ export interface EarlierRequestStates extends UnavailableEarlierRequests {
   // its own first; each opens at the recorded revision, where its Agree is.
   agreeFirst: EarlierRequestLink[];
   // alreadyAgreed are agreements that keep what this design recorded, but
-  // follow a request in agreeFirst. Each opens the agreement.
+  // follow a request in agreeFirst. Each opens the saved overview of the exact
+  // agreement the server named, even while a newer proposal waits beside it.
   alreadyAgreed: EarlierRequestLink[];
   // changed were revised or sent back for redesign after this design was
   // made. The recorded revision can never become ready again, so only an
@@ -68,7 +69,7 @@ export interface EarlierRequestStates extends UnavailableEarlierRequests {
 // without a state is treated as unavailable, never as agreed or ready.
 export function earlierRequestStates(pending: readonly EarlierRequest[], workspace: WorkspaceOverview): EarlierRequestStates {
   const ready = new Set(workspace.ready_proposals.map(changeRevisionKey));
-  const lastAgreed = pending.map((request) => request.state).lastIndexOf("agreed");
+  const lastAgreed = pending.map((request) => request.state?.kind).lastIndexOf("agreed");
   const states: EarlierRequestStates = {
     included: [], notReady: [], agreeFirst: [], alreadyAgreed: [], changed: [], unreadable: [], missing: [],
   };
@@ -77,13 +78,22 @@ export function earlierRequestStates(pending: readonly EarlierRequest[], workspa
     const changeID = request.change_id;
     const title = listedRequest(workspace, changeID)?.summary;
     const atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } } satisfies WorkspaceAddress;
-    switch (request.state) {
-      case "agreed":
+    const state = request.state;
+    switch (state?.kind) {
+      case "agreed": {
+        // Only that agreement's own saved title names it; another revision's
+        // title could describe the newer proposal waiting beside it.
+        const agreement = changeRevisionKey({ change_id: changeID, request_revision: state.agreed_revision });
         states.alreadyAgreed.push({
-          id, changeID, address: { kind: "change", id: changeID },
-          title: workspace.agreement_summaries.find((item) => item.change_id === changeID)?.summary ?? title,
+          id, changeID,
+          title: workspace.agreement_summaries.find((item) => changeRevisionKey(item) === agreement)?.summary,
+          address: {
+            kind: "change", id: changeID,
+            proposal: { revision: state.agreed_revision, saved: true, design: { kind: "overview" } },
+          },
         });
         break;
+      }
       case "proposal":
         if (index < lastAgreed) states.agreeFirst.push({ id, changeID, title, address: atRevision });
         else if (ready.has(id)) states.included.push({ id, changeID, title, address: atRevision });

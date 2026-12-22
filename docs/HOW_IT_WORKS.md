@@ -322,7 +322,8 @@ for. When an earlier request changed after this design,
 **Request this update** asks the Architect to build on its current version.
 When a request you already agreed to follows one you have not, **Agree first**
 names the request to agree to on its own. This proposal's agreement then
-includes both.
+includes both. **Already agreed** opens the agreement you made, even when a
+newer proposal for that request waits beside it.
 
 When Highbay evaluates a draft for the open proposal, the activity panel
 shows that work while you keep reading the saved design. If the checks block

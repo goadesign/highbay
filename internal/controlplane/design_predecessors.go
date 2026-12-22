@@ -11,15 +11,6 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// The states of an earlier request in StudioSnapshot.based_on. See
-// earlierRequestState for what each one means.
-const (
-	earlierRequestAgreed      = "agreed"
-	earlierRequestProposal    = "proposal"
-	earlierRequestRevised     = "revised"
-	earlierRequestUnavailable = "unavailable"
-)
-
 // draftDesignRevision keeps a saved revision's position and whether the
 // evaluated draft's own provenance includes it.
 type draftDesignRevision struct {
@@ -168,15 +159,17 @@ func (c *ControlPlane) designPredecessors(
 	agreements := []*genhighbay.BuildAgreement{}
 	earlier := make([]*genhighbay.EarlierRequest, 0, len(basis))
 	for _, reference := range changeRevisions(basis) {
-		state, agreed, err := c.earlierRequestState(owner, reference)
+		state, err := c.earlierRequestState(owner, reference)
 		if err != nil {
 			return nil, nil, err
 		}
-		if state == earlierRequestAgreed && len(agreements) == len(earlier) {
-			agreements = append(agreements, agreed.reference())
+		if agreed, ok := state.AsAgreed(); ok && len(agreements) == len(earlier) {
+			agreements = append(agreements, &genhighbay.BuildAgreement{
+				ChangeID: reference.ChangeID, RequestRevision: agreed.AgreedRevision,
+			})
 		}
 		earlier = append(earlier, &genhighbay.EarlierRequest{
-			ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision, State: new(state),
+			ChangeID: reference.ChangeID, RequestRevision: reference.RequestRevision, State: state,
 		})
 	}
 	return agreements, earlier, nil
@@ -185,30 +178,32 @@ func (c *ControlPlane) designPredecessors(
 // earlierRequestState says what the Change Card of one earlier request shows
 // now about the revision a design recorded. An agreement that keeps the
 // recorded commitments wins over a newer proposal waiting beside it, because
-// Agree includes that agreement. agreed names the agreement when the state is
-// earlierRequestAgreed.
-func (c *ControlPlane) earlierRequestState(owner string, reference changeRevision) (string, buildAgreement, error) {
+// Agree includes that agreement, and the state names that agreement's exact
+// revision.
+func (c *ControlPlane) earlierRequestState(
+	owner string, reference changeRevision,
+) (genhighbay.EarlierRequestState, error) {
 	record, found, err := c.cards.loadWorkflow(reference.ChangeID)
 	if err != nil {
-		return "", buildAgreement{}, err
+		return genhighbay.EarlierRequestState{}, err
 	}
 	if !found || record.owner != owner {
-		return earlierRequestUnavailable, buildAgreement{}, nil
+		return genhighbay.NewEarlierRequestStateUnavailable(&genhighbay.UnavailableEarlierRequest{}), nil
 	}
 	if revision := record.agreedRevision(); revision != "" {
 		matching, err := sameDesignCommitments(record, reference.RequestRevision, revision)
 		if err != nil {
-			return "", buildAgreement{}, err
+			return genhighbay.EarlierRequestState{}, err
 		}
 		if matching {
-			return earlierRequestAgreed, buildAgreement{ChangeID: reference.ChangeID, RequestRevision: revision}, nil
+			return genhighbay.NewEarlierRequestStateAgreed(&genhighbay.EarlierRequestAgreement{AgreedRevision: revision}), nil
 		}
 	}
 	latest := record.latest().card
 	if latest.RequestRevision == reference.RequestRevision && latest.Status == StatusNeedsConfirmation {
-		return earlierRequestProposal, buildAgreement{}, nil
+		return genhighbay.NewEarlierRequestStateProposal(&genhighbay.EarlierProposal{}), nil
 	}
-	return earlierRequestRevised, buildAgreement{}, nil
+	return genhighbay.NewEarlierRequestStateRevised(&genhighbay.RevisedEarlierRequest{}), nil
 }
 
 // designBasisMatches checks that every saved predecessor has the same design

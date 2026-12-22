@@ -554,7 +554,7 @@ export interface EarlierPreservedReview {
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
-  state?: "agreed" | "proposal" | "revised" | "unavailable";
+  state?: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
 }
 
 export interface EarlyAgreementReview {
@@ -7802,12 +7802,72 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "state": {
-        "type": "string",
-        "enum": [
-          "agreed",
-          "proposal",
-          "revised",
-          "unavailable"
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "agreed_revision",
+              "kind"
+            ],
+            "properties": {
+              "agreed_revision": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "agreed"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "proposal"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "revised"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
         ]
       }
     },
