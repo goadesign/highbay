@@ -26,6 +26,8 @@ import { rowCorrection, type CorrectionRow, type CorrectionVersion, type Discove
 import { ArchitectWork } from "./architect-work";
 import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
 
+const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
+
 interface BriefViewProps {
   brief: SubmittedBrief;
   draftScope: string;
@@ -311,6 +313,12 @@ export function BriefView({
     const listener = { capture: true, signal: intent.signal };
     document.addEventListener("focusin", cancelOutside, listener);
     document.addEventListener("pointerdown", cancelOutside, listener);
+    // A wheel or scroll key signals a new reading position even when the
+    // Save button keeps focus. A layout change after saving doesn't cancel it.
+    document.addEventListener("wheel", () => intent.abort(), { ...listener, passive: true });
+    document.addEventListener("keydown", (event) => {
+      if (scrollKeys.has(event.key)) intent.abort();
+    }, listener);
     let savedID: string | undefined;
     try {
       savedID = await onSendNote();

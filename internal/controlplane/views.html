@@ -130169,7 +130169,7 @@ reading ? /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(ModalDialog, { id: label
 );
 }
 
-var import_jsx_runtime86 = __toESM(require_jsx_runtime());
+var import_jsx_runtime86 = __toESM(require_jsx_runtime()), scrollKeys = /* @__PURE__ */ new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
 function BriefView({
 brief,
 draftScope,
@@ -130260,7 +130260,9 @@ correctionFocus.current = intent;
 let cancelOutside = (event) => {
 event.target instanceof Node && !editor.contains(event.target) && intent.abort();
 }, listener = { capture: !0, signal: intent.signal };
-document.addEventListener("focusin", cancelOutside, listener), document.addEventListener("pointerdown", cancelOutside, listener);
+document.addEventListener("focusin", cancelOutside, listener), document.addEventListener("pointerdown", cancelOutside, listener), document.addEventListener("wheel", () => intent.abort(), { ...listener, passive: !0 }), document.addEventListener("keydown", (event) => {
+scrollKeys.has(event.key) && intent.abort();
+}, listener);
 let savedID;
 try {
 savedID = await onSendNote();
