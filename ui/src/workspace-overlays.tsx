@@ -466,8 +466,14 @@ export function WorkspaceOverlays({
         {designNote?.context.kind !== "inspection" ? null : (
           <>
             <ProjectChannelAudience notify="Architect and anyone you @mention" />
-            <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
-              aria-label={designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}>{designNote.subject}</blockquote>
+            {/* The quoted passage or contract is part of the message the person sends. */}
+            <figure className="document-question-included">
+              <figcaption id="workspace-design-note-included" className="overview-status">
+                {designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract"}, included with your message
+              </figcaption>
+              <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
+                aria-labelledby="workspace-design-note-included">{designNote.subject}</blockquote>
+            </figure>
             <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />
             {newerProposal === undefined ? null : (
               <ProposalVersionNotice onReview={() => {

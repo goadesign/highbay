@@ -7323,6 +7323,11 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .document-selection-notice {
     color: var(--muted);
   }
+  .document-question-included {
+    display: grid;
+    gap: var(--s1);
+    margin: 0;
+  }
   .document-question-quote {
     max-block-size: min(28dvh, 12rem);
     overflow: auto;
@@ -129676,15 +129681,21 @@ children: companionState.sendingDesignNote ? "Sending\u2026" : "Send to Architec
 ),
 children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)(import_jsx_runtime86.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProjectChannelAudience, { notify: "Architect and anyone you @mention" }),
+/* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("figure", { className: "document-question-included", children: [
+/* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: [
+designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract",
+", included with your message"
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
 "blockquote",
 {
 className: "document-question-quote message-markdown-quote",
 tabIndex: 0,
-"aria-label": designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract",
+"aria-labelledby": "workspace-design-note-included",
 children: designNote.subject
 }
-),
+)
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)("span", { id: "proposal-update-dialog-status", className: "highbay-visually-hidden", role: "status" }),
 newerProposal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(ProposalVersionNotice, { onReview: () => {
 companion.closeDesignNote(), onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
