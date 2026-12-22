@@ -658,7 +658,7 @@ var _ = Service("orders", func() {
 	}
 	assert.ElementsMatch(t, []string{
 		"begin_change", "begin_migration_change", "get_brief", "record_brief_outcomes",
-		"address_brief_correction",
+		"record_brief_source_reads", "address_brief_correction",
 		"propose_change", "revise_change", "confirm_intent", "get_change", "configure_model", "init_project", "generate_code", "preview_architecture", "draft_override", "approve_merge", "diff",
 		"start_live_target", "stop_live_target", "get_live_target", "open_views",
 		"verify_change", "get_verification", "review_verification", "list_verifications",
