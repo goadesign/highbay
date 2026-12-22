@@ -53,6 +53,13 @@ export interface BuildWorkerActions {
   restart: (role: TeamRoleState) => void;
 }
 
+// BuildFlowLabel keeps the authored title separate from the service or area
+// that distinguishes flows with the same title.
+export interface BuildFlowLabel {
+  title: string;
+  qualifier?: string;
+}
+
 export interface BuildDetailPaneProps {
   selectedRow?: BuildStageListItem;
   targetID?: string;
@@ -80,7 +87,7 @@ export interface BuildDetailPaneProps {
   autoVerifyFailure?: AutoVerifyFailure;
   hasRecovery: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   verdict?: WorkspaceAddress;
@@ -115,26 +122,27 @@ export function BuildStatusMark({ status, animated, settle = false }: {
 
 // formatFailureFlowLabel resolves a plain-English flow title from the agreed
 // design snapshot so raw snake_case flow keys never leak into Build chrome.
-function formatFailureFlowLabel(flowKey: string, flowLabels?: ReadonlyMap<string, string>): string {
+function formatFailureFlowLabel(flowKey: string, flowLabels?: ReadonlyMap<string, BuildFlowLabel>): BuildFlowLabel {
   const resolved = flowLabels?.get(flowKey);
-  if (resolved !== undefined && resolved !== "") return resolved;
+  if (resolved !== undefined && resolved.title !== "") return resolved;
   const words = flowKey.replace(/[_-]+/g, " ").trim();
-  return words === "" ? flowKey : words[0].toUpperCase() + words.slice(1);
+  return { title: words === "" ? flowKey : words[0].toUpperCase() + words.slice(1) };
 }
 
 // failureTargetName keeps the service identity when titles collide and lets
-// checks with the same flow share its visible title.
+// checks share matching display text while retaining each flow's qualifier.
 function failureTargetName(
-  failure: VerificationFailure, serviceTitles?: ReadonlyMap<string, string>, flowLabels?: ReadonlyMap<string, string>,
-): { service?: string; flow?: string } {
+  failure: VerificationFailure,
+  serviceTitles?: ReadonlyMap<string, string>,
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>,
+): { service?: string; flow?: string; qualifier?: string } {
   const flow = failure.flow_key === undefined ? undefined : formatFailureFlowLabel(failure.flow_key, flowLabels);
   const key = failure.service_key;
-  if (key === undefined) return { flow };
+  if (key === undefined) return { flow: flow?.title, qualifier: flow?.qualifier };
   const title = serviceTitles?.get(key) ?? key;
   const sharedTitle = [...(serviceTitles ?? [])].some(([id, name]) => id !== key && name === title);
   const service = sharedTitle ? `${title} (${key})` : title;
-  const prefix = `${title} · `;
-  return { service, flow: flow?.startsWith(prefix) ? flow.slice(prefix.length) : flow };
+  return { service, flow: flow?.title, qualifier: flow?.qualifier === title ? undefined : flow?.qualifier };
 }
 
 // VerificationAttemptSummary renders one verification attempt and its holdout-safe failure reasons.
@@ -147,7 +155,7 @@ function VerificationAttemptSummary({
   nowMs: number;
   showAge?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>;
   verificationReplies?: VerificationReplyActions;
   singleServiceKey?: string;
 }) {
@@ -185,8 +193,8 @@ function VerificationAttemptSummary({
         <ul className="build-failure-list">
           {failures.map((group, index) => {
             const rows = group.map(failure => ({ failure, ...failureTargetName(failure, serviceTitles, flowLabels) }));
-            const checks = rows.flatMap(({ failure, service, flow }) => failure.check === undefined ? []
-              : [{ check: failure.check, builder: failure.builder, service, flow }]);
+            const checks = rows.flatMap(({ failure, service, qualifier, flow }) => failure.check === undefined ? []
+              : [{ check: failure.check, builder: failure.builder, service, qualifier, flow }]);
             const reason = group[0].reason;
             const first = checks[0];
             if (first === undefined) {
@@ -195,21 +203,21 @@ function VerificationAttemptSummary({
                   <span data-verification-reason>{reason}</span>
                   {rows.some(({ service, flow }) => service !== undefined || flow !== undefined) ? (
                     <span className="build-failure-meta">
-                      {rows.map(({ service, flow }, position) => service === undefined && flow === undefined ? null
-                        : <Badge key={position} variant="outline">{[service, flow].filter(Boolean).join(" · ")}</Badge>)}
+                      {rows.map(({ service, qualifier, flow }, position) => service === undefined && flow === undefined ? null
+                        : <Badge key={position} variant="outline">{[service, qualifier, flow].filter(Boolean).join(" · ")}</Badge>)}
                     </span>
                   ) : null}
                 </li>
               );
             }
-            const sharedFlow = checks.length > 1 && checks.every(({ flow }) => flow === first.flow) ? first.flow : undefined;
-            const labels = checks.map(({ service, flow }) => [service, sharedFlow === undefined ? flow : undefined]
+            const sharedTitle = checks.length > 1 && checks.every(({ flow }) => flow === first.flow) ? first.flow : undefined;
+            const labels = checks.map(({ service, qualifier, flow }) => [service, qualifier, sharedTitle === undefined ? flow : undefined]
               .filter(Boolean).join(" · "));
             const scenarios = checks.map(({ check }) => humanizeSlug(check.scenario_id));
             const reasonID = `${reasonPrefix}-${index}`;
             return (
               <li key={JSON.stringify([attempt.run_id, first.check.scenario_id, first.check.check_index])} data-verification-summary>
-                {sharedFlow === undefined ? null : <strong className="build-failure-flow">{sharedFlow}</strong>}
+                {sharedTitle === undefined ? null : <strong className="build-failure-flow">{sharedTitle}</strong>}
                 <span id={reasonID} data-verification-reason>{reason}</span>
                 <ul className="build-failed-checks">
                   {checks.map(({ check, builder }, position) => {
@@ -235,7 +243,7 @@ function VerificationAttemptSummary({
                             actions={verificationReplies}
                             runID={attempt.run_id}
                             check={check}
-                            checkLabel={title}
+                            checkLabel={sharedTitle === undefined ? title : `${title} · ${sharedTitle}`}
                             builder={builder}
                             nameBuilder={(builder) => formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey)}
                             open={openedReply === rowKey}

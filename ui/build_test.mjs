@@ -15262,8 +15262,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         phase: "verification_failed",
         serviceTitles: new Map([["catalog", "Library"], ["loans", "Library"]]),
         flowLabels: new Map([
-          ["catalog_flow_2", "Library · Check book availability"],
-          ["loans_flow_1", "Library · Check book availability"],
+          ["catalog_flow_2", { title: "Check book availability", qualifier: "Library" }],
+          ["loans_flow_1", { title: "Check book availability", qualifier: "Library" }],
         ]),
         verification: {
           latest_attempt: {
@@ -15297,8 +15297,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         ...baseProps, targetID: "tgt-checked-failures", phase: "verification_failed",
         serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
         flowLabels: new Map([
-          ["catalog_flow_2", "Catalog · Check book availability"],
-          ["loans_flow_1", "Loans · Check book availability"],
+          ["catalog_flow_2", { title: "Check book availability", qualifier: "Catalog" }],
+          ["loans_flow_1", { title: "Check book availability", qualifier: "Loans" }],
         ]),
         verification: {
           latest_attempt: {
@@ -15309,7 +15309,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
                 check: { scenario_id: "catalog_availability", check_index: 0 } },
               { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
                 check: { scenario_id: "member_approval", check_index: 1 } },
-              { reason: "Expected Available.", service_key: "loans", flow_key: "loans_flow_1",
+              { reason: "Expected Available.", flow_key: "loans_flow_1",
                 check: { scenario_id: "loan_availability", check_index: 0 } },
             ],
           },
@@ -15322,7 +15322,9 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(reason.textContent, "Expected Available.");
     assert.equal(detail().querySelectorAll("[data-verification-reason]").length, 1,
       "adjacent exact checks share their complete evidence");
-    assert.equal((group.textContent.match(/Check book availability/g) ?? []).length, 1);
+    assert.equal(group.querySelector(".build-failure-flow").textContent, "Check book availability");
+    assert.equal((group.textContent.match(/Check book availability/g) ?? []).length, 1,
+      "separate flows with the same authored title share display text even when one has only a flow qualifier");
     const checkRows = [...group.querySelectorAll("[data-verification-check]")];
     assert.deepEqual(checkRows.map(row => row.firstElementChild.textContent),
       ["Catalog · Catalog availability, check 1", "Catalog · Member approval, check 2", "Loans"]);

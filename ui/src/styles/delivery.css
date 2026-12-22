@@ -72,6 +72,11 @@
   overflow-wrap: anywhere;
 }
 
+.brief-files li > .ui-button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .brief-files small,
 .brief-file-message {
   color: var(--muted);

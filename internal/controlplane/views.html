@@ -9080,6 +9080,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13.5px;
     overflow-wrap: anywhere;
   }
+  .brief-files li > .ui-button {
+    flex: none;
+    white-space: nowrap;
+  }
   .brief-files small,
   .brief-file-message {
     color: var(--muted);
@@ -124081,15 +124085,15 @@ children: status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon
 }
 function formatFailureFlowLabel(flowKey, flowLabels) {
 let resolved = flowLabels?.get(flowKey);
-if (resolved !== void 0 && resolved !== "") return resolved;
+if (resolved !== void 0 && resolved.title !== "") return resolved;
 let words = flowKey.replace(/[_-]+/g, " ").trim();
-return words === "" ? flowKey : words[0].toUpperCase() + words.slice(1);
+return { title: words === "" ? flowKey : words[0].toUpperCase() + words.slice(1) };
 }
 function failureTargetName(failure2, serviceTitles, flowLabels) {
 let flow = failure2.flow_key === void 0 ? void 0 : formatFailureFlowLabel(failure2.flow_key, flowLabels), key = failure2.service_key;
-if (key === void 0) return { flow };
-let title = serviceTitles?.get(key) ?? key, service = [...serviceTitles ?? []].some(([id, name]) => id !== key && name === title) ? "".concat(title, " (").concat(key, ")") : title, prefix = "".concat(title, " \xB7 ");
-return { service, flow: flow?.startsWith(prefix) ? flow.slice(prefix.length) : flow };
+if (key === void 0) return { flow: flow?.title, qualifier: flow?.qualifier };
+let title = serviceTitles?.get(key) ?? key;
+return { service: [...serviceTitles ?? []].some(([id, name]) => id !== key && name === title) ? "".concat(title, " (").concat(key, ")") : title, flow: flow?.title, qualifier: flow?.qualifier === title ? void 0 : flow?.qualifier };
 }
 function VerificationAttemptSummary({
 attempt,
@@ -124116,15 +124120,15 @@ return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("section", { className: "b
 age === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("time", { className: "build-attempt-age", children: age })
 ] }),
 failures.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("ul", { className: "build-failure-list", children: failures.map((group, index2) => {
-let rows = group.map((failure2) => ({ failure: failure2, ...failureTargetName(failure2, serviceTitles, flowLabels) })), checks = rows.flatMap(({ failure: failure2, service, flow }) => failure2.check === void 0 ? [] : [{ check: failure2.check, builder: failure2.builder, service, flow }]), reason = group[0].reason, first = checks[0];
+let rows = group.map((failure2) => ({ failure: failure2, ...failureTargetName(failure2, serviceTitles, flowLabels) })), checks = rows.flatMap(({ failure: failure2, service, qualifier, flow }) => failure2.check === void 0 ? [] : [{ check: failure2.check, builder: failure2.builder, service, qualifier, flow }]), reason = group[0].reason, first = checks[0];
 if (first === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { "data-verification-reason": !0, children: reason }),
-rows.some(({ service, flow }) => service !== void 0 || flow !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "build-failure-meta", children: rows.map(({ service, flow }, position) => service === void 0 && flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: [service, flow].filter(Boolean).join(" \xB7 ") }, position)) }) : null
+rows.some(({ service, flow }) => service !== void 0 || flow !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "build-failure-meta", children: rows.map(({ service, qualifier, flow }, position) => service === void 0 && flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: [service, qualifier, flow].filter(Boolean).join(" \xB7 ") }, position)) }) : null
 ] }, "".concat(index2, "-").concat(reason));
-let sharedFlow = checks.length > 1 && checks.every(({ flow }) => flow === first.flow) ? first.flow : void 0, labels = checks.map(({ service, flow }) => [service, sharedFlow === void 0 ? flow : void 0].filter(Boolean).join(" \xB7 ")), scenarios = checks.map(({ check: check2 }) => humanizeSlug(check2.scenario_id)), reasonID = "".concat(reasonPrefix, "-").concat(index2);
+let sharedTitle = checks.length > 1 && checks.every(({ flow }) => flow === first.flow) ? first.flow : void 0, labels = checks.map(({ service, qualifier, flow }) => [service, qualifier, sharedTitle === void 0 ? flow : void 0].filter(Boolean).join(" \xB7 ")), scenarios = checks.map(({ check: check2 }) => humanizeSlug(check2.scenario_id)), reasonID = "".concat(reasonPrefix, "-").concat(index2);
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("li", { "data-verification-summary": !0, children: [
-sharedFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("strong", { className: "build-failure-flow", children: sharedFlow }),
+sharedTitle === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("strong", { className: "build-failure-flow", children: sharedTitle }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { id: reasonID, "data-verification-reason": !0, children: reason }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("ul", { className: "build-failed-checks", children: checks.map(({ check: check2, builder }, position) => {
 let rowKey = JSON.stringify([attempt.run_id, check2.scenario_id, check2.check_index]), label2 = labels[position], needsDetail = label2 === "" || labels.some((other, index3) => index3 !== position && other === label2), scenario = checks.some(({ check: other }, index3) => index3 !== position && labels[index3] === label2 && scenarios[index3] === scenarios[position] && other.check_index === check2.check_index) ? check2.scenario_id : scenarios[position], title = needsDetail ? [label2, "".concat(scenario, ", check ").concat(check2.check_index + 1)].filter(Boolean).join(" \xB7 ") : label2;
@@ -124145,7 +124149,7 @@ VerificationFailureReply,
 actions: verificationReplies,
 runID: attempt.run_id,
 check: check2,
-checkLabel: title,
+checkLabel: sharedTitle === void 0 ? title : "".concat(title, " \xB7 ").concat(sharedTitle),
 builder,
 nameBuilder: (builder2) => formatSenderName("builder", builder2.service_key, serviceTitles, singleServiceKey),
 open: openedReply === rowKey,
@@ -130172,7 +130176,7 @@ svc !== void 0 && touched.add(svc);
 }
 touched.size > 0 && flowServices.set(flow.key, touched);
 let firstSvc = touched.values().next().value, areaKey = flow.steps.find((step) => step.area_key !== void 0)?.area_key, qualifier = firstSvc !== void 0 ? serviceTitles.get(firstSvc) ?? firstSvc : areaKey !== void 0 ? areaTitles.get(areaKey) : void 0;
-(flowTitleCounts.get(flow.title) ?? 0) > 1 && qualifier !== void 0 && qualifier !== "" ? flowLabels.set(flow.key, "".concat(qualifier, " \xB7 ").concat(flow.title)) : flowLabels.set(flow.key, flow.title);
+(flowTitleCounts.get(flow.title) ?? 0) > 1 && qualifier !== void 0 && qualifier !== "" ? flowLabels.set(flow.key, { title: flow.title, qualifier }) : flowLabels.set(flow.key, { title: flow.title });
 }
 let {
 currentDetails,

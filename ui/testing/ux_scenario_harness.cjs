@@ -2508,12 +2508,15 @@ async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, 
     const summary = (${row})?.closest('[data-verification-summary]');
     if (!summary || summary.querySelectorAll('[data-verification-reason]').length !== 1) return false;
     const checks = [...summary.querySelectorAll('li[data-verification-check]')];
+    const title = summary.querySelector('.build-failure-flow')?.textContent;
     const actions = checks.map(check => [...check.querySelectorAll('button')]
       .find(button => button.textContent.trim() === 'Reply')?.getAttribute('aria-label'));
-    return checks.length === 3 && actions.every(action => action?.startsWith('Reply about ')) &&
+    return title === 'See whether a book is available to reserve' &&
+      checks.length === 3 && checks.every(check => !check.firstElementChild.textContent.includes(title)) &&
+      actions.every(action => action?.startsWith('Reply about ') && action.endsWith(title)) &&
       new Set(actions).size === 3;
   })()`)).timed_out) {
-    throw new Error("the shared diagnostic did not preserve three named reply destinations");
+    throw new Error("the shared diagnostic and flow title did not preserve three named reply destinations");
   }
   const { run, scenario, check, diagnostic, build } = await evaluate(tab, `(() => {
     const line = ${row};
@@ -2538,7 +2541,7 @@ async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, 
     throw new Error("the composer did not name the Builder and Project channel before sending");
   }
   const words = "Please confirm the expected result for this check.";
-  const fileName = "verification-notes.txt";
+  const fileName = "verification-notes-for-the-reservation-availability-check-after-update.txt";
   async function saveReplyDraft(text, attachment) {
     await tab.dt.send("Input.insertText", { text }, tab.sessionId);
     await evaluate(tab, `(() => {
@@ -2745,13 +2748,25 @@ async function checkSavedReplyLine(tab, reply, captureDir, viewports, themes) {
 // captureVerificationReplyViews shows the normal composer and the earlier-run
 // reader alongside their exact check at the journey's widths and themes.
 async function captureVerificationReplyViews(tab, line, captureDir, name, viewports, themes) {
-  if (!captureDir) return;
+  const inPlaceReply = name === "reply-beside-check";
+  if (!captureDir && !inPlaceReply) return;
   for (const viewport of viewports) {
     for (const theme of themes) {
       await setViewportAndTheme(tab, viewport, theme);
-      await evaluate(tab, `(${line}).scrollIntoView({ block: 'center' })`);
-      await waitForPaint(tab);
-      await capturePNG(tab, path.join(captureDir, "verification-replies", `${name}-${viewport.name}-${theme}.png`));
+      if (inPlaceReply && !await evaluate(tab, `(() => {
+        const attachment = (${line}).querySelector('.brief-files li');
+        const remove = attachment.querySelector('button');
+        const label = document.createRange();
+        label.selectNodeContents(remove);
+        return label.getClientRects().length === 1 && attachment.scrollWidth <= attachment.clientWidth;
+      })()`)) {
+        throw new Error(`${viewport.name} ${theme}: the attachment row must fit and Remove must stay on one line`);
+      }
+      if (captureDir) {
+        await evaluate(tab, `(${line}).scrollIntoView({ block: 'center' })`);
+        await waitForPaint(tab);
+        await capturePNG(tab, path.join(captureDir, "verification-replies", `${name}-${viewport.name}-${theme}.png`));
+      }
     }
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);

@@ -834,6 +834,8 @@ func TestReadConversation(t *testing.T) {
 // TestSendVerificationReply posts only after the source confirms the current
 // assignment, preserving the line as text rather than enabling its mentions or links.
 func TestSendVerificationReply(t *testing.T) {
+	const fileName = "verification-notes-for-the-reservation-availability-check-with-@all.txt"
+	const fileText = "Synthetic notes about the failing check."
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
 	handle := builderSlotHandle(1, record.ID)
@@ -848,7 +850,7 @@ func TestSendVerificationReply(t *testing.T) {
 			Builder: &genhighbay.VerificationRepairBuilder{Handle: handle, ServiceKey: "catalog", Generation: strings.Repeat("1", 64)},
 		}),
 		Attachments: []*genhighbay.TeamMessageAttachment{
-			{Name: "@all.txt", MediaType: "text/plain", Data: []byte("synthetic evidence")},
+			{Name: fileName, MediaType: "text/plain", Data: []byte(fileText)},
 		},
 	}
 	_, err = server.SendVerificationReply(userContext(server.state), p, func(context.Context) (controlplane.VerificationReplySource, error) {
@@ -871,7 +873,14 @@ func TestSendVerificationReply(t *testing.T) {
 	assert.True(t, strings.HasPrefix(posted.Text, "@"+handle+" "))
 	assert.Equal(t, 1, strings.Count(posted.Text, "@"), "only the confirmed Builder is mentioned")
 	assert.Contains(t, posted.Text, `> &#64;all \[click\](https\://example\.invalid) \<https\://example\.invalid\> failed`)
-	assert.Contains(t, posted.Text, "`&#64;all.txt`")
+	assert.Contains(t, posted.Text, "`verification-notes-for-the-reservation-availability-check-with-&#64;all.txt`")
+	entries, err = os.ReadDir(server.state.AttachmentsDir())
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, ".txt", filepath.Ext(entries[0].Name()))
+	stored, err := os.ReadFile(filepath.Join(server.state.AttachmentsDir(), entries[0].Name()))
+	require.NoError(t, err)
+	assert.Equal(t, fileText, string(stored))
 	_, tail, ok := strings.Cut(posted.Text, "[Show line](")
 	require.True(t, ok)
 	destination, _, ok := strings.Cut(tail, ")")

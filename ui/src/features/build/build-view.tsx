@@ -13,7 +13,7 @@ import type {
   TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow, type BuildWorkerActions,
+  BuildDetailPane, BuildStatusMark, type BuildFlowLabel, type BuildServiceDetailRow, type BuildWorkerActions,
 } from "./build-detail";
 import type { VerificationReplyActions } from "./verification-failure-reply";
 import {
@@ -104,7 +104,7 @@ interface BuildViewProps {
   activityFocusHandle?: string;
   onActivityFocused?: () => void;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
+  flowLabels?: ReadonlyMap<string, BuildFlowLabel>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState, opener: HTMLButtonElement) => void;

@@ -4,6 +4,7 @@
 import React from "react";
 import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import { copyReviewTitle } from "./domain/roles";
+import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
   buildWorkerName, isStartableBlocker, type buildStageWork,
@@ -156,7 +157,7 @@ export function WorkspaceBuildStage({
     const svc = area.container_key === undefined ? undefined : serviceByContainer.get(area.container_key);
     if (svc !== undefined) areaServices.set(area.key, svc);
   }
-  const flowLabels = new Map<string, string>();
+  const flowLabels = new Map<string, BuildFlowLabel>();
   const flowServices = new Map<string, ReadonlySet<string>>();
   for (const flow of evaluation?.flows ?? []) {
     const touched = new Set<string>();
@@ -176,9 +177,9 @@ export function WorkspaceBuildStage({
       ? (serviceTitles.get(firstSvc) ?? firstSvc)
       : (areaKey !== undefined ? areaTitles.get(areaKey) : undefined);
     if ((flowTitleCounts.get(flow.title) ?? 0) > 1 && qualifier !== undefined && qualifier !== "") {
-      flowLabels.set(flow.key, `${qualifier} · ${flow.title}`);
+      flowLabels.set(flow.key, { title: flow.title, qualifier });
     } else {
-      flowLabels.set(flow.key, flow.title);
+      flowLabels.set(flow.key, { title: flow.title });
     }
   }
   const {
