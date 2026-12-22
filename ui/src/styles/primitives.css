@@ -504,6 +504,31 @@ summary:focus-visible {
   inline-size: 100%;
   block-size: 100%;
 }
+.terminal-copy-recovery {
+  position: absolute;
+  z-index: 11;
+  inset-block-start: 0.55rem;
+  inset-inline: 0.55rem;
+  display: grid;
+  gap: 0.55rem;
+  max-block-size: calc(100% - 1.1rem);
+  overflow: auto;
+  padding: 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.82rem;
+}
+.terminal-copy-recovery-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.terminal-copy-recovery-actions p { margin: 0; }
+.terminal-copy-recovery > .ui-textarea { font-family: var(--mono); }
 [data-jump-to-live] {
   position: absolute;
   inset-inline-end: 1rem;

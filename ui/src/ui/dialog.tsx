@@ -24,6 +24,8 @@ export interface ModalDialogProps {
   description?: string;
   variant?: "center" | "sheet";
   dismissible?: boolean;
+  initialFocus?: React.RefObject<HTMLElement | null>;
+  opener?: HTMLElement;
   returnFocusTo?: () => HTMLElement | null;
   onClose: () => void;
   children: React.ReactNode;
@@ -84,6 +86,8 @@ export function ModalDialog({
   description,
   variant = "center",
   dismissible = true,
+  initialFocus,
+  opener,
   returnFocusTo,
   onClose,
   children,
@@ -119,7 +123,7 @@ export function ModalDialog({
       if (!dialog.open) {
         pressedOutsideRef.current = false;
         const active = document.activeElement;
-        openerRef.current = active instanceof HTMLElement && !dialog.contains(active) ? active : null;
+        openerRef.current = opener ?? (active instanceof HTMLElement && !dialog.contains(active) ? active : null);
         wasOpenRef.current = true;
         if (typeof dialog.showModal === "function") {
           try {
@@ -130,6 +134,7 @@ export function ModalDialog({
         } else {
           dialog.setAttribute("open", "");
         }
+        initialFocus?.current?.focus({ preventScroll: true });
         notifiedCloseRef.current = false;
       }
     } else {

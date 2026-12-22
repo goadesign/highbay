@@ -95,9 +95,38 @@ expect(!findButton(page, "Approve and merge"), "the earlier failed report offere
 expect(!page.text("main").includes("holdout_01"), "the report leaked the anonymous scenario identifier");
 expect(page.text('li[data-outcome="failed"] div p:first-child') === "A refund above the limit was accepted.",
   "the failed scenario did not lead with its observed failure");
+let attemptedDetails;
+let refuseDetails;
+Object.defineProperty(page.win.navigator, "clipboard", { configurable: true, value: {
+  writeText(value) {
+    attemptedDetails = value;
+    return new Promise((_, reject) => { refuseDetails = () => reject(new page.win.DOMException("Clipboard unavailable", "NotAllowedError")); });
+  },
+}});
+const copy = () => findButton(page, "Copy technical details");
+const detailRecovery = '#highbay-verification-copy-recovery[open]';
+expect(!page.$(detailRecovery), "technical details were exposed before an explicit copy attempt");
+copy().focus();
+copy().click();
+refuseDetails();
+const details = await until(() => page.$(detailRecovery), "a refused copy lost the technical details");
+const selected = details.querySelector("textarea");
+expect(selected?.readOnly && selected.value === attemptedDetails &&
+  attemptedDetails.startsWith("Check: " + input.earlier + "\n") &&
+  attemptedDetails.includes("Report digest:") && attemptedDetails.includes("Service binaries:"),
+  "manual copy did not preserve the earlier run's exact attempted details");
+expect(page.doc.activeElement === selected && selected.selectionStart === 0 && selected.selectionEnd === attemptedDetails.length,
+  "manual copy did not select the earlier run's details");
+details.querySelector('button[aria-label="Close Copy technical details"]').click();
+await until(() => page.doc.activeElement === copy(), "closing manual copy did not return to the initiating button");
+copy().click();
 link(page, "Overview").click();
 const restored = await until(() => findButton(page, "Approve and merge"), "returning to Overview did not reopen the current run");
 expect(page.win.location.search === search, "returning to Overview changed which run was selected");
+refuseDetails();
+await new Promise(resolve => setTimeout(resolve, 0));
+expect(!page.$(detailRecovery) && page.sent("POST", "/team/messages").length === 0,
+  "a late refusal opened recovery on another screen or sent a message");
 restored.click();
 const initial = await until(() => page.sent("POST", "/changes/" + input.change + "/approve-and-merge")[0],
   "the current passed run was not sent for approval");

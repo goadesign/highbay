@@ -17,6 +17,7 @@ import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from ".
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
 import testAgentsFocus from "./testing/agents_focus.cjs";
+import testTerminalCopy from "./testing/terminal_copy.cjs";
 import testWaitingChannel from "./testing/waiting_channel.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -970,6 +971,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
   const source = fs.readFileSync(path.join(dirname, "src/ui/terminal.tsx"), "utf8");
   assert.equal(source.includes("execCommand"), false, "terminal clipboard must not bypass browser clipboard guards with execCommand");
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/ui/terminal.tsx")],
     bundle: true,
@@ -982,7 +984,7 @@ test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and re
   vm.runInNewContext(bundle.outputFiles[0].text, {
     module,
     exports: module.exports,
-    require: () => ({}),
+    require: (name) => name.startsWith("@xterm/") ? {} : uiRequire(name),
     atob,
     TextDecoder,
   });
@@ -999,6 +1001,8 @@ test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and re
   assert.equal(canAcceptTerminalOsc52(false, true), false, "unfocused document must ignore OSC 52");
   assert.equal(canAcceptTerminalOsc52(true, false), false, "unfocused terminal must ignore OSC 52");
 });
+
+test("terminal copy recovers only an explicit selection and returns keyboard focus", testTerminalCopy);
 
 test("TeamMessageRef helpers identify exact message refs", () => {
   const bundle = buildSync({

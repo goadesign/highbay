@@ -11,6 +11,7 @@ import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion
 import { workspaceURL, type DesignPosition } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
+import { writeClipboardText } from "./ui";
 
 export interface CompanionControllerHost {
   draftScope: string;
@@ -55,7 +56,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     openDesignUpdates: null as { changeID: string; updateID?: string } | null,
     designUpdatePending: false,
     designUpdateError: null as string | null,
-    editablePath: null as { changeID: string; file: string; path?: string; error?: string } | null,
+    editablePath: null as { changeID: string; file: string; opener: HTMLButtonElement; path?: string; error?: string } | null,
     savingLayout: false,
     layoutError: null as string | null,
     supportOpen: false,
@@ -67,6 +68,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   };
 
   function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
+    state.editablePath = null;
     state.trialCommit = undefined;
     state.trialLive = undefined;
     state.trialModel = undefined;
@@ -377,22 +379,23 @@ export function createCompanionController(host: CompanionControllerHost) {
     }
   }
 
-  async function copyEditablePath(changeID: string, revision: string, file: string) {
-    const opening = { changeID, file };
+  async function copyEditablePath(changeID: string, revision: string, file: string, opener: HTMLButtonElement) {
+    const opening = { changeID, file, opener };
+    const source = window.location.href;
     state.editablePath = opening;
     host.render();
     const outcome = await host.request("open_design_document", { change_id: changeID, request_revision: revision, path: file });
     if (state.editablePath !== opening) return;
-    if (!outcome.ok) state.editablePath = { ...opening, error: outcome.message };
-    else {
-      const path = outcome.result.editable_path;
-      try {
-        await navigator.clipboard.writeText(path);
-        host.announceStatus("Editable path copied.");
-        if (state.editablePath === opening) state.editablePath = null;
-      } catch {
-        if (state.editablePath === opening) state.editablePath = { ...opening, path };
-      }
+    const copied = outcome.ok && opener.isConnected && window.location.href === source &&
+      await writeClipboardText(outcome.result.editable_path);
+    if (state.editablePath !== opening) return;
+    if (!opener.isConnected || window.location.href !== source) state.editablePath = null;
+    else if (!outcome.ok) state.editablePath = { ...opening, error: outcome.message };
+    else if (copied) {
+      state.editablePath = null;
+      host.announceStatus("Editable path copied.");
+    } else {
+      state.editablePath = { ...opening, path: outcome.result.editable_path };
     }
     host.render();
   }
