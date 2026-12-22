@@ -31,13 +31,6 @@ type AttachGuideRequestBody struct {
 	ProgramID *string `form:"program_id,omitempty" json:"program_id,omitempty" xml:"program_id,omitempty"`
 }
 
-// StopForUpgradeRequestBody is the type of the "project" service
-// "stop_for_upgrade" endpoint HTTP request body.
-type StopForUpgradeRequestBody struct {
-	// Executable digest reported by the running server's identity.
-	Build *string `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
-}
-
 // ReplaceBuildRequestBody is the type of the "project" service "replace_build"
 // endpoint HTTP request body.
 type ReplaceBuildRequestBody struct {
@@ -405,52 +398,6 @@ type StopUnprocessableResponseBody struct {
 	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
 	// Is the error a server-side fault?
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// StopForUpgradeForbiddenResponseBody is the type of the "project" service
-// "stop_for_upgrade" endpoint HTTP response body for the "forbidden" error.
-type StopForUpgradeForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// StopForUpgradeUnprocessableResponseBody is the type of the "project" service
-// "stop_for_upgrade" endpoint HTTP response body for the "unprocessable" error.
-type StopForUpgradeUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// StopForUpgradeUpgradeBlockedResponseBody is the type of the "project"
-// service "stop_for_upgrade" endpoint HTTP response body for the
-// "upgrade_blocked" error.
-type StopForUpgradeUpgradeBlockedResponseBody struct {
-	// Error name.
-	Name string `form:"name" json:"name" xml:"name"`
-	// The operation or observation that prevents the server from stopping.
-	Cause string `form:"cause" json:"cause" xml:"cause"`
 }
 
 // ReplaceBuildForbiddenResponseBody is the type of the "project" service
@@ -1215,44 +1162,6 @@ func NewStopUnprocessableResponseBody(res *goa.ServiceError) *StopUnprocessableR
 	return body
 }
 
-// NewStopForUpgradeForbiddenResponseBody builds the HTTP response body from
-// the result of the "stop_for_upgrade" endpoint of the "project" service.
-func NewStopForUpgradeForbiddenResponseBody(res *goa.ServiceError) *StopForUpgradeForbiddenResponseBody {
-	body := &StopForUpgradeForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewStopForUpgradeUnprocessableResponseBody builds the HTTP response body
-// from the result of the "stop_for_upgrade" endpoint of the "project" service.
-func NewStopForUpgradeUnprocessableResponseBody(res *goa.ServiceError) *StopForUpgradeUnprocessableResponseBody {
-	body := &StopForUpgradeUnprocessableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewStopForUpgradeUpgradeBlockedResponseBody builds the HTTP response body
-// from the result of the "stop_for_upgrade" endpoint of the "project" service.
-func NewStopForUpgradeUpgradeBlockedResponseBody(res *project.UpgradeStopRefusal) *StopForUpgradeUpgradeBlockedResponseBody {
-	body := &StopForUpgradeUpgradeBlockedResponseBody{
-		Name:  res.Name,
-		Cause: res.Cause,
-	}
-	return body
-}
-
 // NewReplaceBuildForbiddenResponseBody builds the HTTP response body from the
 // result of the "replace_build" endpoint of the "project" service.
 func NewReplaceBuildForbiddenResponseBody(res *goa.ServiceError) *ReplaceBuildForbiddenResponseBody {
@@ -1509,16 +1418,6 @@ func NewAttachGuidePayload(body *AttachGuideRequestBody) *project.AttachGuidePay
 	return v
 }
 
-// NewStopForUpgradePayload builds a project service stop_for_upgrade endpoint
-// payload.
-func NewStopForUpgradePayload(body *StopForUpgradeRequestBody) *project.StopForUpgradePayload {
-	v := &project.StopForUpgradePayload{
-		Build: *body.Build,
-	}
-
-	return v
-}
-
 // NewReplaceBuildPayload builds a project service replace_build endpoint
 // payload.
 func NewReplaceBuildPayload(body *ReplaceBuildRequestBody) *project.ReplaceBuildPayload {
@@ -1575,18 +1474,6 @@ func ValidateAttachGuideRequestBody(body *AttachGuideRequestBody) (err error) {
 	}
 	if body.ProgramID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.program_id", *body.ProgramID, "^[0-9a-f]{32}$"))
-	}
-	return
-}
-
-// ValidateStopForUpgradeRequestBody runs the validations defined on
-// StopForUpgradeRequestBody
-func ValidateStopForUpgradeRequestBody(body *StopForUpgradeRequestBody) (err error) {
-	if body.Build == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
-	}
-	if body.Build != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.build", *body.Build, "^[0-9a-f]{64}$"))
 	}
 	return
 }

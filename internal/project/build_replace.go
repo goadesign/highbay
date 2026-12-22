@@ -16,6 +16,26 @@ import (
 	"github.com/goadesign/highbay/internal/selfexe"
 )
 
+// blockedWorkPhrases describe the team or project work that prevents replacing the server.
+var blockedWorkPhrases = map[string]string{
+	"team_active":       "a team operation is running",
+	"check":             "a check or repair is running",
+	"build_preparation": "a build is being prepared",
+	"story_refresh":     "a Story refresh is running",
+	"test_report":       "a test report is being evaluated",
+	"initialization":    "the project is being initialized",
+	"live_target":       "a live target is running or starting",
+	"project_start":     "another highbay command is opening or stopping this project",
+}
+
+// BlockedWorkPhrase completes a sentence such as "Highbay cannot restart
+// while …" with the work preventing replacement. Both the launcher’s
+// replace_build call and the server’s release update use it. It returns ""
+// for a cause it does not describe.
+func BlockedWorkPhrase(cause string) string {
+	return blockedWorkPhrases[cause]
+}
+
 // ReplaceBuild accepts the replacement only while this server runs the
 // build the caller observed, its installed path holds the caller's build,
 // and no work the replacement would interrupt runs. It takes the project's

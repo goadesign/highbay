@@ -377,33 +377,8 @@ reloading keeps its unsent text.
   when another `highbay` command opened the project first, and when it could
   not confirm the result within a minute.
 
-A server whose build cannot switch in place can only stop. In a terminal,
-`highbay` first asks whether to restart it, naming what a restart loses:
-sign-ins in open pages, a model chosen on the page, and model settings from
-other shells. Any other answer, or a run without a terminal, leaves
-everything running. While a question waits for your answer, other `highbay`
-commands and coding sessions can still open the project. After a yes, Highbay
-checks that the same server is still there, then asks it to stop when the
-project is idle. A check, build
-preparation, test run, live prompt target, or active managed agent keeps it
-running. If the server accepts, Highbay starts your build and opens a fresh
-browser session. Agent terminals stay open, as when the server stops after
-an idle period, and the agents' next calls reach your build. If the running
-build cannot answer whether it is safe to restart, finish its work, run
-`highbay stop`, then run the same command again.
-
-An agent that has never reported whether it is busy also keeps that server
-running, because the server cannot tell whether it is working. Highbay names
-the agent and asks whether to close its terminal, for example
-`The Builder (api) runs in Cursor, which doesn't report whether it's busy. Type close to close its terminal and restart Highbay, or press Enter to cancel:`.
-A `y` does not close a terminal. After you type `close`, Highbay checks that
-the same server is still running and that the same agents are still silent in
-the same terminals, then closes only those terminals. Herdr closes a terminal
-by its address, so an agent that starts working after that last check, in the
-moment before Herdr closes it, is closed too. Press Enter or answer anything
-else to cancel: no terminal is closed and the project keeps running. When the
-agent is waiting for you, run the same command again and type `close`, or run
-`highbay stop`, then the same command again.
+If Highbay cannot confirm that the server switched, run the same command
+again to check which build answers.
 
 The `--print-link` command never switches builds, and Architect `stdio`
 attachment requires a server from its own build. A coding session that is

@@ -3,7 +3,6 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -110,28 +109,14 @@ func TestServerHandoffRoundTrip(t *testing.T) {
 		assert.Equal(t, controlplane.ModelState{}, state, "no choice is handed over as none, which a new control plane starts with")
 	})
 
-	t.Run("more sessions than v0.4.0 could hand over", func(t *testing.T) {
+	t.Run("many sessions", func(t *testing.T) {
 		sessions := manySessions(20000)
 		read, err := newServerHandoff(project.Handoff{Sessions: sessions}).offer()
 		require.NoError(t, err)
 		taken, found, err := takeOffered(t, read)
 		require.NoError(t, err)
 		require.True(t, found)
-		assert.Equal(t, sessions, taken.Sessions, "a handoff larger than handoffPipeLimit arrives whole")
-	})
-
-	t.Run("a handoff v0.4.0 left in a pipe", func(t *testing.T) {
-		offered, model := fixtureHandoff(t)
-		raw, err := json.Marshal(offered)
-		require.NoError(t, err)
-		nameDescriptor(t, closedPipe(t, string(raw)))
-		taken, found, err := takeServerHandoff()
-		require.NoError(t, err)
-		require.True(t, found)
-		assert.Equal(t, offered.Sessions, taken.Sessions)
-		state, err := taken.modelState()
-		require.NoError(t, err)
-		assertModelState(t, model, state)
+		assert.Equal(t, sessions, taken.Sessions, "the handoff arrives whole")
 	})
 
 	t.Run("an ordinary start", func(t *testing.T) {
@@ -167,14 +152,12 @@ func TestServerHandoffRefusals(t *testing.T) {
 			offerRaw(t, `{"sessions":{},"model_settings":{},"herdr_env":["sentinel-handoff-key"]}`)
 		}, want: "is not valid"},
 		{name: "a second value", offer: func(t *testing.T) { offerRaw(t, `{"sessions":{},"model_settings":{}} {}`) }, want: "trailing data"},
-		{name: "a pipe its writer still holds open", offer: func(t *testing.T) {
+		{name: "a pipe", offer: func(t *testing.T) {
 			read, write, err := os.Pipe()
 			require.NoError(t, err)
-			t.Cleanup(func() { assert.NoError(t, write.Close()) })
-			_, err = write.WriteString(`{"sessions":{},"model_settings":{}}`)
-			require.NoError(t, err)
+			require.NoError(t, write.Close())
 			nameDescriptor(t, read)
-		}, want: "writer had not finished it"},
+		}, want: "holds no server handoff"},
 		{name: "an ordinary file", offer: func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "handoff")
 			require.NoError(t, os.WriteFile(path, []byte(`{"sessions":{},"model_settings":{}}`), 0o600))
@@ -228,18 +211,6 @@ func nameDescriptor(t *testing.T, file *os.File) {
 	require.NoError(t, err)
 	require.NoError(t, file.Close())
 	t.Setenv(handoffVariable, strconv.Itoa(inherited))
-}
-
-// closedPipe returns the read end of a pipe that holds raw and whose writer
-// closed it, as v0.4.0 hands its handoff over. raw fits in the pipe.
-func closedPipe(t *testing.T, raw string) *os.File {
-	t.Helper()
-	read, write, err := os.Pipe()
-	require.NoError(t, err)
-	_, err = write.WriteString(raw)
-	require.NoError(t, err)
-	require.NoError(t, write.Close())
-	return read
 }
 
 // manySessions returns count sessions with distinct credentials and ids, as

@@ -117,7 +117,7 @@ func reconnectStdioGuide(
 	if err != nil {
 		return nil, err
 	}
-	_, _, err = runtime.attachProject(ctx, state, reopenProject(projectID), anyBuild, nil)
+	_, _, err = runtime.attachProject(ctx, state, reopenProject(projectID), anyBuild)
 	if errors.Is(err, project.ErrProjectReplaced) {
 		return nil, errStdioProjectReplaced
 	}
@@ -144,7 +144,7 @@ func openStdioGuideProject(
 	if err != nil {
 		return nil, nil, err
 	}
-	management, created, err := runtime.attachProject(ctx, state, createOrLoadProject, confirmBuild, nil)
+	management, created, err := runtime.attachProject(ctx, state, createOrLoadProject, confirmBuild)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}

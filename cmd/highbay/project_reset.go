@@ -19,6 +19,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
+	"golang.org/x/term"
 )
 
 // stoppedScope is what resetting a project stops: its server, when running,
@@ -297,4 +298,9 @@ func countNoun(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// terminalConsoleInput opens a foreground question only on a real terminal.
+func terminalConsoleInput() (io.Reader, bool) {
+	return os.Stdin, term.IsTerminal(int(os.Stdin.Fd()))
 }
