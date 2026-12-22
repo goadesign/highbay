@@ -469,13 +469,14 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // The floating summary opens the same Activity tab as the Agents control.
   function openActivity(trigger?: HTMLElement) {
+    const previousFocus = trigger?.ownerDocument.activeElement ?? null;
     state.terminal = null;
     state.terminalExpanded = false;
     reveal("activity", trigger);
     if (trigger === undefined) return;
     saveStoredValue(activityPreferenceKey, "open");
     window.requestAnimationFrame(() => {
-      if (state.open && state.tab === "activity") {
+      if (state.open && state.tab === "activity" && stillOwnsFocus(previousFocus)) {
         document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       }
     });
@@ -557,9 +558,10 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function close(opener = state.opener) {
+    const previousFocus = document.activeElement;
     collapse();
     window.requestAnimationFrame(() => {
-      if (state.open) return;
+      if (state.open || !stillOwnsFocus(previousFocus)) return;
       const renderedOpener = opener?.isConnected ? opener
         : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null;
       (renderedOpener ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: true });
@@ -988,3 +990,10 @@ export function createAgentsController(host: AgentsControllerHost) {
 }
 
 export type AgentsController = ReturnType<typeof createAgentsController>;
+
+// stillOwnsFocus lets a pending move proceed when the old control kept or released focus.
+function stillOwnsFocus(previous: Element | null): boolean {
+  const current = document.activeElement;
+  return current === previous || (current === document.body && previous !== null &&
+    (!previous.isConnected || previous.closest("[hidden], [inert]") !== null));
+}

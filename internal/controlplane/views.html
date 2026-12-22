@@ -120458,8 +120458,9 @@ function openChannel() {
 reveal("channel");
 }
 function openActivity(trigger) {
+let previousFocus = trigger?.ownerDocument.activeElement ?? null;
 state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), window.requestAnimationFrame(() => {
-state.open && state.tab === "activity" && document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
+state.open && state.tab === "activity" && stillOwnsFocus(previousFocus) && document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
 }));
 }
 function openAgentActivity({ role: { handle, role, service_key }, subject }, opener) {
@@ -120498,8 +120499,9 @@ function collapse() {
 state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
+let previousFocus = document.activeElement;
 collapse(), window.requestAnimationFrame(() => {
-if (state.open) return;
+if (state.open || !stillOwnsFocus(previousFocus)) return;
 ((opener?.isConnected ? opener : opener?.id === "highbay-activity-toggle" ? document.getElementById(opener.id) : null) ?? document.getElementById("highbay-agents-toggle"))?.focus({ preventScroll: !0 });
 });
 }
@@ -120757,6 +120759,10 @@ saveModelPermissions,
 startModelRole,
 setParallelBuilderLimit
 };
+}
+function stillOwnsFocus(previous) {
+let current = document.activeElement;
+return current === previous || current === document.body && previous !== null && (!previous.isConnected || previous.closest("[hidden], [inert]") !== null);
 }
 
 var import_react_dom2 = __toESM(require_react_dom());
