@@ -3,7 +3,7 @@
 import React, { useId, useRef, useState } from "react";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
+  PillSwitch, RowRequest, RowRequestLegend, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
@@ -611,9 +611,9 @@ export function ProposalView({
                 <h3>{item.text}</h3>
                 <p>{location}</p>
                 <div className="dp-actions">
-                  <LinkButton variant="text" aria-label={`Correct ${item.text}, ${location}`}
+                  <LinkButton variant="text" aria-label={`Request a change to ${item.text}, ${location}`}
                     aria-expanded={rowCorrection(activeNote, changeID, version, row.target) !== null} disabled={disabled}
-                    onClick={() => toggleCorrection(row)}>Correct</LinkButton>
+                    onClick={() => toggleCorrection(row)}><Icon name="request" /> Request a change</LinkButton>
                 </div>
                 {renderCorrectionBox(row.target)}
               </article>
@@ -848,6 +848,7 @@ export function ProposalView({
                   <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
                 )}
               </div>
+              <RowRequestLegend />
               {flow === undefined ? (
                 <Ledger label="Flows">
                   {snapshot.flows.map((item) => {
@@ -857,7 +858,7 @@ export function ProposalView({
                       <LedgerRow
                         key={item.key}
                         correction={{
-                          label: "Correct " + row.subject,
+                          label: "Request a change to " + row.subject,
                           expanded: rowCorrection(activeNote, changeID, version, row.target) !== null,
                           disabled,
                           onClick: () => toggleCorrection(row),

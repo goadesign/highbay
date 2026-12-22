@@ -530,9 +530,9 @@
 .overview-lane-edit {
   margin-inline-start: auto;
 }
-.overview-lane-edit .ui-button {
-  min-block-size: 28px;
-  padding-inline: 7px;
+.overview-lane-edit .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .overview-lane-desc {

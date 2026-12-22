@@ -1,8 +1,8 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
 import React, { useId, useState } from "react";
 import {
-  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, StageLead, StageRail,
-  WorkspaceLink, WorkspaceStage,
+  Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
+  StageLead, StageRail, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
@@ -122,6 +122,10 @@ export function BriefView({
     }
     earlierFeedback.push(correction);
   }
+  // offersRequest owns when a scope (row 0) or outcome row shows the request
+  // icon: before a design exists, while no saved request is being moved, and
+  // only where the row's own saved request is not already shown.
+  const offersRequest = (row: number) => !hasDesign && replacing === undefined && !pendingByRow.has(row);
   const requestLeads = direction === undefined && !hasDesign;
   const blockedByTests = !hasDesign && adoption?.next_action === "fix_tests";
   const repositoryHeading = hasDesign ? undefined : repositorySetupHeading(adoption);
@@ -320,11 +324,12 @@ export function BriefView({
   function renderDirectionRow(row: CorrectionRow<DiscoverCorrectionTarget>, index?: number) {
     const pending = pendingByRow.get(index ?? 0);
     const label = index === undefined ? "system scope" : `outcome ${index}: ${row.subject}`;
-    const text = replacing === undefined ? "Request a change" : index === undefined ? "Use scope" : "Use outcome";
+    const choosingReplacement = !hasDesign && replacing !== undefined;
+    const text = index === undefined ? "Use scope" : "Use outcome";
     const replacementSubject = index === undefined ? text : `${text} ${index}: ${row.subject}`;
-    const correction = hasDesign || (pending !== undefined && replacing === undefined) ? undefined : {
-      label: replacing === undefined ? `${text} to ${label}` : `${replacementSubject} for the replacement correction`,
-      text,
+    const correction = !offersRequest(index ?? 0) && !choosingReplacement ? undefined : {
+      label: choosingReplacement ? `${replacementSubject} for the replacement correction` : `Request a change to ${label}`,
+      text: choosingReplacement ? text : undefined,
       expanded: rowNoteFor(row.target) !== null,
       disabled: !canCorrect,
       onClick: () => openCorrection(row, replacing),
@@ -446,6 +451,7 @@ export function BriefView({
             {!hasDesign && checkingRequest ? (
               <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
             ) : null}
+            {[direction.system_scope, ...direction.outcomes].some((_, row) => offersRequest(row)) ? <RowRequestLegend /> : null}
             {replacing === undefined || hasDesign ? null : (
               <div className="workspace-actions">
                 <span role="status">Choose a scope or outcome for the replacement correction.</span>

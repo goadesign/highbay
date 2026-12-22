@@ -16,7 +16,9 @@ export {
 export { DesignCheckLocation, type DocumentEdits } from "./design-check-location";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";
-export { EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, type QuestionDraft } from "./design-review";
+export {
+  EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, RowRequestLegend, type QuestionDraft,
+} from "./design-review";
 export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";
 export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab } from "./design-studio-header";
 export { FlowStepLane } from "./flow-lane";

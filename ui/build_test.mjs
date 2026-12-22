@@ -1736,7 +1736,21 @@ test("Discover views derive manual actions strictly from server brief.action and
         outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
     ] } },
   }));
-  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*>Request a change<\/button>/);
+  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*><svg class="icon" data-icon="request"/);
+  assert.equal((savedFeedback.match(/class="row-request-legend"/g) ?? []).length, 1,
+    "one line names the request icon while a row offers it");
+  // With a saved request on every row, no row offers the icon, so no line names it.
+  const everyRowWaiting = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...earlyRead, outcomes: { ...earlyDirection, revision: 5 }, feedback: { corrections: [
+      { correction_id: "waiting", subject: outcome, original: "See the refund status.",
+        text: "Show who requested it.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: outcome } } },
+      { correction_id: "waiting-scope", subject: scope, original: "Refunds publish status.",
+        text: "Limit it to refunds.", outcomes_revision: 4, disposition: { type: "pending", value: { subject: scope } } },
+    ] } },
+  }));
+  assert.doesNotMatch(everyRowWaiting, /data-icon="request"|row-request-legend/,
+    "no line names an icon that no row offers");
   assert.doesNotMatch(savedFeedback, /aria-label="Request a change to outcome 1/);
   assert.match(savedFeedback, /<strong>Requested correction<\/strong><p data-brief-correction-words="true">Show who requested it\.<\/p>/);
   assert.match(savedFeedback, /See the refund status[\s\S]*Outcome 1 correction[\s\S]*Waiting for the Architect[\s\S]*Show who requested it\.[\s\S]*Withdraw correction/);
@@ -8678,9 +8692,11 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       words: "Show who was charged.", error: null },
   }));
   assert.match(correctionsHtml, /aria-label="Checkout · Order checkout · flow-checkout"/);
-  assert.match(correctionsHtml, /aria-label="Correct Checkout · Order checkout · flow-retry" aria-expanded="true"/);
-  assert.match(correctionsHtml, /aria-label="Correct Checkout · Returns" aria-expanded="false"/);
-  assert.match(correctionsHtml, /aria-label="Correct Review an order" aria-expanded="false"/);
+  assert.match(correctionsHtml, /aria-label="Request a change to Checkout · Order checkout · flow-retry" aria-expanded="true"/);
+  assert.match(correctionsHtml, /aria-label="Request a change to Checkout · Returns" aria-expanded="false"/);
+  assert.match(correctionsHtml, /aria-label="Request a change to Review an order" aria-expanded="false"[^>]*><svg class="icon" data-icon="request"/);
+  assert.equal((correctionsHtml.match(/class="row-request-legend"/g) ?? []).length, 1,
+    "the flow list names the request icon once");
   assert.equal((correctionsHtml.match(/class="row-request"/g) ?? []).length, 1,
     "the identical title opens a composer only under the addressed flow");
 

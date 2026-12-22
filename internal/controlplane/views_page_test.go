@@ -1734,11 +1734,11 @@ page.$(".dp").querySelector('button[aria-label="Back to the diagram"]').click();
 await until(() => page.$(".dp") === null, "closing the submitted request pane did not return to the diagram");
 
 // Inline row-request correction on a Proposal flow lane (no #workspace-design-note modal).
-const flowPen = await until(() => page.$('.overview-lane button[aria-label="Correct ' + input.flowTitle + '"]'),
-  "the Proposal flow lane did not expose its correction pen");
-flowPen.click();
+const flowLaneRequest = await until(() => page.$('.overview-lane button[aria-label="Request a change to ' + input.flowTitle + '"]'),
+  "the Proposal flow lane did not offer Request a change");
+flowLaneRequest.click();
 const inlineBox = await until(() => page.$(".overview-lane .row-request textarea"),
-  "clicking the flow pen did not open an inline .row-request box");
+  "Request a change on the flow lane did not open an inline .row-request box");
 expect(!page.$("#workspace-design-note[open]"), "flow correction opened the old center modal instead of inline RowRequest");
 page.type(inlineBox, "Also log the responder ID on denial.");
 const refreshes = page.sent("GET", "/workspace/overview").length;

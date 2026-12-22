@@ -4315,24 +4315,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: none;
     margin-block: -3px;
   }
+  .ui-ledger-row > .ui-button > .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .row-request-legend {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .row-request-legend .icon {
+    vertical-align: -3px;
+  }
   .ui-ledger-row:not([data-indexed=true])[data-has-request=true] {
     flex-wrap: wrap;
   }
   .ui-ledger-row:not([data-indexed=true]) > .row-request-slot {
     grid-column: 1 / -1;
-  }
-  @media (max-width: 480px) {
-    [data-view=brief] .ui-ledger-row:not([data-indexed=true]):has(> .ui-button) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-    }
-    [data-view=brief] .ui-ledger-row[data-indexed=true]:has(> .ui-button) {
-      grid-template-columns: 22px minmax(0, 1fr);
-    }
-    [data-view=brief] .ui-ledger-row > .ui-button {
-      grid-column: -2 / -1;
-      justify-self: start;
-    }
   }
   .ui-question-card {
     display: flex;
@@ -5632,9 +5631,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .overview-lane-edit {
     margin-inline-start: auto;
   }
-  .overview-lane-edit .ui-button {
-    min-block-size: 28px;
-    padding-inline: 7px;
+  .overview-lane-edit .icon {
+    width: 20px;
+    height: 20px;
   }
   .overview-lane-desc {
     margin: -3px 0 9px;
@@ -12505,6 +12504,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   @media (pointer: coarse) {
     :where(.ui-button) {
       min-block-size: 44px;
+    }
+    :where(.ui-ledger-row > .ui-button, .overview-lane-edit .ui-button) {
+      min-inline-size: 44px;
     }
   }
 }
@@ -45253,6 +45255,7 @@ more: "M4 12h.01M12 12h.01M20 12h.01",
 copy: "M8 8h12v12H8zM4 16V4h12",
 paperclip: "m20 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9.3-9.3a3.5 3.5 0 0 1 4.9 5L9.2 18a2 2 0 0 1-2.8-2.8l8.5-8.5",
 edit: "m14 7 3 3M4 20l4-1 12-12-3-3L5 16l-1 4Z",
+request: "M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1ZM12 7v6M9 10h6",
 check: "m5 12 4 4L19 6",
 chevron: "m9 6 6 6-6 6",
 caret: "m6 9 6 6 6-6",
@@ -92915,6 +92918,13 @@ var import_jsx_runtime38 = __toESM(require_jsx_runtime());
 function Ledger({ label, children }) {
 return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("ul", { className: "ui-ledger", "aria-label": label, children });
 }
+function RowRequestLegend() {
+return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("p", { className: "row-request-legend", "aria-hidden": "true", children: [
+"Use ",
+/* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Icon, { name: "request" }),
+" to request a change."
+] });
+}
 function LedgerRow({ index: index2, icon, tone, children, correction, request }) {
 return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(
 "li",
@@ -92935,7 +92945,7 @@ variant: "ghost",
 title: correction.label,
 disabled: correction.disabled,
 onClick: correction.onClick,
-children: correction.text ?? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Icon, { name: "edit" })
+children: correction.text ?? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Icon, { name: "request" })
 }
 ),
 request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "row-request-slot", children: request })
@@ -93571,7 +93581,7 @@ variant: "ghost",
 title: correction.label,
 disabled: correction.disabled,
 onClick: correction.onClick,
-children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "edit" })
+children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "request" })
 }
 ) })
 ] }),
@@ -129317,7 +129327,7 @@ continue;
 }
 earlierFeedback.push(correction);
 }
-let requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption), incompleteCheck = !hasDesign && adoption?.next_action === "run_baseline" ? currentBaselineRecovery(adoption) : void 0, activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react58.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
+let offersRequest = (row) => !hasDesign && replacing === void 0 && !pendingByRow.has(row), requestLeads = direction === void 0 && !hasDesign, blockedByTests = !hasDesign && adoption?.next_action === "fix_tests", repositoryHeading = hasDesign ? void 0 : repositorySetupHeading(adoption), incompleteCheck = !hasDesign && adoption?.next_action === "run_baseline" ? currentBaselineRecovery(adoption) : void 0, activeRepair = !hasDesign && isActiveTestRepair(testRepair) ? testRepair : void 0, delivery = brief.delivery, heldByMigration = migration !== void 0 && migration.feature_change_id === brief.change_id, postMigrationReady = heldByMigration && migration.state === "ready" && migration.feature_commit !== void 0, landedMigrationReady = postMigrationReady && migration.migration_commit !== void 0, migrationRestart = heldByMigration && migration.state === "restart", migrationCheckoutChanged = heldByMigration && (migration.state === "checkout_changed" || migration.state === "original_folder_required"), heldImportReview = heldByMigration && importReview !== void 0, adoptionPending = adoption !== void 0 && !isUnblockedNewWorkspace(adoption) || isActiveTestRepair(testRepair), currentCommit = postMigrationReady ? migration.feature_commit : adoption?.repository.commit, currentCommitShort = shortCommit(currentCommit), staleDelivery = !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.action === "start" && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, noticeID = (0, import_react58.useId)(), notice = postMigrationReady ? void 0 : designStartNotice(adoption, {
 migration: check2 === void 0 && (!postMigrationReady && heldByMigration || startSavedLabel === "Start migration"),
 commit: staleDelivery ? currentCommitShort : void 0
 }), waitingOnAdoption = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.action === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.action === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !waitingOnAdoption && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && brief.architect_read_at !== void 0 && !hasDesign && !waitingOnAdoption && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.action === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (waitingOnAdoption || !running)), showSend = showManualRetry || sending && !running && !architectStopped, sendLabel = retryMigrationNotice ? "Retry migration notice" : retryCheckNotice ? "Retry test result notice" : retryingDelivery ? "Retry request delivery" : "Send to Architect", underway = !hasDesign && waitingOnAdoption ? baselineRepairUnderway(testRepair, adoption) : void 0, settledRepair = !hasDesign && waitingOnAdoption ? settledRepairForRequest(testRepair, currentCommit, delivery?.commit) : void 0, setupHeading = underway !== void 0 ? "Highbay is fixing the failing tests" : check2 !== void 0 ? adoptionReadinessBadge(check2).label : heldByMigration && (activeRepair === void 0 || migration.state !== "waiting_for_baseline") ? (migration.state === "waiting_for_baseline" ? incompleteCheck?.title : void 0) ?? migrationHeadingForBrief(migration, brief.action, blockedByTests) : activeRepair !== void 0 ? repairHeadingForBrief(activeRepair) : canStartSaved ? void 0 : repositoryHeading, repairResult = settledRepair?.state === "merged" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update merged" : "Fix merged" : settledRepair?.state === "discarded" ? settledRepair.reason.type === "dependency_floor" ? "Dependency update discarded" : "Test repair discarded" : void 0, repairLeads = setupHeading === void 0 && requestLeads && !hasArchitectProgress && repairResult !== void 0, earlierStartingCheck = hasDesign ? void 0 : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline), previousBaseline = hasDesign ? void 0 : adoption?.previous_baseline, showEarlierBaseline = previousBaseline !== void 0 && previousBaseline.op_id !== earlierStartingCheck?.op_id && previousBaseline.op_id !== repairStartingBaseline(activeRepair)?.op_id, showRepairHistory = !repairLeads && settledRepair !== void 0, showEarlierRepair = showRepairHistory || earlierStartingCheck !== void 0, original = /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
@@ -129381,9 +129391,9 @@ correction.correction_id
 );
 }
 function renderDirectionRow(row, index2) {
-let pending = pendingByRow.get(index2 ?? 0), label = index2 === void 0 ? "system scope" : "outcome ".concat(index2, ": ").concat(row.subject), text = replacing === void 0 ? "Request a change" : index2 === void 0 ? "Use scope" : "Use outcome", replacementSubject = index2 === void 0 ? text : "".concat(text, " ").concat(index2, ": ").concat(row.subject), correction = hasDesign || pending !== void 0 && replacing === void 0 ? void 0 : {
-label: replacing === void 0 ? "".concat(text, " to ").concat(label) : "".concat(replacementSubject, " for the replacement correction"),
-text,
+let pending = pendingByRow.get(index2 ?? 0), label = index2 === void 0 ? "system scope" : "outcome ".concat(index2, ": ").concat(row.subject), choosingReplacement = !hasDesign && replacing !== void 0, text = index2 === void 0 ? "Use scope" : "Use outcome", replacementSubject = index2 === void 0 ? text : "".concat(text, " ").concat(index2, ": ").concat(row.subject), correction = !offersRequest(index2 ?? 0) && !choosingReplacement ? void 0 : {
+label: choosingReplacement ? "".concat(replacementSubject, " for the replacement correction") : "Request a change to ".concat(label),
+text: choosingReplacement ? text : void 0,
 expanded: rowNoteFor(row.target) !== null,
 disabled: !canCorrect,
 onClick: () => openCorrection(row, replacing)
@@ -129494,6 +129504,7 @@ activeNote?.context.kind === "correction" && activeNote.changeID === brief.chang
 direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(import_jsx_runtime84.Fragment, { children: [
 setupHeading === void 0 && !canStartSaved ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("h2", { children: "What the proposal will cover" }),
 !hasDesign && checkingRequest ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("p", { className: "stage-subtitle", children: "The Architect waits for the project checks before drafting." }) : null,
+[direction.system_scope, ...direction.outcomes].some((_3, row) => offersRequest(row)) ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(RowRequestLegend, {}) : null,
 replacing === void 0 || hasDesign ? null : /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { role: "status", children: "Choose a scope or outcome for the replacement correction." }),
 /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(LinkButton, { variant: "text", onClick: () => setReplacing(void 0), children: "Cancel replacement" })
@@ -133381,7 +133392,7 @@ flowAssumptions.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.j
 flowAssumptions[0]
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("div", { className: "walk-card-actions", children: [
-correction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
+correction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
 LinkButton,
 {
 variant: "text",
@@ -133389,7 +133400,10 @@ variant: "text",
 "aria-expanded": correction.isOpen(row.target),
 disabled: correction.disabled,
 onClick: () => correction.onToggle(row),
-children: "Request a change"
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime97.jsx)(Icon, { name: "request" }),
+" Request a change"
+]
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
@@ -133412,11 +133426,14 @@ caseBox === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("div",
 }) })
 ] }, section2.title)),
 /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("section", { className: "proposal-section", "aria-label": "Flows", children: [
-/* @__PURE__ */ (0, import_jsx_runtime97.jsx)("div", { className: "walk-section-head", children: /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("h2", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("div", { className: "walk-section-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime97.jsxs)("h2", { children: [
 snapshot.compared_with === "none" ? "Flows" : "Changed flows",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("small", { children: flows.length })
-] }) }),
+] }),
+correction === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(RowRequestLegend, {})
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("div", { className: "overview-lanes", "aria-label": "Flows", children: flows.map((item) => {
 let row = { target: ["flow", item.key], subject: flowName(item) };
 return /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
@@ -133428,7 +133445,7 @@ openDecisionKeys: questionsToAnswer,
 heading: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(WorkspaceLink, { address: walkAddress(startFlow(item)), onNavigate, variant: "accent", proposalLink: !0, children: row.subject }),
 contractAddress: (serviceKey) => designAddress({ kind: "contracts", serviceKey }),
 correction: correction === void 0 ? void 0 : {
-label: "Correct " + row.subject,
+label: "Request a change to " + row.subject,
 expanded: correction.isOpen(row.target),
 disabled: correction.disabled,
 onClick: () => correction.onToggle(row)
@@ -133594,7 +133611,7 @@ LedgerRow,
 {
 index: index2 + 1,
 correction: {
-label: "Correct " + row.subject,
+label: "Request a change to " + row.subject,
 expanded: isCorrectionOpen(row.target),
 disabled,
 onClick: () => onToggleCorrection(row)
@@ -134225,15 +134242,18 @@ subject: "".concat(location, "\n").concat(item.text)
 return /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("article", { className: "dp-entry", children: [
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("h3", { children: item.text }),
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("p", { children: location }),
-/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("div", { className: "dp-actions", children: /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)("div", { className: "dp-actions", children: /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(
 LinkButton,
 {
 variant: "text",
-"aria-label": "Correct ".concat(item.text, ", ").concat(location),
+"aria-label": "Request a change to ".concat(item.text, ", ").concat(location),
 "aria-expanded": rowCorrection(activeNote, changeID, version2, row.target) !== null,
 disabled,
 onClick: () => toggleCorrection(row),
-children: "Correct"
+children: [
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Icon, { name: "request" }),
+" Request a change"
+]
 }
 ) }),
 renderCorrectionBox(row.target)
@@ -134443,13 +134463,14 @@ snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)("sect
 /* @__PURE__ */ (0, import_jsx_runtime99.jsx)("h2", { children: flow === void 0 ? "Flows" : flowName(flow) }),
 flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(LinkButton, { variant: "text", onClick: () => setFlowKey(void 0), children: "All flows" })
 ] }),
+/* @__PURE__ */ (0, import_jsx_runtime99.jsx)(RowRequestLegend, {}),
 flow === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime99.jsx)(Ledger, { label: "Flows", children: snapshot.flows.map((item) => {
 let row = { target: ["flow", item.key], subject: flowName(item) }, qualifier = qualifiers.get(item);
 return /* @__PURE__ */ (0, import_jsx_runtime99.jsxs)(
 LedgerRow,
 {
 correction: {
-label: "Correct " + row.subject,
+label: "Request a change to " + row.subject,
 expanded: rowCorrection(activeNote, changeID, version2, row.target) !== null,
 disabled,
 onClick: () => toggleCorrection(row)

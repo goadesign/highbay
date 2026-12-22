@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import {
   Button, DesignDiagram, DesignMarkdown, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton,
-  PillSwitch, returningProposalLink, SplitPane, WorkspaceLink, WorkspaceStage,
+  PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import { designPath, diagramChanges, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
@@ -121,7 +121,7 @@ export function ProposalPreview({
                         disabled={correction.disabled}
                         onClick={() => correction.onToggle(row)}
                       >
-                        Request a change
+                        <Icon name="request" /> Request a change
                       </LinkButton>}
                       <WorkspaceLink label={`Walk this flow: ${row.subject}`} variant="accent" proposalLink
                         address={walkAddress({ kind: "flow", flowKey: item.key, path: { kind: "example", key: show.key } })}
@@ -139,6 +139,7 @@ export function ProposalPreview({
         <section className="proposal-section" aria-label="Flows">
           <div className="walk-section-head">
             <h2>{snapshot.compared_with === "none" ? "Flows" : "Changed flows"} <small>{flows.length}</small></h2>
+            {correction === undefined ? null : <RowRequestLegend />}
           </div>
           <div className="overview-lanes" aria-label="Flows">
             {flows.map((item) => {
@@ -152,7 +153,7 @@ export function ProposalPreview({
                   heading={<WorkspaceLink address={walkAddress(startFlow(item))} onNavigate={onNavigate} variant="accent" proposalLink>{row.subject}</WorkspaceLink>}
                   contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
                   correction={correction === undefined ? undefined : {
-                    label: "Correct " + row.subject,
+                    label: "Request a change to " + row.subject,
                     expanded: correction.isOpen(row.target),
                     disabled: correction.disabled,
                     onClick: () => correction.onToggle(row),
@@ -295,7 +296,7 @@ export function ProposalFlow({ flow, flowName, disabled, isCorrectionOpen, onTog
               key={step.key}
               index={index + 1}
               correction={{
-                label: "Correct " + row.subject,
+                label: "Request a change to " + row.subject,
                 expanded: isCorrectionOpen(row.target),
                 disabled,
                 onClick: () => onToggleCorrection(row),

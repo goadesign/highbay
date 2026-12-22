@@ -269,7 +269,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `TechnicalDetails` | Keep a program's own output for a failure the person did not cause behind a closed toggle, in monospace. Place it after the view's recovery actions; a refusal written for the person stays visible instead. |
 | `tokenizeSource` | Split Go source into lines of comment, string, number, keyword, and identifier tokens with their byte columns. |
 | `patchLines` | Read unified diff text, a whole patch or one file's hunks, into `SourceCode` lines with each line's role. Lines inside a hunk are read by the hunk header's line counts, never by their text, so an added line that reads `+++ b/x` keeps its mark and no hunk line is taken for a file header. |
-| `Ledger`, `LedgerRow`, `RowRequest` | List design items inside an elevated card and open an inline correction request directly beneath a row. |
+| `Ledger`, `LedgerRow`, `RowRequest`, `RowRequestLegend` | List design items inside an elevated card and open an inline correction request directly beneath a row. A row offers the request icon, named "Request a change to" its subject; `RowRequestLegend` names that icon in words once, above the first list in a view that offers it. |
 | `EarlierCorrectionDrafts` | Show saved correction text from an earlier version or an unknown row so the person can copy it into an addressed correction. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |

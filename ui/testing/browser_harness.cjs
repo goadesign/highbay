@@ -2973,13 +2973,16 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await setViewport(tab, 320, 844, true);
     await reload(tab);
-    const requestOptionsBelowWordings = `(() => {
+    // On a narrow phone each offered request icon sits beside its wording
+    // without covering it, and one line names the icon above the list.
+    const requestIconsBesideWordings = `(() => {
       const requests = [...document.querySelectorAll('main .ui-ledger-row > button[aria-label^="Request a change to "]')];
-      return requests.length === 2 && requests.every(button => button.getBoundingClientRect().top >=
-        button.parentElement.querySelector('.ui-ledger-body').getBoundingClientRect().bottom);
+      return requests.length === 2 && document.querySelectorAll('main .row-request-legend').length === 1 &&
+        requests.every(button => button.querySelector('[data-icon="request"]') !== null &&
+          button.getBoundingClientRect().left >= button.parentElement.querySelector('.ui-ledger-body').getBoundingClientRect().right);
     })()`;
     if ((await until(tab, `${compactReceipt} && !(${correctOutcome}) &&
-      ${visibleReceipt} && ${requestOptionsBelowWordings}`)).timed_out) {
+      ${visibleReceipt} && ${requestIconsBesideWordings}`)).timed_out) {
       if (input.capture_directory) {
         await captureScreenshot(tab, path.join(input.capture_directory, "brief-correction-reload-failure.png"));
       }
