@@ -502,13 +502,17 @@ func TestUpdateCommandHandsTheProjectToTheNextServer(t *testing.T) {
 					}
 				}
 				if commandGone {
-					// The opener takes the start lock once the update command
-					// has released it on its way out. It then waits for the
-					// server that holds the card store, which this stand-in
-					// starts only once the opener has given up.
+					// A separate command discovers its own state for the same
+					// project. Once the update command releases the start lock,
+					// the opener waits for the server holding the card store.
+					// This stand-in starts that server after the opener gives up.
 					endCommand()
+					openerState, err := runtime.discover()
+					if err != nil {
+						return err
+					}
 					opening, stopOpening := context.WithTimeout(ctx, 500*time.Millisecond)
-					_, _, observed.opened = attachOrStartProject(opening, state, createOrLoadProject, confirmBuild,
+					_, _, observed.opened = attachOrStartProject(opening, openerState, createOrLoadProject, confirmBuild,
 						func(context.Context, *project.State) (string, error) {
 							observed.launched = true
 							return "", errors.New("the test starts no server")
