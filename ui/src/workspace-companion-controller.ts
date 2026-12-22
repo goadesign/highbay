@@ -4,6 +4,7 @@ import type {
   LiveTargetStatus, ModelConnection, Operations, StudioSnapshot, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
+import { briefCorrectionReceiptID } from "./features/brief/brief-feedback";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, correctionDraftKey } from "./domain/corrections";
 import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
@@ -250,6 +251,7 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   // saveBriefCorrection keeps the exact text until Highbay confirms the saved correction.
   async function saveBriefCorrection(note: DesignNoteDraft, context: Extract<DesignNoteContext, { kind: "correction" }>) {
+    const editor = document.activeElement?.closest<HTMLFormElement>("form.row-request");
     const retry = briefCorrectionRetryKey(note.key);
     const idempotencyKey = storedValue(retry) ?? crypto.randomUUID();
     saveStoredValue(retry, idempotencyKey);
@@ -262,13 +264,21 @@ export function createCompanionController(host: CompanionControllerHost) {
     });
     state.sendingDesignNote = false;
     if (result.ok) {
+      const focusReceipt = state.designNote === note && editor?.contains(document.activeElement);
       if (storedValue(note.key) === note.words && storedValue(retry) === idempotencyKey) {
         saveStoredValue(note.key, null);
         saveStoredValue(retry, null);
       }
       if (state.designNote === note) state.designNote = null;
       host.announceStatus("Correction saved.");
-      await host.refresh();
+      if (await host.refresh() && focusReceipt) {
+        window.requestAnimationFrame(() => {
+          if (document.activeElement !== document.body && !editor?.contains(document.activeElement)) return;
+          const receipt = document.getElementById(briefCorrectionReceiptID(result.result.correction_id));
+          receipt?.focus({ preventScroll: true });
+          receipt?.scrollIntoView({ block: "nearest" });
+        });
+      }
     } else {
       note.error = result.message;
       if (result.status === 409) await host.refresh();

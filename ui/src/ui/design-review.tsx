@@ -148,6 +148,7 @@ export function RowRequest({
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = !disabled && !saving && words.trim() !== "";
+  const savingCorrection = saving && (intent === "correction" || intent === "replacement");
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -198,7 +199,8 @@ export function RowRequest({
       />
       {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
       <div className="row-request-actions">
-        <Button variant="secondary" type="submit" disabled={!canSend}>
+        <Button variant="secondary" type="submit" disabled={!canSend && !savingCorrection}
+          aria-disabled={savingCorrection || undefined}>
           {intent === "correction" || intent === "replacement"
             ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
             : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}

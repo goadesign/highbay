@@ -316,8 +316,8 @@ export function BriefView({
     const pending = pendingByRow.get(index ?? 0);
     const label = index === undefined ? "system scope" : `outcome ${index}: ${row.subject}`;
     const correction = hasDesign || (pending !== undefined && replacing === undefined) ? undefined : {
-      label: replacing === undefined ? `Correct ${label}` : `Replace correction on ${label}`,
-      text: replacing === undefined ? "Correct" : index === undefined ? "Use scope" : "Use outcome",
+      label: replacing === undefined ? `Request a change to ${label}` : `Replace correction on ${label}`,
+      text: replacing === undefined ? "Request a change" : index === undefined ? "Use scope" : "Use outcome",
       expanded: rowNoteFor(row.target) !== null,
       disabled: !canCorrect,
       onClick: () => openCorrection(row, replacing),
@@ -433,7 +433,6 @@ export function BriefView({
             {!hasDesign && checkingRequest ? (
               <p className="stage-subtitle">The Architect waits for the project checks before drafting.</p>
             ) : null}
-            {hasDesign ? null : <p className="stage-subtitle">Correct anything that misses what you meant.</p>}
             {replacing === undefined || hasDesign ? null : (
               <div className="workspace-actions">
                 <span role="status">Choose a scope or outcome for the replacement correction.</span>

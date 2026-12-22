@@ -124,12 +124,13 @@
   background: var(--surface-2);
 }
 
-.brief-correction-receipt p {
+.brief-correction-words p {
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.brief-correction-receipt > div > strong {
+.brief-correction-words > strong {
   display: block;
   margin-block-end: var(--s1);
   font-size: 13px;

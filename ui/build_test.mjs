@@ -1661,7 +1661,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
     if (progress.outcomes !== undefined) {
-      assert.match(failedHtml, /aria-label="Correct system scope"/);
+      assert.match(failedHtml, /aria-label="Request a change to system scope"/);
       assert.match(failedHtml, /See the refund status/);
     }
   }
@@ -1703,12 +1703,24 @@ test("Discover views derive manual actions strictly from server brief.action and
         outcomes_revision: 5, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
     ] } },
   }));
-  assert.match(savedFeedback, /aria-label="Correct system scope"[^>]*>Correct<\/button>/);
-  assert.doesNotMatch(savedFeedback, /aria-label="Correct outcome 1/);
+  assert.match(savedFeedback, /aria-label="Request a change to system scope"[^>]*>Request a change<\/button>/);
+  assert.doesNotMatch(savedFeedback, /aria-label="Request a change to outcome 1/);
   assert.match(savedFeedback, /<strong>Requested correction<\/strong><p data-brief-correction-words="true">Show who requested it\.<\/p>/);
-  assert.match(savedFeedback, /See the refund status[\s\S]*Show who requested it\.[\s\S]*Waiting for the Architect[\s\S]*Withdraw correction/);
+  assert.match(savedFeedback, /See the refund status[\s\S]*Outcome 1 correction[\s\S]*Waiting for the Architect[\s\S]*Show who requested it\.[\s\S]*Withdraw correction/);
   assert.match(savedFeedback, /Check all payments\.[\s\S]*Limit it to refunds\.[\s\S]*Updated to/);
-  assert.match(savedFeedback, /Refund card payments only\.[\s\S]*Needs clarification\.[\s\S]*Should gift cards be included\?/);
+  assert.match(savedFeedback, /Needs clarification[\s\S]*Refund card payments only\.[\s\S]*Should gift cards be included\?/);
+  assert.doesNotMatch(savedFeedback, /Read full wording/);
+
+  const longCorrection = "Explain how to treat refunds initiated by a store.\n".repeat(30);
+  const longFeedback = renderToStaticMarkup(React.createElement(BriefView, {
+    ...olderRequest,
+    brief: { ...earlyRead, feedback: { corrections: [
+      { correction_id: "clarify", subject: outcome, original: "See the refund status.", text: longCorrection,
+        outcomes_revision: 2, disposition: { type: "clarification_requested", value: { reason: "Should gift cards be included?" } } },
+    ] } },
+  }));
+  assert.match(longFeedback, /Outcome 1 correction[\s\S]*Needs clarification\. Should gift cards be included\?[\s\S]*Replace correction[\s\S]*Withdraw correction[\s\S]*Read full wording/);
+  assert.doesNotMatch(longFeedback, /Explain how to treat refunds initiated by a store/);
 
   const showEarlier = (requestCommit, baseline, testRepair = mergedRepair) =>
     renderToStaticMarkup(React.createElement(BriefView, {
