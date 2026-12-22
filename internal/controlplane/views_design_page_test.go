@@ -562,9 +562,49 @@ func TestViewsPageKeepsDocumentEdits(t *testing.T) {
 const route = "/changes/" + input.change + "/design-updates";
 const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "document", file: input.file });
 const page = await openPage(origin, { link: input.link, search });
+const pathCopy = () => page.$$("main button").find(button => button.textContent.trim() === "Copy path");
+Object.defineProperty(page.win.navigator, "clipboard", { value: undefined, configurable: true });
+const copy = await until(() => pathCopy(), "the design document did not offer its path");
+copy.focus();
+copy.click();
+const recovery = await until(() => page.$("#highbay-workspace-editable-file[open]"), "missing clipboard did not open manual copy");
+const pathField = recovery.querySelector("textarea");
+const opened = page.sent("POST", "/changes/" + input.change + "/design-document/open")[0];
+const exactPath = JSON.parse(opened.answer).editable_path;
+expect(pathField?.readOnly && pathField.value === exactPath && recovery.textContent.includes("Clipboard access is unavailable"),
+  "the person could not recover the exact editable file path");
+expect(page.doc.activeElement === pathField && pathField.selectionStart === 0 && pathField.selectionEnd === exactPath.length,
+  "opening manual copy did not select the exact path");
+recovery.querySelector('button[aria-label="Close Copy file path"]').click();
+await until(() => page.doc.activeElement === pathCopy(), "closing manual copy did not return focus to Copy path");
+expect(page.sent("POST", "/team/messages").length === 0, "recovering a path sent a project message");
+let rejectPath;
+Object.defineProperty(page.win.navigator, "clipboard", { configurable: true, value: {
+  writeText: () => new Promise((_, reject) => { rejectPath = reject; }),
+}});
+pathCopy().click();
+await until(() => rejectPath, "the deferred clipboard request did not start");
+const overview = page.$$("main a").find(link => link.textContent.trim() === "Overview");
+overview.click();
+await until(() => !pathCopy(), "the proposal overview did not replace the document");
+rejectPath(new page.win.DOMException("Clipboard unavailable", "NotAllowedError"));
+await new Promise(resolve => setTimeout(resolve, 0));
+expect(!page.$("#highbay-workspace-editable-file[open]"), "a late refusal opened path recovery on the proposal overview");
+page.win.history.back();
+await until(() => pathCopy(), "the document did not reopen after returning from Overview");
+const earlierRefusal = rejectPath;
+pathCopy().focus();
+pathCopy().click();
+await until(() => rejectPath !== earlierRefusal, "copying the path again did not start");
 const edit = await until(() => page.$('article button[aria-label="Edit paragraph"]'), "the authored paragraph did not open for editing");
 edit.click();
 const editor = await until(() => page.$('textarea[aria-label="Edit paragraph"]'), "the paragraph editor did not open");
+editor.focus();
+rejectPath(new page.win.DOMException("Clipboard unavailable", "NotAllowedError"));
+await until(() => pathCopy(), "the refused copy did not finish");
+await new Promise(resolve => page.win.requestAnimationFrame(() => page.win.requestAnimationFrame(resolve)));
+expect(!page.$("#highbay-workspace-editable-file[open]") && page.doc.activeElement === editor,
+  "a late refusal interrupted editing the same document");
 page.type(editor, "Notify the customer after 10 minutes.");
 await until(() => page.text("main").includes("History · 1 pending"), "the first accepted update did not appear");
 const first = page.sent("POST", route)[0].body;

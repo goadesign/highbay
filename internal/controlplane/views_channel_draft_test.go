@@ -7,9 +7,9 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// TestViewsPageRestoresChannelDraft verifies that moving a draft to another
-// reply requires confirmation and that reopening restores its text and
-// routing. A reply chosen during a send opens empty once delivery is confirmed.
+// TestViewsPageRestoresChannelDraft verifies that an empty reply can change
+// directly, a draft with content requires confirmation, and reopening restores
+// the text and routing. A reply chosen during a send opens after delivery.
 func TestViewsPageRestoresChannelDraft(t *testing.T) {
 	t.Parallel()
 	messages := []*genhighbay.TeamMessage{
@@ -24,6 +24,12 @@ func TestViewsPageRestoresChannelDraft(t *testing.T) {
 			Target: "@you", Text: "How should failed receipts be retried?",
 			Mentions: []*genhighbay.TeamMessageMention{}, Recipient: genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
 			SentAtMs: 2,
+		},
+		{
+			ID: "channel-8", Seq: 8, Sender: "guide-1", SenderRole: "guide",
+			Target: fixtureTeamChannel, Text: "Review the refund flow.",
+			Mentions: []*genhighbay.TeamMessageMention{}, Recipient: genhighbay.NewMessageRecipientNone(&genhighbay.NoRecipient{}),
+			SentAtMs: 3,
 		},
 	}
 	team := &teamServiceFixture{
@@ -55,6 +61,12 @@ const reopen = async (page) => {
   page.close();
   return reopened;
 };
+const chooseChannelReply = async (page, seq) => {
+  const reply = await until(() => page.$('#channel-message-channel-' + seq + ' button[aria-label="Reply to Architect"]'),
+    "the Architect's channel message did not offer Reply");
+  reply.focus();
+  reply.click();
+};
 const chooseSkepticReply = async (page) => {
   const directReply = await until(() => page.$('#channel-message-direct-2 button[aria-label="Reply to Skeptic"]'),
     "the Skeptic's direct message did not offer Reply");
@@ -62,10 +74,22 @@ const chooseSkepticReply = async (page) => {
 };
 
 let page = await openPage(origin, { link: input.link });
+await openChannel(page);
+await chooseChannelReply(page, 7);
+await until(() => page.text(".channel-reply-draft").includes("Review the payment flow."), "the first reply did not open");
+await chooseChannelReply(page, 8);
+await until(() => page.doc.activeElement === composer(page) || page.$(".channel-draft-feedback"),
+  "the second reply did not move keyboard focus");
+expect(page.text(".channel-reply-draft").includes("Review the refund flow.") &&
+  !page.$(".channel-draft-feedback") && page.doc.activeElement === composer(page),
+  "choosing the second empty reply should update the parent and focus the composer directly");
+expect(composer(page).value === "" && page.sent("POST", "/team/messages").length === 0,
+  "changing an empty reply wrote words or sent a message");
+page = await reopen(page);
 const initial = await openChannel(page);
-const channelReply = await until(() => page.$('#channel-message-channel-7 button[aria-label="Reply to Architect"]'),
-  "the Architect's channel message did not offer Reply");
-channelReply.click();
+await until(() => page.text(".channel-reply-draft").includes("Review the refund flow."), "reopening lost the second reply's parent");
+await chooseChannelReply(page, 7);
+await until(() => page.text(".channel-reply-draft").includes("Review the payment flow."), "switching back did not restore the first parent");
 page.type(initial, "Retry the receipt after an hour.");
 page = await reopen(page);
 let draft = await openChannel(page);

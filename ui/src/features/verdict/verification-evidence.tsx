@@ -6,7 +6,10 @@ import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import { readVerificationReplyDraftKeys, verificationReplyDraftKey } from "../../domain/verification-reply-drafts";
 import type { BuildVerificationList, VerificationCheckLocation, VerificationReviewResult, VerificationScenario } from "../../types";
-import { Badge, Button, Icon, Ledger, LedgerRow, LinkButton, Select, WorkspaceLink } from "../../ui";
+import {
+  Badge, Button, CopyRecoveryDialog, Icon, Ledger, LedgerRow, LinkButton,
+  Select, WorkspaceLink, canFocusCopyRecovery, writeClipboardText,
+} from "../../ui";
 import { EvidenceReply } from "./evidence-reply";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
@@ -106,7 +109,7 @@ export function VerificationEvidencePanel({
           <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
             currentRunID={currentResult?.runID} resultRunID={result.run_id} />
         )}
-        <CopyTechnicalDetails result={result} />
+        <CopyTechnicalDetails key={result.run_id} result={result} />
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
       {recovery?.error === undefined ? null : <p role="status">{recovery.error}</p>}
@@ -323,22 +326,25 @@ export function VerificationGroups({ result, onNavigate, preview: layout, select
   </div>);
 }
 
-// CopyTechnicalDetails puts a run's engineering fingerprints (check ID,
-// commits, report digest, service-binary digests) on the clipboard as plain
-// text for whoever needs a value. Nothing renders them at rest: ui/AGENTS.md
-// forbids hiding content behind an in-place expander, and nobody reads
-// digests on screen. The action sits in the run header row beside the other
-// run controls, with no heading of its own.
+// CopyTechnicalDetails copies the selected run's identifiers and digests.
+// A failed write opens the exact text for manual copy. At rest only the
+// action is shown.
 function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) {
   const { binary_digests: digests } = result.review;
   const completed = result.state.type === "completed" ? result.state.value : undefined;
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyState, setCopyState] = useState<
+    { kind: "copied" } | { kind: "manual"; text: string; opener: HTMLButtonElement }
+  >();
+  const latestCopy = useRef(0);
   useEffect(() => {
-    if (copyState === "idle") return;
-    const timer = setTimeout(() => setCopyState("idle"), 2000);
+    if (copyState?.kind !== "copied") return;
+    const timer = setTimeout(() => setCopyState(undefined), 2000);
     return () => clearTimeout(timer);
   }, [copyState]);
-  const copyTechnicalDetails = async () => {
+  const copyTechnicalDetails = async (opener: HTMLButtonElement) => {
+    const attempt = ++latestCopy.current;
+    const source = window.location.href;
+    const previousFocus = document.activeElement;
     const lines = [
       `Check: ${result.run_id}`,
       `Build commit: ${result.candidate_commit}`,
@@ -354,17 +360,21 @@ function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) 
         lines.push(`  ${service}: ${digest}`);
       }
     }
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopyState("copied");
-    } catch {
-      // The clipboard is unavailable here; say so instead of looking inert.
-      setCopyState("failed");
-    }
+    const text = lines.join("\n");
+    const copied = await writeClipboardText(text);
+    if (latestCopy.current !== attempt || !opener.isConnected || window.location.href !== source) return;
+    if (!copied && !canFocusCopyRecovery(opener, previousFocus)) return;
+    setCopyState(copied ? { kind: "copied" } : { kind: "manual", text, opener });
   };
-  return <LinkButton variant="text" onClick={() => void copyTechnicalDetails()}>
-    {copyState === "copied" ? "Copied technical details" : copyState === "failed" ? "Couldn't copy technical details" : "Copy technical details"}
-  </LinkButton>;
+  const recovery = copyState?.kind === "manual" ? copyState : undefined;
+  return <>
+    <LinkButton variant="text" onClick={(event) => void copyTechnicalDetails(event.currentTarget)}>
+      {copyState?.kind === "copied" ? "Copied technical details" : "Copy technical details"}
+    </LinkButton>
+    <CopyRecoveryDialog id="highbay-verification-copy-recovery" title="Copy technical details"
+      label="Verification technical details" text={recovery?.text} opener={recovery?.opener}
+      onClose={() => setCopyState(undefined)} />
+  </>;
 }
 
 // VerificationRecord shows the saved approval when the run has one. The
