@@ -3913,7 +3913,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab, `(() => {
     const read = window.fetch;
     window.__restoreAdoptionConnection = () => { window.fetch = read; };
-    window.fetch = (route, options) => route === '/workspace/overview'
+    window.fetch = (route, options) => new URL(route, location.origin).pathname === '/workspace/overview'
       ? Promise.reject(new TypeError('The workspace connection dropped'))
       : read(route, options);
     return true;
