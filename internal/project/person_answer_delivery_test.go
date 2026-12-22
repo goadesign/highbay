@@ -28,19 +28,25 @@ type (
 	secondReplyKey struct{}
 )
 
-// TestPersonAnswerWaitsForPost proves that a work read during a successful
-// or failed reply post cannot see or remove a provisional answer.
+// TestPersonAnswerWaitsForPost proves that only confirmed delivery records
+// an answer. A work read during a post never sees a provisional answer.
 func TestPersonAnswerWaitsForPost(t *testing.T) {
 	for _, outcome := range []struct {
-		name string
-		err  error
+		name          string
+		err           error
+		errorName     string
+		appendedFirst bool
+		posts         int
 	}{
 		{name: "confirmed"},
-		{name: "failed", err: errors.New("Chorus rejected the reply")},
+		{name: "refused", err: genchorus.MakeChannelClosed(errors.New("channel closed before posting")),
+			errorName: "team_unavailable", posts: 1},
+		{name: "receipt lost", err: errors.New("Chorus reply receipt was lost"),
+			errorName: "delivery_unknown", appendedFirst: true, posts: 2},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
 			server, fakes, question := personAnswerFixture(t)
-			fakes.chorus.interceptPosts(func(context.Context, *genchorus.PostMessagePayload) error {
+			fakes.chorus.interceptPosts(func(ctx context.Context, post *genchorus.PostMessagePayload) error {
 				pending, err := server.PendingPersonAnswers(t.Context(), "guide-1")
 				require.NoError(t, err)
 				assert.Empty(t, pending)
@@ -48,6 +54,11 @@ func TestPersonAnswerWaitsForPost(t *testing.T) {
 				taken, err := server.TakePersonAnswers(t.Context(), "guide-1")
 				require.NoError(t, err)
 				assert.Empty(t, taken)
+				if outcome.appendedFirst {
+					fakes.chorus.interceptPosts(nil)
+					_, err := fakes.chorus.PostMessage(ctx, post)
+					require.NoError(t, err)
+				}
 				return outcome.err
 			})
 
@@ -57,11 +68,11 @@ func TestPersonAnswerWaitsForPost(t *testing.T) {
 			taken, takeErr := server.TakePersonAnswers(t.Context(), "guide-1")
 			require.NoError(t, takeErr)
 			if outcome.err != nil {
-				assert.Equal(t, "team_unavailable", serviceErrorName(t, err))
+				assert.Equal(t, outcome.errorName, serviceErrorName(t, err))
 				assert.Empty(t, taken)
 				require.Len(t, server.state.Record.PersonQuestions, 1)
 				assert.Equal(t, personQuestionOpen, server.state.Record.PersonQuestions[0].State)
-				assert.Len(t, fakes.chorus.posted(), 1)
+				assert.Len(t, fakes.chorus.posted(), outcome.posts)
 				return
 			}
 			require.NoError(t, err)

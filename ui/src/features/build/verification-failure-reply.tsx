@@ -22,10 +22,11 @@ type ReplyContent = Omit<VerificationReplyDraft, "revision">;
 
 // VerificationFailureReply gives one failed check an in-place composer. The
 // saved draft belongs to that check even when the visible repair assignment changes.
-export function VerificationFailureReply({ actions, runID, check, builder, nameBuilder, open, onOpen, onClose }: {
+export function VerificationFailureReply({ actions, runID, check, checkLabel, builder, nameBuilder, open, onOpen, onClose }: {
   actions: VerificationReplyActions;
   runID: string;
   check: VerificationCheckLocation;
+  checkLabel: string;
   builder?: VerificationRepairBuilder;
   nameBuilder: (builder: VerificationRepairBuilder) => string;
   open: boolean;
@@ -173,11 +174,14 @@ export function VerificationFailureReply({ actions, runID, check, builder, nameB
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
     </div>
   );
-  if (!open || draft === undefined) return (
-    <Button ref={replyTrigger} type="button" variant="ghost" onClick={startReply}>
-      {draft === undefined || draft.words === "" && draft.files.length === 0 ? "Reply" : "Open reply draft"}
-    </Button>
-  );
+  if (!open || draft === undefined) {
+    const label = draft === undefined || draft.words === "" && draft.files.length === 0 ? "Reply" : "Open reply draft";
+    return (
+      <Button ref={replyTrigger} type="button" variant="ghost" onClick={startReply} aria-label={`${label} about ${checkLabel}`}>
+        {label}
+      </Button>
+    );
+  }
   const replyLabel = `Reply to ${draft.recipientLabel} in Project channel`;
   return (
     <form className="verification-reply" onSubmit={(event) => { event.preventDefault(); void send(); }}>

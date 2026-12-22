@@ -9632,10 +9632,35 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.45;
     color: var(--text);
   }
-  .build-failure-list > [data-verification-check]:focus {
+  .build-failed-check:focus {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
     border-radius: var(--r-sm);
+  }
+  .build-failure-flow {
+    display: block;
+  }
+  .build-failed-checks {
+    display: grid;
+    gap: var(--s2);
+    list-style: none;
+    margin: var(--s2) 0 0;
+    padding: 0;
+  }
+  .build-failed-check {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s1) var(--s2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+  }
+  .build-failed-check > strong {
+    overflow-wrap: anywhere;
+  }
+  .build-failed-check > .verification-reply {
+    grid-column: 1 / -1;
   }
   .build-failure-meta {
     display: inline-flex;
@@ -123897,7 +123922,7 @@ builder: { handle, service_key, generation }
 }
 
 var import_jsx_runtime61 = __toESM(require_jsx_runtime());
-function VerificationFailureReply({ actions, runID, check: check2, builder, nameBuilder, open: open2, onOpen, onClose }) {
+function VerificationFailureReply({ actions, runID, check: check2, checkLabel, builder, nameBuilder, open: open2, onOpen, onClose }) {
 let key = verificationReplyDraftKey(actions.draftScope, runID, check2), [loaded, setLoaded] = (0, import_react38.useState)(!1), [draft, setDraft] = (0, import_react38.useState)(), [error62, setError] = (0, import_react38.useState)(), [sending, setSending] = (0, import_react38.useState)(!1), [posted, setPosted] = (0, import_react38.useState)(), saved = (0, import_react38.useRef)(void 0), nextEdit = (0, import_react38.useRef)(void 0), saving = (0, import_react38.useRef)(void 0), sendingNow = (0, import_react38.useRef)(!1), field = (0, import_react38.useRef)(null), picker = (0, import_react38.useRef)(null), replyTrigger = (0, import_react38.useRef)(null), receipt = (0, import_react38.useRef)(null), focusAfterSend = (0, import_react38.useRef)(!1);
 (0, import_react38.useEffect)(() => {
 let current = !0;
@@ -123978,7 +124003,10 @@ posted.recipientLabel,
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", onClick: (event) => actions.viewChannel(posted.message.id, event.currentTarget), children: "View in Project channel" }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("p", { role: "alert", className: "workspace-error", children: error62 })
 ] });
-if (!open2 || draft === void 0) return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { ref: replyTrigger, type: "button", variant: "ghost", onClick: startReply, children: draft === void 0 || draft.words === "" && draft.files.length === 0 ? "Reply" : "Open reply draft" });
+if (!open2 || draft === void 0) {
+let label = draft === void 0 || draft.words === "" && draft.files.length === 0 ? "Reply" : "Open reply draft";
+return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { ref: replyTrigger, type: "button", variant: "ghost", onClick: startReply, "aria-label": "".concat(label, " about ").concat(checkLabel), children: label });
+}
 let replyLabel = "Reply to ".concat(draft.recipientLabel, " in Project channel");
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("form", { className: "verification-reply", onSubmit: (event) => {
 event.preventDefault(), send2();
@@ -124057,13 +124085,11 @@ if (resolved !== void 0 && resolved !== "") return resolved;
 let words = flowKey.replace(/[_-]+/g, " ").trim();
 return words === "" ? flowKey : words[0].toUpperCase() + words.slice(1);
 }
-function failureTargetLabel(failure2, serviceTitles, flowLabels) {
+function failureTargetName(failure2, serviceTitles, flowLabels) {
 let flow = failure2.flow_key === void 0 ? void 0 : formatFailureFlowLabel(failure2.flow_key, flowLabels), key = failure2.service_key;
-if (key === void 0) return flow;
-let title = serviceTitles?.get(key) ?? key, service = [...serviceTitles ?? []].some(([id, name]) => id !== key && name === title) ? "".concat(title, " (").concat(key, ")") : title;
-if (flow === void 0) return service;
-let prefix = "".concat(title, " \xB7 ");
-return "".concat(service, " \xB7 ").concat(flow.startsWith(prefix) ? flow.slice(prefix.length) : flow);
+if (key === void 0) return { flow };
+let title = serviceTitles?.get(key) ?? key, service = [...serviceTitles ?? []].some(([id, name]) => id !== key && name === title) ? "".concat(title, " (").concat(key, ")") : title, prefix = "".concat(title, " \xB7 ");
+return { service, flow: flow?.startsWith(prefix) ? flow.slice(prefix.length) : flow };
 }
 function VerificationAttemptSummary({
 attempt,
@@ -124076,39 +124102,52 @@ flowLabels,
 verificationReplies,
 singleServiceKey
 }) {
-let [openedReply, setOpenedReply] = (0, import_react39.useState)(), acceptedMs = Date.parse(attempt.accepted_at), age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "", failures = [];
+let [openedReply, setOpenedReply] = (0, import_react39.useState)(), reasonPrefix = (0, import_react39.useId)(), acceptedMs = Date.parse(attempt.accepted_at), age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "", attributed = (failure2) => failure2.check !== void 0 || failure2.service_key !== void 0 || failure2.flow_key !== void 0, failures = [];
 for (let failure2 of attempt.failure_reasons) {
 let group = failures.at(-1), previous = group?.[0];
-group !== void 0 && previous !== void 0 && failure2.check === void 0 && previous.check === void 0 && failure2.reason === previous.reason && !failure2.reason.endsWith("\u2026") && (failure2.service_key !== void 0 || failure2.flow_key !== void 0) && (previous.service_key !== void 0 || previous.flow_key !== void 0) ? group.push(failure2) : failures.push([failure2]);
+group !== void 0 && previous !== void 0 && failure2.check === void 0 == (previous.check === void 0) && failure2.reason === previous.reason && !failure2.reason.endsWith("\u2026") && attributed(failure2) && attributed(previous) ? group.push(failure2) : failures.push([failure2]);
 }
-return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("section", { className: "build-attempt-card", "data-tone": tone, role: tone === "failed" ? "alert" : void 0, children: [
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("section", { className: "build-attempt-card", "data-tone": tone, children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("div", { className: "build-attempt-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("h3", { className: "build-attempt-title", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(BuildStatusMark, { status: tone === "failed" ? "failed" : tone === "active" ? "active" : "done", animated: tone === "active" }),
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: label })
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { role: tone === "failed" ? "alert" : void 0, children: label })
 ] }),
 age === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("time", { className: "build-attempt-age", children: age })
 ] }),
 failures.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("ul", { className: "build-failure-list", children: failures.map((group, index2) => {
-let labels = group.flatMap((item) => failureTargetLabel(item, serviceTitles, flowLabels) ?? []), check2 = group[0].check, rowKey = check2 === void 0 ? "".concat(index2, "-").concat(group[0].reason) : JSON.stringify([attempt.run_id, check2.scenario_id, check2.check_index]);
+let rows = group.map((failure2) => ({ failure: failure2, ...failureTargetName(failure2, serviceTitles, flowLabels) })), checks = rows.flatMap(({ failure: failure2, service, flow }) => failure2.check === void 0 ? [] : [{ check: failure2.check, builder: failure2.builder, service, flow }]), reason = group[0].reason, first = checks[0];
+if (first === void 0)
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("li", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { "data-verification-reason": !0, children: reason }),
+rows.some(({ service, flow }) => service !== void 0 || flow !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "build-failure-meta", children: rows.map(({ service, flow }, position) => service === void 0 && flow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: [service, flow].filter(Boolean).join(" \xB7 ") }, position)) }) : null
+] }, "".concat(index2, "-").concat(reason));
+let sharedFlow = checks.length > 1 && checks.every(({ flow }) => flow === first.flow) ? first.flow : void 0, labels = checks.map(({ service, flow }) => [service, sharedFlow === void 0 ? flow : void 0].filter(Boolean).join(" \xB7 ")), scenarios = checks.map(({ check: check2 }) => humanizeSlug(check2.scenario_id)), reasonID = "".concat(reasonPrefix, "-").concat(index2);
+return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("li", { "data-verification-summary": !0, children: [
+sharedFlow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("strong", { className: "build-failure-flow", children: sharedFlow }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { id: reasonID, "data-verification-reason": !0, children: reason }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("ul", { className: "build-failed-checks", children: checks.map(({ check: check2, builder }, position) => {
+let rowKey = JSON.stringify([attempt.run_id, check2.scenario_id, check2.check_index]), label2 = labels[position], needsDetail = label2 === "" || labels.some((other, index3) => index3 !== position && other === label2), scenario = checks.some(({ check: other }, index3) => index3 !== position && labels[index3] === label2 && scenarios[index3] === scenarios[position] && other.check_index === check2.check_index) ? check2.scenario_id : scenarios[position], title = needsDetail ? [label2, "".concat(scenario, ", check ").concat(check2.check_index + 1)].filter(Boolean).join(" \xB7 ") : label2;
 return /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(
 "li",
 {
-"data-verification-run": check2 === void 0 ? void 0 : attempt.run_id,
-"data-verification-scenario": check2?.scenario_id,
-"data-verification-check": check2?.check_index,
-tabIndex: check2 === void 0 ? void 0 : -1,
+className: "build-failed-check",
+"data-verification-run": attempt.run_id,
+"data-verification-scenario": check2.scenario_id,
+"data-verification-check": check2.check_index,
+"aria-describedby": reasonID,
+tabIndex: -1,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: group[0].reason }),
-labels.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "build-failure-meta", children: labels.map((label2, position) => /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Badge, { variant: "outline", children: label2 }, "".concat(position, "-").concat(label2))) }) : null,
-verificationReplies === void 0 || check2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("strong", { children: title }),
+verificationReplies === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(
 VerificationFailureReply,
 {
 actions: verificationReplies,
 runID: attempt.run_id,
 check: check2,
-builder: group[0].builder,
-nameBuilder: (builder) => formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey),
+checkLabel: title,
+builder,
+nameBuilder: (builder2) => formatSenderName("builder", builder2.service_key, serviceTitles, singleServiceKey),
 open: openedReply === rowKey,
 onOpen: () => setOpenedReply(rowKey),
 onClose: () => setOpenedReply((current) => current === rowKey ? void 0 : current)
@@ -124119,6 +124158,8 @@ verificationReplies.draftScope
 },
 rowKey
 );
+}) })
+] }, JSON.stringify([attempt.run_id, first.check.scenario_id, first.check.check_index]));
 }) })
 ] });
 }
@@ -124377,7 +124418,7 @@ repair !== void 0 && phase !== "review_ready" ? /* @__PURE__ */ (0, import_jsx_r
 VerificationAttemptSummary,
 {
 attempt: repair,
-label: latest?.state === "running" ? "Verifying fix for Run #".concat(repair.number) : "Run #".concat(repair.number, " failed"),
+label: latest?.state === "running" ? "Run #".concat(repair.number, " failed \xB7 Verifying the fix") : "Run #".concat(repair.number, " failed"),
 tone: "failed",
 nowMs,
 serviceTitles,
@@ -124389,7 +124430,7 @@ singleServiceKey
 VerificationAttemptSummary,
 {
 attempt: latest,
-label: latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number),
+label: latest.state === "not_completed" ? "Verification did not finish \xB7 Run #".concat(latest.number) : "Run #".concat(latest.number, " failed"),
 tone: "failed",
 nowMs,
 serviceTitles,

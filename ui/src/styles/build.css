@@ -364,11 +364,34 @@
   color: var(--text);
 }
 
-.build-failure-list > [data-verification-check]:focus {
+.build-failed-check:focus {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: var(--r-sm);
 }
+
+.build-failure-flow { display: block; }
+
+.build-failed-checks {
+  display: grid;
+  gap: var(--s2);
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+}
+
+.build-failed-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.build-failed-check > strong { overflow-wrap: anywhere; }
+.build-failed-check > .verification-reply { grid-column: 1 / -1; }
 
 .build-failure-meta {
   display: inline-flex;

@@ -10265,7 +10265,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   }));
   assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Run #2"),
     "running verification auto-selects Verify and displays current attempt number");
-  assert.ok(verifyingHtml.includes("Verifying fix for Run #1") && verifyingHtml.includes("Catalog stock check returned 500"),
+  assert.ok(verifyingHtml.includes("Run #1 failed · Verifying the fix") && verifyingHtml.includes("Catalog stock check returned 500"),
     "running re-verification keeps the Run #1 failure reason visible until it passes");
 
   // Passing build renders its exact run with one primary Review result action
@@ -15294,21 +15294,62 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "raw snake_case flow_key never leaks into Build verification attempts");
     React.act(() => {
       root.render(React.createElement(BuildView, {
+        ...baseProps, targetID: "tgt-checked-failures", phase: "verification_failed",
+        serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
+        flowLabels: new Map([
+          ["catalog_flow_2", "Catalog · Check book availability"],
+          ["loans_flow_1", "Loans · Check book availability"],
+        ]),
+        verification: {
+          latest_attempt: {
+            number: 1, run_id: "run-checked", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true,
+            failure_reasons: [
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
+                check: { scenario_id: "catalog_availability", check_index: 0 } },
+              { reason: "Expected Available.", service_key: "catalog", flow_key: "catalog_flow_2",
+                check: { scenario_id: "member_approval", check_index: 1 } },
+              { reason: "Expected Available.", service_key: "loans", flow_key: "loans_flow_1",
+                check: { scenario_id: "loan_availability", check_index: 0 } },
+            ],
+          },
+        },
+      }));
+    });
+    const group = detail().querySelector("[data-verification-summary]");
+    assert.ok(group, "exact check rows share a summary");
+    const reason = group.querySelector("[data-verification-reason]");
+    assert.equal(reason.textContent, "Expected Available.");
+    assert.equal(detail().querySelectorAll("[data-verification-reason]").length, 1,
+      "adjacent exact checks share their complete evidence");
+    assert.equal((group.textContent.match(/Check book availability/g) ?? []).length, 1);
+    const checkRows = [...group.querySelectorAll("[data-verification-check]")];
+    assert.deepEqual(checkRows.map(row => row.firstElementChild.textContent),
+      ["Catalog · Catalog availability, check 1", "Catalog · Member approval, check 2", "Loans"]);
+    assert.deepEqual(checkRows.map(row => [row.dataset.verificationRun, row.dataset.verificationScenario, row.dataset.verificationCheck]),
+      [["run-checked", "catalog_availability", "0"], ["run-checked", "member_approval", "1"], ["run-checked", "loan_availability", "0"]]);
+    assert.ok(checkRows.every(row => row.getAttribute("aria-describedby") === reason.id && !row.closest('[role="alert"]')),
+      "each check points to the shared evidence and stays outside the live announcement");
+    assert.equal(detail().querySelector('.build-attempt-title [role="alert"]').textContent, "Run #1 failed");
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
         ...baseProps, targetID: "tgt-bounded-failures", phase: "verification_failed",
         verification: {
           latest_attempt: {
             number: 1, run_id: "run-bounded", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
             inputs_current: true,
             failure_reasons: [
-              { reason: "The diagnostic was shortened…", service_key: "catalog" },
-              { reason: "The diagnostic was shortened…", service_key: "loans" },
+              { reason: "The diagnostic was shortened…", service_key: "catalog",
+                check: { scenario_id: "catalog_availability", check_index: 0 } },
+              { reason: "The diagnostic was shortened…", service_key: "loans",
+                check: { scenario_id: "loan_availability", check_index: 0 } },
               { reason: "A private acceptance test did not pass." },
             ],
           },
         },
       }));
     });
-    const boundedReasons = [...detail().querySelectorAll(".build-failure-list li > span:first-child")];
+    const boundedReasons = [...detail().querySelectorAll("[data-verification-reason]")];
     assert.deepEqual(boundedReasons.map(reason => reason.textContent),
       ["The diagnostic was shortened…", "The diagnostic was shortened…", "A private acceptance test did not pass."],
       "Verify preserves separate truncated summaries and the safe unattributed failure in order");

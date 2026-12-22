@@ -628,7 +628,7 @@ async function collectMetrics(tab) {
       const failedAttemptSelector = ".build-attempt-card[data-tone='failed']";
       const failedAttempts = Array.from(document.querySelectorAll(failedAttemptSelector)).filter(visible).map(card => {
         const title = card.querySelector(".build-attempt-title");
-        const reasons = Array.from(card.querySelectorAll(".build-failure-list li > span:first-child"))
+        const reasons = Array.from(card.querySelectorAll("[data-verification-reason]"))
           .filter(visible).map(item => clean(item.textContent)).filter(Boolean);
         return { title: visible(title) ? clean(title.textContent) : "", reasons };
       });
@@ -2504,11 +2504,23 @@ async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, 
   if ((await until(tab, `Boolean(${row})`)).timed_out) {
     throw new Error("the assigned Builder's public failed check has no Reply action");
   }
+  if ((await until(tab, `(() => {
+    const summary = (${row})?.closest('[data-verification-summary]');
+    if (!summary || summary.querySelectorAll('[data-verification-reason]').length !== 1) return false;
+    const checks = [...summary.querySelectorAll('li[data-verification-check]')];
+    const actions = checks.map(check => [...check.querySelectorAll('button')]
+      .find(button => button.textContent.trim() === 'Reply')?.getAttribute('aria-label'));
+    return checks.length === 3 && actions.every(action => action?.startsWith('Reply about ')) &&
+      new Set(actions).size === 3;
+  })()`)).timed_out) {
+    throw new Error("the shared diagnostic did not preserve three named reply destinations");
+  }
   const { run, scenario, check, diagnostic, build } = await evaluate(tab, `(() => {
     const line = ${row};
     Array.from(line.querySelectorAll('button')).find(button => button.textContent.trim() === 'Reply').click();
     return { run: line.dataset.verificationRun, scenario: line.dataset.verificationScenario,
-      check: line.dataset.verificationCheck, diagnostic: line.firstElementChild.textContent, build: location.href };
+      check: line.dataset.verificationCheck, diagnostic: document.getElementById(line.getAttribute('aria-describedby'))?.textContent,
+      build: location.href };
   })()`);
   const line = `Array.from(document.querySelectorAll('main li[data-verification-check]')).find(line =>
     line.dataset.verificationRun === ${JSON.stringify(run)} && line.dataset.verificationScenario === ${JSON.stringify(scenario)} &&
@@ -2519,7 +2531,7 @@ async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, 
   const replyLabel = await evaluate(tab, `(() => {
     const form = (${line}).querySelector('form');
     const label = form?.querySelector('p')?.textContent;
-    return form?.querySelector('textarea')?.getAttribute('aria-label') === label ? label : null;
+    return !form?.closest('[role="alert"]') && form?.querySelector('textarea')?.getAttribute('aria-label') === label ? label : null;
   })()`);
   const replyDestination = " in Project channel";
   if (!replyLabel?.startsWith("Reply to Builder") || !replyLabel.endsWith(replyDestination)) {
@@ -2600,6 +2612,14 @@ async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, 
   })()`);
   if ((await until(tab, `location.href === ${JSON.stringify(build)} && document.activeElement === (${line})`)).timed_out) {
     throw new Error("Show line did not return focus to the original failed check in Build");
+  }
+  const { result: { objectId } } = await tab.dt.send("Runtime.evaluate", { expression: line }, tab.sessionId);
+  const { nodes: [accessibleCheck] } = await tab.dt.send("Accessibility.getPartialAXTree", {
+    objectId, fetchRelatives: false,
+  }, tab.sessionId);
+  await tab.dt.send("Runtime.releaseObject", { objectId }, tab.sessionId);
+  if (accessibleCheck?.description?.value !== diagnostic) {
+    throw new Error("the focused failed check did not expose its shared diagnostic to assistive technology");
   }
   await closeAgentsDock(tab);
 
