@@ -44,62 +44,79 @@ type (
 )
 
 // page lists the next paths between the two selected versions. The caller
-// binds offset to this comparison and sets limit to the endpoint's page size.
-// The read retains one page and stops reading Git after finding the next path.
+// binds offset to this comparison and sets limit to its response's page size.
 func (c committedFileComparison) page(ctx context.Context, offset, limit int) (
 	files []committedFileChange, more bool, err error,
 ) {
-	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	files = []committedFileChange{}
+	err = c.visitPaths(ctx, func(change committedFileChange) bool {
+		if offset > 0 {
+			offset--
+			return true
+		}
+		if len(files) == limit {
+			more = true
+			return false
+		}
+		files = append(files, change)
+		return true
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return files, more, nil
+}
+
+// visitPaths reads changed paths once in Git's path order. Each visit can
+// consume the path immediately. Returning false ends the read early.
+func (c committedFileComparison) visitPaths(
+	ctx context.Context, visit func(committedFileChange) bool,
+) error {
+	readContext, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	ctx, stop := context.WithCancel(ctx)
+	commandContext, stop := context.WithCancel(readContext)
 	defer stop()
-	command := gitread.Command(ctx, c.repo, "diff-tree", "--no-commit-id", "-r", "-z",
+	command := gitread.Command(commandContext, c.repo, "diff-tree", "--no-commit-id", "-r", "-z",
 		"--name-status", "--no-renames", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv",
 		"--no-relative", "-O/dev/null", c.before, c.after, "--")
 	stderr := &cappedBuffer{limit: gitReadMaxStderr}
 	command.Stderr = stderr
 	stdout, err := command.StdoutPipe()
 	if err != nil {
-		return nil, false, fmt.Errorf("open the file comparison path stream: %w", err)
+		return fmt.Errorf("open the file comparison path stream: %w", err)
 	}
 	if err := command.Start(); err != nil {
-		return nil, false, fmt.Errorf("start the file comparison path read: %w", err)
+		return fmt.Errorf("start the file comparison path read: %w", err)
 	}
 
-	files = make([]committedFileChange, 0, limit)
+	stopped := false
 	scanner := bufio.NewScanner(stdout)
 	scanner.Split(splitCommittedPathRecord)
 	for scanner.Scan() {
 		status := scanner.Text()
-		if len(status) != 1 || !strings.Contains("ADMT", status) || !scanner.Scan() || scanner.Text() == "" {
-			err = errors.Join(errors.New("Git returned an incomplete file comparison path"), scanner.Err())
+		if len(status) != 1 || !strings.Contains("ADMT", status) || !scanner.Scan() || len(scanner.Bytes()) == 0 {
+			err = errors.New("Git returned an incomplete file comparison path")
 			break
 		}
-		if offset > 0 {
-			offset--
-			continue
-		}
-		if len(files) == limit {
-			more = true
+		if !visit(committedFileChange{path: scanner.Text(), status: status[0]}) {
+			stopped = true
 			break
 		}
-		files = append(files, committedFileChange{path: scanner.Text(), status: status[0]})
 	}
 	err = errors.Join(err, scanner.Err())
-	contextErr := ctx.Err()
-	if more || err != nil {
+	if stopped || err != nil {
 		stop()
 	}
 	waitErr := command.Wait()
 	switch {
-	case contextErr != nil:
-		return nil, false, contextErr
+	case readContext.Err() != nil:
+		return readContext.Err()
 	case err != nil:
-		return nil, false, fmt.Errorf("read the file comparison paths: %w", err)
-	case !more && waitErr != nil:
-		return nil, false, fmt.Errorf("read the file comparison paths: %w: %s", waitErr, stderr.buf.String())
+		return fmt.Errorf("read the file comparison paths: %w", err)
+	case !stopped && waitErr != nil:
+		return fmt.Errorf("read the file comparison paths: %w: %s", waitErr, stderr.buf.String())
 	}
-	return files, more, nil
+	return nil
 }
 
 // file reads two exact Git entries and only opens the regular blobs in a
