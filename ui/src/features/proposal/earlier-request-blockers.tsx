@@ -45,7 +45,7 @@ export function EarlierRequestBlockers({ waiting, leadIDs, onNavigate, onRequest
       lead={missing.length === 1 ? `Highbay can’t find this earlier request. ${update}`
         : `Highbay can’t find these ${missing.length} earlier requests. ${update}`} />
     {onRequestUpdate === undefined || (changed.length === 0 && missing.length === 0) ? null : (
-      <Button variant="ghost" onClick={onRequestUpdate}>Request this update</Button>
+      <Button variant="secondary" onClick={onRequestUpdate}>Request this update</Button>
     )}
   </>;
 }
