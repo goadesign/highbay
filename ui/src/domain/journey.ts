@@ -1,5 +1,5 @@
 // Workspace addresses identify the project, the user's requests, or one change.
-import type { ChangeRevision } from "../types";
+import type { ChangeRevision, VerificationCheckLocation } from "../types";
 
 // changeRevisionKey distinguishes the exact proposal or agreement from other revisions.
 export function changeRevisionKey(revision: ChangeRevision): string {
@@ -44,6 +44,12 @@ export function isProposalOverview(proposal: ProposalAddress): boolean {
 // VerdictTab names the three inline sections inside Validate.
 export type VerdictTab = "overview" | "try" | "evidence";
 
+// VerificationCheckLink names one public check in the project that posted it.
+// Invalid links keep their destination long enough to explain why it cannot open.
+export type VerificationCheckLink =
+  | { kind: "check"; project: string; location: VerificationCheckLocation }
+  | { kind: "invalid" };
+
 // VerdictAddress keeps the originating verdict fixed while switching Validate tabs or reading another run.
 export interface VerdictAddress {
   kind: "verdict";
@@ -51,6 +57,7 @@ export interface VerdictAddress {
   runID: string;
   tab?: VerdictTab;
   evidenceRunID?: string;
+  checkLink?: VerificationCheckLink;
 }
 
 // WorkspaceAddress is what an ordinary link or a history entry opens. A
@@ -72,7 +79,14 @@ export function workspaceURL(address: WorkspaceAddress): string {
       query.set("tab", "try");
     } else if (address.tab === "evidence") {
       query.set("tab", "evidence");
-      if (address.evidenceRunID !== undefined && address.evidenceRunID !== address.runID) {
+      const link = address.checkLink;
+      if (link?.kind === "check") {
+        query.set("project", link.project);
+        query.set("scenario", link.location.scenario_id);
+        query.set("check", String(link.location.check_index));
+      } else if (link?.kind === "invalid") {
+        query.set("check", "");
+      } else if (address.evidenceRunID !== undefined && address.evidenceRunID !== address.runID) {
         query.set("run", address.evidenceRunID);
       }
     }
@@ -118,8 +132,12 @@ export function workspaceURL(address: WorkspaceAddress): string {
 export function addressFromURL(search: string): WorkspaceAddress {
   const query = new URLSearchParams(search);
   const change = query.get("change");
+  const runID = query.get("verdict");
+  const checkLink = verificationCheckLinkFromURL(query);
+  if (checkLink !== undefined) {
+    return { kind: "verdict", id: change ?? "", runID: runID ?? "", tab: "evidence", checkLink };
+  }
   if (change !== null && change !== "") {
-    const runID = query.get("verdict");
     if (runID !== null && runID !== "") {
       const rawTab = query.get("tab");
       const tab: VerdictTab | undefined = rawTab === "try" ? "try" : rawTab === "evidence" ? "evidence" : undefined;
@@ -159,6 +177,39 @@ export function addressFromURL(search: string): WorkspaceAddress {
   if (view === "build" && query.get("focus") === "service-startup") return { kind: "build", focus: "service-startup" };
   if (view === "current") return { kind: "project-design" };
   return { kind: view === "build" || view === "build-requests" ? view : "project" };
+}
+
+// verificationReplyAddress opens only an exact verification link served by
+// this workspace. Other message links retain their normal browser behavior.
+export function verificationReplyAddress(destination: string, origin: string): VerdictAddress | undefined {
+  let url: URL;
+  try {
+    url = new URL(destination);
+  } catch {
+    return undefined;
+  }
+  if (url.origin !== origin || url.pathname !== "/views" || url.hash !== "" ||
+      url.username !== "" || url.password !== "") return undefined;
+  const address = addressFromURL(url.search);
+  return address.kind === "verdict" && address.checkLink?.kind === "check" ? address : undefined;
+}
+
+// verificationCheckLinkFromURL accepts only one complete check location. A
+// different evidence run would make the link name two possible reports.
+function verificationCheckLinkFromURL(query: URLSearchParams): VerificationCheckLink | undefined {
+  if (!query.has("project") && !query.has("scenario") && !query.has("check")) return;
+  const project = query.get("project");
+  const scenario = query.get("scenario");
+  const check = query.get("check");
+  const exactFields = ["project", "change", "verdict", "tab", "scenario", "check"];
+  if (!project || !scenario || !check || !query.get("change") || !query.get("verdict") ||
+      query.get("tab") !== "evidence" || query.has("run") ||
+      exactFields.some((key) => query.getAll(key).length !== 1) || !/^(0|[1-9][0-9]*)$/.test(check)) {
+    return { kind: "invalid" };
+  }
+  const index = Number(check);
+  if (!Number.isSafeInteger(index)) return { kind: "invalid" };
+  return { kind: "check", project, location: { scenario_id: scenario, check_index: index } };
 }
 
 // writeDesignPosition encodes only the identifiers the current design view reads.

@@ -73,7 +73,7 @@ export function verdictRunKey(address: VerdictAddress): string {
   const selectedRun = address.tab === "evidence" && address.evidenceRunID !== undefined
     ? address.evidenceRunID
     : address.runID;
-  return JSON.stringify([address.id, address.runID, selectedRun]);
+  return JSON.stringify([address.id, address.runID, selectedRun, address.checkLink]);
 }
 
 // verdictAgreementFor reads the addressed member from the originating run
@@ -670,14 +670,29 @@ export async function readBookmarkedVerdict(
   current: VerdictAddress,
   signal: AbortSignal,
   request: WorkspaceRequest,
-  openBuild?: WorkspaceOverview["open_build"],
+  workspace: Pick<WorkspaceOverview, "team" | "open_build">,
 ): Promise<{ ok: true; read: VerdictRead } | { ok: false; aborted: boolean; error?: string }> {
+  const link = current.checkLink;
+  if (link?.kind === "invalid") {
+    return { ok: false, aborted: false, error: "This link does not identify a saved verification check." };
+  }
+  if (link !== undefined && link.project !== workspace.team.team) {
+    return { ok: false, aborted: false, error: "This verification check belongs to a different project." };
+  }
   const origin = await request("review_verification", { run_id: current.runID }, signal);
   if (signal.aborted || (!origin.ok && origin.kind === "session")) return { ok: false, aborted: true };
   if (!origin.ok) return { ok: false, aborted: false, error: verificationReadError(origin) };
   let run = origin.result;
   if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id)) {
     return { ok: false, aborted: false, error: "This result belongs to a different request." };
+  }
+  if (link !== undefined) {
+    const report = run.state.type === "completed" ? run.state.value.report : undefined;
+    const scenario = report?.scenarios.find((item) => item.id === link.location.scenario_id);
+    if (run.change_id !== current.id || report?.passed !== false || scenario?.outcome !== "failed" ||
+        scenario.error?.trim() || scenario.checks?.[link.location.check_index]?.passed !== false) {
+      return { ok: false, aborted: false, error: "Highbay could not find this failed check in the saved result." };
+    }
   }
   const history = await request("list_target_verifications", { target_id: run.target_id }, signal);
   if (signal.aborted || (!history.ok && history.kind === "session")) return { ok: false, aborted: true };
@@ -693,7 +708,7 @@ export async function readBookmarkedVerdict(
     }
     return { ok: false, aborted: false, error };
   }
-  const attempt = openBuild?.target_progress?.verification?.latest_attempt;
+  const attempt = workspace.open_build?.target_progress?.verification?.latest_attempt;
   // A link to a saved approval must still open its exact record after a rerun.
   if ((current.tab === undefined || current.tab === "overview") && attempt !== undefined &&
       history.result.current_target_id === run.target_id && attempt.target_id === run.target_id &&

@@ -10,6 +10,7 @@ package controlplane
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -329,6 +330,52 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	assert.Equal(t, "active", reopenedNarrow.Slices[0].State, "intake must reopen via Story flow ownership")
 	assert.Equal(t, "active", reopenedNarrow.Slices[1].State, "triage must reopen via its recorded implementation path")
 	assert.Equal(t, "checked", reopenedNarrow.Slices[2].State, "unrelated clean audit stays checked")
+
+	t.Run("reply refuses a new repair generation for the same Builder", func(t *testing.T) {
+		owner := asCaller(ownerPrincipal.ID, CallerUser)
+		builder := &genhighbay.VerificationRepairBuilder{
+			Handle: unreadNarrow[0].Handle, ServiceKey: "intake", Generation: unreadNarrow[0].Generation,
+		}
+		payload := &genhighbay.SendTeamMessagePayload{
+			To: "builder", Text: "Please check the response status.",
+			Context: genhighbay.NewTeamMessageSubjectVerificationFailure(&genhighbay.VerificationFailureReply{
+				RunID:   mixedConclusive.Request.RunID,
+				Check:   &genhighbay.VerificationCheckLocation{ScenarioID: "intake_accepts_alert", CheckIndex: 0},
+				Builder: builder,
+			}),
+		}
+		posted, err := cp.SendTeamMessage(owner, payload)
+		require.NoError(t, err)
+		require.Equal(t, payload.Text, posted.Text)
+
+		// Publishing a new base changes the assignment while keeping the
+		// originating failed run, service, and registered handle.
+		reassigned := reopenedNarrow
+		reassigned.BaseGeneration++
+		reassigned.BaseCommits = maps.Clone(reopenedNarrow.BaseCommits)
+		reassigned.BaseCommits[reassigned.BaseGeneration] = strings.Repeat("b", 40)
+		saveProjectTargetFixture(t, cp, projectBuilds{Current: &reassigned})
+		current, err := cp.verificationRepairBuilder(reassigned, &recWithEval, mixedConclusive, "intake_accepts_alert")
+		require.NoError(t, err)
+		require.NotNil(t, current)
+		assert.Equal(t, builder.Handle, current.Handle)
+		assert.Equal(t, builder.ServiceKey, current.ServiceKey)
+		assert.NotEqual(t, builder.Generation, current.Generation)
+
+		posted, err = cp.SendTeamMessage(owner, payload)
+		assertRefused(t, err, "conflict")
+		assert.Nil(t, posted)
+		team := cp.team.Service.(*teamServiceFixture)
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		posts := 0
+		for _, call := range team.calls {
+			if call == "send:builder" {
+				posts++
+			}
+		}
+		assert.Equal(t, 1, posts)
+	})
 
 	// Case 3: Unpathed failure on a Story flow that publishes a Pulse event
 	// subscribed by triage attributes to BOTH intake and triage, keeping audit checked.

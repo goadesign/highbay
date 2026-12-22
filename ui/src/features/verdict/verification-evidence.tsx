@@ -1,11 +1,13 @@
 // Verification evidence renders inside the Validate "Evidence & runs" tab
 // without leaving the originating verdict context.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import { verificationScenarioBadgeVariant } from "../../domain/roles";
-import type { BuildVerificationList, VerificationReviewResult } from "../../types";
+import { readVerificationReplyDraftKeys, verificationReplyDraftKey } from "../../domain/verification-reply-drafts";
+import type { BuildVerificationList, VerificationCheckLocation, VerificationReviewResult, VerificationScenario } from "../../types";
 import { Badge, Button, Icon, Ledger, LedgerRow, LinkButton, Select, WorkspaceLink } from "../../ui";
+import { EvidenceReply } from "./evidence-reply";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
@@ -16,6 +18,7 @@ export interface VerificationEvidencePanelProps {
   originRunID?: string;
   history: BuildVerificationList;
   currentResult?: VerdictAddress;
+  replyDraftScope?: string;
   onNavigate: (address: WorkspaceAddress) => void;
   onCheckAgain?: () => void;
   pending: boolean;
@@ -42,10 +45,41 @@ export function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRu
 // VerificationEvidencePanel reads the selected verification run, run history
 // picker, binary digests, and any saved approval record inside Validate.
 export function VerificationEvidencePanel({
-  address, result, originRunID, history, currentResult, onNavigate, onCheckAgain, pending, error,
+  address, result, originRunID, history, currentResult, replyDraftScope: scope, onNavigate, onCheckAgain, pending, error,
 }: VerificationEvidencePanelProps) {
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
   const matchesPageHeader = originRunID !== undefined && originRunID === result.run_id;
+  const [replyLookup, setReplyLookup] = useState<{
+    scope: string;
+    keysByRun: ReadonlyMap<string, ReadonlySet<string>>;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (scope === undefined) return;
+    let active = true;
+    const runs = new Set([result.run_id, ...history.runs.map((run) => run.run_id)]);
+    void readVerificationReplyDraftKeys(scope, runs).then((keysByRun) => {
+      if (active) setReplyLookup({ scope, keysByRun });
+    }, () => {
+      if (active) setReplyLookup({ scope, keysByRun: new Map(), error: "This browser couldn’t look for saved replies." });
+    });
+    return () => { active = false; };
+  }, [scope, result.run_id, history.runs]);
+  const recovery = replyLookup?.scope === scope ? replyLookup : undefined;
+  const replyKeys = recovery?.keysByRun.get(result.run_id);
+
+  function forgetReply(key: string) {
+    setReplyLookup((current) => {
+      if (current === undefined || current.scope !== scope) return current;
+      const keysByRun = new Map(current.keysByRun);
+      const remaining = new Set(keysByRun.get(result.run_id));
+      remaining.delete(key);
+      if (remaining.size === 0) keysByRun.delete(result.run_id);
+      else keysByRun.set(result.run_id, remaining);
+      return { ...current, keysByRun };
+    });
+  }
+
   return (
     <div className="verification-evidence">
       <div className="verification-evidence-toolbar">
@@ -57,7 +91,8 @@ export function VerificationEvidencePanel({
               value={result.run_id}
               options={history.runs.map((run) => ({
                 value: run.run_id,
-                label: `${verificationHeading(run)} · ${verificationTime(run.accepted_at)}${run.run_id === currentResult?.runID ? " · Current build" : ""}`,
+                label: `${verificationHeading(run)} · ${verificationTime(run.accepted_at)}${run.run_id === currentResult?.runID ? " · Current build" : ""}` +
+                  (recovery?.keysByRun.has(run.run_id) ? " · Saved reply" : ""),
               }))}
               onValueChange={(nextRunID) => onNavigate({
                 ...verdictBase,
@@ -74,6 +109,7 @@ export function VerificationEvidencePanel({
         <CopyTechnicalDetails result={result} />
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
+      {recovery?.error === undefined ? null : <p role="status">{recovery.error}</p>}
       {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
         const currentRun = history.runs.find((run) => run.run_id === currentResult.runID);
         return (
@@ -104,7 +140,11 @@ export function VerificationEvidencePanel({
         </Ledger>
       )}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
-      <VerificationGroups result={result} onNavigate={onNavigate} />
+      <VerificationGroups result={result} onNavigate={onNavigate}
+        selectedCheck={address.checkLink?.kind === "check" ? address.checkLink.location : undefined}
+        savedReplies={scope === undefined || replyKeys === undefined ? undefined : {
+          scope, keys: replyKeys, forget: forgetReply,
+        }} />
       <VerificationRecord result={result} />
     </div>
   );
@@ -113,11 +153,19 @@ export function VerificationEvidencePanel({
 // VerificationGroups shows reported scenarios under their recorded flows.
 // In preview mode on a passing Verdict, it renders DDD's compact one-line-per-check
 // checklist card so the primary decision stays visible above the fold.
-export function VerificationGroups({ result, onNavigate, preview: layout }: {
+export function VerificationGroups({ result, onNavigate, preview: layout, selectedCheck, savedReplies }: {
   result: VerificationReviewResult;
   onNavigate: (address: WorkspaceAddress) => void;
   preview?: { kind: "inline" } | { kind: "section"; heading?: React.ReactNode };
+  selectedCheck?: VerificationCheckLocation;
+  savedReplies?: { scope: string; keys: ReadonlySet<string>; forget: (key: string) => void };
 }) {
+  const selectedLine = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    const line = selectedLine.current;
+    line?.focus({ preventScroll: true });
+    line?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [result.run_id, selectedCheck?.scenario_id, selectedCheck?.check_index]);
   const preview = layout !== undefined;
   let remaining = preview ? 6 : Infinity;
   const failure = result.state.type === "completed" && !result.state.value.report.passed;
@@ -152,9 +200,41 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
   }
   const distinctStories = new Set(groups.map(({ group }) => group.story).filter((story): story is string => story !== undefined && story !== ""));
   const showStoryOnGroup = distinctStories.size > 1;
+  function renderCheck(scenario: VerificationScenario, check: { index: number; text: string }, detail: boolean) {
+    const selected = !preview && selectedCheck?.scenario_id === scenario.id && selectedCheck.check_index === check.index;
+    const key = preview || savedReplies === undefined ? undefined
+      : verificationReplyDraftKey(savedReplies.scope, result.run_id, { scenario_id: scenario.id, check_index: check.index });
+    const hasDraft = key !== undefined && savedReplies?.keys.has(key) === true;
+    let diagnostic: HTMLParagraphElement | null = null;
+    return (
+      <React.Fragment key={check.index}>
+        <p className="evidence-check" data-detail={detail || undefined} data-selected-check={selected || undefined}
+          ref={(line) => {
+            diagnostic = line;
+            if (selected) selectedLine.current = line;
+          }} tabIndex={selected || hasDraft ? -1 : undefined}>
+          {check.text}
+        </p>
+        {hasDraft && key !== undefined && savedReplies !== undefined ? (
+          <EvidenceReply key={key} storageKey={key}
+            onRemove={() => savedReplies.forget(key)} checkLine={() => diagnostic} />
+        ) : null}
+      </React.Fragment>
+    );
+  }
   return renderPreviewSection(<div className="verification-groups" data-preview={preview} data-passed={preview && !failure}>
     {groups.map(({ group, scenarios }) => {
-      const single = scenarios.length === 1 ? scenarios[0] : undefined;
+      const rows = scenarios.map(({ scenario, explanation }) => {
+        // Keep positions in the original saved array, including passed checks.
+        // Two checks may print the same text and still be different places.
+        const problems = scenario.checks?.flatMap((check, index) =>
+          check.passed ? [] : [{ index, text: check.diagnostic?.trim() ? check.diagnostic : check.name }]) ?? [];
+        const scenarioError = scenario.error?.trim() ? scenario.error : undefined;
+        const first = scenarioError === undefined ? problems[0] : undefined;
+        const reason = scenarioError ?? first?.text;
+        return { scenario, explanation, problems, first, reason, detail: reason ?? explanation };
+      });
+      const single = rows.length === 1 ? rows[0] : undefined;
       const context = qualifiers.get(group) ?? (showStoryOnGroup ? group.story : undefined);
       const heading = <div className="evidence-group-head">
         <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}
@@ -162,10 +242,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
         {context ? <span className="evidence-group-story">{context}</span> : null}
       </div>;
       if (single !== undefined) {
-        const { scenario, explanation } = single;
-        const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
-        const reason = scenario.error ?? problems[0];
-        const detail = reason !== undefined ? reason : explanation;
+        const { scenario, explanation, problems, first, reason, detail } = single;
         return <section key={group.key} className="verification-group" data-outcome={scenario.outcome}>
           <div className="evidence-case-row">
             <span className="evidence-case-icon" data-outcome={scenario.outcome} aria-hidden="true">
@@ -184,20 +261,15 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
               </div>
               {result.agreements.length < 2 || group.changes.length === 0 ? null :
                 <p className="evidence-case-detail">{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
-              {detail === undefined ? null : <p className="evidence-case-detail">{detail}</p>}
+              {first !== undefined ? renderCheck(scenario, first, true)
+                : detail === undefined ? null : <p className="evidence-case-detail">{detail}</p>}
               {preview || reason === undefined || explanation === undefined ? null :
                 <p className="evidence-case-detail">Test covers: {explanation}</p>}
-              {preview ? null : problems.filter((problem) => problem !== reason).map((problem, index) =>
-                <p key={index} className="evidence-case-detail">{problem}</p>)}
+              {preview ? null : problems.filter((problem) => problem !== first).map((problem) => renderCheck(scenario, problem, true))}
             </div>
           </div>
         </section>;
       }
-      const rows = scenarios.map(({ scenario, explanation }) => {
-        const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
-        const reason = scenario.error ?? problems[0];
-        return { scenario, explanation, problems, reason, detail: reason !== undefined ? reason : explanation };
-      });
       // Scenarios with nothing to say fold into one count line per outcome, so a
       // group never shows anonymous identical rows a person cannot tell apart.
       const silentCounts = new Map<string, number>();
@@ -224,13 +296,13 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
         {result.agreements.length < 2 || group.changes.length === 0 ? null :
           <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
         {narrated.length === 0 ? null : <ul className="evidence-cases">
-          {narrated.map(({ scenario, explanation, problems, reason, detail }) => {
+          {narrated.map(({ scenario, explanation, problems, first, reason, detail }) => {
             return <li key={scenario.id} data-outcome={scenario.outcome}>
               <Icon name={scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "close" : "info"} />
               <span className="highbay-visually-hidden">{scenarioOutcome(scenario)}</span>
               <div className="evidence-case-copy">
                 <div className="evidence-case-line">
-                  {detail === undefined ? null : <p>{detail}</p>}
+                  {first !== undefined ? renderCheck(scenario, first, false) : <p>{detail}</p>}
                   {preview ? null : (
                     <span className="evidence-case-meta">
                       <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
@@ -240,8 +312,7 @@ export function VerificationGroups({ result, onNavigate, preview: layout }: {
                   )}
                 </div>
                 {preview || reason === undefined || explanation === undefined ? null : <p className="evidence-case-detail">Test covers: {explanation}</p>}
-                {preview ? null : problems.filter((problem) => problem !== reason).map((problem, index) =>
-                  <p key={index} className="evidence-case-detail">{problem}</p>)}
+                {preview ? null : problems.filter((problem) => problem !== first).map((problem) => renderCheck(scenario, problem, true))}
               </div>
             </li>;
           })}

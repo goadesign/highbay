@@ -27,7 +27,8 @@ import type { AgentActivitySelection, AgentsController } from "./workspace-agent
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
 const openedResultKey = "highbay.activity-panel.opened-result";
-const phoneQuery = "(max-width: 600px)";
+// phoneQuery covers the layout where Agents can cover the destination.
+export const phoneQuery = "(max-width: 600px)";
 // designCheckHandle identifies Highbay's design check among the Activity roles.
 const designCheckHandle = "design_check";
 // designCheckSteps names the stage Highbay's design check is in.

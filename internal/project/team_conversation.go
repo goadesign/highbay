@@ -9,13 +9,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
@@ -24,6 +24,7 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
+	goa "goa.design/goa/v3/pkg"
 )
 
 type (
@@ -44,9 +45,9 @@ type (
 const (
 	// chorusTextLimit is Highbay's existing formatted-message limit for ordinary conversation.
 	chorusTextLimit = 4000
-	// designNotePostLimit matches the Chorus post_message character limit in every
-	// supported daemon. The person's note retains the separate browser input limit.
-	designNotePostLimit = 16000
+	// chorusPostLimit matches the downstream limit for a message with a quoted
+	// design passage or verification check. The person's words have their own limit.
+	chorusPostLimit = 16000
 )
 
 // ReadConversation returns the project's Chorus channel and the direct
@@ -107,10 +108,26 @@ func (s *Server) ReadConversation(ctx context.Context) (*genhighbay.TeamConversa
 // mention, or on @all if already registered on the team.
 // answers are the answers the control plane recorded for a revise_answers
 // context, in question order, and nil for every other message. If posting
-// fails, any files saved for this message are removed. It returns the message
-// as Chorus stored it.
+// is definitively refused, any files saved for it are removed. It returns the
+// exact stored message or reports that delivery could not be confirmed.
 func (s *Server) SendMessage(
 	ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []controlplane.RequestedAnswer,
+) (*genhighbay.TeamMessage, error) {
+	return s.sendMessage(ctx, p, answers, nil)
+}
+
+// SendVerificationReply posts to the exact registered repair Builder. The
+// control plane validates the assignment and shareable text just before dispatch.
+func (s *Server) SendVerificationReply(
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload, source controlplane.VerificationReplySourceReader,
+) (*genhighbay.TeamMessage, error) {
+	return s.sendMessage(ctx, p, nil, source)
+}
+
+// sendMessage owns one team send, including file ownership after dispatch.
+func (s *Server) sendMessage(
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []controlplane.RequestedAnswer,
+	source controlplane.VerificationReplySourceReader,
 ) (*genhighbay.TeamMessage, error) {
 	// Remember if this send started as a reply to a saved question. A
 	// competing send may answer it and a work read may deliver that answer
@@ -143,27 +160,13 @@ func (s *Server) SendMessage(
 	if err != nil {
 		return nil, err
 	}
-	guide := s.guide(record, roles)
-	skeptic := s.skeptic(record, roles)
-	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
 	user := userHandle(record)
-	repliedAgent, repliesWake := s.team.observed.replyAgent(channel, record, effectiveRoles, p.ReplyTo)
-	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, repliesWake, answers, planned)
-	if err != nil {
-		return nil, err
-	}
-	broadcast := slices.Contains(mentions, "all")
-	if broadcast || slices.Contains(mentions, guide.Handle) ||
-		repliesWake && repliedAgent == guide.Handle {
-		if _, _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
-			return nil, err
-		}
-		record, roles = s.currentTeam()
-	}
-	if _, registered := skepticRole(roles); broadcast && registered ||
-		slices.Contains(mentions, skeptic.Handle) || repliesWake && repliedAgent == skeptic.Handle {
-		if _, _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
+	reply, verificationReply := p.Context.AsVerificationFailure()
+	var text string
+	if !verificationReply {
+		text, err = s.prepareConversationMessage(ctx, p, record, roles, answers, planned)
+		if err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
@@ -171,9 +174,9 @@ func (s *Server) SendMessage(
 	if err := s.writeAttachments(ctx, p.Attachments, planned); err != nil {
 		return nil, err
 	}
-	committed := false
+	keepAttachments := false
 	defer func() {
-		if !committed {
+		if !keepAttachments {
 			removeSavedAttachments(planned)
 		}
 	}()
@@ -181,15 +184,45 @@ func (s *Server) SendMessage(
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
+	if verificationReply {
+		if !slices.ContainsFunc(roles, func(role teamRole) bool {
+			return role.Role == "builder" && role.Handle == reply.Builder.Handle
+		}) {
+			return nil, genhighbay.MakeConflict(errors.New("The Builder who had this repair is no longer on the project team."))
+		}
+		checked, err := source(ctx)
+		if err != nil {
+			return nil, err
+		}
+		text, err = verificationReplyText(p.Text, s.state.Origin(), record.Team, reply, checked, planned)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
 	title := "You"
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 		Swarm: record.Team, Sender: user, Kind: "human", Role: &title, To: channel, Text: text, ReplyTo: p.ReplyTo,
 	})
 	if err != nil {
 		s.team.chorus.forget(chorus)
-		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
+		// The generated client returns a ServiceError directly for a refused
+		// request. A ClientError can wrap a ServiceError when a success receipt
+		// fails decoding or validation, so inspect only the outer type.
+		if _, refused := err.(*goa.ServiceError); refused {
+			return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
+		}
+		// The service can append before the client loses its response. A
+		// stored post must keep the exact files it references.
+		keepAttachments = true
+		unknown := genhighbay.MakeDeliveryUnknown(errors.New("Highbay could not confirm that your message was posted. Check Project channel before sending again."))
+		span.RecordError(unknown)
+		span.SetStatus(codes.Error, "confirm Chorus post")
+		return nil, unknown
 	}
-	committed = true
+	keepAttachments = true
 	var answerErr error
 	if question.ID != "" {
 		answerErr = s.savePersonAnswer(ctx, question.ID, strings.TrimSpace(p.Text))
@@ -206,6 +239,68 @@ func (s *Server) SendMessage(
 		return nil, failure
 	}
 	return message, nil
+}
+
+// prepareConversationMessage preserves the regular composer routing, including
+// starting the design roles it addresses, before the existing shared dispatch.
+func (s *Server) prepareConversationMessage(
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload, record Record, roles []teamRole,
+	answers []controlplane.RequestedAnswer, planned []savedAttachment,
+) (string, error) {
+	guide := s.guide(record, roles)
+	skeptic := s.skeptic(record, roles)
+	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
+	repliedAgent, repliesWake := s.team.observed.replyAgent("#"+record.Team, record, effectiveRoles, p.ReplyTo)
+	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, repliesWake, answers, planned)
+	if err != nil {
+		return "", err
+	}
+	broadcast := slices.Contains(mentions, "all")
+	if broadcast || slices.Contains(mentions, guide.Handle) || repliesWake && repliedAgent == guide.Handle {
+		if _, _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
+			return "", err
+		}
+		record, roles = s.currentTeam()
+	}
+	if _, registered := skepticRole(roles); broadcast && registered ||
+		slices.Contains(mentions, skeptic.Handle) || repliesWake && repliedAgent == skeptic.Handle {
+		if _, _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
+			return "", err
+		}
+	}
+	return text, nil
+}
+
+// verificationReplyText addresses only the checked handle and quotes the
+// report's display line as text. Its absolute Evidence destination belongs
+// to Highbay even when the person opens the post in the Chorus dashboard.
+func verificationReplyText(
+	words, origin, project string, reply *genhighbay.VerificationFailureReply,
+	source controlplane.VerificationReplySource, saved []savedAttachment,
+) (string, error) {
+	query := url.Values{
+		"project":  {project},
+		"change":   {source.ChangeID},
+		"verdict":  {reply.RunID},
+		"tab":      {"evidence"},
+		"scenario": {reply.Check.ScenarioID},
+		"check":    {strconv.Itoa(reply.Check.CheckIndex)},
+	}
+	var text strings.Builder
+	text.WriteString("@" + reply.Builder.Handle)
+	if words != "" {
+		text.WriteString(" " + strings.ReplaceAll(words, "@", "&#64;"))
+	}
+	text.WriteString("\n\n")
+	text.WriteString(literalMessageQuote(source.Line))
+	text.WriteString("\n\n[Show line](" + origin + "/views?" + query.Encode() + ")")
+	if len(saved) > 0 {
+		text.WriteString(attachmentsContext(saved, true))
+	}
+	if utf8.RuneCountInString(text.String()) > chorusPostLimit {
+		return "", genhighbay.MakeUnprocessable(errors.New("Your reply and its attachments are too long. Shorten it and send it again."))
+	}
+	return text.String(), nil
 }
 
 // userHandle is the Chorus handle the user posts under in this project.
@@ -333,7 +428,7 @@ func messageText(
 	limit := chorusTextLimit
 	tooLong := "the message with its context is too long; shorten it and send it again"
 	if _, isDesignNote := p.Context.AsDesignNote(); isDesignNote {
-		limit = designNotePostLimit
+		limit = chorusPostLimit
 		tooLong = "Your message and its design reference are too long for Project channel. " +
 			"Shorten your message, or copy it before selecting a shorter passage."
 	}
@@ -393,10 +488,16 @@ func formatDesignNoteReference(reference *genhighbay.DesignNoteReference) string
 	if reference.Quotation != "" {
 		context += "\n" + reference.Quotation
 	}
+	return "\n\nDesign reference:\n\n" + literalMessageQuote(context)
+}
+
+// literalMessageQuote renders saved words as inert text in both Chorus's raw
+// mention scan and the browser's Markdown renderer.
+func literalMessageQuote(text string) string {
 	var quote strings.Builder
-	quote.WriteString("\n\nDesign reference:\n\n> ")
+	quote.WriteString("> ")
 	indent := true
-	for _, char := range context {
+	for _, char := range text {
 		switch {
 		case char == '&':
 			quote.WriteString("&amp;")
@@ -516,13 +617,22 @@ func attachmentsContext(saved []savedAttachment, hasLeadingBody bool) string {
 	}
 	out.WriteString("**Attached files** (read from disk if needed):")
 	for _, att := range saved {
+		displayName := att.displayName
+		location := att.path
+		if strings.Contains(displayName, "@") || strings.Contains(location, "@") {
+			// The manifest marks escaped names with a file URI. Older literal
+			// names and paths remain readable as written.
+			displayName = strings.NewReplacer("&", "&amp;", "@", "&#64;").Replace(displayName)
+			uri := url.URL{Scheme: "file", Path: location}
+			location = strings.ReplaceAll(uri.String(), "@", "%40")
+		}
 		fmt.Fprintf(
 			&out,
 			"\n- `%s` (%s, %s) — saved at `%s`",
-			att.displayName,
+			displayName,
 			att.mediaType,
 			formatAttachmentBytes(att.byteLen),
-			att.path,
+			location,
 		)
 	}
 	return out.String()
@@ -535,56 +645,6 @@ func removeSavedAttachments(saved []savedAttachment) {
 			otel.Handle(err)
 		}
 	}
-}
-
-// cleanDisplayAttachmentName strips directory components, control characters,
-// and Markdown backticks from an uploaded filename and bounds its length.
-func cleanDisplayAttachmentName(raw string) string {
-	slashNormalized := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
-	base := filepath.Base(slashNormalized)
-	var b strings.Builder
-	for _, r := range base {
-		if r == '`' || unicode.IsControl(r) {
-			continue
-		}
-		b.WriteRune(r)
-	}
-	cleaned := strings.Join(strings.Fields(b.String()), " ")
-	if cleaned == "" || cleaned == "." || cleaned == ".." {
-		return "attachment"
-	}
-	runes := []rune(cleaned)
-	if len(runes) > 80 {
-		return string(runes[:80])
-	}
-	return cleaned
-}
-
-// cleanSavedFileName restricts a filename leaf to portable ASCII identifier
-// characters and strips leading dots so saved files never collide with temp files.
-func cleanSavedFileName(displayName string) string {
-	var b strings.Builder
-	for _, r := range displayName {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
-			r == '.', r == '_', r == '-':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('_')
-		}
-	}
-	cleaned := strings.TrimLeft(b.String(), "._-")
-	if cleaned == "" {
-		return "attachment"
-	}
-	if len(cleaned) > 64 {
-		ext := filepath.Ext(cleaned)
-		if len(ext) > 0 && len(ext) <= 12 {
-			return cleaned[:64-len(ext)] + ext
-		}
-		return cleaned[:64]
-	}
-	return cleaned
 }
 
 // cleanAttachmentMediaType normalizes a MIME type essence to safe token characters.
@@ -638,11 +698,11 @@ func (s *Server) planAttachments(
 		if _, err := rand.Read(suffix[:]); err != nil {
 			return nil, userTeamError(teamUnavailable(ctx, "attachment_id", "state"))
 		}
-		displayName := cleanDisplayAttachmentName(att.Name)
-		safeLeaf := cleanSavedFileName(displayName)
+		name := cleanAttachmentName(att.Name)
+		safeLeaf := cleanSavedFileName(name)
 		fileName := fmt.Sprintf("att-%d-%d-%s-%s", nowMs, idx+1, hex.EncodeToString(suffix[:]), safeLeaf)
 		planned = append(planned, savedAttachment{
-			displayName: displayName,
+			displayName: displayAttachmentName(name),
 			mediaType:   cleanAttachmentMediaType(att.MediaType),
 			path:        filepath.Join(dir, fileName),
 			byteLen:     len(att.Data),
@@ -669,10 +729,20 @@ func (s *Server) writeAttachments(
 		return userTeamError(teamUnavailable(ctx, "attachments_dir", "state"))
 	}
 	for idx, item := range planned {
-		if err := writePrivate(item.path, attachments[idx].Data); err != nil {
+		file, err := os.OpenFile(item.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
 			removeSavedAttachments(planned[:idx])
 			return userTeamError(teamUnavailable(ctx, "write_attachment", "state"))
 		}
+		_, writeErr := file.Write(attachments[idx].Data)
+		if err := errors.Join(writeErr, file.Sync(), file.Close()); err != nil {
+			removeSavedAttachments(planned[:idx+1])
+			return userTeamError(teamUnavailable(ctx, "write_attachment", "state"))
+		}
+	}
+	if err := syncDirectory(dir); err != nil {
+		removeSavedAttachments(planned)
+		return userTeamError(teamUnavailable(ctx, "write_attachment", "state"))
 	}
 	return nil
 }

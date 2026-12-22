@@ -4,6 +4,7 @@
 import React from "react";
 import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import { copyReviewTitle } from "./domain/roles";
+import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
   buildWorkerName, isStartableBlocker, type buildStageWork,
@@ -22,6 +23,7 @@ import { WorkspaceLink, WorkspaceStage } from "./ui";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
+  draftScope: string;
   focusStartupReview?: boolean;
   proposalArrival?: ProposalArrival;
   heading?: string;
@@ -52,7 +54,7 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
+  workspace, draftScope, focusStartupReview, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
@@ -155,7 +157,7 @@ export function WorkspaceBuildStage({
     const svc = area.container_key === undefined ? undefined : serviceByContainer.get(area.container_key);
     if (svc !== undefined) areaServices.set(area.key, svc);
   }
-  const flowLabels = new Map<string, string>();
+  const flowLabels = new Map<string, BuildFlowLabel>();
   const flowServices = new Map<string, ReadonlySet<string>>();
   for (const flow of evaluation?.flows ?? []) {
     const touched = new Set<string>();
@@ -175,9 +177,9 @@ export function WorkspaceBuildStage({
       ? (serviceTitles.get(firstSvc) ?? firstSvc)
       : (areaKey !== undefined ? areaTitles.get(areaKey) : undefined);
     if ((flowTitleCounts.get(flow.title) ?? 0) > 1 && qualifier !== undefined && qualifier !== "") {
-      flowLabels.set(flow.key, `${qualifier} · ${flow.title}`);
+      flowLabels.set(flow.key, { title: flow.title, qualifier });
     } else {
-      flowLabels.set(flow.key, flow.title);
+      flowLabels.set(flow.key, { title: flow.title });
     }
   }
   const {
@@ -252,6 +254,13 @@ export function WorkspaceBuildStage({
       testerReport={testerReport}
       testerBlocker={testerBlocker}
       verification={verification}
+      verificationReplies={{
+        draftScope,
+        disabled: disconnected || team.chorus_status !== "connected",
+        request,
+        rememberPost: agents.rememberAcceptedMessage,
+        viewChannel: (id, opener) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id, opener),
+      }}
       serviceStartup={targetProgress.service_startup}
       focusStartupReview={focusStartupReview}
       autoVerifyFailure={autoVerifyFailure}

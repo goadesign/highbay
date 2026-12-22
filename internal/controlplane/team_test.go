@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // fixtureAskedQuestion records one ask_person call crossing the
@@ -228,6 +229,16 @@ func (f *teamServiceFixture) SendMessage(
 		return send(ctx, p)
 	}
 	return fixtureTeamMessage(p.Text), nil
+}
+
+// SendVerificationReply checks the delegated source before the fixture posts.
+func (f *teamServiceFixture) SendVerificationReply(
+	ctx context.Context, p *genhighbay.SendTeamMessagePayload, source VerificationReplySourceReader,
+) (*genhighbay.TeamMessage, error) {
+	if _, err := source(ctx); err != nil {
+		return nil, err
+	}
+	return f.SendMessage(ctx, p, nil)
 }
 
 // WakeArchitect records an attempt to deliver a saved brief task to the
@@ -927,6 +938,44 @@ func TestTeamUserTransport(t *testing.T) {
 			assert.Equal(t, []string{tc.call}, tc.owner.recorded())
 		})
 	}
+}
+
+// TestVerificationReplyRefusesOtherDestinations verifies that a failed check
+// cannot be sent with routing fields that name someone or something else.
+func TestVerificationReplyRefusesOtherDestinations(t *testing.T) {
+	team := &teamServiceFixture{}
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "owner", Service: team}})
+	ctx := asCaller("owner", CallerUser)
+	for _, tc := range []struct {
+		name   string
+		choose func(*genhighbay.SendTeamMessagePayload)
+	}{
+		{"team", func(p *genhighbay.SendTeamMessagePayload) { p.To = "team" }},
+		{"another service", func(p *genhighbay.SendTeamMessagePayload) { p.ServiceKey = new("shipping") }},
+		{"another message", func(p *genhighbay.SendTeamMessagePayload) { p.ReplyTo = new(1) }},
+		{"Architect client", func(p *genhighbay.SendTeamMessagePayload) {
+			p.GuideChoice = &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &genhighbay.SendTeamMessagePayload{
+				To: "builder", Text: "What did the check see?",
+				Context: genhighbay.NewTeamMessageSubjectVerificationFailure(&genhighbay.VerificationFailureReply{
+					RunID: "run-1", Check: &genhighbay.VerificationCheckLocation{ScenarioID: "shipping"},
+					Builder: &genhighbay.VerificationRepairBuilder{
+						Handle: "builder-1", ServiceKey: "catalog", Generation: strings.Repeat("1", 64),
+					},
+				}),
+			}
+			tc.choose(p)
+			_, err := cp.SendTeamMessage(ctx, p)
+			var refusal *goa.ServiceError
+			require.ErrorAs(t, err, &refusal)
+			assert.Equal(t, "unprocessable", refusal.Name)
+			assert.Contains(t, refusal.Message, "goes to its assigned Builder")
+		})
+	}
+	assert.Empty(t, team.recorded())
 }
 
 // TestTeamAgentChangeListDescription exposes only readable facts to an agent;

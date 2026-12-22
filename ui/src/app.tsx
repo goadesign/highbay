@@ -287,7 +287,7 @@ function openWorkspace(
       testFindingsError = loaded.testFindingsError;
       subjectError = loaded.subjectError;
     } else if (current.kind === "verdict") {
-      const read = await readBookmarkedVerdict(current, controller.signal, request, openBuild);
+      const read = await readBookmarkedVerdict(current, controller.signal, request, latest);
       if (!read.ok) {
         if (read.aborted) return false;
         verdictError = read.error ?? null;
