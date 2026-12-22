@@ -2509,6 +2509,38 @@ async function runFirstBriefScenario(dt, input, facts) {
     })()`);
     if (!composeFits) throw new Error("The channel composer overflowed at 320px");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
+    // While the person writes in a short phone window at twice the text
+    // size, the composer takes nearly all of the panel. Jump to latest keeps
+    // its own row in the conversation's space, above the composer, rather
+    // than painting over what follows it. Pressing the controls it covers
+    // still works, so only its position shows the fault.
+    await setViewport(tab, 320, 568, true);
+    await evaluate(tab, `(() => {
+      const scaled = Array.from(document.querySelectorAll("#highbay-agents *"),
+        (el) => [el, el.style.fontSize, parseFloat(getComputedStyle(el).fontSize)]);
+      window.__highbayRestoreText = () => scaled.forEach(([el, inline]) => { el.style.fontSize = inline; });
+      scaled.forEach(([el, , size]) => { el.style.fontSize = size * 2 + "px"; });
+      document.querySelector(".workspace-transcript").scrollTop = 0;
+      return true;
+    })()`);
+    if ((await until(tab, `document.querySelector(".channel-jump button") !== null`)).timed_out) {
+      throw new Error("Reading the top of the Skeptic's message at twice the text size did not offer Jump to latest");
+    }
+    await evaluate(tab, `document.querySelector(".workspace-channel-compose textarea").focus({ preventScroll: true }), true`);
+    // The row slides in when it appears; measure where it settles.
+    const jumpWhileWriting = await evaluate(tab, `Promise.all(document.querySelector(".channel-jump").getAnimations()
+      .map((animation) => animation.finished)).then(() => new Promise((resolve) => requestAnimationFrame(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const jump = box(".channel-jump"), stage = box(".workspace-transcript-stage"), composer = box(".workspace-channel-compose");
+      resolve({ jump: [jump.top, jump.bottom], stage: [stage.top, stage.bottom], composer: [composer.top, composer.bottom],
+        inStage: jump.bottom <= stage.bottom + 0.5, clear: jump.bottom <= composer.top + 0.5 });
+    })))`);
+    if (!jumpWhileWriting.inStage || !jumpWhileWriting.clear) {
+      throw new Error("Jump to latest left its own row above the composer while writing at 320x568 and twice the text size: " +
+        JSON.stringify(jumpWhileWriting));
+    }
+    await evaluate(tab, `document.querySelector(".workspace-channel-compose textarea").blur(), window.__highbayRestoreText(), true`);
+    await evaluate(tab, `(() => { const pane = document.querySelector(".workspace-transcript"); pane.scrollTop = pane.scrollHeight; return true; })()`);
     await setViewport(tab, 390, 844, true);
     const dockHeight = `document.getElementById("highbay-agents")?.offsetHeight`;
     const channelHeight = await evaluate(tab, dockHeight);
