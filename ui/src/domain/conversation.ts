@@ -27,6 +27,9 @@ export type ChannelRecipientTarget =
   | { to: "test_writer" }
   | { to: "team"; broadcast?: boolean };
 
+// QuestionDismissal describes an attempted dismissal while its question still waits.
+export type QuestionDismissal = { state: "pending" } | { state: "failed"; message: string };
+
 // encodeRecipient uses the same value for the picker and the saved draft.
 export function encodeRecipient(target: ChannelRecipientTarget): string {
   if (target.to === "builder" && target.serviceKey !== undefined) {
