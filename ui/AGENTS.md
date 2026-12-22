@@ -77,6 +77,9 @@ happening, whether they need to do anything, and what they can do if they want t
      focus. Keep each draft associated with its saved version until the person
      acts on it. If a save fails, tell the person to copy their answer before
      leaving. Clear the warning when the answer is saved, sent, or cleared.
+   - Apply deferred focus and scroll once, when the intended item renders.
+     Clear the pending action when the person moves on or the destination is
+     gone. Verify where focus and scroll settle after the update.
 4. **The system resolves what it can.** Handle stale reads, conflicts, retries,
    and reconnects without the person, truthfully. Only a decision requiring
    human judgment reaches the screen.

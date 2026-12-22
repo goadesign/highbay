@@ -1,5 +1,5 @@
 // A submitted request stays readable alongside the outcomes ready for its owner to review.
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, EarlierCorrectionDrafts, Icon, Ledger, LedgerRow, LinkButton, ModalDialog, RowRequest, RowRequestLegend,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
@@ -57,7 +57,7 @@ interface BriefViewProps {
   onWithdrawCorrection: (correctionID: string, revision: number) => Promise<string | null>;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
-  onSendNote: () => void;
+  onSendNote: () => Promise<string | undefined>;
   onRefresh?: () => void;
 }
 
@@ -108,6 +108,20 @@ export function BriefView({
   const replaceOpener = useRef<HTMLButtonElement | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
+  const correctionFocus = useRef<AbortController | null>(null);
+  const [savedCorrectionFocus, setSavedCorrectionFocus] = useState<{ id: string; intent: AbortController }>();
+
+  useLayoutEffect(() => () => correctionFocus.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (savedCorrectionFocus === undefined || savedCorrectionFocus.intent.signal.aborted) return;
+    const receipt = document.getElementById(briefCorrectionReceiptID(savedCorrectionFocus.id));
+    if (receipt === null) return;
+    savedCorrectionFocus.intent.abort();
+    setSavedCorrectionFocus(undefined);
+    receipt.focus({ preventScroll: true });
+    receipt.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [brief.feedback, savedCorrectionFocus]);
+
   const canCorrect = !hasDesign && !disabled && !sendingNote && !withdrawing;
   const pendingByRow = new Map<number, BriefCorrection[]>();
   const earlierFeedback: BriefCorrection[] = [];
@@ -281,6 +295,31 @@ export function BriefView({
     return version === undefined ? null : rowCorrection(activeNote, brief.change_id, version, target);
   }
 
+  // Only the focused editor from this view can hand focus to the saved correction.
+  async function saveCorrection() {
+    const editor = document.activeElement?.closest("form.row-request") ?? null;
+    if (editor === null) {
+      await onSendNote();
+      return;
+    }
+    correctionFocus.current?.abort();
+    const intent = new AbortController();
+    correctionFocus.current = intent;
+    const cancelOutside = (event: Event) => {
+      if (event.target instanceof Node && !editor.contains(event.target)) intent.abort();
+    };
+    const listener = { capture: true, signal: intent.signal };
+    document.addEventListener("focusin", cancelOutside, listener);
+    document.addEventListener("pointerdown", cancelOutside, listener);
+    let savedID: string | undefined;
+    try {
+      savedID = await onSendNote();
+    } finally {
+      if (savedID === undefined) intent.abort();
+    }
+    if (savedID !== undefined && !intent.signal.aborted) setSavedCorrectionFocus({ id: savedID, intent });
+  }
+
   function renderCorrectionBox(target: DiscoverCorrectionTarget): React.ReactNode | undefined {
     const current = rowNoteFor(target);
     if (current === null) return undefined;
@@ -296,7 +335,7 @@ export function BriefView({
         error={current.error}
         onWords={onDraftNote}
         onCancel={onCancelNote}
-        onSend={onSendNote}
+        onSend={() => void saveCorrection()}
       />
     );
   }
