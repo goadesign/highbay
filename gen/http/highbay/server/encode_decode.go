@@ -6332,11 +6332,13 @@ func DecodeGetWorkspaceRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 	return func(r *http.Request) (*highbay.GetWorkspacePayload, error) {
 		var payload *highbay.GetWorkspacePayload
 		var (
-			baselineDetails *bool
-			err             error
+			baselineDetails         *bool
+			waitingAgreementDetails *bool
+			err                     error
 		)
+		qp := r.URL.Query()
 		{
-			baselineDetailsRaw := r.URL.Query().Get("baseline_details")
+			baselineDetailsRaw := qp.Get("baseline_details")
 			if baselineDetailsRaw != "" {
 				v, err2 := strconv.ParseBool(baselineDetailsRaw)
 				if err2 != nil {
@@ -6345,10 +6347,20 @@ func DecodeGetWorkspaceRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 				baselineDetails = &v
 			}
 		}
+		{
+			waitingAgreementDetailsRaw := qp.Get("waiting_agreement_details")
+			if waitingAgreementDetailsRaw != "" {
+				v, err2 := strconv.ParseBool(waitingAgreementDetailsRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("waiting_agreement_details", waitingAgreementDetailsRaw, "boolean"))
+				}
+				waitingAgreementDetails = &v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetWorkspacePayload(baselineDetails)
+		payload = NewGetWorkspacePayload(baselineDetails, waitingAgreementDetails)
 
 		return payload, nil
 	}
@@ -18569,6 +18581,30 @@ func marshalHighbayBuildAgreementToBuildAgreementResponseBody(v *highbay.BuildAg
 	res := &BuildAgreementResponseBody{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
+	}
+
+	return res
+}
+
+// marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody
+// builds a value of type *WaitingAgreementDetailsResponseBody from a value of
+// type *highbay.WaitingAgreementDetails.
+func marshalHighbayWaitingAgreementDetailsToWaitingAgreementDetailsResponseBody(v *highbay.WaitingAgreementDetails) *WaitingAgreementDetailsResponseBody {
+	res := &WaitingAgreementDetailsResponseBody{}
+	if v.OrderBlocker != nil {
+		res.OrderBlocker = marshalHighbayBuildAgreementToBuildAgreementResponseBody(v.OrderBlocker)
+	}
+	if v.ApprovalBlockers != nil {
+		res.ApprovalBlockers = make([]*BuildAgreementResponseBody, len(v.ApprovalBlockers))
+		for i, val := range v.ApprovalBlockers {
+			if val == nil {
+				res.ApprovalBlockers[i] = nil
+				continue
+			}
+			res.ApprovalBlockers[i] = marshalHighbayBuildAgreementToBuildAgreementResponseBody(val)
+		}
+	} else {
+		res.ApprovalBlockers = []*BuildAgreementResponseBody{}
 	}
 
 	return res

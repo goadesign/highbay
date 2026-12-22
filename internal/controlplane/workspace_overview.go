@@ -38,6 +38,9 @@ func (c *ControlPlane) GetWorkspace(
 		span.SetStatus(codes.Error, "read saved changes")
 	}
 	overview := c.workspaceOverview(ctx, state)
+	if p != nil && p.WaitingAgreementDetails != nil && *p.WaitingAgreementDetails {
+		overview.WaitingAgreementDetails = state.waitingAgreementDetails()
+	}
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
@@ -72,6 +75,27 @@ func (c *ControlPlane) GetWorkspace(
 		row.Action = &action
 	}
 	return overview, err
+}
+
+// waitingAgreementDetails exposes required fixes only when their exact
+// revisions are already waiting agreements the owner can set aside here.
+func (state *projectChanges) waitingAgreementDetails() *genhighbay.WaitingAgreementDetails {
+	agreements := make(map[buildAgreement]*genhighbay.BuildAgreement,
+		len(state.agreements.Waiting)+len(state.agreements.Preparing))
+	for _, group := range [][]*genhighbay.BuildAgreement{state.agreements.Waiting, state.agreements.Preparing} {
+		for _, agreement := range group {
+			agreements[buildAgreement{ChangeID: agreement.ChangeID, RequestRevision: agreement.RequestRevision}] = agreement
+		}
+	}
+	details := &genhighbay.WaitingAgreementDetails{
+		OrderBlocker: state.agreements.Blocker, ApprovalBlockers: []*genhighbay.BuildAgreement{},
+	}
+	for _, fix := range state.requiredFixes {
+		if agreement := agreements[buildAgreement{ChangeID: fix.ChangeID, RequestRevision: fix.RequestRevision}]; agreement != nil {
+			details.ApprovalBlockers = append(details.ApprovalBlockers, agreement)
+		}
+	}
+	return details
 }
 
 // workspaceOverview groups the owner's saved changes and exact agreements.
@@ -241,12 +265,16 @@ func addWorkspaceBuild(
 		build.CheckedSlices, build.TotalSlices = &checked, &total
 	}
 	if passed := state.workspacePassingBuild(); passed != nil {
+		var nextFix *genhighbay.WorkspaceProposal
+		if len(state.requiredFixes) > 0 {
+			nextFix = state.requiredFixes[0]
+		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,
 				StartedAt: open.StartedAt, RunID: passed.RunID, TargetID: target.Target.ID,
 				EarlyAgreementReview: held.EarlyAgreementReview,
-				WaitingEnhancement:   state.waitingEnhancement, BlockingDefectProposal: state.blockingDefect,
+				WaitingEnhancement:   state.waitingEnhancement, BlockingDefectProposal: nextFix,
 			}),
 		})
 	}

@@ -79,14 +79,14 @@ func (c *ControlPlane) approvalTarget(
 	if err := c.checkApprovalTestBinding(*build, target, target.ID == newest.ID, req.Plan); err != nil {
 		return publishedBuildTarget{}, err
 	}
-	_, blocking, err := c.targetWaitingProposals(state, target.buildTarget)
+	_, fixes, err := c.targetWaitingProposals(state, target.buildTarget)
 	if err != nil {
 		return publishedBuildTarget{}, err
 	}
-	if blocking != nil {
+	if len(fixes) > 0 {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(fmt.Errorf(
 			"%q has a waiting fix for a confirmed defect in this result. Adopt the fix or set it aside before approving.",
-			blocking.Summary,
+			fixes[0].Summary,
 		))
 	}
 	return target, nil
@@ -154,11 +154,12 @@ func refuseStaleApprovalSuite(
 	))
 }
 
-// targetWaitingProposals reads exact waiting replacements beside the accepted
-// agreements. Deferring a proposal does not defer a defect on the target.
+// targetWaitingProposals returns the first enhancement and every required fix
+// in the target's agreement order. Deferring a proposal does not defer a
+// defect on the target.
 func (c *ControlPlane) targetWaitingProposals(
 	state projectBuilds, target buildTarget,
-) (enhancement, blocking *genhighbay.WorkspaceProposal, err error) {
+) (enhancement *genhighbay.WorkspaceProposal, fixes []*genhighbay.WorkspaceProposal, err error) {
 	for _, agreement := range target.Agreements {
 		record, ok, err := c.cards.load(agreement.ChangeID)
 		if err != nil {
@@ -191,12 +192,10 @@ func (c *ControlPlane) targetWaitingProposals(
 		if slices.ContainsFunc(findings, func(finding *genhighbay.SkepticFinding) bool {
 			return !finding.StaleTarget && openDefect(finding)
 		}) {
-			if blocking == nil {
-				blocking = proposal
-			}
+			fixes = append(fixes, proposal)
 		} else if enhancement == nil {
 			enhancement = proposal
 		}
 	}
-	return enhancement, blocking, nil
+	return enhancement, fixes, nil
 }

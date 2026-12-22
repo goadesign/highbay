@@ -1368,6 +1368,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -2296,6 +2305,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -9131,6 +9149,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -32213,6 +32240,15 @@ paths:
                     description: Request typed details about the baseline operation Highbay selects. Omit to receive the original baseline response shape.
                     example: false
                   example: false
+                - name: waiting_agreement_details
+                  in: query
+                  description: Request the exact waiting agreements that affect build order or approval. Omit to keep the response shape understood by earlier workspace pages.
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: Request the exact waiting agreements that affect build order or approval. Omit to keep the response shape understood by earlier workspace pages.
+                    example: false
+                  example: false
             responses:
                 "200":
                     description: OK response.
@@ -33021,6 +33057,15 @@ paths:
                                             role: test_writer
                                             service_key: Expedita dolores fugit vero.
                                             summary: Debitis eligendi ut dignissimos delectus.
+                                waiting_agreement_details:
+                                    approval_blockers:
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                        - change_id: "0"
+                                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                    order_blocker:
+                                        change_id: "0"
+                                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 waiting_agreements:
                                     - change_id: "0"
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -78785,6 +78830,33 @@ components:
             required:
                 - request_revision
                 - candidate_commit
+        WaitingAgreementDetails:
+            type: object
+            properties:
+                approval_blockers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BuildAgreement'
+                    description: Exact waiting agreements that address confirmed defects in the current build, in build order. Proposed fixes not yet agreed are absent. Empty when no waiting agreement blocks approval.
+                    example:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                order_blocker:
+                    $ref: '#/components/schemas/BuildAgreement'
+            description: The saved agreements outside the build that determine whether the owner can add requests or approve the current build.
+            example:
+                approval_blockers:
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                order_blocker:
+                    change_id: "0"
+                    request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+            required:
+                - approval_blockers
         WithdrawQuestionPayload:
             type: object
             properties:
@@ -80280,6 +80352,8 @@ components:
                                 role: test_writer
                                 service_key: Expedita dolores fugit vero.
                                 summary: Debitis eligendi ut dignissimos delectus.
+                waiting_agreement_details:
+                    $ref: '#/components/schemas/WaitingAgreementDetails'
                 waiting_agreements:
                     type: array
                     items:
@@ -81096,6 +81170,15 @@ components:
                             role: test_writer
                             service_key: Expedita dolores fugit vero.
                             summary: Debitis eligendi ut dignissimos delectus.
+                waiting_agreement_details:
+                    approval_blockers:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    order_blocker:
+                        change_id: "0"
+                        request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 waiting_agreements:
                     - change_id: "0"
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
