@@ -242,15 +242,15 @@ func (c *ControlPlane) checkDeadline(ctx context.Context) (context.Context, cont
 // importguard checks on Studio builds, leaves out the starter test module eval when the project's
 // tests belong to the test writer, runs go list -deps -test then go test for
 // every remaining module with GOWORK=off, and finishes the
-// operation directory. Errors are the caller-facing errors, already joined
-// with the output ID by finish.
+// operation directory. The caller attaches the operation ID when presenting
+// an error.
 func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.ProjectCheckCompleted, error) {
 	if err := op.start(ctx); err != nil {
 		if errors.Is(err, errCheckSourceRefused) {
 			trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("highbay.check.passed", false))
 			return &genhighbay.ProjectCheckCompleted{
 				Passed:      false,
-				Message:     clipText(err.Error(), maxCheckMessageBytes),
+				Message:     clipText(withCheckOutputReference(err, op.id).Error(), maxCheckMessageBytes),
 				NextActions: []genhighbay.BuilderNextAction{},
 			}, nil
 		}
@@ -372,7 +372,7 @@ func (op *checkOperation) start(ctx context.Context) error {
 			if finishErr := op.finish(nil); finishErr != nil {
 				return finishErr
 			}
-			return fmt.Errorf("%w. Read the full output with read_check_output(op_id: %q).", err, op.id)
+			return err
 		case errors.As(err, &changed):
 			return op.finish(err)
 		}
@@ -396,7 +396,7 @@ func (op *checkOperation) start(ctx context.Context) error {
 }
 
 // finish retains output and discards the operation's scratch after all of its
-// process groups have stopped. Service errors carry the output identifier.
+// process groups have stopped. The caller owns any recovery instructions.
 func (op *checkOperation) finish(cause error) error {
 	closeErr := op.closeLive()
 	if op.out != nil {
@@ -412,14 +412,11 @@ func (op *checkOperation) finish(cause error) error {
 	if err == nil {
 		return nil
 	}
-	withOutput := fmt.Errorf("%w\nRead saved output with read_check_output(op_id: %q); output may be incomplete.", err, op.id)
 	var serviceErr *goa.ServiceError
 	if errors.As(err, &serviceErr) {
-		result := goa.NewServiceError(err, serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault)
-		result.Message = withOutput.Error()
-		return result
+		return goa.NewServiceError(err, serviceErr.Name, serviceErr.Timeout, serviceErr.Temporary, serviceErr.Fault)
 	}
-	return withOutput
+	return err
 }
 
 // message is the result message: the modules tested, whether the starter test

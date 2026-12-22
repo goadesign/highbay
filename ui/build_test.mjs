@@ -1267,8 +1267,19 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
       next_action: "run_baseline",
       baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
     }).badgeLabel,
-    "Setup failed",
+    "Check couldn’t finish",
   );
+  const timedOut = {
+    ...ambiguousGo,
+    baseline: {
+      ...earlierFailure.baseline, state: "interrupted", failure_reason: "time_limit",
+      message: "helper canceled; call read_check_output for details",
+    },
+  };
+  assert.equal(baselineSummary(timedOut).badgeLabel, "Check timed out");
+  assert.match(baselineSummary(timedOut).detail, /reached its time limit/);
+  assert.doesNotMatch(baselineSummary(timedOut).detail, /read_check_output/);
+  assert.equal(baselineSummary({ ...timedOut, repository: staleBaseline.repository }).badgeLabel, "Outdated");
 
   // The manual check button explains the idle baseline. Stale evidence and
   // blockers still need their own explanations.
@@ -5356,6 +5367,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
   let resolveLog;
   let holdLog = false;
   let logReads = 0;
+  let failureCapture = "complete";
   const controller = createAdoptionController({
     request: (op, payload, signal) => {
       if (op === "get_baseline_test_source") {
@@ -5372,7 +5384,7 @@ test("starting test source cancels when the check is replaced, but a repair can 
         return Promise.resolve({ ok: true, result: { text: "saved output", captured_bytes: 12, dropped_bytes: 0 } });
       }
       assert.equal(op, "get_baseline_test_failures");
-      return Promise.resolve({ ok: true, result: { capture: "complete", failures: [failure] } });
+      return Promise.resolve({ ok: true, result: { capture: failureCapture, failures: [failure] } });
     },
     refresh: async () => true,
     render() {},
@@ -5429,6 +5441,16 @@ test("starting test source cancels when the check is replaced, but a repair can 
   assert.equal(controller.state.evidence.output.source, undefined);
   assert.equal(controller.state.evidence.output.pages.length, 0);
   assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+
+  failureCapture = "partial";
+  const priorLogReads = logReads;
+  const details = { title: "Check timed out", summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." } };
+  controller.openBaselineOutput(oldCheck, details.title, opener, details);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.evidence.output.details, details);
+  assert.equal(controller.state.evidence.output.failures.page.capture, "partial");
+  assert.equal(controller.state.evidence.output.failures.page.failures[0].test, failure.test);
+  assert.equal(logReads, priorLogReads, "opening an incomplete check reads its failure index without fetching its log");
 });
 
 test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
@@ -7033,6 +7055,35 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(baselineHtml.includes('class="dp-reading-footer"'), baselineHtml);
   assert.ok(baselineHtml.includes("go test ok"), baselineHtml);
   assert.equal(baselineHtml.includes('role="dialog"'), false);
+  const timeoutOutput = {
+    title: "Check timed out", opID: "op-timeout", loading: false,
+    pages: [{ text: "saved test progress", lines: 1 }], capturedBytes: 19, droppedBytes: 0, error: null,
+    details: {
+      summary: { kind: "guidance", text: "Highbay stopped the check at its time limit." },
+      diagnostic: "legacy diagnostic: read_check_output(op_id: ...)",
+    },
+    failures: {
+      page: { capture: "partial", log_status: "available", failures: [
+        { package: "example.com/shop", test: "TestShop/currency", output_cursor: "test-cursor" },
+        { package: "example.com/shop", test: "TestShop/tax" },
+      ] },
+      loading: false,
+      error: null,
+    },
+  };
+  const timeoutHtml = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: timeoutOutput, disabled: false,
+  }));
+  assert.match(timeoutHtml, /stopped the check at its time limit[\s\S]*View saved log[\s\S]*Show original diagnostic/);
+  assert.match(timeoutHtml, /failed-test list is incomplete/);
+  assert.match(timeoutHtml, /Read output for TestShop\/currency/);
+  assert.match(timeoutHtml, /View source for TestShop\/tax/);
+  assert.doesNotMatch(timeoutHtml, /Full check log/);
+  assert.doesNotMatch(timeoutHtml, /read_check_output|saved test progress/);
+  const timeoutLog = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
+    output: { ...timeoutOutput, selection: { kind: "full" } }, disabled: false,
+  }));
+  assert.match(timeoutLog, /saved test progress/);
   const earlierBaseline = renderToStaticMarkup(React.createElement(BaselineOutputPane, {
     output: {
       title: "Existing tests", opID: "op-old", loading: false, pages: [{ text: "Earlier output", lines: 1 }],

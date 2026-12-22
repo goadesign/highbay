@@ -153,7 +153,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	waiting, ok := assignment.Work.AsWaiting()
 	require.True(t, ok)
 	require.Equal(t, third.UpdateID, waiting.UpdateID)
-	workspace, err := reopened.GetWorkspace(user)
+	workspace, err := reopened.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Contains(t, waitingDesignUpdateIDs(workspace.Waiting), third.UpdateID)
 	assert.False(t, slices.ContainsFunc(workspace.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
@@ -248,7 +248,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 	require.True(t, ok)
 	assert.Contains(t, refusal.Reason, "changed")
 	assert.Contains(t, refusal.Reason, "Update the order notes.")
-	workspace, err := cp.GetWorkspace(user)
+	workspace, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Contains(t, waitingDesignUpdateIDs(workspace.Waiting), restore.UpdateID)
 	assert.Equal(t, newer, readDesignUpdateDocument(t, cp, agreed.ChangeID, current.RequestRevision, path))
@@ -598,7 +598,7 @@ var _ = Story("starter", func() {
 	assert.Nil(t, snapInitial.BaseCommit)
 	assert.Empty(t, snapInitial.Changes)
 
-	wsInitial, err := cp.GetWorkspace(user)
+	wsInitial, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, wsInitial.ReadyProposals)
 	require.Len(t, wsInitial.Waiting, 1, "Needs you counts only the open question")
@@ -616,7 +616,7 @@ var _ = Story("starter", func() {
 		}},
 	})
 	require.NoError(t, err)
-	wsQueued, err := cp.GetWorkspace(user)
+	wsQueued, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, wsQueued.ReadyProposals)
 	assert.Empty(t, wsQueued.Waiting, "queued own-words answer waits on the Architect, not the person")
@@ -685,7 +685,7 @@ var _ = Story("starter", func() {
 	assert.Equal(t, decisionStatusOptionsUpdated, ansUpdated.Status)
 	assert.Equal(t, words, ansUpdated.Answer)
 
-	wsUpdated, err := cp.GetWorkspace(user)
+	wsUpdated, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, wsUpdated.ReadyProposals)
 	require.Len(t, wsUpdated.Waiting, 1, "options_updated reopens the question for 1-click commitment confirmation")
@@ -710,7 +710,7 @@ var _ = Story("starter", func() {
 	assert.Equal(t, decisionStatusConfirmed, ansConfirmed.Status)
 	assert.Equal(t, "skeptic_running", snapConfirmedChoice.Agreement.State)
 
-	wsSkepticRunning, err := cp.GetWorkspace(user)
+	wsSkepticRunning, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, wsSkepticRunning.ReadyProposals, 1)
 	require.Len(t, wsSkepticRunning.Waiting, 1)
@@ -729,7 +729,7 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
-	wsReady, err := cp.GetWorkspace(user)
+	wsReady, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.Len(t, wsReady.ReadyProposals, 1)
 	assert.Equal(t, revised.ChangeID, wsReady.ReadyProposals[0].ChangeID)
@@ -837,7 +837,7 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
-	wsHeld, err := cp.GetWorkspace(user)
+	wsHeld, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, wsHeld.PreparingAgreements, "post-merge card whose draft history includes the merged design must be Ready")
 	require.Equal(t, []*genhighbay.BuildAgreement{{
@@ -1103,7 +1103,7 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
-	wsAfterFollowConfirm, err := cp.GetWorkspace(user)
+	wsAfterFollowConfirm, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	assert.Empty(t, wsAfterFollowConfirm.PreparingAgreements, "reconciled post-merge follow-up must not deadlock in Preparing")
 	require.Equal(t, []*genhighbay.BuildAgreement{
@@ -1302,7 +1302,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		assert.Equal(t, laterWords, savedLater.Answer)
 		assert.Nil(t, savedLater.Commitment)
 		assert.Equal(t, "blocked", updated.Agreement.State)
-		workspace, err := cp.GetWorkspace(user)
+		workspace, err := cp.GetWorkspace(user, nil)
 		require.NoError(t, err)
 		assert.True(t, slices.ContainsFunc(workspace.Waiting, func(entry *genhighbay.WorkspaceAttention) bool {
 			question, ok := entry.Request.AsQuestion()

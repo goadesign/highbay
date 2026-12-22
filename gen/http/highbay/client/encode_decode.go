@@ -7625,6 +7625,9 @@ func EncodeGetBaselineTestFailuresRequest(encoder func(*http.Request) goahttp.En
 		if p.Cursor != nil {
 			values.Add("cursor", *p.Cursor)
 		}
+		if p.LogDetails != nil {
+			values.Add("log_details", strconv.FormatBool(*p.LogDetails))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -8521,6 +8524,23 @@ func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Req
 	}
 
 	return req, nil
+}
+
+// EncodeGetWorkspaceRequest returns an encoder for requests sent to the
+// highbay get_workspace server.
+func EncodeGetWorkspaceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetWorkspacePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_workspace", "*highbay.GetWorkspacePayload", v)
+		}
+		values := req.URL.Query()
+		if p.BaselineDetails != nil {
+			values.Add("baseline_details", strconv.FormatBool(*p.BaselineDetails))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
 }
 
 // DecodeGetWorkspaceResponse returns a decoder for responses returned by the
@@ -24669,6 +24689,10 @@ func unmarshalBaselineCheckResponseBodyToHighbayBaselineCheck(v *BaselineCheckRe
 		ModulePath: *v.ModulePath,
 		State:      *v.State,
 		Message:    v.Message,
+	}
+	if v.FailureReason != nil {
+		failureReason := highbay.BaselineFailureReason(*v.FailureReason)
+		res.FailureReason = &failureReason
 	}
 
 	return res

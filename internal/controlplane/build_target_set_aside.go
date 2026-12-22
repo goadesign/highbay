@@ -37,7 +37,7 @@ func (c *ControlPlane) SetAsideChange(
 			c.stopFinishedBuildWorkers(accepted, team, *ended)
 		}
 	}
-	return c.GetWorkspace(ctx)
+	return c.GetWorkspace(ctx, nil)
 }
 
 // RestoreSetAsideChange returns the exact saved agreement to the design list.
@@ -53,7 +53,7 @@ func (c *ControlPlane) RestoreSetAsideChange(
 	if err := c.restoreAgreement(principal, agreement); err != nil {
 		return nil, err
 	}
-	return c.GetWorkspace(ctx)
+	return c.GetWorkspace(ctx, nil)
 }
 
 // setAsideAgreement writes the placement and any successor to the same record.

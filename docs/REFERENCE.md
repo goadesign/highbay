@@ -1485,8 +1485,11 @@ committed `commit` returned by [`get_workspace`](#get_workspace). Starts or
 rejoins a server-owned baseline check (`GOWORK=off go test ./...`) on an
 immutable snapshot of the selected Go module at that commit and returns
 `BaselineCheck` (`op_id`, `commit`, `module_path`, `state`, and optional
-`message`). Before running Go tests, if the snapshot contains a regular
-committed `gen/highbay_imports.json`, Highbay scans service sources against that
+`message`). A completed failure reports `tests_failed`. An interrupted run
+or a check that couldn't produce a complete result remains available for a
+retry on the same commit. The check details retain the original diagnostic
+and link to any saved output. Before running Go tests, if the snapshot contains
+a regular committed `gen/highbay_imports.json`, Highbay scans service sources against that
 inventory (applying [shared constants](#shared-constants) eligibility), saves
 any service-source findings with the check, and writes every finding
 (`Service import "<file>": <message>`) at the start of the captured output ahead
@@ -1551,6 +1554,9 @@ summaries. Discover and the repair worker both read it with `read_check_output`.
 `capture` reports whether the named evidence is complete, partial, or
 unavailable. A package may fail to build without any named test failures.
 An older check can still have readable output even when it saved no names.
+Pass `log_details=true` to receive `log_status` (`available`, `absent`, or
+`unreadable`). Highbay checks the saved files without reading the log text.
+The named failures and their source remain available if the log is unreadable.
 Use its original check ID to read the whole available log. Reading the
 evidence never starts another check. An unknown check returns `not_found`,
 a caller outside the project owner session gets `forbidden`, and an invalid
@@ -2159,6 +2165,16 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `current_design_source`.
+
+Pass `baseline_details=true` to receive the cause of an incomplete baseline
+when Highbay recorded it. `time_limit` means an `interrupted` check reached
+its own configured deadline. `dependency_preparation` and
+`service_imports_unreadable` identify a `setup_failed` check for which Highbay
+recorded that specific cause. Earlier results can have no recorded
+cause. Requests that omit the parameter or pass `false` receive the original
+response shape so a page open across an update can keep reading the project.
+Highbay can remove this compatibility choice once it requires those earlier
+pages to reload before they can read an updated workspace.
 
 The running server returns `workspace_replaced` (`422`) when it confirms
 the project folder was replaced. Discover shows how the owner can reopen the
@@ -5541,10 +5557,17 @@ commit. **Test this commit** uses [`run_baseline_check`](#run_baseline_check).
 in its repair use [`get_baseline_test_failures`](#get_baseline_test_failures) to
 list reported tests by package. A test opens the log at its saved position.
 **Full check log** reads all retained output via [`read_check_output`](#read_check_output).
-When a check has no named failures, the log opens directly.
+When a completed failure has no named tests, the log opens directly.
+For an incomplete baseline, Work shows a known cause or the first line of the
+diagnostic. **View check details** shows the failures Go reported before the
+check ended and can open the original diagnostic. **View saved log** appears
+when Highbay has readable output. This partial evidence leaves the check incomplete,
+so retry the check for a verdict before starting a repair or using that baseline
+for new work.
 **View source** uses
 [`get_baseline_test_source`](#get_baseline_test_source) to open the reported
-line and test declaration from the checked commit. **Have Highbay fix tests**
+line and test declaration from the checked commit when the saved run can
+identify them. **Have Highbay fix tests**
 starts an isolated repair via [`start_test_repair`](#start_test_repair), **View
 diff** reads commit-bound diff pages via
 [`get_test_repair_diff`](#get_test_repair_diff), whose file headings (or, in a

@@ -332,16 +332,16 @@ export function repairCheckSummary(
     case "setup_failed":
       return {
         badgeVariant: "destructive",
-        badgeLabel: kind === "candidate" ? "Setup failed" : "Incomplete proof",
+        badgeLabel: kind === "candidate" ? "Check couldn’t finish" : "Incomplete proof",
         detail: kind === "shared"
           ? `The candidate tests passed. ${check.message ?? "Highbay could not verify coverage of the original test packages."}`
-          : check.message ?? `${subject} could not run because the check could not be set up.`,
+          : `${subject} did not produce a complete result.`,
       };
     case "interrupted":
       return {
         badgeVariant: "warning",
         badgeLabel: "Interrupted",
-        detail: check.message ?? `${subject} stopped before completing a verdict.`,
+        detail: `${subject} stopped before a result was available.`,
       };
   }
 }

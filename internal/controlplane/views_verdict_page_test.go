@@ -23,8 +23,8 @@ type earlyReviewPageFixture struct {
 }
 
 // GetWorkspace adds this test's passed build through the normal Verdict projection.
-func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
+func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -100,9 +100,9 @@ type failedCurrentVerificationFixture struct {
 
 // GetWorkspace projects the open build with a current failed latest verification run.
 func (fixture failedCurrentVerificationFixture) GetWorkspace(
-	ctx context.Context,
+	ctx context.Context, _ *genhighbay.GetWorkspacePayload,
 ) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

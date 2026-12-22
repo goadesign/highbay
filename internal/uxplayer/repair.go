@@ -313,7 +313,7 @@ func checkRepairedServices(ctx context.Context, ws *workspace) error {
 // acceptAnotherFixtureCheck starts a check from the second owner session while
 // the browser reads the build's existing evidence.
 func acceptAnotherFixtureCheck(ctx context.Context, ws *workspace) error {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}
@@ -338,7 +338,7 @@ func acceptAnotherFixtureCheck(ctx context.Context, ws *workspace) error {
 // observeMergedBuild confirms that the person's approval landed in Git, then
 // leaves an Architect error report for a completed project to reopen.
 func observeMergedBuild(ctx context.Context, ws *workspace) error {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), &genhighbay.GetWorkspacePayload{})
 	if err != nil {
 		return err
 	}

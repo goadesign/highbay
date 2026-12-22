@@ -4,7 +4,7 @@ import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { GetLegacyCleanupFileSourceRequest, RepositoryMigration } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
+import { shortCommit, type AdoptionBadgeVariant, type CheckDetails, type OpenCheckOutput, type serviceCheckStep } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary,
@@ -37,6 +37,7 @@ export interface RepositoryMigrationPanelProps {
   error: string | null;
   confirmedKey: string | null;
   failedBaselineCommit?: string;
+  incompleteBaseline?: Pick<CheckDetails, "title">;
   serviceCheck?: MigrationServiceCheckState;
   inFeatureBrief?: boolean;
   placement?: "above" | "below";
@@ -65,6 +66,7 @@ export function RepositoryMigrationPanel({
   error,
   confirmedKey,
   failedBaselineCommit,
+  incompleteBaseline,
   serviceCheck,
   inFeatureBrief = false,
   placement = "above",
@@ -93,7 +95,7 @@ export function RepositoryMigrationPanel({
     ((showCheckoutMoved || restoreOriginalFolder) && cleanup?.candidate !== undefined ? cleanup : undefined);
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch)
-    : migrationStatusSummary(migration, failedBaselineCommit);
+    : migrationStatusSummary(migration, failedBaselineCommit, incompleteBaseline);
   const startShort = shortCommit(migration.starting_commit);
   const migrationShort = shortCommit(migration.migration_commit);
   const featureShort = shortCommit(migration.feature_commit);

@@ -110,6 +110,7 @@ export interface AutoVerifyFailure {
 
 export interface BaselineCheck {
   commit: string;
+  failure_reason?: "time_limit" | "dependency_preparation" | "service_imports_unreadable";
   message?: string;
   module_path: string;
   op_id: string;
@@ -131,6 +132,7 @@ export interface BaselineTestFailurePage {
   capture: "complete" | "partial" | "unavailable";
   commit: string;
   failures: BaselineTestFailure[];
+  log_status?: "available" | "absent" | "unreadable";
   next_cursor?: string;
   op_id: string;
 }
@@ -2291,7 +2293,9 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export type GetWorkspaceRequest = Record<string, never>;
+export interface GetWorkspaceRequest {
+  "baseline_details"?: boolean;
+}
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2300,6 +2304,7 @@ export type RerunBaselineCheckRequest = RerunBaselineCheckRequestBody;
 export interface GetBaselineTestFailuresRequest {
   "op_id": string;
   "cursor"?: string;
+  "log_details"?: boolean;
 }
 
 export interface GetBaselineTestSourceRequest {
@@ -2746,8 +2751,13 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
-  return { path: "/workspace/overview", body: undefined };
+function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.baseline_details !== undefined) {
+    query.set("baseline_details", String(request.baseline_details));
+  }
+  const search = query.toString();
+  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -2762,6 +2772,9 @@ function encodeGetBaselineTestFailures(request: GetBaselineTestFailuresRequest):
   const query = new URLSearchParams();
   if (request.cursor !== undefined) {
     query.set("cursor", String(request.cursor));
+  }
+  if (request.log_details !== undefined) {
+    query.set("log_details", String(request.log_details));
   }
   const search = query.toString();
   return { path: "/workspace/adoption/baseline/" + encodeURIComponent(String(request.op_id)) + "/failures" + (search === "" ? "" : "?" + search), body: undefined };
@@ -4196,6 +4209,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "commit": {
         "type": "string"
       },
+      "failure_reason": {
+        "type": "string",
+        "enum": [
+          "time_limit",
+          "dependency_preparation",
+          "service_imports_unreadable"
+        ]
+      },
       "message": {
         "type": "string"
       },
@@ -4284,6 +4305,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BaselineTestFailure"
         }
+      },
+      "log_status": {
+        "type": "string",
+        "enum": [
+          "available",
+          "absent",
+          "unreadable"
+        ]
       },
       "next_cursor": {
         "type": "string"

@@ -1401,7 +1401,7 @@ async function runDesignUpdateScenario(dt, input) {
     const reads = { started: 0, aborted: 0, release: gate.resolve };
     window.dependencyUpdateReads = reads;
     window.fetch = async (url, options) => {
-      if (url === "/workspace/overview") {
+      if (new URL(url, location.origin).pathname === "/workspace/overview") {
         reads.started++;
         await Promise.race([gate.promise, new Promise((_, reject) => {
           options.signal.addEventListener("abort", () => {
@@ -4073,7 +4073,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab, `(() => {
     const read = window.fetch;
     window.__restoreAdoptionConnection = () => { window.fetch = read; };
-    window.fetch = (route, options) => route === '/workspace/overview'
+    window.fetch = (route, options) => new URL(route, location.origin).pathname === '/workspace/overview'
       ? Promise.reject(new TypeError('The workspace connection dropped'))
       : read(route, options);
     return true;
@@ -4140,7 +4140,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     responsive.push(measured);
   }
   const violations = await evaluate(tab, `window.__highbayViolations.slice()`);
-  await checkBaselineWithoutNamedTests(tab, input);
+  await checkBaselineEvidenceAvailability(tab, input);
   await checkStandaloneBaselineRecovery(tab, input);
   facts.adoption = {
     class_shown: !classShown.timed_out,
@@ -4242,16 +4242,24 @@ async function checkStandaloneBaselineRecovery(tab, input) {
   await captureBriefScreens(tab, input.capture_directory, "adoption-work-standalone-passed");
 }
 
-// Reopen checks that could not name an individual failed test. The owner can
-// distinguish a failed test command from setup and still reach the exact error.
-async function checkBaselineWithoutNamedTests(tab, input) {
+// Reopen checks with missing or partial evidence. The owner can read what
+// was saved and see whether a complete test verdict was recorded.
+async function checkBaselineEvidenceAvailability(tab, input) {
   const button = (label) => `Array.from(document.querySelectorAll('main button'))
     .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const paneButton = (label) => `Array.from(document.querySelectorAll('[data-baseline-output] button'))
+    .find(button => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const visibleOutput = (text) => `Array.from(document.querySelectorAll('[data-baseline-output] pre:not([hidden])'))
+    .some(pre => pre.textContent.includes(${JSON.stringify(text)}))`;
   for (const test of [
     { mode: "unnamed", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
     { mode: "partial", state: "tests_failed", next: "Rerun tests", open: "View test results", detail: "panic: startup failed before tests" },
-    { mode: "setup", state: "setup_failed", next: "Retry tests", open: "View check details", detail: "Go toolchain unavailable." },
-    { mode: "damaged", state: "setup_failed", next: "Retry tests", open: "View check details", detail: "Go toolchain unavailable." },
+    { mode: "incomplete", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "Go test ended before reporting a verdict.", log: "available", detail: "starting failure" },
+    { mode: "setup", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "Go toolchain unavailable.", remainder: "Install a Go toolchain and try again.", log: "absent" },
+    { mode: "damaged", state: "setup_failed", next: "Retry check", open: "View check details",
+      diagnostic: "The preparation command stopped.", remainder: "End of the original diagnostic.", log: "unreadable" },
   ]) {
     const commit = await fetch(input.origin + "/__test/commit-unfixed?result=" + test.mode, { method: "POST" });
     if (!commit.ok) throw new Error("Could not prepare the " + test.mode + " check");
@@ -4263,14 +4271,18 @@ async function checkBaselineWithoutNamedTests(tab, input) {
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The " + test.mode + " result did not show what to do next");
     }
-    const settled = (await readBrowserWorkspace(tab, input)).adoption.baseline;
-    if (settled.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.state);
+    const settled = (await readBrowserWorkspace(tab, input)).adoption;
+    if (settled.baseline.state !== test.state) throw new Error("The browser reached the wrong check result: " + settled.baseline.state);
     await reload(tab);
     if ((await until(tab, `Boolean(${button(test.next)}) && Boolean(${button(test.open)})`)).timed_out) {
       throw new Error("The saved " + test.mode + " result was not actionable after reload");
     }
-    if (await evaluate(tab, `document.querySelector('.adoption-baseline')?.textContent.includes(${JSON.stringify(test.detail)})`)) {
-      throw new Error("The " + test.mode + " verdict showed raw output on the main view");
+    if (test.diagnostic !== undefined) {
+      const ready = "document.querySelector('.adoption-baseline')";
+      if (!await evaluate(tab, `(${ready})?.querySelector('.check-diagnostic-excerpt')?.textContent === ${JSON.stringify(test.diagnostic)} &&
+        !(${ready})?.textContent.includes(${JSON.stringify(test.remainder ?? "read_check_output")})`)) {
+        throw new Error("The " + test.mode + " result did not show just the first diagnostic line on Work");
+      }
     }
     await evaluate(tab, `(${button(test.open)}).click(), true`);
     if (test.mode === "partial") {
@@ -4281,17 +4293,56 @@ async function checkBaselineWithoutNamedTests(tab, input) {
       await captureBriefScreens(tab, input.capture_directory, "adoption-partial-result");
       await showBaselineLog(tab);
     }
-    if ((await until(tab, `Boolean(Array.from(document.querySelectorAll('[data-baseline-output] pre')).some(
-      pre => pre.textContent.includes(${JSON.stringify(test.detail)})))`)).timed_out) {
-      throw new Error("The original " + test.mode + " diagnostic could not be opened");
-    }
-    if (test.state === "setup_failed") {
-      const readFailed = "document.querySelector('[data-baseline-output] [role=alert]') !== null";
-      const noLog = "document.querySelector('[data-baseline-output]')?.textContent.includes('The saved check log is unavailable.')";
-      if ((await until(tab, `(${readFailed}) || (${noLog})`)).timed_out ||
-          !await evaluate(tab, test.mode === "setup" ? `(${noLog}) && !(${readFailed})` : `(${readFailed}) && !(${noLog})`)) {
-        throw new Error("Setup details did not distinguish an absent log from a read error: " + test.mode);
+    if (test.mode === "incomplete") {
+      const source = `document.querySelector('[data-baseline-output] button[aria-label="View source for TestOrdersBaseline/missing_order in example.com/orders/cmd/worker"]')`;
+      if (settled.next_action !== "run_baseline" || await evaluate(tab, `Boolean(${button("Have Highbay fix tests")})`) ||
+          (await until(tab, `Boolean(${source}) &&
+            document.querySelector('[data-baseline-output]')?.textContent.includes('The failed-test list is incomplete.')`)).timed_out) {
+        throw new Error("An incomplete check did not offer its recorded subtest without offering repair");
       }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-result");
+      await evaluate(tab, `(${source}).click(), true`);
+      if ((await until(tab, `document.querySelector('[data-baseline-output] .baseline-source-file')?.textContent.includes('main_test.go')`)).timed_out) {
+        throw new Error("The source of the recorded subtest could not be opened");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-incomplete-source");
+      const back = `document.querySelector('[data-baseline-output] button[aria-label="Back to check details"]')`;
+      await evaluate(tab, `(${back}).click(), true`);
+      if ((await until(tab, `document.activeElement === (${source})`)).timed_out) {
+        throw new Error("Returning from subtest source did not restore its opener");
+      }
+    }
+    if (test.diagnostic !== undefined) {
+      const summary = "document.querySelector('.check-output-diagnostic .check-diagnostic-excerpt')?.textContent";
+      if ((await until(tab, `(${summary}) === ${JSON.stringify(test.diagnostic)}`)).timed_out) {
+        throw new Error("The " + test.mode + " details hid the recovery information");
+      }
+      if (await evaluate(tab, `document.querySelector('[data-baseline-output] .baseline-test-failures')?.textContent.includes(
+          'A list of failed tests is unavailable.')`)) {
+        throw new Error("The " + test.mode + " details showed an unavailable failed-test list");
+      }
+      const stillLoading = "document.querySelector('[data-baseline-output] .baseline-test-failures [role=status]') !== null";
+      const viewLog = paneButton("View saved log");
+      const logFailed = "document.querySelector('.check-output-diagnostic [role=alert]')?.textContent.includes('couldn’t read the saved check log')";
+      if ((await until(tab, `!(${stillLoading}) && Boolean(${viewLog}) === ${test.log === "available"} &&
+        Boolean(${logFailed}) === ${test.log === "unreadable"}`)).timed_out) {
+        throw new Error("The " + test.mode + " details showed the wrong saved log action");
+      }
+      await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-details");
+      if (test.remainder !== undefined) {
+        if (await evaluate(tab, `(${summary})?.includes(${JSON.stringify(test.remainder)}) || ${visibleOutput(test.remainder)}`)) {
+          throw new Error("The full diagnostic appeared before opening it");
+        }
+        await evaluate(tab, `(${paneButton("Show original diagnostic")}).click(), true`);
+        if ((await until(tab, visibleOutput(test.remainder))).timed_out) {
+          throw new Error("The original " + test.mode + " diagnostic could not be opened");
+        }
+        await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-diagnostic");
+      }
+      if (test.log === "available") await evaluate(tab, `(${viewLog}).click(), true`);
+    }
+    if (test.detail !== undefined && (await until(tab, visibleOutput(test.detail))).timed_out) {
+      throw new Error("The original " + test.mode + " output could not be opened");
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-" + test.mode + "-output");
     await setViewport(tab, 1440, 900);

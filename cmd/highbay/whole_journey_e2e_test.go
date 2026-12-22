@@ -368,7 +368,7 @@ func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), defaultCheckTimeout+3*time.Minute)
 	defer cancel()
-	ws, err := j.user.GetWorkspace(ctx)
+	ws, err := j.user.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.NotNil(t, ws.Adoption, "an unestablished committed Go repo opens in Discover adoption")
 	require.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), ws.Adoption.NextAction)
@@ -379,7 +379,7 @@ func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 	})
 	require.NoError(t, err)
 	for {
-		ws, err = j.user.GetWorkspace(ctx)
+		ws, err = j.user.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{})
 		require.NoError(t, err)
 		require.NotNil(t, ws.Adoption)
 		if ws.Adoption.Baseline != nil && ws.Adoption.Baseline.OpID == started.OpID && ws.Adoption.Baseline.State != "running" {

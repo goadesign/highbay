@@ -171,7 +171,7 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 // exact membership and leaves both the agreement and current work intact.
 func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 	j.muffinID, _, j.muffin = j.agreeChange(t, journeyMuffinProposal)
-	workspace, err := j.user.GetWorkspace(stepContext(t, journeyQuickWait))
+	workspace, err := j.user.GetWorkspace(stepContext(t, journeyQuickWait), &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{{ChangeID: j.muffinID, RequestRevision: j.muffin}}, workspace.WaitingAgreements)
 	require.NotNil(t, workspace.OpenBuild)
@@ -230,7 +230,7 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 		"the merge brings the agreed design into the project folder")
 
 	ctx := stepContext(t, journeyQuickWait)
-	workspace, err := j.user.GetWorkspace(ctx)
+	workspace, err := j.user.GetWorkspace(ctx, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.Len(t, workspace.Merged, 1, "the workspace lists the closed merged build")
 	assert.Equal(t, j.changeID, workspace.Merged[0].ChangeID)

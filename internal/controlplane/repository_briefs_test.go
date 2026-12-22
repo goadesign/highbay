@@ -134,7 +134,7 @@ var _ = Service("orders", func() {})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
 
-	overview, err := cp.GetWorkspace(user)
+	overview, err := cp.GetWorkspace(user, nil)
 	require.NoError(t, err)
 	require.NoError(t, genhighbay.ValidateWorkspaceOverviewValue(overview))
 	require.NotNil(t, overview.Adoption)
@@ -313,7 +313,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		SendBriefToArchitectEndpoint:      transport.SendBriefToArchitect(),
 		GetWorkspaceEndpoint:              transport.GetWorkspace(),
 	}
-	start, err := client.GetWorkspace(user)
+	start, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	require.NotNil(t, start.Adoption)
 	require.NotNil(t, start.Adoption.Repository.Commit)
@@ -401,7 +401,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, &genhighbay.RepositoryScope{Commit: commit, Service: accepted.Delivery.Service, Strategy: firstRequest.Strategy}, scope.RepositoryScope)
 	}
-	workspace, err := client.GetWorkspace(user)
+	workspace, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	assert.Equal(t, "passed", workspace.Adoption.Baseline.State)
 	assert.Len(t, goCommands.recorded(), 3, "one baseline checks the shared commit")
@@ -438,7 +438,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	// A check that passes after the branch advances cannot release a queued
 	// request against either the tested commit or the newly observed one.
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Select a new baseline")
-	advanced, err := client.GetWorkspace(user)
+	advanced, err := client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	newCommit := *advanced.Adoption.Repository.Commit
 	laterCheck, releaseLaterCheck := make(chan struct{}), make(chan struct{})
@@ -479,7 +479,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work, "an earlier request bound to an old commit cannot take the next launch")
 
-	advanced, err = client.GetWorkspace(user)
+	advanced, err = client.GetWorkspace(user, &genhighbay.GetWorkspacePayload{})
 	require.NoError(t, err)
 	current := *advanced.Adoption.Repository.Commit
 	next, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{

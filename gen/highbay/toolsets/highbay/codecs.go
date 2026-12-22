@@ -6102,9 +6102,14 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Progress or outcome of the selected module's check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
@@ -6132,9 +6137,14 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Progress or outcome of the selected module's check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
@@ -6657,9 +6667,14 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Description: "Progress or outcome of the selected module's check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
@@ -6687,9 +6702,14 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Description: "Progress or outcome of the selected module's check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
@@ -14700,9 +14720,14 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Progress or outcome of the selected module's check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("baseline"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline")},
@@ -14730,9 +14755,14 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Progress or outcome of the selected module's check.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("previous_baseline"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("dependency_check_failure")},
@@ -32124,9 +32154,20 @@ var getTestRepairAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("failure_reason")},
+		JSONType:    "string",
+		Description: "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
+				Value:         "failed_baseline",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("value"), tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Result or recovery instructions after the operation ends.",
+		Description: "Original diagnostic or result from the operation, available beside its saved output.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("reason"), tools.FixedField("type")},
@@ -78256,10 +78297,17 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "failure_reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "A confirmed cause of an incomplete check. time_limit requires interrupted. The other causes require setup_failed. Absent for older records and outcomes without a confirmed cause.",
+			); err != nil {
+				return err
+			}
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Result or recovery instructions after the operation ends.",
+				typed[key], "Original diagnostic or result from the operation, available beside its saved output.",
 			); err != nil {
 				return err
 			}
@@ -78287,6 +78335,7 @@ func validateBeginChangeResultBaselineCheckTransportJSONValue(path string, value
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"commit",
+				"failure_reason",
 				"message",
 				"module_path",
 				"op_id",
@@ -90274,6 +90323,10 @@ func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransp
 		State:      *v.State,
 		Message:    v.Message,
 	}
+	if v.FailureReason != nil {
+		failureReason := BaselineFailureReason(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
@@ -90586,6 +90639,10 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.FailureReason != nil {
+		failureReason := toolhttp.BaselineFailureReasonTransport(*v.FailureReason)
+		res.FailureReason = &failureReason
+	}
 
 	return res
 }
