@@ -709,6 +709,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dock-default-height: min(300px, 60dvh);
     --dock-preferred-height: initial;
     --dock-opening-height: initial;
+    --dock-channel-height: initial;
     --dock-resize-minimum: 180px;
     --dock-terminal-minimum: 252px;
     --dock-maximum: min(75dvh, calc(100dvh - var(--topbar-h) - 48px));
@@ -2047,7 +2048,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @media (width < 1360px) {
     .ui-dock[data-state=open]:is([data-tab=channel], [data-tab=activity]:has(.activity-panel-selected)):not([data-terminal], [data-expanded=true], [data-dragging]) {
-      block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, var(--dock-default-height)), var(--dock-resize-minimum));
+      block-size: max(var(--dock-opening-height, 0px), var(--dock-preferred-height, max(var(--dock-default-height), var(--dock-channel-height, 0px))), var(--dock-resize-minimum));
     }
   }
   .ui-dock[data-terminal] {
@@ -10795,7 +10796,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: flex;
     flex-direction: column;
   }
-  .workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage {
+  .workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage,
+  [data-fitting] .workspace-transcript-stage {
     min-block-size: min(100%, 4.5lh);
   }
   .workspace-transcript {
@@ -45938,7 +45940,7 @@ children
 ] });
 }
 
-var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
+var import_jsx_runtime25 = __toESM(require_jsx_runtime()), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react9.useEffect : import_react9.useLayoutEffect, dockHeightKey = "highbay.agents.dock-height", openingHeight = "--dock-opening-height", channelHeight = "--dock-channel-height", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
 function measureWorkspaceDock(dock, reportSize) {
 let host = dock?.parentElement;
 if (dock === null || host === null || host === void 0) return;
@@ -45967,6 +45969,15 @@ initialHeight = "".concat(Math.min(dockHeight, naturalHeight), "px");
 }
 }
 dock.style.setProperty(openingHeight, initialHeight), fittedIn.set(dock, place), dockHeight = dock.offsetHeight;
+}
+if (place === "sheet") dock.style.removeProperty(channelHeight);
+else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
+let channel = dock.querySelector(".ui-dock-content:not([hidden]) .workspace-channel");
+if (channel !== null) {
+dock.style.removeProperty(channelHeight), dock.setAttribute("data-fitting", "");
+let needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
+dock.removeAttribute("data-fitting"), dock.style.setProperty(channelHeight, "".concat(needed, "px")), dockHeight = dock.offsetHeight;
+}
 }
 if (host.style.setProperty("--workspace-dock-h", "".concat(dockHeight, "px")), !normalPanel) return;
 let minimum = Math.min(dockHeight, Number.parseFloat(style.getPropertyValue("--dock-resize-minimum"))), maximum = Number.parseFloat(style.maxBlockSize), stage = host.querySelector(":scope > main");
@@ -46064,7 +46075,7 @@ onHeightChange
 }) {
 let [drag, setDrag] = (0, import_react9.useState)(), [dragHeight, setDragHeight] = (0, import_react9.useState)(), [size4, setSize2] = (0, import_react9.useState)(), setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react9.default.useId().replace(/[^a-zA-Z0-9]/g, "");
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, setSize2), [pane]), useIsomorphicLayoutEffect2(() => {
-state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
+state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), pane.current.style.removeProperty(channelHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, setSize2);
 }, [pane, state, value, terminal]);
 let commitHeight = (0, import_react9.useCallback)((height2) => {
 pane.current !== null && fittedIn.delete(pane.current), height2 === void 0 ? pane.current?.style.removeProperty(openingHeight) : pane.current?.style.setProperty(openingHeight, "".concat(height2, "px")), onHeightChange(height2), height2 === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize2));

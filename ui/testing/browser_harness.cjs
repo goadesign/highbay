@@ -6273,7 +6273,9 @@ const BRIEF_VIEWPORTS = [
 ];
 
 // checkAttachmentButtonAtRest checks the visible label and outline in the
-// composer, before any pointer or keyboard interaction with the button.
+// composer, before any pointer or keyboard interaction with the button. In
+// the Agents panel, the whole composer and its actions show inside the panel
+// and the window.
 async function checkAttachmentButtonAtRest(tab, composer) {
   for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
     await setViewport(tab, width, height, width <= 390);
@@ -6299,7 +6301,7 @@ async function checkAttachmentButtonAtRest(tab, composer) {
         const bounds = dock.getBoundingClientRect();
         const send = area.querySelector('button[type="submit"]');
         if (!send) return "Send is missing";
-        const actions = [button, send].map((action) => action.getBoundingClientRect());
+        const actions = [button, send, area.closest("form")].map((action) => action.getBoundingClientRect());
         const fits = actions.every((rect) =>
           rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top &&
             rect.bottom <= Math.min(bounds.bottom, window.innerHeight)

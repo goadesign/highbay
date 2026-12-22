@@ -13,6 +13,9 @@ import { workspaceScrollReset } from "./stage";
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const dockHeightKey = "highbay.agents.dock-height";
 const openingHeight = "--dock-opening-height";
+// channelHeight is the height Project channel needs below the stage for its
+// reading room and composer (team.css).
+const channelHeight = "--dock-channel-height";
 
 // workspaceStage identifies the reading surface above an open Agents panel.
 const workspaceStage = "#highbay-workspace-view > main";
@@ -79,6 +82,25 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     dock.style.setProperty(openingHeight, initialHeight);
     fittedIn.set(dock, place);
     dockHeight = dock.offsetHeight;
+  }
+  // Below the stage, Project channel is tall enough to show its composer
+  // under the conversation's reading room: the panel grows by whatever the
+  // channel's rows need beyond the channel's own box, which keeps the panel's
+  // padding. data-fitting holds that room while the height is measured, even
+  // if the person is writing (team.css), so focus never changes the height.
+  // A height the person chose still wins, and a phone keeps its sheet's
+  // opening height.
+  if (place === "sheet") dock.style.removeProperty(channelHeight);
+  else if (normalPanel && dock.dataset.tab === "channel" && dock.style.getPropertyValue("--dock-preferred-height") === "") {
+    const channel = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden]) .workspace-channel");
+    if (channel !== null) {
+      dock.style.removeProperty(channelHeight);
+      dock.setAttribute("data-fitting", "");
+      const needed = dock.offsetHeight + channel.scrollHeight - channel.clientHeight;
+      dock.removeAttribute("data-fitting");
+      dock.style.setProperty(channelHeight, `${needed}px`);
+      dockHeight = dock.offsetHeight;
+    }
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
   if (!normalPanel) return;
@@ -254,6 +276,7 @@ function DockPanel<T extends string>({
   useIsomorphicLayoutEffect(() => {
     if (state === "closing" && pane.current !== null) {
       pane.current.style.removeProperty(openingHeight);
+      pane.current.style.removeProperty(channelHeight);
       fittedIn.delete(pane.current);
       awaitingFit.delete(pane.current);
     }

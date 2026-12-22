@@ -62,8 +62,11 @@
    of its lines, room for a three-line message beside Jump to latest, so
    large text cannot squeeze it to a line; the panel then scrolls to its
    composer. While the person writes, the composer comes first, as when a
-   phone's keyboard takes the lower half of the window. */
-.workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage {
+   phone's keyboard takes the lower half of the window. The Agents panel
+   holds the reading room while it measures the height Project channel
+   needs (dock.tsx), so that height does not change with focus. */
+.workspace-channel:not(:has(.workspace-channel-compose:focus-within)) > .workspace-transcript-stage,
+[data-fitting] .workspace-transcript-stage {
   min-block-size: min(100%, 4.5lh);
 }
 

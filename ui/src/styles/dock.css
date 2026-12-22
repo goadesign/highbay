@@ -25,12 +25,14 @@
 
 /* Below the stage, a short Activity list leaves room to read and write in the
    channel or an agent's question. The list keeps its opening height when the
-   person returns. At the right the panel always runs the window's height. */
+   person returns. Project channel opens tall enough to show its composer
+   (dock.tsx) unless the person chose a height. At the right the panel always
+   runs the window's height. */
 @media (width < 1360px) {
   .ui-dock[data-state="open"]:is([data-tab="channel"], [data-tab="activity"]:has(.activity-panel-selected)):not([data-terminal], [data-expanded="true"], [data-dragging]) {
     block-size: max(
       var(--dock-opening-height, 0px),
-      var(--dock-preferred-height, var(--dock-default-height)),
+      var(--dock-preferred-height, max(var(--dock-default-height), var(--dock-channel-height, 0px))),
       var(--dock-resize-minimum)
     );
   }
