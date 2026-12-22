@@ -6801,7 +6801,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.match(stopped, /data-tone="stopped"/);
   assert.match(stopped, />Start</);
-  assert.match(stopped, /class="activity-panel-line"><strong>Architect<\/strong> <span class="activity-panel-separator">·<\/span> Stopped/);
+  // Beside its Start the line names only the agent: the grey dot and Start
+  // already say it stopped, and Start names the agent it starts.
+  assert.match(stopped, /class="activity-panel-line"><strong id="highbay-agents-subject">Architect<\/strong><\/span>/);
+  assert.match(stopped, /aria-describedby="highbay-agents-subject"[^>]*>Start</, "Start names the agent it starts");
   assert.doesNotMatch(stopped, /Applying your design update|Agent not running/);
 
   // "New messages" ends the Agents box. With nobody working the box is a
@@ -6826,7 +6829,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const unreadIdle = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     ...idleProject, showAgents: true, agents: unreadAgents,
   }));
-  assert.match(unreadIdle, /data-quiet="true"[\s\S]*>Agents<\/span>[\s\S]*data-news="true">New messages<\/button><\/div><\/section>$/,
+  assert.match(unreadIdle, /data-quiet="true"[\s\S]*>Agents<\/span>[\s\S]*data-news="true">[\s\S]*?<span class="activity-panel-news-label">New messages<\/span><\/button><\/div><\/section>$/,
     "an idle project with unread posts shows Agents and New messages");
   assert.doesNotMatch(unreadIdle, /Nobody is working|<strong>/, "the idle cue names no agent and no idle state");
   assert.match(unreadIdle, /role="status">New messages in Project channel\.</, "the cue is announced");
@@ -6894,7 +6897,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
-    assertAppearsBefore(headline, "<strong>Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
+    assertAppearsBefore(headline, ">Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
     if (change_id === firstRequest) {
       assert.ok(!headline.includes(summary), "Activity leaves out the title of the request already on the page");
       assert.ok(!opened.includes(summary), "The open card also leaves out the title already on the page");
@@ -6981,7 +6984,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   ]) {
     const work = roster.map((role, index) => agentActivityFixture(role.handle, states[index]));
     const activity = renderProjectActivity(work);
-    assert.ok(activity.includes(`class="activity-panel-line"><strong>${first}</strong>`),
+    assert.ok(activity.includes(`class="activity-panel-line"><strong id="highbay-agents-subject">${first}</strong>`),
       "the headline names the first agent in the ordered activity");
     const opened = renderProjectActivity(work, roster, true);
     assert.deepEqual(Array.from(opened.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
@@ -7002,6 +7005,17 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
+  // The closed box names the step without its checklist position, which
+  // beside a long step reads like progress; the open card keeps the position.
+  const stepWork = [agentActivityFixture(roster[0].handle, "working", [
+    { title: "Read the request", status: "done" },
+    { title: "Trace how reservations expire", status: "in_progress" },
+    { title: "Draft the design", status: "pending" },
+  ])];
+  const closedStep = renderProjectActivity(stepWork, [roster[0]]);
+  assert.match(closedStep, /class="activity-panel-line">[\s\S]*?Trace how reservations expire<\/span>/);
+  assert.doesNotMatch(closedStep, /2 of 3/, "the closed box shows no checklist position");
+  assert.match(renderProjectActivity(stepWork, [roster[0]], true), /2 of 3 steps/, "the open card keeps the checklist position");
 
   // A running agent Highbay does not see working is shown by its last report:
   // its checklist under the report's date, claiming neither work nor a wait.
@@ -7043,7 +7057,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     const delivery = conv.messageDeliveryStatus([sentToReported], [role], "#team");
     assert.equal(delivery?.phase, phase);
     const summary = renderProjectActivity(work, [role], false, delivery);
-    assert.match(summary, new RegExp('class="activity-panel-line"><strong>[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
+    assert.match(summary, new RegExp('class="activity-panel-line"><strong id="highbay-agents-subject">[^<]+</strong> <span class="activity-panel-separator">·</span> ' + label));
   }
 
   // The request overview dates the Architect's last report as Activity does,
@@ -13663,6 +13677,18 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }
   assert.ok(/\.activity-panel-dot\[data-beacon=(?:"working"|working)\]\s*\{[^}]*animation:\s*highbay-beacon-core/.test(css),
     "embedded CSS pulses the Agents box's dot");
+  // The Agents panel's Close is the only way back to the Agents box, so touch
+  // screens give it a 44 px square target in the final cascade layer.
+  const touchClose = [];
+  postcss.parse(css).walkAtRules("layer", (layer) => {
+    if (layer.params !== "touch") return;
+    layer.walkRules((rule) => {
+      if (!rule.selector.includes(".ui-dock-window") || rule.parent?.params !== "(pointer: coarse)") return;
+      rule.walkDecls((decl) => { touchClose.push(`${decl.prop}: ${decl.value}`); });
+    });
+  });
+  assert.deepEqual(touchClose.sort(), ["min-block-size: 44px", "min-inline-size: 44px"],
+    "touch screens give the Agents panel's Close a 44 px square target");
   assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Build run pip pulse");
   assert.equal(html.includes("dismissedYouMessageKey") || html.includes("highbay.dismissed-you-message"), false,

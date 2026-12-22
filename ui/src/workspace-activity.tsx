@@ -806,14 +806,15 @@ function describeAgent(
       send={() => agents.sendAgentMessage(role)} />,
   };
   // The bar's Needs you lists an agent waiting for the person's input or a
-  // restart after its first turn, so the box names the agent without saying so
-  // again; its Restart action stays beside it.
+  // restart after its first turn, and a row's own action (Start, Restart,
+  // Open terminal) beside its status dot says what the person can do. The box
+  // then names only the agent; its announcement keeps the status.
   const inNeedsYou = firstTurnRecovery || state.type === "current" && state.value.status === "input";
   return {
     row: {
       title: name,
-      detail: inNeedsYou ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
-      tone, count: step?.count, action: shelfAction,
+      detail: inNeedsYou || shelfAction !== undefined ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
+      tone, action: shelfAction,
       announcement: tone === "working" ? `${name} has work in progress`
         : inNeedsYou || detail === "" ? `${name}.` : `${name}. ${detail}`,
     },

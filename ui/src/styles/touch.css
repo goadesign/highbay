@@ -4,4 +4,11 @@
   :where(.ui-button) {
     min-block-size: 44px;
   }
+
+  /* The Agents panel's Close is its only way back to the Agents box, and a
+     square icon, so it takes the floor in both directions. */
+  :where(.ui-dock-window) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
 }

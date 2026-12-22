@@ -17,7 +17,6 @@ export interface ActivityPanelRow {
   title: string;
   updateID?: string;
   detail: string;
-  count?: string;
   tone: "working" | "queued" | "you" | "stopped" | "done" | "idle";
   announcement: string;
   action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
@@ -161,6 +160,7 @@ export function AgentsBox({
     <section ref={panelRef} className="workspace-activity-panel" aria-label="Agents" data-tone={row?.tone ?? "idle"}
       data-quiet={row === undefined || undefined}>
       <div className="activity-panel-header" data-activity-update={row?.updateID}
+        data-row-action={row?.action !== undefined || undefined}
         data-compact-action={compact !== undefined || undefined}>
         <Button id="highbay-agents-toggle" variant="ghost" aria-expanded={false}
           aria-describedby={beacon === "idle" ? undefined : "highbay-agents-status"}
@@ -170,7 +170,7 @@ export function AgentsBox({
             <span className="activity-panel-text">
               <span className="activity-panel-name">Agents</span>
               <span className="activity-panel-line">
-                <strong>{row.title}</strong>
+                <strong id="highbay-agents-subject">{row.title}</strong>
                 {row.detail === "" ? null : <>
                   {" "}<span className="activity-panel-separator">·</span>{" "}
                   {compact === undefined ? row.detail : <span>{row.detail}</span>}
@@ -178,12 +178,12 @@ export function AgentsBox({
               </span>
             </span>
           )}
-          {row?.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
           <Icon name="caret" />
         </Button>
         {row?.action === undefined ? null : (
           <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}
-            aria-label={compact === undefined ? undefined : row.action.label}>
+            aria-label={compact === undefined ? undefined : row.action.label}
+            aria-describedby={compact === undefined ? "highbay-agents-subject" : undefined}>
             {compact === undefined ? row.action.label : (
               <span className="activity-panel-compact-action" aria-hidden="true">
                 {compact.verb} <span>{compact.subject}</span>
@@ -199,7 +199,8 @@ export function AgentsBox({
         {onNewMessages === undefined ? null : (
           <Button id="highbay-news-toggle" variant="secondary" data-news
             onClick={(event) => onNewMessages(event.currentTarget)}>
-            New messages
+            <Icon name="message" />
+            <span className="activity-panel-news-label">New messages</span>
           </Button>
         )}
       </div>

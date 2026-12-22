@@ -19,6 +19,7 @@ const paths = {
   back: "M20 12H5m6-6-6 6 6 6",
   search: "M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
   down: "M12 4v15m-6-6 6 6 6-6",
+  message: "M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1Z",
 } as const;
 
 // Icon supplies a shape while the surrounding control supplies its name.

@@ -165,16 +165,7 @@
   overflow-wrap: anywhere;
 }
 
-.activity-panel-separator,
-.activity-panel-count {
-  color: var(--muted);
-}
-
-.activity-panel-count {
-  flex: none;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
+.activity-panel-separator { color: var(--muted); }
 
 /* "New messages" opens Project channel on the first post the person hasn't
    read. It ends the box. */
@@ -188,21 +179,17 @@
   font-weight: 650;
 }
 
-.activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
-  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
+.activity-panel-header > .ui-button[data-news] .icon {
+  display: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  color: currentColor;
+  transform: none;
 }
 
-/* On a touch screen the box's smaller buttons take a touch 44 px tall,
-   centred on each button, without growing. */
-@media (pointer: coarse) {
-  .activity-panel-header > .ui-button:not([aria-expanded]) { position: relative; }
-
-  .activity-panel-header > .ui-button:not([aria-expanded])::before {
-    content: "";
-    position: absolute;
-    inset-block: calc(50% - 22px);
-    inset-inline: 0;
-  }
+.activity-panel-header[data-compact-action]:has(> .ui-button[data-news]) {
+  grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) max-content;
 }
 
 .workspace-activity-panel[data-tone="you"] .activity-panel-header { background: var(--warning-soft); }
@@ -674,6 +661,25 @@
   .activity-panel-header {
     min-block-size: 63px;
     padding-inline-end: 10px;
+  }
+
+  /* The box stays one row, so an arrival never changes its height. When an
+     agent's action shares the bar, New messages shows its icon and the
+     agent's name keeps the room; its words stay its accessible name. */
+  .activity-panel-header[data-row-action] > .ui-button[data-news] {
+    min-inline-size: 44px;
+    padding-inline: 0;
+  }
+
+  .activity-panel-header[data-row-action] > .ui-button[data-news] .icon { display: block; }
+
+  .activity-panel-header[data-row-action] .activity-panel-news-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   #highbay-workspace-view > main {
