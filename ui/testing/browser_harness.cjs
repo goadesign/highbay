@@ -4059,8 +4059,8 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
   if ((await until(home, `Boolean(${rerun})`)).timed_out) throw new Error("Project Home offers no baseline rerun");
   await captureBriefScreens(home, input.capture_directory, "adoption-home-rerun-ready");
   await setViewport(home, 1440, 900);
-  const finishURL = input.origin + "/__test/finish-baseline?rerun=";
-  const hold = await fetch(finishURL + "hold", { method: "POST" });
+  const finishURL = input.origin + "/__test/finish-baseline";
+  const hold = await fetch(finishURL + "?rerun=hold", { method: "POST" });
   if (!hold.ok) throw new Error("Could not hold the rerun verdict: " + hold.status);
   const posts = (page) => page.requests.filter((entry) => entry.method === "POST" && entry.url.endsWith(route));
   try {
@@ -4092,7 +4092,7 @@ async function checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedC
     }
     await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-rerun-conflict");
   } finally {
-    const release = await fetch(finishURL + "finish", { method: "POST" });
+    const release = await fetch(finishURL, { method: "POST" });
     if (!release.ok) throw new Error("Could not release the rerun verdict: " + release.status);
     await closeTab(dt, tab, home);
   }
