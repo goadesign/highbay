@@ -1514,8 +1514,8 @@ for (const [view, original] of [[page, canonicalWords], [request, discoverWords]
 await control(origin, "act", { key: "record-outcomes" });
 await until(() => page.text("main h1") === "What the proposal will cover", "the recorded outcomes did not appear");
 expect(!page.$(".brief-activity"), "Discover must not copy live activity into the stage");
-const correct = await until(() => request.$('button[aria-label="Correct system scope"]'), "the saved direction could not be corrected in Discover");
-correct.click();
+const correction = await until(() => request.$('button[aria-label="Request a change to system scope"]'), "the saved direction did not offer Request a change in Discover");
+correction.click();
 const field = await until(() => request.$(".row-request textarea"), "the saved direction did not open an inline correction");
 const words = "Include receipts sent to warehouse operators.";
 request.type(field, words);
