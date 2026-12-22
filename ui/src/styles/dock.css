@@ -104,7 +104,7 @@
 
   /* The stage, its container queries and its centring use the width left
      beside the panel; the top bar keeps the full window width. */
-  :root:not([data-right-slot="detail"]) #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])) {
+  #highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden], [data-expanded="true"])) {
     --workspace-dock-w: var(--dock-side-width);
   }
 
@@ -131,9 +131,6 @@
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-header { padding: 0 var(--s4); }
   .ui-dock[data-state="open"][data-tab="channel"]:not([data-expanded="true"]) .ui-dock-content { padding-inline: var(--s4); }
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-window > .icon { transform: rotate(-90deg); }
-
-  /* A detail pane holds the place: the panel waits, hidden and unchanged. */
-  :root[data-right-slot="detail"] .ui-dock[data-state="open"]:not([data-expanded="true"]) { display: none; }
 
   @starting-style {
     .ui-dock[data-state="open"]:not([data-expanded="true"]) { transform: translateX(100%); }

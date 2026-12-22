@@ -467,6 +467,7 @@ export function ProjectChannel({
       <div className="workspace-transcript-stage">
         <div className="workspace-transcript" ref={scroller} tabIndex={0} aria-label="Channel messages"
           onScroll={(event) => {
+            if (!active) return;
             const pane = event.currentTarget;
             const offscreen = isPaneScrolledUp(pane);
             const atLatest = !offscreen;

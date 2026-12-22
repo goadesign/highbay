@@ -204,11 +204,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey)) {
       state.arrivalToastKey = null;
     }
-    const channelVisible = state.open && state.tab === "channel";
-    if (latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
+    if (latestArrival !== null && !channelVisible(agentsWaiting()) && !state.needsYouOpen && !isNarrowEditableFocused()) {
       state.arrivalToastKey = latestArrival.key;
       state.dismissQuestionError = null;
     }
+  }
+
+  // channelVisible distinguishes a reader who can see the selected channel
+  // from one reading the detail pane that covers it.
+  function channelVisible(waiting: boolean): boolean {
+    return state.open && state.tab === "channel" && !waiting;
   }
 
   function resetSession() {
@@ -864,6 +869,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openPersonReply,
     resetSession,
     reconcileRoles,
+    channelVisible,
     rememberChannelReading,
     hasUnsavedDraft,
     agentDraftWords,

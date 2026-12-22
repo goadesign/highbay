@@ -11,10 +11,10 @@
 //
 // The slot is resolved here and written as one attribute,
 // data-right-slot="agents" | "detail", on the document element. The
-// stylesheets hide the waiting pane from that attribute (dock.css,
-// detail-pane.css). The attribute exists only while the Agents panel is
-// docked at the right and a detail pane is open: below rightDockQuery both
-// panes keep their own places, so nothing waits.
+// dock uses agentsWaiting for visibility, and detail-pane.css hides the
+// waiting detail from that attribute. The attribute exists only while the
+// Agents panel is docked at the right and a detail pane is open: below
+// rightDockQuery both panes keep their own places, so nothing waits.
 import { useSyncExternalStore } from "react";
 
 // rightDockQuery is the window width at which the open Agents panel docks at
@@ -44,8 +44,8 @@ export interface SetAsideDetail {
 
 // holder is the pane the person opened last.
 let holder: RightSlotHolder = "agents";
-// agentsOpen reports whether the Agents panel is open, docked or not.
-let agentsOpen = false;
+// agentsDocked reports whether Agents is open in its ordinary dock.
+let agentsDocked = false;
 // details lists the open detail panes in opening order; the last one shows.
 let details: readonly RightSlotDetail[] = [];
 let nextDetailID = 1;
@@ -66,10 +66,10 @@ export function claimAgentsSlot() {
   publish();
 }
 
-// reportAgentsOpen records whether the Agents panel is open. Opening alone
-// does not take the slot from a detail the person opened later.
-export function reportAgentsOpen(open: boolean) {
-  agentsOpen = open;
+// reportAgentsDocked records whether Agents can share the side slot. The
+// expanded terminal covers the stage in its own layout.
+export function reportAgentsDocked(docked: boolean) {
+  agentsDocked = docked;
   publish();
 }
 
@@ -143,7 +143,7 @@ function subscribe(listener: () => void): () => void {
 function publish() {
   if (typeof window === "undefined") return;
   const latest = details.at(-1);
-  const next = agentsOpen && latest !== undefined && dockedAtRight() ? holder : undefined;
+  const next = agentsDocked && latest !== undefined && dockedAtRight() ? holder : undefined;
   const waiting = next === "agents" ? latest : undefined;
   const sameAside = waiting?.id === waitingDetail?.id && waiting?.title === waitingDetail?.title;
   if (next === shown && sameAside) return;

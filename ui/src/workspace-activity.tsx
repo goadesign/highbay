@@ -17,7 +17,7 @@ import type {
 } from "./types";
 import {
   ActivityDetails, ActivitySummary, Button, Dock, isNarrowEditableFocused, LinkButton, renderMessageMarkdown,
-  Textarea, useOpenListOrder, WorkspaceLink,
+  Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
@@ -77,6 +77,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const restoreActivity = useRef(storedValue(activityPreferenceKey) === "open");
   const offeredRepair = useRef<string | undefined>(undefined);
   const keyboard = useStageKeyboard();
+  const waitingForSlot = useAgentsWaiting();
   const [openedResult, setOpenedResult] = useState(() => storedValue(openedResultKey));
   const handoffDot = useRef<HTMLSpanElement>(null);
   const [questionVisit, setQuestionVisit] = useState<{ address: string; question?: string }>({ address: "" });
@@ -343,7 +344,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     subjectID: id, title, emphasize: index === emphasizedIndex,
     role: item.role.composer === undefined || index === composingIndex ? item.role : { ...item.role, composer: undefined },
   }));
-  const activityActive = expanded && !keyboard && tab === "activity" && !terminalSelected;
+  const activityActive = expanded && !keyboard && !waitingForSlot && tab === "activity" && !terminalSelected;
   const messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team);
   const replies = drafts.map(({ key, draft, parent }) => ({
     key,

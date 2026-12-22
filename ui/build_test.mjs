@@ -17,6 +17,7 @@ import { generateTypesModule, indentationStripIsSafe, inlineScriptText } from ".
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 import buildHeadingCases from "./testing/build_heading_cases.cjs";
 import testAgentsFocus from "./testing/agents_focus.cjs";
+import testWaitingChannel from "./testing/waiting_channel.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -6342,7 +6343,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const bundleModule = (entry) => {
+  const bundleModule = (entry, globals = {}) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
       bundle: true,
@@ -6360,6 +6361,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       Intl,
       document: { activeElement: null },
       HTMLElement: class {},
+      ...globals,
       require: (id) => {
         if (id === "react") return React;
         if (id === "react/jsx-runtime") return jsxRuntime;
@@ -6372,7 +6374,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const conv = bundleModule("src/domain/conversation.ts");
   const ui = bundleModule("src/ui/index.ts");
   const qm = bundleModule("src/features/agents/quick-message.tsx");
-  const ov = bundleModule("src/workspace-overlays.tsx");
+  const ov = bundleModule("src/workspace-overlays.tsx", { document: undefined });
 
   const baseRole = {
     role: "guide",
@@ -6952,6 +6954,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 8. B4(3) regression: Terminals roster includes eligible not_started Builder
   // and Agents dock header carries active crew faces off the invariant top bar.
+  const adoption = bundleModule("src/workspace-adoption-controller.ts").createAdoptionController({});
+  const companion = bundleModule("src/workspace-companion-controller.ts").createCompanionController({});
+  const agents = ctrlMod.createAgentsController({ draftScope: "terminal-switch", render: () => {} });
   const overlayProps = {
     address: { kind: "project" },
     backgroundWork: [],
@@ -6977,66 +6982,31 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true, availability: "stopped" },
         ],
       },
-      changes: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     },
     changes: [],
     buildStatus: undefined,
     serviceTitles: new Map([["alpha", "Alpha"], ["beta", "Beta"]]),
     singleServiceKey: undefined,
-    adoption: { state: { evidence: null, diff: { open: false }, storyReport: { open: false } }, closeEvidence: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
-    agents: {
-      state: { agentMessageDrafts: emptyActivityDrafts, open: true, tab: "activity", terminal: { role: "builder", handle: "builder-1", service_key: "alpha" }, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, pendingModelAction: null, modelActionFailure: null, restartFailure: null, restartRole: false, terminalRevisions: new Map(), focusTerminalHandle: null },
-      deliveryTracker: () => undefined,
-      mergedMessages: () => [],
-      openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
-      closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
-      sendChannelMessage: async () => {}, startModelRole: async () => {},
-      rememberChannelReading: () => {}, forceChannelRefresh: () => {}, setChannelReply: () => {},
-      setChannelFiles: () => {}, consumeTerminalAutoFocus: () => {}, createTerminalTicket: async () => ({ ok: false, message: "" }),
-      restartTerminal: async () => {}, refreshOptions: async () => {}, setModelDraftChoice: () => {},
-      saveModelChoice: async () => {}, setParallelBuilderLimit: () => {},
-    },
-    companion: {
-      state: {
-        trialCommit: undefined,
-        trialLive: undefined,
-        trialModel: undefined, trialError: undefined, trialNotice: undefined, trialPending: false,
-        designNote: null, sendingDesignNote: false, editablePath: null, openDesignUpdates: null,
-        referenceOpen: false, supportOpen: false, supportInfo: null, supportError: null, supportLoading: false,
-      },
-      updateLiveTrial: async () => true,
-      closeSupport: () => {}, refreshSupport: () => {}, copySupport: () => {},
-    },
+    adoption, agents, companion,
     onNavigate: () => {},
     onRender: () => {},
   };
-  const overlayEl = ov.WorkspaceOverlays(overlayProps);
-  const children = React.Children.toArray(overlayEl.props.children);
-  const activity = children.find((el) => React.isValidElement(el) && el.props.terminals);
-  const agentsMarkup = renderToStaticMarkup(activity);
+  agents.state.open = true;
+  agents.state.terminal = overlayProps.workspace.team.roles[0];
+  const agentsMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, overlayProps));
   assert.ok(agentsMarkup.includes(">Models</button>"), "the shared Agents panel keeps the labeled Models action");
-  const terminalsHtml = renderToStaticMarkup(activity.props.terminals);
-  assert.ok(terminalsHtml.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
+  assert.ok(agentsMarkup.includes('aria-label="Switch terminal"'), "the terminal body offers a switcher for eligible agents");
 
   // The reference opens as a side detail pane beside the work, never a modal:
   // nothing covers the stage, and the term list renders inside the pane.
-  const referenceEl = ov.WorkspaceOverlays({
-    ...overlayProps,
-    companion: { ...overlayProps.companion, state: { ...overlayProps.companion.state, referenceOpen: true } },
-  });
-  const referenceChildren = React.Children.toArray(referenceEl.props.children);
-  const referencePane = referenceChildren.find((el) =>
-    React.isValidElement(el) && el.props.place === "side" && el.props.title === "How Highbay designs your system");
-  assert.ok(referencePane, "reference opens as a side detail pane");
-  assert.equal(typeof referencePane.props.returnTo, "string");
-  assert.ok(referencePane.props.returnTo.length > 0, "side pane names what it returns to");
-  const referencePaneHtml = renderToStaticMarkup(referencePane);
-  assert.ok(referencePaneHtml.includes('aria-label="Close How Highbay designs your system"'), referencePaneHtml);
-  assert.ok(referencePaneHtml.includes("Backward check"), referencePaneHtml);
-  assert.equal(referencePaneHtml.includes('role="dialog"'), false);
-  assert.equal(
-    referenceChildren.some((el) => React.isValidElement(el) && el.props.id === "workspace-reference"),
-    false, "the reference modal is gone");
+  companion.state.referenceOpen = true;
+  const referenceMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, overlayProps));
+  assert.ok(referenceMarkup.includes('data-place="side"'), "reference opens as a side detail pane");
+  assert.ok(referenceMarkup.includes('aria-label="Back to the page you were reading"'), "the pane names its return destination");
+  assert.ok(referenceMarkup.includes('aria-label="Close How Highbay designs your system"'), "the pane names its Close action");
+  assert.ok(referenceMarkup.includes("Backward check"), "the side pane contains the reference");
+  assert.equal(referenceMarkup.includes('role="dialog"'), false, "the reference opens without a modal dialog");
 
   // Baseline check output docks as a side detail pane beside the Work
   // column with an Expand action, never a modal dialog.
@@ -10210,6 +10180,7 @@ test("startup comparison lists new, changed, removed, and unchanged entries with
 });
 
 test("deferred Agents focus yields to a newer interaction", testAgentsFocus);
+test("an Agents panel behind Details keeps its channel unread", testWaitingChannel);
 
 test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));

@@ -7,7 +7,7 @@ import { Tabs } from "radix-ui";
 import { saveStoredValue, storedValue } from "../browser-storage";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
-import { reportAgentsOpen, useSetAsideDetail, type SetAsideDetail } from "./right-slot";
+import { reportAgentsDocked, useAgentsWaiting, useSetAsideDetail, type SetAsideDetail } from "./right-slot";
 import { workspaceScrollReset } from "./stage";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -146,18 +146,21 @@ export function Dock<T extends string>(props: DockProps<T>) {
   const pane = useRef<HTMLElement>(null);
   const [preferredHeight, setPreferredHeight] = useState(storedDockHeight);
   const { mounted, state } = usePresence(props.open, pane);
-  useStageScroll(props.open && !props.hidden);
-  // The right slot shows Agents only while it is open (right-slot.ts).
+  const waiting = useAgentsWaiting();
+  const hidden = props.hidden || waiting;
+  const docked = props.open && !props.expanded;
+  useStageScroll(props.open && !hidden);
   useIsomorphicLayoutEffect(() => {
-    reportAgentsOpen(props.open);
-    return () => reportAgentsOpen(false);
-  }, [props.open]);
+    reportAgentsDocked(docked);
+    return () => reportAgentsDocked(false);
+  }, [docked]);
   const setHeight = useCallback((height: number | undefined) => {
     setPreferredHeight(height);
     saveStoredValue(dockHeightKey, height === undefined ? null : String(height));
   }, []);
   return mounted ? (
-    <DockPanel {...props} pane={pane} state={state} preferredHeight={preferredHeight} onHeightChange={setHeight} />
+    <DockPanel {...props} hidden={hidden} pane={pane} state={state}
+      preferredHeight={preferredHeight} onHeightChange={setHeight} />
   ) : null;
 }
 
