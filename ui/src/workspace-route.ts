@@ -756,10 +756,16 @@ export async function readSelectedChange(
   | {
     kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
     followAddress?: WorkspaceAddress;
+    // subjectBasis is the based_on of the design that failed to read, when
+    // the Change Card read names that exact revision.
+    subjectBasis?: readonly ChangeRevision[];
   }
 > {
-  if (latest.unreadable.some((item) => item.change_id === current.id)) {
-    return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
+  const unreadable = latest.unreadable.find((item) => item.change_id === current.id);
+  if (unreadable !== undefined) {
+    return { kind: "ok", subjectError: unreadable.summary === undefined
+      ? `Highbay couldn’t read the saved request ${current.id}.`
+      : `Highbay couldn’t read the saved request “${unreadable.summary}”.` };
   }
   const opened = current.proposal;
   const hasProposal = opened !== undefined ||
@@ -852,7 +858,11 @@ export async function readSelectedChange(
           subjectError: "This link points to a design version that Highbay could not find.",
         };
     }
-    return { kind: "ok", subjectError };
+    // Only the Change Card's own record of the requested revision says what
+    // it builds on; an older revision has no such record here.
+    const subjectBasis = requested === published.request_revision ? published.based_on
+      : requested === card.request_revision ? card.based_on : undefined;
+    return { kind: "ok", subjectError, subjectBasis };
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;

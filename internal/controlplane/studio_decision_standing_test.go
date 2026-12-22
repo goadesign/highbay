@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"os"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -205,6 +206,61 @@ earlier.close();
 
 // TestAppliedRemovalClearsOnlyTheAcceptedChoice checks that removing one
 // earlier choice cannot clear another choice later recorded for the same key.
+// TestDependentSnapshotRefusesAnUnavailableEarlierRequest checks what the
+// browser can read when a proposal's earlier request can no longer be read:
+// the dependent's design read fails with the cause, while its own Change Card
+// still names the exact earlier revision. The workspace names an unreadable
+// card by its change ID (TestWorkspaceKeepsReadableChanges).
+func TestDependentSnapshotRefusesAnUnavailableEarlierRequest(t *testing.T) {
+	t.Parallel()
+	for _, damage := range []struct {
+		name    string
+		apply   func(path string) error
+		refusal string
+	}{
+		{
+			name: "unreadable", apply: func(path string) error { return os.WriteFile(path, []byte("{"), 0o600) },
+			refusal: `decode change card "chg-earlier-request"`,
+		},
+		{name: "missing", apply: os.Remove, refusal: "an earlier design revision is unavailable"},
+	} {
+		t.Run(damage.name, func(t *testing.T) {
+			t.Parallel()
+			cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+			guide := asCaller(pageOwner, CallerGuide)
+			user := asCaller(pageOwner, CallerUser)
+			earlierOp := seedStudioRefreshOp(t, cp, pageOwner, "11111111111111111111111111111111", "earlier", baseStudioSystemEval())
+			earlier, err := proposeWithBriefFixture(t, cp, guide, "Record the earlier policy", &genhighbay.ProposeChangePayload{
+				ChangeID: "chg-earlier-request", StoryRefreshOpID: &earlierOp, Analysis: studioCP1Analysis(),
+			})
+			require.NoError(t, err)
+			dependentOp := seedStudioRefreshOp(t, cp, pageOwner, "22222222222222222222222222222222", "dependent", baseStudioSystemEval())
+			wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+			slot := storyRefreshKey{owner: pageOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+			cp.storyRefreshMu.Lock()
+			cp.storyRefreshes[slot].revisions = []draftDesignRevision{{
+				Ref: changeRevision{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}, InDraft: true,
+			}}
+			cp.storyRefreshMu.Unlock()
+			dependent, err := proposeWithBriefFixture(t, cp, guide, "Build on the earlier policy", &genhighbay.ProposeChangePayload{
+				ChangeID: "chg-dependent", StoryRefreshOpID: &dependentOp, Analysis: studioCP1Analysis(),
+			})
+			require.NoError(t, err)
+			basis := []*genhighbay.ChangeRevision{{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}}
+			require.Equal(t, basis, dependent.BasedOn)
+
+			require.NoError(t, damage.apply(cp.cards.path(earlier.ChangeID)))
+			_, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+				ChangeID: &dependent.ChangeID, RequestRevision: &dependent.RequestRevision,
+			})
+			assert.ErrorContains(t, err, damage.refusal)
+			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: dependent.ChangeID})
+			require.NoError(t, err)
+			assert.Equal(t, basis, card.BasedOn, "the dependent's own card still names the exact earlier revision")
+		})
+	}
+}
+
 func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
 	t.Parallel()
 	const (

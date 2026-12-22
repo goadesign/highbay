@@ -1045,7 +1045,9 @@ expect(page.text("#highbay-needs-you-tray").includes("Cap refunds") &&
 page.$('#highbay-needs-you-tray a[href="/views?change=' + input.unreadable + '"]').click();
 await until(() => page.text("main h1") === "Could not read the design for this request.",
   "the damaged request did not open a recovery view");
-expect(page.$$("main button").some((button) => button.textContent === "Ask Architect to repair"), "no route to the Architect");
+expect(page.text("main [role=alert]") === "Highbay couldn’t read the saved request “Record credits”.",
+  "the recovery view did not name the request Highbay could not read");
+expect(page.$$("main button").some((button) => button.textContent === "Ask the Architect"), "no route to the Architect");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
 page.$('#highbay-needs-you-toggle').click();

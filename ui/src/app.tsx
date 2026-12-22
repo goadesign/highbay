@@ -118,7 +118,7 @@ function openWorkspace(
   let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
-  let subjectError: string | null = null;
+  let subjectError: { message: string; basedOn?: readonly ChangeRevision[] } | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
   let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
@@ -285,7 +285,7 @@ function openWorkspace(
       buildDesign = loaded.buildDesign;
       testFindings = loaded.testFindings;
       testFindingsError = loaded.testFindingsError;
-      subjectError = loaded.subjectError;
+      subjectError = loaded.subjectError === null ? null : { message: loaded.subjectError };
     } else if (current.kind === "verdict") {
       const read = await readBookmarkedVerdict(current, controller.signal, request, openBuild);
       if (!read.ok) {
@@ -320,7 +320,7 @@ function openWorkspace(
         }
         announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) selected = read.selected;
-        subjectError = read.subjectError;
+        subjectError = read.subjectError === null ? null : { message: read.subjectError, basedOn: read.subjectBasis };
         if (read.followAddress !== undefined) {
           address = read.followAddress;
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
@@ -866,7 +866,8 @@ function openWorkspace(
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
           onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
-          subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError}
+          subjectError={address.kind === "project-design" ? currentDesign.state.error : subjectError?.message ?? null}
+          subjectBasis={address.kind === "project-design" ? undefined : subjectError?.basedOn}
           proposalError={proposalError}
           proposalPending={proposalPending}
           currentChangeID={current}

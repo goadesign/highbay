@@ -2,6 +2,9 @@
 import { useId, type ReactNode } from "react";
 import type { StudioSnapshot } from "../../types";
 import { Button, FlowTimeline, StageLead, StageRail, WorkspaceStage } from "../../ui";
+import type { EarlierRequestStates } from "../../domain/earlier-requests";
+import type { WorkspaceAddress } from "../../domain/journey";
+import { EarlierRequestGroups } from "./earlier-request-blockers";
 import type { UnsentProposalAnswer } from "./proposal-answer-drafts";
 import { UnsentAnswerQuote } from "./unsent-answer";
 
@@ -16,7 +19,7 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
-  error, answers, notice, receipt, earlierDesign, decisionKey, onRetry, openCurrent, onAsk,
+  error, answers, notice, receipt, earlierDesign, decisionKey, earlierRequests, onNavigate, onRetry, openCurrent, onAsk,
 }: {
   error: string | null;
   answers: readonly UnsentProposalAnswer[];
@@ -24,11 +27,23 @@ export function ProposalReadFallback({
   receipt?: ReactNode;
   earlierDesign?: StudioSnapshot;
   decisionKey?: string;
+  // earlierRequests sorts what the design that failed to read builds on; the
+  // view names only the requests this workspace read cannot open or list,
+  // without saying they caused the failure.
+  earlierRequests?: Pick<EarlierRequestStates, "unreadable" | "missing">;
+  onNavigate: (address: WorkspaceAddress) => void;
   onRetry?: () => void;
   openCurrent?: { label: string; open: () => void };
   onAsk?: () => void;
 }) {
   const headingID = useId();
+  const unreadableID = useId();
+  const unlistedID = useId();
+  const unavailable = earlierRequests === undefined ? [] : [
+    { id: unreadableID, label: "Can’t be read", requests: earlierRequests.unreadable },
+    { id: unlistedID, label: "Not listed in this workspace",
+      requests: earlierRequests.missing.map((request) => ({ ...request, address: null })) },
+  ];
   const question = earlierDesign?.decisions.find((item) => item.key === decisionKey);
   const flow = question === undefined ? undefined : earlierDesign?.flows.find((item) => item.key === question.flow_key);
   const single = answers.length === 1 ? answers[0] : undefined;
@@ -45,6 +60,12 @@ export function ProposalReadFallback({
           <>
             <h1>Could not read the design for this request.</h1>
             <p role="alert">{error}</p>
+            {unavailable.every(({ requests }) => requests.length === 0) ? null : (
+              <div className="proposal-agreement-earlier">
+                <p className="proposal-agreement-note">Earlier requests this design builds on:</p>
+                <EarlierRequestGroups groups={unavailable} onNavigate={onNavigate} />
+              </div>
+            )}
           </>
         )}
         {receipt}
@@ -63,7 +84,7 @@ export function ProposalReadFallback({
           <div className="workspace-actions">
             <Button variant="primary" onClick={onRetry}>Retry</Button>
             {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
-            {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask Architect to repair</Button>}
+            {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask the Architect</Button>}
           </div>
         )}
       </StageLead>

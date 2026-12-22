@@ -77,23 +77,12 @@ export function earlierRequestStates(pending: readonly ChangeRevision[], workspa
 }
 
 // earlierRequestUpdateWords drafts the person's change request for the update
-// Agree needs. It names each request by its exact change ID, the key the
-// Architect reads in this proposal's based_on, so the Architect never matches
-// titles. A missing request is the person's decision, never a removal: the
-// words ask the Architect to keep the behavior asked for and to ask when that
-// needs a choice. The person reads and edits the words before sending.
-export function earlierRequestUpdateWords(
-  { changed, missing }: Pick<EarlierRequestStates, "changed" | "missing">,
-): string {
-  const lines: string[] = [];
-  if (changed.length > 0) {
-    lines.push("Update this design to use the current version of these earlier requests:",
-      ...changed.map(({ changeID, title }) => title === undefined ? `- ${changeID}` : `- “${title}” (${changeID})`));
-  }
-  if (missing.length > 0) {
-    lines.push("Highbay can’t find these earlier requests this design was made with:",
-      ...missing.map(({ changeID }) => `- ${changeID}`),
-      "Resolve this without dropping behavior I asked for, and ask me if it needs my decision.");
-  }
-  return lines.join("\n");
+// Agree needs: building on the current version of each revised request. It
+// names each by title and exact change ID, the key the Architect reads in this
+// proposal's based_on, so the Architect never matches titles. A request
+// Highbay can't read or find is not an update the Architect can make, so the
+// words leave it out. The person reads and edits the words before sending.
+export function earlierRequestUpdateWords(changed: readonly EarlierRequestLink[]): string {
+  return ["Update this design to use the current version of these earlier requests:",
+    ...changed.map(({ changeID, title }) => title === undefined ? `- ${changeID}` : `- “${title}” (${changeID})`)].join("\n");
 }

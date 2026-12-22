@@ -109,6 +109,7 @@ export interface WorkspaceStageBodyProps {
   selected: SelectedChangeContent | null;
   changeTitle?: string;
   subjectError: string | null;
+  subjectBasis?: readonly ChangeRevision[];
   proposalError: string | null;
   proposalPending: boolean;
   currentChangeID: string | null;
@@ -167,7 +168,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
-    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
+    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, subjectBasis, proposalError, proposalPending,
     currentChangeID, questionDraft, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
@@ -763,10 +764,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
       waiting,
-      // The whole-proposal change request lives on the proposal overview, so a walk or design tab moves there.
-      onRequestUpdate: !editableFeedback ? undefined : () => {
+      // Never from a design a failed reread left on screen. The change request lives on the proposal overview, so a walk or design tab moves there.
+      onRequestUpdate: !editableFeedback || subjectError !== null ? undefined : () => {
         companion.openDesignNote(changeID, design.revision.summary,
-          { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, earlierRequestUpdateWords(waiting));
+          { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, earlierRequestUpdateWords(waiting.changed));
         if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
       },
       onNavigate,
@@ -990,6 +991,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           onOpenUpdate={(id) => companion.showDesignUpdates(address.id, id)} onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
+      earlierRequests={subjectBasis === undefined ? undefined : earlierRequestStates(subjectBasis, workspace)} onNavigate={onNavigate}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
       onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />

@@ -1,6 +1,7 @@
-// The Agreement panel's account of the earlier requests that keep Agree
-// disabled: one line saying what Agree waits for, then each kind of blocked
-// request under a short label, each request a link when the person can open it.
+// The earlier requests a proposal builds on, as the Agreement panel and the
+// design read-failure view list them: each kind under a short label, each
+// request a link when the person can open it. The panel first says once what
+// its disabled Agree waits for.
 import React, { useId, useState } from "react";
 import { Button, Icon, WorkspaceLink } from "../../ui";
 import type { EarlierRequestStates } from "../../domain/earlier-requests";
@@ -23,7 +24,8 @@ export interface EarlierRequestBlockersProps {
   ids: EarlierRequestBlockerIDs;
   onNavigate: (address: WorkspaceAddress) => void;
   // onRequestUpdate opens this proposal's change request with the needed
-  // update drafted; absent where the proposal on screen cannot be changed.
+  // update drafted; absent where the proposal on screen cannot be changed or
+  // is not the current read of it.
   onRequestUpdate?: () => void;
 }
 
@@ -37,7 +39,7 @@ const kindLabels: Record<EarlierRequestKind, string> = {
 
 // ListedEarlierRequest is one request as a group lists it: address is null
 // for a request the person cannot open.
-interface ListedEarlierRequest {
+export interface ListedEarlierRequest {
   id: string;
   changeID: string;
   title?: string;
@@ -48,17 +50,22 @@ interface ListedEarlierRequest {
 // control that opens the rest; a list one longer than this shows whole.
 const shownWithoutExpanding = 2;
 
-// earlierRequestConsequence says once what Agree waits for. A revised or
-// missing request can never become ready at the recorded revision, so any of
-// them means this design needs an update; otherwise each request listed must
-// become ready or readable where it opens.
+// EarlierRequestGroupList is one labeled group of earlier requests.
+export interface EarlierRequestGroupList {
+  // id names the label, so a control can be described by it.
+  id: string;
+  label: string;
+  requests: readonly ListedEarlierRequest[];
+}
+
+// earlierRequestConsequence says once what Agree waits for. A revised request
+// can never become ready at the recorded revision, so this design needs an
+// update. A request Highbay can't read or find is not something the Architect
+// can repair, so that line states only that Agree waits.
 export function earlierRequestConsequence({ notReady, changed, unreadable, missing }: Omit<EarlierRequestStates, "included">) {
-  if (changed.length + missing.length > 0) return "The Architect needs to update this design before you can agree.";
-  if (notReady.length > 0 && unreadable.length > 0) {
-    return "You can agree once each earlier request below is ready and Highbay can read it.";
-  }
+  if (changed.length > 0) return "The Architect needs to update this design before you can agree.";
+  if (unreadable.length + missing.length > 0) return "You can’t agree while Highbay can’t read or find an earlier request below.";
   if (notReady.length > 0) return "You can agree once each earlier request below is ready.";
-  if (unreadable.length > 0) return "You can agree once Highbay can read each earlier request below.";
   return undefined;
 }
 
@@ -70,20 +77,30 @@ export function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpda
     notReady: waiting.notReady, changed: waiting.changed, unreadable: waiting.unreadable,
     missing: waiting.missing.map((request) => ({ ...request, address: null })),
   };
-  // Two requests can share a title; each of those also shows its change ID
-  // so their links read differently.
-  const titles = earlierRequestKinds.flatMap((kind) => listed[kind].flatMap(({ title }) => title ?? []));
-  const repeated = new Set(titles.filter((title, index) => titles.indexOf(title) !== index));
   return <div className="proposal-agreement-earlier">
     <p id={ids.consequence} className="proposal-agreement-note">{consequence}</p>
-    {earlierRequestKinds.map((kind) => (
-      <EarlierRequestGroup key={kind} id={ids[kind]} label={kindLabels[kind]} requests={listed[kind]}
-        repeated={repeated} onNavigate={onNavigate} />
-    ))}
-    {onRequestUpdate === undefined || waiting.changed.length + waiting.missing.length === 0 ? null : (
+    <EarlierRequestGroups onNavigate={onNavigate}
+      groups={earlierRequestKinds.map((kind) => ({ id: ids[kind], label: kindLabels[kind], requests: listed[kind] }))} />
+    {onRequestUpdate === undefined || waiting.changed.length === 0 ? null : (
       <Button variant="secondary" onClick={onRequestUpdate}>Request this update</Button>
     )}
   </div>;
+}
+
+// EarlierRequestGroups lists each non-empty group under its label. Two
+// requests can share a title; each of those also shows its change ID so their
+// links read differently.
+export function EarlierRequestGroups({ groups, onNavigate }: {
+  groups: readonly EarlierRequestGroupList[];
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const titles = groups.flatMap(({ requests }) => requests.flatMap(({ title }) => title ?? []));
+  const repeated = new Set(titles.filter((title, index) => titles.indexOf(title) !== index));
+  return <>
+    {groups.map(({ id, label, requests }) => (
+      <EarlierRequestGroup key={id} id={id} label={label} requests={requests} repeated={repeated} onNavigate={onNavigate} />
+    ))}
+  </>;
 }
 
 // EarlierRequestGroup lists one kind of blocked earlier request in design

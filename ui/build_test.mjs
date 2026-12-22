@@ -953,6 +953,28 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(await read[view](request), expected);
     });
   }
+  await t.test("design read failure keeps what the requested revision builds on", async () => {
+    const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
+    const card = { ...result.get_change, based_on: basedOn };
+    const failing = async (op) => op === "get_studio_snapshot"
+      ? { ok: false, kind: "server", status: 500, message: diagnostics, body: { name: "fault" } }
+      : { ok: true, result: op === "get_change" ? card : result[op] };
+    const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
+      { editingProposal: () => false, observeUpdates: () => {} });
+    const current = await designRead(change, { unreadable: [], designing: [] });
+    assert.equal(current.subjectError, diagnostics);
+    assert.deepEqual(JSON.parse(JSON.stringify(current.subjectBasis)), basedOn, "the card names what this revision builds on");
+    const older = await designRead({ ...change, proposal: { revision: "older", saved: true } }, { unreadable: [], designing: [] });
+    assert.equal(older.subjectError, diagnostics);
+    assert.ok(older.subjectBasis === undefined, "the card's record is not an older revision's");
+    for (const [row, words] of [
+      [{ change_id: change.id, summary: "Cap refunds" }, "Highbay couldn’t read the saved request “Cap refunds”."],
+      [{ change_id: change.id }, "Highbay couldn’t read the saved request refunds."],
+    ]) {
+      const unreadable = await designRead(change, { unreadable: [row], designing: [] });
+      assert.equal(unreadable.subjectError, words, "an unreadable request is named on its own page");
+    }
+  });
 });
 
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
@@ -6051,7 +6073,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     team: "dispatch", channel: "#dispatch", roles: [], recent_messages: [],
     conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1,
   };
-  const stageEl = WorkspaceStageBody({
+  const stageProps = {
     workspace: {
       project: "dispatch",
       changes: [],
@@ -6166,7 +6188,12 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onRefresh: noop,
     onRender: noop,
     onUpdateBuild: noop,
-  });
+  };
+  const stageEl = WorkspaceStageBody(stageProps);
+  assert.equal(typeof stageEl.props.agreement.onRequestUpdate, "function", "a current readable proposal can request an update");
+  const afterFailedReread = WorkspaceStageBody({ ...stageProps, subjectError: "Server diagnostic." }).props.agreement;
+  assert.ok(afterFailedReread !== undefined && afterFailedReread.onRequestUpdate === undefined,
+    "the design left on screen by a failed reread offers no update");
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
   const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
   stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2", recordedAnswers[0][3]);
@@ -10421,7 +10448,7 @@ test("early agreement closes when the review finishes or the proposal changes", 
   }
 });
 
-test("Agree says what each earlier request needs and opens it", () => {
+test("earlier requests say what Agree needs and what a failed design read builds on", () => {
   const { earlierRequestStates, earlierRequestUpdateWords } = bundleChannelModule("src/domain/earlier-requests.ts");
   const key = (change, revision) => JSON.stringify([change, revision]);
   // Saved change IDs are "change-" and 32 hex digits.
@@ -10462,15 +10489,12 @@ test("Agree says what each earlier request needs and opens it", () => {
     ],
     missing: [{ id: key(gone, gone + "@1"), changeID: gone }],
   }, "only a request still at the recorded revision can become ready; an unreadable one is not assumed changed");
-  assert.equal(earlierRequestUpdateWords(states), [
+  assert.equal(earlierRequestUpdateWords(states.changed), [
     "Update this design to use the current version of these earlier requests:",
     `- “${refundTitle}” (${refunds})`,
     `- “${refundTitle}” (${partial})`,
     `- “Add delivery notes” (${notes})`,
-    "Highbay can’t find these earlier requests this design was made with:",
-    `- ${gone}`,
-    "Resolve this without dropping behavior I asked for, and ask me if it needs my decision.",
-  ].join("\n"), "the Architect matches each request by its exact change ID, and nothing asks it to drop one");
+  ].join("\n"), "the Architect matches each revised request by its exact change ID");
 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
@@ -10525,15 +10549,16 @@ test("Agree says what each earlier request needs and opens it", () => {
     render(blocked, false);
     assert.ok(button("Request this update") === undefined, "a proposal that cannot change offers no request");
 
+    const unavailable = "You can’t agree while Highbay can’t read or find an earlier request below.";
     for (const [waiting, line] of [
       [{ ...none, notReady: blocked.notReady }, "You can agree once each earlier request below is ready."],
-      [{ ...none, unreadable: blocked.unreadable }, "You can agree once Highbay can read each earlier request below."],
-      [{ ...none, notReady: blocked.notReady, unreadable: blocked.unreadable },
-        "You can agree once each earlier request below is ready and Highbay can read it."],
+      [{ ...none, unreadable: blocked.unreadable }, unavailable],
+      [{ ...none, missing: blocked.missing }, unavailable],
+      [{ ...none, notReady: blocked.notReady, unreadable: blocked.unreadable }, unavailable],
     ]) {
       render(waiting);
       assert.equal(consequence().textContent, line);
-      assert.ok(button("Request this update") === undefined, "only a changed or missing request needs this design updated");
+      assert.ok(button("Request this update") === undefined, "only a revised request is an update the Architect can make");
     }
 
     const changed = ["One", "Two", "Three", "Four"].map((title) => ({ id: title, changeID: change(title.length + "f"),
@@ -10554,6 +10579,31 @@ test("Agree says what each earlier request needs and opens it", () => {
     render(none);
     assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "no earlier request leaves nothing to explain");
     assert.equal(describedBy(), null);
+
+    // A design read the server refused lists only what this workspace read
+    // cannot open or list, beside the server's own error.
+    const { ProposalReadFallback } = bundleChannelModule("src/features/proposal/proposal-read-fallback.tsx", new Map(), runtime);
+    let retried = 0;
+    const readError = `decode change card "${broken}": unexpected EOF`;
+    const fallback = (earlierRequests) => React.act(() => root.render(React.createElement(ProposalReadFallback, {
+      error: readError, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
+      onRetry: () => { retried += 1; }, onAsk: () => {},
+    })));
+    fallback(states);
+    assert.equal(host.querySelector("[role=alert]").textContent, readError);
+    assert.deepEqual(groups().map((group) => label(group).textContent), ["Can’t be read", "Not listed in this workspace"],
+      "a ready, waiting or revised request is not listed on a failed read");
+    assert.deepEqual(groups().map(shown), [["Split an order", untitled], [gone]]);
+    opened.length = 0;
+    for (const link of host.querySelectorAll(".proposal-agreement-earlier a")) React.act(() => link.click());
+    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{ kind: "change", id: broken }, { kind: "change", id: untitled }],
+      "an unreadable request opens its own page; an unlisted one has no link");
+    React.act(() => button("Retry").click());
+    assert.equal(retried, 1);
+    assert.ok(button("Ask the Architect") !== undefined, "help is offered without promising a repair");
+    fallback({ unreadable: [], missing: [] });
+    assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "without a match the failed read lists nothing more");
+    assert.ok(button("Retry") !== undefined);
   } finally {
     React.act(() => root.unmount());
     window.close();
