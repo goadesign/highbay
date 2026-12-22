@@ -983,8 +983,8 @@ The work under the turns has one five-minute limit; starting the agents has its 
 
 **Slices.** A Builder reads its slice with `get_builder_assignment`, which
 joins its copy to the slice branch. The Builder edits the service's
-project-owned files under `implementation_dir` and, when assigned,
-`writable_command_dir`. For example, the Builder can maintain an existing
+project-owned files under `implementation_dir` and, when assigned, in the
+`writable_command_dir` package. For example, the Builder can maintain an existing
 command package's `wire_gen.go` if the project owns it. The agreed design,
 Go module files and Highbay's generated files are read-only.
 `generate_code` refreshes the external client mocks. The Tester owns

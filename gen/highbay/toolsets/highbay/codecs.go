@@ -25429,7 +25429,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
 		JSONType:    "string",
-		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit. When it is \".\", the command sits at the module root beside repository files, and the Builder can edit only the files Go builds into that package: Go sources and tests for any platform, cgo and assembly sources, and .syso objects, for example main.go or main_test.go. Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -26029,7 +26029,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("writable_command_dir")},
 		JSONType:    "string",
-		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+		Description: "Package directory relative to working_folder whose project-owned service command files the Builder can edit. When it is \".\", the command sits at the module root beside repository files, and the Builder can edit only the files Go builds into that package: Go sources and tests for any platform, cgo and assembly sources, and .syso objects, for example main.go or main_test.go. Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -83990,7 +83990,7 @@ func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path 
 		case "writable_command_dir":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit.",
+				typed[key], "Package directory relative to working_folder whose project-owned service command files the Builder can edit. When it is \".\", the command sits at the module root beside repository files, and the Builder can edit only the files Go builds into that package: Go sources and tests for any platform, cgo and assembly sources, and .syso objects, for example main.go or main_test.go. Other root files such as README.md, AGENTS.md or a Dockerfile stay read-only.",
 			); err != nil {
 				return err
 			}

@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/build"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -42,9 +44,22 @@ const (
 	SliceRebaseConflict
 )
 
-// ErrSliceReplayInterrupted means Git stopped or reached the deadline
-// while replaying commits, before this rebase updated the working copy.
-var ErrSliceReplayInterrupted = errors.New("Git stopped during slice replay")
+var (
+	// ErrSliceReplayInterrupted means Git stopped or reached the deadline
+	// while replaying commits, before this rebase updated the working copy.
+	ErrSliceReplayInterrupted = errors.New("Git stopped during slice replay")
+
+	// packageSourceNames classifies a file name the way go/build lists a
+	// package's files, for every platform and build tag (UseAllFiles). Its
+	// opener hands go/build an empty file, so the rule depends on the name
+	// alone and never on a file's contents or presence.
+	packageSourceNames = build.Context{
+		UseAllFiles: true,
+		OpenFile: func(string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader("")), nil
+		},
+	}
+)
 
 // TransplantOntoBase replays the commits between oldBase and tipCommit onto
 // newBase purely in Git's object store, returning the resulting commit ID on
@@ -301,9 +316,7 @@ func isSliceWriteScope(location importguard.ServiceLocation, rel string) bool {
 		return false
 	}
 	sub, owned := strings.CutPrefix(rel, location.Implementation+"/")
-	projectCommand := location.Composition == importguard.ProjectComposition &&
-		path.Dir(rel) == location.Command
-	if !owned && !projectCommand {
+	if !owned && !isProjectCommandFile(location, rel) {
 		return false
 	}
 	if owned && (sub == "" || strings.HasPrefix(sub, "design/") || sub == "design") {
@@ -315,6 +328,26 @@ func isSliceWriteScope(location importguard.ServiceLocation, rel string) bool {
 		return false
 	}
 	return true
+}
+
+// isProjectCommandFile reports whether rel sits directly in the command
+// package a project-owned service location names. A command at the module
+// root shares its folder with files such as README.md, AGENTS.md and
+// Dockerfile, which say how agents and people work in the repository and
+// belong to no service. There only the files Go builds into the package
+// count: Go sources and tests for every platform, cgo and assembly sources,
+// and .syso objects. go/build classifies the name; packageSourceNames reads
+// no file, so a committed, uncommitted or deleted file gets the same answer
+// on every machine.
+func isProjectCommandFile(location importguard.ServiceLocation, rel string) bool {
+	if location.Composition != importguard.ProjectComposition || path.Dir(rel) != location.Command {
+		return false
+	}
+	if location.Command != "." {
+		return true
+	}
+	source, err := packageSourceNames.MatchFile(".", rel)
+	return err == nil && source
 }
 
 // sliceHighbayCompositionFiles names the entrypoint and dependencies that
