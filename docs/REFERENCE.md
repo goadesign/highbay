@@ -5232,6 +5232,12 @@ original run's Evidence & runs tab, including after a later run completes.
 The complete post must fit within 16,000 characters, including the quotation
 and attachments list.
 
+The post mentions the assigned Builder. Highbay encodes at signs in the reply
+text as `&#64;` before posting so pasted words cannot notify other agents.
+Project channel shows at signs in normal prose. A literal code span or a
+Builder reading the raw message can show `&#64;`. When an attachment name or
+path contains an at sign, the message supplies its location as a file URI.
+
 Highbay returns `503` when Chorus explicitly refuses the post or the team
 cannot prepare it. If the request might have posted but Highbay cannot confirm
 delivery, `delivery_unknown` (`502`) keeps the draft. Check Project channel

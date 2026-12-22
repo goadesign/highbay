@@ -71,9 +71,11 @@ export function SavedVerificationReply({ storageKey, onRemove, checkLine }: {
 
   return (
     <div className="verification-reply" ref={reader}>
-      <Button type="button" variant="ghost" disabled={busy} aria-expanded={draft !== undefined} onClick={() => void toggle()}>
-        {draft === undefined ? "Open saved reply" : "Close saved reply"}
-      </Button>
+      <div className="workspace-actions">
+        <Button type="button" variant="ghost" disabled={busy} aria-expanded={draft !== undefined} onClick={() => void toggle()}>
+          {draft === undefined ? "Open saved reply" : "Close saved reply"}
+        </Button>
+      </div>
       {draft === undefined ? null : (
         <>
           <p>Saved reply to {draft.recipientLabel}</p>

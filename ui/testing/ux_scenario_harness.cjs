@@ -2653,6 +2653,111 @@ async function replyToFailedCheck(tab, beforeAssignment, captureDir, viewports, 
   return { reference, diagnostic, savedWords, savedFile, savedRecipient };
 }
 
+// checkFailedReplyInterruption loses a real post receipt, then reopens the
+// draft after the workspace reports a replacement assignment for that check.
+async function checkFailedReplyInterruption(buildTab, captureDir, viewports, themes) {
+  const buildURL = await evaluate(buildTab, "location.href");
+  const origin = new URL(buildURL).origin;
+  const tab = await openTab(buildTab.dt);
+  const send = (method, params) => tab.dt.send(method, params, tab.sessionId);
+  const pauseResponse = (path, label) => {
+    return tab.dt.waitForEvent(event => event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused" &&
+      new URL(event.params.request.url).pathname === path, label);
+  };
+  const respond = (requestId, responseCode, value) => send("Fetch.fulfillRequest", {
+    requestId, responseCode, responseHeaders: [
+      { name: "Content-Type", value: "application/json" },
+      ...(responseCode === 502 ? [{ name: "goa-error", value: value.name }] : []),
+    ],
+    body: Buffer.from(JSON.stringify(value)).toString("base64"),
+  });
+  const verify = 'document.querySelector("[data-build-stage=verify]")';
+  const openVerify = async () => {
+    if ((await until(tab, `Boolean(${verify})`)).timed_out) throw new Error("the interrupted reply could not reopen Verify");
+    await evaluate(tab, `${verify}.click()`);
+  };
+  const action = (row, name) => `Array.from((${row})?.querySelectorAll('button') ?? []).find(button =>
+    button.textContent.trim() === ${JSON.stringify(name)})`;
+  const words = "Please check why this service returned that result.";
+  try {
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+    await navigate(tab, buildURL);
+    await openVerify();
+    // Use a sibling check so the first check keeps its separate archive draft.
+    const rows = `document.querySelectorAll('[data-verification-summary] li[data-verification-check]')`;
+    if ((await until(tab, `Boolean(${action(`${rows}[1]`, "Reply")})`)).timed_out) {
+      throw new Error("Verify did not offer a reply on the second public failed check");
+    }
+    const { verificationRun: run, verificationScenario: scenario, verificationCheck: check } =
+      await evaluate(tab, `({ ...${rows}[1].dataset })`);
+    const row = `Array.from(${rows}).find(line => line.dataset.verificationRun === ${JSON.stringify(run)} &&
+      line.dataset.verificationScenario === ${JSON.stringify(scenario)} && line.dataset.verificationCheck === ${JSON.stringify(check)})`;
+    const editor = `(${row})?.querySelector('textarea')`;
+    const submit = `(${row})?.querySelector('button[type="submit"]')`;
+    await evaluate(tab, `(${action(row, "Reply")}).click()`);
+    if ((await until(tab, `document.activeElement === (${editor})`)).timed_out) throw new Error("the second reply did not focus");
+    await send("Input.insertText", { text: words });
+
+    await send("Fetch.enable", { patterns: [{ urlPattern: origin + "/team/messages", requestStage: "Response" }] });
+    const [post] = await Promise.all([
+      pauseResponse("/team/messages", "the failed check's post receipt"), evaluate(tab, `(${submit}).click()`),
+    ]);
+    if (post.params.responseStatusCode !== 201) throw new Error("the server did not accept the test reply before receipt loss");
+    await respond(post.params.requestId, 502, {
+      id: "fixture-receipt-loss", name: "delivery_unknown", message: "Highbay could not confirm delivery.",
+      temporary: false, timeout: false, fault: false,
+    });
+    const unknown = `(${row})?.textContent.includes('Highbay couldn’t confirm delivery')`;
+    const canRetry = `(${submit})?.textContent.trim() === 'Send again' && !(${submit}).disabled`;
+    if ((await until(tab, `${unknown} && ${canRetry} && (${editor}).value === ${JSON.stringify(words)}`)).timed_out) {
+      throw new Error("uncertain delivery did not keep an editable check reply and the explicit Send again action");
+    }
+    await send("Fetch.disable", {});
+    await captureVerificationReplyViews(tab, row, captureDir, "reply-delivery-unknown", viewports, themes);
+    await evaluate(tab, `(${action(row, "Open Project channel")}).click()`);
+    const transcript = `Array.from(document.querySelectorAll('#highbay-agents .channel-message'))
+      .filter(message => message.textContent.includes(${JSON.stringify(words)})).length === 1`;
+    if ((await until(tab, transcript)).timed_out || tab.sentMessageRequests !== 1) {
+      throw new Error("checking Project channel did not show the possibly delivered message exactly once");
+    }
+    await closeAgentsDock(tab);
+
+    const overviewPath = "/workspace/overview";
+    await send("Fetch.enable", { patterns: [{ urlPattern: origin + overviewPath + "*", requestStage: "Response" }] });
+    const snapshot = pauseResponse(overviewPath, "the workspace after the repair assignment changes");
+    await send("Page.reload", {});
+    const { params: { requestId, responseStatusCode } } = await snapshot;
+    if (responseStatusCode !== 200) throw new Error("the replacement assignment workspace could not be loaded");
+    const body = await send("Fetch.getResponseBody", { requestId });
+    const workspace = JSON.parse(Buffer.from(body.body, body.base64Encoded ? "base64" : "utf8").toString("utf8"));
+    const verification = workspace.open_build?.target_progress?.verification;
+    const attempts = [verification?.repair_attempt, verification?.latest_attempt].filter(attempt => attempt?.run_id === run);
+    const changes = attempts.flatMap(attempt => attempt.failure_reasons.filter(failure =>
+      failure.check?.scenario_id === scenario && failure.check?.check_index === Number(check)));
+    if (changes.length === 0 || changes.some(failure => !failure.builder)) {
+      throw new Error("the workspace did not contain the original check and assignment to replace");
+    }
+    for (const failure of changes) {
+      failure.builder.generation = failure.builder.generation === "0".repeat(64) ? "1".repeat(64) : "0".repeat(64);
+    }
+    await respond(requestId, 200, workspace);
+    await send("Fetch.disable", {});
+    await openVerify();
+    const openDraft = action(row, "Open reply draft");
+    if ((await until(tab, `Boolean(${openDraft})`)).timed_out) throw new Error("the new assignment did not retain the old draft");
+    await evaluate(tab, `(${openDraft}).click()`);
+    if ((await until(tab, `${unknown} && (${row})?.textContent.includes('The Builder assignment changed') &&
+        (${editor})?.readOnly && (${editor}).value === ${JSON.stringify(words)} && (${submit})?.disabled`)).timed_out ||
+        tab.sentMessageRequests !== 1) {
+      throw new Error("the new assignment did not keep the original uncertain reply readable and prevent sending it");
+    }
+    await captureVerificationReplyViews(tab, row, captureDir, "reply-assignment-changed", viewports, themes);
+  } finally {
+    await closeTab(tab);
+    await buildTab.dt.send("Page.bringToFront", {}, buildTab.sessionId);
+  }
+}
+
 // checkSavedReplyLine opens the post's saved check after repair and recovers the
 // separate unsent reply without posting to the previous assignment.
 async function checkSavedReplyLine(tab, reply, captureDir, viewports, themes) {
@@ -7671,6 +7776,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   while (!state.done) {
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
       failedCheckReply = await replyToFailedCheck(tab, verificationBeforeAssignment, captureDir, viewports, themes);
+      await checkFailedReplyInterruption(tab, captureDir, viewports, themes);
     }
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
