@@ -5360,6 +5360,7 @@ const dockHeaderRow = `(() => {
   const oneRow = tabs.length === 2 && row.top === tabs[1].getBoundingClientRect().top && status !== null &&
     status.getBoundingClientRect().top < row.bottom && status.getBoundingClientRect().bottom > row.top;
   return {
+    panel: [Math.round(bounds.left), Math.round(bounds.width)],
     labels: buttons.map(button => button.innerText.replace(/\\s+/g, "")),
     tabs: tabs.map(tab => [Math.round(tab.getBoundingClientRect().left), Math.round(tab.getBoundingClientRect().top)]),
     visible: seen.replace(/\\s+/g, " ").trim(),
@@ -5378,7 +5379,11 @@ const dockHeaderRow = `(() => {
 async function checkActivityRecovery(tab, origin, captureDir, theme) {
   await setQuestionActivity(tab, true);
   const entry = await evaluate(tab, "({ name: 'entry', width: innerWidth, height: innerHeight })");
+  // Beside the stage the panel slides in when it takes the right; measure
+  // the header where it settles.
+  const dockAnimations = '(document.getElementById("highbay-agents")?.getAnimations({ subtree: true }) ?? [])';
   await setViewportAndTheme(tab, { name: "header-1440", width: 1440, height: 900 }, theme);
+  await waitForFiniteAnimations(tab, dockAnimations, "Agents header before the recovery");
   const tabsBefore = (await evaluate(tab, dockHeaderRow)).tabs;
   await setViewportAndTheme(tab, entry, theme);
   const scenario = "build-activity-recovery";
@@ -5419,11 +5424,13 @@ async function checkActivityRecovery(tab, origin, captureDir, theme) {
   // blocked", and still speaks both. No count is cut off, and none moved a tab.
   await setViewportAndTheme(tab, { name: "header-1280", width: 1280, height: 820 }, theme);
   const both = await until(tab, `(${dockHeaderRow}).spoken === "1 agent blocked · 1 working"`);
+  await waitForFiniteAnimations(tab, dockAnimations, "Agents header below the stage");
   const below = await evaluate(tab, dockHeaderRow);
   if (both.timed_out || !below.fits || below.visible !== "1 blocked · 1 working") {
     throw new Error(`Below the stage the Agents header did not show both counts after the tabs: ${JSON.stringify(below)}`);
   }
   await setViewportAndTheme(tab, { name: "header-1440", width: 1440, height: 900 }, theme);
+  await waitForFiniteAnimations(tab, dockAnimations, "Agents header beside the stage");
   const beside = await evaluate(tab, dockHeaderRow);
   if (!beside.fits || beside.visible !== "1 blocked" || beside.spoken !== below.spoken ||
       JSON.stringify(beside.tabs) !== JSON.stringify(tabsBefore)) {
@@ -6122,10 +6129,14 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
   await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
-// The open Agents panel leaves Work and Design the same width below the
-// stage, and from 1360 px narrows them to the width beside it without moving
-// them. Moving the Architect into Design takes its row out of Activity
-// without resizing the panel.
+// The open Agents panel leaves Work and Design in place below the stage. From
+// 1360 px it takes its width from the right: the stage's side margins go
+// first, then the stage narrows, centered in the space left of the panel. At
+// 1440 the full-width stage narrows in place; at 1920 the 1520 px stage loses
+// its 200 px margins and 40 px of width. The stage's first heading in view stays
+// on screen and uncovered when the panel opens and again when it closes.
+// Moving the Architect into Design takes its row out of Activity without
+// resizing the panel.
 async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
   const stageGeometry = `(() => {
     const stage = document.querySelector("#highbay-workspace-view > main");
@@ -6137,7 +6148,28 @@ async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
       panelTop: agents?.top, panelLeft: agents?.left, panelBottom: agents?.bottom,
       panelWidth: agents?.width, panelHeight: agents?.height,
       atRight: panel !== null && getComputedStyle(panel).getPropertyValue("--dock-place").trim() === "right",
+      workspaceLeft: document.getElementById("highbay-workspace-view").getBoundingClientRect().left,
       workspaceWidth: document.getElementById("highbay-workspace-view").getBoundingClientRect().width,
+    };
+  })()`;
+  // readingAnchor reports the stage heading named text, or else the first one
+  // in view, and whether a person can see it: inside the window and not under
+  // the bar or the panel.
+  const readingAnchor = (text = null) => `(() => {
+    const headings = Array.from(document.querySelectorAll("#highbay-workspace-view > main :is(h1, h2)"))
+      .filter(heading => heading.getClientRects().length > 0);
+    const inView = heading => {
+      const bounds = heading.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight;
+    };
+    const wanted = ${JSON.stringify(text)};
+    const heading = wanted === null ? headings.find(inView) : headings.find(h => h.textContent.trim() === wanted);
+    if (!heading) return null;
+    const bounds = heading.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.left + Math.min(bounds.width, 40) / 2, bounds.top + bounds.height / 2);
+    return {
+      text: heading.textContent.trim(), left: Math.round(bounds.left), top: Math.round(bounds.top),
+      visible: inView(heading) && heading.contains(hit),
     };
   })()`;
   const desktopSizes = viewports.filter(({ width }) => width === 1280 || width === 1440 || width === 1920);
@@ -6149,15 +6181,25 @@ async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
         await setQuestionActivity(tab, false);
         await waitForFiniteAnimations(tab, "document.getAnimations()", `Collapsed Agents on ${label}`);
         const closed = await evaluate(tab, stageGeometry);
+        const anchor = await evaluate(tab, readingAnchor());
+        if (anchor === null) throw new Error(`No stage heading was in view before Agents opened on ${label}`);
         await openActivityWithPointer(tab);
         await waitForFiniteAnimations(tab, "document.getAnimations()", `Open Agents on ${label}`);
         const opened = await evaluate(tab, stageGeometry);
+        const anchorOpened = await evaluate(tab, readingAnchor(anchor.text));
+        if (!anchorOpened?.visible) {
+          throw new Error(`Opening Agents hid the stage heading on ${label}: ${JSON.stringify({ anchor, anchorOpened, opened })}`);
+        }
         if (opened.atRight !== viewport.width >= 1360) {
           throw new Error(`Agents opened at the ${opened.atRight ? "right" : "bottom"} on ${label}: ${JSON.stringify(opened)}`);
         }
-        const narrowed = opened.atRight ? opened.panelWidth : 0;
-        if (Math.abs(opened.x - closed.x) > 1 || Math.abs(opened.width - (closed.width - narrowed)) > 1) {
-          throw new Error(`Opening Agents moved the stage or changed its width on ${label}: ${JSON.stringify({ closed, opened })}`);
+        // The closed stage is at its maximum width whenever the window is wider
+        // than that, and at least as wide as the room beside the panel otherwise.
+        const room = opened.workspaceWidth - (opened.atRight ? opened.panelWidth : 0);
+        const width = Math.min(closed.width, room);
+        const x = opened.atRight ? opened.workspaceLeft + (room - width) / 2 : closed.x;
+        if (Math.abs(opened.x - x) > 1 || Math.abs(opened.width - width) > 1) {
+          throw new Error(`Opening Agents did not leave the stage centered in the space beside it on ${label}: ${JSON.stringify({ closed, opened })}`);
         }
         if (opened.atRight) {
           if (opened.right > opened.panelLeft + 1 || Math.abs(opened.panelBottom - viewport.height) > 1 ||
@@ -6169,6 +6211,16 @@ async function checkStageBesideAgentsPanel(tab, viewports, themes, captureDir) {
           throw new Error(`Agents did not leave a full-width stage above the content-sized panel on ${label}: ${JSON.stringify(opened)}`);
         }
         if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-${label}.png`));
+        await setQuestionActivity(tab, false);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", `Closed Agents on ${label}`);
+        const reclosed = await evaluate(tab, stageGeometry);
+        const anchorClosed = await evaluate(tab, readingAnchor(anchor.text));
+        if (Math.abs(reclosed.x - closed.x) > 1 || Math.abs(reclosed.width - closed.width) > 1 || !anchorClosed?.visible) {
+          throw new Error(`Closing Agents did not restore the stage with its heading in view on ${label}: ${JSON.stringify({ closed, reclosed, anchor, anchorClosed })}`);
+        }
+        // Leave Agents open, as the person last had it.
+        await openActivityWithPointer(tab);
+        await waitForFiniteAnimations(tab, "document.getAnimations()", `Reopened Agents on ${label}`);
       }
     }
   }
