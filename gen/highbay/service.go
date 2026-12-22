@@ -542,7 +542,7 @@ type Service interface {
 	// Read the project owner's saved changes, requests for the user, repository
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
-	GetWorkspace(context.Context, *GetWorkspacePayload) (res *WorkspaceOverview, err error)
+	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
@@ -3591,8 +3591,6 @@ type EarlierProposal struct {
 // agreed with the commitments of that revision.
 type EarlierRequest struct {
 	// What the earlier request's Change Card shows now, read with this snapshot.
-	// Present on every item exactly when get_studio_snapshot is called with
-	// earlier_request_states.
 	State EarlierRequestState
 	// Identifier of the Change Card.
 	ChangeID string
@@ -3873,9 +3871,6 @@ type GetStudioSnapshotPayload struct {
 	ChangeID *string
 	// Exact saved revision on change_id. Omit to open the latest revision.
 	RequestRevision *string
-	// Return the state of every earlier request in based_on. Omit to receive
-	// based_on without states.
-	EarlierRequestStates *bool
 }
 
 // GetTestFindingsPayload is the payload type of the highbay service
@@ -3921,17 +3916,6 @@ type GetTestRepairFileSourcePayload struct {
 type GetVerificationPayload struct {
 	// Verification run identifier returned by verify_change.
 	RunID string
-}
-
-// GetWorkspacePayload is the payload type of the highbay service get_workspace
-// method.
-type GetWorkspacePayload struct {
-	// Request typed details about the baseline operation Highbay selects. Omit to
-	// receive the original baseline response shape.
-	BaselineDetails *bool
-	// Request the exact waiting agreements that affect build order or approval.
-	// Omit to keep the response shape understood by earlier workspace pages.
-	WaitingAgreementDetails *bool
 }
 
 // A physical position in an authored Go file from the same design.
@@ -9307,8 +9291,7 @@ type WorkspaceOverview struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreement
-	// The exact waiting agreements that affect build order or approval, returned
-	// only when requested.
+	// The exact waiting agreements that affect build order or approval.
 	WaitingAgreementDetails *WaitingAgreementDetails
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
@@ -17814,9 +17797,7 @@ func validatejsonEarlierRequestAgreementTransport(value *jsonEarlierRequestAgree
 // jsonEarlierRequestTransport stores JSON fields until they have been validated.
 type jsonEarlierRequestTransport struct {
 	// What the earlier request's Change Card shows now, read with this snapshot.
-	// Present on every item exactly when get_studio_snapshot is called with
-	// earlier_request_states.
-	State *jsonEarlierRequestStateTransport `json:"state,omitempty"`
+	State *jsonEarlierRequestStateTransport `json:"state"`
 	// Identifier of the Change Card.
 	ChangeID *string `json:"change_id"`
 	// Identifier of the exact saved revision.
@@ -17827,6 +17808,9 @@ type jsonEarlierRequestTransport struct {
 func validatejsonEarlierRequestTransport(value *jsonEarlierRequestTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
@@ -33868,9 +33852,8 @@ type jsonWorkspaceOverviewTransport struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*jsonBuildAgreementTransport `json:"preparing_agreements"`
-	// The exact waiting agreements that affect build order or approval, returned
-	// only when requested.
-	WaitingAgreementDetails *jsonWaitingAgreementDetailsTransport `json:"waiting_agreement_details,omitempty"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *jsonWaitingAgreementDetailsTransport `json:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*jsonBuildAgreementTransport `json:"set_aside_agreements"`
@@ -33940,6 +33923,9 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.PreparingAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preparing_agreements", "body"))
+	}
+	if value.WaitingAgreementDetails == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("waiting_agreement_details", "body"))
 	}
 	if value.SetAsideAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("set_aside_agreements", "body"))
@@ -39952,18 +39938,19 @@ func validateDraftUpdateResultOriginal(value *DraftUpdateResult) (err error) {
 
 // validateEarlierRequestOriginal checks the original typed value before JSON conversion.
 func validateEarlierRequestOriginal(value *EarlierRequest) (err error) {
+	if value.State.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "value"))
+	}
 
-	if value.State.Kind() != "" {
-		if err2 := value.State.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.State.Kind()) {
-			case "agreed":
-				actual, _ := value.State.AsAgreed()
-				if actual != nil {
-					if err2 := validateEarlierRequestAgreementOriginal(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
+	if err2 := value.State.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.State.Kind()) {
+		case "agreed":
+			actual, _ := value.State.AsAgreed()
+			if actual != nil {
+				if err2 := validateEarlierRequestAgreementOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
 				}
 			}
 		}
@@ -44794,6 +44781,9 @@ func validateWorkspaceOverviewOriginal(value *WorkspaceOverview) (err error) {
 	}
 	if value.PreparingAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("preparing_agreements", "value"))
+	}
+	if value.WaitingAgreementDetails == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("waiting_agreement_details", "value"))
 	}
 	if value.SetAsideAgreements == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("set_aside_agreements", "value"))
@@ -78614,48 +78604,46 @@ func EncodeEarlierRequest(in *EarlierRequest) ([]byte, error) {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 		}
-		if in.State.Kind() != "" {
-			var stateValue jsonEarlierRequestStateTransport
-			switch string(in.State.Kind()) {
-			case "agreed":
-				actual, _ := in.State.AsAgreed()
-				var obj *jsonEarlierRequestAgreementTransport
-				if actual != nil {
-					obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
-				}
-				u := stateValue
-				u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
-				stateValue = u
-			case "proposal":
-				actual, _ := in.State.AsProposal()
-				var obj *jsonEarlierProposalTransport
-				if actual != nil {
-					obj = encodeEarlierProposalToEarlierProposalTransport(actual)
-				}
-				u := stateValue
-				u.SetProposal((*jsonEarlierProposalTransport)(obj))
-				stateValue = u
-			case "revised":
-				actual, _ := in.State.AsRevised()
-				var obj *jsonRevisedEarlierRequestTransport
-				if actual != nil {
-					obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
-				stateValue = u
-			case "unavailable":
-				actual, _ := in.State.AsUnavailable()
-				var obj *jsonUnavailableEarlierRequestTransport
-				if actual != nil {
-					obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
-				stateValue = u
+		var stateValue jsonEarlierRequestStateTransport
+		switch string(in.State.Kind()) {
+		case "agreed":
+			actual, _ := in.State.AsAgreed()
+			var obj *jsonEarlierRequestAgreementTransport
+			if actual != nil {
+				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
 			}
-			body.State = &stateValue
+			u := stateValue
+			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+			stateValue = u
+		case "proposal":
+			actual, _ := in.State.AsProposal()
+			var obj *jsonEarlierProposalTransport
+			if actual != nil {
+				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+			}
+			u := stateValue
+			u.SetProposal((*jsonEarlierProposalTransport)(obj))
+			stateValue = u
+		case "revised":
+			actual, _ := in.State.AsRevised()
+			var obj *jsonRevisedEarlierRequestTransport
+			if actual != nil {
+				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+			stateValue = u
+		case "unavailable":
+			actual, _ := in.State.AsUnavailable()
+			var obj *jsonUnavailableEarlierRequestTransport
+			if actual != nil {
+				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+			stateValue = u
 		}
+		body.State = &stateValue
 	}
 	if err := validatejsonEarlierRequestTransport(body); err != nil {
 		return nil, fmt.Errorf("validate EarlierRequest JSON: %w", err)
@@ -78688,48 +78676,46 @@ func ValidateEarlierRequestValue(in *EarlierRequest) error {
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
 		}
-		if in.State.Kind() != "" {
-			var stateValue jsonEarlierRequestStateTransport
-			switch string(in.State.Kind()) {
-			case "agreed":
-				actual, _ := in.State.AsAgreed()
-				var obj *jsonEarlierRequestAgreementTransport
-				if actual != nil {
-					obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
-				}
-				u := stateValue
-				u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
-				stateValue = u
-			case "proposal":
-				actual, _ := in.State.AsProposal()
-				var obj *jsonEarlierProposalTransport
-				if actual != nil {
-					obj = encodeEarlierProposalToEarlierProposalTransport(actual)
-				}
-				u := stateValue
-				u.SetProposal((*jsonEarlierProposalTransport)(obj))
-				stateValue = u
-			case "revised":
-				actual, _ := in.State.AsRevised()
-				var obj *jsonRevisedEarlierRequestTransport
-				if actual != nil {
-					obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
-				stateValue = u
-			case "unavailable":
-				actual, _ := in.State.AsUnavailable()
-				var obj *jsonUnavailableEarlierRequestTransport
-				if actual != nil {
-					obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
-				}
-				u := stateValue
-				u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
-				stateValue = u
+		var stateValue jsonEarlierRequestStateTransport
+		switch string(in.State.Kind()) {
+		case "agreed":
+			actual, _ := in.State.AsAgreed()
+			var obj *jsonEarlierRequestAgreementTransport
+			if actual != nil {
+				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
 			}
-			body.State = &stateValue
+			u := stateValue
+			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+			stateValue = u
+		case "proposal":
+			actual, _ := in.State.AsProposal()
+			var obj *jsonEarlierProposalTransport
+			if actual != nil {
+				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+			}
+			u := stateValue
+			u.SetProposal((*jsonEarlierProposalTransport)(obj))
+			stateValue = u
+		case "revised":
+			actual, _ := in.State.AsRevised()
+			var obj *jsonRevisedEarlierRequestTransport
+			if actual != nil {
+				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+			stateValue = u
+		case "unavailable":
+			actual, _ := in.State.AsUnavailable()
+			var obj *jsonUnavailableEarlierRequestTransport
+			if actual != nil {
+				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+			}
+			u := stateValue
+			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+			stateValue = u
 		}
+		body.State = &stateValue
 	}
 	if err := validatejsonEarlierRequestTransport(body); err != nil {
 		return fmt.Errorf("validate EarlierRequest value: %w", err)
@@ -78766,45 +78752,43 @@ func DecodeEarlierRequest(data []byte) (out *EarlierRequest, err error) {
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
 		}
-		if body.State != nil {
-			switch string(body.State.Kind()) {
-			case "agreed":
-				actual, _ := body.State.AsAgreed()
-				var obj *EarlierRequestAgreement
-				if actual != nil {
-					obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
-				}
-				u := out.State
-				u.SetAgreed((*EarlierRequestAgreement)(obj))
-				out.State = u
-			case "proposal":
-				actual, _ := body.State.AsProposal()
-				var obj *EarlierProposal
-				if actual != nil {
-					obj = decodeEarlierProposalTransportToEarlierProposal(actual)
-				}
-				u := out.State
-				u.SetProposal((*EarlierProposal)(obj))
-				out.State = u
-			case "revised":
-				actual, _ := body.State.AsRevised()
-				var obj *RevisedEarlierRequest
-				if actual != nil {
-					obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
-				}
-				u := out.State
-				u.SetRevised((*RevisedEarlierRequest)(obj))
-				out.State = u
-			case "unavailable":
-				actual, _ := body.State.AsUnavailable()
-				var obj *UnavailableEarlierRequest
-				if actual != nil {
-					obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
-				}
-				u := out.State
-				u.SetUnavailable((*UnavailableEarlierRequest)(obj))
-				out.State = u
+		switch string(body.State.Kind()) {
+		case "agreed":
+			actual, _ := body.State.AsAgreed()
+			var obj *EarlierRequestAgreement
+			if actual != nil {
+				obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
 			}
+			u := out.State
+			u.SetAgreed((*EarlierRequestAgreement)(obj))
+			out.State = u
+		case "proposal":
+			actual, _ := body.State.AsProposal()
+			var obj *EarlierProposal
+			if actual != nil {
+				obj = decodeEarlierProposalTransportToEarlierProposal(actual)
+			}
+			u := out.State
+			u.SetProposal((*EarlierProposal)(obj))
+			out.State = u
+		case "revised":
+			actual, _ := body.State.AsRevised()
+			var obj *RevisedEarlierRequest
+			if actual != nil {
+				obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
+			}
+			u := out.State
+			u.SetRevised((*RevisedEarlierRequest)(obj))
+			out.State = u
+		case "unavailable":
+			actual, _ := body.State.AsUnavailable()
+			var obj *UnavailableEarlierRequest
+			if actual != nil {
+				obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
+			}
+			u := out.State
+			u.SetUnavailable((*UnavailableEarlierRequest)(obj))
+			out.State = u
 		}
 	}
 	return out, nil
@@ -119907,9 +119891,7 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 			}
 			body.PreparingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
 		}
-		if in.WaitingAgreementDetails != nil {
-			body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
-		}
+		body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
 		body.SetAsideAgreements = make([]*jsonBuildAgreementTransport, len(in.SetAsideAgreements))
 		for i, val := range in.SetAsideAgreements {
 			if val == nil {
@@ -120057,9 +120039,7 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 			}
 			body.PreparingAgreements[i] = encodeBuildAgreementToBuildAgreementTransport(val)
 		}
-		if in.WaitingAgreementDetails != nil {
-			body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
-		}
+		body.WaitingAgreementDetails = encodeWaitingAgreementDetailsToWaitingAgreementDetailsTransport(in.WaitingAgreementDetails)
 		body.SetAsideAgreements = make([]*jsonBuildAgreementTransport, len(in.SetAsideAgreements))
 		for i, val := range in.SetAsideAgreements {
 			if val == nil {
@@ -120211,9 +120191,7 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 			}
 			out.PreparingAgreements[i] = decodeBuildAgreementTransportToBuildAgreement(val)
 		}
-		if body.WaitingAgreementDetails != nil {
-			out.WaitingAgreementDetails = decodeWaitingAgreementDetailsTransportToWaitingAgreementDetails(body.WaitingAgreementDetails)
-		}
+		out.WaitingAgreementDetails = decodeWaitingAgreementDetailsTransportToWaitingAgreementDetails(body.WaitingAgreementDetails)
 		out.SetAsideAgreements = make([]*BuildAgreement, len(body.SetAsideAgreements))
 		for i, val := range body.SetAsideAgreements {
 			if val == nil {
@@ -123058,45 +123036,43 @@ func decodeEarlierRequestTransportToEarlierRequest(v *jsonEarlierRequestTranspor
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 	}
-	if v.State != nil {
-		switch string(v.State.Kind()) {
-		case "agreed":
-			actual, _ := v.State.AsAgreed()
-			var obj *EarlierRequestAgreement
-			if actual != nil {
-				obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
-			}
-			u := res.State
-			u.SetAgreed((*EarlierRequestAgreement)(obj))
-			res.State = u
-		case "proposal":
-			actual, _ := v.State.AsProposal()
-			var obj *EarlierProposal
-			if actual != nil {
-				obj = decodeEarlierProposalTransportToEarlierProposal(actual)
-			}
-			u := res.State
-			u.SetProposal((*EarlierProposal)(obj))
-			res.State = u
-		case "revised":
-			actual, _ := v.State.AsRevised()
-			var obj *RevisedEarlierRequest
-			if actual != nil {
-				obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetRevised((*RevisedEarlierRequest)(obj))
-			res.State = u
-		case "unavailable":
-			actual, _ := v.State.AsUnavailable()
-			var obj *UnavailableEarlierRequest
-			if actual != nil {
-				obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetUnavailable((*UnavailableEarlierRequest)(obj))
-			res.State = u
+	switch string(v.State.Kind()) {
+	case "agreed":
+		actual, _ := v.State.AsAgreed()
+		var obj *EarlierRequestAgreement
+		if actual != nil {
+			obj = decodeEarlierRequestAgreementTransportToEarlierRequestAgreement(actual)
 		}
+		u := res.State
+		u.SetAgreed((*EarlierRequestAgreement)(obj))
+		res.State = u
+	case "proposal":
+		actual, _ := v.State.AsProposal()
+		var obj *EarlierProposal
+		if actual != nil {
+			obj = decodeEarlierProposalTransportToEarlierProposal(actual)
+		}
+		u := res.State
+		u.SetProposal((*EarlierProposal)(obj))
+		res.State = u
+	case "revised":
+		actual, _ := v.State.AsRevised()
+		var obj *RevisedEarlierRequest
+		if actual != nil {
+			obj = decodeRevisedEarlierRequestTransportToRevisedEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetRevised((*RevisedEarlierRequest)(obj))
+		res.State = u
+	case "unavailable":
+		actual, _ := v.State.AsUnavailable()
+		var obj *UnavailableEarlierRequest
+		if actual != nil {
+			obj = decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetUnavailable((*UnavailableEarlierRequest)(obj))
+		res.State = u
 	}
 
 	return res
@@ -131473,48 +131449,46 @@ func encodeEarlierRequestToEarlierRequestTransport(v *EarlierRequest) *jsonEarli
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 	}
-	if v.State.Kind() != "" {
-		var stateValue jsonEarlierRequestStateTransport
-		switch string(v.State.Kind()) {
-		case "agreed":
-			actual, _ := v.State.AsAgreed()
-			var obj *jsonEarlierRequestAgreementTransport
-			if actual != nil {
-				obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
-			}
-			u := stateValue
-			u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
-			stateValue = u
-		case "proposal":
-			actual, _ := v.State.AsProposal()
-			var obj *jsonEarlierProposalTransport
-			if actual != nil {
-				obj = encodeEarlierProposalToEarlierProposalTransport(actual)
-			}
-			u := stateValue
-			u.SetProposal((*jsonEarlierProposalTransport)(obj))
-			stateValue = u
-		case "revised":
-			actual, _ := v.State.AsRevised()
-			var obj *jsonRevisedEarlierRequestTransport
-			if actual != nil {
-				obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
-			}
-			u := stateValue
-			u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
-			stateValue = u
-		case "unavailable":
-			actual, _ := v.State.AsUnavailable()
-			var obj *jsonUnavailableEarlierRequestTransport
-			if actual != nil {
-				obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
-			}
-			u := stateValue
-			u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
-			stateValue = u
+	var stateValue jsonEarlierRequestStateTransport
+	switch string(v.State.Kind()) {
+	case "agreed":
+		actual, _ := v.State.AsAgreed()
+		var obj *jsonEarlierRequestAgreementTransport
+		if actual != nil {
+			obj = encodeEarlierRequestAgreementToEarlierRequestAgreementTransport(actual)
 		}
-		res.State = &stateValue
+		u := stateValue
+		u.SetAgreed((*jsonEarlierRequestAgreementTransport)(obj))
+		stateValue = u
+	case "proposal":
+		actual, _ := v.State.AsProposal()
+		var obj *jsonEarlierProposalTransport
+		if actual != nil {
+			obj = encodeEarlierProposalToEarlierProposalTransport(actual)
+		}
+		u := stateValue
+		u.SetProposal((*jsonEarlierProposalTransport)(obj))
+		stateValue = u
+	case "revised":
+		actual, _ := v.State.AsRevised()
+		var obj *jsonRevisedEarlierRequestTransport
+		if actual != nil {
+			obj = encodeRevisedEarlierRequestToRevisedEarlierRequestTransport(actual)
+		}
+		u := stateValue
+		u.SetRevised((*jsonRevisedEarlierRequestTransport)(obj))
+		stateValue = u
+	case "unavailable":
+		actual, _ := v.State.AsUnavailable()
+		var obj *jsonUnavailableEarlierRequestTransport
+		if actual != nil {
+			obj = encodeUnavailableEarlierRequestToUnavailableEarlierRequestTransport(actual)
+		}
+		u := stateValue
+		u.SetUnavailable((*jsonUnavailableEarlierRequestTransport)(obj))
+		stateValue = u
 	}
+	res.State = &stateValue
 
 	return res
 }
@@ -159686,7 +159660,7 @@ func validateEarlierRequestJSONValue(path string, value any, description string)
 		case "state":
 			if err := validateEarlierRequestJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the earlier request's Change Card shows now, read with this snapshot. Present on every item exactly when get_studio_snapshot is called with earlier_request_states.",
+				typed[key], "What the earlier request's Change Card shows now, read with this snapshot.",
 			); err != nil {
 				return err
 			}
@@ -178624,7 +178598,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "waiting_agreement_details":
 			if err := validateWaitingAgreementDetailsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact waiting agreements that affect build order or approval, returned only when requested.",
+				typed[key], "The exact waiting agreements that affect build order or approval.",
 			); err != nil {
 				return err
 			}

@@ -18,7 +18,7 @@ func (c *ControlPlane) DeferProposal(ctx context.Context, p *genhighbay.ChangeRe
 	if err := c.deferProposal(principal, *p); err != nil {
 		return nil, err
 	}
-	return c.GetWorkspace(ctx, nil)
+	return c.GetWorkspace(ctx)
 }
 
 // deferProposal saves the postponed review only while that proposal is current.

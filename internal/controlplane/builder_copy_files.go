@@ -167,7 +167,7 @@ func openWorkingCopyFiles(
 		return workingCopyFilesRead{}, err
 	}
 	if !found {
-		return workingCopyFilesRead{}, genhighbay.MakeWorkingFolderMissing(errBuilderWorkingCopyMissing)
+		return workingCopyFilesRead{}, genhighbay.MakeNotFound(errors.New("The Builder's current working copy is missing."))
 	}
 	fd, err := openDirNoFollow(copy.Dir(), ".")
 	if err != nil {

@@ -554,7 +554,7 @@ export interface EarlierPreservedReview {
 export interface EarlierRequest {
   change_id: string;
   request_revision: string;
-  state?: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
+  state: ({ "agreed_revision": string; "kind": "agreed" } | { "kind": "proposal" } | { "kind": "revised" } | { "kind": "unavailable" });
 }
 
 export interface EarlyAgreementReview {
@@ -2341,7 +2341,7 @@ export interface WorkspaceOverview {
   unreadable: UnreadableWorkspaceChange[];
   version: string;
   waiting: WorkspaceAttention[];
-  waiting_agreement_details?: WaitingAgreementDetails;
+  waiting_agreement_details: WaitingAgreementDetails;
   waiting_agreements: BuildAgreement[];
 }
 
@@ -2389,10 +2389,7 @@ export type GetUpdateStatusRequest = Record<string, never>;
 
 export type ApplyUpdateRequest = ApplyUpdateRequestBody;
 
-export interface GetWorkspaceRequest {
-  "baseline_details"?: boolean;
-  "waiting_agreement_details"?: boolean;
-}
+export type GetWorkspaceRequest = Record<string, never>;
 
 export type RunBaselineCheckRequest = RunBaselineCheckRequestBody;
 
@@ -2613,7 +2610,6 @@ export type ConfigureModelRequest = ConfigureModelPayload;
 export interface GetStudioSnapshotRequest {
   "change_id"?: string;
   "request_revision"?: string;
-  "earlier_request_states"?: boolean;
 }
 
 export type GetStudioSourceIndexRequest = StudioSourceSelection;
@@ -2863,16 +2859,8 @@ function encodeApplyUpdate(request: ApplyUpdateRequest): EncodedRequest {
   return { path: "/project/update", body: JSON.stringify(request) };
 }
 
-function encodeGetWorkspace(request: GetWorkspaceRequest): EncodedRequest {
-  const query = new URLSearchParams();
-  if (request.baseline_details !== undefined) {
-    query.set("baseline_details", String(request.baseline_details));
-  }
-  if (request.waiting_agreement_details !== undefined) {
-    query.set("waiting_agreement_details", String(request.waiting_agreement_details));
-  }
-  const search = query.toString();
-  return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: undefined };
+function encodeGetWorkspace(_request: GetWorkspaceRequest): EncodedRequest {
+  return { path: "/workspace/overview", body: undefined };
 }
 
 function encodeRunBaselineCheck(request: RunBaselineCheckRequest): EncodedRequest {
@@ -3199,9 +3187,6 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   if (request.request_revision !== undefined) {
     query.set("request_revision", String(request.request_revision));
-  }
-  if (request.earlier_request_states !== undefined) {
-    query.set("earlier_request_states", String(request.earlier_request_states));
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
@@ -7820,6 +7805,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "EarlierRequest": {
     "type": "object",
     "required": [
+      "state",
       "change_id",
       "request_revision"
     ],
@@ -17786,6 +17772,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "ready_agreements",
       "waiting_agreements",
       "preparing_agreements",
+      "waiting_agreement_details",
       "set_aside_agreements",
       "checkable_merges",
       "agreement_summaries",

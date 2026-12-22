@@ -158,7 +158,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
-	Attribute("waiting_agreement_details", WaitingAgreementDetails, "The exact waiting agreements that affect build order or approval, returned only when requested.")
+	Attribute("waiting_agreement_details", WaitingAgreementDetails, "The exact waiting agreements that affect build order or approval.")
 	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Agreements set aside by the owner, including the revisions to name to restore them.")
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
@@ -175,5 +175,5 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "activity", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
-		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")
+		"waiting_agreement_details", "set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")
 })

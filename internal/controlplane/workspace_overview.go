@@ -20,9 +20,7 @@ import (
 // warning, whose identity is available only from a readable matching brief.
 // If repository inspection proves the project directory was replaced, the
 // owner receives the workspace_replaced error to guide reopening.
-func (c *ControlPlane) GetWorkspace(
-	ctx context.Context, p *genhighbay.GetWorkspacePayload,
-) (*genhighbay.WorkspaceOverview, error) {
+func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -38,14 +36,10 @@ func (c *ControlPlane) GetWorkspace(
 		span.SetStatus(codes.Error, "read saved changes")
 	}
 	overview := c.workspaceOverview(ctx, state)
-	if p != nil && p.WaitingAgreementDetails != nil && *p.WaitingAgreementDetails {
-		overview.WaitingAgreementDetails = state.waitingAgreementDetails()
-	}
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
 		if c.initPhase.Load() == nil {
-			baselineDetails := p != nil && p.BaselineDetails != nil && *p.BaselineDetails
-			overview.Adoption, err = c.readWorkspaceAdoption(ctx, baselineDetails)
+			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
 		}
 		c.initGate.RUnlock()
 	}
@@ -116,7 +110,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
 		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
 		CheckableMerges:    nonNilSlice(state.checkableMerges),
-		AgreementSummaries: state.agreements.Summaries,
+		AgreementSummaries: state.agreements.Summaries, WaitingAgreementDetails: state.waitingAgreementDetails(),
 	}
 	for _, brief := range list.Designing {
 		row := &genhighbay.WorkspaceChange{ChangeID: brief.ChangeID, Summary: brief.Summary, State: "brief_saved"}

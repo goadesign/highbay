@@ -1257,9 +1257,9 @@ func (c *Client) GetServiceImportFile(ctx context.Context, p *GetServiceImportFi
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - "workspace_replaced" (type *goa.ServiceError): The project folder no longer matches the folder opened by this running Highbay server. The owner must restore the original folder or reopen the project from the terminal.
 //   - error: internal error
-func (c *Client) GetWorkspace(ctx context.Context, p *GetWorkspacePayload) (res *WorkspaceOverview, err error) {
+func (c *Client) GetWorkspace(ctx context.Context) (res *WorkspaceOverview, err error) {
 	var ires any
-	ires, err = c.GetWorkspaceEndpoint(ctx, p)
+	ires, err = c.GetWorkspaceEndpoint(ctx, nil)
 	if err != nil {
 		return
 	}
@@ -2015,8 +2015,7 @@ func (c *Client) CheckBuildWorkingCopy(ctx context.Context, p *CheckBuildWorking
 // ListBuildWorkingCopyFiles calls the "list_build_working_copy_files" endpoint
 // of the "highbay" service.
 // ListBuildWorkingCopyFiles may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review.
-//   - "working_folder_missing" (type *goa.ServiceError): The review is open, but the Builder's registered working copy is missing.
+//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review or its registered working copy.
 //   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the listing.
 //   - "conflict" (type *goa.ServiceError): The copy is busy or the listing changed. The owner can reopen the current list.
 //   - "unprocessable" (type *goa.ServiceError): The continuation does not apply to this search or review.
@@ -2035,8 +2034,7 @@ func (c *Client) ListBuildWorkingCopyFiles(ctx context.Context, p *ListBuildWork
 // GetBuildWorkingCopyFile calls the "get_build_working_copy_file" endpoint of
 // the "highbay" service.
 // GetBuildWorkingCopyFile may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review.
-//   - "working_folder_missing" (type *goa.ServiceError): The review is open, but the Builder's registered working copy is missing.
+//   - "not_found" (type *goa.ServiceError): The build no longer has this unresolved working-copy review or its registered working copy.
 //   - "working_copy_file_missing" (type *goa.ServiceError): The selected path is absent from the current working-copy list.
 //   - "target_changed" (type *BuildTargetChanged): The build changed while the owner opened the file.
 //   - "conflict" (type *goa.ServiceError): The copy is busy or the listing or selected file changed. The owner can reopen the current list.

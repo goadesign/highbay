@@ -147,35 +147,18 @@ expect(page.text("main").includes("Highbay could not read all request titles.") 
 await control(origin, "act", {key: "remove-working-copy"});
 browse.focus();
 browse.click();
-const retry = await until(() => findFileAction("Check files again"), "the missing folder did not offer a read-only retry");
-expect(page.text(".dp").includes("Restore it before checking again.") &&
-  page.$('.dp input[aria-label="Search current files"]')?.closest("[hidden]") &&
-  page.$('.dp-head button[aria-label="Back to Build"]'),
+await until(() => page.text(".dp").includes("The Builder's current working copy is missing."),
+  "the file pane did not explain why the copy could not be read");
+expect(page.$('.dp input[aria-label="Search current files"]')?.closest("[hidden]") &&
+  !findFileAction("Reopen current list") && page.$('.dp-head button[aria-label="Back to Build"]'),
   "the missing folder left stale controls visible or no way back to Build");
-const filesRoute = "/build/target/" + input.target + "/working-copy-reviews/" + input.review + "/files";
-const readsBeforeRetry = page.sent("GET", filesRoute).length;
-const heldRetry = {key: "GET " + filesRoute};
-await control(origin, "answer-later", heldRetry);
-retry.focus();
-retry.click();
-await control(origin, "wait-held", heldRetry);
-await until(() => findFileAction("Check files again") === retry &&
-  retry.getAttribute("aria-disabled") === "true" && page.$(":focus") === retry,
-  "retry did not keep its button and focus while the read was pending");
-await control(origin, "release", heldRetry);
-await until(() => page.sent("GET", filesRoute).length === readsBeforeRetry + 1 &&
-  page.sent("GET", filesRoute).at(-1)?.status === 404 &&
-  retry.getAttribute("aria-disabled") === null && page.text(".dp").includes("Restore it before checking again."),
-  "retry did not reread the missing folder status");
-expect(findFileAction("Check files again") === retry && page.$(":focus") === retry,
-  "retry replaced the focused button while the copy was still missing");
+page.$('.dp-head button[aria-label="Back to Build"]').click();
+await until(() => !page.$(".dp") && page.$(":focus") === browse,
+  "returning to Build lost the review and its focus");
 await control(origin, "act", {key: "restore-working-copy"});
-retry.focus();
-retry.click();
+browse.click();
 const file = await until(() => page.$$(".dp button").find(item => item.textContent.trim() === "rate.txt"),
-  "retry after external restore did not read the existing review's current files");
-await until(() => page.$(":focus") === page.$('.dp input[aria-label="Search current files"]'),
-  "retry did not place focus on the restored list");
+  "reopening the same review after external restoration did not list its files");
 file.focus();
 file.click();
 await until(() => page.$(".dp")?.textContent.includes("Current file in this working copy") &&
@@ -196,13 +179,13 @@ const missingFile = await until(() => refreshedFile("sample14.txt"), "the refres
 missingFile.click();
 await until(() => page.text(".dp").includes("This file is no longer in the current working-copy list."),
   "a vanished file did not show its own refusal");
-expect(!findFileAction("Check files again"), "a vanished file was mistaken for a missing copy");
+expect(!findFileAction("Reopen current list"), "a vanished file was mistaken for a missing copy");
 page.$('.dp-head button[aria-label="Back to files"]').click();
 const closedReview = await until(() => refreshedFile("sample13.txt"),
   "Back from the absent file did not reopen the list");
 closedReview.click();
 await until(() => page.text(".dp").includes("The review is no longer open."), "the stale review did not explain that it closed");
-expect(!findFileAction("Check files again") && !page.$('.dp-head button[aria-label="Back to files"]'),
+expect(!findFileAction("Reopen current list") && !page.$('.dp-head button[aria-label="Back to files"]'),
   "a closed review offered another read against the closed review");
 page.$('.dp-head button[aria-label="Back to Build"]').click();
 await until(() => !page.$(".dp"), "the file pane remained open");
@@ -729,8 +712,7 @@ const before = reads().length;
 await control(origin, "act", {key: "revise-earlier"});
 await until(() => page.text(".proposal-agreement-earlier").includes("Revised since this design"),
   "the open proposal did not show that its earlier request was revised");
-expect(reads().length > before && reads().slice(before).every(read => read.search.includes("earlier_request_states=true")),
-  "the workspace change did not reread the proposal with its earlier request states");
+expect(reads().length > before, "the workspace change did not reread the proposal");
 expect(agree()?.disabled === true, "Agree stayed available after the earlier request was revised");
 expect(page.text(".proposal-agreement-earlier").includes("The Architect needs to update this design before you can agree."),
   "the panel did not say what Agree now waits for");
@@ -812,8 +794,8 @@ page.close();
 
 // GetWorkspace reports the saved placement of the agreement and the target
 // after each action. The merged target remains available while Build is closed.
-func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
+func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -886,7 +868,7 @@ func (fixture *buildOperationsPageFixture) ListBuildWorkingCopyFiles(
 		return nil, genhighbay.MakeNotFound(errors.New("the fixture review changed"))
 	}
 	if fixture.copyMissing {
-		return nil, genhighbay.MakeWorkingFolderMissing(errBuilderWorkingCopyMissing)
+		return nil, genhighbay.MakeNotFound(errors.New("The Builder's current working copy is missing."))
 	}
 	files := []*genhighbay.WorkingCopyFile{
 		{Key: "cmF0ZS50eHQ", Name: "rate.txt", IndexStatus: "M", WorktreeStatus: "M"},
@@ -987,7 +969,7 @@ func (fixture *buildOperationsPageFixture) SetAsideChange(
 	fixture.mu.Lock()
 	fixture.aside, fixture.progress = true, nil
 	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx, nil)
+	return fixture.GetWorkspace(ctx)
 }
 
 // RestoreSetAsideChange puts the agreement back in the waiting list.
@@ -997,7 +979,7 @@ func (fixture *buildOperationsPageFixture) RestoreSetAsideChange(
 	fixture.mu.Lock()
 	fixture.aside, fixture.waiting = false, true
 	fixture.mu.Unlock()
-	return fixture.GetWorkspace(ctx, nil)
+	return fixture.GetWorkspace(ctx)
 }
 
 // RunChecksAgain exposes a verifying target for the earlier merge.
@@ -1078,11 +1060,6 @@ func (fixture *buildProposalPageFixture) GetStudioSnapshot(
 		if err != nil {
 			return nil, err
 		}
-		if payload.EarlierRequestStates == nil || !*payload.EarlierRequestStates {
-			for _, request := range earlier {
-				request.State = genhighbay.EarlierRequestState{}
-			}
-		}
 		snapshot.BasedOn, snapshot.AgreedPredecessors = earlier, agreed
 	}
 	return snapshot, nil
@@ -1090,8 +1067,8 @@ func (fixture *buildProposalPageFixture) GetStudioSnapshot(
 
 // GetWorkspace exposes the accepted target alongside the owner’s real saved
 // proposal and agreement lists.
-func (fixture *buildProposalPageFixture) GetWorkspace(ctx context.Context, _ *genhighbay.GetWorkspacePayload) (*genhighbay.WorkspaceOverview, error) {
-	workspace, err := fixture.ControlPlane.GetWorkspace(ctx, nil)
+func (fixture *buildProposalPageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
+	workspace, err := fixture.ControlPlane.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}

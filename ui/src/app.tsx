@@ -258,10 +258,7 @@ function openWorkspace(
   }
 
   async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
-    const overview = await request("get_workspace", {
-      baseline_details: true,
-      waiting_agreement_details: true,
-    }, controller.signal);
+    const overview = await request("get_workspace", {}, controller.signal);
     if (controller.signal.aborted) return false;
     if (!overview.ok) {
       if (overview.kind !== "session") {

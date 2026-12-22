@@ -8641,26 +8641,6 @@ func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Req
 	return req, nil
 }
 
-// EncodeGetWorkspaceRequest returns an encoder for requests sent to the
-// highbay get_workspace server.
-func EncodeGetWorkspaceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.GetWorkspacePayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "get_workspace", "*highbay.GetWorkspacePayload", v)
-		}
-		values := req.URL.Query()
-		if p.BaselineDetails != nil {
-			values.Add("baseline_details", strconv.FormatBool(*p.BaselineDetails))
-		}
-		if p.WaitingAgreementDetails != nil {
-			values.Add("waiting_agreement_details", strconv.FormatBool(*p.WaitingAgreementDetails))
-		}
-		req.URL.RawQuery = values.Encode()
-		return nil
-	}
-}
-
 // DecodeGetWorkspaceResponse returns a decoder for responses returned by the
 // highbay get_workspace endpoint. restoreBody controls whether the response
 // body should be restored after having been read.
@@ -15444,7 +15424,6 @@ func EncodeListBuildWorkingCopyFilesRequest(encoder func(*http.Request) goahttp.
 // controls whether the response body should be restored after having been read.
 // DecodeListBuildWorkingCopyFilesResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "working_folder_missing" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -15488,43 +15467,19 @@ func DecodeListBuildWorkingCopyFilesResponse(decoder func(*http.Response) goahtt
 			res := NewListBuildWorkingCopyFilesWorkingCopyFilesOK(&body)
 			return res, nil
 		case http.StatusNotFound:
-			en := resp.Header.Get("goa-error")
-			switch en {
-			case "not_found":
-				var (
-					body ListBuildWorkingCopyFilesNotFoundResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
-				}
-				err = ValidateListBuildWorkingCopyFilesNotFoundResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
-				}
-				return nil, NewListBuildWorkingCopyFilesNotFound(&body)
-			case "working_folder_missing":
-				var (
-					body ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
-				}
-				err = ValidateListBuildWorkingCopyFilesWorkingFolderMissingResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
-				}
-				return nil, NewListBuildWorkingCopyFilesWorkingFolderMissing(&body)
-			default:
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
-				}
-				return nil, goahttp.ErrInvalidResponse("highbay", "list_build_working_copy_files", resp.StatusCode, string(body))
+			var (
+				body ListBuildWorkingCopyFilesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_build_working_copy_files", err)
 			}
+			err = ValidateListBuildWorkingCopyFilesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_build_working_copy_files", err)
+			}
+			return nil, NewListBuildWorkingCopyFilesNotFound(&body)
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {
@@ -15670,7 +15625,6 @@ func EncodeGetBuildWorkingCopyFileRequest(encoder func(*http.Request) goahttp.En
 // controls whether the response body should be restored after having been read.
 // DecodeGetBuildWorkingCopyFileResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "working_folder_missing" (type *goa.ServiceError): http.StatusNotFound
 //   - "working_copy_file_missing" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
@@ -15731,20 +15685,6 @@ func DecodeGetBuildWorkingCopyFileResponse(decoder func(*http.Response) goahttp.
 					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
 				}
 				return nil, NewGetBuildWorkingCopyFileNotFound(&body)
-			case "working_folder_missing":
-				var (
-					body GetBuildWorkingCopyFileWorkingFolderMissingResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "get_build_working_copy_file", err)
-				}
-				err = ValidateGetBuildWorkingCopyFileWorkingFolderMissingResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "get_build_working_copy_file", err)
-				}
-				return nil, NewGetBuildWorkingCopyFileWorkingFolderMissing(&body)
 			case "working_copy_file_missing":
 				var (
 					body GetBuildWorkingCopyFileWorkingCopyFileMissingResponseBody
@@ -17532,9 +17472,6 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 		}
 		if p.RequestRevision != nil {
 			values.Add("request_revision", *p.RequestRevision)
-		}
-		if p.EarlierRequestStates != nil {
-			values.Add("earlier_request_states", strconv.FormatBool(*p.EarlierRequestStates))
 		}
 		req.URL.RawQuery = values.Encode()
 		return nil
@@ -29018,45 +28955,43 @@ func unmarshalEarlierRequestResponseBodyToHighbayEarlierRequest(v *EarlierReques
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 	}
-	if v.State != nil {
-		switch string(v.State.Kind()) {
-		case "agreed":
-			actual, _ := v.State.AsAgreed()
-			var obj *highbay.EarlierRequestAgreement
-			if actual != nil {
-				obj = unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(actual)
-			}
-			u := res.State
-			u.SetAgreed((*highbay.EarlierRequestAgreement)(obj))
-			res.State = u
-		case "proposal":
-			actual, _ := v.State.AsProposal()
-			var obj *highbay.EarlierProposal
-			if actual != nil {
-				obj = unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(actual)
-			}
-			u := res.State
-			u.SetProposal((*highbay.EarlierProposal)(obj))
-			res.State = u
-		case "revised":
-			actual, _ := v.State.AsRevised()
-			var obj *highbay.RevisedEarlierRequest
-			if actual != nil {
-				obj = unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetRevised((*highbay.RevisedEarlierRequest)(obj))
-			res.State = u
-		case "unavailable":
-			actual, _ := v.State.AsUnavailable()
-			var obj *highbay.UnavailableEarlierRequest
-			if actual != nil {
-				obj = unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(actual)
-			}
-			u := res.State
-			u.SetUnavailable((*highbay.UnavailableEarlierRequest)(obj))
-			res.State = u
+	switch string(v.State.Kind()) {
+	case "agreed":
+		actual, _ := v.State.AsAgreed()
+		var obj *highbay.EarlierRequestAgreement
+		if actual != nil {
+			obj = unmarshalEarlierRequestAgreementResponseBodyToHighbayEarlierRequestAgreement(actual)
 		}
+		u := res.State
+		u.SetAgreed((*highbay.EarlierRequestAgreement)(obj))
+		res.State = u
+	case "proposal":
+		actual, _ := v.State.AsProposal()
+		var obj *highbay.EarlierProposal
+		if actual != nil {
+			obj = unmarshalEarlierProposalResponseBodyToHighbayEarlierProposal(actual)
+		}
+		u := res.State
+		u.SetProposal((*highbay.EarlierProposal)(obj))
+		res.State = u
+	case "revised":
+		actual, _ := v.State.AsRevised()
+		var obj *highbay.RevisedEarlierRequest
+		if actual != nil {
+			obj = unmarshalRevisedEarlierRequestResponseBodyToHighbayRevisedEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetRevised((*highbay.RevisedEarlierRequest)(obj))
+		res.State = u
+	case "unavailable":
+		actual, _ := v.State.AsUnavailable()
+		var obj *highbay.UnavailableEarlierRequest
+		if actual != nil {
+			obj = unmarshalUnavailableEarlierRequestResponseBodyToHighbayUnavailableEarlierRequest(actual)
+		}
+		u := res.State
+		u.SetUnavailable((*highbay.UnavailableEarlierRequest)(obj))
+		res.State = u
 	}
 
 	return res

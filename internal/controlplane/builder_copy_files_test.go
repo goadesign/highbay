@@ -48,7 +48,7 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	_, err = getBuilderMaterial(cp, builder)
 	var blocked *genhighbay.CopyOffBranch
 	require.ErrorAs(t, err, &blocked)
-	workspace, err := cp.GetWorkspace(user, nil)
+	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{untitled.reference()}, workspace.SetAsideAgreements)
 	for _, summary := range workspace.AgreementSummaries {
@@ -68,15 +68,15 @@ func TestBuilderWorkingCopyFileReads(t *testing.T) {
 	moved := filepath.Join(t.TempDir(), "moved-working-copy")
 	require.NoError(t, os.Rename(dir, moved))
 	_, err = cp.ListBuildWorkingCopyFiles(user, list)
-	assertRefused(t, err, "working_folder_missing")
-	assert.ErrorContains(t, err, "Restore it before checking again.")
+	assertRefused(t, err, "not_found")
+	assert.ErrorContains(t, err, "The Builder's current working copy is missing.")
 	_, err = cp.GetBuildWorkingCopyFile(user, &genhighbay.GetBuildWorkingCopyFilePayload{
 		TargetID: target, ReviewID: review.ID, Revision: before.Revision, File: workingCopyFileKey("rate.txt"),
 	})
-	assertRefused(t, err, "working_folder_missing")
+	assertRefused(t, err, "not_found")
 	_, err = cp.CheckBuildWorkingCopy(user, &genhighbay.CheckBuildWorkingCopyPayload{TargetID: target, ReviewID: review.ID})
 	assertRefused(t, err, "unavailable")
-	assert.ErrorContains(t, err, "Restore it before checking again.")
+	assert.ErrorContains(t, err, "Restore the copy, then check it again.")
 	require.NoError(t, os.Rename(moved, dir))
 
 	// Last-check matches use exact path bytes even when search would find a

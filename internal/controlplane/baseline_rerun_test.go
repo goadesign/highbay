@@ -64,7 +64,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	_, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	current, err := cp.GetWorkspace(user, nil)
+	current, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, current.Adoption)
 	require.Equal(t, genhighbay.WorkspaceNextAction("fix_tests"), current.Adoption.NextAction)
@@ -160,7 +160,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 	_, err = client.RerunBaselineCheck(user, request)
 	assert.Equal(t, "conflict", goaErrorName(err))
 	assert.ErrorContains(t, err, "Review the current baseline status in Discover.")
-	checking, err := cp.GetWorkspace(user, nil)
+	checking, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, checking.Adoption)
 	assert.Equal(t, rerun, checking.Adoption.Baseline)
@@ -181,7 +181,7 @@ func TestRerunBaselineChecksTheDisplayedFailure(t *testing.T) {
 
 	reopened := newControlPlane(t, opts)
 	reopened.work.wait(checkWork)
-	after, err := reopened.GetWorkspace(user, nil)
+	after, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, after.Adoption)
 	assert.Equal(t, rerun.OpID, after.Adoption.Baseline.OpID)
@@ -262,7 +262,7 @@ func TestRerunBaselineWaitsForOwnerAfterRestart(t *testing.T) {
 
 	reopened := newControlPlane(t, opts)
 	reopened.work.wait(checkWork)
-	view, err := reopened.GetWorkspace(user, nil)
+	view, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	assert.Equal(t, started.OpID, view.Adoption.Baseline.OpID)
@@ -318,7 +318,7 @@ func TestRerunKeepsOlderBaselineEvidence(t *testing.T) {
 	require.NoError(t, cp.Close())
 
 	reopened := newControlPlane(t, opts)
-	view, err := reopened.GetWorkspace(user, nil)
+	view, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	assert.Equal(t, second.OpID, view.Adoption.PreviousBaseline.OpID)
@@ -408,7 +408,7 @@ func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 
 	reopened := newControlPlane(t, opts)
 	reopened.work.wait(checkWork)
-	view, err := reopened.GetWorkspace(user, nil)
+	view, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
@@ -422,7 +422,7 @@ func TestBaselineCheckAfterRemountKeepsFailureEvidence(t *testing.T) {
 
 	settled := newControlPlane(t, opts)
 	settled.work.wait(checkWork)
-	after, err := settled.GetWorkspace(user, nil)
+	after, err := settled.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, after.Adoption)
 	assert.Equal(t, rechecked.OpID, after.Adoption.Baseline.OpID)

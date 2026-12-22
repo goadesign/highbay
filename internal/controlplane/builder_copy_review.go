@@ -35,9 +35,6 @@ type (
 	}
 )
 
-// errBuilderWorkingCopyMissing explains why an open review cannot read the copy.
-var errBuilderWorkingCopyMissing = errors.New("The Builder's working copy is missing. Restore it before checking again.")
-
 // CheckBuildWorkingCopy rechecks the Git condition without moving the copy.
 // A pass retires the owner request and makes the same assignment unread.
 func (c *ControlPlane) CheckBuildWorkingCopy(
@@ -267,7 +264,7 @@ func (c *ControlPlane) observeBuilderCopyReview(
 		return genhighbay.WorkingCopyReview{}, false, err
 	}
 	if !found {
-		return genhighbay.WorkingCopyReview{}, false, errBuilderWorkingCopyMissing
+		return genhighbay.WorkingCopyReview{}, false, errors.New("The Builder's working copy is missing. Restore the copy, then check it again.")
 	}
 	facts, err := copy.Facts(ctx)
 	if err != nil {

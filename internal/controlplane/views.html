@@ -102913,11 +102913,8 @@ return { path: "/project/update", body: void 0 };
 function encodeApplyUpdate(request) {
 return { path: "/project/update", body: JSON.stringify(request) };
 }
-function encodeGetWorkspace(request) {
-let query = new URLSearchParams();
-request.baseline_details !== void 0 && query.set("baseline_details", String(request.baseline_details)), request.waiting_agreement_details !== void 0 && query.set("waiting_agreement_details", String(request.waiting_agreement_details));
-let search = query.toString();
-return { path: "/workspace/overview" + (search === "" ? "" : "?" + search), body: void 0 };
+function encodeGetWorkspace(_request) {
+return { path: "/workspace/overview", body: void 0 };
 }
 function encodeRunBaselineCheck(request) {
 return { path: "/workspace/adoption/baseline", body: JSON.stringify(request) };
@@ -103150,7 +103147,7 @@ return { path: "/cp1/model", body: JSON.stringify(request) };
 }
 function encodeGetStudioSnapshot(request) {
 let query = new URLSearchParams();
-request.change_id !== void 0 && query.set("change_id", String(request.change_id)), request.request_revision !== void 0 && query.set("request_revision", String(request.request_revision)), request.earlier_request_states !== void 0 && query.set("earlier_request_states", String(request.earlier_request_states));
+request.change_id !== void 0 && query.set("change_id", String(request.change_id)), request.request_revision !== void 0 && query.set("request_revision", String(request.request_revision));
 let search = query.toString();
 return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: void 0 };
 }
@@ -107580,6 +107577,7 @@ additionalProperties: !1
 EarlierRequest: {
 type: "object",
 required: [
+"state",
 "change_id",
 "request_revision"
 ],
@@ -117546,6 +117544,7 @@ required: [
 "ready_agreements",
 "waiting_agreements",
 "preparing_agreements",
+"waiting_agreement_details",
 "set_aside_agreements",
 "checkable_merges",
 "agreement_summaries",
@@ -119138,8 +119137,7 @@ let targetID = openBuild.target_progress?.target.id, [read, design] = await Prom
 openBuild.target_progress === void 0 ? null : request("get_build", { change_id: openBuild.change_id }, signal),
 targetID === void 0 || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
 change_id: openBuild.change_id,
-request_revision: openBuild.request_revision,
-earlier_request_states: !0
+request_revision: openBuild.request_revision
 }, signal)
 ]);
 if (signal.aborted || read !== null && !read.ok && read.kind === "session") return { aborted: !0 };
@@ -119264,8 +119262,7 @@ if (keepDraft() && retain !== null)
 return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
 let requested = changed && (opened.saved || pinEarlierDesign || keepDraft()) ? opened.revision : published.request_revision, snapshot = await request("get_studio_snapshot", {
 change_id: current.id,
-request_revision: requested,
-earlier_request_states: !0
+request_revision: requested
 }, signal);
 if (signal.aborted || !snapshot.ok && snapshot.kind === "session") return { kind: "aborted" };
 if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
@@ -123624,12 +123621,12 @@ payload: { agreements, base: { kind: "current_target", target_id: target.target.
 };
 }
 function buildWorkspaceAgreementLists(workspace, agreementTitles, missingAgreementTitle, onSetAside, onRestore) {
-let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2?.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2?.approval_blockers.map(changeRevisionKey)), earlierRequests = activeTarget !== void 0 && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests", orderNext = "Set it aside to check which request can be added next.", waitingRow = (agreement, detail) => {
+let agreementRow = (agreement) => agreementRowFor(agreement, agreementTitles), activeTarget = workspace.open_build?.target_progress?.target, details2 = workspace.waiting_agreement_details, blocker = details2.order_blocker, blockerKey = blocker === void 0 ? void 0 : changeRevisionKey(blocker), blockerTitle = blockerKey === void 0 ? void 0 : agreementTitles.get(blockerKey), readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey)), approvalBlockers = new Set(details2.approval_blockers.map(changeRevisionKey)), earlierRequests = activeTarget !== void 0 && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests", orderNext = "Set it aside to check which request can be added next.", waitingRow = (agreement, detail) => {
 let row = agreementRow(agreement), holdsApproval = approvalBlockers.has(row.id);
 return {
 ...row,
 detail: [detail, holdsApproval ? "Before approval, include this fix or set it aside." : void 0].filter(Boolean).join(" ") || void 0,
-setAside: missingAgreementTitle || details2 === void 0 ? void 0 : {
+setAside: missingAgreementTitle ? void 0 : {
 kind: "waiting",
 id: row.id,
 title: row.title,
@@ -130543,7 +130540,7 @@ conflict: "The index has unresolved entries for this file.",
 metadata_only: "The file\u2019s metadata changed. Its text is unchanged."
 };
 function WorkingCopyFilesPane({ review, request, onClose }) {
-let [search, setSearch] = (0, import_react61.useState)(""), [query, setQuery] = (0, import_react61.useState)(""), [page, setPage] = (0, import_react61.useState)(), [selection, setSelection] = (0, import_react61.useState)(), [missingPath, setMissingPath] = (0, import_react61.useState)(), [file2, setFile] = (0, import_react61.useState)(), [busy, setBusy] = (0, import_react61.useState)(!0), [failure2, setFailure] = (0, import_react61.useState)(), requestRef = (0, import_react61.useRef)(null), opener = (0, import_react61.useRef)(null), searchInput = (0, import_react61.useRef)(null), body = (0, import_react61.useRef)(null), back = (0, import_react61.useRef)(null), retry = (0, import_react61.useRef)(null), focusAfterRetry = (0, import_react61.useRef)(!1), listScrollTop = (0, import_react61.useRef)(0), failureName = failure2?.body?.name, copyMissing = failureName === "working_folder_missing", reviewClosed = failureName === "not_found" || failureName === "target_changed", listUnavailable = copyMissing || reviewClosed, showingFile = selection !== void 0 && !listUnavailable, stale = failureName === "working_copy_file_missing" || failure2?.status === 403 || failure2?.status === 409, canRetry = copyMissing || failure2 !== void 0 && selection === void 0 && !reviewClosed, beginRead = (0, import_react61.useCallback)(() => {
+let [search, setSearch] = (0, import_react61.useState)(""), [query, setQuery] = (0, import_react61.useState)(""), [page, setPage] = (0, import_react61.useState)(), [selection, setSelection] = (0, import_react61.useState)(), [missingPath, setMissingPath] = (0, import_react61.useState)(), [file2, setFile] = (0, import_react61.useState)(), [busy, setBusy] = (0, import_react61.useState)(!0), [failure2, setFailure] = (0, import_react61.useState)(), requestRef = (0, import_react61.useRef)(null), opener = (0, import_react61.useRef)(null), searchInput = (0, import_react61.useRef)(null), body = (0, import_react61.useRef)(null), back = (0, import_react61.useRef)(null), listScrollTop = (0, import_react61.useRef)(0), failureName = failure2?.body?.name, listUnavailable = failureName === "not_found" || failureName === "target_changed", showingFile = selection !== void 0 && !listUnavailable, stale = failureName === "working_copy_file_missing" || failure2?.status === 403 || failure2?.status === 409, beginRead = (0, import_react61.useCallback)(() => {
 requestRef.current?.abort();
 let controller = new AbortController();
 return requestRef.current = controller, setBusy(!0), controller.signal;
@@ -130588,9 +130585,7 @@ else if (opener.current !== null) {
 let rowAvailable = opener.current.isConnected && !opener.current.disabled;
 (rowAvailable ? opener.current : searchInput.current)?.focus({ preventScroll: !0 }), body.current !== null && (body.current.scrollTop = rowAvailable ? listScrollTop.current : 0), opener.current = null;
 }
-}, [selection]), (0, import_react61.useLayoutEffect)(() => {
-busy || !focusAfterRetry.current || (focusAfterRetry.current = !1, document.activeElement === document.body && (retry.current ?? searchInput.current)?.focus({ preventScroll: !0 }));
-}, [busy, canRetry]);
+}, [selection]);
 function backToFiles(reopen) {
 if (setSelection(void 0), setFile(void 0), reopen) {
 loadPage(query);
@@ -130657,9 +130652,7 @@ file2 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(WorkingC
 ] }) : null,
 busy ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("p", { role: "status", children: selection === void 0 ? "Reading current files\u2026" : "Reading this file\u2026" }) : null,
 failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime87.jsx)("p", { role: "status", children: failure2.message }),
-canRetry ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(Button, { ref: retry, variant: "secondary", "aria-disabled": busy || void 0, onClick: (event) => {
-busy || (focusAfterRetry.current = document.activeElement === event.currentTarget, backToFiles(!0));
-}, children: copyMissing ? "Check files again" : "Reopen current list" }) : null
+failure2 !== void 0 && selection === void 0 && !listUnavailable ? /* @__PURE__ */ (0, import_jsx_runtime87.jsx)(Button, { variant: "secondary", disabled: busy, onClick: () => void loadPage(query), children: "Reopen current list" }) : null
 ]
 }
 );
@@ -137449,7 +137442,7 @@ JSON.stringify([changeID, revision, row.target])
 }
 
 function earlierRequestStates(pending, workspace) {
-let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state?.kind).lastIndexOf("agreed"), states = {
+let ready = new Set(workspace.ready_proposals.map(changeRevisionKey)), lastAgreed = pending.map((request) => request.state.kind).lastIndexOf("agreed"), states = {
 included: [],
 notReady: [],
 agreeFirst: [],
@@ -137460,7 +137453,7 @@ missing: []
 };
 return pending.forEach((request, index2) => {
 let id = changeRevisionKey(request), changeID = request.change_id, title = listedRequest(workspace, changeID)?.summary, atRevision = { kind: "change", id: changeID, proposal: { revision: request.request_revision } }, state = request.state;
-switch (state?.kind) {
+switch (state.kind) {
 case "agreed": {
 let agreement = changeRevisionKey({ change_id: changeID, request_revision: state.agreed_revision });
 states.alreadyAgreed.push({
@@ -137481,7 +137474,7 @@ break;
 case "revised":
 states.changed.push({ id, changeID, title, address: { kind: "change", id: changeID } });
 break;
-default:
+case "unavailable":
 placeUnavailable(states, request, workspace);
 }
 }), states;
@@ -137887,8 +137880,7 @@ proposal: { revision: (successor ?? card).request_revision }
 }, changeUpdates = card?.design_updates, receipt = address.kind === "change" ? address.proposal?.receipt : void 0, receiptUpdate = receipt?.kind === "update" ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID) : void 0, receiptDrafts = card === void 0 || disabled ? void 0 : {
 readCurrent: () => request("get_studio_snapshot", {
 change_id: card.change_id,
-request_revision: (successor ?? card).request_revision,
-earlier_request_states: !0
+request_revision: (successor ?? card).request_revision
 }),
 send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
 change_id: card.change_id,
@@ -138458,10 +138450,7 @@ function editingProposal(current) {
 return current.kind !== "change" || current.proposal === void 0 ? !1 : proposalPending || selected?.brief.change_id === current.id && selected.newerProposal !== void 0 || hasUnsentProposalDraft(draftScope, current, answerDraft) || companion.state.designNote?.changeID === current.id || !!document.activeElement?.closest(".ui-question-card") || current.proposal.design?.kind === "document" && (document.activeElement?.matches("textarea[data-document-offset]") || documentDrafts.hasUnsent(current.id, current.proposal.design.file));
 }
 async function refreshOnce(current, controller, preserveStage) {
-let overview = await request("get_workspace", {
-baseline_details: !0,
-waiting_agreement_details: !0
-}, controller.signal);
+let overview = await request("get_workspace", {}, controller.signal);
 if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && (reconnecting = !0, readError = { message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;

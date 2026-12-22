@@ -2272,9 +2272,8 @@ type GetWorkspaceResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
-	// The exact waiting agreements that affect build order or approval, returned
-	// only when requested.
-	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3099,9 +3098,8 @@ type DeferProposalResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
-	// The exact waiting agreements that affect build order or approval, returned
-	// only when requested.
-	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3403,9 +3401,8 @@ type SetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
-	// The exact waiting agreements that affect build order or approval, returned
-	// only when requested.
-	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -3472,9 +3469,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// Saved waiting agreements the Architect is checking against the project after
 	// a merge.
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
-	// The exact waiting agreements that affect build order or approval, returned
-	// only when requested.
-	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details,omitempty" json:"waiting_agreement_details,omitempty" xml:"waiting_agreement_details,omitempty"`
+	// The exact waiting agreements that affect build order or approval.
+	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
 	// Agreements set aside by the owner, including the revisions to name to
 	// restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
@@ -11934,25 +11930,6 @@ type ListBuildWorkingCopyFilesNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody is the type of the
-// "highbay" service "list_build_working_copy_files" endpoint HTTP response
-// body for the "working_folder_missing" error.
-type ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // ListBuildWorkingCopyFilesConflictResponseBody is the type of the "highbay"
 // service "list_build_working_copy_files" endpoint HTTP response body for the
 // "conflict" error.
@@ -12046,25 +12023,6 @@ type ListBuildWorkingCopyFilesForbiddenResponseBody struct {
 // service "get_build_working_copy_file" endpoint HTTP response body for the
 // "not_found" error.
 type GetBuildWorkingCopyFileNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// GetBuildWorkingCopyFileWorkingFolderMissingResponseBody is the type of the
-// "highbay" service "get_build_working_copy_file" endpoint HTTP response body
-// for the "working_folder_missing" error.
-type GetBuildWorkingCopyFileWorkingFolderMissingResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -18304,9 +18262,7 @@ type RunApprovalBlockedResponseBody struct {
 // EarlierRequestResponseBody is used to define fields on response body types.
 type EarlierRequestResponseBody struct {
 	// What the earlier request's Change Card shows now, read with this snapshot.
-	// Present on every item exactly when get_studio_snapshot is called with
-	// earlier_request_states.
-	State *EarlierRequestStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	State EarlierRequestStateResponseBody `form:"state" json:"state" xml:"state"`
 	// Identifier of the Change Card.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Identifier of the exact saved revision.
@@ -51489,21 +51445,6 @@ func NewListBuildWorkingCopyFilesNotFoundResponseBody(res *goa.ServiceError) *Li
 	return body
 }
 
-// NewListBuildWorkingCopyFilesWorkingFolderMissingResponseBody builds the HTTP
-// response body from the result of the "list_build_working_copy_files"
-// endpoint of the "highbay" service.
-func NewListBuildWorkingCopyFilesWorkingFolderMissingResponseBody(res *goa.ServiceError) *ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody {
-	body := &ListBuildWorkingCopyFilesWorkingFolderMissingResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewListBuildWorkingCopyFilesConflictResponseBody builds the HTTP response
 // body from the result of the "list_build_working_copy_files" endpoint of the
 // "highbay" service.
@@ -51583,21 +51524,6 @@ func NewListBuildWorkingCopyFilesForbiddenResponseBody(res *goa.ServiceError) *L
 // "highbay" service.
 func NewGetBuildWorkingCopyFileNotFoundResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileNotFoundResponseBody {
 	body := &GetBuildWorkingCopyFileNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewGetBuildWorkingCopyFileWorkingFolderMissingResponseBody builds the HTTP
-// response body from the result of the "get_build_working_copy_file" endpoint
-// of the "highbay" service.
-func NewGetBuildWorkingCopyFileWorkingFolderMissingResponseBody(res *goa.ServiceError) *GetBuildWorkingCopyFileWorkingFolderMissingResponseBody {
-	body := &GetBuildWorkingCopyFileWorkingFolderMissingResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -54078,16 +54004,6 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 	return v
 }
 
-// NewGetWorkspacePayload builds a highbay service get_workspace endpoint
-// payload.
-func NewGetWorkspacePayload(baselineDetails *bool, waitingAgreementDetails *bool) *highbay.GetWorkspacePayload {
-	v := &highbay.GetWorkspacePayload{}
-	v.BaselineDetails = baselineDetails
-	v.WaitingAgreementDetails = waitingAgreementDetails
-
-	return v
-}
-
 // NewWaitForChangesPayload builds a highbay service wait_for_changes endpoint
 // payload.
 func NewWaitForChangesPayload(since string) *highbay.WaitForChangesPayload {
@@ -54792,11 +54708,10 @@ func NewGetRevisionRepositoryDocumentPayload(changeID string, requestRevision st
 
 // NewGetStudioSnapshotPayload builds a highbay service get_studio_snapshot
 // endpoint payload.
-func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string, earlierRequestStates *bool) *highbay.GetStudioSnapshotPayload {
+func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string) *highbay.GetStudioSnapshotPayload {
 	v := &highbay.GetStudioSnapshotPayload{}
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
-	v.EarlierRequestStates = earlierRequestStates
 
 	return v
 }

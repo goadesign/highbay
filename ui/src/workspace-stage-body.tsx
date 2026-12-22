@@ -540,7 +540,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const receiptDrafts: ReceiptDraftActions | undefined = card === undefined || disabled
     ? undefined : {
       readCurrent: () => request("get_studio_snapshot", {
-        change_id: card.change_id, request_revision: (successor ?? card).request_revision, earlier_request_states: true,
+        change_id: card.change_id, request_revision: (successor ?? card).request_revision,
       }),
       send: (revision, answer, storage) => onUpdateProposal("answer_decisions", {
         change_id: card.change_id, request_revision: revision, answers: [answer],

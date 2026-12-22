@@ -46,16 +46,11 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
   const searchInput = useRef<HTMLInputElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
-  const retry = useRef<HTMLButtonElement | null>(null);
-  const focusAfterRetry = useRef(false);
   const listScrollTop = useRef(0);
   const failureName = failure?.body?.name;
-  const copyMissing = failureName === "working_folder_missing";
-  const reviewClosed = failureName === "not_found" || failureName === "target_changed";
-  const listUnavailable = copyMissing || reviewClosed;
+  const listUnavailable = failureName === "not_found" || failureName === "target_changed";
   const showingFile = selection !== undefined && !listUnavailable;
   const stale = failureName === "working_copy_file_missing" || failure?.status === 403 || failure?.status === 409;
-  const canRetry = copyMissing || failure !== undefined && selection === undefined && !reviewClosed;
 
   const beginRead = useCallback(() => {
     requestRef.current?.abort();
@@ -139,12 +134,6 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
     }
   }, [selection]);
 
-  useLayoutEffect(() => {
-    if (busy || !focusAfterRetry.current) return;
-    focusAfterRetry.current = false;
-    if (document.activeElement === document.body) (retry.current ?? searchInput.current)?.focus({ preventScroll: true });
-  }, [busy, canRetry]);
-
   function backToFiles(reopen: boolean) {
     setSelection(undefined);
     setFile(undefined);
@@ -209,12 +198,8 @@ export function WorkingCopyFilesPane({ review, request, onClose }: WorkingCopyFi
       )}
       {busy ? <p role="status">{selection === undefined ? "Reading current files…" : "Reading this file…"}</p> : null}
       {failure === undefined || busy ? null : <p role="status">{failure.message}</p>}
-      {canRetry ? (
-        <Button ref={retry} variant="secondary" aria-disabled={busy || undefined} onClick={(event) => {
-          if (busy) return;
-          focusAfterRetry.current = document.activeElement === event.currentTarget;
-          backToFiles(true);
-        }}>{copyMissing ? "Check files again" : "Reopen current list"}</Button>
+      {failure !== undefined && selection === undefined && !listUnavailable ? (
+        <Button variant="secondary" disabled={busy} onClick={() => void loadPage(query)}>Reopen current list</Button>
       ) : null}
     </DetailPane>
   );

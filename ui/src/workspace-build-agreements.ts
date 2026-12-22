@@ -64,11 +64,11 @@ export function buildWorkspaceAgreementLists(
   const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
   const activeTarget = workspace.open_build?.target_progress?.target;
   const details = workspace.waiting_agreement_details;
-  const blocker = details?.order_blocker;
+  const blocker = details.order_blocker;
   const blockerKey = blocker === undefined ? undefined : changeRevisionKey(blocker);
   const blockerTitle = blockerKey === undefined ? undefined : agreementTitles.get(blockerKey);
   const readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey));
-  const approvalBlockers = new Set(details?.approval_blockers.map(changeRevisionKey));
+  const approvalBlockers = new Set(details.approval_blockers.map(changeRevisionKey));
   const earlierRequests = activeTarget !== undefined && readyKeys.size === 0 ? "the requests in this build" : "the earlier requests";
   const orderNext = "Set it aside to check which request can be added next.";
 
@@ -79,7 +79,7 @@ export function buildWorkspaceAgreementLists(
     const approval = holdsApproval ? "Before approval, include this fix or set it aside." : undefined;
     return {
       ...row, detail: [detail, approval].filter(Boolean).join(" ") || undefined,
-      setAside: missingAgreementTitle || details === undefined ? undefined : {
+      setAside: missingAgreementTitle ? undefined : {
         kind: "waiting", id: row.id, title: row.title, holdsApproval, blocksOrder: row.id === blockerKey,
         confirm: () => onSetAside({ agreement, from: { kind: "waiting" } }),
       },

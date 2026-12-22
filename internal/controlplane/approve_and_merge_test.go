@@ -40,7 +40,7 @@ func TestApproveAndMerge(t *testing.T) {
 			From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 		})
 		assertRefusalSays(t, err, "conflict", "This request revision has already merged.")
-		workspace, err := f.cp.GetWorkspace(f.ctx, nil)
+		workspace, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		assert.Empty(t, workspace.SetAsideAgreements)
 		require.Len(t, workspace.Merged, 1)
@@ -220,7 +220,7 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NotNil(t, proposed.ProposedRevision)
 		enhancement := adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
 		require.NotEqual(t, f.payload.RequestRevision, enhancement.RequestRevision)
-		workspace, err := f.cp.GetWorkspace(f.ctx, nil)
+		workspace, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		var verdict *genhighbay.WorkspaceVerdict
 		for _, pending := range workspace.Waiting {
@@ -267,16 +267,13 @@ func TestApproveAndMerge(t *testing.T) {
 		f, included, older, fix := waitingFixMergeFixture(t)
 		const reason = "A confirmed defect blocks approval of this result. " +
 			"The required fix is “Keep every accepted refund in account history”."
-		overview, err := f.cp.GetWorkspace(f.ctx, &genhighbay.GetWorkspacePayload{WaitingAgreementDetails: new(true)})
+		overview, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		require.NotNil(t, overview.WaitingAgreementDetails)
 		assert.Equal(t, older, overview.WaitingAgreementDetails.OrderBlocker)
 		assert.Equal(t, []*genhighbay.BuildAgreement{fix}, overview.WaitingAgreementDetails.ApprovalBlockers)
 		assert.Equal(t, []*genhighbay.BuildAgreement{older, fix}, overview.WaitingAgreements)
 		assert.Empty(t, overview.ReadyAgreements)
-		legacy, err := f.cp.GetWorkspace(f.ctx, nil)
-		require.NoError(t, err)
-		assert.Nil(t, legacy.WaitingAgreementDetails, "an open older page must still be able to decode the workspace")
 
 		review, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID})
 		require.NoError(t, err)
@@ -326,7 +323,7 @@ func TestApproveAndMerge(t *testing.T) {
 		require.True(t, ok)
 		_, err = f.cp.ApproveAndMerge(f.ctx, f.approveAndMerge(completed.Report.ReportDigest))
 		require.NoError(t, err)
-		landed, err := f.cp.GetWorkspace(f.ctx, nil)
+		landed, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		assert.Contains(t, landed.WaitingAgreements, older, "landing the verified revision keeps unrelated waiting work")
 		assert.Equal(t, []*genhighbay.BuildAgreement{fix}, landed.SetAsideAgreements)
@@ -372,7 +369,7 @@ func TestApproveAndMerge(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Equal(t, result, reopened.MergedBranch)
-		project, err := f.cp.GetWorkspace(f.ctx, nil)
+		project, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		require.Len(t, project.Merged, 1)
 		assert.Equal(t, f.payload.RunID, project.Merged[0].RunID)
@@ -455,7 +452,7 @@ func TestOpenBuildMergedInGit(t *testing.T) {
 	assert.Equal(t, f.payload.RunID, observed.RunID)
 	assert.Equal(t, f.payload.TargetID, observed.TargetID)
 
-	project, err := f.cp.GetWorkspace(f.ctx, nil)
+	project, err := f.cp.GetWorkspace(f.ctx)
 	require.NoError(t, err)
 	assert.Empty(t, project.SetAsideAgreements)
 	require.Len(t, project.Merged, 1)
@@ -498,7 +495,7 @@ func TestWaitingFixesBeforeApproval(t *testing.T) {
 	secondRef := &genhighbay.BuildAgreement{ChangeID: later.ChangeID, RequestRevision: secondAgreed.RequestRevision}
 	readWaiting := func(refs ...*genhighbay.BuildAgreement) *genhighbay.WorkspaceOverview {
 		t.Helper()
-		view, err := f.cp.GetWorkspace(f.ctx, &genhighbay.GetWorkspacePayload{WaitingAgreementDetails: new(true)})
+		view, err := f.cp.GetWorkspace(f.ctx)
 		require.NoError(t, err)
 		require.NotNil(t, view.WaitingAgreementDetails)
 		assert.Equal(t, refs, view.WaitingAgreementDetails.ApprovalBlockers)
@@ -526,7 +523,8 @@ func TestWaitingFixesBeforeApproval(t *testing.T) {
 		Agreement: secondRef, From: genhighbay.NewAgreementPlacementWaiting(&genhighbay.BuildWaitingAgreement{}),
 	})
 	require.NoError(t, err)
-	assert.Nil(t, result.WaitingAgreementDetails, "older callers still decode the mutation response")
+	require.NotNil(t, result.WaitingAgreementDetails)
+	assert.Equal(t, []*genhighbay.BuildAgreement{firstRef}, result.WaitingAgreementDetails.ApprovalBlockers)
 	after := readWaiting(firstRef)
 	assert.NotEqual(t, before.Version, after.Version)
 	assert.Equal(t, []*genhighbay.BuildAgreement{secondRef}, after.SetAsideAgreements)
