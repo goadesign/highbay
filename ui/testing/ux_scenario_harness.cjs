@@ -6050,6 +6050,10 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         if ((await until(target, `document.activeElement === ${field}`)).timed_out) {
           throw new Error("Message did not focus the Builder's editor on the phone");
         }
+        const fieldAudience = await evaluate(target, `document.getElementById(${field}.getAttribute("aria-describedby"))?.textContent.trim()`);
+        if (!/^Notify Builder( · \S.*)? and anyone you @mention\. Everyone in Project channel can read your message\.$/.test(fieldAudience ?? "")) {
+          throw new Error(`The focused Builder editor was described as ${JSON.stringify(fieldAudience)}, not by who reads and is notified by the message`);
+        }
         await target.dt.send("Input.insertText", { text: words }, target.sessionId);
         const editor = `(() => {
           const field = ${field};
@@ -6904,8 +6908,11 @@ async function exerciseInspectionQuestion(tab, proposalURL, viewports, themes, c
   if (ask.timed_out) throw new Error("Reselecting authored text did not restore Ask Architect");
   await evaluate(tab, "document.querySelector('.document-question button').click()");
   const modal = "document.querySelector('#workspace-design-note[open]')";
-  const preview = await until(tab, `${modal}?.querySelector('blockquote')?.textContent === ${JSON.stringify(passage)} &&
-    ${modal}?.innerText.includes('the selected passage will appear in Project channel')`);
+  const preview = await until(tab, `${modal}?.querySelector('figure blockquote')?.textContent === ${JSON.stringify(passage)} &&
+    ${modal}?.querySelector('figcaption')?.textContent.trim() === 'Selected passage, included with your message' &&
+    (${modal}?.querySelector('textarea')?.getAttribute('aria-describedby') ?? '').split(' ')
+      .map(id => document.getElementById(id)?.textContent.trim()).join(' | ') ===
+      'Notify Architect and anyone you @mention. Everyone in Project channel can read your message. | Selected passage, included with your message'`);
   if (preview.timed_out) throw new Error("The send dialog did not show exactly what it shares and where");
   const phone = viewports.filter(viewport => viewport.mobile).at(-1) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);

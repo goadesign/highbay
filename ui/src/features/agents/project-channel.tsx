@@ -3,7 +3,7 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton,
-  RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown, usePresence,
+  ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, renderMessageMarkdown, usePresence,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import { verificationReplyAddress, type VerdictAddress } from "../../domain/journey";
@@ -19,8 +19,8 @@ import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, Team
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 import type { ChannelDraftNotice, ChannelReplyChoice } from "./channel-draft";
 import {
-  ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, ProjectChannelAudience,
-  channelNotificationOptions, focusEditorFromSend, type DeliveryStartAction,
+  ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, channelNotificationOptions, focusEditorFromSend,
+  type DeliveryStartAction,
 } from "./quick-message";
 
 interface MentionCandidate {
