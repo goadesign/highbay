@@ -3740,9 +3740,17 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await checkBaselineAfterDeviceChange(tab, input, savedAddress);
   await checkBaselineRerunInDiscover(dt, tab, input, savedAddress, savedCommit);
 
-  // A later commit can become a known failure while this same request stays saved.
-  const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
-  if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  // A commit made while the tab is hidden appears when the saved request is visible again.
+  const laterTab = await openTab(dt);
+  try {
+    if ((await until(tab, "document.visibilityState === 'hidden'")).timed_out) {
+      throw new Error("The saved request tab did not become hidden");
+    }
+    const advanced = await fetch(input.origin + "/__test/commit-unfixed", { method: "POST" });
+    if (!advanced.ok) throw new Error("could not advance to another failing commit: " + advanced.status);
+  } finally {
+    await closeTab(dt, tab, laterTab);
+  }
   const newerCommit = await evaluate(tab,
     `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
       .then(async (response) => {
@@ -3759,12 +3767,15 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   const failedAgain = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
     Boolean(document.querySelector('.adoption-baseline button[data-variant="primary"]'))`;
   if ((await until(tab, failedAgain)).timed_out) throw new Error("The newer commit did not report its failed baseline");
-  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Check for repository changes')?.click(), true`);
-  // The local go.work and its symlinks from the earlier blocker check are still untracked.
-  if ((await until(tab, `document.querySelector('.adoption-baseline [role="status"]')
-    ?.textContent === 'To check a local fix, commit it first.'`)).timed_out) {
-    throw new Error("Rechecking with uncommitted files did not say to commit a local fix");
+  const recoveryCopy = await evaluate(tab, `(() => {
+    const card = document.querySelector('.adoption-card');
+    return card?.innerText.includes('Checked commit ' + ${JSON.stringify(newerCommit.slice(0, 7))}) &&
+      card.innerText.includes('Commit your fix to test it here.') &&
+      !card.innerText.includes('Check for repository changes') &&
+      !card.innerText.includes('before starting a Build');
+  })()`);
+  if (!recoveryCopy) {
+    throw new Error("Failed tests did not name the checked commit and the next step for a local fix");
   }
   const changeID = new URL(savedAddress).searchParams.get("change");
   const startPath = "/workspace/adoption/briefs/" + encodeURIComponent(changeID) + "/start";
@@ -3794,11 +3805,26 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "adoption-brief-newer-failed");
   await setViewport(tab, 1440, 900);
 
-  // Commit a fix in the repo; wait_for_changes refreshes the open brief with action: "start".
-  const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
-  if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+  // Drop the workspace read that follows the commit. Reconnect must show the new commit.
+  const reconnecting = `document.querySelector('.recovery-banner')?.textContent.includes('Reconnecting to the Highbay server')`;
+  await evaluate(tab, `(() => {
+    const read = window.fetch;
+    window.__restoreAdoptionConnection = () => { window.fetch = read; };
+    window.fetch = (route, options) => route === '/workspace/overview'
+      ? Promise.reject(new TypeError('The workspace connection dropped'))
+      : read(route, options);
+    return true;
+  })()`);
+  try {
+    const fixResp = await fetch(input.origin + "/__test/commit-fix", { method: "POST" });
+    if (!fixResp.ok) throw new Error("failed to commit fix: " + fixResp.status);
+    if ((await until(tab, reconnecting)).timed_out) throw new Error("Discover did not show the dropped workspace connection");
+  } finally {
+    await evaluate(tab, "window.__restoreAdoptionConnection(); delete window.__restoreAdoptionConnection; true");
+  }
   const staleCommitOffered = await until(tab,
-    `Boolean(document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
+    `Boolean(!(${reconnecting}) && location.href === ${JSON.stringify(savedAddress)} &&
+      document.querySelector('main h1')?.textContent === 'Repository moved to a newer commit' &&
       Array.from(document.querySelectorAll('.brief-delivery button')).some((b) => b.textContent.trim() === 'Start designing'))`);
   if (staleCommitOffered.timed_out) {
     throw new Error("Commit fix did not offer Start designing on new commit: " +

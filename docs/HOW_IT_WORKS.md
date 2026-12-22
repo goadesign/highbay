@@ -166,8 +166,8 @@ observed repository class, module path, commit, and any readiness findings:
   reopen the check that prompted it. This action also appears under **Earlier
   repair** when a later repository check is current and the saved request is
   scoped to the repair's starting commit or merged fix. To fix the tests
-  yourself, commit the fix and select **Check for repository changes**. Run the
-  check on the new commit, then select **Start designing** once it passes.
+  yourself, commit the fix. The new commit appears automatically in Discover.
+  Select **Check commit** to run its tests, then select **Start designing** once they pass.
   If you fixed the test runner and the committed code is the same, select
   **Rerun tests** on the current failure. Highbay runs that commit's
   tests again with your file and network access. The earlier output and

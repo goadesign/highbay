@@ -1247,7 +1247,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(baselineSummary(earlierFailure).detail, "Checked commit 1111111.");
   const retry = baselineSummary({ ...earlierFailure, next_action: "fix_tests" });
   assert.equal(retry.badgeLabel, "Tests failed");
-  assert.match(retry.detail, /Checked commit 1111111\. Rerun the tests locally/);
+  assert.equal(retry.detail, "Checked commit 1111111. Rerun the tests locally. Commit your fix to test it here.");
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
@@ -1584,7 +1584,8 @@ test("Discover views derive manual actions strictly from server brief.action and
     assert.match(failedHtml, /<h1>Existing tests failed<\/h1>/);
     assert.match(failedHtml, /Checked commit <code>bbbbbbb<\/code>/);
     assert.match(failedHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests/);
-    assert.match(failedHtml, /Check for repository changes[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.match(failedHtml, /Commit your fix to test it here\.[\s\S]*Add refund webhooks\.[\s\S]*requirements\.txt/);
+    assert.doesNotMatch(failedHtml, /Check for repository changes/);
     assert.equal((failedHtml.match(/class="brief-original"/g) ?? []).length, 1);
     assert.match(failedHtml, /Your request is saved\./);
     assert.doesNotMatch(failedHtml, /The Architect read this request|Start designing|Send to Architect/);
@@ -1796,12 +1797,13 @@ test("Discover views derive manual actions strictly from server brief.action and
         class: "go",
         source: "committed_tree",
         commit: commitA,
-        dirty: false,
+        dirty: true,
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
         findings: [
           { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one.", files: noFindingFiles },
           { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module.", files: noFindingFiles },
+          { code: "uncommitted_changes", severity: "warning", title: "Uncommitted changes in working tree", detail: "Commit or stash before starting a Build.", files: noFindingFiles },
         ],
       },
       next_action: "run_baseline",
@@ -1822,6 +1824,9 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.doesNotMatch(compactPanelHtml, /catch existing failures|file and network access/);
   assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
   assert.match(compactPanelHtml, /Highbay found a Go module\./);
+  assert.match(compactPanelHtml, /Uncommitted changes · Checks use committed files/);
+  assert.equal(compactPanelHtml.match(/Uncommitted changes/g)?.length, 1);
+  assert.doesNotMatch(compactPanelHtml, /before starting a Build/);
   assert.doesNotMatch(compactPanelHtml, /<details/);
 
   const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
@@ -2207,7 +2212,9 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenBaselineOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Check for repository changes/);
+  assert.match(canStartHtml, /data-variant="primary"[^>]*>View test results<\/button>[\s\S]*Have Highbay fix tests[\s\S]*Rerun tests/);
+  assert.match(canStartHtml, /Commit your fix to test it here\./);
+  assert.doesNotMatch(canStartHtml, /Check for repository changes/);
   const activeRepairAdoptionHtml = renderToStaticMarkup(React.createElement(AdoptionPanel, {
     adoption: failedAdoption,
     disabled: false,
@@ -18424,9 +18431,8 @@ test("Check again on a blocked commit says so once its own read still finds the 
       },
       next_action: "resolve_findings",
     });
-    const show = (adoption, inFeatureBrief = false) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
+    const show = (adoption) => ReactDOM.flushSync(() => root.render(React.createElement(panelModule.exports.AdoptionPanel, {
       adoption, disabled: false, startingBaseline: false, baselineError: null,
-      inFeatureBrief, canStartRepair: adoption.next_action === "fix_tests",
       onRunBaseline: () => {}, onOpenOutput: () => {}, onOpenBaselineOutput: () => {}, onStartRepair: () => {},
       renderFindingFiles: () => null,
       onRefresh: () => new Promise((resolve) => { reads.push(resolve); }),
@@ -18439,7 +18445,7 @@ test("Check again on a blocked commit says so once its own read still finds the 
       }
     };
     const button = () => Array.from(dom.window.document.querySelectorAll("button"))
-      .find((item) => ["Check again", "Check for repository changes", "Checking…"].includes(item.textContent));
+      .find((item) => ["Check again", "Checking…"].includes(item.textContent));
     const status = () => dom.window.document.querySelector('[role="status"]')?.textContent;
     const shown = read();
     show(shown);
@@ -18466,28 +18472,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
     assert.equal(button().textContent, "Check again");
     assert.equal(status(), "", "a check whose read was not shown says nothing");
 
-    const failedCheck = (dirty) => ({
-      repository: { ...read().repository, dirty, findings: [] },
-      baseline: {
-        state: "tests_failed", op_id: "1".repeat(32), commit: read().repository.commit,
-        module_path: "example.com/orders",
-      },
-      next_action: "fix_tests",
-    });
-    for (const [index, inFeatureBrief] of [false, true].entries()) {
-      show(failedCheck(false), inFeatureBrief);
-      assert.equal(status(), "", "the failed check waits for an explicit recheck");
-      assert.equal(button().textContent, "Check for repository changes");
-      ReactDOM.flushSync(() => button().click());
-      await settle(2 + index * 3, true);
-      assert.equal(status(), "No new commit found.");
-      ReactDOM.flushSync(() => button().click());
-      show(failedCheck(true), inFeatureBrief);
-      await settle(3 + index * 3, true);
-      assert.equal(status(), "To check a local fix, commit it first.");
-      ReactDOM.flushSync(() => button().click());
-      await settle(4 + index * 3, false);
-    }
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

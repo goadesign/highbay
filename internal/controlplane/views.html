@@ -118885,7 +118885,7 @@ return {
 badgeVariant: "destructive",
 badgeLabel: "Tests failed",
 heading: "Baseline tests",
-detail: adoption.next_action === "fix_tests" ? "Checked commit ".concat(checkedShort, ". Rerun the tests locally, or commit a fix and check again.") : "Checked commit ".concat(checkedShort, "."),
+detail: adoption.next_action === "fix_tests" ? "Checked commit ".concat(checkedShort, ". Rerun the tests locally. Commit your fix to test it here.") : "Checked commit ".concat(checkedShort, "."),
 stale: !1
 };
 case "setup_failed":
@@ -121114,7 +121114,7 @@ onOpenBaselineOutput,
 onRefresh,
 renderFindingFiles
 }) {
-let serviceNoticeID = (0, import_react34.useId)(), baselineNoticeID = (0, import_react34.useId)(), { check: check2, recheck } = useRepositoryRecheck(onRefresh), { repository, baseline, next_action: next } = adoption;
+let serviceNoticeID = (0, import_react34.useId)(), baselineNoticeID = (0, import_react34.useId)(), { repository, baseline, next_action: next } = adoption;
 if (repository.dependency_floor_block !== void 0) {
 let commit = repository.commit, prepare = canStartRepair && commit !== void 0 && onStartRepair !== void 0 ? () => onStartRepair(commit) : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
@@ -121142,11 +121142,11 @@ onRefresh,
 renderFindingFiles
 }
 );
-let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = canRunBaseline ? [
+let headBadge = adoptionReadinessBadge(adoption), currentCommit = repository.commit, commitShort = shortCommit(currentCommit), showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== void 0, committedGo = showBaseline && repository.source === "committed_tree", failedCheck = next === "fix_tests", servicePending = hasServiceCheck(adoption), showReview = showBoundaryReviewBadge && next === "review_service_imports", findings = repository.findings.filter(({ code }) => code !== "missing_golden_path_assets" && !(committedGo && code === "uncommitted_changes") && !(hideServiceNotice && code === "no_serving_entrypoint") && !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design"))), summary = showBaseline ? baselineSummary(adoption) : void 0, canRunBaseline = showBaseline && currentCommit !== void 0 && next === "run_baseline", continuesRequest = baselineContinuesRequest ? "If tests pass, Highbay runs any remaining repository checks before sending your saved request to the Architect." : void 0, baselineDetail = canRunBaseline ? [
 summary?.detail,
 requestSaved ? "Runs your tests locally." : "Run the tests locally before submitting a request.",
 continuesRequest
-].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", failedCheck = next === "fix_tests", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", sameCheckedCommit = failedCheck && check2?.read === !0 && check2.from.baseline?.op_id === baseline?.op_id && check2.from.repository.commit === currentCommit, quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
+].filter(Boolean).join(" ") : summary?.detail, baselineButtonLabel = startingBaseline ? "Starting check\u2026" : baseline !== void 0 && !summary?.stale && (baseline.state === "setup_failed" || baseline.state === "interrupted") ? "Retry tests" : summary?.stale ? "Check commit ".concat(commitShort) : "Test this commit", openCheckOutput = baseline?.state === "tests_failed" ? onOpenBaselineOutput : onOpenOutput, canViewOutput = baseline !== void 0 && baseline.state !== "running" && baseline.op_id !== "" && openCheckOutput !== void 0, baselineOnlyOutput = servicePending && baseline?.state === "passed", outputButtonLabel = baseline?.state === "tests_failed" ? "View test results" : baselineOnlyOutput ? "View baseline test output" : baseline?.state === "setup_failed" || baseline?.state === "interrupted" ? "View check details" : "View check output", rerunnable = failedCheck ? baseline : void 0, recovery = failedCheck && canStartRepair, compactRecovery = inFeatureBrief && recovery, outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed" : baselineOnlyOutput ? "Baseline test output" : "Baseline check output", quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info"), retryDependencies = next === "retry_design_dependencies", showHomeServiceFailure = serviceCheckAction !== void 0 && (retryDependencies || next === "retry_service_imports"), checkFailure = adoption.dependency_check_failure ?? adoption.import_check_failure?.message, homeServiceNotice = showHomeServiceFailure ? designStartNotice(adoption) : void 0, retryBrief = serviceCheckAction?.brief, retryStarting = serviceCheckAction?.starting === !0, retryError = serviceCheckAction?.error ?? null, repositoryFindings = findings.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
 "ul",
 {
 className: "adoption-findings",
@@ -121190,7 +121190,7 @@ commitShort === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)("
 "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("code", { children: commitShort })
 ] }),
-repository.dirty ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("span", { children: "Uncommitted changes" }) : null
+repository.dirty && !(committedGo && failedCheck) ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("span", { children: committedGo ? "Uncommitted changes \xB7 Checks use committed files" : "Uncommitted changes" }) : null
 ] })
 ] }),
 showBaseline && !showReview && !servicePending || requestSaved && headBadge.label === "Ready" ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Badge, { variant: headBadge.variant, children: headBadge.label })
@@ -121237,7 +121237,7 @@ baseline === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(impo
 " "
 ] }),
 requestSaved ? "Your request is saved. " : null,
-"Rerun the tests locally. ",
+"Rerun the tests locally. Commit your fix to test it here. ",
 continuesRequest ?? "Tests must pass before design can continue.",
 canStartRepair && onStartRepair !== void 0 ? " Highbay can prepare a fix on a separate branch for your review." : null
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(import_jsx_runtime57.Fragment, { children: [
@@ -121284,17 +121284,8 @@ onClick: () => onRerunBaseline(rerunnable.op_id),
 children: startingBaseline ? "Starting check\u2026" : "Rerun tests"
 }
 ),
-next === "fix_tests" || next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(
-Button,
-{
-variant: "secondary",
-disabled: disabled || failedCheck && check2?.read === !1,
-onClick: failedCheck ? () => recheck(adoption) : onRefresh,
-children: failedCheck ? check2?.read === !1 ? "Checking\u2026" : "Check for repository changes" : "Check again"
-}
-) : null
-] }),
-failedCheck ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("p", { className: "adoption-blocker-status", role: "status", children: sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null }) : null
+next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) : null
+] })
 ] }) : next === "resolve_findings" ? /* @__PURE__ */ (0, import_jsx_runtime57.jsx)("div", { className: "adoption-actions", children: /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(Button, { variant: "secondary", disabled, onClick: onRefresh, children: "Check again" }) }) : null,
 compactRecovery ? repositoryFindings : null
 ]

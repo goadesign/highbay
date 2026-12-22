@@ -129,7 +129,6 @@ export function AdoptionPanel({
 }: AdoptionPanelProps) {
   const serviceNoticeID = useId();
   const baselineNoticeID = useId();
-  const { check, recheck } = useRepositoryRecheck(onRefresh);
   const { repository, baseline, next_action: next } = adoption;
   if (repository.dependency_floor_block !== undefined) {
     const commit = repository.commit;
@@ -152,10 +151,13 @@ export function AdoptionPanel({
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
   const showBaseline = isGoRepositoryClass(repository.class) && currentCommit !== undefined;
+  const committedGo = showBaseline && repository.source === "committed_tree";
+  const failedCheck = next === "fix_tests";
   const servicePending = hasServiceCheck(adoption);
   const showReview = showBoundaryReviewBadge && next === "review_service_imports";
   const findings = repository.findings.filter(({ code }) =>
     code !== "missing_golden_path_assets" &&
+    !(committedGo && code === "uncommitted_changes") &&
     !(hideServiceNotice && code === "no_serving_entrypoint") &&
     !(strategyChoiceShown && (code === "missing_goa_project_design" || code === "missing_goa_service_design")));
   const summary = showBaseline ? baselineSummary(adoption) : undefined;
@@ -188,14 +190,11 @@ export function AdoptionPanel({
       : baseline?.state === "setup_failed" || baseline?.state === "interrupted"
         ? "View check details"
         : "View check output";
-  const failedCheck = next === "fix_tests";
   const rerunnable = failedCheck ? baseline : undefined;
   const recovery = failedCheck && canStartRepair;
   const compactRecovery = inFeatureBrief && recovery;
   const outputPaneTitle = baseline?.state === "tests_failed" ? "Baseline tests failed"
     : baselineOnlyOutput ? "Baseline test output" : "Baseline check output";
-  const sameCheckedCommit = failedCheck && check?.read === true && check.from.baseline?.op_id === baseline?.op_id &&
-    check.from.repository.commit === currentCommit;
   const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
   const retryDependencies = next === "retry_design_dependencies";
   const showHomeServiceFailure = serviceCheckAction !== undefined && (retryDependencies || next === "retry_service_imports");
@@ -245,7 +244,9 @@ export function AdoptionPanel({
           <div className="adoption-meta">
             {repository.module_path === undefined ? null : <code>{repository.module_path}</code>}
             {commitShort === undefined ? null : <span>Commit <code>{commitShort}</code></span>}
-            {repository.dirty ? <span>Uncommitted changes</span> : null}
+            {repository.dirty && !(committedGo && failedCheck) ? (
+              <span>{committedGo ? "Uncommitted changes · Checks use committed files" : "Uncommitted changes"}</span>
+            ) : null}
           </div>
         </div>
         {(showBaseline && !showReview && !servicePending) || (requestSaved && headBadge.label === "Ready")
@@ -302,7 +303,7 @@ export function AdoptionPanel({
             <p id={baselineNoticeID} className="adoption-baseline-copy">
               {baseline === undefined ? null : <>Checked commit <code>{shortCommit(baseline.commit)}</code>.{" "}</>}
               {requestSaved ? "Your request is saved. " : null}
-              Rerun the tests locally. {continuesRequest ?? "Tests must pass before design can continue."}
+              Rerun the tests locally. Commit your fix to test it here. {continuesRequest ?? "Tests must pass before design can continue."}
               {canStartRepair && onStartRepair !== undefined
                 ? " Highbay can prepare a fix on a separate branch for your review."
                 : null}
@@ -356,18 +357,12 @@ export function AdoptionPanel({
                 {startingBaseline ? "Starting check…" : "Rerun tests"}
               </Button>
             )}
-            {next === "fix_tests" || next === "resolve_findings" ? (
-              <Button variant="secondary" disabled={disabled || (failedCheck && check?.read === false)}
-                onClick={failedCheck ? () => recheck(adoption) : onRefresh}>
-                {failedCheck ? check?.read === false ? "Checking…" : "Check for repository changes" : "Check again"}
+            {next === "resolve_findings" ? (
+              <Button variant="secondary" disabled={disabled} onClick={onRefresh}>
+                Check again
               </Button>
             ) : null}
           </div>
-          {failedCheck ? (
-            <p className="adoption-blocker-status" role="status">
-              {sameCheckedCommit ? repository.dirty ? "To check a local fix, commit it first." : "No new commit found." : null}
-            </p>
-          ) : null}
         </div>
       ) : next === "resolve_findings" ? (
         <div className="adoption-actions">

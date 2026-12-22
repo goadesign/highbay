@@ -414,7 +414,7 @@ export function baselineSummary(adoption: WorkspaceAdoption): BaselineSummary | 
         badgeLabel: "Tests failed",
         heading: "Baseline tests",
         detail: adoption.next_action === "fix_tests"
-          ? `Checked commit ${checkedShort}. Rerun the tests locally, or commit a fix and check again.`
+          ? `Checked commit ${checkedShort}. Rerun the tests locally. Commit your fix to test it here.`
           : `Checked commit ${checkedShort}.`,
         stale: false,
       };
