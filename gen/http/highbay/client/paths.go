@@ -214,6 +214,11 @@ func AttachRoleTerminalHighbayPath(role string) string {
 	return fmt.Sprintf("/team/roles/%v/terminal", role)
 }
 
+// ListTeamInstalledAgentsHighbayPath returns the URL path to the highbay service list_team_installed_agents HTTP endpoint.
+func ListTeamInstalledAgentsHighbayPath() string {
+	return "/team/installed-agents"
+}
+
 // ListTeamAgentOptionsHighbayPath returns the URL path to the highbay service list_team_agent_options HTTP endpoint.
 func ListTeamAgentOptionsHighbayPath() string {
 	return "/team/agent-options"

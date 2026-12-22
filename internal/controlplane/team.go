@@ -132,6 +132,9 @@ type (
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error)
 
+		// ListInstalledAgents returns presence and role choices without probing clients.
+		ListInstalledAgents(context.Context) (*genhighbay.ListTeamInstalledAgentsResult, error)
+
 		// ListInstalledAgentClients reads families for independence checks.
 		ListInstalledAgentClients(context.Context) ([]string, error)
 		DismissNotice(context.Context, string) error
@@ -577,24 +580,6 @@ func (c *ControlPlane) StartTeamAgents(ctx context.Context, p *genhighbay.StartT
 		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then retry starting the agents.")))
 	}
 	return result, err
-}
-
-// ListTeamAgentOptions discovers installed options only on the user's explicit read.
-func (c *ControlPlane) ListTeamAgentOptions(ctx context.Context) (*genhighbay.ListTeamAgentOptionsResult, error) {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result, err := team.ListAgentOptions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	roles := []string{"builder"}
-	if !c.storedEvaluator() {
-		roles = append(roles, "test_writer")
-	}
-	result.BuildRoles = roles
-	return result, nil
 }
 
 // DismissTeamNotice persists a project notice preference through its team owner.

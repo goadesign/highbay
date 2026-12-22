@@ -76,7 +76,8 @@ var operationRoles = map[string][]CallerKind{
 	// highbay update command may each install one.
 	"get_update_status": {CallerUser}, "apply_update": {CallerUser, CallerManagement},
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
-	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
+	"list_team_agent_options": {CallerUser}, "list_team_installed_agents": {CallerUser},
+	"dismiss_team_notice":      {CallerUser},
 	"report_progress":          {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"ask_person":               {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"withdraw_question":        {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
@@ -333,6 +334,7 @@ func applyOperationPolicy(
 	e.MergeChange = wrap("merge_change", e.MergeChange)
 	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)
+	e.ListTeamInstalledAgents = wrap("list_team_installed_agents", e.ListTeamInstalledAgents)
 	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
 	e.ReportProgress = wrap("report_progress", e.ReportProgress)
 	e.DropBuild = wrap("drop_build", e.DropBuild)

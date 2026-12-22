@@ -41,14 +41,17 @@ var InstalledAgentModel = Type("InstalledAgentModel", func() {
 	Required("id", "display_name", "efforts")
 })
 
+// InstalledAgentExecutable identifies a supported client found on the project's PATH.
+var InstalledAgentExecutable = Type("InstalledAgentExecutable", func() {
+	Description("A coding-agent executable available on the project server's PATH. Presence alone does not establish model access, sign-in, or supported launch switches.")
+	installedAgentIdentity()
+	Required("client", "program", "title")
+})
+
 // InstalledAgentOption describes one discovered local executable and its choices.
 var InstalledAgentOption = Type("InstalledAgentOption", func() {
 	Description("Installed coding-agent executable, supported launch switches, and separately observed model catalog and sign-in state.")
-	Attribute("client", String, "Coding-agent client family.", func() {
-		Enum("claude", "codex", "antigravity", "cursor", "opencode")
-	})
-	Attribute("program", String, "Resolved installed executable.")
-	Attribute("title", String, "Human-readable client name.")
+	installedAgentIdentity()
 	Attribute("models", ArrayOf(InstalledAgentModel), "Model suggestions from the client or Claude Code's built-in alias fallback.")
 	Attribute("default_efforts", ArrayOf(String), "Reasoning effort choices when the launch request omits its model. Empty when no choices are known.")
 	Attribute("catalog_status", String, "Whether the client returned a catalog, Claude Code uses its built-in aliases, or a catalog is unavailable.", func() {
@@ -67,6 +70,15 @@ var InstalledAgentOption = Type("InstalledAgentOption", func() {
 	Attribute("yolo_effect", String, "What this client's unattended permission mode permits.")
 	Required("client", "program", "title", "models", "default_efforts", "catalog_status", "sign_in_status", "launch_options_status", "model_supported", "thinking_supported", "yolo_supported")
 })
+
+// installedAgentIdentity defines the same executable identity in presence and picker results.
+func installedAgentIdentity() {
+	Attribute("client", String, "Coding-agent client family.", func() {
+		Enum("claude", "codex", "antigravity", "cursor", "opencode")
+	})
+	Attribute("program", String, "Resolved installed executable.")
+	Attribute("title", String, "Human-readable client name.")
+}
 
 // roleAgentChoices constrains map keys at the transport boundary.
 func roleAgentChoices() {

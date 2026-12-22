@@ -180,6 +180,10 @@ type Client struct {
 	// attach_role_terminal endpoint.
 	AttachRoleTerminalDoer goahttp.Doer
 
+	// ListTeamInstalledAgents Doer is the HTTP client used to make requests to the
+	// list_team_installed_agents endpoint.
+	ListTeamInstalledAgentsDoer goahttp.Doer
+
 	// ListTeamAgentOptions Doer is the HTTP client used to make requests to the
 	// list_team_agent_options endpoint.
 	ListTeamAgentOptionsDoer goahttp.Doer
@@ -615,6 +619,7 @@ func NewClient(
 		RestartTeamRoleDoer:               doer,
 		CreateTerminalTicketDoer:          doer,
 		AttachRoleTerminalDoer:            doer,
+		ListTeamInstalledAgentsDoer:       doer,
 		ListTeamAgentOptionsDoer:          doer,
 		DismissTeamNoticeDoer:             doer,
 		ReportProgressDoer:                doer,
@@ -1628,6 +1633,25 @@ func (c *Client) AttachRoleTerminal() goa.Endpoint {
 		}
 		stream := &AttachRoleTerminalClientStream{conn: conn}
 		return stream, nil
+	}
+}
+
+// ListTeamInstalledAgents returns an endpoint that makes HTTP requests to the
+// highbay service list_team_installed_agents server.
+func (c *Client) ListTeamInstalledAgents() goa.Endpoint {
+	var (
+		decodeResponse = DecodeListTeamInstalledAgentsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListTeamInstalledAgentsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListTeamInstalledAgentsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "list_team_installed_agents", err)
+		}
+		return decodeResponse(resp)
 	}
 }
 

@@ -631,6 +631,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"attach_role_terminal", http.MethodGet, "/team/roles/guide/terminal?ticket=0123456789abcdef", ""},
 		{"start_team_agents", http.MethodPost, "/team/agents", `{}`},
 		{"list_team_agent_options", http.MethodGet, "/team/agent-options", ""},
+		{"list_team_installed_agents", http.MethodGet, "/team/installed-agents", ""},
 		{"dismiss_team_notice", http.MethodPost, "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 		{"report_progress", http.MethodPost, "/team/progress", `{"stage":"building","headline":"Implementing handlers","steps":[{"title":"Write service handlers","status":"in_progress"}]}`},
 		{"open_views", http.MethodPost, "/views/open", ""},
